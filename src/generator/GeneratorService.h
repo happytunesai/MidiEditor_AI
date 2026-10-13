@@ -100,6 +100,9 @@ public:
     QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow);
 
     static QString pitchName(int pitch);
+    /** Loads generated SMF bytes as a MidiFile (temp file round trip). A
+     *  failed load returns nullptr and is NOT deleted (uninitialised channels). */
+    static MidiFile *loadVariant(const QByteArray &bytes, QString *error);
 
 signals:
     void jobStarted(int id);

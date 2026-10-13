@@ -224,8 +224,10 @@ private slots:
             QCOMPARE(required, keys);
             QVERIFY(GeneratorTools::handles(fn.value("name").toString()));
         }
-        QCOMPARE(names, QStringList({"generate_midi", "get_generated_variant", "apply_generated_variant"}));
+        QCOMPARE(names, QStringList({"generate_midi", "get_generated_variant", "apply_generated_variant",
+                                     "build_song"}));
         QVERIFY(GeneratorTools::isAsync("generate_midi"));
+        QVERIFY(GeneratorTools::isAsync("build_song"));
         QVERIFY(!GeneratorTools::isAsync("apply_generated_variant"));
         QVERIFY(!GeneratorTools::handles("insert_events"));
     }

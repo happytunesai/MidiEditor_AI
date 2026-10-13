@@ -13625,6 +13625,36 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   when it is done. Verified by unit tests (async batch with a simulated tool, tool layer,
   strict schemas), the live backend test and an MCP end-to-end run against the app
   (tools/list, guide resource, generate_midi answered after 5.7 s, get_generated_variant).
+  **Song Builder (M8, same day):** a Suno-like flow on top of the generator - a third tab
+  "Song Plan" between MidiPilot and MidiCreator (MidiCreator stays the low-level tab with
+  every lever). The brief: style prompt, song description, an exclude line (the negative
+  prompt: the planner leaves those instruments and parts out and the variant picker avoids
+  them - the MIDI model itself reads no text), length in minutes, weirdness and accuracy.
+  MidiPilot's configured language model turns the brief into a JSON song plan (title, bpm,
+  meter, key, band of GM programs, drum kit; sections with compose / continue / repeat,
+  bars, instruments, temperature, intent), shown as a table, changed through a chat line or
+  edited as JSON. The build runs section by section into a new tab: compose = one run with
+  the section's instruments, kit, tempo, meter and key; continue = the 8 bars before as the
+  prompt (only the instruments playing there continue); repeat = a copy, optionally
+  transposed, without a run. Each run's 8 variants are scored (bars covered by pitched
+  notes, wanted instruments, drums, a melodic lead, scale fit - accuracy shifts the weights
+  towards instruments and key) and the language model picks one (optional; otherwise the
+  score). Weirdness maps to temperature (+-0.2 around the section's own), top-p and top-k.
+  One undo step per section, section markers at the end; Stop / Resume (a failed section,
+  e.g. out of GPU quota, resumes there). For agents and MCP clients the asynchronous tool
+  `build_song` (plan JSON, aiPicks, weirdness, accuracy; answers with the section report);
+  the Song Plan tab mirrors every build, also one an agent or MCP client started.
+  Findings from the live runs: full-band compose output opens with a drum count-in or an
+  empty bar - a section now starts at the bar where the pitched instruments come in
+  (SongPlan::entryTick) instead of leaving a gap; the event budget is (bars + 1) x quarter
+  notes per bar x voices (drums = 2) x 2.5 (measured about 2.2 per voice and quarter; the
+  first guess of 1.5 left the last bars empty), so sections with 5+ voices stay at 8 bars;
+  a refine request has to override the planner's default rules (section count, length).
+  Verified: test_song_builder (16 tests - parser and corrections, keys, budgets, score,
+  entry bar, assembly on real MidiFiles incl. undo), MCP end-to-end (4 sections incl. a
+  continuation and a transposed repeat in 26 s; tracks, markers, tempo, key checked), and
+  the tab driven through UI automation (plan in 14 s, refine, JSON edit, build with
+  language-model picks in 22 s).
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

@@ -3,6 +3,7 @@
 #include "GradioClient.h"
 
 #include <QJsonDocument>
+#include <QRegularExpression>
 
 const char *const MidiComposerBackend::kDefaultUrl = "https://skytnt-midi-composer.hf.space";
 const char *const MidiComposerBackend::kSpaceId = "skytnt/midi-composer";
@@ -230,6 +231,29 @@ int MidiComposerBackend::progressPercent(const QJsonArray &generatingData) {
         }
     }
     return percent;
+}
+
+QString MidiComposerBackend::normalizeKey(const QString &key) {
+    QString k = key.trimmed();
+    if (k.isEmpty() || k.compare(QLatin1String("auto"), Qt::CaseInsensitive) == 0) {
+        return QStringLiteral("auto");
+    }
+    k.remove(QLatin1Char(' '));
+    k.replace(QRegularExpression(QStringLiteral("(?i)minor$|min$")), QStringLiteral("m"));
+    k.replace(QRegularExpression(QStringLiteral("(?i)major$|maj$")), QString());
+    static const QRegularExpression re(QStringLiteral("^([A-Ga-g])([#b\\x{266F}\\x{266D}]?)(m?)$"));
+    const QRegularExpressionMatch m = re.match(k);
+    if (!m.hasMatch()) {
+        return key.trimmed();
+    }
+    QString out = m.captured(1).toUpper();
+    const QString accidental = m.captured(2);
+    if (accidental == QLatin1String("#") || accidental == QString(QChar(0x266F))) {
+        out += QChar(0x266F);
+    } else if (accidental == QLatin1String("b") || accidental == QString(QChar(0x266D))) {
+        out += QChar(0x266D);
+    }
+    return out + m.captured(3);
 }
 
 QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {

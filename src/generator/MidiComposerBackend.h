@@ -113,6 +113,9 @@ public:
      *  meter and key against \a schema. Empty = fine; else a readable error
      *  that lists the accepted values. */
     static QString resolveRequest(Request &request, const Schema &schema);
+    /** "Bb" -> "B\u266D", "F#m" -> "F\u266Fm", "Eb major" -> "E\u266D" (the
+     *  Space's spelling); empty -> "auto"; anything else unchanged. */
+    static QString normalizeKey(const QString &key);
 
 signals:
     void statusChanged(const QString &text);

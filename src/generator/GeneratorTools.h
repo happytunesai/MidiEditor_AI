@@ -4,7 +4,8 @@
 /*
  * Experimental MidiCreator (issue #16, playground): the generator as tools for
  * MidiPilot's agent and MCP clients - generate_midi (asynchronous: a run takes
- * seconds), get_generated_variant and apply_generated_variant. Only present
+ * seconds), get_generated_variant, apply_generated_variant and build_song (a
+ * whole song from a plan, minutes). Only present
  * while the user opted in (GeneratorService::aiToolsEnabled()); the steering
  * know-how is GeneratorGuide.
  */
@@ -27,7 +28,7 @@ bool enabled();
 bool handles(const QString &toolName);
 bool isAsync(const QString &toolName);
 
-/** Strict-mode schemas of the three tools (OpenAI function format). */
+/** Strict-mode schemas of the four tools (OpenAI function format). */
 QJsonArray schemas();
 
 /** get_generated_variant / apply_generated_variant. \a actor prefixes the
@@ -35,10 +36,10 @@ QJsonArray schemas();
 QJsonObject execute(const QString &toolName, const QJsonObject &args, MidiFile *file,
                     MainWindow *mainWindow, const QString &actor);
 
-/** generate_midi: \a done gets the result exactly once - never synchronously -
- *  unless the returned cancel function is called first. */
+/** generate_midi / build_song: \a done gets the result exactly once - never
+ *  synchronously - unless the returned cancel function is called first. */
 std::function<void()> executeAsync(const QString &toolName, const QJsonObject &args,
-                                   MidiFile *file, const QString &actor,
+                                   MidiFile *file, MainWindow *mainWindow, const QString &actor,
                                    std::function<void(const QJsonObject &)> done);
 
 // ---- pure helpers (unit-tested) ---------------------------------------------

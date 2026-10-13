@@ -1,0 +1,78 @@
+#ifndef SONGASSEMBLY_H
+#define SONGASSEMBLY_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the building blocks the
+ * Song Builder assembles a song with - no network, no language model, no main
+ * window, so they are unit-tested on real MidiFiles.
+ *
+ * The song has ONE track per band instrument on its own channel (drums on 9)
+ * and every section goes INTO those tracks - a 10-section song keeps its band
+ * of tracks instead of growing 50 "gen" tracks. Sections sit on a fixed bar
+ * grid: notes past a section's end are dropped, durations cut there. Every
+ * call is one undo step (TrackImport).
+ */
+
+#include "GeneratedSplice.h"
+#include "MidiSnippet.h"
+#include "SongPlan.h"
+
+#include <QByteArray>
+#include <QHash>
+#include <QList>
+#include <QPair>
+#include <QString>
+
+class MidiFile;
+class MidiTrack;
+
+namespace SongAssembly {
+
+struct BandLayout {
+    QList<int> programs;   ///< band instruments, in track order
+    QList<int> channels;   ///< their channels (0-15 without 9)
+    bool drums = false;    ///< a drum track on channel 9 after the band
+    int drumProgram = 0;   ///< GM2 drum kit program for the editor's playback
+
+    /** Band channel for a GM program: the same instrument, else one of the
+     *  same family (program / 8), else -1. */
+    int channelForProgram(int program) const;
+};
+
+BandLayout layoutFor(const SongPlan::Plan &plan);
+
+/** The empty song: conductor track (title, tempo, meter, key) and one named
+ *  track per band instrument with its program; 480 ticks per quarter. */
+QByteArray emptySongSmf(const SongPlan::Plan &plan, const BandLayout &layout);
+
+/** The band tracks of a song loaded from emptySongSmf(), by channel (also
+ *  assigns each track its channel). */
+QHash<int, MidiTrack *> bandTracks(MidiFile *song, const BandLayout &layout);
+
+/** Ticks of one bar of the plan's meter in \a song. */
+int ticksPerBar(MidiFile *song, const SongPlan::Plan &plan);
+
+/** A COMPOSE variant at [start, end): its channels go to the band by GM
+ *  program (drums to 9). \a entryTick (the variant's ticks, see
+ *  SongPlan::entryTick) lands on \a start; notes before it are left out.
+ *  Returns the notes placed. */
+int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
+                  const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
+                  int entryTick = 0);
+
+/** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
+ *  back) whose start falls in [start, end), into the existing tracks. */
+int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
+                      const MidiSnippet::Result &prompt, const QHash<int, MidiTrack *> &tracks,
+                      int start, int end, const QString &label);
+
+/** Copies the notes starting in [from, to) to \a at (same tracks and
+ *  channels); pitched notes transposed by \a transpose semitones. */
+int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const QString &label);
+
+/** Section markers (tick, name) on the first track, one undo step. */
+void addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label);
+
+} // namespace SongAssembly
+
+#endif // SONGASSEMBLY_H

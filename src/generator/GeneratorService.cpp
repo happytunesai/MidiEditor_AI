@@ -588,6 +588,10 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
     return r;
 }
 
+MidiFile *GeneratorService::loadVariant(const QByteArray &bytes, QString *error) {
+    return loadMidi(bytes, error);
+}
+
 QString GeneratorService::pitchName(int pitch) {
     static const char *const kNames[] = {"C", "C#", "D", "D#", "E", "F",
                                          "F#", "G", "G#", "A", "A#", "B"};

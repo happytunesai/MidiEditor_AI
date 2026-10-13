@@ -30,6 +30,7 @@ variants, so you can refine deliberately.
    new tracks "<track> - gen vN" on the prompt's channels, ONE undo step, the
    instruments stay as they are) or "new_document" (any job: the variant opens
    as a new tab and becomes the active document).
+4. build_song - a WHOLE song from a plan (see "Whole songs" below).
 )GUIDE")
     + QStringLiteral(R"GUIDE(
 ### Lever 1 - Continue: the prompt IS the music (the strongest lever)
@@ -95,6 +96,36 @@ again from the new end.
   and instrument sets with one voice per track (at most 8 tracks), then follow
   the FFXIV rules: fit the ranges (C3-C6), one voice per track, run the FFXIV
   tools (validation, channel fixer).
+
+### Whole songs: build_song
+When the user asks for a complete song ("an upbeat pirate metal song, at least
+4 minutes"), plan it yourself and call build_song ONCE with the plan as JSON
+text:
+{"title": "...", "bpm": 170, "timeSignature": "4/4", "key": "Dm",
+ "band": [21, 110, 78, 30, 34], "drumKit": "Power", "model": null,
+ "sections": [
+  {"name": "Intro", "bars": 8, "source": "compose", "instruments": [21, 78],
+   "drums": false, "temperature": 0.9, "intent": "lonely shanty theme"},
+  {"name": "Verse 1", "bars": 16, "source": "compose", "instruments": [21, 30, 34],
+   "drums": true, "intent": "band kicks in under the accordion"},
+  {"name": "Chorus", "bars": 16, "source": "compose", "instruments": [110, 30, 34],
+   "drums": true, "intent": "singalong anthem melody on the fiddle"},
+  {"name": "Verse 2", "bars": 16, "source": "continue", "intent": "develops the groove"},
+  {"name": "Chorus 2", "source": "repeat", "of": "Chorus", "transpose": 0}]}
+- compose = new material (intro, chorus, bridge, breakdown, a quiet part);
+  continue = develops the last bars with the instruments playing there (no
+  instrument joins - compose to bring new ones in; verses, solos, outro);
+  repeat = copies an earlier section (every recurring chorus; "transpose" 2 = a
+  tone higher) and costs no generation. The first section must be compose.
+- bars = minutes * bpm / quarter notes per bar (4/4 = 4, 6/8 = 3); 6-14
+  sections of 4-16 bars (at most 8 with 5 or more instruments, drums count as
+  two); one meter for the whole song; band of 2-8 GM programs.
+- Every compose/continue section is one generator run - tell the user how many
+  before you start; the call takes minutes. "weirdness" (0-1) sets the
+  generator's randomness, "accuracy" (0-1) how strictly variants must match.
+- The song opens as a new tab: one track per band instrument, section markers,
+  each section one undo step. Afterwards inspect it (get_document_overview,
+  query_events) and refine with the editor tools.
 
 ### Limits
 - No text conditioning, and no regenerating bars in the middle: it only

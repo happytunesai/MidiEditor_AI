@@ -1,0 +1,142 @@
+#ifndef SONGBUILDER_H
+#define SONGBUILDER_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the Song Builder - a whole
+ * song from a description, Suno-style, with the language model as planner and
+ * critic and the MIDI model as composer.
+ *
+ * 1. requestPlan(): MidiPilot's language model turns "upbeat pirate metal, at
+ *    least 4 minutes" into a SongPlan (tempo, meter, key, band, sections).
+ * 2. start(): the plan is built section by section into a NEW tab:
+ *    compose -> one generation with the section's instruments, placed at its
+ *    bar; continue -> the last bars of the song continued; repeat -> a copy of
+ *    an earlier section (no generation). Each section is one undo step; the
+ *    section markers come last.
+ * 3. Per section the 8 variants are scored (SongPlan::scoreVariant) and, if
+ *    asked, the language model picks one from their summaries and the
+ *    section's intent.
+ * A failed section (quota, network) stops the build; resume() continues from
+ * there. One build at a time; the panel and the build_song tool share the
+ * instance.
+ */
+
+#include "GeneratorService.h"
+#include "SongAssembly.h"
+#include "SongPlan.h"
+
+#include <QHash>
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+
+class AiClient;
+class MainWindow;
+class MidiFile;
+class MidiTrack;
+
+class SongBuilder : public QObject {
+    Q_OBJECT
+
+public:
+    struct SectionResult {
+        QString name;
+        int startTick = 0;
+        int endTick = 0;
+        int firstBar = 0;
+        int bars = 0;
+        int notes = 0;
+        QString how;   ///< "compose v5 - AI: strong anthem melody", "repeat of Chorus (+2)"
+    };
+
+    /** How a plan is built. */
+    struct Options {
+        bool aiPicks = false;      ///< the language model chooses each section's variant
+        double weirdness = 0.5;    ///< generator randomness (temperature / top-p / top-k)
+        double accuracy = 0.5;     ///< variant choice: instruments and key weigh more
+        QString style;             ///< for the language model's pick
+        QString exclude;           ///< for the language model's pick
+    };
+
+    static SongBuilder *instance();
+
+    /** Asks MidiPilot's language model for a plan: planReady() / planFailed(). */
+    void requestPlan(const SongPlan::Brief &brief);
+    /** Asks it to change \a planJson as \a instruction says. */
+    void refinePlan(const QString &planJson, const QString &instruction);
+    bool isPlanning() const;
+    /** The language model the plan requests go to ("provider / model"). */
+    QString plannerName();
+
+    /** Builds \a plan into a new tab. */
+    bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
+               const QString &source, QString *error);
+    /** Continues a stopped or failed build at the section where it stopped. */
+    bool resume(QString *error);
+    /** Stops after the current step (the running generation is cancelled). */
+    void stop();
+
+    bool isRunning() const;
+    bool canResume() const;
+    MidiFile *song() const;
+    const SongPlan::Plan &plan() const;
+    QList<SectionResult> results() const;
+    /** For the build_song tool: title, bars, seconds, document index, sections. */
+    QJsonObject report(MainWindow *mainWindow) const;
+
+signals:
+    void planReady(const QString &planJson);
+    void planFailed(const QString &error);
+    /** A build began - from the Song Plan tab, MidiPilot or an MCP client. */
+    void started(const QString &planJson, const QString &source);
+    void status(const QString &text);
+    void sectionDone(int index, const QString &text);
+    void finished(const QString &summary);
+    void failed(const QString &error);
+    void stopped();
+
+private:
+    explicit SongBuilder(QObject *parent = nullptr);
+
+    void runSection();
+    void startGeneration(const MidiComposerBackend::Request &request,
+                         const MidiSnippet::Result &prompt);
+    void onGenerated(const GeneratorService::Job &job);
+    void askLanguageModel(const GeneratorService::Job &job, int bestByScore);
+    void place(const GeneratorService::Job &job, int variant, const QString &why);
+    void advance(const SectionResult &result);
+    void finishSong();
+    void fail(const QString &error);
+    void onAiResponse(const QString &content);
+    void onAiError(const QString &error);
+    int sectionStart() const;
+    int sectionEnd() const;
+
+    AiClient *_ai = nullptr;
+    enum class AiTask { None, Plan, Pick };
+    AiTask _aiTask = AiTask::None;
+
+    SongPlan::Plan _plan;
+    QPointer<MidiFile> _song;
+    MainWindow *_mainWindow = nullptr;
+    SongAssembly::BandLayout _layout;
+    QHash<int, MidiTrack *> _tracks;
+    QString _source;
+    Options _options;
+    bool _running = false;
+    bool _started = false;
+    int _generation = 0;   ///< bumped by stop()/start(): stale callbacks are dropped
+    int _index = 0;        ///< the section being built
+    int _tick = 0;         ///< where it starts
+    QList<SectionResult> _results;
+
+    // the section being generated
+    bool _composing = true;            ///< compose (also when continue had nothing to continue)
+    QList<SongPlan::Score> _scores;
+    QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
+    GeneratorService::Job _pendingJob; ///< waiting for the language model's pick
+};
+
+#endif // SONGBUILDER_H

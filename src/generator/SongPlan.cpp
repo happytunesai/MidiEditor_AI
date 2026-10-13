@@ -1,0 +1,618 @@
+#include "SongPlan.h"
+
+#include "MidiComposerBackend.h"
+
+#include "../midi/MidiFile.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMap>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+const QStringList kTimeSignatures = {"4/4", "2/4", "3/4", "6/4", "7/4", "2/2", "3/2", "4/2",
+                                     "3/8", "5/8", "6/8", "7/8", "9/8", "12/8"};
+const QStringList kDrumKits = {"None", "Standard", "Room", "Power", "Electric", "TR-808",
+                               "Jazz", "Blush", "Orchestra"};
+constexpr int kMaxSections = 24;
+constexpr int kMaxBand = 8;
+constexpr int kMaxTotalBars = 400;
+
+QString sourceName(SongPlan::Source s) {
+    switch (s) {
+    case SongPlan::Source::Continue: return QStringLiteral("continue");
+    case SongPlan::Source::Repeat: return QStringLiteral("repeat");
+    default: return QStringLiteral("compose");
+    }
+}
+
+QString instrumentName(int program) {
+    return MidiFile::gmInstrumentName(program);
+}
+
+int tonicPitchClass(const QString &key) {
+    if (key.isEmpty()) {
+        return -1;
+    }
+    static const QHash<QChar, int> letters = {{'C', 0}, {'D', 2}, {'E', 4}, {'F', 5},
+                                              {'G', 7}, {'A', 9}, {'B', 11}};
+    if (!letters.contains(key.at(0))) {
+        return -1;
+    }
+    int pc = letters.value(key.at(0));
+    if (key.size() > 1 && key.at(1) == QChar(0x266F)) {
+        pc += 1;
+    } else if (key.size() > 1 && key.at(1) == QChar(0x266D)) {
+        pc -= 1;
+    }
+    return (pc + 12) % 12;
+}
+
+} // namespace
+
+// ---- Plan --------------------------------------------------------------------
+
+int SongPlan::Plan::numerator() const {
+    return timeSignature.section(QLatin1Char('/'), 0, 0).toInt();
+}
+
+int SongPlan::Plan::denominator() const {
+    return timeSignature.section(QLatin1Char('/'), 1, 1).toInt();
+}
+
+double SongPlan::Plan::quartersPerBar() const {
+    const int den = qMax(1, denominator());
+    return double(qMax(1, numerator())) * 4.0 / double(den);
+}
+
+int SongPlan::Plan::totalBars() const {
+    int n = 0;
+    for (const Section &s : sections) {
+        n += s.bars;
+    }
+    return n;
+}
+
+double SongPlan::Plan::seconds() const {
+    return double(totalBars()) * quartersPerBar() * 60.0 / double(qMax(1, bpm));
+}
+
+bool SongPlan::Plan::hasDrums() const {
+    return drumKit != QLatin1String("None");
+}
+
+// ---- parse / serialise ---------------------------------------------------------
+
+SongPlan::Plan SongPlan::parse(const QString &text) {
+    Plan p;
+    const int open = text.indexOf(QLatin1Char('{'));
+    const int close = text.lastIndexOf(QLatin1Char('}'));
+    if (open < 0 || close <= open) {
+        p.error = QStringLiteral("No JSON object found in the plan.");
+        return p;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(text.mid(open, close - open + 1).toUtf8(), &parseError);
+    if (!doc.isObject()) {
+        p.error = QStringLiteral("The plan is not valid JSON: %1").arg(parseError.errorString());
+        return p;
+    }
+    const QJsonObject o = doc.object();
+
+    p.title = o.value(QStringLiteral("title")).toString().trimmed();
+    if (p.title.isEmpty()) {
+        p.title = QStringLiteral("Untitled song");
+    }
+    const int bpm = o.value(QStringLiteral("bpm")).toInt(120);
+    p.bpm = qBound(40, bpm, 240);
+    if (p.bpm != bpm) {
+        p.warnings << QStringLiteral("bpm %1 clamped to %2").arg(bpm).arg(p.bpm);
+    }
+    const QString meter = o.value(QStringLiteral("timeSignature")).toString(QStringLiteral("4/4")).trimmed();
+    if (kTimeSignatures.contains(meter)) {
+        p.timeSignature = meter;
+    } else {
+        p.warnings << QStringLiteral("time signature \"%1\" not available - 4/4").arg(meter);
+    }
+    const QString key = MidiComposerBackend::normalizeKey(o.value(QStringLiteral("key")).toString());
+    int sharps = 0;
+    bool minor = false;
+    if (key == QLatin1String("auto") || keySignature(key, &sharps, &minor)) {
+        p.key = key;
+    } else {
+        p.warnings << QStringLiteral("key \"%1\" not understood - auto").arg(key);
+    }
+
+    for (const QJsonValue &v : o.value(QStringLiteral("band")).toArray()) {
+        const int program = v.toInt(-1);
+        if (!v.isDouble() || program < 0 || program > 127) {
+            p.warnings << QStringLiteral("band entry %1 is not a GM program 0-127 - dropped")
+                              .arg(v.toVariant().toString());
+            continue;
+        }
+        if (p.band.contains(program)) {
+            p.warnings << QStringLiteral("instrument %1 listed twice - once is kept").arg(program);
+            continue;
+        }
+        if (p.band.size() >= kMaxBand) {
+            p.warnings << QStringLiteral("more than %1 band instruments - the rest dropped").arg(kMaxBand);
+            break;
+        }
+        p.band.append(program);
+    }
+    if (p.band.isEmpty()) {
+        p.error = QStringLiteral("The plan needs a band: \"band\": [GM program numbers].");
+        return p;
+    }
+    const QString kit = o.value(QStringLiteral("drumKit")).toString(QStringLiteral("None")).trimmed();
+    bool kitFound = false;
+    for (const QString &k : kDrumKits) {
+        if (k.compare(kit, Qt::CaseInsensitive) == 0) {
+            p.drumKit = k;
+            kitFound = true;
+        }
+    }
+    if (!kitFound) {
+        p.drumKit = QStringLiteral("Standard");
+        p.warnings << QStringLiteral("drum kit \"%1\" not available - Standard").arg(kit);
+    }
+    p.model = o.value(QStringLiteral("model")).toString().trimmed();
+
+    const QJsonArray sections = o.value(QStringLiteral("sections")).toArray();
+    if (sections.isEmpty()) {
+        p.error = QStringLiteral("The plan has no sections.");
+        return p;
+    }
+    QStringList names;
+    for (int i = 0; i < sections.size(); ++i) {
+        if (p.sections.size() >= kMaxSections) {
+            p.warnings << QStringLiteral("more than %1 sections - the rest dropped").arg(kMaxSections);
+            break;
+        }
+        const QJsonObject so = sections.at(i).toObject();
+        Section s;
+        s.name = so.value(QStringLiteral("name")).toString().trimmed();
+        if (s.name.isEmpty()) {
+            s.name = QStringLiteral("Section %1").arg(i + 1);
+        }
+        QString unique = s.name;
+        for (int n = 2; names.contains(unique, Qt::CaseInsensitive); ++n) {
+            unique = QStringLiteral("%1 (%2)").arg(s.name).arg(n);
+        }
+        s.name = unique;
+        const QString source = so.value(QStringLiteral("source")).toString(QStringLiteral("compose"))
+                                   .trimmed().toLower();
+        if (source == QLatin1String("continue")) {
+            s.source = Source::Continue;
+        } else if (source == QLatin1String("repeat")) {
+            s.source = Source::Repeat;
+        } else {
+            if (source != QLatin1String("compose")) {
+                p.warnings << QStringLiteral("%1: source \"%2\" unknown - compose").arg(s.name, source);
+            }
+            s.source = Source::Compose;
+        }
+        s.bars = qBound(1, so.value(QStringLiteral("bars")).toInt(8), 64);
+        for (const QJsonValue &v : so.value(QStringLiteral("instruments")).toArray()) {
+            const int program = v.toInt(-1);
+            if (p.band.contains(program)) {
+                if (!s.instruments.contains(program)) {
+                    s.instruments.append(program);
+                }
+            } else {
+                p.warnings << QStringLiteral("%1: instrument %2 is not in the band - dropped")
+                                  .arg(s.name).arg(v.toVariant().toString());
+            }
+        }
+        s.drums = so.contains(QStringLiteral("drums")) ? so.value(QStringLiteral("drums")).toBool()
+                                                       : p.hasDrums();
+        if (!p.hasDrums()) {
+            s.drums = false;
+        }
+        s.temperature = qBound(0.1, so.value(QStringLiteral("temperature")).toDouble(0.95), 1.2);
+        const int length = so.value(QStringLiteral("length")).toInt(0);
+        s.length = length > 0 ? qBound(16, length, 1024) : 0;
+        s.transpose = qBound(-12, so.value(QStringLiteral("transpose")).toInt(0), 12);
+        s.intent = so.value(QStringLiteral("intent")).toString().trimmed();
+        if (s.source == Source::Repeat) {
+            const QString of = so.value(QStringLiteral("of")).toString().trimmed();
+            const Section *earlier = nullptr;
+            for (const Section &e : p.sections) {
+                if (e.name.compare(of, Qt::CaseInsensitive) == 0) {
+                    earlier = &e;
+                }
+            }
+            if (earlier) {
+                s.repeatOf = earlier->name;
+                s.bars = earlier->bars;
+            } else {
+                p.warnings << QStringLiteral("%1 repeats \"%2\", which is no earlier section - continue")
+                                  .arg(s.name, of);
+                s.source = Source::Continue;
+            }
+        }
+        if (p.sections.isEmpty() && s.source != Source::Compose) {
+            p.warnings << QStringLiteral("%1 is the first section - compose (nothing to continue yet)")
+                              .arg(s.name);
+            s.source = Source::Compose;
+            s.repeatOf.clear();
+        }
+        names << s.name;
+        p.sections.append(s);
+    }
+    if (p.totalBars() > kMaxTotalBars) {
+        p.error = QStringLiteral("The plan has %1 bars - at most %2.").arg(p.totalBars()).arg(kMaxTotalBars);
+        return p;
+    }
+    p.ok = true;
+    return p;
+}
+
+QString SongPlan::toJson(const Plan &plan) {
+    QJsonObject o;
+    o[QStringLiteral("title")] = plan.title;
+    o[QStringLiteral("bpm")] = plan.bpm;
+    o[QStringLiteral("timeSignature")] = plan.timeSignature;
+    o[QStringLiteral("key")] = plan.key;
+    QJsonArray band;
+    for (int p : plan.band) band.append(p);
+    o[QStringLiteral("band")] = band;
+    o[QStringLiteral("drumKit")] = plan.drumKit;
+    o[QStringLiteral("model")] = plan.model.isEmpty() ? QJsonValue() : QJsonValue(plan.model);
+    QJsonArray sections;
+    for (const Section &s : plan.sections) {
+        QJsonObject so;
+        so[QStringLiteral("name")] = s.name;
+        so[QStringLiteral("source")] = sourceName(s.source);
+        if (s.source == Source::Repeat) {
+            so[QStringLiteral("of")] = s.repeatOf;
+            if (s.transpose != 0) so[QStringLiteral("transpose")] = s.transpose;
+        } else {
+            so[QStringLiteral("bars")] = s.bars;
+            if (s.source == Source::Compose) {
+                QJsonArray instruments;
+                for (int p : s.instruments) instruments.append(p);
+                so[QStringLiteral("instruments")] = instruments;
+                so[QStringLiteral("drums")] = s.drums;
+            }
+            so[QStringLiteral("temperature")] = s.temperature;
+            if (s.length > 0) so[QStringLiteral("length")] = s.length;
+        }
+        if (!s.intent.isEmpty()) so[QStringLiteral("intent")] = s.intent;
+        sections.append(so);
+    }
+    o[QStringLiteral("sections")] = sections;
+    return QString::fromUtf8(QJsonDocument(o).toJson(QJsonDocument::Indented));
+}
+
+QString SongPlan::describe(const Plan &plan) {
+    const int seconds = int(std::lround(plan.seconds()));
+    QString out = QStringLiteral("%1: %2 BPM, %3, key %4, %5 bars, about %6:%7\n")
+                      .arg(plan.title).arg(plan.bpm).arg(plan.timeSignature, plan.key)
+                      .arg(plan.totalBars()).arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'));
+    QStringList bandNames;
+    for (int p : plan.band) bandNames << instrumentName(p);
+    out += QStringLiteral("Band: %1%2\n").arg(bandNames.join(QStringLiteral(", ")),
+                                             plan.hasDrums() ? QStringLiteral(" + drums (%1)").arg(plan.drumKit)
+                                                             : QString());
+    for (int i = 0; i < plan.sections.size(); ++i) {
+        const Section &s = plan.sections.at(i);
+        QString line = QStringLiteral("%1. %2 - %3 bars - ").arg(i + 1).arg(s.name).arg(s.bars);
+        if (s.source == Source::Repeat) {
+            line += QStringLiteral("repeat of %1").arg(s.repeatOf);
+            if (s.transpose) {
+                line += QStringLiteral(" (%1%2)")
+                            .arg(s.transpose > 0 ? QStringLiteral("+") : QString())
+                            .arg(s.transpose);
+            }
+        } else if (s.source == Source::Continue) {
+            line += QStringLiteral("continue");
+        } else {
+            QStringList names;
+            for (int p : (s.instruments.isEmpty() ? plan.band : s.instruments)) names << instrumentName(p);
+            line += QStringLiteral("compose: %1%2").arg(names.join(QStringLiteral(", ")),
+                                                       s.drums ? QStringLiteral(" + drums") : QString());
+        }
+        out += line + QLatin1Char('\n');
+    }
+    return out.trimmed();
+}
+
+// ---- language model prompt ---------------------------------------------------
+
+QString SongPlan::plannerSystemPrompt() {
+    return QStringLiteral(R"PLAN(You plan songs for a MIDI-generation model (skytnt/midi-composer). It composes
+the notes itself but has NO text input - it is steered by the instruments, drum
+kit, tempo, meter and key of a section (compose), or by continuing the music
+written so far (continue). Your plan is executed section by section into one
+MIDI document.
+
+Answer with ONE JSON object and nothing else:
+{
+  "title": "short title",
+  "bpm": 40-240 (quarter notes per minute),
+  "timeSignature": one of "4/4","3/4","2/4","6/8","9/8","12/8","2/2","6/4","7/4","3/8","5/8","7/8",
+  "key": e.g. "Dm", "E", "F#m", "Bb",
+  "band": [General MIDI program numbers 0-127, 2-8 instruments, no duplicates],
+  "drumKit": one of "None","Standard","Room","Power","Electric","TR-808","Jazz","Blush","Orchestra",
+  "model": null,
+  "sections": [
+    {"name": "Intro", "bars": 8, "source": "compose", "instruments": [subset of band],
+     "drums": false, "temperature": 0.9, "intent": "what it should sound like"},
+    {"name": "Verse 1", "bars": 16, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
+    {"name": "Pre-Chorus", "bars": 8, "source": "continue", "temperature": 0.95, "intent": "..."},
+    {"name": "Chorus", "bars": 16, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
+    {"name": "Chorus 2", "source": "repeat", "of": "Chorus", "transpose": 0}
+  ]
+}
+
+How the sources work:
+- compose: new material with a chosen subset of the band (+ drums or not). Use it
+  for every section with a NEW character: intro, chorus, bridge, breakdown/drop,
+  solo, a quiet part. The first section must be compose.
+- continue: the model continues the last bars of the song with the instruments
+  playing there - for verses, pre-choruses, developments and outros after the
+  section before. No instrument joins in a continue section: to bring new
+  instruments or the drums in, compose.
+- repeat: copies an earlier section ("of" = its name), optionally transposed
+  ("transpose" semitones, e.g. 2 for a last chorus a tone higher). Use it for
+  every recurring chorus - it costs no generation.
+
+Rules:
+- Sum the bars so the song reaches the requested length:
+  bars = minutes * bpm / quarter notes per bar (4/4 = 4, 3/4 = 3, 6/8 = 3, 12/8 = 6).
+- 6-14 sections; sections of 4-16 bars (generations get unreliable beyond 16);
+  a section with 5 or more instruments (drums count as two) at most 8 bars -
+  the generator runs out of notes for a longer one.
+- Choose instruments that carry the genre (GM program numbers):
+  folk/celtic: 78 whistle, 110 fiddle, 109 bagpipe, 21 accordion, 73 flute, 46 harp;
+  metal/rock: 30 distortion guitar, 29 overdriven guitar, 34 electric bass (pick),
+  33 electric bass (finger), drum kit "Power"; orchestral: 48 strings, 60 french horn,
+  56 trumpet, 57 trombone, 47 timpani, kit "Orchestra"; piano 0, organ 19, choir 52,
+  synth lead 80/81, synth pad 88-95, nylon guitar 24, steel guitar 25.
+- Pirate/folk metal: accordion + fiddle/whistle over distortion guitar, bass, Power kit,
+  minor keys, 150-190 bpm; jig parts in 6/8 are possible but keep ONE meter per song.
+- temperature 0.8-0.9 for calm or tight sections, 0.95-1.05 for energetic ones.
+- "intent" describes the musical role in a few words (it is used to choose
+  between 8 generated variants).
+- Never invent other keys or fields.)PLAN");
+}
+
+QString SongPlan::plannerUserMessage(const Brief &b) {
+    QString m;
+    if (!b.style.trimmed().isEmpty()) {
+        m += QStringLiteral("Style: %1\n").arg(b.style.trimmed());
+    }
+    if (!b.description.trimmed().isEmpty()) {
+        m += QStringLiteral("Song: %1\n").arg(b.description.trimmed());
+    }
+    if (!b.exclude.trimmed().isEmpty()) {
+        m += QStringLiteral("Exclude (never use these instruments, parts or moods): %1\n")
+                 .arg(b.exclude.trimmed());
+    }
+    m += QStringLiteral("Length: at least %1 minutes.\n").arg(b.minutes, 0, 'f', 1);
+    m += QStringLiteral("Weirdness %1 (0 = conventional structure, familiar instrument choices "
+                        "and temperatures 0.8-0.9; 1 = unusual combinations and section order, "
+                        "temperatures up to 1.1).\n").arg(b.weirdness, 0, 'f', 2);
+    m += QStringLiteral("Accuracy %1 (how strictly every section follows the style words).\n")
+             .arg(b.accuracy, 0, 'f', 2);
+    m += QStringLiteral("Return the plan JSON.");
+    return m;
+}
+
+QString SongPlan::refineUserMessage(const QString &planJson, const QString &instruction) {
+    return QStringLiteral("Current plan:\n%1\n\nChange request: %2\n\nReturn the COMPLETE updated "
+                          "plan JSON (same format), changing only what the request asks for. The "
+                          "request wins over the default rules (number of sections, bars per "
+                          "section, length) wherever they conflict.")
+        .arg(planJson.trimmed(), instruction.trimmed());
+}
+
+double SongPlan::effectiveTemperature(double sectionTemperature, double weirdness) {
+    return qBound(0.5, sectionTemperature + (qBound(0.0, weirdness, 1.0) - 0.5) * 0.4, 1.2);
+}
+
+double SongPlan::effectiveTopP(double weirdness) {
+    return qBound(0.8, 0.88 + qBound(0.0, weirdness, 1.0) * 0.1, 0.99);
+}
+
+int SongPlan::effectiveTopK(double weirdness) {
+    return qBound(5, int(std::lround(10.0 + qBound(0.0, weirdness, 1.0) * 30.0)), 128);
+}
+
+// ---- budgets, keys, scores ---------------------------------------------------------
+
+int SongPlan::defaultLength(const Plan &plan, const Section &section) {
+    if (section.length > 0) {
+        return qBound(16, section.length, 1024);
+    }
+    int voices = 0;
+    if (section.source == Source::Compose) {
+        voices = int((section.instruments.isEmpty() ? plan.band : section.instruments).size())
+                 + (section.drums && plan.hasDrums() ? 2 : 0);
+    } else {
+        voices = int(plan.band.size()) + (plan.hasDrums() ? 2 : 0);
+    }
+    // Measured on full-band output: about 2.2 events per voice and quarter
+    // note; one bar more for a compose variant's count-in (or a continuation
+    // that starts late). Too few events leave the section's last bars empty.
+    const double events = double(section.bars + 1) * plan.quartersPerBar() * double(qMax(1, voices)) * 2.5;
+    return qBound(128, int(std::lround(events)), 1024);
+}
+
+bool SongPlan::keySignature(const QString &key, int *sharps, bool *minor) {
+    static const QMap<QString, int> majors = {
+        {"C", 0}, {"G", 1}, {"D", 2}, {"A", 3}, {"E", 4}, {"B", 5},
+        {QStringLiteral("F") + QChar(0x266F), 6}, {QStringLiteral("C") + QChar(0x266F), 7},
+        {"F", -1}, {QStringLiteral("B") + QChar(0x266D), -2}, {QStringLiteral("E") + QChar(0x266D), -3},
+        {QStringLiteral("A") + QChar(0x266D), -4}, {QStringLiteral("D") + QChar(0x266D), -5},
+        {QStringLiteral("G") + QChar(0x266D), -6}, {QStringLiteral("C") + QChar(0x266D), -7}};
+    static const QMap<QString, int> minors = {
+        {"A", 0}, {"E", 1}, {"B", 2}, {QStringLiteral("F") + QChar(0x266F), 3},
+        {QStringLiteral("C") + QChar(0x266F), 4}, {QStringLiteral("G") + QChar(0x266F), 5},
+        {QStringLiteral("D") + QChar(0x266F), 6}, {QStringLiteral("A") + QChar(0x266F), 7},
+        {"D", -1}, {"G", -2}, {"C", -3}, {"F", -4}, {QStringLiteral("B") + QChar(0x266D), -5},
+        {QStringLiteral("E") + QChar(0x266D), -6}, {QStringLiteral("A") + QChar(0x266D), -7}};
+    const QString k = MidiComposerBackend::normalizeKey(key);
+    if (k.endsWith(QLatin1Char('m'))) {
+        const QString tonic = k.left(k.size() - 1);
+        if (minors.contains(tonic)) {
+            if (sharps) *sharps = minors.value(tonic);
+            if (minor) *minor = true;
+            return true;
+        }
+        return false;
+    }
+    if (majors.contains(k)) {
+        if (sharps) *sharps = majors.value(k);
+        if (minor) *minor = false;
+        return true;
+    }
+    return false;
+}
+
+QSet<int> SongPlan::scalePitchClasses(const QString &key) {
+    int sharps = 0;
+    bool minor = false;
+    if (!keySignature(key, &sharps, &minor)) {
+        return {};
+    }
+    const QString k = MidiComposerBackend::normalizeKey(key);
+    const int tonic = tonicPitchClass(minor ? k.left(k.size() - 1) : k);
+    if (tonic < 0) {
+        return {};
+    }
+    static const int majorSteps[] = {0, 2, 4, 5, 7, 9, 11};
+    static const int minorSteps[] = {0, 2, 3, 5, 7, 8, 10};
+    QSet<int> out;
+    for (int i = 0; i < 7; ++i) {
+        out.insert((tonic + (minor ? minorSteps[i] : majorSteps[i])) % 12);
+    }
+    return out;
+}
+
+SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const ScoreInput &in) {
+    Score s;
+    if (!a.ok || a.notes.isEmpty() || in.sectionBars <= 0 || in.ticksPerBar <= 0) {
+        s.reason = QStringLiteral("no notes");
+        return s;
+    }
+    const int start = in.sectionStartTick;
+    const int end = start + in.sectionBars * in.ticksPerBar;
+    // A bar counts as covered when a pitched note sounds in it (a held chord
+    // covers the bars it spans); a count-in of drums alone does not - only
+    // when the variant has no pitched notes at all, the drums count.
+    QSet<int> pitchedBars, drumBars;
+    QHash<int, QList<GeneratedSplice::NoteInfo>> byChannel;
+    for (const GeneratedSplice::NoteInfo &n : a.notes) {
+        if (n.tick < start || n.tick >= end) {
+            continue;
+        }
+        byChannel[n.channel].append(n);
+        if (n.channel == 9) {
+            drumBars.insert((n.tick - start) / in.ticksPerBar);
+            continue;
+        }
+        const int last = qMin(end, n.tick + qMax(1, n.duration)) - 1;
+        for (int bar = (n.tick - start) / in.ticksPerBar; bar <= (last - start) / in.ticksPerBar; ++bar) {
+            pitchedBars.insert(bar);
+        }
+    }
+    const QSet<int> &bars = pitchedBars.isEmpty() ? drumBars : pitchedBars;
+    const double coverage = double(bars.size()) / double(in.sectionBars);
+
+    int wanted = 0, present = 0;
+    if (!in.wantedPrograms.isEmpty()) {
+        for (int program : in.wantedPrograms) {
+            ++wanted;
+            for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+                if (it.key() != 9 && a.programs.value(it.key(), -1) == program && it.value().size() >= 4) {
+                    ++present;
+                    break;
+                }
+            }
+        }
+    } else {
+        for (int ch : in.wantedChannels) {
+            if (ch == 9) continue;
+            ++wanted;
+            if (byChannel.value(ch).size() >= 4) ++present;
+        }
+    }
+    const double instruments = wanted ? double(present) / double(wanted) : 1.0;
+    const bool drumsPresent = byChannel.value(9).size() >= 8;
+    const double drums = in.wantDrums ? (drumsPresent ? 1.0 : 0.0) : (drumsPresent ? 0.5 : 1.0);
+
+    // The lead: the pitched channel with the most notes.
+    int lead = -1;
+    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        if (it.key() != 9 && (lead < 0 || it.value().size() > byChannel.value(lead).size())) {
+            lead = it.key();
+        }
+    }
+    double melody = 0.0;
+    QString leadText = QStringLiteral("no lead");
+    if (lead >= 0) {
+        const QList<GeneratedSplice::NoteInfo> &ln = byChannel[lead];
+        QSet<int> pitches;
+        int overlapping = 0, repeats = 0;
+        for (int i = 0; i < ln.size(); ++i) {
+            pitches.insert(ln[i].pitch);
+            if (i > 0 && ln[i].tick < ln[i - 1].tick + ln[i - 1].duration && ln[i].tick != ln[i - 1].tick) {
+                ++overlapping;
+            }
+            if (i > 0 && ln[i].pitch == ln[i - 1].pitch) {
+                ++repeats;
+            }
+        }
+        const double n = ln.isEmpty() ? 1.0 : double(ln.size());
+        const double variety = qMin(1.0, double(pitches.size()) / 7.0);
+        const double repetition = double(repeats) / n;
+        const double mono = 1.0 - double(overlapping) / n;
+        melody = 0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition);
+        leadText = QStringLiteral("lead %1 pitches%2").arg(pitches.size())
+                       .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString());
+    }
+    double scale = 1.0;
+    if (!in.scale.isEmpty()) {
+        int pitched = 0, inKey = 0;
+        for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+            if (it.key() == 9) continue;
+            for (const GeneratedSplice::NoteInfo &n : it.value()) {
+                ++pitched;
+                if (in.scale.contains(n.pitch % 12)) ++inKey;
+            }
+        }
+        scale = pitched ? double(inKey) / double(pitched) : 1.0;
+    }
+    // Accuracy shifts weight to "the wanted instruments, in key" (at 0.5 the
+    // weights are 0.35 / 0.25 / 0.10 / 0.15 / 0.15).
+    const double acc = qBound(0.0, in.accuracy, 1.0);
+    const double wCoverage = 0.35, wDrums = 0.10, wMelody = 0.15;
+    const double wInstruments = 0.15 + 0.2 * acc;
+    const double wScale = 0.05 + 0.2 * acc;
+    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale;
+    s.total = (wCoverage * coverage + wInstruments * instruments + wDrums * drums
+               + wMelody * melody + wScale * scale) / sum;
+    s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
+                   .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
+                   .arg(drumsPresent ? QStringLiteral("yes") : QStringLiteral("no"), leadText)
+                   .arg(int(std::lround(scale * 100.0)));
+    return s;
+}
+
+int SongPlan::entryTick(const GeneratedSplice::Analysis &a, int ticksPerBar) {
+    if (ticksPerBar <= 0) {
+        return 0;
+    }
+    for (const GeneratedSplice::NoteInfo &n : a.notes) { // sorted by tick
+        if (n.channel != 9) {
+            return (n.tick / ticksPerBar) * ticksPerBar;
+        }
+    }
+    return 0;
+}

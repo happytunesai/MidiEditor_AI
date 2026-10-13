@@ -1,8 +1,12 @@
 #include "GeneratorTools.h"
 
+#include "SongBuilder.h"
+#include "SongPlan.h"
+
 #include "../gui/MainWindow.h"
 
 #include <QCoreApplication>
+#include <QJsonDocument>
 #include <QRegularExpression>
 #include <QTimer>
 
@@ -14,6 +18,7 @@ namespace {
 const QString kGenerate = QStringLiteral("generate_midi");
 const QString kGetVariant = QStringLiteral("get_generated_variant");
 const QString kApply = QStringLiteral("apply_generated_variant");
+const QString kBuildSong = QStringLiteral("build_song");
 
 QJsonObject failure(const QString &error) {
     QJsonObject r;
@@ -59,11 +64,12 @@ bool GeneratorTools::enabled() {
 }
 
 bool GeneratorTools::handles(const QString &toolName) {
-    return toolName == kGenerate || toolName == kGetVariant || toolName == kApply;
+    return toolName == kGenerate || toolName == kGetVariant || toolName == kApply
+        || toolName == kBuildSong;
 }
 
 bool GeneratorTools::isAsync(const QString &toolName) {
-    return toolName == kGenerate;
+    return toolName == kGenerate || toolName == kBuildSong;
 }
 
 QJsonArray GeneratorTools::schemas() {
@@ -148,30 +154,36 @@ QJsonArray GeneratorTools::schemas() {
             "prompt came from, or open it as a new document.",
             p));
     }
+    {
+        QJsonObject p;
+        p["plan"] = QJsonObject{
+            {"type", "string"},
+            {"description", "The song plan as JSON text: {title, bpm, timeSignature, key, band "
+                            "[GM programs], drumKit, model, sections [{name, bars, source "
+                            "compose|continue|repeat, instruments, drums, temperature, of, "
+                            "transpose, intent}]} - see the MidiCreator guide."}};
+        p["aiPicks"] = nullable(QJsonObject{{"type", "boolean"}},
+                                "Let MidiPilot's language model pick each section's variant "
+                                "(default false: the heuristic score picks).");
+        p["weirdness"] = nullable(QJsonObject{{"type", "number"}},
+                                  "0-1 (default 0.5): randomness of the generator.");
+        p["accuracy"] = nullable(QJsonObject{{"type", "number"}},
+                                 "0-1 (default 0.5): how strictly variants must have the wanted "
+                                 "instruments and stay in key.");
+        tools.append(makeTool(
+            kBuildSong,
+            "EXPERIMENTAL MidiCreator Song Builder: builds a WHOLE song from a plan into a new "
+            "tab, section by section (compose = new material, continue = continue the song, "
+            "repeat = copy an earlier section). Takes several minutes and one generator run per "
+            "compose/continue section of the user's GPU quota - plan first, tell the user the "
+            "number of runs, then call it once. Returns the sections with their bars and picks.",
+            p));
+    }
     return tools;
 }
 
 QString GeneratorTools::normalizeKey(const QString &key) {
-    QString k = key.trimmed();
-    if (k.isEmpty() || k.compare(QLatin1String("auto"), Qt::CaseInsensitive) == 0) {
-        return QStringLiteral("auto");
-    }
-    k.remove(QLatin1Char(' '));
-    k.replace(QRegularExpression(QStringLiteral("(?i)minor$|min$")), QStringLiteral("m"));
-    k.replace(QRegularExpression(QStringLiteral("(?i)major$|maj$")), QString());
-    static const QRegularExpression re(QStringLiteral("^([A-Ga-g])([#b\\x{266F}\\x{266D}]?)(m?)$"));
-    const QRegularExpressionMatch m = re.match(k);
-    if (!m.hasMatch()) {
-        return key.trimmed();
-    }
-    QString out = m.captured(1).toUpper();
-    const QString accidental = m.captured(2);
-    if (accidental == QLatin1String("#") || accidental == QString(QChar(0x266F))) {
-        out += QChar(0x266F);
-    } else if (accidental == QLatin1String("b") || accidental == QString(QChar(0x266D))) {
-        out += QChar(0x266D);
-    }
-    return out + m.captured(3);
+    return MidiComposerBackend::normalizeKey(key);
 }
 
 QString GeneratorTools::requestFromArgs(const QJsonObject &args, MidiComposerBackend::Request *r,
@@ -291,7 +303,8 @@ QJsonObject GeneratorTools::execute(const QString &toolName, const QJsonObject &
 }
 
 std::function<void()> GeneratorTools::executeAsync(const QString &toolName, const QJsonObject &args,
-                                                   MidiFile *file, const QString &actor,
+                                                   MidiFile *file, MainWindow *mainWindow,
+                                                   const QString &actor,
                                                    std::function<void(const QJsonObject &)> done) {
     // Errors before the run starts are delivered on the next event-loop pass
     // as well: the caller never sees done() inside this call.
@@ -299,6 +312,78 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
         return std::function<void()>([]() {});
     };
+    if (toolName == kBuildSong) {
+        const QJsonValue planValue = args.value(QStringLiteral("plan"));
+        const QString planText = planValue.isObject()
+            ? QString::fromUtf8(QJsonDocument(planValue.toObject()).toJson())
+            : planValue.toString();
+        const SongPlan::Plan plan = SongPlan::parse(planText);
+        if (!plan.ok) {
+            return deliverLater(failure(plan.error));
+        }
+        SongBuilder::Options options;
+        options.aiPicks = args.value(QStringLiteral("aiPicks")).toBool(false);
+        options.weirdness = qBound(0.0, args.value(QStringLiteral("weirdness")).toDouble(0.5), 1.0);
+        options.accuracy = qBound(0.0, args.value(QStringLiteral("accuracy")).toDouble(0.5), 1.0);
+        SongBuilder *builder = SongBuilder::instance();
+        auto pending = std::make_shared<bool>(true);
+        auto connections = std::make_shared<QList<QMetaObject::Connection>>();
+        auto finish = [pending, connections, done](const QJsonObject &result) {
+            if (!*pending) {
+                return;
+            }
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) {
+                QObject::disconnect(c);
+            }
+            done(result);
+        };
+        const QStringList warnings = plan.warnings;
+        connections->append(QObject::connect(builder, &SongBuilder::finished, builder,
+            [builder, mainWindow, warnings, finish](const QString &summary) {
+                QJsonObject r = builder->report(mainWindow);
+                r[QStringLiteral("success")] = true;
+                r[QStringLiteral("summary")] = summary;
+                if (!warnings.isEmpty()) {
+                    r[QStringLiteral("planWarnings")] = QJsonArray::fromStringList(warnings);
+                }
+                finish(r);
+            }));
+        connections->append(QObject::connect(builder, &SongBuilder::failed, builder,
+            [builder, mainWindow, finish](const QString &error) {
+                QJsonObject r = builder->report(mainWindow);
+                r[QStringLiteral("success")] = false;
+                r[QStringLiteral("error")] = error;
+                r[QStringLiteral("note")] = QStringLiteral(
+                    "The song so far stays open; the Song Plan tab can resume the build.");
+                finish(r);
+            }));
+        connections->append(QObject::connect(builder, &SongBuilder::stopped, builder,
+            [builder, mainWindow, finish]() {
+                QJsonObject r = builder->report(mainWindow);
+                r[QStringLiteral("success")] = false;
+                r[QStringLiteral("error")] = QStringLiteral("The build was stopped.");
+                finish(r);
+            }));
+        QString error;
+        if (!builder->start(plan, mainWindow, options, actor, &error)) {
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) {
+                QObject::disconnect(c);
+            }
+            return deliverLater(failure(error));
+        }
+        return [pending, connections, builder]() {
+            if (!*pending) {
+                return;
+            }
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) {
+                QObject::disconnect(c);
+            }
+            builder->stop();
+        };
+    }
     if (toolName != kGenerate) {
         return deliverLater(failure(QStringLiteral("%1 is not asynchronous.").arg(toolName)));
     }

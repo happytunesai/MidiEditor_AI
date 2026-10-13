@@ -4098,7 +4098,8 @@ std::function<void()> ToolDefinitions::executeToolAsync(const QString &toolName,
         QTimer::singleShot(0, QCoreApplication::instance(), [done, argError]() { done(argError); });
         return []() {};
     }
-    return GeneratorTools::executeAsync(toolName, args, file, protocolActorPrefix(source), done);
+    return GeneratorTools::executeAsync(toolName, args, file, mainWindowOf(widget),
+                                        protocolActorPrefix(source), done);
 #else
     Q_UNUSED(args);
     Q_UNUSED(file);

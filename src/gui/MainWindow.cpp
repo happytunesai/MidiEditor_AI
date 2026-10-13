@@ -155,6 +155,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "MidiPilotWidget.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 #include "../generator/MidiCreatorWidget.h"
+#include "../generator/SongPlanWidget.h"
 #endif
 #include "DocumentManager.h"
 #include "DocumentTabBar.h"
@@ -1258,16 +1259,22 @@ MainWindow::MainWindow(QString initFile)
     _midiPilotDock->setObjectName("midiPilotDock"); // Phase 37.2: targeted by brand QSS
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     // Experimental MidiCreator (issue #16, playground): MIDI-generation models
-    // as a surface of their own - a second tab INSIDE the MidiPilot dock, so the
-    // MidiPilot toggle opens and closes both and the tab bar on top switches
-    // between them.
+    // as surfaces of their own - tabs INSIDE the MidiPilot dock, so the
+    // MidiPilot toggle opens and closes them all and the tab bar on top
+    // switches between them: the chat, the Suno-style Song Plan (a song from a
+    // description: the language model plans, the MIDI model composes) and the
+    // MidiCreator with every knob of the generator.
     _midiCreatorWidget = new MidiCreatorWidget(this);
+    _songPlanWidget = new SongPlanWidget(this);
     _midiPilotTabs = new QTabWidget(_midiPilotDock);
     _midiPilotTabs->setObjectName("midiPilotTabs");
     _midiPilotTabs->addTab(_midiPilotWidget, tr("MidiPilot"));
+    _midiPilotTabs->addTab(_songPlanWidget, tr("Song Plan"));
     _midiPilotTabs->addTab(_midiCreatorWidget, tr("MidiCreator"));
-    _midiPilotTabs->setTabToolTip(1, tr("Experimental: MIDI generation with a Hugging Face "
-                                        "model (playground build)"));
+    _midiPilotTabs->setTabToolTip(1, tr("Experimental: a whole song from a description - the "
+                                        "language model plans, the MIDI model composes"));
+    _midiPilotTabs->setTabToolTip(2, tr("Experimental: MIDI generation with a Hugging Face "
+                                        "model, every knob (playground build)"));
     _midiPilotDock->setWidget(_midiPilotTabs);
 #else
     _midiPilotDock->setWidget(_midiPilotWidget);

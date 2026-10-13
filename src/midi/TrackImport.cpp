@@ -14,7 +14,8 @@
 
 int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QString &label,
                        const std::function<int(int)> &tickMap,
-                       const std::function<int(MidiEvent *)> &channelMap) {
+                       const std::function<int(MidiEvent *)> &channelMap,
+                       const std::function<void(MidiEvent *)> &adjust) {
     if (!dst || tracks.isEmpty()) {
         return -1;
     }
@@ -31,6 +32,10 @@ int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QStrin
     QVector<MidiTrack *> dstTracks;
     dstTracks.reserve(tracks.size());
     for (const Track &t : tracks) {
+        if (t.existing) {
+            dstTracks.append(t.existing);
+            continue;
+        }
         dst->addTrack();
         MidiTrack *track = dst->tracks()->last();
         if (!t.name.isNull()) {
@@ -73,6 +78,10 @@ int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QStrin
                     offClone->setOnEvent(onClone); // links both directions
                     offTick = targetTick(onOrig->offEvent()->midiTime());
                 }
+            }
+            if (adjust) {
+                ev->setFile(nullptr); // a setter's undo record must not reach any file
+                adjust(ev);
             }
             ev->setFile(dst);
             ev->setChannel(it.key(), false);

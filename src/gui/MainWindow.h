@@ -84,6 +84,7 @@ class PostUpdateDialog;
 class MidiPilotWidget;
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 class MidiCreatorWidget;
+class SongPlanWidget;
 #endif
 class MidiVisualizerWidget;
 class LyricVisualizerWidget;
@@ -2060,6 +2061,7 @@ private:
      *  top switches between them. */
     QTabWidget *_midiPilotTabs = nullptr;
     MidiCreatorWidget *_midiCreatorWidget = nullptr;
+    SongPlanWidget *_songPlanWidget = nullptr;
 #endif
 
 #ifdef FLUIDSYNTH_SUPPORT

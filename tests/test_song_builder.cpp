@@ -1,0 +1,544 @@
+/*
+ * test_song_builder
+ *
+ * Experimental MidiCreator (playground): the Song Builder's pure parts.
+ *
+ *  1. SongPlan::parse(): a full plan; the corrections it makes (clamped bpm,
+ *     unknown meter/key/kit, band duplicates and range, instruments outside
+ *     the band, repeat of an unknown section, a first section that cannot
+ *     continue) and the hard errors (no band, no sections, too many bars);
+ *     code fences around the JSON; toJson() round trip; describe().
+ *  2. Keys: key signatures and scales in the Space's spelling.
+ *  3. defaultLength(), weirdness -> temperature/top-p/top-k, the planner
+ *     messages.
+ *  4. scoreVariant(): coverage, wanted instruments, drums, key - and that
+ *     accuracy weighs instruments and key more; entryTick() skips a compose
+ *     variant's count-in, coverage counts the bars pitched notes sound in.
+ *  5. SongAssembly on real MidiFiles: the empty song (tracks, programs,
+ *     tempo, meter, key), a compose variant placed by GM program and cut at
+ *     the section end (also from its entry bar), a continuation into the
+ *     existing tracks, a repeat with transposition (drums untouched),
+ *     markers - each one undo step.
+ */
+
+#include <QtTest/QtTest>
+#include <QColor>
+#include <QDir>
+#include <QFile>
+#include <QObject>
+
+#include "../src/generator/GeneratedSplice.h"
+#include "../src/generator/MidiSnippet.h"
+#include "../src/generator/SongAssembly.h"
+#include "../src/generator/SongPlan.h"
+#include "../src/midi/MidiChannel.h"
+#include "../src/midi/MidiFile.h"
+#include "../src/midi/MidiTrack.h"
+#include "../src/protocol/Protocol.h"
+#include "../src/MidiEvent/KeySignatureEvent.h"
+#include "../src/MidiEvent/MidiEvent.h"
+#include "../src/MidiEvent/NoteOnEvent.h"
+#include "../src/MidiEvent/OffEvent.h"
+#include "../src/MidiEvent/TempoChangeEvent.h"
+#include "../src/MidiEvent/TextEvent.h"
+#include "../src/MidiEvent/TimeSignatureEvent.h"
+
+#include "../src/gui/Appearance.h"
+QColor Appearance::borderColor() { return QColor(); }
+QColor *Appearance::channelColor(int) {
+    static QColor c(128, 128, 128);
+    return &c;
+}
+QColor *Appearance::trackColor(int) {
+    static QColor c(128, 128, 128);
+    return &c;
+}
+
+#include "../src/gui/EventWidget.h"
+void EventWidget::setEvents(QList<MidiEvent *>) {}
+void EventWidget::reload() {}
+QList<MidiEvent *> EventWidget::events() { return {}; }
+
+using MidiSnippet::RawEvent;
+using SongPlan::Source;
+
+class TestSongBuilder : public QObject {
+    Q_OBJECT
+
+private:
+    static const char *pirate() {
+        return R"({"title": "Rum and Thunder", "bpm": 170, "timeSignature": "4/4", "key": "Dm",
+                  "band": [21, 110, 30, 34], "drumKit": "Power", "model": null,
+                  "sections": [
+                    {"name": "Intro", "bars": 8, "source": "compose", "instruments": [21],
+                     "drums": false, "temperature": 0.9, "intent": "lonely accordion"},
+                    {"name": "Verse 1", "bars": 16, "source": "continue"},
+                    {"name": "Chorus", "bars": 16, "source": "compose", "instruments": [110, 30, 34],
+                     "drums": true},
+                    {"name": "Chorus 2", "source": "repeat", "of": "Chorus", "transpose": 2}]})";
+    }
+    static QByteArray note(int ch, int pitch, bool on) {
+        QByteArray b;
+        b.append(char((on ? 0x90 : 0x80) | ch)).append(char(pitch)).append(char(on ? 90 : 0));
+        return b;
+    }
+    static MidiFile *load(const QByteArray &bytes) {
+        const QString path = QDir::temp().filePath(
+            QStringLiteral("test_song_builder_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
+        QFile file(path);
+        file.open(QIODevice::WriteOnly);
+        file.write(bytes);
+        file.close();
+        bool ok = false;
+        MidiFile *f = new MidiFile(path, &ok);
+        QFile::remove(path);
+        return ok ? f : nullptr;
+    }
+    static QList<NoteOnEvent *> notesOn(MidiFile *f, int ch) {
+        QList<NoteOnEvent *> out;
+        QMultiMap<int, MidiEvent *> *map = f->channel(ch)->eventMap();
+        for (auto it = map->begin(); it != map->end(); ++it) {
+            if (auto *on = dynamic_cast<NoteOnEvent *>(it.value())) out << on;
+        }
+        return out;
+    }
+    static GeneratedSplice::NoteInfo ni(int tick, int ch, int pitch, int dur = 200) {
+        GeneratedSplice::NoteInfo n;
+        n.tick = tick;
+        n.channel = ch;
+        n.pitch = pitch;
+        n.velocity = 90;
+        n.duration = dur;
+        return n;
+    }
+
+private slots:
+
+    // ---- 1. parse ---------------------------------------------------------------
+
+    void parse_fullPlan() {
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.warnings.isEmpty(), qPrintable(p.warnings.join("; ")));
+        QCOMPARE(p.title, QStringLiteral("Rum and Thunder"));
+        QCOMPARE(p.bpm, 170);
+        QCOMPARE(p.key, QStringLiteral("Dm"));
+        QCOMPARE(p.band, QList<int>({21, 110, 30, 34}));
+        QCOMPARE(p.drumKit, QStringLiteral("Power"));
+        QCOMPARE(p.sections.size(), 4);
+        QCOMPARE(p.sections[0].source, Source::Compose);
+        QCOMPARE(p.sections[0].drums, false);
+        QCOMPARE(p.sections[1].source, Source::Continue);
+        QCOMPARE(p.sections[2].instruments, QList<int>({110, 30, 34}));
+        QCOMPARE(p.sections[3].source, Source::Repeat);
+        QCOMPARE(p.sections[3].repeatOf, QStringLiteral("Chorus"));
+        QCOMPARE(p.sections[3].bars, 16); // taken from the original
+        QCOMPARE(p.sections[3].transpose, 2);
+        QCOMPARE(p.totalBars(), 56);
+        QCOMPARE(p.quartersPerBar(), 4.0);
+        QVERIFY(qAbs(p.seconds() - 56 * 4 * 60.0 / 170.0) < 0.01);
+    }
+
+    void parse_toleratesFencesAndCorrects() {
+        const QString text = QStringLiteral(
+            "Here is your plan:\n```json\n"
+            "{\"bpm\": 300, \"timeSignature\": \"5/4\", \"key\": \"H-moll\", \"band\": [73, 73, 200, 46],"
+            " \"drumKit\": \"Metal\", \"sections\": ["
+            "  {\"name\": \"Verse\", \"source\": \"continue\", \"bars\": 99},"
+            "  {\"name\": \"Verse\", \"source\": \"compose\", \"instruments\": [73, 0]},"
+            "  {\"name\": \"Hook\", \"source\": \"repeat\", \"of\": \"Bridge\"}]}\n```\nEnjoy!");
+        const SongPlan::Plan p = SongPlan::parse(text);
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.title, QStringLiteral("Untitled song"));
+        QCOMPARE(p.bpm, 240);
+        QCOMPARE(p.timeSignature, QStringLiteral("4/4"));
+        QCOMPARE(p.key, QStringLiteral("auto"));
+        QCOMPARE(p.band, QList<int>({73, 46}));
+        QCOMPARE(p.drumKit, QStringLiteral("Standard"));
+        QCOMPARE(p.sections[0].source, Source::Compose); // the first section cannot continue
+        QCOMPARE(p.sections[0].bars, 64);
+        QCOMPARE(p.sections[1].name, QStringLiteral("Verse (2)"));
+        QCOMPARE(p.sections[1].instruments, QList<int>({73}));
+        QCOMPARE(p.sections[2].source, Source::Continue); // repeat of an unknown section
+        QVERIFY(p.warnings.size() >= 7);
+    }
+
+    void parse_errors() {
+        QVERIFY(!SongPlan::parse(QStringLiteral("no json here")).ok);
+        QVERIFY(!SongPlan::parse(QStringLiteral("{\"band\": [], \"sections\": [{}]}")).ok);
+        QVERIFY(!SongPlan::parse(QStringLiteral("{\"band\": [0], \"sections\": []}")).ok);
+        QString many = QStringLiteral("{\"band\": [0], \"sections\": [");
+        for (int i = 0; i < 8; ++i) {
+            many += QStringLiteral("{\"name\": \"S%1\", \"bars\": 64},").arg(i);
+        }
+        many.chop(1);
+        many += QStringLiteral("]}");
+        const SongPlan::Plan tooLong = SongPlan::parse(many);
+        QVERIFY(!tooLong.ok);
+        QVERIFY(tooLong.error.contains("512"));
+    }
+
+    void toJson_roundTripAndDescribe() {
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
+        QVERIFY2(again.ok, qPrintable(again.error));
+        QCOMPARE(again.title, p.title);
+        QCOMPARE(again.bpm, p.bpm);
+        QCOMPARE(again.band, p.band);
+        QCOMPARE(again.sections.size(), p.sections.size());
+        for (int i = 0; i < p.sections.size(); ++i) {
+            QCOMPARE(again.sections[i].name, p.sections[i].name);
+            QCOMPARE(again.sections[i].source, p.sections[i].source);
+            QCOMPARE(again.sections[i].bars, p.sections[i].bars);
+        }
+        const QString d = SongPlan::describe(p);
+        QVERIFY(d.contains("Rum and Thunder: 170 BPM"));
+        QVERIFY(d.contains("4. Chorus 2 - 16 bars - repeat of Chorus (+2)"));
+        QVERIFY(d.contains("2. Verse 1 - 16 bars - continue"));
+    }
+
+    // ---- 2. keys -----------------------------------------------------------------
+
+    void keys() {
+        int sharps = 99;
+        bool minor = false;
+        QVERIFY(SongPlan::keySignature("Dm", &sharps, &minor));
+        QCOMPARE(sharps, -1);
+        QVERIFY(minor);
+        QVERIFY(SongPlan::keySignature("F#m", &sharps, &minor));
+        QCOMPARE(sharps, 3);
+        QVERIFY(SongPlan::keySignature("Bb", &sharps, &minor));
+        QCOMPARE(sharps, -2);
+        QVERIFY(!minor);
+        QVERIFY(!SongPlan::keySignature("auto", &sharps, &minor));
+        QVERIFY(!SongPlan::keySignature("Q", &sharps, &minor));
+        QCOMPARE(SongPlan::scalePitchClasses("Dm"), QSet<int>({2, 4, 5, 7, 9, 10, 0}));
+        QCOMPARE(SongPlan::scalePitchClasses("E"), QSet<int>({4, 6, 8, 9, 11, 1, 3}));
+        QVERIFY(SongPlan::scalePitchClasses("auto").isEmpty());
+    }
+
+    // ---- 3. budgets, weirdness, messages -----------------------------------------
+
+    void lengthsWeirdnessMessages() {
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[2]), 850);  // (16 + 1) bars x 4 x (3 + 2 drums) x 2.5
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 1020); // 17 x 4 x (4 + 2) x 2.5
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[0]), 128);  // 9 x 4 x 1 x 2.5 -> minimum
+        SongPlan::Section big = p.sections[1];
+        big.bars = 32;
+        QCOMPARE(SongPlan::defaultLength(p, big), 1024);           // the Space's maximum
+        SongPlan::Section fixed = p.sections[0];
+        fixed.length = 300;
+        QCOMPARE(SongPlan::defaultLength(p, fixed), 300);
+
+        QVERIFY(qAbs(SongPlan::effectiveTemperature(0.95, 0.5) - 0.95) < 1e-9);
+        QVERIFY(qAbs(SongPlan::effectiveTemperature(0.95, 0.0) - 0.75) < 1e-9);
+        QVERIFY(qAbs(SongPlan::effectiveTemperature(0.95, 1.0) - 1.15) < 1e-9);
+        QVERIFY(SongPlan::effectiveTopP(1.0) > SongPlan::effectiveTopP(0.0));
+        QVERIFY(SongPlan::effectiveTopK(1.0) > SongPlan::effectiveTopK(0.0));
+
+        SongPlan::Brief b;
+        b.style = QStringLiteral("pirate metal");
+        b.description = QStringLiteral("a storm at sea");
+        b.exclude = QStringLiteral("no synths");
+        b.minutes = 4.0;
+        const QString m = SongPlan::plannerUserMessage(b);
+        QVERIFY(m.contains("Style: pirate metal"));
+        QVERIFY(m.contains("Exclude (never use"));
+        QVERIFY(m.contains("at least 4.0 minutes"));
+        QVERIFY(SongPlan::refineUserMessage("{}", "longer chorus").contains("Change request: longer chorus"));
+        QVERIFY(SongPlan::plannerSystemPrompt().contains("\"sections\""));
+    }
+
+    // ---- 4. scoring ----------------------------------------------------------------
+
+    void scoreVariant() {
+        // 4 bars of 4/4 at 480 tpq; wanted: flute (73) + drums
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73};
+        in.wantDrums = true;
+        in.scale = SongPlan::scalePitchClasses("C");
+
+        GeneratedSplice::Analysis good;
+        good.ok = true;
+        good.ticksPerQuarter = 480;
+        good.programs = {{0, 73}};
+        const int melody[] = {60, 62, 64, 65, 67, 69, 71, 72};
+        for (int i = 0; i < 8; ++i) good.notes << ni(i * 960, 0, melody[i], 400);
+        for (int i = 0; i < 16; ++i) good.notes << ni(i * 480, 9, 36, 30);
+
+        GeneratedSplice::Analysis drumsOnly;
+        drumsOnly.ok = true;
+        drumsOnly.ticksPerQuarter = 480;
+        for (int i = 0; i < 16; ++i) drumsOnly.notes << ni(i * 480, 9, 36, 30);
+
+        GeneratedSplice::Analysis outOfKey = good;
+        for (GeneratedSplice::NoteInfo &n : outOfKey.notes) {
+            if (n.channel == 0) n.pitch += 1; // C# major-ish: mostly outside C
+        }
+
+        const SongPlan::Score sGood = SongPlan::scoreVariant(good, in);
+        const SongPlan::Score sDrums = SongPlan::scoreVariant(drumsOnly, in);
+        QVERIFY2(sGood.total > 0.9, qPrintable(sGood.reason));
+        QVERIFY(sDrums.total < sGood.total - 0.2);
+        QVERIFY(sGood.reason.contains("covers 4/4 bars"));
+        QVERIFY(sGood.reason.contains("1/1 instruments"));
+
+        in.accuracy = 0.0;
+        const double looseGap = SongPlan::scoreVariant(good, in).total - SongPlan::scoreVariant(outOfKey, in).total;
+        in.accuracy = 1.0;
+        const double strictGap = SongPlan::scoreVariant(good, in).total - SongPlan::scoreVariant(outOfKey, in).total;
+        QVERIFY2(strictGap > looseGap, qPrintable(QStringLiteral("%1 vs %2").arg(strictGap).arg(looseGap)));
+        QCOMPARE(SongPlan::scoreVariant(GeneratedSplice::Analysis(), in).total, 0.0);
+    }
+
+    void entryTick_skipsTheCountIn() {
+        // Full-band compose output: a drum count-in in bar 1, the band from bar 2.
+        GeneratedSplice::Analysis band;
+        band.ok = true;
+        band.ticksPerQuarter = 480;
+        band.notes << ni(480, 9, 38) << ni(1440, 9, 38) << ni(1920, 0, 62, 1900) << ni(1920, 9, 36);
+        QCOMPARE(SongPlan::entryTick(band, 1920), 1920);
+        // a pickup in bar 3 (beat 4): the section starts with that bar
+        GeneratedSplice::Analysis pickup;
+        pickup.ok = true;
+        pickup.notes << ni(0, 9, 36) << ni(5280, 1, 69);
+        QCOMPARE(SongPlan::entryTick(pickup, 1920), 3840);
+        // a melody from tick 0, drums only, nothing at all: no shift
+        GeneratedSplice::Analysis solo;
+        solo.notes << ni(0, 0, 74);
+        QCOMPARE(SongPlan::entryTick(solo, 1920), 0);
+        GeneratedSplice::Analysis drums;
+        drums.notes << ni(960, 9, 36);
+        QCOMPARE(SongPlan::entryTick(drums, 1920), 0);
+        QCOMPARE(SongPlan::entryTick(GeneratedSplice::Analysis(), 1920), 0);
+
+        // Coverage counts the bars pitched notes SOUND in: from tick 0 the
+        // count-in bar is empty (3 of 4), from the entry all 4 bars are
+        // covered - a note held over two bars covers both.
+        GeneratedSplice::Analysis held;
+        held.ok = true;
+        held.ticksPerQuarter = 480;
+        held.programs = {{0, 73}};
+        held.notes << ni(480, 9, 38) << ni(1920, 0, 60, 960) << ni(3840, 0, 64, 3840)
+                   << ni(7680, 0, 67, 960) << ni(9600, 0, 65, 960);
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73};
+        in.sectionStartTick = 0;
+        QVERIFY2(SongPlan::scoreVariant(held, in).reason.contains("covers 3/4 bars"),
+                 qPrintable(SongPlan::scoreVariant(held, in).reason));
+        in.sectionStartTick = SongPlan::entryTick(held, 1920);
+        QCOMPARE(in.sectionStartTick, 1920);
+        QVERIFY2(SongPlan::scoreVariant(held, in).reason.contains("covers 4/4 bars"),
+                 qPrintable(SongPlan::scoreVariant(held, in).reason));
+    }
+
+    // ---- 5. assembly -----------------------------------------------------------------
+
+    void emptySong_layoutTracksAndConductor() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        QList<int> band;
+        for (int i = 0; i < 10; ++i) band << i * 8; // 10 instruments: channels skip 9
+        SongPlan::Plan big = p;
+        big.band = band;
+        const SongAssembly::BandLayout bigLayout = SongAssembly::layoutFor(big);
+        QCOMPARE(bigLayout.channels, QList<int>({0, 1, 2, 3, 4, 5, 6, 7, 8, 10}));
+        QCOMPARE(bigLayout.channelForProgram(9), 1);     // same family as 8
+        QCOMPARE(bigLayout.channelForProgram(127), -1);  // family 15 not in the band
+
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        QCOMPARE(layout.channels, QList<int>({0, 1, 2, 3}));
+        QVERIFY(layout.drums);
+        QCOMPARE(layout.drumProgram, 16); // Power
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        QVERIFY(song);
+        QCOMPARE(song->ticksPerQuarter(), 480);
+        QCOMPARE(song->numTracks(), 6); // conductor + 4 + drums
+        QCOMPARE(song->track(1)->name(), MidiFile::gmInstrumentName(21));
+        QCOMPARE(song->track(5)->name(), QStringLiteral("Drums"));
+        QCOMPARE(song->channel(1)->progAtTick(0), 110);
+        QCOMPARE(song->channel(9)->progAtTick(0), 16);
+        int bpm = 0;
+        for (MidiEvent *ev : song->channel(17)->eventMap()->values()) {
+            if (auto *t = dynamic_cast<TempoChangeEvent *>(ev)) bpm = t->beatsPerQuarter();
+        }
+        QCOMPARE(bpm, 170);
+        int num = 0, denum = 0;
+        song->meterAt(0, &num, &denum);
+        QCOMPARE(num, 4);
+        bool keyFound = false;
+        for (MidiEvent *ev : song->channel(16)->eventMap()->values()) {
+            if (auto *k = dynamic_cast<KeySignatureEvent *>(ev)) keyFound = k->tonality() == -1 && k->minor();
+        }
+        QVERIFY(keyFound);
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        QCOMPARE(tracks.size(), 5);
+        QCOMPARE(tracks.value(2), song->track(3));
+        QCOMPARE(tracks.value(9), song->track(5));
+        QCOMPARE(SongAssembly::ticksPerBar(song, p), 1920);
+    }
+
+    void placeComposed_byProgramCutAtTheEnd() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p); // 21 ch0, 110 ch1, 30 ch2, 34 ch3
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        // The variant: fiddle (110) on ITS ch 0, overdriven guitar (29 ~ family of 30) on ch 1,
+        // a choir (52 - no family in the band) on ch 2, drums on 9.
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        t.append({{0, 0, QByteArray("\xC0\x6E", 2)}, {0, 2, note(0, 74, true)}, {400, 1, note(0, 74, false)},
+                  {3840, 2, note(0, 76, true)}, {4400, 1, note(0, 76, false)}}); // 2nd note past 2 bars
+        t.append({{0, 0, QByteArray("\xC1\x1D", 2)}, {1900, 2, note(1, 50, true)}, {2500, 1, note(1, 50, false)}});
+        t.append({{0, 0, QByteArray("\xC2\x34", 2)}, {0, 2, note(2, 60, true)}, {100, 1, note(2, 60, false)}});
+        t.append({{0, 2, note(9, 36, true)}, {30, 1, note(9, 36, false)}});
+        MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
+        QVERIFY(variant);
+        const int start = 1920, end = 1920 + 2 * 1920; // bars 2-3
+        const int steps = song->protocol()->stepsBack();
+        const int placed = SongAssembly::placeComposed(song, variant, layout, tracks, start, end,
+                                                       QStringLiteral("Song: Chorus (v1)"));
+        QCOMPARE(placed, 3); // fiddle 74, guitar 50, drum; the choir and the late fiddle note dropped
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        const QList<NoteOnEvent *> fiddle = notesOn(song, 1);
+        QCOMPARE(fiddle.size(), 1);
+        QCOMPARE(fiddle[0]->midiTime(), 1920);
+        QCOMPARE(fiddle[0]->track(), tracks.value(1));
+        const QList<NoteOnEvent *> guitar = notesOn(song, 2);
+        QCOMPARE(guitar.size(), 1);
+        QCOMPARE(guitar[0]->midiTime(), 1920 + 1900);
+        QCOMPARE(guitar[0]->offEvent()->midiTime(), 1920 + 2500);
+        QCOMPARE(notesOn(song, 9).size(), 1);
+        QVERIFY(notesOn(song, 0).isEmpty());
+        QVERIFY(notesOn(song, 3).isEmpty());
+    }
+
+    void placeComposed_fromTheEntryBar() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        // count-in: a snare in bar 1; the fiddle from bar 2 (to bar 4), a kick in bar 2
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        t.append({{0, 0, QByteArray("\xC0\x6E", 2)}, {1920, 2, note(0, 74, true)}, {2400, 1, note(0, 74, false)},
+                  {5760, 2, note(0, 76, true)}, {6000, 1, note(0, 76, false)}});
+        t.append({{480, 2, note(9, 38, true)}, {500, 1, note(9, 38, false)},
+                  {1920, 2, note(9, 36, true)}, {1950, 1, note(9, 36, false)}});
+        MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
+        QVERIFY(variant);
+        const int start = 7680, end = 7680 + 2 * 1920; // a 2-bar section at bar 5
+        const int placed = SongAssembly::placeComposed(song, variant, layout, tracks, start, end,
+                                                       QStringLiteral("Song: Chorus (v1)"), 1920);
+        QCOMPARE(placed, 2); // fiddle 74 + kick; the count-in snare and the note past 2 bars left out
+        const QList<NoteOnEvent *> fiddle = notesOn(song, 1);
+        QCOMPARE(fiddle.size(), 1);
+        QCOMPARE(fiddle[0]->midiTime(), start);
+        QCOMPARE(fiddle[0]->offEvent()->midiTime(), start + 480);
+        const QList<NoteOnEvent *> drums = notesOn(song, 9);
+        QCOMPARE(drums.size(), 1);
+        QCOMPARE(drums[0]->note(), 36);
+        QCOMPARE(drums[0]->midiTime(), start);
+    }
+
+    void placeContinuation_intoExistingTracks() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        // prompt: one note on the song's ch 1 in bar 1; window at 0, 480 tpq
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.startTick = 0;
+        prompt.endTick = 1920;
+        prompt.channels = {1};
+        prompt.trackNames = {{1, QStringLiteral("Fiddle")}};
+        prompt.notes = {{0, 1, 62}};
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        t.append({{0, 2, note(0, 62, true)}, {400, 1, note(0, 62, false)},       // the prompt note
+                  {1500, 2, note(0, 63, true)}, {1700, 1, note(0, 63, false)},   // before the section
+                  {1920, 2, note(0, 64, true)}, {2300, 1, note(0, 64, false)},   // in it
+                  {3800, 2, note(0, 65, true)}, {4200, 1, note(0, 65, false)}}); // cut at the end
+        MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
+        QVERIFY(variant);
+        const GeneratedSplice::Plan plan = GeneratedSplice::plan(variant, prompt, QStringLiteral("v1"));
+        QVERIFY2(plan.ok, qPrintable(plan.error));
+        const int tracksBefore = song->numTracks();
+        const int placed = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920, 3840,
+                                                           QStringLiteral("Song: Verse (v1)"));
+        QCOMPARE(placed, 2);
+        QCOMPARE(song->numTracks(), tracksBefore); // no new tracks
+        const QList<NoteOnEvent *> fiddle = notesOn(song, 1);
+        QCOMPARE(fiddle.size(), 2);
+        QCOMPARE(fiddle[0]->midiTime(), 1920);
+        QCOMPARE(fiddle[0]->track(), tracks.value(1));
+        QCOMPARE(fiddle[1]->midiTime(), 3800);
+        QCOMPARE(fiddle[1]->offEvent()->midiTime(), 3840); // cut at the section end
+    }
+
+    void repeatSection_transposesPitchedNotesOnly() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        song->channel(1)->insertNote(62, 0, 400, 90, tracks.value(1), false);
+        song->channel(1)->insertNote(65, 1000, 1900, 90, tracks.value(1), false);
+        song->channel(9)->insertNote(36, 0, 30, 100, tracks.value(9), false);
+        const int steps = song->protocol()->stepsBack();
+        const int copied = SongAssembly::repeatSection(song, 0, 1920, 3840, 2,
+                                                       QStringLiteral("Song: Chorus 2 (repeat)"));
+        QCOMPARE(copied, 3);
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        const QList<NoteOnEvent *> fiddle = notesOn(song, 1);
+        QCOMPARE(fiddle.size(), 4);
+        QCOMPARE(fiddle[2]->midiTime(), 3840);
+        QCOMPARE(fiddle[2]->note(), 64);
+        QCOMPARE(fiddle[3]->midiTime(), 3840 + 1000);
+        QCOMPARE(fiddle[3]->note(), 67);
+        QCOMPARE(fiddle[3]->offEvent()->midiTime(), 3840 + 1900);
+        QCOMPARE(fiddle[3]->track(), tracks.value(1));
+        const QList<NoteOnEvent *> drums = notesOn(song, 9);
+        QCOMPARE(drums.size(), 2);
+        QCOMPARE(drums[1]->note(), 36); // drums are not transposed
+        // the originals are untouched, one undo removes the copies
+        QCOMPARE(fiddle[0]->note(), 62);
+        song->protocol()->undo(false);
+        QCOMPARE(notesOn(song, 1).size(), 2);
+        QCOMPARE(notesOn(song, 9).size(), 1);
+    }
+
+    void addMarkers_oneUndoStep() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const int steps = song->protocol()->stepsBack();
+        SongAssembly::addMarkers(song, {{0, QStringLiteral("Intro")}, {15360, QStringLiteral("Verse 1")}},
+                                 QStringLiteral("Song: section markers"));
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        QStringList markers;
+        QMultiMap<int, MidiEvent *> *meta = song->channel(16)->eventMap();
+        for (auto it = meta->begin(); it != meta->end(); ++it) {
+            auto *t = dynamic_cast<TextEvent *>(it.value());
+            if (t && t->type() == TextEvent::MARKER) markers << QStringLiteral("%1@%2").arg(t->text()).arg(it.key());
+        }
+        QCOMPARE(markers, QStringList({"Intro@0", "Verse 1@15360"}));
+        song->protocol()->undo(false);
+        // undo adopts the snapshot's map and frees the old one - fetch it again
+        meta = song->channel(16)->eventMap();
+        int left = 0;
+        for (auto it = meta->begin(); it != meta->end(); ++it) {
+            auto *t = dynamic_cast<TextEvent *>(it.value());
+            if (t && t->type() == TextEvent::MARKER) ++left;
+        }
+        QCOMPARE(left, 0);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestSongBuilder)
+#include "test_song_builder.moc"

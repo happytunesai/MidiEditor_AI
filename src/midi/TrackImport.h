@@ -22,6 +22,7 @@
 
 class MidiEvent;
 class MidiFile;
+class MidiTrack;
 
 namespace TrackImport {
 
@@ -33,6 +34,9 @@ struct Track {
     /** Source events (channels 0-15). A note-on brings its note-off along;
      *  note-offs in the list are skipped. */
     QList<MidiEvent *> events;
+    /** Set: the events go into this EXISTING track of \a dst instead of a
+     *  new one (name and assignedChannel are then ignored). */
+    MidiTrack *existing = nullptr;
 };
 
 /**
@@ -46,12 +50,18 @@ struct Track {
  *                   to 0. Applied to note-offs too.
  * \param channelMap Source event -> target channel 0-15. Empty keeps every
  *                   event's own channel.
- * \return Index of the first new track, or -1 when \a dst is null or
+ * \param adjust     Called on every clone before it is inserted (e.g. to
+ *                   transpose a note-on - its note-off follows it). The
+ *                   clone is detached from any file then, so a setter's
+ *                   undo record goes nowhere: the channel snapshot covers it.
+ * \return Index of the first new track (the track count when every entry
+ *         went into an existing track), or -1 when \a dst is null or
  *         \a tracks is empty (nothing done, no action recorded).
  */
 int apply(MidiFile *dst, const QVector<Track> &tracks, const QString &label,
           const std::function<int(int)> &tickMap,
-          const std::function<int(MidiEvent *)> &channelMap = {});
+          const std::function<int(MidiEvent *)> &channelMap = {},
+          const std::function<void(MidiEvent *)> &adjust = {});
 
 } // namespace TrackImport
 
