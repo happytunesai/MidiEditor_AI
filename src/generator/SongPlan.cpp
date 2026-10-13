@@ -26,6 +26,7 @@ QString sourceName(SongPlan::Source s) {
     switch (s) {
     case SongPlan::Source::Continue: return QStringLiteral("continue");
     case SongPlan::Source::Repeat: return QStringLiteral("repeat");
+    case SongPlan::Source::Vary: return QStringLiteral("vary");
     default: return QStringLiteral("compose");
     }
 }
@@ -190,6 +191,8 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
             s.source = Source::Continue;
         } else if (source == QLatin1String("repeat")) {
             s.source = Source::Repeat;
+        } else if (source == QLatin1String("vary") || source == QLatin1String("variation")) {
+            s.source = Source::Vary;
         } else {
             if (source != QLatin1String("compose")) {
                 p.warnings << QStringLiteral("%1: source \"%2\" unknown - compose").arg(s.name, source);
@@ -218,7 +221,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
         s.length = length > 0 ? qBound(16, length, 1024) : 0;
         s.transpose = qBound(-12, so.value(QStringLiteral("transpose")).toInt(0), 12);
         s.intent = so.value(QStringLiteral("intent")).toString().trimmed();
-        if (s.source == Source::Repeat) {
+        if (s.source == Source::Repeat || s.source == Source::Vary) {
             const QString of = so.value(QStringLiteral("of")).toString().trimmed();
             const Section *earlier = nullptr;
             for (const Section &e : p.sections) {
@@ -226,12 +229,21 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
                     earlier = &e;
                 }
             }
-            if (earlier) {
+            if (earlier && s.source == Source::Repeat) {
                 s.repeatOf = earlier->name;
                 s.bars = earlier->bars;
+            } else if (earlier) {
+                // vary: its own length (default the original's), at least
+                // one bar of new material after the bars taken over
+                s.repeatOf = earlier->name;
+                s.bars = qMax(2, so.contains(QStringLiteral("bars")) ? s.bars : earlier->bars);
+                s.keep = qBound(1, so.value(QStringLiteral("keep")).toInt(2),
+                                qMin(earlier->bars, s.bars - 1));
             } else {
-                p.warnings << QStringLiteral("%1 repeats \"%2\", which is no earlier section - continue")
-                                  .arg(s.name, of);
+                p.warnings << QStringLiteral("%1 %2 \"%3\", which is no earlier section - continue")
+                                  .arg(s.name, s.source == Source::Repeat ? QStringLiteral("repeats")
+                                                                          : QStringLiteral("varies"),
+                                       of);
                 s.source = Source::Continue;
             }
         }
@@ -272,6 +284,10 @@ QString SongPlan::toJson(const Plan &plan) {
             so[QStringLiteral("of")] = s.repeatOf;
             if (s.transpose != 0) so[QStringLiteral("transpose")] = s.transpose;
         } else {
+            if (s.source == Source::Vary) {
+                so[QStringLiteral("of")] = s.repeatOf;
+                so[QStringLiteral("keep")] = s.keep;
+            }
             so[QStringLiteral("bars")] = s.bars;
             if (s.source == Source::Compose) {
                 QJsonArray instruments;
@@ -311,6 +327,8 @@ QString SongPlan::describe(const Plan &plan) {
             }
         } else if (s.source == Source::Continue) {
             line += QStringLiteral("continue");
+        } else if (s.source == Source::Vary) {
+            line += QStringLiteral("variation of %1 (its first %2 bars, then new)").arg(s.repeatOf).arg(s.keep);
         } else {
             QStringList names;
             for (int p : (s.instruments.isEmpty() ? plan.band : s.instruments)) names << instrumentName(p);
@@ -345,7 +363,8 @@ Answer with ONE JSON object and nothing else:
      "drums": false, "temperature": 0.9, "intent": "what it should sound like"},
     {"name": "Verse 1", "bars": 16, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
     {"name": "Pre-Chorus", "bars": 8, "source": "continue", "temperature": 0.95, "intent": "..."},
-    {"name": "Chorus", "bars": 16, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
+    {"name": "Chorus", "bars": 8, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
+    {"name": "Verse 2", "bars": 16, "source": "vary", "of": "Verse 1", "keep": 2, "intent": "..."},
     {"name": "Chorus 2", "source": "repeat", "of": "Chorus", "transpose": 0}
   ]
 }
@@ -361,6 +380,22 @@ How the sources work:
 - repeat: copies an earlier section ("of" = its name), optionally transposed
   ("transpose" semitones, e.g. 2 for a last chorus a tone higher). Use it for
   every recurring chorus - it costs no generation.
+- vary: a variation of an earlier section ("of"): its first "keep" bars (1-4,
+  default 2) are taken over, then the model develops them anew - same
+  instruments, same opening, a different continuation. For verse 2, a later
+  chorus with a new ending, a reprise in the bridge or the outro.
+
+A red thread - the song must sound like ONE piece, not a medley:
+- Build it from FEW ideas: at most 3-4 compose sections (e.g. intro, verse,
+  chorus, bridge). Every later appearance of a part is a repeat or a vary of
+  its first appearance; developments are continue.
+- Keep a core band (bass, drums, the harmony instrument) and ONE lead
+  instrument through most sections; change the instrumentation step by step,
+  never a completely new set of instruments from one section to the next.
+- Stay in the key; only a repeat may transpose (a last chorus a tone higher).
+- A typical form: Intro (compose) - Verse 1 (compose) - Pre-Chorus (continue) -
+  Chorus (compose) - Verse 2 (vary of Verse 1) - Chorus 2 (repeat) - Bridge
+  (compose) - Chorus 3 (repeat, maybe +2) - Outro (vary of Intro).
 
 Rules:
 - Sum the bars so the song reaches the requested length:
@@ -431,6 +466,10 @@ int SongPlan::defaultLength(const Plan &plan, const Section &section) {
         return qBound(16, section.length, 1024);
     }
     int voices = 0;
+    int bars = section.bars;
+    if (section.source == Source::Vary) {
+        bars = qMax(1, section.bars - section.keep); // only the new bars are generated
+    }
     if (section.source == Source::Compose) {
         voices = int((section.instruments.isEmpty() ? plan.band : section.instruments).size())
                  + (section.drums && plan.hasDrums() ? 2 : 0);
@@ -440,7 +479,7 @@ int SongPlan::defaultLength(const Plan &plan, const Section &section) {
     // Measured on full-band output: about 2.2 events per voice and quarter
     // note; one bar more for a compose variant's count-in (or a continuation
     // that starts late). Too few events leave the section's last bars empty.
-    const double events = double(section.bars + 1) * plan.quartersPerBar() * double(qMax(1, voices)) * 2.5;
+    const double events = double(bars + 1) * plan.quartersPerBar() * double(qMax(1, voices)) * 2.5;
     return qBound(128, int(std::lround(events)), 1024);
 }
 
@@ -595,14 +634,45 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const double wCoverage = 0.35, wDrums = 0.10, wMelody = 0.15;
     const double wInstruments = 0.15 + 0.2 * acc;
     const double wScale = 0.05 + 0.2 * acc;
-    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale;
+    // The red thread: how close the variant's pitch classes are to the song so
+    // far (key centre and harmony - a section that drifts to another key
+    // scores low). Only from the second section on.
+    double continuity = -1.0;
+    if (in.songProfile.size() == 12) {
+        QVector<double> profile(12, 0.0);
+        for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+            if (it.key() == 9) continue;
+            for (const GeneratedSplice::NoteInfo &n : it.value()) {
+                profile[n.pitch % 12] += double(qMax(1, n.duration));
+            }
+        }
+        continuity = profileSimilarity(profile, in.songProfile);
+    }
+    const double wContinuity = continuity >= 0.0 ? 0.25 : 0.0;
+    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale + wContinuity;
     s.total = (wCoverage * coverage + wInstruments * instruments + wDrums * drums
-               + wMelody * melody + wScale * scale) / sum;
+               + wMelody * melody + wScale * scale + wContinuity * qMax(0.0, continuity)) / sum;
     s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
                    .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
                    .arg(drumsPresent ? QStringLiteral("yes") : QStringLiteral("no"), leadText)
                    .arg(int(std::lround(scale * 100.0)));
+    if (continuity >= 0.0) {
+        s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
+    }
     return s;
+}
+
+double SongPlan::profileSimilarity(const QVector<double> &a, const QVector<double> &b) {
+    if (a.size() != 12 || b.size() != 12) {
+        return 0.0;
+    }
+    double dot = 0.0, na = 0.0, nb = 0.0;
+    for (int i = 0; i < 12; ++i) {
+        dot += a[i] * b[i];
+        na += a[i] * a[i];
+        nb += b[i] * b[i];
+    }
+    return na > 0.0 && nb > 0.0 ? dot / std::sqrt(na * nb) : 0.0;
 }
 
 int SongPlan::entryTick(const GeneratedSplice::Analysis &a, int ticksPerBar) {

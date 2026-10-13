@@ -28,10 +28,15 @@
 #include <QSet>
 #include <QString>
 #include <QStringList>
+#include <QVector>
 
 namespace SongPlan {
 
-enum class Source { Compose, Continue, Repeat };
+/** compose = new material; continue = the bars before go on; repeat = a copy
+ *  of an earlier section; vary = an earlier section's first bars, then the
+ *  model develops them anew (the red thread: a verse 2 that starts like
+ *  verse 1). */
+enum class Source { Compose, Continue, Repeat, Vary };
 
 struct Section {
     QString name;
@@ -41,8 +46,9 @@ struct Section {
     bool drums = true;       ///< compose: with the plan's drum kit
     double temperature = 0.95;
     int length = 0;          ///< events to generate; 0 = defaultLength()
-    QString repeatOf;        ///< repeat: name of an EARLIER section
+    QString repeatOf;        ///< repeat / vary: name of an EARLIER section
     int transpose = 0;       ///< repeat: semitones for the pitched notes
+    int keep = 2;            ///< vary: bars of the original taken over before it develops
     QString intent;          ///< what the section should sound like (for picking)
 };
 
@@ -110,6 +116,9 @@ QSet<int> scalePitchClasses(const QString &key);
 
 struct ScoreInput {
     int ticksPerBar = 1920;       ///< in the variant's ticks
+    /** The song so far: pitch-class weights 0-11 (SongAssembly::
+     *  pitchClassProfile); empty = the first section, no continuity term. */
+    QVector<double> songProfile;
     int sectionStartTick = 0;     ///< where the section starts in the variant
     int sectionBars = 8;
     QList<int> wantedChannels;    ///< continue: channels that should keep playing
@@ -134,6 +143,10 @@ Score scoreVariant(const GeneratedSplice::Analysis &analysis, const ScoreInput &
  *  opens with a drum count-in or an empty bar - placed from tick 0, every
  *  composed section would begin with a gap. 0 when nothing pitched plays. */
 int entryTick(const GeneratedSplice::Analysis &analysis, int ticksPerBar);
+
+/** Cosine similarity of two pitch-class profiles (12 weights); 0 when one
+ *  is empty. 1 = the same distribution (key centre and harmony). */
+double profileSimilarity(const QVector<double> &a, const QVector<double> &b);
 
 } // namespace SongPlan
 

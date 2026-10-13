@@ -70,6 +70,13 @@ public:
     /** The language model the plan requests go to ("provider / model"). */
     QString plannerName();
 
+    /** The Song Builder's own language model: a provider profile from the
+     *  Settings and one of its models - empty profile = MidiPilot's active
+     *  connection. Stored in Generator/song_llm_*; keys stay in the profiles. */
+    static QString languageModelProfile();
+    static QString languageModelModel();
+    static void setLanguageModel(const QString &profile, const QString &model);
+
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
                const QString &source, QString *error);
@@ -99,6 +106,10 @@ signals:
 
 private:
     explicit SongBuilder(QObject *parent = nullptr);
+
+    /** Points the client at the chosen language model (without touching
+     *  MidiPilot's stored connection); false = no usable connection. */
+    bool prepareLanguageModel();
 
     void runSection();
     void startGeneration(const MidiComposerBackend::Request &request,
@@ -134,6 +145,9 @@ private:
 
     // the section being generated
     bool _composing = true;            ///< compose (also when continue had nothing to continue)
+    int _varyFrom = -1;                ///< vary: where the original starts (song ticks); -1 = no vary
+    int _varyKeepTicks = 0;            ///< vary: the original's bars taken over, in song ticks
+    QVector<double> _songProfile;      ///< pitch classes of the song so far (continuity score)
     QList<SongPlan::Score> _scores;
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
     GeneratorService::Job _pendingJob; ///< waiting for the language model's pick

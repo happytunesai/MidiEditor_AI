@@ -13664,6 +13664,26 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   anonymous. The tab's Connection section shows which one is used. Only hosts that serve
   the generator can share (OpenRouter and the other LLM routers carry no MIDI-generation
   models); a later backend on another host would join through canShare().
+  **Red thread + own language model (same day):** a first full song through MidiPilot
+  (14 sections, 137 bars, 3:05) had good sections but no red thread - measured per section:
+  almost no shared melodic intervals between new sections (0.00-0.11), the key drifting
+  (Dm, D, F, C, Em), the lead jumping between four instruments and three octaves, density
+  12-59 notes per bar; the plan had 14 compose sections with changing instrument sets. Every
+  compose section is generated without knowing the rest of the song. Changes: (1) a new
+  section source `vary` - an earlier section's first `keep` bars (default 2) are copied and
+  the model continues them anew (prompt = those bars and what led into them; the
+  continuation lands shifted at the new position): verse 2 starts like verse 1, then
+  develops; (2) the planner prompt asks for a red thread - at most 3-4 compose ideas, every
+  later appearance a repeat or vary, a core band and one lead instrument, step-by-step
+  instrument changes, one key, a typical form as an example; (3) the variant score gets a
+  continuity term (cosine of the variant's pitch-class profile against the song so far,
+  weight 0.25 from the second section on: "fits the song N%"); (4) the Song Plan tab picks
+  its own language model (MidiPilot's connection or any provider profile from the Settings
+  with its model and favourites; AiClient::useTransientConnection uses it without touching
+  MidiPilot's stored connection). Tests: parse/round trip of vary, its event budget,
+  continuity, the song's pitch-class profile, a shifted continuation (19 song-builder tests).
+  Still open: a section that brings new instruments can only compose (no musical link to
+  the bar before) - next experiment: seed the new instruments into a continue prompt.
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

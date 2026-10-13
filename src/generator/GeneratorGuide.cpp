@@ -110,13 +110,20 @@ text:
    "drums": true, "intent": "band kicks in under the accordion"},
   {"name": "Chorus", "bars": 16, "source": "compose", "instruments": [110, 30, 34],
    "drums": true, "intent": "singalong anthem melody on the fiddle"},
-  {"name": "Verse 2", "bars": 16, "source": "continue", "intent": "develops the groove"},
+  {"name": "Verse 2", "bars": 16, "source": "vary", "of": "Verse 1", "keep": 2,
+   "intent": "verse 1's opening, a new continuation"},
   {"name": "Chorus 2", "source": "repeat", "of": "Chorus", "transpose": 0}]}
 - compose = new material (intro, chorus, bridge, breakdown, a quiet part);
   continue = develops the last bars with the instruments playing there (no
   instrument joins - compose to bring new ones in; verses, solos, outro);
   repeat = copies an earlier section (every recurring chorus; "transpose" 2 = a
-  tone higher) and costs no generation. The first section must be compose.
+  tone higher) and costs no generation; vary = an earlier section's first
+  "keep" bars (default 2), then developed anew (verse 2, a reprise in the
+  outro). The first section must be compose.
+- A red thread: build the song from 3-4 compose ideas, every later appearance
+  of a part is a repeat or vary, keep a core band and one lead instrument,
+  change instruments step by step, stay in the key. The variant picker also
+  scores how well each variant fits the song so far.
 - bars = minutes * bpm / quarter notes per bar (4/4 = 4, 6/8 = 3); 6-14
   sections of 4-16 bars (at most 8 with 5 or more instruments, drums count as
   two); one meter for the whole song; band of 2-8 GM programs.

@@ -8,12 +8,14 @@
  *     the band, repeat of an unknown section, a first section that cannot
  *     continue) and the hard errors (no band, no sections, too many bars);
  *     code fences around the JSON; toJson() round trip; describe().
+ *     "vary" sections (an earlier section's first bars, then new material).
  *  2. Keys: key signatures and scales in the Space's spelling.
  *  3. defaultLength(), weirdness -> temperature/top-p/top-k, the planner
  *     messages.
  *  4. scoreVariant(): coverage, wanted instruments, drums, key - and that
  *     accuracy weighs instruments and key more; entryTick() skips a compose
- *     variant's count-in, coverage counts the bars pitched notes sound in.
+ *     variant's count-in, coverage counts the bars pitched notes sound in;
+ *     the continuity term (fits the song's pitch classes) - the red thread.
  *  5. SongAssembly on real MidiFiles: the empty song (tracks, programs,
  *     tempo, meter, key), a compose variant placed by GM program and cut at
  *     the section end (also from its entry bar), a continuation into the
@@ -197,6 +199,38 @@ private slots:
         QVERIFY(d.contains("2. Verse 1 - 16 bars - continue"));
     }
 
+    void parse_vary() {
+        const SongPlan::Plan p = SongPlan::parse(QStringLiteral(R"({"title": "T", "bpm": 150,
+            "key": "Dm", "band": [21, 30, 34], "drumKit": "Power", "sections": [
+              {"name": "Verse 1", "bars": 8, "source": "compose"},
+              {"name": "Verse 2", "source": "vary", "of": "verse 1"},
+              {"name": "Outro", "bars": 4, "source": "vary", "of": "Verse 1", "keep": 9},
+              {"name": "Lost", "bars": 4, "source": "vary", "of": "Nowhere"}]})"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.sections[1].source, Source::Vary);
+        QCOMPARE(p.sections[1].repeatOf, QStringLiteral("Verse 1")); // the original's spelling
+        QCOMPARE(p.sections[1].bars, 8);                            // the original's length
+        QCOMPARE(p.sections[1].keep, 2);                            // default
+        QCOMPARE(p.sections[2].bars, 4);                            // its own length
+        QCOMPARE(p.sections[2].keep, 3);                            // at least one new bar
+        QCOMPARE(p.sections[3].source, Source::Continue);           // unknown original
+        QVERIFY(p.warnings.join(";").contains("Lost varies \"Nowhere\""));
+        const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
+        QCOMPARE(again.sections[2].source, Source::Vary);
+        QCOMPARE(again.sections[2].repeatOf, QStringLiteral("Verse 1"));
+        QCOMPARE(again.sections[2].keep, 3);
+        QCOMPARE(again.sections[2].bars, 4);
+        QVERIFY(SongPlan::describe(p).contains("3. Outro - 4 bars - variation of Verse 1 (its first 3 bars"));
+        // only the new bars are generated: (8 - 2 + 1) bars x 4 x (3 + 2 drums) x 2.5
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 350);
+        // a first section cannot vary
+        const SongPlan::Plan first = SongPlan::parse(QStringLiteral(
+            R"({"band": [0], "sections": [{"name": "A", "source": "vary", "of": "B"}]})"));
+        QCOMPARE(first.sections[0].source, Source::Compose);
+        QVERIFY(SongPlan::plannerSystemPrompt().contains("vary"));
+        QVERIFY(SongPlan::plannerSystemPrompt().contains("red thread"));
+    }
+
     // ---- 2. keys -----------------------------------------------------------------
 
     void keys() {
@@ -335,6 +369,39 @@ private slots:
         QCOMPARE(in.sectionStartTick, 1920);
         QVERIFY2(SongPlan::scoreVariant(held, in).reason.contains("covers 4/4 bars"),
                  qPrintable(SongPlan::scoreVariant(held, in).reason));
+    }
+
+    void continuity_fitsTheSongSoFar() {
+        QCOMPARE(SongPlan::profileSimilarity({1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                                             {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}), 1.0);
+        QCOMPARE(SongPlan::profileSimilarity({1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                                             {0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}), 0.0);
+        QCOMPARE(SongPlan::profileSimilarity({}, {1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}), 0.0);
+
+        // the song so far: D minor (D, F, A weighted, some E, G, C, Bb)
+        const QVector<double> song = {1, 0, 6, 0, 2, 4, 0, 2, 0, 5, 2, 0};
+        auto variant = [](const QList<int> &pitches) {
+            GeneratedSplice::Analysis a;
+            a.ok = true;
+            a.ticksPerQuarter = 480;
+            a.programs = {{0, 73}};
+            for (int i = 0; i < 16; ++i) a.notes << ni(i * 480, 0, pitches[i % pitches.size()], 400);
+            return a;
+        };
+        const GeneratedSplice::Analysis inD = variant({62, 65, 69, 64, 62, 60, 65, 67});
+        const GeneratedSplice::Analysis inE = variant({64, 68, 71, 66, 64, 61, 68, 73}); // E major
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73};
+        // first section: no song yet - no continuity term, both score the same
+        QCOMPARE(SongPlan::scoreVariant(inD, in).total, SongPlan::scoreVariant(inE, in).total);
+        QVERIFY(!SongPlan::scoreVariant(inD, in).reason.contains("fits the song"));
+        in.songProfile = song;
+        const SongPlan::Score d = SongPlan::scoreVariant(inD, in);
+        const SongPlan::Score e = SongPlan::scoreVariant(inE, in);
+        QVERIFY2(d.total > e.total + 0.1, qPrintable(QStringLiteral("%1 vs %2").arg(d.total).arg(e.total)));
+        QVERIFY2(d.reason.contains("fits the song"), qPrintable(d.reason));
     }
 
     // ---- 5. assembly -----------------------------------------------------------------
@@ -480,6 +547,36 @@ private slots:
         QCOMPARE(fiddle[0]->track(), tracks.value(1));
         QCOMPARE(fiddle[1]->midiTime(), 3800);
         QCOMPARE(fiddle[1]->offEvent()->midiTime(), 3840); // cut at the section end
+
+        // a variation: the same continuation lands 4 bars later (shift)
+        const int moved = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920 + 7680, 3840 + 7680,
+                                                          QStringLiteral("Song: Verse 2 (v1)"), 7680);
+        QCOMPARE(moved, 2);
+        const QList<NoteOnEvent *> after = notesOn(song, 1);
+        QCOMPARE(after.size(), 4);
+        QCOMPARE(after[2]->midiTime(), 1920 + 7680);
+        QCOMPARE(after[3]->offEvent()->midiTime(), 3840 + 7680);
+    }
+
+    void pitchClassProfile_ofTheSongSoFar() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        QVERIFY(SongAssembly::pitchClassProfile(song, 0, 1920).isEmpty()); // nothing pitched yet
+        song->channel(0)->insertNote(62, 0, 960, 90, song->track(1), false);     // D, 960 ticks
+        song->channel(1)->insertNote(65, 480, 960, 90, song->track(2), false);   // F, 480
+        song->channel(9)->insertNote(36, 0, 480, 90, song->track(5), false);     // drums: ignored
+        song->channel(0)->insertNote(69, 1800, 2400, 90, song->track(1), false); // A, 120 inside
+        const QVector<double> pc = SongAssembly::pitchClassProfile(song, 0, 1920);
+        QCOMPARE(pc.size(), 12);
+        QCOMPARE(pc[2], 960.0);
+        QCOMPARE(pc[5], 480.0);
+        QCOMPARE(pc[9], 120.0);
+        QCOMPARE(pc[0], 0.0);
+        // from 1000 on only the A sounds (the D ended at 960)
+        const QVector<double> late = SongAssembly::pitchClassProfile(song, 1000, 3000);
+        QCOMPARE(late[2], 0.0);
+        QCOMPARE(late[9], 600.0);
     }
 
     void repeatSection_transposesPitchedNotesOnly() {

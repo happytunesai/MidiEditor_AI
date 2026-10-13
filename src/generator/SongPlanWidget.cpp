@@ -5,10 +5,13 @@
 #include "SongBuilder.h"
 
 #include "../AppPaths.h"
+#include "../ai/ModelFavorites.h"
+#include "../ai/ProviderProfileStore.h"
 #include "../gui/MainWindow.h"
 #include "../midi/MidiFile.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDoubleSpinBox>
 #include <QFontDatabase>
@@ -168,6 +171,19 @@ void SongPlanWidget::buildUi() {
     // ---- Brief ----
     auto *briefBox = new QGroupBox(tr("Song"), content);
     auto *bf = new QFormLayout(briefBox);
+    _llm = new QComboBox(briefBox);
+    _llm->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _llm->setMinimumContentsLength(16);
+    _llm->setToolTip(tr("The language model that plans the song, changes the plan and picks the "
+                        "variants - independent of MidiPilot's. The list shows the provider "
+                        "profiles of Settings > MidiPilot AI with their model and favourites; the "
+                        "keys stay there."));
+    bf->addRow(tr("Language model:"), _llm);
+    fillLanguageModels();
+    connect(_llm, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+        const QStringList choice = _llm->currentData().toStringList();
+        SongBuilder::setLanguageModel(choice.value(0), choice.value(1));
+    });
     _style = new QLineEdit(briefBox);
     _style->setPlaceholderText(tr("pirate metal, accordion and fiddle, fast shanty feel"));
     bf->addRow(tr("Style:"), _style);
@@ -303,6 +319,48 @@ void SongPlanWidget::buildUi() {
     connect(_stopButton, &QPushButton::clicked, this, []() { SongBuilder::instance()->stop(); });
 }
 
+void SongPlanWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    fillLanguageModels(); // profiles and favourites may have changed in the Settings
+}
+
+void SongPlanWidget::fillLanguageModels() {
+    const QString profile = SongBuilder::languageModelProfile();
+    const QString model = SongBuilder::languageModelModel();
+    const QSignalBlocker block(_llm);
+    _llm->clear();
+    const QString pilotModel = AppPaths::settings()->value(QStringLiteral("AI/model")).toString();
+    _llm->addItem(tr("MidiPilot's connection (%1)").arg(pilotModel), QStringList{QString(), QString()});
+    int select = 0;
+    for (const QString &name : ProviderProfileStore::profileNames()) {
+        bool ok = false;
+        const ProviderProfileStore::Profile p = ProviderProfileStore::load(name, &ok);
+        if (!ok) {
+            continue;
+        }
+        QStringList models;
+        if (!p.model.isEmpty()) {
+            models << p.model;
+        }
+        QStringList favourites =
+            ModelFavorites::favorites(ProviderProfileStore::modelScopeIdForProfile(name)).values();
+        favourites.sort(Qt::CaseInsensitive);
+        for (const QString &f : favourites) {
+            if (!models.contains(f)) models << f;
+        }
+        if (name == profile && !model.isEmpty() && !models.contains(model)) {
+            models << model;
+        }
+        for (const QString &m : models) {
+            _llm->addItem(QStringLiteral("%1: %2").arg(name, m), QStringList{name, m});
+            if (name == profile && m == (model.isEmpty() ? p.model : model)) {
+                select = _llm->count() - 1;
+            }
+        }
+    }
+    _llm->setCurrentIndex(select);
+}
+
 void SongPlanWidget::loadSettings() {
     auto s = AppPaths::settings();
     _style->setText(s->value(key("style")).toString());
@@ -394,6 +452,8 @@ void SongPlanWidget::showPlan() {
                               : tr("repeat %1").arg(s.repeatOf);
         } else if (s.source == SongPlan::Source::Continue) {
             how = tr("continue");
+        } else if (s.source == SongPlan::Source::Vary) {
+            how = tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep);
         } else {
             how = tr("compose: %1%2").arg(instrumentList(s.instruments.isEmpty() ? _plan.band : s.instruments),
                                           s.drums ? tr(" + drums") : QString());

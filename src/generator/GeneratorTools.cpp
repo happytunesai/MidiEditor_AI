@@ -160,11 +160,11 @@ QJsonArray GeneratorTools::schemas() {
             {"type", "string"},
             {"description", "The song plan as JSON text: {title, bpm, timeSignature, key, band "
                             "[GM programs], drumKit, model, sections [{name, bars, source "
-                            "compose|continue|repeat, instruments, drums, temperature, of, "
-                            "transpose, intent}]} - see the MidiCreator guide."}};
+                            "compose|continue|repeat|vary, instruments, drums, temperature, "
+                            "of, transpose, keep, intent}]} - see the MidiCreator guide."}};
         p["aiPicks"] = nullable(QJsonObject{{"type", "boolean"}},
-                                "Let MidiPilot's language model pick each section's variant "
-                                "(default false: the heuristic score picks).");
+                                "Let the Song Builder's language model pick each section's "
+                                "variant (default false: the heuristic score picks).");
         p["weirdness"] = nullable(QJsonObject{{"type", "number"}},
                                   "0-1 (default 0.5): randomness of the generator.");
         p["accuracy"] = nullable(QJsonObject{{"type", "number"}},
@@ -174,8 +174,9 @@ QJsonArray GeneratorTools::schemas() {
             kBuildSong,
             "EXPERIMENTAL MidiCreator Song Builder: builds a WHOLE song from a plan into a new "
             "tab, section by section (compose = new material, continue = continue the song, "
-            "repeat = copy an earlier section). Takes several minutes and one generator run per "
-            "compose/continue section of the user's GPU quota - plan first, tell the user the "
+            "repeat = copy an earlier section, vary = an earlier section's first bars developed "
+            "anew). Takes several minutes and one generator run per compose/continue/vary "
+            "section of the user's GPU quota - plan first, tell the user the "
             "number of runs, then call it once. Returns the sections with their bars and picks.",
             p));
     }

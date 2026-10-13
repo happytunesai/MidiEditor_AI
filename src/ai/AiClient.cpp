@@ -379,7 +379,20 @@ void AiClient::setModel(const QString &model)
 
 QString AiClient::apiKey() const
 {
+    if (_transientConnection)
+        return _transientApiKey;
     return _settings->value(SETTINGS_KEY_API_KEY).toString();
+}
+
+void AiClient::useTransientConnection(const QString &provider, const QString &baseUrl,
+                                      const QString &apiKey, const QString &model)
+{
+    // Members only - the stored (MidiPilot) connection stays as it is.
+    _transientConnection = true;
+    _transientApiKey = apiKey;
+    _provider = provider;
+    _apiBaseUrl = normalizedBaseUrl(baseUrl);
+    _model = model;
 }
 
 void AiClient::setApiKey(const QString &key)
@@ -444,6 +457,8 @@ void AiClient::setNextRequestPolicyOverride(bool forceSequentialTools,
 
 void AiClient::reloadSettings()
 {
+    _transientConnection = false;
+    _transientApiKey.clear();
     _model = _settings->value(SETTINGS_KEY_MODEL, DEFAULT_MODEL).toString();
     _thinkingEnabled = _settings->value(SETTINGS_KEY_THINKING, true).toBool();
     _reasoningEffort = _settings->value(SETTINGS_KEY_REASONING_EFFORT, QStringLiteral("medium")).toString();

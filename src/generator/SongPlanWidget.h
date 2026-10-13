@@ -18,6 +18,7 @@
 
 class MainWindow;
 class QCheckBox;
+class QComboBox;
 class QDoubleSpinBox;
 class QLabel;
 class QLineEdit;
@@ -36,8 +37,14 @@ class SongPlanWidget : public QWidget {
 public:
     explicit SongPlanWidget(MainWindow *mainWindow, QWidget *parent = nullptr);
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 private:
     void buildUi();
+    /** The language-model choices: MidiPilot's connection, then every
+     *  provider profile of the Settings with its model and its favourites. */
+    void fillLanguageModels();
     void loadSettings();
     void saveSettings();
     SongPlan::Brief brief() const;
@@ -55,6 +62,7 @@ private:
     SongPlan::Plan _plan;
 
     QScrollArea *_scroll = nullptr;
+    QComboBox *_llm = nullptr;
     QLineEdit *_style = nullptr;
     QPlainTextEdit *_description = nullptr;
     QLineEdit *_exclude = nullptr;

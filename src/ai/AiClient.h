@@ -137,8 +137,20 @@ public:
 
     /**
      * \brief Reloads all settings from QSettings (after settings dialog closes).
+     *        Ends a transient connection (useTransientConnection()).
      */
     void reloadSettings();
+
+    /**
+     * \brief Uses another connection for THIS client only - nothing is written
+     *        to the settings, unlike setProvider()/setApiKey()/setApiBaseUrl()/
+     *        setModel(), which store MidiPilot's active connection. For a
+     *        second client that talks to another stored provider profile
+     *        (the experimental Song Builder's planner). reloadSettings()
+     *        returns to the stored connection.
+     */
+    void useTransientConnection(const QString &provider, const QString &baseUrl,
+                                const QString &apiKey, const QString &model);
 
     /**
      * \brief Checks whether the current model is a reasoning-native model.
@@ -622,6 +634,8 @@ private:
     QString _model;
     QString _apiBaseUrl;
     QString _provider;
+    bool _transientConnection = false;  ///< useTransientConnection() active
+    QString _transientApiKey;
     bool _isTestRequest;
     bool _useResponsesApi;
     bool _thinkingEnabled;

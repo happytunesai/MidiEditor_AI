@@ -61,10 +61,17 @@ int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                   int entryTick = 0);
 
 /** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
- *  back) whose start falls in [start, end), into the existing tracks. */
+ *  back) whose start falls in [start, end), into the existing tracks.
+ *  \a shift moves them in the song (a variation continues an EARLIER
+ *  section's first bars and lands at its own position). */
 int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                       const MidiSnippet::Result &prompt, const QHash<int, MidiTrack *> &tracks,
-                      int start, int end, const QString &label);
+                      int start, int end, const QString &label, int shift = 0);
+
+/** Pitch classes of the pitched notes (not channel 9) sounding in
+ *  [from, to), weighted by their duration inside the range: 12 values,
+ *  empty when nothing pitched sounds there. */
+QVector<double> pitchClassProfile(MidiFile *song, int from, int to);
 
 /** Copies the notes starting in [from, to) to \a at (same tracks and
  *  channels); pitched notes transposed by \a transpose semitones. */

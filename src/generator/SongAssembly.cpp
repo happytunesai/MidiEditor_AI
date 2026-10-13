@@ -195,7 +195,7 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
 int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                                     const MidiSnippet::Result &prompt,
                                     const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                    const QString &label) {
+                                    const QString &label, int shift) {
     if (!song || !plan.ok || end <= start) {
         return 0;
     }
@@ -203,7 +203,7 @@ int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan 
     const int generatedTpq = plan.generatedTpq;
     const int windowStart = prompt.startTick;
     auto toSong = [=](int tick) {
-        return GeneratedSplice::targetTick(tick, generatedTpq, songTpq, windowStart);
+        return GeneratedSplice::targetTick(tick, generatedTpq, songTpq, windowStart) + shift;
     };
     QVector<TrackImport::Track> entries;
     int placed = 0;
@@ -265,6 +265,29 @@ int SongAssembly::repeatSection(MidiFile *song, int from, int to, int at, int tr
             }
         });
     return copied;
+}
+
+QVector<double> SongAssembly::pitchClassProfile(MidiFile *song, int from, int to) {
+    QVector<double> profile(12, 0.0);
+    if (!song || to <= from) {
+        return {};
+    }
+    bool any = false;
+    for (int ch = 0; ch < 16; ++ch) {
+        if (ch == 9) {
+            continue;
+        }
+        // notes that started up to 8 bars earlier may still sound in the range
+        for (NoteOnEvent *on : notesIn(song, ch, qMax(0, from - 8 * 4 * song->ticksPerQuarter()), to)) {
+            const int s = qMax(from, on->midiTime());
+            const int e = qMin(to, on->offEvent()->midiTime());
+            if (e > s) {
+                profile[on->note() % 12] += double(e - s);
+                any = true;
+            }
+        }
+    }
+    return any ? profile : QVector<double>();
 }
 
 void SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers,
