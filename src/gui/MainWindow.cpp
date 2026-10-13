@@ -1256,25 +1256,26 @@ MainWindow::MainWindow(QString initFile)
     _midiPilotWidget = new MidiPilotWidget(this);
     _midiPilotDock = new QDockWidget(tr("MidiPilot"), this);
     _midiPilotDock->setObjectName("midiPilotDock"); // Phase 37.2: targeted by brand QSS
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental MidiCreator (issue #16, playground): MIDI-generation models
+    // as a surface of their own - a second tab INSIDE the MidiPilot dock, so the
+    // MidiPilot toggle opens and closes both and the tab bar on top switches
+    // between them.
+    _midiCreatorWidget = new MidiCreatorWidget(this);
+    _midiPilotTabs = new QTabWidget(_midiPilotDock);
+    _midiPilotTabs->setObjectName("midiPilotTabs");
+    _midiPilotTabs->addTab(_midiPilotWidget, tr("MidiPilot"));
+    _midiPilotTabs->addTab(_midiCreatorWidget, tr("MidiCreator"));
+    _midiPilotTabs->setTabToolTip(1, tr("Experimental: MIDI generation with a Hugging Face "
+                                        "model (playground build)"));
+    _midiPilotDock->setWidget(_midiPilotTabs);
+#else
     _midiPilotDock->setWidget(_midiPilotWidget);
+#endif
     _midiPilotDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
     _midiPilotDock->setMinimumWidth(280);
     addDockWidget(Qt::RightDockWidgetArea, _midiPilotDock);
     _midiPilotDock->setVisible(false);
-
-#ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental MidiCreator (issue #16, playground): MIDI-generation models
-    // as a surface of their own, tabbed next to MidiPilot.
-    _midiCreatorWidget = new MidiCreatorWidget(this);
-    _midiCreatorDock = new QDockWidget(tr("MidiCreator (experimental)"), this);
-    _midiCreatorDock->setObjectName("midiCreatorDock");
-    _midiCreatorDock->setWidget(_midiCreatorWidget);
-    _midiCreatorDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-    _midiCreatorDock->setMinimumWidth(280);
-    addDockWidget(Qt::RightDockWidgetArea, _midiCreatorDock);
-    tabifyDockWidget(_midiPilotDock, _midiCreatorDock);
-    _midiCreatorDock->setVisible(false);
-#endif
 
     connect(_midiPilotWidget, &MidiPilotWidget::requestRepaint, this, [this]() {
         // Invalidate the cached pixmap so the matrix redraws from current MidiFile data.
@@ -3823,20 +3824,22 @@ void MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &tit
 }
 
 void MainWindow::showMidiCreatorForSelection() {
-    if (!_midiCreatorDock || !_midiCreatorWidget) {
+    if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
         return;
     }
-    _midiCreatorDock->setVisible(true);
-    _midiCreatorDock->raise();
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
     _midiCreatorWidget->prepareContinueSelection();
 }
 
 void MainWindow::showMidiCreatorAtTick(int tick) {
-    if (!_midiCreatorDock || !_midiCreatorWidget) {
+    if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
         return;
     }
-    _midiCreatorDock->setVisible(true);
-    _midiCreatorDock->raise();
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
     _midiCreatorWidget->prepareContinueFromTick(tick);
 }
 #endif
@@ -8114,6 +8117,9 @@ void MainWindow::askMidiPilotAboutSelection() {
     if (_midiPilotDock) {
         _midiPilotDock->setVisible(true);
         _midiPilotDock->raise();
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
+#endif
     }
     if (!_midiPilotWidget) {
         return;
@@ -8430,6 +8436,9 @@ void MainWindow::checkFfxivPlayability() {
                 if (_midiPilotDock) {
                     _midiPilotDock->setVisible(true);
                     _midiPilotDock->raise();
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+                    if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
+#endif
                 }
                 // ANALYZE-LATCH-001: the dialog latches "waiting" BEFORE this
                 // signal fires. If the send is refused (busy, agent running,
@@ -10708,6 +10717,9 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
         if (_midiPilotDock) {
             _midiPilotDock->setVisible(true);
             _midiPilotDock->raise();
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+            if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
+#endif
         }
         if (_midiPilotWidget) {
             _midiPilotWidget->focusInput();
@@ -11548,15 +11560,6 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     });
     viewMB->addAction(_toggleMidiPilotAction);
     _actionMap["toggle_midipilot"] = _toggleMidiPilotAction;
-
-#ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental MidiCreator toggle - View menu only (no toolbar entry, no
-    // shortcut: the playground build leaves the layouts untouched).
-    QAction *toggleMidiCreator = _midiCreatorDock->toggleViewAction();
-    toggleMidiCreator->setText(tr("MidiCreator (experimental)"));
-    toggleMidiCreator->setToolTip(tr("Toggle the experimental MIDI generator panel"));
-    viewMB->addAction(toggleMidiCreator);
-#endif
 
     // Lyric Timeline toggle
     _toggleLyricTimeline = new QAction(tr("Lyric Timeline"), this);

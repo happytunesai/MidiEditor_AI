@@ -3,7 +3,8 @@
 
 /*
  * Experimental MidiCreator (issue #16, playground): the generator panel, a
- * dock next to MidiPilot. Unlike MidiPilot (a language model that edits the
+ * second tab inside the MidiPilot dock (the MidiPilot toggle opens and closes
+ * both). Unlike MidiPilot (a language model that edits the
  * document through editor tools) the model here composes MIDI itself, so it
  * is a surface of its own:
  * - Continue: the selection, or the bars before the cursor, go to the model as

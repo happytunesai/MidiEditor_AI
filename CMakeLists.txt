@@ -94,7 +94,7 @@ option(GENERATE_REPOSITORY "generate repository to update online repositories" O
 option(MIDIEDITOR_ENABLE_COLLAB "Enable collaboration features (PR-style async editing)" ON)
 
 # Experimental MidiCreator (issue #16, playground): MIDI-generation models
-# (Hugging Face Spaces via the Gradio API) as a dock next to MidiPilot. Sources
+# (Hugging Face Spaces via the Gradio API) as a tab inside the MidiPilot dock. Sources
 # live in src/generator and are compiled only with this option.
 # ON on the experimental/midicreator branch only - any merge to main must flip
 # the default to OFF so release builds never contain it (playground rule:

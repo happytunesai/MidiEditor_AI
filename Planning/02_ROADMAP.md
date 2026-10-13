@@ -13603,7 +13603,8 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   `/config` before every session), MidiSnippet (prompt = selection or N bars before the
   cursor, bar-aligned, trimmed from the front to the event budget, one track per channel),
   GeneratedSplice (prompt notes found and left out, channels mapped back, NOTES only -
-  MOVE-PC-001), MidiCreatorWidget (dock tabbed next to MidiPilot: Continue inserts a
+  MOVE-PC-001), MidiCreatorWidget (a second tab inside the MidiPilot dock, tab bar on
+  top, opened and closed with MidiPilot: Continue inserts a
   variant as new tracks in one undo step, Compose opens a variant as a new tab; right-click
   entries on the selection and the measure ruler). Tests: TrackImport, GradioClient,
   MidiSnippet, MidiCreatorLive (the real Space; skipped unless MIDICREATOR_LIVE=1).

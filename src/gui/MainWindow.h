@@ -2052,8 +2052,10 @@ private:
     QAction *_toggleMidiPilotAction;
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    /** \brief Experimental MidiCreator dock (playground), tabbed next to MidiPilot */
-    QDockWidget *_midiCreatorDock = nullptr;
+    /** \brief Experimental MidiCreator (playground): a second tab inside the
+     *  MidiPilot dock - the MidiPilot toggle opens/closes both, the tab bar on
+     *  top switches between them. */
+    QTabWidget *_midiPilotTabs = nullptr;
     MidiCreatorWidget *_midiCreatorWidget = nullptr;
 #endif
 
