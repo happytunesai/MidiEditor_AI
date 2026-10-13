@@ -45,6 +45,12 @@ private:
     /** The language-model choices: MidiPilot's connection, then every
      *  provider profile of the Settings with its model and its favourites. */
     void fillLanguageModels();
+    /** Keeps \a planJson (when it parses) in the recent plans - a plan that
+     *  a new one or a mirrored build replaces is never lost. */
+    void remember(const QString &planJson);
+    void fillRecent();
+    /** Replaces the plan in the editor (the old one goes to the recent plans). */
+    void replacePlan(const QString &planJson);
     void loadSettings();
     void saveSettings();
     SongPlan::Brief brief() const;
@@ -63,6 +69,7 @@ private:
 
     QScrollArea *_scroll = nullptr;
     QComboBox *_llm = nullptr;
+    QComboBox *_recent = nullptr;
     QLineEdit *_style = nullptr;
     QPlainTextEdit *_description = nullptr;
     QLineEdit *_exclude = nullptr;

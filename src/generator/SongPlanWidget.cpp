@@ -13,6 +13,9 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QDoubleSpinBox>
 #include <QFontDatabase>
 #include <QFormLayout>
@@ -56,14 +59,11 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     buildUi();
     loadSettings();
     onPlanText();
+    fillRecent();
 
     SongBuilder *builder = SongBuilder::instance();
     connect(builder, &SongBuilder::planReady, this, [this](const QString &json) {
-        {
-            const QSignalBlocker block(_planJson); // parsed right here, not after the debounce
-            _planJson->setPlainText(json);
-        }
-        onPlanText();
+        replacePlan(json); // parsed right here, not after the debounce
         log(tr("Planner: plan ready - %1 sections, %2 bars.").arg(_plan.sections.size())
                 .arg(_plan.totalBars()));
         setStatus(tr("Plan ready. Check it, change it in the chat line or the JSON, then build."));
@@ -78,9 +78,7 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     // Every build shows here, also one that MidiPilot or an MCP client started.
     connect(builder, &SongBuilder::started, this, [this](const QString &planJson, const QString &) {
         if (SongPlan::toJson(_plan) != planJson) {
-            const QSignalBlocker block(_planJson);
-            _planJson->setPlainText(planJson);
-            onPlanText();
+            replacePlan(planJson);
             saveSettings();
         }
         for (int i = 0; i < _sections->topLevelItemCount(); ++i) {
@@ -162,8 +160,8 @@ void SongPlanWidget::buildUi() {
     scroll->setWidget(content);
     auto *root = new QVBoxLayout(content);
 
-    auto *intro = new QLabel(tr("<b>Experimental.</b> Describe a song: MidiPilot's language model "
-                                "plans it, the MIDI model composes it section by section."),
+    auto *intro = new QLabel(tr("<b>Experimental.</b> Describe a song: a language model plans it, "
+                                "the MIDI model composes it section by section."),
                              content);
     intro->setWordWrap(true);
     root->addWidget(intro);
@@ -263,7 +261,25 @@ void SongPlanWidget::buildUi() {
     _jsonToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     _jsonToggle->setArrowType(Qt::RightArrow);
     _jsonToggle->setAutoRaise(true);
-    pl->addWidget(_jsonToggle);
+    auto *jsonRow = new QHBoxLayout();
+    jsonRow->addWidget(_jsonToggle);
+    jsonRow->addStretch();
+    _recent = new QComboBox(planBox);
+    _recent->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _recent->setMinimumContentsLength(14);
+    _recent->setToolTip(tr("The last plans - created, changed, built here or by MidiPilot or an MCP "
+                           "client. Picking one loads it; the plan on screen is kept in the list."));
+    jsonRow->addWidget(_recent);
+    pl->addLayout(jsonRow);
+    connect(_recent, qOverload<int>(&QComboBox::activated), this, [this](int index) {
+        const QString json = _recent->itemData(index).toString();
+        if (!json.isEmpty()) {
+            replacePlan(json);
+            saveSettings();
+            log(tr("Loaded the plan \"%1\" from the recent plans.").arg(_plan.title));
+        }
+        _recent->setCurrentIndex(0);
+    });
     _planJson = new QPlainTextEdit(planBox);
     _planJson->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     _planJson->setMinimumHeight(200);
@@ -322,6 +338,57 @@ void SongPlanWidget::buildUi() {
 void SongPlanWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
     fillLanguageModels(); // profiles and favourites may have changed in the Settings
+}
+
+void SongPlanWidget::replacePlan(const QString &planJson) {
+    remember(_planJson->toPlainText());
+    {
+        const QSignalBlocker block(_planJson);
+        _planJson->setPlainText(planJson);
+    }
+    onPlanText();
+    remember(planJson);
+}
+
+void SongPlanWidget::remember(const QString &planJson) {
+    const SongPlan::Plan plan = SongPlan::parse(planJson);
+    if (!plan.ok) {
+        return;
+    }
+    const QString json = SongPlan::toJson(plan); // one spelling, so duplicates are found
+    auto s = AppPaths::settings();
+    const QJsonArray old = QJsonDocument::fromJson(
+        s->value(QStringLiteral("Generator/song_plan_history")).toString().toUtf8()).array();
+    QJsonArray list;
+    list.append(QJsonObject{{"time", QDateTime::currentDateTime().toString(Qt::ISODate)}, {"plan", json}});
+    for (const QJsonValue &v : old) {
+        if (list.size() >= 12) break;
+        if (v.toObject().value(QStringLiteral("plan")).toString() != json) list.append(v);
+    }
+    s->setValue(QStringLiteral("Generator/song_plan_history"),
+                QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)));
+    fillRecent();
+}
+
+void SongPlanWidget::fillRecent() {
+    if (!_recent) {
+        return;
+    }
+    const QJsonArray list = QJsonDocument::fromJson(AppPaths::settings()
+        ->value(QStringLiteral("Generator/song_plan_history")).toString().toUtf8()).array();
+    const QSignalBlocker block(_recent);
+    _recent->clear();
+    _recent->addItem(tr("Recent plans (%1)").arg(list.size()), QString());
+    for (const QJsonValue &v : list) {
+        const QJsonObject o = v.toObject();
+        const SongPlan::Plan plan = SongPlan::parse(o.value(QStringLiteral("plan")).toString());
+        if (!plan.ok) continue;
+        const QDateTime when = QDateTime::fromString(o.value(QStringLiteral("time")).toString(), Qt::ISODate);
+        _recent->addItem(tr("%1 - %2 sections, %3 bars (%4)").arg(plan.title).arg(plan.sections.size())
+                             .arg(plan.totalBars()).arg(when.toString(QStringLiteral("dd.MM. HH:mm"))),
+                         o.value(QStringLiteral("plan")).toString());
+    }
+    _recent->setCurrentIndex(0);
 }
 
 void SongPlanWidget::fillLanguageModels() {
@@ -487,6 +554,7 @@ void SongPlanWidget::build() {
         setStatus(tr("The plan is not valid: %1").arg(_plan.error), true);
         return;
     }
+    remember(_planJson->toPlainText()); // a hand-edited plan is kept as built
     saveSettings();
     SongBuilder::Options options;
     options.aiPicks = _aiPicks->isChecked();

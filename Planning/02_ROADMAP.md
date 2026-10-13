@@ -13682,6 +13682,13 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   with its model and favourites; AiClient::useTransientConnection uses it without touching
   MidiPilot's stored connection). Tests: parse/round trip of vary, its event budget,
   continuity, the song's pitch-class profile, a shifted continuation (19 song-builder tests).
+  Live: a vary section copied the original's first 2 bars exactly and continued anew
+  ("fits the song 88%"); the planner request went to the chosen Hugging Face profile while
+  MidiPilot's stored connection stayed unchanged (the router answered HTTP 402: no
+  inference credits left on that account - separate from the ZeroGPU quota the generator
+  uses). Because the tab mirrors every build, a test build replaced a plan the user had
+  built before; the tab now keeps the last 12 plans ("Recent plans": created, changed,
+  built or mirrored - picking one loads it, the plan on screen is kept).
   Still open: a section that brings new instruments can only compose (no musical link to
   the bar before) - next experiment: seed the new instruments into a continue prompt.
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
