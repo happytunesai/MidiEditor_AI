@@ -13701,7 +13701,14 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   (compose only for the first section and at most one contrast). Tests: seeded prompt
   tracks, program mapping (also against a misleading track order), the band filter, the
   plan round trip. Open: whether the model really plays an announced instrument - live
-  check pending.
+  check pending. The pick prompt shows the language model only the 4 best variants by
+  score (the Space's batch of 8 is fixed at its start and generated in one GPU pass, so
+  fewer variants would not save quota - but half the tokens per pick).
+  Evaluation so far: the third full song (red thread: vary, continuity score, planner
+  rules) held together almost like a real song, the music itself was ordinary. The
+  author of issue #16 notes that skytnt's model has limited continuation and control,
+  while Orpheus can be primed with instruments and a style - and offers to adapt its
+  backend for MidiEditor AI. Next: the announced-instrument live check, then Orpheus.
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).
