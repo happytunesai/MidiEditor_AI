@@ -144,8 +144,11 @@ private slots:
             QFAIL(qPrintable(failed.first().first().toString()));
         }
         const QList<QByteArray> variants = finished.first().first().value<QList<QByteArray>>();
-        qInfo("8 variants in %lld ms", finished.first().at(1).toLongLong());
+        qInfo("8 variants in %lld ms, seed %lld", finished.first().at(1).toLongLong(),
+              finished.first().at(2).toLongLong());
         QCOMPARE(variants.size(), 8);
+        // The Space reports the seed it used - here the one requested.
+        QCOMPARE(finished.first().at(2).toLongLong(), qint64(42));
 
         MidiFile *generated = load(variants[0]);
         QVERIFY(generated);
@@ -198,6 +201,7 @@ private slots:
         }
         const QList<QByteArray> variants = finished.first().first().value<QList<QByteArray>>();
         QCOMPARE(variants.size(), 8);
+        QCOMPARE(finished.first().at(2).toLongLong(), qint64(7));
         MidiFile *generated = load(variants[0]);
         QVERIFY(generated);
         int num = 0, denum = 0;

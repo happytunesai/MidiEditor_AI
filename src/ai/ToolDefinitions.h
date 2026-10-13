@@ -5,6 +5,8 @@
 #include <QJsonObject>
 #include <QString>
 
+#include <functional>
+
 class MainWindow;
 class MidiFile;
 class MidiPilotWidget;
@@ -98,6 +100,26 @@ public:
                                    MidiFile *file,
                                    MidiPilotWidget *widget,
                                    const QString &source = QString());
+
+    /**
+     * \brief True for a tool that finishes asynchronously (experimental
+     *        MidiCreator's generate_midi): callers use executeToolAsync().
+     */
+    static bool isAsyncTool(const QString &toolName);
+
+    using AsyncToolDone = std::function<void(const QJsonObject &result)>;
+
+    /**
+     * \brief Starts an asynchronous tool. \a done receives the result exactly
+     *        once and never inside this call - unless the returned cancel
+     *        function is called first. Same argument check as executeTool().
+     */
+    static std::function<void()> executeToolAsync(const QString &toolName,
+                                                  const QJsonObject &args,
+                                                  MidiFile *file,
+                                                  MidiPilotWidget *widget,
+                                                  const QString &source,
+                                                  AsyncToolDone done);
 
     /**
      * \brief The MainWindow the MidiPilot panel belongs to - also while its

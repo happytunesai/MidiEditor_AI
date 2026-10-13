@@ -20,6 +20,10 @@
 #include <QUrl>
 #include <QUuid>
 #include <QThread>
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/GeneratorGuide.h"
+#include "../generator/GeneratorService.h"
+#endif
 
 #include "../MidiEvent/MidiEvent.h"
 
@@ -387,7 +391,14 @@ void McpServer::processHttpRequest(QTcpSocket *socket, const HttpRequest &req) {
             return;
         }
 
+        _currentReply = ReplyContext{socket, rpcRequest.value(QStringLiteral("id")), sessionId, reqOrigin};
         QJsonObject rpcResponse = handleJsonRpc(rpcRequest, *session);
+        _currentReply = ReplyContext();
+        // An asynchronous tool answers on this connection when it is done.
+        if (rpcResponse.value(QStringLiteral("result")).toObject()
+                .value(QStringLiteral("__deferred")).toBool()) {
+            return;
+        }
         sendJsonResponse(socket, 200, rpcResponse, sessionId, reqOrigin);
 
     } else if (req.method == "GET") {
@@ -865,6 +876,45 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
     }
     MidiFile *targetFile = session.boundFile;
 
+    // An asynchronous tool (a network run that takes seconds) must not block
+    // the event loop: answer on the request's connection when it is done.
+    if (ToolDefinitions::isAsyncTool(toolName) && _currentReply.socket) {
+        const ReplyContext reply = _currentReply;
+        const QString sessionId = session.id;
+        const QString clientName = session.clientName;
+        session.toolCallCount++;
+        QPointer<McpServer> self(this);
+        ToolDefinitions::executeToolAsync(
+            toolName, args, targetFile, _widget, source,
+            [self, reply, sessionId, clientName, toolName](const QJsonObject &toolResult) {
+                if (!self) {
+                    return;
+                }
+                emit self->toolCalled(sessionId, clientName, toolName, !isToolError(toolResult),
+                                      toolCallDetail(toolResult));
+                QJsonObject result;
+                QJsonArray content;
+                QJsonObject textContent;
+                textContent["type"] = QString("text");
+                textContent["text"] = QString::fromUtf8(
+                    QJsonDocument(toolResult).toJson(QJsonDocument::Compact));
+                content.append(textContent);
+                result["content"] = content;
+                if (isToolError(toolResult)) {
+                    result["isError"] = true;
+                }
+                // The client may have given up meanwhile - then the job's
+                // result still shows in the MidiCreator tab.
+                if (reply.socket && reply.socket->state() == QAbstractSocket::ConnectedState) {
+                    self->sendJsonResponse(reply.socket, 200, self->makeJsonRpcResult(reply.id, result),
+                                           reply.sessionId, reply.origin);
+                }
+            });
+        QJsonObject deferred;
+        deferred[QStringLiteral("__deferred")] = true;
+        return deferred;
+    }
+
     // Execute the tool on the main thread (thread safety for MIDI data)
     QJsonObject toolResult;
     bool executed = false;
@@ -961,6 +1011,23 @@ QJsonObject McpServer::handleResourcesList(const QJsonObject &params) {
         resources.append(res);
     }
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental MidiCreator: how to steer the generator tools - listed
+    // while the user lets AI clients use them.
+    if (GeneratorService::aiToolsEnabled()) {
+        QJsonObject res;
+        res["uri"] = QString("midi://midicreator-guide");
+        res["name"] = QString("MidiCreator Guide (experimental)");
+        res["description"] = QString(
+            "How to steer the MIDI-generation model through generate_midi / "
+            "get_generated_variant / apply_generated_variant: the levers (continue prompt, "
+            "compose frame, randomness, seed), recipes, cost and limits. READ THIS before "
+            "generating.");
+        res["mimeType"] = QString("text/markdown");
+        resources.append(res);
+    }
+#endif
+
     QJsonObject result;
     result["resources"] = resources;
     return result;
@@ -1050,6 +1117,14 @@ QJsonObject McpServer::handleResourcesRead(const QJsonObject &params, Session &s
         content["text"] = EditorContext::ffxivContext();
         contents.append(content);
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    } else if (uri == "midi://midicreator-guide") {
+        QJsonObject content;
+        content["uri"] = uri;
+        content["mimeType"] = QString("text/markdown");
+        content["text"] = GeneratorGuide::markdown();
+        contents.append(content);
+#endif
     } else {
         QJsonObject content;
         content["uri"] = uri;

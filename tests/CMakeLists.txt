@@ -2408,6 +2408,67 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     add_test(NAME MidiSnippet COMMAND test_midi_snippet)
 
+    # The tool layer for MidiPilot / MCP (argument mapping, strict schemas,
+    # summaries, insert as one undo step) on the real MidiFile stack. Two
+    # MainWindow methods are ODR-shimmed in the test.
+    add_executable(test_generator_tools
+        test_generator_tools.cpp
+        ../src/generator/GeneratorTools.cpp
+        ../src/generator/GeneratorService.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/tool/Selection.cpp
+        ../src/AppPaths.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_generator_tools PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+        ../src/tool
+    )
+    target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    target_link_libraries(test_generator_tools PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME GeneratorTools COMMAND test_generator_tools)
+
     # The whole pipeline against the REAL Space (uses its GPU quota). Built
     # and registered with the option, but every test function SKIPs unless
     # MIDICREATOR_LIVE=1 is set - plain ctest runs never touch the network:
@@ -2468,7 +2529,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
     endif()
 endif()

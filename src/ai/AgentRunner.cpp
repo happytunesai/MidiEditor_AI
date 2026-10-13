@@ -8,6 +8,7 @@
 #include "../midi/MidiFile.h"
 
 #include <QJsonDocument>
+#include <QPointer>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
@@ -951,7 +952,17 @@ void AgentRunner::processToolCalls(const QJsonObject &assistantMessage)
     }
     emit stepsPlanned(firstStep, plannedLabels);
 
-    for (const QJsonValue &tcVal : toolCalls) {
+    // Processed by index so an asynchronous tool (experimental MidiCreator's
+    // generate_midi) can pause the batch; continueToolBatch() resumes it.
+    _toolBatch = toolCalls;
+    _toolBatchIndex = 0;
+    continueToolBatch();
+}
+
+void AgentRunner::continueToolBatch()
+{
+    while (_toolBatchIndex < _toolBatch.size()) {
+        const QJsonValue tcVal = _toolBatch.at(_toolBatchIndex++);
         if (_cancelled) {
             cleanup();
             return;
@@ -1058,6 +1069,14 @@ void AgentRunner::processToolCalls(const QJsonObject &assistantMessage)
         if (result.isEmpty() && toolName == QStringLiteral("switch_document"))
             result = interceptSwitchDocument(args);
 
+        // An asynchronous tool (a network run that takes seconds) pauses the
+        // batch here - the event loop keeps running - and its completion
+        // resumes it with the result (startAsyncToolCall).
+        if (result.isEmpty() && ToolDefinitions::isAsyncTool(toolName)) {
+            startAsyncToolCall(toolCallId, toolName, args);
+            return;
+        }
+
         // Execute the tool unless the duplicate-call guard produced a
         // corrective tool result above.
         if (result.isEmpty())
@@ -1113,46 +1132,14 @@ void AgentRunner::processToolCalls(const QJsonObject &assistantMessage)
             }
         }
 
-        logAgentToolResult(_currentStep, toolName, result);
-        updateWorkingStateFromToolResult(_workingState, toolName, args, result);
-        if (_policy.sanitizeRejectionGuidance) {
-            // Phase 31: scrub `pitch_bend` mentions from the per-result state
-            // hints so they never reach the gpt-5.5* prompt.
-            if (_workingState.nextStepHint.contains(QStringLiteral("pitch_bend"))) {
-                _workingState.nextStepHint = QStringLiteral(
-                    "Replace the rejected write with program_change plus note "
-                    "objects (channel:null, explicit pitch/velocity/duration/tick).");
-            }
-            if (_workingState.activeConstraints.contains(QStringLiteral("pitch_bend"))) {
-                _workingState.activeConstraints = QStringLiteral(
-                    "The last write was rejected because it did not contain note "
-                    "objects. Composition writes require notes with pitch, "
-                    "velocity, duration, and tick.");
-            }
-        }
-        logAgentState(_currentStep, _workingState);
-        emit stepCompleted(_currentStep, toolName, result);
-
-        // Allow Qt event loop to process repaints so editor updates are visible live
-        QCoreApplication::processEvents();
-
-        // Check cancellation after processing events (user may have cancelled during repaint)
-        if (_cancelled) {
-            cleanup();
+        if (!finishToolCall(toolCallId, toolName, args, result))
             return;
-        }
-
-        // Append tool result message
-        QJsonObject toolResultMsg;
-        toolResultMsg["role"] = QString("tool");
-        toolResultMsg["tool_call_id"] = toolCallId;
-        toolResultMsg["content"] = QString::fromUtf8(
-            QJsonDocument(result).toJson(QJsonDocument::Compact));
-        _messages.append(toolResultMsg);
     }
 
     // Every tool result of the batch is in place - now it is safe to re-derive
     // the tool list and the FFXIV rules for the following turns of this run.
+    _toolBatch = QJsonArray();
+    _toolBatchIndex = 0;
     if (_pendingFfxivMode >= 0) {
         const bool enabled = _pendingFfxivMode == 1;
         _pendingFfxivMode = -1;
@@ -1161,6 +1148,71 @@ void AgentRunner::processToolCalls(const QJsonObject &assistantMessage)
 
     // Send the next request with tool results
     sendNextRequest();
+}
+
+void AgentRunner::startAsyncToolCall(const QString &toolCallId, const QString &toolName,
+                                     const QJsonObject &args)
+{
+    const quint64 generation = _runGeneration;
+    QPointer<AgentRunner> self(this);
+    _cancelAsyncTool = ToolDefinitions::executeToolAsync(
+        toolName, args, _file, _widget, QString(),
+        [self, generation, toolCallId, toolName, args](const QJsonObject &result) {
+            // A run that ended meanwhile (cancel, error, a new run) drops it;
+            // cleanup() also cancels the tool, so this is the belt to it.
+            if (!self || generation != self->_runGeneration || !self->_running)
+                return;
+            self->_cancelAsyncTool = nullptr;
+            if (self->_cancelled) {
+                self->cleanup();
+                return;
+            }
+            if (!self->finishToolCall(toolCallId, toolName, args, result))
+                return;
+            self->continueToolBatch();
+        });
+}
+
+bool AgentRunner::finishToolCall(const QString &toolCallId, const QString &toolName,
+                                 const QJsonObject &args, const QJsonObject &result)
+{
+    logAgentToolResult(_currentStep, toolName, result);
+    updateWorkingStateFromToolResult(_workingState, toolName, args, result);
+    if (_policy.sanitizeRejectionGuidance) {
+        // Phase 31: scrub `pitch_bend` mentions from the per-result state
+        // hints so they never reach the gpt-5.5* prompt.
+        if (_workingState.nextStepHint.contains(QStringLiteral("pitch_bend"))) {
+            _workingState.nextStepHint = QStringLiteral(
+                "Replace the rejected write with program_change plus note "
+                "objects (channel:null, explicit pitch/velocity/duration/tick).");
+        }
+        if (_workingState.activeConstraints.contains(QStringLiteral("pitch_bend"))) {
+            _workingState.activeConstraints = QStringLiteral(
+                "The last write was rejected because it did not contain note "
+                "objects. Composition writes require notes with pitch, "
+                "velocity, duration, and tick.");
+        }
+    }
+    logAgentState(_currentStep, _workingState);
+    emit stepCompleted(_currentStep, toolName, result);
+
+    // Allow Qt event loop to process repaints so editor updates are visible live
+    QCoreApplication::processEvents();
+
+    // Check cancellation after processing events (user may have cancelled during repaint)
+    if (_cancelled) {
+        cleanup();
+        return false;
+    }
+
+    // Append tool result message
+    QJsonObject toolResultMsg;
+    toolResultMsg["role"] = QString("tool");
+    toolResultMsg["tool_call_id"] = toolCallId;
+    toolResultMsg["content"] = QString::fromUtf8(
+        QJsonDocument(result).toJson(QJsonDocument::Compact));
+    _messages.append(toolResultMsg);
+    return true;
 }
 
 QJsonObject AgentRunner::interceptSwitchDocument(const QJsonObject &args)
@@ -1423,6 +1475,14 @@ QString AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &
 
 void AgentRunner::cleanup()
 {
+    // An asynchronous tool the batch waits for stops with the run.
+    if (_cancelAsyncTool) {
+        const std::function<void()> cancelTool = _cancelAsyncTool;
+        _cancelAsyncTool = nullptr;
+        cancelTool();
+    }
+    _toolBatch = QJsonArray();
+    _toolBatchIndex = 0;
     _running = false;
     // WHY: invalidate any pending retry timer from this run (see run()).
     ++_runGeneration;

@@ -8,6 +8,7 @@
 #include <QTcpSocket>
 #include <QMap>
 #include <QDateTime>
+#include <QPointer>
 #include <QTimer>
 
 #include "McpSessionTable.h"
@@ -158,6 +159,17 @@ private:
 
     McpSessionTable _sessions;
     QMap<QTcpSocket *, QByteArray> _pendingData;
+
+    // Where the JSON-RPC request being handled came from - set around
+    // handleJsonRpc() so an asynchronous tool (experimental MidiCreator's
+    // generate_midi) can answer later on the same connection.
+    struct ReplyContext {
+        QPointer<QTcpSocket> socket;
+        QJsonValue id;
+        QString sessionId;
+        QString origin;
+    };
+    ReplyContext _currentReply;
 
     QTimer _cleanupTimer;
 

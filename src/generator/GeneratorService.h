@@ -1,0 +1,123 @@
+#ifndef GENERATORSERVICE_H
+#define GENERATORSERVICE_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the ONE generator job
+ * queue, shared by the MidiCreator panel, MidiPilot's agent and MCP clients.
+ *
+ * - One job at a time (the Space's GPU quota is the user's; a second start
+ *   while one runs is refused, not queued).
+ * - A job keeps what it needs to be applied later: the request, the prompt
+ *   (continue), the origin document (QPointer - closing it just disables
+ *   "insert"), the 8 variants and the seed the Space reported.
+ * - Results are described for language models without building MidiFiles
+ *   (GeneratedSplice::analyze - no global state touched); only insert and
+ *   open load a variant into the editor.
+ * Every job's progress is broadcast, so the panel shows runs an agent started.
+ */
+
+#include "MidiComposerBackend.h"
+#include "MidiSnippet.h"
+
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+
+#include <functional>
+
+class MainWindow;
+class MidiFile;
+
+class GeneratorService : public QObject {
+    Q_OBJECT
+
+public:
+    struct Job {
+        int id = 0;
+        QString source;   ///< who started it: "MidiCreator panel", "MidiPilot", "MidiPilotMCP (...)"
+        MidiComposerBackend::Mode mode = MidiComposerBackend::Mode::Compose;
+        MidiComposerBackend::Request request;
+        QPointer<MidiFile> origin;  ///< continue: the document the prompt came from
+        MidiSnippet::Result prompt; ///< continue only
+        QList<QByteArray> variants;
+        qint64 seed = -1;
+        qint64 elapsedMs = 0;
+        bool running = false;
+        QString error;
+    };
+
+    /** Where a continue prompt comes from (panel and tools). */
+    struct PromptSpec {
+        enum class Source { Selection, Range, BarsBefore };
+        Source source = Source::BarsBefore;
+        int startTick = -1;        ///< Range
+        int endTick = -1;          ///< Range
+        int atTick = -1;           ///< BarsBefore: continue from here; -1 = the cursor
+        int bars = 8;              ///< BarsBefore
+        QList<int> trackIndexes;   ///< non-empty: only these tracks feed the prompt
+    };
+
+    static GeneratorService *instance();
+
+    MidiComposerBackend *backend() const;
+    /** Server URL and HF token from Generator/* (the panel calls it after edits). */
+    void reloadSettings();
+    /** Opt-in: may MidiPilot and MCP clients start generations? (Generator/ai_tools) */
+    static bool aiToolsEnabled();
+
+    bool isBusy() const;
+    int runningJobId() const;
+    const Job *job(int id) const;
+    const Job *latestJob() const;
+
+    /** Builds a continue prompt from \a file. */
+    static MidiSnippet::Result buildPrompt(MidiFile *file, const PromptSpec &spec);
+
+    using Done = std::function<void(const Job &job)>;
+    /** Starts a job. Returns its id, or 0 with \a error (busy, no prompt).
+     *  \a done is called once when the job finishes or fails - never after
+     *  cancel(). */
+    int start(const MidiComposerBackend::Request &request, const MidiSnippet::Result &prompt,
+              MidiFile *origin, const QString &source, Done done, QString *error);
+    /** Stops waiting for the running job (the Space finishes it anyway). */
+    void cancel();
+    /** Tests only: adopts a finished job (no network) and returns its id. */
+    int addJobForTests(Job job);
+
+    /** The job and its variants for a language model: seed, and per variant
+     *  the new notes, bars, and per channel count/range/polyphony. */
+    static QJsonObject jobSummary(const Job &job);
+    /** The notes of one variant (continue: the NEW notes at document ticks
+     *  and channels; compose: every note), at most \a maxNotes. */
+    static QJsonObject variantNotes(const Job &job, int variantIndex, int maxNotes);
+    /** Continue jobs: the variant's new notes as new tracks of the origin
+     *  document, one undo step. \a actor prefixes the Protocol entry
+     *  ("MidiPilot", "MidiPilotMCP (...)"; empty = the MidiCreator tab). */
+    QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor);
+    /** Any job: the variant as a new untitled tab. */
+    QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow);
+
+    static QString pitchName(int pitch);
+
+signals:
+    void jobStarted(int id);
+    void jobStatus(int id, const QString &text);
+    void jobProgress(int id, int percent);
+    void jobFinished(int id);
+    void jobFailed(int id, const QString &error);
+    void jobCancelled(int id);
+
+private:
+    explicit GeneratorService(QObject *parent = nullptr);
+    Job *mutableJob(int id);
+
+    MidiComposerBackend *_backend = nullptr;
+    QList<Job> _jobs;   ///< newest last, the last few only
+    int _nextId = 1;
+    int _runningId = 0;
+    Done _done;
+};
+
+#endif // GENERATORSERVICE_H

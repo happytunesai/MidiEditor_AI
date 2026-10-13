@@ -12,6 +12,8 @@
  * - Compose: instruments, drums, tempo, meter and key; a variant opens as a
  *   new untitled tab.
  * Every run returns 8 variants. Settings live under Generator/*.
+ * The jobs belong to GeneratorService - the tab also shows runs MidiPilot or
+ * an MCP client started, and offers the opt-in that lets them start runs.
  */
 
 #include "MidiComposerBackend.h"
@@ -24,6 +26,7 @@
 class MainWindow;
 class MidiFile;
 class QButtonGroup;
+class QCheckBox;
 class QComboBox;
 class QDoubleSpinBox;
 class QGroupBox;
@@ -67,26 +70,23 @@ private:
     void updateInstrumentCount();
     void generate();
     void cancel();
-    void onFinished(const QList<QByteArray> &variants, qint64 elapsedMs);
-    void onFailed(const QString &error);
+    void onJobStarted(int jobId);
+    void onJobFinished(int jobId);
+    void onJobFailed(int jobId, const QString &error);
+    void showJob(int jobId);
     void openVariant(int index);
     void insertVariant(int index);
     void setBusy(bool busy);
     void setStatus(const QString &text, bool error = false);
-    bool buildPrompt(MidiSnippet::Result *out, QString *error);
     int currentVariant() const;
+    bool shownJobIsContinue() const;
     MidiComposerBackend::Mode mode() const;
 
     MainWindow *_mainWindow = nullptr;
     QPointer<MidiFile> _file;
-    MidiComposerBackend *_backend = nullptr;
     bool _schemaRequested = false;
-
-    // The finished (or running) job.
-    QPointer<MidiFile> _origin;
-    MidiComposerBackend::Mode _jobMode = MidiComposerBackend::Mode::Compose;
-    MidiSnippet::Result _jobPrompt;
-    QList<QByteArray> _variants;
+    /// The job whose variants the list shows (GeneratorService keeps the data).
+    int _shownJobId = 0;
 
     // UI
     QLabel *_spaceStatus = nullptr;
@@ -122,6 +122,7 @@ private:
     QWidget *_connectionPanel = nullptr;
     QLineEdit *_url = nullptr;
     QLineEdit *_token = nullptr;
+    QCheckBox *_aiTools = nullptr;
 };
 
 #endif // MIDICREATORWIDGET_H

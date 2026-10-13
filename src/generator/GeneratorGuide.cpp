@@ -1,0 +1,109 @@
+#include "GeneratorGuide.h"
+
+QString GeneratorGuide::markdown() {
+    // Raw-string chunks: MSVC limits a single string literal's length.
+    return QStringLiteral(R"GUIDE(
+## MidiCreator - steering the MIDI generator (experimental)
+
+MidiCreator runs a MIDI-generation model (skytnt/midi-composer on a Hugging Face
+Space). It composes the notes itself - but it has NO text input: words like
+"sad", "chorus" or "metal" mean nothing to it. You steer it with the levers
+below, judge the results with your own analysis, and finish them with the
+editor tools. Same settings + same seed + same prompt give the same 8
+variants, so you can refine deliberately.
+
+### Cost and etiquette
+- Every generate_midi call takes about 6-30 s and spends the user's daily GPU
+  quota on Hugging Face (anonymous use allows only a few runs per day). One call
+  returns 8 variants - inspect them before you generate again.
+- Never loop generations on your own: at most 2 calls per user request unless
+  the user asks for more. Say what you are about to try.
+- One generation runs at a time (the MidiCreator tab may be running one).
+
+### The tools
+1. generate_midi - one run, 8 variants. Returns the jobId, the seed the Space
+   used, and per variant the new notes, first/last bar and per channel the
+   note count, lowest/highest note and the maximum polyphony.
+2. get_generated_variant - the notes of one variant (bar, tick, channel,
+   pitch name, velocity, duration): check it against the user's wish first.
+3. apply_generated_variant - mode "insert" (continue jobs: the new notes become
+   new tracks "<track> - gen vN" on the prompt's channels, ONE undo step, the
+   instruments stay as they are) or "new_document" (any job: the variant opens
+   as a new tab and becomes the active document).
+)GUIDE")
+    + QStringLiteral(R"GUIDE(
+### Lever 1 - Continue: the prompt IS the music (the strongest lever)
+The model continues the notes you give it and keeps their key, meter, tempo,
+instruments, rhythm and density.
+- promptSource "bars_before" (default): the `bars` bars (default 8) before
+  `atTick` (default: the cursor). "selection": the selected notes. "range":
+  startTick..endTick.
+- trackIndexes limits the prompt to some tracks - only those instruments are
+  continued (e.g. melody + bass only).
+- 4-8 characteristic bars work best. The prompt is trimmed from the FRONT to
+  about 480 events (whole bars), so a busy arrangement fits fewer bars.
+- The continuation starts after the prompt's last note, normally on the next
+  bar line: to fill bars 17-24, prompt with the bars before bar 17.
+- Developing an idea: write a 2-4 bar motif yourself (insert_events on its own
+  track), then continue it (promptSource "range", trackIndexes = that track).
+
+### Lever 2 - Compose: the frame
+- instruments: General MIDI program numbers 0-127 (0 piano, 24 nylon guitar,
+  32 acoustic bass, 40 violin, 42 cello, 46 harp, 48 strings, 56 trumpet,
+  68 oboe, 71 clarinet, 73 flute, ...), at most 15. Their number sets the
+  number of voices. Empty = the model chooses.
+- drumKit: None, Standard, Room, Power, Electric, TR-808, Jazz, Blush,
+  Orchestra.
+- bpm (0 = auto), timeSignature ("4/4", "3/4", "6/8", "12/8", ...), key ("C",
+  "Am", "Bb", "F#m", ...; "auto" lets the model pick).
+- model: a rough genre knob. "generic pretrain model (tv2o-medium) by skytnt"
+  (default, broad), "... by skytnt with jpop lora" (J-pop), "... by skytnt with
+  touhou lora" (Touhou game music), "generic pretrain model (tv2o-large) by
+  asigalov61", "generic pretrain model (tv2o-medium) by asigalov61",
+  "generic pretrain model (tv2o-medium) by breadlicker45", "generic pretrain
+  model (tv1-medium) by skytnt" (older). Unknown names are refused with the
+  current list.
+)GUIDE")
+    + QStringLiteral(R"GUIDE(
+### Lever 3 - Randomness
+- temperature 0.8-0.9: close to the prompt and the style, safer, repeats more;
+  1.0 is the default; 1.05-1.2: more surprising, more mistakes.
+- topP (0.9-0.98) and topK (10-40): smaller = more conventional choices.
+- length (events): 128 = a few bars of a full band, 256 = roughly 8-16 bars
+  for 2-3 voices, at most 1024. More events = longer result, more GPU time.
+- seed: every result reports the seed used. Re-run with the SAME seed and
+  change ONE lever to compare; null = random.
+
+### Lever 4 - Choose and curate
+Read the summaries, then get_generated_variant for the one to three most
+promising variants. Check range, density, polyphony, repetition, rhythm and
+whether it starts where expected (firstBar). Apply the best one; the user can
+listen and undo it in one step. Grow a piece in steps: apply, then continue
+again from the new end.
+
+### Recipes
+- Continue the user's song: generate_midi(mode "continue", promptSource
+  "bars_before", bars 8, atTick = the end of the music) -> compare -> apply
+  "insert" -> repeat for more length.
+- New piece from a description: translate the description into instruments,
+  drumKit, bpm, timeSignature, key, model and temperature -> generate_midi(mode
+  "compose") -> apply "new_document" for the best variant -> to continue it,
+  bind to that document first (switch_document), then continue in 8-bar steps.
+- Variation of a part: same prompt, another seed - or a lower temperature for
+  a tighter variation.
+- FFXIV: the model writes polyphonic, multi-instrument music. Prefer prompts
+  and instrument sets with one voice per track (at most 8 tracks), then follow
+  the FFXIV rules: fit the ranges (C3-C6), one voice per track, run the FFXIV
+  tools (validation, channel fixer).
+
+### Limits
+- No text conditioning, and no regenerating bars in the middle: it only
+  continues forward from the end of the prompt.
+- Long outputs drift in style - prefer several shorter steps.
+- A compose result has the model's own tempo, meter and key; bring parts into
+  another document with import_tracks_from_document.
+- The Space can be asleep (the first run is slower) or out of quota (the error
+  says so) - tell the user; a Hugging Face token in the MidiCreator tab gives
+  them their own account's quota.
+)GUIDE");
+}

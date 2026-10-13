@@ -232,6 +232,48 @@ int MidiComposerBackend::progressPercent(const QJsonArray &generatingData) {
     return percent;
 }
 
+QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
+    auto listed = [](const QStringList &values) {
+        return values.join(QStringLiteral(", "));
+    };
+    if (!r.model.isEmpty() && !s.models.contains(r.model)) {
+        return tr("Unknown model \"%1\". Models: %2.").arg(r.model, listed(s.models));
+    }
+    if (r.mode != Mode::Compose) {
+        return QString();
+    }
+    for (int program : r.instrumentPrograms) {
+        if (program < 0 || program >= s.instruments.size()) {
+            return tr("Instrument program %1 is out of range (0-%2, General MIDI order).")
+                .arg(program).arg(s.instruments.size() - 1);
+        }
+        const QString name = s.instruments.at(program);
+        if (!r.instruments.contains(name)) {
+            r.instruments.append(name);
+        }
+    }
+    r.instrumentPrograms.clear();
+    if (r.instruments.size() > 15) {
+        return tr("At most 15 instruments (got %1).").arg(r.instruments.size());
+    }
+    for (const QString &name : r.instruments) {
+        if (!s.instruments.contains(name)) {
+            return tr("Unknown instrument \"%1\".").arg(name);
+        }
+    }
+    if (!s.drumKits.isEmpty() && !s.drumKits.contains(r.drumKit)) {
+        return tr("Unknown drum kit \"%1\". Drum kits: %2.").arg(r.drumKit, listed(s.drumKits));
+    }
+    if (!s.timeSignatures.isEmpty() && !s.timeSignatures.contains(r.timeSignature)) {
+        return tr("Unknown time signature \"%1\". Accepted: %2.")
+            .arg(r.timeSignature, listed(s.timeSignatures));
+    }
+    if (!s.keySignatures.isEmpty() && !s.keySignatures.contains(r.keySignature)) {
+        return tr("Unknown key \"%1\". Accepted: %2.").arg(r.keySignature, listed(s.keySignatures));
+    }
+    return QString();
+}
+
 void MidiComposerBackend::loadSchema(std::function<void(bool, const QString &)> done) {
     _client->fetchConfig([this, done](bool ok, const QJsonObject &config, const QString &error) {
         if (!ok) {
@@ -268,8 +310,15 @@ void MidiComposerBackend::start(const Request &request) {
     });
 }
 
-void MidiComposerBackend::runSession(const Request &request) {
+void MidiComposerBackend::runSession(const Request &requestIn) {
+    Request request = requestIn;
+    const QString invalid = resolveRequest(request, _schema);
+    if (!invalid.isEmpty()) {
+        fail(invalid);
+        return;
+    }
     _session = GradioClient::newSessionHash();
+    _seed = -1;
     const bool compose = request.mode == Mode::Compose;
 
     auto runAndFinish = [this, request](const QString &promptPath) {
@@ -277,13 +326,18 @@ void MidiComposerBackend::runSession(const Request &request) {
         _client->predict(
             _schema.fnRun, buildRunData(request, _schema, promptPath), _session,
             [this](const QJsonObject &msg) { onQueueMessage(msg); },
-            [this, request](bool ok, const QJsonArray &, const QString &error) {
+            [this, request](bool ok, const QJsonArray &runData, const QString &error) {
                 if (!_running) {
                     return;
                 }
                 if (!ok) {
                     fail(error);
                     return;
+                }
+                // run's outputs: [State, State, seed, js message] - the seed
+                // the Space really used, also when it picked a random one.
+                if (runData.size() > 2 && runData.at(2).isDouble()) {
+                    _seed = qint64(runData.at(2).toDouble());
                 }
                 emit statusChanged(tr("Collecting the variants..."));
                 const QString model = request.model.isEmpty() ? _schema.defaultModel : request.model;
@@ -381,7 +435,7 @@ void MidiComposerBackend::downloadNext(QList<QUrl> urls, QList<QByteArray> done)
     if (urls.isEmpty()) {
         _running = false;
         emit progressChanged(100);
-        emit finished(done, _timer.elapsed());
+        emit finished(done, _timer.elapsed(), _seed);
         return;
     }
     const QUrl url = urls.takeFirst();

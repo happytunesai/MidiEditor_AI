@@ -1,4 +1,8 @@
 #include "MidiPilotWidget.h"
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/GeneratorGuide.h"
+#include "../generator/GeneratorService.h"
+#endif
 
 #include "../AppPaths.h"
 
@@ -2188,6 +2192,13 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
             }
             agentPrompt += EditorContext::ffxivContext(hasDrums, hasGuitar);
         }
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // Experimental MidiCreator: the generator tools are in the schema while
+        // the user lets AI clients use them - the steering guide goes along
+        // (MCP clients read the same text as midi://midicreator-guide).
+        if (GeneratorService::aiToolsEnabled())
+            agentPrompt += QStringLiteral("\n\n") + GeneratorGuide::markdown();
+#endif
         if (!_customFileInstructions.isEmpty())
             agentPrompt += QStringLiteral("\n\n## Per-File Instructions\n") + _customFileInstructions;
 

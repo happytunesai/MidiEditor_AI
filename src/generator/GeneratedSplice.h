@@ -66,6 +66,33 @@ struct Summary {
  *  state touched - safe to call at any time). Pure. */
 Summary summarize(const QByteArray &smf);
 
+struct NoteInfo {
+    int tick = 0;      ///< generated tick
+    int channel = 0;   ///< continue: the DOCUMENT channel it maps to; compose: its own
+    int pitch = 0;
+    int velocity = 0;
+    int duration = 0;  ///< generated ticks
+};
+
+struct Analysis {
+    bool ok = false;
+    int ticksPerQuarter = 0;
+    int meterNumerator = 4;     ///< first time signature of the file (4/4 without one)
+    int meterDenominator = 4;
+    /** With a prompt: the NEW notes only, channels mapped back exactly as
+     *  plan() maps them. Without one (compose): every note. Sorted by tick. */
+    QList<NoteInfo> notes;
+    QHash<int, int> programs;   ///< channel -> first program change in the file
+    int promptNotesFound = 0;
+    int promptNotesMissing = 0;
+    int droppedNotes = 0;       ///< new notes on channels that cannot be mapped back
+};
+
+/** The same splice decision as plan(), but on the raw SMF: no MidiFile is
+ *  built, so no global state (OffEvent's pairing map) is touched - safe for
+ *  summaries at any time. \a prompt null = a compose variant. Pure. */
+Analysis analyze(const QByteArray &smf, const MidiSnippet::Result *prompt);
+
 } // namespace GeneratedSplice
 
 #endif // GENERATEDSPLICE_H

@@ -160,6 +160,9 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
             if (options.skipMuted && track && track->muted()) {
                 continue;
             }
+            if (!options.onlyTracks.isEmpty() && !options.onlyTracks.contains(track)) {
+                continue;
+            }
             const int offTick = qMin(on->offEvent()->midiTime(), options.endTick);
             notes.append({it.key(), qMax(offTick, it.key() + 1), ch, on->note(), on->velocity(), track});
         }

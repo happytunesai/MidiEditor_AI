@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QStringList>
 
+#include <functional>
+
 #include "AgentToolPolicy.h"
 
 class AiClient;
@@ -149,6 +151,25 @@ private:
     void sendNextRequest();
     QJsonArray messagesForNextRequest() const;
     void processToolCalls(const QJsonObject &assistantMessage);
+
+    /**
+     * \brief Works through _toolBatch from _toolBatchIndex. An asynchronous
+     *        tool (ToolDefinitions::isAsyncTool) pauses the batch;
+     *        startAsyncToolCall()'s completion resumes it here.
+     */
+    void continueToolBatch();
+
+    /** \brief Starts an asynchronous tool call of the paused batch. */
+    void startAsyncToolCall(const QString &toolCallId, const QString &toolName,
+                            const QJsonObject &args);
+
+    /**
+     * \brief The shared end of one tool call: log, working state, step
+     *        signal, cancellation check, tool result message.
+     * \return False when the run was cancelled meanwhile (cleanup done).
+     */
+    bool finishToolCall(const QString &toolCallId, const QString &toolName,
+                        const QJsonObject &args, const QJsonObject &result);
     static QString buildStepLabel(const QString &toolName, const QJsonObject &args);
 
     /**
@@ -278,6 +299,13 @@ private:
     /// -1 = none, 0 = off, 1 = on. Applied only after the whole batch's tool
     /// results are appended.
     int _pendingFfxivMode = -1;
+
+    /// The tool calls of the assistant message being processed and the next
+    /// one to run - processed by index so an asynchronous tool can pause.
+    QJsonArray _toolBatch;
+    int _toolBatchIndex = 0;
+    /// Cancels the asynchronous tool the batch waits for (empty when none).
+    std::function<void()> _cancelAsyncTool;
 
     QMetaObject::Connection _responseConn;
     QMetaObject::Connection _errorConn;

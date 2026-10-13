@@ -13608,6 +13608,23 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   variant as new tracks in one undo step, Compose opens a variant as a new tab; right-click
   entries on the selection and the measure ruler). Tests: TrackImport, GradioClient,
   MidiSnippet, MidiCreatorLive (the real Space; skipped unless MIDICREATOR_LIVE=1).
+  **Agent-accompanied generation (M7, same day):** the generator as tools for MidiPilot's
+  agent mode and MCP clients - `generate_midi` (asynchronous), `get_generated_variant`,
+  `apply_generated_variant` - behind an opt-in in the MidiCreator tab (`Generator/ai_tools`,
+  default off: every run costs the user's GPU quota). One shared GeneratorService holds the
+  jobs for the tab, MidiPilot and MCP (one run at a time; the tab shows runs others
+  started). A steering guide (GeneratorGuide) goes into MidiPilot's system prompt while the
+  tools are enabled and is the MCP resource `midi://midicreator-guide`, modelled on the
+  FFXIV guide: no text input, the levers (continue prompt, compose frame, randomness),
+  recipes, quota etiquette, limits. Each variant is described for a language model without
+  building a MidiFile (GeneratedSplice::analyze shares the splice decision with insert),
+  and the Space reports the seed it used: same seed + settings + prompt give the same 8
+  variants, so a model can refine one lever at a time. Infrastructure: asynchronous tools -
+  the AgentRunner works through a tool batch by index and pauses at an async tool (cancel
+  and cleanup cancel it), the MCP server answers such a call on the request's connection
+  when it is done. Verified by unit tests (async batch with a simulated tool, tool layer,
+  strict schemas), the live backend test and an MCP end-to-end run against the app
+  (tools/list, guide resource, generate_midi answered after 5.7 s, get_generated_variant).
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

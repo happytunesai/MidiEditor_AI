@@ -169,8 +169,11 @@ public:
     /**
      * \brief Experimental MidiCreator (playground): opens generated MIDI as a
      *        new untitled tab (the cloneCurrentDocument() pattern).
+     * \return The new document, or nullptr with \a error set - no message
+     *         box: agent and MCP calls land here too.
      */
-    void openGeneratedDocument(const QByteArray &smf, const QString &title);
+    MidiFile *openGeneratedDocument(const QByteArray &smf, const QString &title,
+                                    QString *error = nullptr);
 
     /** \brief Shows the MidiCreator dock prepared to continue the selection. */
     void showMidiCreatorForSelection();

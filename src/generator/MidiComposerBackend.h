@@ -49,6 +49,9 @@ public:
         QByteArray promptSmf;          ///< Continue: the prompt file
         QString model;                 ///< exact choice; empty = the Space's default
         QStringList instruments;       ///< Compose: exact choices, at most 15
+        /** Compose: GM program numbers (0-127) instead of names - mapped to
+         *  the Space's instrument list (GM order) once its schema is read. */
+        QList<int> instrumentPrograms;
         QString drumKit = QStringLiteral("None");
         int bpm = 0;                   ///< Compose: 0 = auto
         QString timeSignature = QStringLiteral("auto");
@@ -106,11 +109,18 @@ public:
     /** Progress 0-100 from one process_generating message's output.data
      *  (full array or sse_v3 diff form), or -1 when it carries none. */
     static int progressPercent(const QJsonArray &generatingData);
+    /** Resolves instrumentPrograms to names and checks model, drum kit,
+     *  meter and key against \a schema. Empty = fine; else a readable error
+     *  that lists the accepted values. */
+    static QString resolveRequest(Request &request, const Schema &schema);
 
 signals:
     void statusChanged(const QString &text);
     void progressChanged(int percent);
-    void finished(const QList<QByteArray> &variants, qint64 elapsedMs);
+    /** \a seed = the seed the Space actually used (also for "random"), or
+     *  -1 when it did not report one: same seed + same settings + same
+     *  prompt = the same 8 variants. */
+    void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
     void failed(const QString &error);
 
 private:
@@ -124,6 +134,7 @@ private:
     bool _running = false;
     QString _session;
     QElapsedTimer _timer;
+    qint64 _seed = -1;
 };
 
 #endif // MIDICOMPOSERBACKEND_H

@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QMap>
+#include <QPair>
 
 #include <algorithm>
 #include <cmath>
@@ -15,16 +16,227 @@
 namespace {
 
 struct OutNote {
-    int tick;
-    int channel;
-    int pitch;
-    int trackIndex;
-    NoteOnEvent *event;
+    int tick = 0;
+    int channel = 0;
+    int pitch = 0;
+    int velocity = 0;
+    int duration = 0;
+    int trackIndex = -1;
+    NoteOnEvent *event = nullptr; // plan() only
     bool isPrompt = false;
+    int target = -1;              // document channel, -1 = cannot be mapped back
+};
+
+struct MatchStats {
+    int found = 0;
+    int missing = 0;
 };
 
 QString tr(const char *text) {
     return QCoreApplication::translate("GeneratedSplice", text);
+}
+
+// The splice decision shared by plan() and analyze(): prompt notes found in
+// the output (same pitch, start within 1/16 beat - the model's grid, nearest
+// unmatched candidate wins) are flagged isPrompt; every other note gets the
+// document channel it belongs to. Each prompt match votes "output channel X
+// is document channel Y"; an output channel without a prompt note falls back
+// to the track order (snippet track k plays prompt.channels[k-1], and the
+// Space's remap keeps that order). `out` must be sorted by tick.
+MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, int generatedTpq) {
+    MatchStats stats;
+    const int srcTpq = prompt.ticksPerQuarter > 0 ? prompt.ticksPerQuarter : 192;
+    const double tolerance = double(generatedTpq) / 16.0 + 0.5;
+    QHash<int, QHash<int, int>> votes; // output channel -> document channel -> count
+    QList<MidiSnippet::PromptNote> promptNotes = prompt.notes;
+    std::sort(promptNotes.begin(), promptNotes.end(),
+              [](const MidiSnippet::PromptNote &a, const MidiSnippet::PromptNote &b) {
+                  return a.tick < b.tick;
+              });
+    for (const MidiSnippet::PromptNote &pn : promptNotes) {
+        const double expected = double(pn.tick) * double(generatedTpq) / double(srcTpq);
+        int best = -1;
+        double bestDistance = tolerance;
+        for (int i = 0; i < out.size(); ++i) {
+            const OutNote &o = out[i];
+            if (double(o.tick) > expected + tolerance) {
+                break; // sorted by tick
+            }
+            if (o.isPrompt || o.pitch != pn.pitch) {
+                continue;
+            }
+            const double d = std::fabs(double(o.tick) - expected);
+            if (d <= bestDistance) {
+                bestDistance = d;
+                best = i;
+            }
+        }
+        if (best < 0) {
+            ++stats.missing;
+            continue;
+        }
+        out[best].isPrompt = true;
+        ++stats.found;
+        votes[out[best].channel][pn.channel]++;
+    }
+
+    QHash<int, int> channelMap;
+    for (auto it = votes.constBegin(); it != votes.constEnd(); ++it) {
+        int bestChannel = -1, bestCount = 0;
+        for (auto v = it.value().constBegin(); v != it.value().constEnd(); ++v) {
+            if (v.value() > bestCount || (v.value() == bestCount && v.key() < bestChannel)) {
+                bestCount = v.value();
+                bestChannel = v.key();
+            }
+        }
+        if (bestChannel >= 0) {
+            channelMap.insert(it.key(), bestChannel);
+        }
+    }
+    for (OutNote &o : out) {
+        if (o.isPrompt) {
+            continue;
+        }
+        int target = channelMap.value(o.channel, -1);
+        if (target < 0 && o.trackIndex >= 1 && o.trackIndex <= prompt.channels.size()) {
+            target = prompt.channels.at(o.trackIndex - 1);
+        }
+        o.target = target;
+    }
+    return stats;
+}
+
+void sortByTick(QList<OutNote> &out) {
+    std::sort(out.begin(), out.end(), [](const OutNote &a, const OutNote &b) {
+        return a.tick != b.tick ? a.tick < b.tick : a.pitch < b.pitch;
+    });
+}
+
+// Minimal SMF reader (no MidiFile, no global state).
+struct ParsedSmf {
+    bool ok = false;
+    int tpq = 0;
+    int meterNumerator = 4;
+    int meterDenominator = 4;
+    QList<OutNote> notes;
+    QHash<int, int> programs; // channel -> first program change
+};
+
+ParsedSmf parseSmf(const QByteArray &smf) {
+    ParsedSmf p;
+    const auto *b = reinterpret_cast<const unsigned char *>(smf.constData());
+    const int n = smf.size();
+    if (n < 14 || smf.left(4) != "MThd") {
+        return p;
+    }
+    const int headerLength = (b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7];
+    p.tpq = (b[12] << 8) | b[13];
+    if (p.tpq <= 0 || (p.tpq & 0x8000)) {
+        return p; // SMPTE timing is not something the model writes
+    }
+    bool meterSeen = false;
+    int pos = 8 + headerLength;
+    int trackIndex = -1;
+    while (pos + 8 <= n) {
+        const QByteArray id = smf.mid(pos, 4);
+        const int length = (b[pos + 4] << 24) | (b[pos + 5] << 16) | (b[pos + 6] << 8) | b[pos + 7];
+        const int end = qMin(n, pos + 8 + qMax(0, length));
+        int i = pos + 8;
+        pos = end;
+        if (id != "MTrk") {
+            continue;
+        }
+        ++trackIndex;
+        int tick = 0;
+        int running = 0;
+        QHash<int, QList<QPair<int, int>>> open; // (channel << 8 | pitch) -> [(tick, velocity)]
+        auto readVlq = [&](int &value) {
+            value = 0;
+            for (int k = 0; k < 4 && i < end; ++k) {
+                const int c = b[i++];
+                value = (value << 7) | (c & 0x7F);
+                if (!(c & 0x80)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        while (i < end) {
+            int delta = 0;
+            if (!readVlq(delta)) {
+                break;
+            }
+            tick += delta;
+            if (i >= end) {
+                break;
+            }
+            const int status = b[i];
+            if (status == 0xFF) {
+                if (i + 1 >= end) {
+                    break;
+                }
+                const int type = b[i + 1];
+                i += 2;
+                int len = 0;
+                if (!readVlq(len) || i + len > end) {
+                    break;
+                }
+                if (type == 0x58 && len >= 2 && !meterSeen) {
+                    p.meterNumerator = qMax(1, int(b[i]));
+                    p.meterDenominator = 1 << qMin(6, int(b[i + 1]));
+                    meterSeen = true;
+                }
+                i += len;
+                continue;
+            }
+            if (status == 0xF0 || status == 0xF7) {
+                ++i;
+                int len = 0;
+                if (!readVlq(len)) {
+                    break;
+                }
+                i += len;
+                continue;
+            }
+            if (status & 0x80) {
+                running = status;
+                ++i;
+            } else if (!running) {
+                break;
+            }
+            const int type = running & 0xF0;
+            const int channel = running & 0x0F;
+            const int dataBytes = (type == 0xC0 || type == 0xD0) ? 1 : 2;
+            if (i + dataBytes > end) {
+                break;
+            }
+            const int d1 = b[i];
+            const int d2 = dataBytes > 1 ? b[i + 1] : 0;
+            i += dataBytes;
+            const int key = (channel << 8) | d1;
+            if (type == 0x90 && d2 > 0) {
+                open[key].append(qMakePair(tick, d2));
+            } else if (type == 0x80 || (type == 0x90 && d2 == 0)) {
+                QList<QPair<int, int>> &list = open[key];
+                if (!list.isEmpty()) {
+                    const QPair<int, int> on = list.takeFirst();
+                    OutNote note;
+                    note.tick = on.first;
+                    note.channel = channel;
+                    note.pitch = d1;
+                    note.velocity = on.second;
+                    note.duration = qMax(1, tick - on.first);
+                    note.trackIndex = trackIndex;
+                    p.notes.append(note);
+                }
+            } else if (type == 0xC0 && !p.programs.contains(channel)) {
+                p.programs.insert(channel, d1);
+            }
+        }
+    }
+    sortByTick(p.notes);
+    p.ok = true;
+    return p;
 }
 
 } // namespace
@@ -45,7 +257,6 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
         return p;
     }
     p.generatedTpq = generated->ticksPerQuarter();
-    const int srcTpq = prompt.ticksPerQuarter > 0 ? prompt.ticksPerQuarter : 192;
 
     QList<OutNote> out;
     for (int ch = 0; ch < 16; ++ch) {
@@ -59,83 +270,31 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
             if (!on || !on->offEvent()) {
                 continue;
             }
-            const int trackIndex = on->track() ? generated->tracks()->indexOf(on->track()) : -1;
-            out.append({it.key(), ch, on->note(), trackIndex, on});
+            OutNote note;
+            note.tick = it.key();
+            note.channel = ch;
+            note.pitch = on->note();
+            note.trackIndex = on->track() ? generated->tracks()->indexOf(on->track()) : -1;
+            note.event = on;
+            out.append(note);
         }
     }
-    std::sort(out.begin(), out.end(), [](const OutNote &a, const OutNote &b) {
-        return a.tick != b.tick ? a.tick < b.tick : a.pitch < b.pitch;
-    });
-
-    // Prompt notes back in the output: same pitch, start within 1/16 beat
-    // (the model's grid), nearest unmatched candidate wins. Each match is a
-    // vote for "output channel X is document channel Y".
-    const double tolerance = double(p.generatedTpq) / 16.0 + 0.5;
-    QHash<int, QHash<int, int>> votes; // output channel -> document channel -> count
-    QList<MidiSnippet::PromptNote> promptNotes = prompt.notes;
-    std::sort(promptNotes.begin(), promptNotes.end(),
-              [](const MidiSnippet::PromptNote &a, const MidiSnippet::PromptNote &b) {
-                  return a.tick < b.tick;
-              });
-    for (const MidiSnippet::PromptNote &pn : promptNotes) {
-        const double expected = double(pn.tick) * double(p.generatedTpq) / double(srcTpq);
-        int best = -1;
-        double bestDistance = tolerance;
-        for (int i = 0; i < out.size(); ++i) {
-            const OutNote &o = out[i];
-            if (double(o.tick) > expected + tolerance) {
-                break; // sorted by tick
-            }
-            if (o.isPrompt || o.pitch != pn.pitch) {
-                continue;
-            }
-            const double d = std::fabs(double(o.tick) - expected);
-            if (d <= bestDistance) {
-                bestDistance = d;
-                best = i;
-            }
-        }
-        if (best < 0) {
-            ++p.promptNotesMissing;
-            continue;
-        }
-        out[best].isPrompt = true;
-        ++p.promptNotesFound;
-        votes[out[best].channel][pn.channel]++;
-    }
-
-    // Output channel -> document channel.
-    QHash<int, int> channelMap;
-    for (auto it = votes.constBegin(); it != votes.constEnd(); ++it) {
-        int bestChannel = -1, bestCount = 0;
-        for (auto v = it.value().constBegin(); v != it.value().constEnd(); ++v) {
-            if (v.value() > bestCount || (v.value() == bestCount && v.key() < bestChannel)) {
-                bestCount = v.value();
-                bestChannel = v.key();
-            }
-        }
-        if (bestChannel >= 0) {
-            channelMap.insert(it.key(), bestChannel);
-        }
-    }
+    sortByTick(out);
+    const MatchStats stats = matchAndMap(out, prompt, p.generatedTpq);
+    p.promptNotesFound = stats.found;
+    p.promptNotesMissing = stats.missing;
 
     QMap<int, QList<MidiEvent *>> byTarget;
     for (const OutNote &o : out) {
         if (o.isPrompt) {
             continue;
         }
-        int target = channelMap.value(o.channel, -1);
-        if (target < 0 && o.trackIndex >= 1 && o.trackIndex <= prompt.channels.size()) {
-            // No prompt note on this output channel: snippet track k plays
-            // prompt.channels[k-1], and the remap keeps the track order.
-            target = prompt.channels.at(o.trackIndex - 1);
-        }
-        if (target < 0) {
+        if (o.target < 0) {
             ++p.droppedNotes;
             continue;
         }
-        byTarget[target].append(o.event);
-        p.channelOf.insert(o.event, target);
+        byTarget[o.target].append(o.event);
+        p.channelOf.insert(o.event, o.target);
         ++p.newNotes;
         if (p.firstNewTick < 0 || o.tick < p.firstNewTick) {
             p.firstNewTick = o.tick;
@@ -164,84 +323,54 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
     return p;
 }
 
-GeneratedSplice::Summary GeneratedSplice::summarize(const QByteArray &smf) {
-    Summary s;
-    const auto *b = reinterpret_cast<const unsigned char *>(smf.constData());
-    const int n = smf.size();
-    if (n < 14 || smf.left(4) != "MThd") {
-        return s;
+GeneratedSplice::Analysis GeneratedSplice::analyze(const QByteArray &smf,
+                                                   const MidiSnippet::Result *prompt) {
+    Analysis a;
+    ParsedSmf parsed = parseSmf(smf);
+    if (!parsed.ok) {
+        return a;
     }
-    const int headerLength = (b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7];
-    s.ticksPerQuarter = (b[12] << 8) | b[13];
-    int pos = 8 + headerLength;
-    while (pos + 8 <= n) {
-        const QByteArray id = smf.mid(pos, 4);
-        const int length = (b[pos + 4] << 24) | (b[pos + 5] << 16) | (b[pos + 6] << 8) | b[pos + 7];
-        const int end = qMin(n, pos + 8 + qMax(0, length));
-        int i = pos + 8;
-        pos = end;
-        if (id != "MTrk") {
+    a.ticksPerQuarter = parsed.tpq;
+    a.meterNumerator = parsed.meterNumerator;
+    a.meterDenominator = parsed.meterDenominator;
+    a.programs = parsed.programs;
+    if (prompt) {
+        const MatchStats stats = matchAndMap(parsed.notes, *prompt, parsed.tpq);
+        a.promptNotesFound = stats.found;
+        a.promptNotesMissing = stats.missing;
+    }
+    for (const OutNote &o : parsed.notes) {
+        if (o.isPrompt) {
             continue;
         }
-        int tick = 0;
-        int running = 0;
-        auto readVlq = [&](int &value) {
-            value = 0;
-            for (int k = 0; k < 4 && i < end; ++k) {
-                const int c = b[i++];
-                value = (value << 7) | (c & 0x7F);
-                if (!(c & 0x80)) {
-                    return true;
-                }
-            }
-            return false;
-        };
-        while (i < end) {
-            int delta = 0;
-            if (!readVlq(delta)) {
-                break;
-            }
-            tick += delta;
-            if (i >= end) {
-                break;
-            }
-            int status = b[i];
-            if (status == 0xFF) {
-                i += 2;
-                int len = 0;
-                if (!readVlq(len)) {
-                    break;
-                }
-                i += len;
-                continue;
-            }
-            if (status == 0xF0 || status == 0xF7) {
-                ++i;
-                int len = 0;
-                if (!readVlq(len)) {
-                    break;
-                }
-                i += len;
-                continue;
-            }
-            if (status & 0x80) {
-                running = status;
-                ++i;
-            } else if (!running) {
-                break;
-            }
-            const int type = running & 0xF0;
-            const int dataBytes = (type == 0xC0 || type == 0xD0) ? 1 : 2;
-            if (i + dataBytes > end) {
-                break;
-            }
-            if (type == 0x90 && b[i + 1] > 0) {
-                ++s.notes;
-                s.lastNoteTick = qMax(s.lastNoteTick, tick);
-            }
-            i += dataBytes;
+        const int channel = prompt ? o.target : o.channel;
+        if (channel < 0) {
+            ++a.droppedNotes;
+            continue;
         }
+        NoteInfo info;
+        info.tick = o.tick;
+        info.channel = channel;
+        info.pitch = o.pitch;
+        info.velocity = o.velocity;
+        info.duration = o.duration;
+        a.notes.append(info);
     }
-    s.ok = s.ticksPerQuarter > 0;
+    a.ok = true;
+    return a;
+}
+
+GeneratedSplice::Summary GeneratedSplice::summarize(const QByteArray &smf) {
+    Summary s;
+    const ParsedSmf parsed = parseSmf(smf);
+    if (!parsed.ok) {
+        return s;
+    }
+    s.ticksPerQuarter = parsed.tpq;
+    s.notes = parsed.notes.size();
+    for (const OutNote &o : parsed.notes) {
+        s.lastNoteTick = qMax(s.lastNoteTick, o.tick);
+    }
+    s.ok = true;
     return s;
 }

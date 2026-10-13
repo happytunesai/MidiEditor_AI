@@ -1,4 +1,5 @@
 #include <QtTest/QtTest>
+#include <QApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -29,8 +30,20 @@ MidiFile *MidiPilotWidget::documentFileByListIndex(int) const { return nullptr; 
 QString MidiPilotWidget::documentTitleForFile(MidiFile *) const { return QString(); }
 void MidiPilotWidget::rebindAgentRun(MidiFile *, const QString &) {}
 
+// Recorded by the stubs so the run-loop tests can see what the runner did.
+static int g_sendCount = 0;
+static QJsonArray g_lastMessages;
+static QStringList g_executedTools;
+static bool g_asyncEnabled = false;
+static ToolDefinitions::AsyncToolDone g_pendingDone;
+static int g_asyncCancelCount = 0;
+
 AiClient::AiClient(QObject *parent) : QObject(parent) {}
-void AiClient::sendMessages(const QJsonArray &, const QJsonArray &) {}
+void AiClient::sendMessages(const QJsonArray &messages, const QJsonArray &)
+{
+    ++g_sendCount;
+    g_lastMessages = messages;
+}
 void AiClient::sendStreamingMessages(const QJsonArray &, const QJsonArray &) {}
 void AiClient::cancelRequest() {}
 bool AiClient::isReasoningModel() const { return false; }
@@ -54,9 +67,24 @@ QString EditorContext::ffxivContext(bool, bool) { return QString(); }
 QJsonArray ToolDefinitions::toolSchemas() { return QJsonArray(); }
 QJsonArray ToolDefinitions::toolSchemas(const ToolDefinitions::ToolSchemaOptions &) { return QJsonArray(); }
 bool ToolDefinitions::isPitchBendOnlyPayload(const QJsonArray &) { return false; }
-QJsonObject ToolDefinitions::executeTool(const QString &, const QJsonObject &, MidiFile *, MidiPilotWidget *, const QString &)
+QJsonObject ToolDefinitions::executeTool(const QString &toolName, const QJsonObject &, MidiFile *, MidiPilotWidget *, const QString &)
 {
+    g_executedTools << toolName;
     return QJsonObject{{QStringLiteral("success"), true}};
+}
+// One simulated asynchronous tool ("slow_tool"): the test hands its result
+// over later through g_pendingDone, like a finished network run.
+bool ToolDefinitions::isAsyncTool(const QString &toolName)
+{
+    return g_asyncEnabled && toolName == QStringLiteral("slow_tool");
+}
+std::function<void()> ToolDefinitions::executeToolAsync(const QString &toolName, const QJsonObject &,
+                                                        MidiFile *, MidiPilotWidget *,
+                                                        const QString &, AsyncToolDone done)
+{
+    g_executedTools << toolName + QStringLiteral("(async)");
+    g_pendingDone = done;
+    return []() { ++g_asyncCancelCount; };
 }
 
 class TestAgentRunnerState : public QObject {
@@ -458,5 +486,139 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestAgentRunnerState)
+// The run loop with an asynchronous tool (experimental MidiCreator's
+// generate_midi): the batch pauses at the async call - the event loop keeps
+// running, nothing is sent - and resumes with the result in call order.
+class TestAgentRunnerAsyncBatch : public QObject {
+    Q_OBJECT
+
+private:
+    static QJsonObject response(const QStringList &tools) {
+        QJsonArray calls;
+        int n = 0;
+        for (const QString &t : tools) {
+            calls.append(QJsonObject{
+                {QStringLiteral("id"), QStringLiteral("call%1").arg(++n)},
+                {QStringLiteral("type"), QStringLiteral("function")},
+                {QStringLiteral("function"), QJsonObject{{QStringLiteral("name"), t},
+                                                         {QStringLiteral("arguments"), QStringLiteral("{}")}}}});
+        }
+        QJsonObject message{{QStringLiteral("role"), QStringLiteral("assistant")},
+                            {QStringLiteral("content"), QString()},
+                            {QStringLiteral("tool_calls"), calls}};
+        return QJsonObject{{QStringLiteral("choices"),
+                            QJsonArray{QJsonObject{{QStringLiteral("message"), message}}}}};
+    }
+    static QStringList toolResultIds(const QJsonArray &messages) {
+        QStringList ids;
+        for (const QJsonValue &m : messages) {
+            if (m.toObject().value(QStringLiteral("role")).toString() == QLatin1String("tool"))
+                ids << m.toObject().value(QStringLiteral("tool_call_id")).toString();
+        }
+        return ids;
+    }
+
+private slots:
+    void initTestCase()
+    {
+        AppPaths::setSettingsScopeForTests(QStringLiteral("MidiEditorTest"),
+                                          QStringLiteral("AgentRunnerAsync"));
+        AppPaths::settings()->clear();
+    }
+    void cleanupTestCase()
+    {
+        QSettings(QStringLiteral("MidiEditorTest"), QStringLiteral("AgentRunnerAsync")).clear();
+        AppPaths::setSettingsScopeForTests(QString(), QString());
+    }
+    void init()
+    {
+        g_sendCount = 0;
+        g_lastMessages = QJsonArray();
+        g_executedTools.clear();
+        g_asyncEnabled = true;
+        g_pendingDone = nullptr;
+        g_asyncCancelCount = 0;
+    }
+
+    void asyncTool_pausesTheBatchAndResumesInOrder()
+    {
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("generate something"),
+                   nullptr, nullptr);
+        QCOMPARE(g_sendCount, 1);
+
+        emit client.responseReceived(QString(), response({QStringLiteral("slow_tool"),
+                                                          QStringLiteral("fast_tool")}));
+        // paused at the async call: the next tool did not run, nothing was sent
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("slow_tool(async)")}));
+        QCOMPARE(g_sendCount, 1);
+        QVERIFY(runner.isRunning());
+        QCOMPARE(completed.count(), 0);
+        QVERIFY(g_pendingDone);
+
+        g_pendingDone(QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("jobId"), 7}});
+        // resumed: the rest of the batch ran, then ONE request with both results in order
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("slow_tool(async)"),
+                                               QStringLiteral("fast_tool")}));
+        QCOMPARE(completed.count(), 2);
+        QCOMPARE(completed.at(0).at(1).toString(), QStringLiteral("slow_tool"));
+        QCOMPARE(completed.at(0).at(2).toJsonObject().value(QStringLiteral("jobId")).toInt(), 7);
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        QCOMPARE(g_asyncCancelCount, 0);
+        runner.cancel();
+    }
+
+    void asyncTool_cancelStopsTheToolAndDropsTheResult()
+    {
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("generate something"),
+                   nullptr, nullptr);
+        emit client.responseReceived(QString(), response({QStringLiteral("slow_tool")}));
+        QVERIFY(g_pendingDone);
+        runner.cancel();
+        QCOMPARE(g_asyncCancelCount, 1);
+        QVERIFY(!runner.isRunning());
+        // a late result is dropped - no step, no request, no crash
+        g_pendingDone(QJsonObject{{QStringLiteral("success"), true}});
+        QCOMPARE(completed.count(), 0);
+        QCOMPARE(g_sendCount, 1);
+    }
+
+    void syncTools_unchanged()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        emit client.responseReceived(QString(), response({QStringLiteral("a_tool"),
+                                                          QStringLiteral("b_tool")}));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool"), QStringLiteral("b_tool")}));
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        runner.cancel();
+    }
+};
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    int status = 0;
+    {
+        TestAgentRunnerState state;
+        status |= QTest::qExec(&state, argc, argv);
+    }
+    {
+        TestAgentRunnerAsyncBatch batch;
+        status |= QTest::qExec(&batch, argc, argv);
+    }
+    return status;
+}
 #include "test_agent_runner_state.moc"

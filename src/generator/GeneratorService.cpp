@@ -1,0 +1,596 @@
+#include "GeneratorService.h"
+
+#include "GeneratedSplice.h"
+
+#include "../AppPaths.h"
+#include "../gui/MainWindow.h"
+#include "../midi/MidiChannel.h"
+#include "../midi/MidiFile.h"
+#include "../midi/MidiTrack.h"
+#include "../midi/TrackImport.h"
+#include "../MidiEvent/NoteOnEvent.h"
+#include "../MidiEvent/OffEvent.h"
+#include "../tool/Selection.h"
+
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QMap>
+#include <QPair>
+#include <QSettings>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+constexpr int kKeptJobs = 6;
+constexpr int kPromptEventBudget = 480; // below the Space's 512 for tokenizer slack
+
+// Writes \a bytes to a temp .mid and loads it. A failed MidiFile is NOT
+// deleted (a load that failed early leaves its channels uninitialised, see
+// MainWindow::aiOpenDocument).
+MidiFile *loadMidi(const QByteArray &bytes, QString *error) {
+    const QString path = QDir::temp().filePath(
+        QStringLiteral("midieditor_midicreator_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size()) {
+        *error = GeneratorService::tr("Could not write a temporary file.");
+        return nullptr;
+    }
+    f.close();
+    bool ok = false;
+    MidiFile *mf = new MidiFile(path, &ok);
+    QFile::remove(path);
+    if (!ok) {
+        *error = GeneratorService::tr("The variant is not a readable MIDI file.");
+        return nullptr;
+    }
+    return mf;
+}
+
+QJsonObject failure(const QString &error) {
+    QJsonObject r;
+    r[QStringLiteral("success")] = false;
+    r[QStringLiteral("error")] = error;
+    return r;
+}
+
+// Generated tick -> document tick and bar. Continue jobs map onto the origin
+// document (its tempo-independent bar grid); compose jobs - and continue jobs
+// whose document was closed - count bars in the variant's own meter.
+struct TickMapper {
+    const GeneratorService::Job &job;
+    const GeneratedSplice::Analysis &a;
+
+    bool onDocument() const {
+        return job.mode == MidiComposerBackend::Mode::Continue && job.origin;
+    }
+    int documentTick(int tick) const {
+        return GeneratedSplice::targetTick(tick, a.ticksPerQuarter, job.origin->ticksPerQuarter(),
+                                           job.prompt.startTick);
+    }
+    int tick(int generatedTick) const {
+        return onDocument() ? documentTick(generatedTick) : generatedTick;
+    }
+    int ticksPerQuarter() const {
+        return onDocument() ? job.origin->ticksPerQuarter() : a.ticksPerQuarter;
+    }
+    int bar(int generatedTick) const {
+        if (onDocument()) {
+            int s = 0, e = 0;
+            return job.origin->measure(documentTick(generatedTick), &s, &e);
+        }
+        const int perBar = qMax(1, a.ticksPerQuarter * 4 * a.meterNumerator / qMax(1, a.meterDenominator));
+        return generatedTick / perBar + 1;
+    }
+};
+
+int maxPolyphony(const QList<GeneratedSplice::NoteInfo> &notes) {
+    QList<QPair<int, int>> edges; // (tick, +1/-1), ends before starts at one tick
+    for (const GeneratedSplice::NoteInfo &n : notes) {
+        edges.append(qMakePair(n.tick, 1));
+        edges.append(qMakePair(n.tick + qMax(1, n.duration), -1));
+    }
+    std::sort(edges.begin(), edges.end(), [](const QPair<int, int> &x, const QPair<int, int> &y) {
+        return x.first != y.first ? x.first < y.first : x.second < y.second;
+    });
+    int current = 0, best = 0;
+    for (const auto &e : edges) {
+        current += e.second;
+        best = qMax(best, current);
+    }
+    return best;
+}
+
+QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
+    const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
+    const GeneratedSplice::Analysis a =
+        GeneratedSplice::analyze(job.variants.at(index), continueJob ? &job.prompt : nullptr);
+    QJsonObject v;
+    v[QStringLiteral("variant")] = index + 1;
+    if (!a.ok) {
+        v[QStringLiteral("error")] = QStringLiteral("unreadable");
+        return v;
+    }
+    const TickMapper map{job, a};
+    v[continueJob ? QStringLiteral("newNotes") : QStringLiteral("notes")] = int(a.notes.size());
+    if (!a.notes.isEmpty()) {
+        int last = 0;
+        for (const GeneratedSplice::NoteInfo &n : a.notes) {
+            last = qMax(last, n.tick);
+        }
+        v[QStringLiteral("firstBar")] = map.bar(a.notes.first().tick);
+        v[QStringLiteral("lastBar")] = map.bar(last);
+    }
+    QMap<int, QList<GeneratedSplice::NoteInfo>> byChannel;
+    for (const GeneratedSplice::NoteInfo &n : a.notes) {
+        byChannel[n.channel].append(n);
+    }
+    QJsonArray channels;
+    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        int lo = 127, hi = 0;
+        for (const GeneratedSplice::NoteInfo &n : it.value()) {
+            lo = qMin(lo, n.pitch);
+            hi = qMax(hi, n.pitch);
+        }
+        QJsonObject c;
+        c[QStringLiteral("channel")] = it.key();
+        QString name;
+        if (continueJob) {
+            name = job.prompt.trackNames.value(it.key());
+        } else if (it.key() == 9) {
+            name = QStringLiteral("Drums");
+        } else {
+            name = MidiFile::gmInstrumentName(a.programs.value(it.key(), 0));
+        }
+        if (!name.isEmpty()) {
+            c[continueJob ? QStringLiteral("track") : QStringLiteral("instrument")] = name;
+        }
+        c[QStringLiteral("notes")] = int(it.value().size());
+        c[QStringLiteral("lowest")] = GeneratorService::pitchName(lo);
+        c[QStringLiteral("highest")] = GeneratorService::pitchName(hi);
+        c[QStringLiteral("maxPolyphony")] = maxPolyphony(it.value());
+        channels.append(c);
+    }
+    v[QStringLiteral("channels")] = channels;
+    if (continueJob && a.promptNotesMissing > 0) {
+        v[QStringLiteral("promptNotesMissing")] = a.promptNotesMissing;
+    }
+    if (a.droppedNotes > 0) {
+        v[QStringLiteral("droppedNotes")] = a.droppedNotes;
+    }
+    return v;
+}
+
+} // namespace
+
+GeneratorService *GeneratorService::instance() {
+    static QPointer<GeneratorService> s;
+    if (!s) {
+        s = new GeneratorService(QCoreApplication::instance());
+    }
+    return s;
+}
+
+GeneratorService::GeneratorService(QObject *parent)
+    : QObject(parent), _backend(new MidiComposerBackend(this)) {
+    reloadSettings();
+    connect(_backend, &MidiComposerBackend::statusChanged, this, [this](const QString &text) {
+        if (_runningId) {
+            emit jobStatus(_runningId, text);
+        }
+    });
+    connect(_backend, &MidiComposerBackend::progressChanged, this, [this](int percent) {
+        if (_runningId) {
+            emit jobProgress(_runningId, percent);
+        }
+    });
+    connect(_backend, &MidiComposerBackend::finished, this,
+            [this](const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
+        const int id = _runningId;
+        _runningId = 0;
+        const Done done = _done;
+        _done = nullptr;
+        Job *job = mutableJob(id);
+        if (!job) {
+            return;
+        }
+        job->variants = variants;
+        job->elapsedMs = elapsedMs;
+        job->seed = seed;
+        job->running = false;
+        const Job snapshot = *job; // done() may start the next job
+        emit jobFinished(id);
+        if (done) {
+            done(snapshot);
+        }
+    });
+    connect(_backend, &MidiComposerBackend::failed, this, [this](const QString &error) {
+        const int id = _runningId;
+        _runningId = 0;
+        const Done done = _done;
+        _done = nullptr;
+        Job *job = mutableJob(id);
+        if (!job) {
+            return;
+        }
+        job->running = false;
+        job->error = error;
+        const Job snapshot = *job;
+        emit jobFailed(id, error);
+        if (done) {
+            done(snapshot);
+        }
+    });
+}
+
+MidiComposerBackend *GeneratorService::backend() const {
+    return _backend;
+}
+
+void GeneratorService::reloadSettings() {
+    auto s = AppPaths::settings();
+    const QString url = s->value(QStringLiteral("Generator/space_url")).toString().trimmed();
+    _backend->setRootUrl(url.isEmpty() ? QUrl(QString::fromLatin1(MidiComposerBackend::kDefaultUrl))
+                                       : QUrl::fromUserInput(url));
+    _backend->setToken(s->value(QStringLiteral("Generator/hf_token")).toString());
+}
+
+bool GeneratorService::aiToolsEnabled() {
+    return AppPaths::settings()->value(QStringLiteral("Generator/ai_tools"), false).toBool();
+}
+
+bool GeneratorService::isBusy() const {
+    return _runningId != 0;
+}
+
+int GeneratorService::runningJobId() const {
+    return _runningId;
+}
+
+const GeneratorService::Job *GeneratorService::job(int id) const {
+    for (const Job &j : _jobs) {
+        if (j.id == id) {
+            return &j;
+        }
+    }
+    return nullptr;
+}
+
+GeneratorService::Job *GeneratorService::mutableJob(int id) {
+    for (Job &j : _jobs) {
+        if (j.id == id) {
+            return &j;
+        }
+    }
+    return nullptr;
+}
+
+const GeneratorService::Job *GeneratorService::latestJob() const {
+    return _jobs.isEmpty() ? nullptr : &_jobs.last();
+}
+
+MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSpec &spec) {
+    MidiSnippet::Result r;
+    if (!file) {
+        r.error = tr("No document is open.");
+        return r;
+    }
+    MidiSnippet::Options options;
+    options.maxEvents = kPromptEventBudget;
+    for (int t : spec.trackIndexes) {
+        MidiTrack *track = file->track(t);
+        if (!track) {
+            r.error = tr("Invalid track index %1 (the document has %2 tracks).")
+                          .arg(t).arg(file->numTracks());
+            return r;
+        }
+        options.onlyTracks.append(track);
+    }
+    switch (spec.source) {
+    case PromptSpec::Source::Selection: {
+        Selection *sel = Selection::forFile(file);
+        const QList<MidiEvent *> events = sel ? sel->selectedEvents() : QList<MidiEvent *>();
+        int first = -1, last = -1;
+        for (MidiEvent *ev : events) {
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
+            if (!on || !on->offEvent()) {
+                continue;
+            }
+            first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
+            last = qMax(last, on->offEvent()->midiTime());
+        }
+        if (first < 0) {
+            r.error = tr("No notes are selected.");
+            return r;
+        }
+        options.startTick = first;
+        options.endTick = last;
+        options.onlyEvents = events;
+        break;
+    }
+    case PromptSpec::Source::Range:
+        if (spec.startTick < 0 || spec.endTick <= spec.startTick) {
+            r.error = tr("The prompt range needs 0 <= startTick < endTick.");
+            return r;
+        }
+        options.startTick = spec.startTick;
+        options.endTick = spec.endTick;
+        break;
+    case PromptSpec::Source::BarsBefore: {
+        const int at = spec.atTick >= 0 ? spec.atTick : file->cursorTick();
+        if (at <= 0) {
+            r.error = tr("Place the cursor (or give atTick) after the music to continue.");
+            return r;
+        }
+        int barStart = 0, barEnd = 0;
+        const int bar = file->measure(at, &barStart, &barEnd);
+        options.startTick = file->startTickOfMeasure(qMax(1, bar - qMax(1, spec.bars)));
+        options.endTick = at;
+        break;
+    }
+    }
+    return MidiSnippet::build(file, options);
+}
+
+int GeneratorService::start(const MidiComposerBackend::Request &request,
+                            const MidiSnippet::Result &prompt, MidiFile *origin,
+                            const QString &source, Done done, QString *error) {
+    if (isBusy()) {
+        const Job *running = job(_runningId);
+        *error = tr("A generation is already running (started by %1). Wait for it, or cancel it "
+                    "in the MidiCreator tab.")
+                     .arg(running ? running->source : tr("someone else"));
+        return 0;
+    }
+    const bool continueJob = request.mode == MidiComposerBackend::Mode::Continue;
+    if (continueJob && (!prompt.ok || prompt.smf.isEmpty())) {
+        *error = prompt.error.isEmpty() ? tr("There is no prompt to continue.") : prompt.error;
+        return 0;
+    }
+    reloadSettings();
+
+    Job job;
+    job.id = _nextId++;
+    job.source = source;
+    job.mode = request.mode;
+    job.request = request;
+    job.origin = origin;
+    if (continueJob) {
+        job.prompt = prompt;
+    }
+    job.running = true;
+    _jobs.append(job);
+    while (_jobs.size() > kKeptJobs) {
+        _jobs.removeFirst();
+    }
+    _runningId = job.id;
+    _done = done;
+
+    MidiComposerBackend::Request r = request;
+    if (continueJob) {
+        r.promptSmf = prompt.smf;
+        r.promptEvents = 512;
+    }
+    emit jobStarted(job.id);
+    _backend->start(r);
+    return job.id;
+}
+
+void GeneratorService::cancel() {
+    if (!_runningId) {
+        return;
+    }
+    const int id = _runningId;
+    _runningId = 0;
+    _done = nullptr;
+    _backend->cancel();
+    if (Job *job = mutableJob(id)) {
+        job->running = false;
+        job->error = tr("Cancelled.");
+    }
+    emit jobCancelled(id);
+}
+
+int GeneratorService::addJobForTests(Job job) {
+    job.id = _nextId++;
+    job.running = false;
+    _jobs.append(job);
+    while (_jobs.size() > kKeptJobs) {
+        _jobs.removeFirst();
+    }
+    return job.id;
+}
+
+QJsonObject GeneratorService::jobSummary(const Job &job) {
+    QJsonObject s;
+    s[QStringLiteral("jobId")] = job.id;
+    s[QStringLiteral("mode")] = job.mode == MidiComposerBackend::Mode::Continue
+                                    ? QStringLiteral("continue") : QStringLiteral("compose");
+    s[QStringLiteral("seed")] = job.seed >= 0 ? QJsonValue(double(job.seed)) : QJsonValue();
+    s[QStringLiteral("elapsedSeconds")] = std::round(double(job.elapsedMs) / 100.0) / 10.0;
+    s[QStringLiteral("model")] = job.request.model.isEmpty() ? QStringLiteral("(Space default)")
+                                                             : job.request.model;
+    if (job.mode == MidiComposerBackend::Mode::Continue) {
+        QJsonObject p;
+        p[QStringLiteral("notes")] = int(job.prompt.notes.size());
+        p[QStringLiteral("channels")] = [&]() {
+            QJsonArray a;
+            for (int ch : job.prompt.channels) a.append(ch);
+            return a;
+        }();
+        if (job.origin) {
+            int s1 = 0, e1 = 0;
+            p[QStringLiteral("firstBar")] = job.origin->measure(job.prompt.startTick, &s1, &e1);
+            p[QStringLiteral("endTick")] = job.prompt.endTick;
+        }
+        if (job.prompt.barsDropped > 0) {
+            p[QStringLiteral("barsDroppedToFit")] = job.prompt.barsDropped;
+        }
+        s[QStringLiteral("prompt")] = p;
+    }
+    if (!job.error.isEmpty()) {
+        s[QStringLiteral("error")] = job.error;
+    }
+    QJsonArray variants;
+    for (int i = 0; i < job.variants.size(); ++i) {
+        variants.append(variantSummary(job, i));
+    }
+    s[QStringLiteral("variants")] = variants;
+    return s;
+}
+
+QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int maxNotes) {
+    if (variantIndex < 0 || variantIndex >= job.variants.size()) {
+        return failure(tr("Variant %1 does not exist (the job has %2 variants).")
+                           .arg(variantIndex + 1).arg(job.variants.size()));
+    }
+    const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
+    const GeneratedSplice::Analysis a =
+        GeneratedSplice::analyze(job.variants.at(variantIndex), continueJob ? &job.prompt : nullptr);
+    if (!a.ok) {
+        return failure(tr("The variant is not a readable MIDI file."));
+    }
+    const TickMapper map{job, a};
+    const int limit = qBound(1, maxNotes, 2000);
+    QJsonArray notes;
+    for (const GeneratedSplice::NoteInfo &n : a.notes) {
+        if (notes.size() >= limit) {
+            break;
+        }
+        const int tick = map.tick(n.tick);
+        QJsonObject o;
+        o[QStringLiteral("tick")] = tick;
+        o[QStringLiteral("bar")] = map.bar(n.tick);
+        o[QStringLiteral("channel")] = n.channel;
+        o[QStringLiteral("pitch")] = n.pitch;
+        o[QStringLiteral("name")] = pitchName(n.pitch);
+        o[QStringLiteral("velocity")] = n.velocity;
+        o[QStringLiteral("duration")] = qMax(1, map.tick(n.tick + n.duration) - tick);
+        notes.append(o);
+    }
+    QJsonObject r;
+    r[QStringLiteral("success")] = true;
+    r[QStringLiteral("jobId")] = job.id;
+    r[QStringLiteral("variant")] = variantIndex + 1;
+    r[QStringLiteral("ticks")] = map.onDocument() ? QStringLiteral("document ticks (insert places them here)")
+                                                  : QStringLiteral("ticks of the variant itself");
+    r[QStringLiteral("ticksPerQuarter")] = map.ticksPerQuarter();
+    r[QStringLiteral("meter")] = QStringLiteral("%1/%2").arg(a.meterNumerator).arg(a.meterDenominator);
+    r[QStringLiteral("totalNotes")] = int(a.notes.size());
+    r[QStringLiteral("truncated")] = a.notes.size() > notes.size();
+    r[QStringLiteral("notes")] = notes;
+    return r;
+}
+
+QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const QString &actor) {
+    const Job *j = job(jobId);
+    if (!j) {
+        return failure(tr("Unknown jobId %1 (only the last %2 jobs are kept).").arg(jobId).arg(kKeptJobs));
+    }
+    if (j->running) {
+        return failure(tr("Job %1 is still running.").arg(jobId));
+    }
+    if (variantIndex < 0 || variantIndex >= j->variants.size()) {
+        return failure(tr("Variant %1 does not exist (the job has %2 variants).")
+                           .arg(variantIndex + 1).arg(j->variants.size()));
+    }
+    if (j->mode != MidiComposerBackend::Mode::Continue) {
+        return failure(tr("Insert is for continue jobs - open a compose variant as a new document."));
+    }
+    MidiFile *origin = j->origin;
+    if (!origin) {
+        return failure(tr("The source document of job %1 was closed - open the variant as a new "
+                          "document instead.").arg(jobId));
+    }
+    QString error;
+    MidiFile *generated = loadMidi(j->variants.at(variantIndex), &error);
+    if (!generated) {
+        return failure(error);
+    }
+    const QString label = QStringLiteral("v%1").arg(variantIndex + 1);
+    const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, j->prompt, label);
+    if (!plan.ok) {
+        delete generated;
+        return failure(plan.error);
+    }
+    const int windowStart = j->prompt.startTick;
+    const int targetTpq = origin->ticksPerQuarter();
+    const int generatedTpq = plan.generatedTpq;
+    const QHash<MidiEvent *, int> channelOf = plan.channelOf;
+    const int firstTrack = TrackImport::apply(
+        origin, plan.tracks,
+        (actor.isEmpty() ? QStringLiteral("MidiCreator: insert ")
+                         : actor + QStringLiteral(": MidiCreator insert "))
+            + label + QStringLiteral(" (") + QString::number(plan.newNotes)
+            + QStringLiteral(" notes)"),
+        [=](int tick) { return GeneratedSplice::targetTick(tick, generatedTpq, targetTpq, windowStart); },
+        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
+    delete generated;
+
+    int s = 0, e = 0;
+    const int firstBar = origin->measure(
+        GeneratedSplice::targetTick(plan.firstNewTick, generatedTpq, targetTpq, windowStart), &s, &e);
+    const int lastBar = origin->measure(
+        GeneratedSplice::targetTick(plan.lastNewTick, generatedTpq, targetTpq, windowStart), &s, &e);
+    QJsonObject r;
+    r[QStringLiteral("success")] = true;
+    r[QStringLiteral("insertedNotes")] = plan.newNotes;
+    r[QStringLiteral("tracksCreated")] = int(plan.tracks.size());
+    r[QStringLiteral("firstNewTrackIndex")] = firstTrack;
+    QJsonArray names;
+    for (const TrackImport::Track &t : plan.tracks) {
+        names.append(t.name);
+    }
+    r[QStringLiteral("trackNames")] = names;
+    r[QStringLiteral("firstBar")] = firstBar;
+    r[QStringLiteral("lastBar")] = lastBar;
+    if (plan.droppedNotes > 0) {
+        r[QStringLiteral("droppedNotes")] = plan.droppedNotes;
+    }
+    r[QStringLiteral("note")] = QStringLiteral(
+        "Only notes were inserted (the channels keep their instruments). One undo step removes "
+        "the whole insert.");
+    return r;
+}
+
+QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindow *mainWindow) {
+    const Job *j = job(jobId);
+    if (!j) {
+        return failure(tr("Unknown jobId %1 (only the last %2 jobs are kept).").arg(jobId).arg(kKeptJobs));
+    }
+    if (j->running) {
+        return failure(tr("Job %1 is still running.").arg(jobId));
+    }
+    if (variantIndex < 0 || variantIndex >= j->variants.size()) {
+        return failure(tr("Variant %1 does not exist (the job has %2 variants).")
+                           .arg(variantIndex + 1).arg(j->variants.size()));
+    }
+    if (!mainWindow) {
+        return failure(tr("Main window not available."));
+    }
+    const QString title = tr("MidiCreator #%1 v%2").arg(jobId).arg(variantIndex + 1);
+    QString error;
+    MidiFile *doc = mainWindow->openGeneratedDocument(j->variants.at(variantIndex), title, &error);
+    if (!doc) {
+        return failure(error);
+    }
+    QJsonObject r;
+    r[QStringLiteral("success")] = true;
+    r[QStringLiteral("title")] = title;
+    r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(doc);
+    r[QStringLiteral("note")] = QStringLiteral(
+        "The variant is open as a new, untitled tab and is now the active document. Use the "
+        "cross-tab tools (import_tracks_from_document) to bring parts into another document.");
+    return r;
+}
+
+QString GeneratorService::pitchName(int pitch) {
+    static const char *const kNames[] = {"C", "C#", "D", "D#", "E", "F",
+                                         "F#", "G", "G#", "A", "A#", "B"};
+    const int p = qBound(0, pitch, 127);
+    return QString::fromLatin1(kNames[p % 12]) + QString::number(p / 12 - 1);
+}

@@ -3798,15 +3798,20 @@ void MainWindow::cloneCurrentDocument() {
 }
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-void MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &title) {
+MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &title,
+                                            QString *error) {
     // Same round trip as cloneCurrentDocument(): temp .mid -> MidiFile ->
     // untitled, unsaved tab the user saves explicitly.
+    if (_shuttingDown) {
+        if (error) *error = tr("The editor is shutting down.");
+        return nullptr;
+    }
     const QString tmp = QDir::temp().filePath(
         QStringLiteral("midieditor_generated_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
     QFile out(tmp);
     if (!out.open(QIODevice::WriteOnly) || out.write(smf) != smf.size()) {
-        QMessageBox::warning(this, tr("MidiCreator"), tr("Could not write a temporary file."));
-        return;
+        if (error) *error = tr("Could not write a temporary file.");
+        return nullptr;
     }
     out.close();
     bool loadOk = false;
@@ -3815,12 +3820,13 @@ void MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &tit
     if (!loadOk) {
         // NB: like openFile(), a failed MidiFile is not deleted - a load that
         // failed early leaves its channels uninitialised.
-        QMessageBox::warning(this, tr("MidiCreator"), tr("The generated file could not be read."));
-        return;
+        if (error) *error = tr("The generated file could not be read.");
+        return nullptr;
     }
     generated->setPath(QString());
     generated->setSaved(false);
     openInNewTab(generated, title);
+    return generated;
 }
 
 void MainWindow::showMidiCreatorForSelection() {

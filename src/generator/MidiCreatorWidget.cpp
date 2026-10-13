@@ -1,30 +1,27 @@
 #include "MidiCreatorWidget.h"
 
-#include "GeneratedSplice.h"
+#include "GeneratorService.h"
 #include "GradioClient.h"
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
-#include "../midi/TrackImport.h"
 #include "../MidiEvent/NoteOnEvent.h"
-#include "../MidiEvent/OffEvent.h"
 #include "../tool/Selection.h"
 
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QComboBox>
-#include <QCoreApplication>
-#include <QDateTime>
-#include <QDir>
 #include <QDoubleSpinBox>
-#include <QFile>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QJsonArray>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
@@ -38,47 +35,26 @@
 namespace {
 
 constexpr int kMaxInstruments = 15;
-constexpr int kPromptEventBudget = 480; // below the Space's 512 for tokenizer slack
 
 QString settingsKey(const char *name) {
     return QStringLiteral("Generator/") + QLatin1String(name);
 }
 
-// Writes \a bytes to a temp .mid and loads it. A failed MidiFile is NOT
-// deleted (a load that failed early leaves its channels uninitialised, see
-// MainWindow::aiOpenDocument).
-MidiFile *loadMidi(const QByteArray &bytes, QString *error) {
-    const QString path = QDir::temp().filePath(
-        QStringLiteral("midieditor_midicreator_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size()) {
-        *error = QCoreApplication::translate("MidiCreatorWidget", "Could not write a temporary file.");
-        return nullptr;
-    }
-    f.close();
-    bool ok = false;
-    MidiFile *mf = new MidiFile(path, &ok);
-    QFile::remove(path);
-    if (!ok) {
-        *error = QCoreApplication::translate("MidiCreatorWidget", "The variant is not a readable MIDI file.");
-        return nullptr;
-    }
-    return mf;
-}
-
 } // namespace
 
 MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
-    : QWidget(parent), _mainWindow(mainWindow), _backend(new MidiComposerBackend(this)) {
+    : QWidget(parent), _mainWindow(mainWindow) {
     buildUi();
     loadSettings();
-    applyConnection();
     updateModeUi();
-    setBusy(false);
 
-    connect(_backend, &MidiComposerBackend::statusChanged, this,
-            [this](const QString &text) { setStatus(text); });
-    connect(_backend, &MidiComposerBackend::progressChanged, this, [this](int percent) {
+    // The jobs belong to GeneratorService: this tab also follows the runs
+    // MidiPilot or an MCP client starts.
+    GeneratorService *service = GeneratorService::instance();
+    connect(service, &GeneratorService::jobStarted, this, &MidiCreatorWidget::onJobStarted);
+    connect(service, &GeneratorService::jobStatus, this,
+            [this](int, const QString &text) { setStatus(text); });
+    connect(service, &GeneratorService::jobProgress, this, [this](int, int percent) {
         if (percent < 0) {
             _progress->setRange(0, 0);
         } else {
@@ -86,12 +62,16 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
             _progress->setValue(percent);
         }
     });
-    connect(_backend, &MidiComposerBackend::finished, this, &MidiCreatorWidget::onFinished);
-    connect(_backend, &MidiComposerBackend::failed, this, &MidiCreatorWidget::onFailed);
+    connect(service, &GeneratorService::jobFinished, this, &MidiCreatorWidget::onJobFinished);
+    connect(service, &GeneratorService::jobFailed, this, &MidiCreatorWidget::onJobFailed);
+    connect(service, &GeneratorService::jobCancelled, this, [this](int) {
+        setBusy(false);
+        setStatus(tr("Cancelled. The Space may still finish the run on its side."));
+    });
+    setBusy(service->isBusy());
 }
 
 MidiCreatorWidget::~MidiCreatorWidget() {
-    _backend->cancel();
 }
 
 void MidiCreatorWidget::buildUi() {
@@ -288,7 +268,8 @@ void MidiCreatorWidget::buildUi() {
     connect(_insertButton, &QPushButton::clicked, this, [this]() { insertVariant(currentVariant()); });
     connect(_variantList, &QListWidget::itemDoubleClicked, this,
             [this]() { openVariant(currentVariant()); });
-    connect(_variantList, &QListWidget::currentRowChanged, this, [this]() { setBusy(_backend->isRunning()); });
+    connect(_variantList, &QListWidget::currentRowChanged, this,
+            [this]() { setBusy(GeneratorService::instance()->isBusy()); });
 
     // ---- Connection ----
     _connectionToggle = new QToolButton(content);
@@ -315,6 +296,15 @@ void MidiCreatorWidget::buildUi() {
                           "account's GPU quota instead of the small anonymous one. It is "
                           "only sent to Hugging Face hosts."));
     cf->addRow(tr("HF token:"), _token);
+    _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator"), _connectionPanel);
+    _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant and "
+                            "apply_generated_variant plus a steering guide for MidiPilot's "
+                            "agent mode and MCP clients. Every run they start costs GPU quota; "
+                            "the guide tells them to ask before generating repeatedly."));
+    cf->addRow(_aiTools);
+    connect(_aiTools, &QCheckBox::toggled, this, [](bool on) {
+        AppPaths::settings()->setValue(QStringLiteral("Generator/ai_tools"), on);
+    });
     auto *privacy = new QLabel(tr("The prompt material (selection or bars) is sent to this "
                                   "server. Hugging Face Spaces run on shared GPUs with a daily "
                                   "quota; a local Gradio server works too."),
@@ -355,6 +345,7 @@ void MidiCreatorWidget::loadSettings() {
     _topP->setValue(s->value(settingsKey("top_p"), 0.95).toDouble());
     _topK->setValue(s->value(settingsKey("top_k"), 20).toInt());
     _bpm->setValue(s->value(settingsKey("bpm"), 0).toInt());
+    _aiTools->setChecked(s->value(settingsKey("ai_tools"), false).toBool());
 }
 
 void MidiCreatorWidget::saveSettings() {
@@ -387,10 +378,9 @@ void MidiCreatorWidget::saveSettings() {
 }
 
 void MidiCreatorWidget::applyConnection() {
-    const QString url = _url->text().trimmed();
-    _backend->setRootUrl(url.isEmpty() ? QUrl(QString::fromLatin1(MidiComposerBackend::kDefaultUrl))
-                                       : QUrl::fromUserInput(url));
-    _backend->setToken(_token->text());
+    // GeneratorService reads Generator/* - the tab only writes the settings.
+    saveSettings();
+    GeneratorService::instance()->reloadSettings();
 }
 
 void MidiCreatorWidget::showEvent(QShowEvent *event) {
@@ -404,16 +394,22 @@ void MidiCreatorWidget::showEvent(QShowEvent *event) {
 
 void MidiCreatorWidget::checkSpace() {
     applyConnection();
-    const QString id = _backend->spaceId();
+    MidiComposerBackend *backend = GeneratorService::instance()->backend();
+    const QString id = backend->spaceId();
     if (id.isEmpty()) {
         _spaceStatus->setText(tr("Custom server - reading its configuration..."));
         refreshSchema(true);
         return;
     }
     _spaceStatus->setText(tr("Space: checking..."));
-    _backend->client()->fetchSpaceInfo(id, [this](bool ok, const QJsonObject &info, const QString &error) {
+    QPointer<MidiCreatorWidget> self(this);
+    backend->client()->fetchSpaceInfo(id, [self](bool ok, const QJsonObject &info, const QString &error) {
+        if (!self) {
+            return;
+        }
+        MidiCreatorWidget *w = self;
         if (!ok) {
-            _spaceStatus->setText(tr("Space: status unknown (%1)").arg(error));
+            w->_spaceStatus->setText(tr("Space: status unknown (%1)").arg(error));
             return;
         }
         const QString stage = info.value(QStringLiteral("runtime")).toObject()
@@ -424,35 +420,41 @@ void MidiCreatorWidget::checkSpace() {
         } else if (stage == QLatin1String("PAUSED") || stage == QLatin1String("STOPPED")) {
             text += tr(" - the owner has paused it, generation is not possible");
         }
-        _spaceStatus->setText(text);
+        w->_spaceStatus->setText(text);
         if (stage == QLatin1String("RUNNING") || stage == QLatin1String("SLEEPING")) {
-            refreshSchema(true);
+            w->refreshSchema(true);
         }
     });
 }
 
 void MidiCreatorWidget::refreshSchema(bool reportToUser) {
-    if (_backend->isRunning()) {
-        return;
+    GeneratorService *service = GeneratorService::instance();
+    if (service->isBusy()) {
+        return; // the running job reads the schema itself
     }
-    _backend->loadSchema([this, reportToUser](bool ok, const QString &error) {
+    QPointer<MidiCreatorWidget> self(this);
+    service->backend()->loadSchema([self, reportToUser](bool ok, const QString &error) {
+        if (!self) {
+            return;
+        }
         if (!ok) {
             if (reportToUser) {
-                setStatus(error, true);
+                self->setStatus(error, true);
             }
             return;
         }
-        fillChoices();
+        self->fillChoices();
         if (reportToUser) {
-            setStatus(tr("Configuration read: %1 models, %2 instruments.")
-                          .arg(_backend->schema().models.size())
-                          .arg(_backend->schema().instruments.size()));
+            const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
+            self->setStatus(tr("Configuration read: %1 models, %2 instruments.")
+                                .arg(schema.models.size())
+                                .arg(schema.instruments.size()));
         }
     });
 }
 
 void MidiCreatorWidget::fillChoices() {
-    const MidiComposerBackend::Schema &schema = _backend->schema();
+    const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
     auto s = AppPaths::settings();
 
     const QString savedModel = s->value(settingsKey("model")).toString();
@@ -502,7 +504,7 @@ void MidiCreatorWidget::updateModeUi() {
 void MidiCreatorWidget::onFileChanged(MidiFile *file) {
     _file = file;
     updateSourceInfo();
-    setBusy(_backend->isRunning());
+    setBusy(GeneratorService::instance()->isBusy());
 }
 
 void MidiCreatorWidget::prepareContinueSelection() {
@@ -607,57 +609,12 @@ void MidiCreatorWidget::updateInstrumentCount() {
                                      : tr("%1 of max. %2 instruments").arg(n).arg(kMaxInstruments));
 }
 
-bool MidiCreatorWidget::buildPrompt(MidiSnippet::Result *out, QString *error) {
-    if (!_file) {
-        *error = tr("No document is open.");
-        return false;
-    }
-    MidiSnippet::Options options;
-    options.maxEvents = kPromptEventBudget;
-    if (_sourceSelection->isChecked()) {
-        Selection *sel = Selection::forFile(_file);
-        const QList<MidiEvent *> events = sel ? sel->selectedEvents() : QList<MidiEvent *>();
-        int first = -1, last = -1;
-        for (MidiEvent *ev : events) {
-            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
-            if (!on || !on->offEvent()) {
-                continue;
-            }
-            first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
-            last = qMax(last, on->offEvent()->midiTime());
-        }
-        if (first < 0) {
-            *error = tr("Select some notes first.");
-            return false;
-        }
-        options.startTick = first;
-        options.endTick = last;
-        options.onlyEvents = events;
-    } else {
-        const int cursor = _file->cursorTick();
-        int barStart = 0, barEnd = 0;
-        const int bar = _file->measure(cursor, &barStart, &barEnd);
-        if (cursor <= 0) {
-            *error = tr("Place the cursor after the music to continue.");
-            return false;
-        }
-        options.startTick = _file->startTickOfMeasure(qMax(1, bar - _bars->value()));
-        options.endTick = cursor;
-    }
-    *out = MidiSnippet::build(_file, options);
-    if (!out->ok) {
-        *error = out->error;
-        return false;
-    }
-    return true;
-}
-
 void MidiCreatorWidget::generate() {
-    if (_backend->isRunning()) {
+    GeneratorService *service = GeneratorService::instance();
+    if (service->isBusy()) {
         return;
     }
     applyConnection();
-    saveSettings();
 
     MidiComposerBackend::Request request;
     request.mode = mode();
@@ -670,13 +627,15 @@ void MidiCreatorWidget::generate() {
 
     MidiSnippet::Result prompt;
     if (request.mode == MidiComposerBackend::Mode::Continue) {
-        QString error;
-        if (!buildPrompt(&prompt, &error)) {
-            setStatus(error, true);
+        GeneratorService::PromptSpec spec;
+        spec.source = _sourceSelection->isChecked() ? GeneratorService::PromptSpec::Source::Selection
+                                                    : GeneratorService::PromptSpec::Source::BarsBefore;
+        spec.bars = _bars->value();
+        prompt = GeneratorService::buildPrompt(_file, spec);
+        if (!prompt.ok) {
+            setStatus(prompt.error, true);
             return;
         }
-        request.promptSmf = prompt.smf;
-        request.promptEvents = 512;
     } else {
         for (int i = 0; i < _instruments->count(); ++i) {
             if (_instruments->item(i)->checkState() == Qt::Checked) {
@@ -693,53 +652,54 @@ void MidiCreatorWidget::generate() {
         request.keySignature = _key->count() ? _key->currentText() : QStringLiteral("auto");
     }
 
-    _origin = _file;
-    _jobMode = request.mode;
-    _jobPrompt = prompt;
-    _variants.clear();
-    _variantList->clear();
-    setBusy(true);
+    QString error;
+    if (!service->start(request, prompt, _file, tr("the MidiCreator tab"), nullptr, &error)) {
+        setStatus(error, true);
+        return;
+    }
     if (request.mode == MidiComposerBackend::Mode::Continue && prompt.barsDropped > 0) {
         setStatus(tr("The prompt was shortened by %1 bar(s) to fit the model.").arg(prompt.barsDropped));
     }
-    _backend->start(request);
 }
 
 void MidiCreatorWidget::cancel() {
-    _backend->cancel();
-    setBusy(false);
-    setStatus(tr("Cancelled. The Space may still finish the run on its side."));
+    GeneratorService::instance()->cancel();
 }
 
-void MidiCreatorWidget::onFinished(const QList<QByteArray> &variants, qint64 elapsedMs) {
-    _variants = variants;
+void MidiCreatorWidget::onJobStarted(int jobId) {
+    // The list follows the newest job; older ones stay in the service.
+    _shownJobId = 0;
     _variantList->clear();
-    const bool continueMode = _jobMode == MidiComposerBackend::Mode::Continue;
-    for (int i = 0; i < variants.size(); ++i) {
-        const GeneratedSplice::Summary s = GeneratedSplice::summarize(variants[i]);
-        const double beats = s.ticksPerQuarter > 0 ? double(s.lastNoteTick) / s.ticksPerQuarter : 0.0;
-        QString text;
-        if (continueMode) {
-            text = tr("v%1 - about %2 new notes, %3 beats")
-                       .arg(i + 1).arg(qMax(0, s.notes - int(_jobPrompt.notes.size())))
-                       .arg(beats, 0, 'f', 0);
-        } else {
-            text = tr("v%1 - %2 notes, %3 beats").arg(i + 1).arg(s.notes).arg(beats, 0, 'f', 0);
-        }
-        _variantList->addItem(text);
+    setBusy(true);
+    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    if (job && job->source != tr("the MidiCreator tab")) {
+        setStatus(tr("%1 started a generation (job #%2)...").arg(job->source).arg(jobId));
     }
-    if (!variants.isEmpty()) {
-        _variantList->setCurrentRow(0);
-    }
-    setBusy(false);
-    setStatus(continueMode
-                  ? tr("%1 variants in %2 s. Insert one into the source (Ctrl+Z removes it again) "
-                       "or open it as a tab.").arg(variants.size()).arg(elapsedMs / 1000.0, 0, 'f', 1)
-                  : tr("%1 variants in %2 s. Open one as a tab.")
-                        .arg(variants.size()).arg(elapsedMs / 1000.0, 0, 'f', 1));
 }
 
-void MidiCreatorWidget::onFailed(const QString &error) {
+void MidiCreatorWidget::onJobFinished(int jobId) {
+    showJob(jobId);
+    setBusy(false);
+    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    if (!job) {
+        return;
+    }
+    QString text = tr("Job #%1: %2 variants in %3 s").arg(jobId).arg(job->variants.size())
+                       .arg(job->elapsedMs / 1000.0, 0, 'f', 1);
+    if (job->seed >= 0) {
+        text += tr(" (seed %1)").arg(job->seed);
+    }
+    if (job->source != tr("the MidiCreator tab")) {
+        text += tr(", started by %1").arg(job->source);
+    }
+    text += job->mode == MidiComposerBackend::Mode::Continue
+                ? tr(". Insert one into the source (Ctrl+Z removes it again) or open it as a tab.")
+                : tr(". Open one as a tab.");
+    setStatus(text);
+}
+
+void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
+    Q_UNUSED(jobId);
     setBusy(false);
     QString text = tr("Failed: %1").arg(error);
     if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive) && _token->text().isEmpty()) {
@@ -748,76 +708,95 @@ void MidiCreatorWidget::onFailed(const QString &error) {
     setStatus(text, true);
 }
 
+void MidiCreatorWidget::showJob(int jobId) {
+    _variantList->clear();
+    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    _shownJobId = job ? jobId : 0;
+    if (!job) {
+        return;
+    }
+    const bool continueJob = job->mode == MidiComposerBackend::Mode::Continue;
+    const QJsonArray variants = GeneratorService::jobSummary(*job).value(QStringLiteral("variants")).toArray();
+    for (const QJsonValue &value : variants) {
+        const QJsonObject v = value.toObject();
+        QString text = continueJob
+            ? tr("v%1 - %2 new notes").arg(v.value(QStringLiteral("variant")).toInt())
+                  .arg(v.value(QStringLiteral("newNotes")).toInt())
+            : tr("v%1 - %2 notes").arg(v.value(QStringLiteral("variant")).toInt())
+                  .arg(v.value(QStringLiteral("notes")).toInt());
+        if (v.contains(QStringLiteral("firstBar"))) {
+            text += tr(", bars %1-%2").arg(v.value(QStringLiteral("firstBar")).toInt())
+                        .arg(v.value(QStringLiteral("lastBar")).toInt());
+        }
+        _variantList->addItem(text);
+    }
+    if (_variantList->count() > 0) {
+        _variantList->setCurrentRow(0);
+    }
+}
+
 int MidiCreatorWidget::currentVariant() const {
     return _variantList->currentRow();
 }
 
+bool MidiCreatorWidget::shownJobIsContinue() const {
+    const GeneratorService::Job *job = GeneratorService::instance()->job(_shownJobId);
+    return job && job->mode == MidiComposerBackend::Mode::Continue;
+}
+
 void MidiCreatorWidget::openVariant(int index) {
-    if (index < 0 || index >= _variants.size()) {
+    if (index < 0 || !_shownJobId) {
         return;
     }
-    _mainWindow->openGeneratedDocument(_variants[index], tr("MidiCreator v%1").arg(index + 1));
+    const QJsonObject r = GeneratorService::instance()->openVariant(_shownJobId, index, _mainWindow);
+    if (!r.value(QStringLiteral("success")).toBool()) {
+        setStatus(r.value(QStringLiteral("error")).toString(), true);
+        return;
+    }
+    setStatus(tr("Opened as \"%1\".").arg(r.value(QStringLiteral("title")).toString()));
 }
 
 void MidiCreatorWidget::insertVariant(int index) {
-    if (index < 0 || index >= _variants.size()) {
+    GeneratorService *service = GeneratorService::instance();
+    const GeneratorService::Job *job = service->job(_shownJobId);
+    if (index < 0 || !job) {
         return;
     }
-    if (_jobMode != MidiComposerBackend::Mode::Continue) {
+    if (job->mode != MidiComposerBackend::Mode::Continue) {
         setStatus(tr("Insert is for Continue results. Open this variant as a tab and copy "
                      "what you like."), true);
         return;
     }
-    MidiFile *origin = _origin;
+    MidiFile *origin = job->origin;
     if (!origin) {
         setStatus(tr("The source document was closed - open the variant as a tab instead."), true);
         return;
     }
     if (origin != _mainWindow->getFile()) {
-        // E.g. after "Open as tab": bring the source back (the tab-click path).
-        const int index = _mainWindow->documentListIndexOf(origin);
-        if (index < 0 || !_mainWindow->activateDocumentByListIndex(index)
+        // E.g. after "Open as tab": bring the source back (the tab-click path)
+        // so the user sees where the notes land.
+        const int docIndex = _mainWindow->documentListIndexOf(origin);
+        if (docIndex < 0 || !_mainWindow->activateDocumentByListIndex(docIndex)
                 || _mainWindow->getFile() != origin) {
             setStatus(tr("Switch to the source document's tab first."), true);
             return;
         }
     }
-    QString error;
-    MidiFile *generated = loadMidi(_variants[index], &error);
-    if (!generated) {
-        setStatus(error, true);
+    const QJsonObject r = service->insertVariant(_shownJobId, index, QString());
+    if (!r.value(QStringLiteral("success")).toBool()) {
+        setStatus(r.value(QStringLiteral("error")).toString(), true);
         return;
     }
-    const QString label = QStringLiteral("v%1").arg(index + 1);
-    const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, _jobPrompt, label);
-    if (!plan.ok) {
-        delete generated;
-        setStatus(plan.error, true);
-        return;
-    }
-    const int windowStart = _jobPrompt.startTick;
-    const int targetTpq = origin->ticksPerQuarter();
-    const int generatedTpq = plan.generatedTpq;
-    const QHash<MidiEvent *, int> channelOf = plan.channelOf;
-    TrackImport::apply(
-        origin, plan.tracks,
-        QStringLiteral("MidiCreator: insert ") + label + QStringLiteral(" (")
-            + QString::number(plan.newNotes) + QStringLiteral(" notes)"),
-        [=](int tick) { return GeneratedSplice::targetTick(tick, generatedTpq, targetTpq, windowStart); },
-        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
-    delete generated;
-
-    int s = 0, e = 0;
-    const int firstBar = origin->measure(
-        GeneratedSplice::targetTick(plan.firstNewTick, generatedTpq, targetTpq, windowStart), &s, &e);
-    const int lastBar = origin->measure(
-        GeneratedSplice::targetTick(plan.lastNewTick, generatedTpq, targetTpq, windowStart), &s, &e);
-    QString text = tr("Inserted %1: %2 notes in %3 new track(s), bars %4-%5. Ctrl+Z removes them "
+    QString text = tr("Inserted v%1: %2 notes in %3 new track(s), bars %4-%5. Ctrl+Z removes them "
                       "in one step.")
-                       .arg(label).arg(plan.newNotes).arg(plan.tracks.size()).arg(firstBar).arg(lastBar);
-    if (plan.droppedNotes > 0) {
+                       .arg(index + 1)
+                       .arg(r.value(QStringLiteral("insertedNotes")).toInt())
+                       .arg(r.value(QStringLiteral("tracksCreated")).toInt())
+                       .arg(r.value(QStringLiteral("firstBar")).toInt())
+                       .arg(r.value(QStringLiteral("lastBar")).toInt());
+    if (r.contains(QStringLiteral("droppedNotes"))) {
         text += tr(" %1 notes on instruments the prompt does not have were left out.")
-                    .arg(plan.droppedNotes);
+                    .arg(r.value(QStringLiteral("droppedNotes")).toInt());
     }
     setStatus(text);
 }
@@ -829,9 +808,11 @@ void MidiCreatorWidget::setBusy(bool busy) {
     if (busy) {
         _progress->setRange(0, 0);
     }
-    const bool hasVariant = !busy && currentVariant() >= 0 && currentVariant() < _variants.size();
+    const GeneratorService::Job *job = GeneratorService::instance()->job(_shownJobId);
+    const bool hasVariant = !busy && job && currentVariant() >= 0
+                            && currentVariant() < job->variants.size();
     _openButton->setEnabled(hasVariant);
-    _insertButton->setEnabled(hasVariant && _jobMode == MidiComposerBackend::Mode::Continue);
+    _insertButton->setEnabled(hasVariant && shownJobIsContinue());
 }
 
 void MidiCreatorWidget::setStatus(const QString &text, bool error) {

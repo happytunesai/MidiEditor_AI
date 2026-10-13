@@ -31,6 +31,7 @@
 
 class MidiEvent;
 class MidiFile;
+class MidiTrack;
 
 namespace MidiSnippet {
 
@@ -45,6 +46,8 @@ struct Options {
     int endTick = 0;    ///< window end (exclusive); notes are cut here
     /** Non-empty: only these note-ons (a selection); other events are ignored. */
     QList<MidiEvent *> onlyEvents;
+    /** Non-empty: only notes of these tracks feed the prompt. */
+    QList<MidiTrack *> onlyTracks;
     bool skipMuted = true;
     /** Event budget of the model's prompt (notes + program changes + meta). */
     int maxEvents = 480;

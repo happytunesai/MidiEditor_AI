@@ -5,6 +5,11 @@
 #include "../converter/TempoConversionService.h"
 #include "../midi/TempoMapThinner.h"
 #include "../midi/TrackImport.h"
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+#include "../generator/GeneratorTools.h"
+#include <QCoreApplication>
+#include <QTimer>
+#endif
 #include "../MidiEvent/TempoChangeEvent.h"
 #include "../MidiEvent/TimeSignatureEvent.h"
 #include "../MidiEvent/KeySignatureEvent.h"
@@ -1177,6 +1182,15 @@ QJsonArray ToolDefinitions::toolSchemas(const ToolSchemaOptions &options) {
         }
     }
 
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    // Experimental MidiCreator (playground): only while the user opted in -
+    // a run costs their GPU quota and sends material to a remote server.
+    if (GeneratorTools::enabled()) {
+        for (const QJsonValue &t : GeneratorTools::schemas())
+            tools.append(t);
+    }
+#endif
+
     return tools;
 }
 
@@ -1195,6 +1209,85 @@ QString ToolDefinitions::protocolActorPrefix(const QString &source) {
     if (colon > 0 && colon + 1 < source.length())
         return QStringLiteral("MidiPilotMCP (%1)").arg(source.mid(colon + 1));
     return QStringLiteral("MidiPilotMCP");
+}
+
+// Hardening: validate required parameters against the tool's own schema
+// before dispatching. Without this, a missing or misnamed argument (common
+// from MCP clients, which — unlike the OpenAI/Gemini strict-mode path —
+// don't enforce the schema) produces a confusing tool-specific failure
+// (e.g. "Invalid target track index" when targetTrackIndex was simply
+// absent). Here it yields a clear, actionable message instead.
+static QJsonObject argumentError(const QString &toolName, const QJsonObject &args) {
+    const QJsonArray schemas = ToolDefinitions::toolSchemas();
+    for (const QJsonValue &sv : schemas) {
+        const QJsonObject fn = sv.toObject().value(QStringLiteral("function")).toObject();
+        if (fn.value(QStringLiteral("name")).toString() != toolName)
+            continue;
+        const QJsonObject params = fn.value(QStringLiteral("parameters")).toObject();
+        const QJsonObject props = params.value(QStringLiteral("properties")).toObject();
+        // A key is only truly mandatory if its schema does NOT offer a null
+        // branch. Strict-mode schemas (which the OpenAI Responses API
+        // demands) must list EVERY property in "required" and express
+        // optionality as anyOf[<type>, null] instead - so treating
+        // "required" literally here would reject callers that simply omit
+        // an optional parameter. That is exactly what happened to
+        // auto_fit_voice_load the moment its required list was completed:
+        // a perfectly valid {"dryRun": true} started failing. MCP clients
+        // and non-strict providers omit such keys as a matter of course.
+        auto allowsNull = [](const QJsonObject &propSchema) {
+            for (const QJsonValue &b : propSchema.value(QStringLiteral("anyOf")).toArray()) {
+                if (b.toObject().value(QStringLiteral("type")).toString()
+                    == QStringLiteral("null"))
+                    return true;
+            }
+            return false;
+        };
+
+        QStringList missing;
+        for (const QJsonValue &rv : params.value(QStringLiteral("required")).toArray()) {
+            const QString key = rv.toString();
+            if (args.contains(key))
+                continue;
+            if (allowsNull(props.value(key).toObject()))
+                continue; // optional in substance - the handler defaults it
+            missing << key;
+        }
+        // MCP-ARGS-001: an argument the tool does not declare is refused,
+        // not ignored. The strict schema promises this
+        // (additionalProperties: false), but only providers enforce it -
+        // an MCP client's `"types": [...]` on delete_events was dropped
+        // silently and the call deleted EVERY event in the range.
+        QStringList unknown;
+        for (auto it = args.constBegin(); it != args.constEnd(); ++it) {
+            if (!props.contains(it.key()))
+                unknown << it.key();
+        }
+        if (!missing.isEmpty() || !unknown.isEmpty()) {
+            QString error;
+            if (!missing.isEmpty()) {
+                error = QString("Tool '%1' is missing required parameter(s): %2.")
+                            .arg(toolName, missing.join(QStringLiteral(", ")));
+            }
+            if (!unknown.isEmpty()) {
+                const QStringList accepted = props.keys();
+                if (!error.isEmpty())
+                    error += QLatin1Char(' ');
+                // Multi-arg arg(): one pass, so client-supplied key names
+                // containing '%1' stay literal.
+                error += QString("Tool '%1' does not accept parameter(s): %2 - its "
+                                 "parameters are: %3. Nothing was changed.")
+                             .arg(toolName, unknown.join(QStringLiteral(", ")),
+                                  accepted.isEmpty() ? QStringLiteral("none")
+                                                     : accepted.join(QStringLiteral(", ")));
+            }
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = error;
+            return result;
+        }
+        return QJsonObject(); // schema found and satisfied
+    }
+    return QJsonObject(); // a tool without a schema of its own is checked by its executor
 }
 
 // ---------------------------------------------------------------------------
@@ -1216,83 +1309,34 @@ QJsonObject ToolDefinitions::executeTool(const QString &toolName,
         ~ApplyTargetScope() { if (w) w->setApplyTarget(nullptr); }
     } applyTargetScope(widget, file);
 
-    // Hardening: validate required parameters against the tool's own schema
-    // before dispatching. Without this, a missing or misnamed argument (common
-    // from MCP clients, which — unlike the OpenAI/Gemini strict-mode path —
-    // don't enforce the schema) produces a confusing tool-specific failure
-    // (e.g. "Invalid target track index" when targetTrackIndex was simply
-    // absent). Here it yields a clear, actionable message instead.
+    // Hardening: the arguments are checked against the tool's own schema
+    // (argumentError() above) - shared with executeToolAsync().
     {
-        const QJsonArray schemas = toolSchemas();
-        for (const QJsonValue &sv : schemas) {
-            const QJsonObject fn = sv.toObject().value(QStringLiteral("function")).toObject();
-            if (fn.value(QStringLiteral("name")).toString() != toolName)
-                continue;
-            const QJsonObject params = fn.value(QStringLiteral("parameters")).toObject();
-            const QJsonObject props = params.value(QStringLiteral("properties")).toObject();
-            // A key is only truly mandatory if its schema does NOT offer a null
-            // branch. Strict-mode schemas (which the OpenAI Responses API
-            // demands) must list EVERY property in "required" and express
-            // optionality as anyOf[<type>, null] instead - so treating
-            // "required" literally here would reject callers that simply omit
-            // an optional parameter. That is exactly what happened to
-            // auto_fit_voice_load the moment its required list was completed:
-            // a perfectly valid {"dryRun": true} started failing. MCP clients
-            // and non-strict providers omit such keys as a matter of course.
-            auto allowsNull = [](const QJsonObject &propSchema) {
-                for (const QJsonValue &b : propSchema.value(QStringLiteral("anyOf")).toArray()) {
-                    if (b.toObject().value(QStringLiteral("type")).toString()
-                        == QStringLiteral("null"))
-                        return true;
-                }
-                return false;
-            };
-
-            QStringList missing;
-            for (const QJsonValue &rv : params.value(QStringLiteral("required")).toArray()) {
-                const QString key = rv.toString();
-                if (args.contains(key))
-                    continue;
-                if (allowsNull(props.value(key).toObject()))
-                    continue; // optional in substance - the handler defaults it
-                missing << key;
-            }
-            // MCP-ARGS-001: an argument the tool does not declare is refused,
-            // not ignored. The strict schema promises this
-            // (additionalProperties: false), but only providers enforce it -
-            // an MCP client's `"types": [...]` on delete_events was dropped
-            // silently and the call deleted EVERY event in the range.
-            QStringList unknown;
-            for (auto it = args.constBegin(); it != args.constEnd(); ++it) {
-                if (!props.contains(it.key()))
-                    unknown << it.key();
-            }
-            if (!missing.isEmpty() || !unknown.isEmpty()) {
-                QString error;
-                if (!missing.isEmpty()) {
-                    error = QString("Tool '%1' is missing required parameter(s): %2.")
-                                .arg(toolName, missing.join(QStringLiteral(", ")));
-                }
-                if (!unknown.isEmpty()) {
-                    const QStringList accepted = props.keys();
-                    if (!error.isEmpty())
-                        error += QLatin1Char(' ');
-                    // Multi-arg arg(): one pass, so client-supplied key names
-                    // containing '%1' stay literal.
-                    error += QString("Tool '%1' does not accept parameter(s): %2 - its "
-                                     "parameters are: %3. Nothing was changed.")
-                                 .arg(toolName, unknown.join(QStringLiteral(", ")),
-                                      accepted.isEmpty() ? QStringLiteral("none")
-                                                         : accepted.join(QStringLiteral(", ")));
-                }
-                QJsonObject result;
-                result["success"] = false;
-                result["error"] = error;
-                return result;
-            }
-            break; // schema found and satisfied
-        }
+        const QJsonObject argError = argumentError(toolName, args);
+        if (!argError.isEmpty())
+            return argError;
     }
+
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    if (GeneratorTools::handles(toolName)) {
+        if (!GeneratorTools::enabled()) {
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = QStringLiteral(
+                "The MidiCreator tools are switched off (MidiCreator tab > Connection).");
+            return result;
+        }
+        if (GeneratorTools::isAsync(toolName)) {
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = QStringLiteral("%1 runs asynchronously - this client cannot call it.")
+                                  .arg(toolName);
+            return result;
+        }
+        return GeneratorTools::execute(toolName, args, file, mainWindowOf(widget),
+                                       protocolActorPrefix(source));
+    }
+#endif
 
     // Read-only tools
     if (toolName == "get_editor_state") {
@@ -4025,4 +4069,45 @@ QJsonObject ToolDefinitions::execGetHelpSection(const QJsonObject &args) {
         result["text"] = s->text;
     }
     return result;
+}
+
+// ---------------------------------------------------------------------------
+// Asynchronous tools (experimental MidiCreator's generate_midi): a run takes
+// seconds over the network, so the agent runner and the MCP server hand the
+// result over when it arrives instead of blocking the event loop.
+// ---------------------------------------------------------------------------
+bool ToolDefinitions::isAsyncTool(const QString &toolName) {
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    return GeneratorTools::enabled() && GeneratorTools::isAsync(toolName);
+#else
+    Q_UNUSED(toolName);
+    return false;
+#endif
+}
+
+std::function<void()> ToolDefinitions::executeToolAsync(const QString &toolName,
+                                                        const QJsonObject &args,
+                                                        MidiFile *file,
+                                                        MidiPilotWidget *widget,
+                                                        const QString &source,
+                                                        AsyncToolDone done) {
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    Q_UNUSED(widget);
+    const QJsonObject argError = argumentError(toolName, args);
+    if (!argError.isEmpty()) {
+        QTimer::singleShot(0, QCoreApplication::instance(), [done, argError]() { done(argError); });
+        return []() {};
+    }
+    return GeneratorTools::executeAsync(toolName, args, file, protocolActorPrefix(source), done);
+#else
+    Q_UNUSED(args);
+    Q_UNUSED(file);
+    Q_UNUSED(widget);
+    Q_UNUSED(source);
+    QJsonObject result;
+    result["success"] = false;
+    result["error"] = QStringLiteral("%1 is not an asynchronous tool.").arg(toolName);
+    done(result);
+    return []() {};
+#endif
 }
