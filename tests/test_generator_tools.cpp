@@ -7,7 +7,7 @@
  *  1. normalizeKey(): "Bb" / "F#m" / "Eb major" -> the Space's spelling.
  *  2. requestFromArgs(): compose and continue arguments -> request + prompt
  *     spec (defaults, clamping, de-duplicated programs) and the errors.
- *  3. The three schemas are strict (every key required, no extra keys).
+ *  3. The schemas are strict (every key required, no extra keys).
  *  4. MidiComposerBackend::resolveRequest(): GM programs -> the Space's
  *     names; unknown model / drum kit refused with the accepted values.
  *  5. GeneratorService::buildPrompt(): bars before a position, a range with
@@ -18,6 +18,8 @@
  *  7. insertVariant(): new tracks at the document ticks, one undo step with
  *     the actor in its label; the refusals (compose job, unknown job/variant,
  *     closed document, no main window).
+ *  8. GeneratorAccount: the token comes from the Settings' provider profiles
+ *     (shared profile > MidiPilot's active HF connection > first HF profile).
  *
  * Harness: the REAL MidiFile/MidiChannel/MidiTrack/Protocol/MidiEvent stack;
  * GUI periphery ODR-shimmed (Appearance, EventWidget, two MainWindow methods).
@@ -30,7 +32,9 @@
 #include <QObject>
 
 #include "../src/AppPaths.h"
+#include "../src/ai/ProviderProfileStore.h"
 #include "../src/generator/GeneratedSplice.h"
+#include "../src/generator/GeneratorAccount.h"
 #include "../src/generator/GeneratorService.h"
 #include "../src/generator/GeneratorTools.h"
 #include "../src/generator/MidiComposerBackend.h"
@@ -118,6 +122,59 @@ private slots:
     void initTestCase() {
         AppPaths::setSettingsScopeForTests(QStringLiteral("MidiEditorTests"),
                                            QStringLiteral("generator_tools"));
+    }
+
+    // The generator's token comes from the Settings (provider profiles), never
+    // from a field of its own: only a huggingface.co profile can share it, an
+    // explicit choice wins, then MidiPilot's active HF connection, then the
+    // first HF profile; a vanished choice falls back.
+    void account_tokenFromTheSettings() {
+        auto s = AppPaths::settings();
+        s->clear();
+        QVERIFY(GeneratorAccount::canShare(QStringLiteral("https://router.huggingface.co/v1")));
+        QVERIFY(GeneratorAccount::canShare(QStringLiteral("https://skytnt-midi-composer.hf.space")));
+        QVERIFY(!GeneratorAccount::canShare(QStringLiteral("https://openrouter.ai/api/v1")));
+        QVERIFY(!GeneratorAccount::canShare(QString()));
+        QString source = QStringLiteral("x");
+        QVERIFY(GeneratorAccount::token(&source).isEmpty()); // nothing stored: anonymous
+
+        auto profile = [](const QString &name, const QString &provider, const QString &url) {
+            ProviderProfileStore::Profile p;
+            p.name = name;
+            p.provider = provider;
+            p.baseUrl = url;
+            return p;
+        };
+        QVERIFY(ProviderProfileStore::save(profile("OpenRouter", "openrouter", "https://openrouter.ai/api/v1"),
+                                           QStringLiteral("sk-or-1")));
+        QVERIFY(GeneratorAccount::token().isEmpty()); // not a Hugging Face host
+        QVERIFY(ProviderProfileStore::save(profile("hf a", "custom", "https://router.huggingface.co/v1"),
+                                           QStringLiteral("hf_aaa")));
+        QVERIFY(ProviderProfileStore::save(profile("hf b", "custom", "https://router.huggingface.co/v1"),
+                                           QStringLiteral("hf_bbb")));
+        QCOMPARE(GeneratorAccount::candidateProfiles(), QStringList({"hf a", "hf b"}));
+        QCOMPARE(GeneratorAccount::token(&source), QStringLiteral("hf_aaa")); // the first
+        QVERIFY(source.contains("hf a"));
+
+        // MidiPilot's active connection on the router beats "the first profile"
+        s->setValue(QStringLiteral("AI/provider"), QStringLiteral("custom"));
+        s->setValue(QStringLiteral("AI/api_base_url"), QStringLiteral("https://router.huggingface.co/v1"));
+        s->setValue(QStringLiteral("AI/api_key"), QStringLiteral("hf_active"));
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_active"));
+
+        // ... and the profile shared in the Settings beats both
+        GeneratorAccount::setSharedProfile(QStringLiteral("hf b"));
+        QCOMPARE(GeneratorAccount::token(&source), QStringLiteral("hf_bbb"));
+        QVERIFY(source.contains("hf b"));
+        // a profile that cannot share is not taken, a deleted one falls back
+        GeneratorAccount::setSharedProfile(QStringLiteral("OpenRouter"));
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_active"));
+        GeneratorAccount::setSharedProfile(QStringLiteral("hf b"));
+        QVERIFY(ProviderProfileStore::remove(QStringLiteral("hf b")));
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_active"));
+        GeneratorAccount::setSharedProfile(QString());
+        QVERIFY(GeneratorAccount::sharedProfile().isEmpty());
+        s->clear();
     }
 
     void normalizeKey() {

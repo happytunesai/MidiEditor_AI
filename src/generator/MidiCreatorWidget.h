@@ -61,6 +61,7 @@ private:
     void loadSettings();
     void saveSettings();
     void applyConnection();
+    void updateAccount();
     void checkSpace();
     void refreshSchema(bool reportToUser);
     void fillChoices();
@@ -121,7 +122,7 @@ private:
     QToolButton *_connectionToggle = nullptr;
     QWidget *_connectionPanel = nullptr;
     QLineEdit *_url = nullptr;
-    QLineEdit *_token = nullptr;
+    QLabel *_account = nullptr;  ///< which token from the Settings the runs use (read-only)
     QCheckBox *_aiTools = nullptr;
 };
 

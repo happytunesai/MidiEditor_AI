@@ -4,6 +4,9 @@
 #include "PromptProfilesDialog.h"
 #include "../ai/PromptProfileStore.h"
 #include "../ai/ProviderProfileStore.h"
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/GeneratorAccount.h"
+#endif
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -99,6 +102,33 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         layout->addLayout(profileRow, row, 1, 1, 2);
     }
     row++;
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental MidiCreator (playground build): its models run on Hugging
+    // Face too, so a Hugging Face profile can share its token with it - one
+    // key in the Settings for both, and an explicit choice when several
+    // profiles qualify. Shown only for a profile on such a host.
+    _shareWithCreator = new QCheckBox(tr("Share this token with the MidiCreator"), this);
+    _shareWithCreator->setToolTip(
+        tr("The MidiCreator's generator runs on Hugging Face as well: with this\n"
+           "profile's token its runs count against your account's GPU quota\n"
+           "instead of the small anonymous one. Without a choice the MidiCreator\n"
+           "takes MidiPilot's active Hugging Face connection or the first\n"
+           "Hugging Face profile. Stored right away."));
+    _shareWithCreator->setVisible(false);
+    layout->addWidget(_shareWithCreator, row, 1, 1, 2);
+    row++;
+    connect(_shareWithCreator, &QCheckBox::toggled, this, [this](bool on) {
+        const QString name = _providerProfileCombo ? _providerProfileCombo->currentData().toString()
+                                                   : QString();
+        if (name.isEmpty())
+            return;
+        if (on)
+            GeneratorAccount::setSharedProfile(name);
+        else if (GeneratorAccount::sharedProfile() == name)
+            GeneratorAccount::setSharedProfile(QString());
+    });
+#endif
 
     // Provider selection
     layout->addWidget(new QLabel("Provider:"), row, 0);
@@ -1410,6 +1440,7 @@ void AiSettingsWidget::populateProviderProfiles(const QString &selectName)
         }
         if (_deleteProfileButton)
             _deleteProfileButton->setEnabled(idx > 0);
+        updateCreatorShare();
         return;
     }
     updateProviderProfileSelection();
@@ -1448,6 +1479,7 @@ void AiSettingsWidget::updateProviderProfileSelection()
     // Keep the two pickers mutually in sync. Both setters block signals, so
     // neither can re-enter the other's handler.
     updateProviderComboSelection();
+    updateCreatorShare();
 }
 
 void AiSettingsWidget::onProviderProfileSelected(int /*index*/)
@@ -1462,9 +1494,27 @@ void AiSettingsWidget::onProviderProfileSelected(int /*index*/)
         if (_deleteProfileButton)
             _deleteProfileButton->setEnabled(false);
         updateProviderComboSelection();
+        updateCreatorShare();
         return;
     }
     applyProviderProfileToFields(name);
+    updateCreatorShare();
+}
+
+void AiSettingsWidget::updateCreatorShare()
+{
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    if (!_shareWithCreator || !_providerProfileCombo)
+        return;
+    const QString name = _providerProfileCombo->currentData().toString();
+    bool ok = false;
+    const ProviderProfileStore::Profile p =
+        name.isEmpty() ? ProviderProfileStore::Profile() : ProviderProfileStore::load(name, &ok);
+    const bool eligible = ok && GeneratorAccount::canShare(p.baseUrl);
+    _shareWithCreator->setVisible(eligible);
+    const QSignalBlocker block(_shareWithCreator);
+    _shareWithCreator->setChecked(eligible && GeneratorAccount::sharedProfile() == name);
+#endif
 }
 
 void AiSettingsWidget::applyProviderProfileToFields(const QString &name)
@@ -1707,6 +1757,10 @@ void AiSettingsWidget::onDeleteProviderProfile()
         return;
     }
     ProviderProfileStore::remove(name);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    if (GeneratorAccount::sharedProfile() == name)
+        GeneratorAccount::setSharedProfile(QString());
+#endif
     // The selection cannot point at a profile that is gone. It degrades to the
     // plain provider - never to a sibling profile that shares the endpoint,
     // which is exactly what a re-scan would have picked.

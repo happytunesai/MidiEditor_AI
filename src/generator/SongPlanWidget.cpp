@@ -1,5 +1,6 @@
 #include "SongPlanWidget.h"
 
+#include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "SongBuilder.h"
 
@@ -112,7 +113,11 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         log(tr("Stopped: %1").arg(error));
         QString text = tr("Build stopped: %1").arg(error);
         if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
-            text += tr("\nAdd a Hugging Face token in the MidiCreator tab (Connection), then Resume.");
+            text += GeneratorAccount::token().isEmpty()
+                ? tr("\nAdd a Hugging Face profile in Settings > MidiPilot AI (base URL "
+                     "https://router.huggingface.co/v1) for your own GPU quota, then Resume.")
+                : tr("\nThe GPU quota of your Hugging Face account is used up for now - Resume "
+                     "later.");
         }
         setStatus(text, true);
         updateButtons();

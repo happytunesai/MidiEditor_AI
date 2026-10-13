@@ -13655,6 +13655,15 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   continuation and a transposed repeat in 26 s; tracks, markers, tempo, key checked), and
   the tab driven through UI automation (plan in 14 s, refine, JSON edit, build with
   language-model picks in 22 s).
+  **Token from the Settings (same day):** the MidiCreator has no key field of its own -
+  keys belong in Settings > MidiPilot AI like every other one. GeneratorAccount takes the
+  token of a provider profile on a huggingface.co host (the HF router profile MidiPilot
+  already uses): the profile marked "Share this token with the MidiCreator" (a checkbox
+  under the profile row, shown only for such profiles - the explicit choice when several
+  qualify), else MidiPilot's active HF connection, else the first HF profile; none =
+  anonymous. The tab's Connection section shows which one is used. Only hosts that serve
+  the generator can share (OpenRouter and the other LLM routers carry no MIDI-generation
+  models); a later backend on another host would join through canShare().
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

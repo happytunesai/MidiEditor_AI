@@ -1,6 +1,7 @@
 #include "GeneratorService.h"
 
 #include "GeneratedSplice.h"
+#include "GeneratorAccount.h"
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
@@ -236,7 +237,7 @@ void GeneratorService::reloadSettings() {
     const QString url = s->value(QStringLiteral("Generator/space_url")).toString().trimmed();
     _backend->setRootUrl(url.isEmpty() ? QUrl(QString::fromLatin1(MidiComposerBackend::kDefaultUrl))
                                        : QUrl::fromUserInput(url));
-    _backend->setToken(s->value(QStringLiteral("Generator/hf_token")).toString());
+    _backend->setToken(GeneratorAccount::token()); // from the Settings, like every key
 }
 
 bool GeneratorService::aiToolsEnabled() {

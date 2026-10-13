@@ -2415,12 +2415,15 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_generator_tools.cpp
         ../src/generator/GeneratorTools.cpp
         ../src/generator/GeneratorService.cpp
+        ../src/generator/GeneratorAccount.cpp
         ../src/generator/SongBuilder.cpp
         ../src/generator/SongAssembly.cpp
         ../src/generator/SongPlan.cpp
         ../src/ai/AiClient.cpp
         ../src/ai/ChatAttachments.cpp
         ../src/ai/ModelListCache.cpp
+        ../src/ai/ModelFavorites.cpp
+        ../src/ai/ProviderProfileStore.cpp
         ../src/generator/GeneratedSplice.cpp
         ../src/generator/MidiSnippet.cpp
         ../src/generator/MidiComposerBackend.cpp

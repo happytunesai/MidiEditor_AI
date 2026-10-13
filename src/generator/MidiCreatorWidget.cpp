@@ -1,5 +1,6 @@
 #include "MidiCreatorWidget.h"
 
+#include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "GradioClient.h"
 
@@ -289,13 +290,15 @@ void MidiCreatorWidget::buildUi() {
     urlRow->addWidget(_url, 1);
     urlRow->addWidget(resetUrl);
     cf->addRow(tr("Server URL:"), urlRow);
-    _token = new QLineEdit(_connectionPanel);
-    _token->setEchoMode(QLineEdit::Password);
-    _token->setPlaceholderText(tr("optional, hf_..."));
-    _token->setToolTip(tr("A Hugging Face token makes the runs count against your own "
-                          "account's GPU quota instead of the small anonymous one. It is "
-                          "only sent to Hugging Face hosts."));
-    cf->addRow(tr("HF token:"), _token);
+    _account = new QLabel(_connectionPanel);
+    _account->setWordWrap(true);
+    _account->setToolTip(tr("The Hugging Face token comes from the Settings (MidiPilot AI): a "
+                            "provider profile with the base URL https://router.huggingface.co/v1 "
+                            "- the one marked \"Share this token with the MidiCreator\", else "
+                            "MidiPilot's active connection or the first such profile. With it "
+                            "the runs count against your account's GPU quota instead of the "
+                            "small anonymous one; it is only sent to Hugging Face hosts."));
+    cf->addRow(tr("Account:"), _account);
     _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator"), _connectionPanel);
     _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant and "
                             "apply_generated_variant plus a steering guide for MidiPilot's "
@@ -327,16 +330,11 @@ void MidiCreatorWidget::buildUi() {
         applyConnection();
         saveSettings();
     });
-    connect(_token, &QLineEdit::editingFinished, this, [this]() {
-        applyConnection();
-        saveSettings();
-    });
 }
 
 void MidiCreatorWidget::loadSettings() {
     auto s = AppPaths::settings();
     _url->setText(s->value(settingsKey("space_url")).toString());
-    _token->setText(s->value(settingsKey("hf_token")).toString());
     const bool compose = s->value(settingsKey("mode")).toString() == QLatin1String("compose");
     (compose ? _modeCompose : _modeContinue)->setChecked(true);
     _bars->setValue(s->value(settingsKey("bars"), 8).toInt());
@@ -351,7 +349,7 @@ void MidiCreatorWidget::loadSettings() {
 void MidiCreatorWidget::saveSettings() {
     auto s = AppPaths::settings();
     s->setValue(settingsKey("space_url"), _url->text().trimmed());
-    s->setValue(settingsKey("hf_token"), _token->text().trimmed());
+    s->remove(settingsKey("hf_token")); // the token lives in the Settings (MidiPilot AI) now
     s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose
                                          ? QStringLiteral("compose") : QStringLiteral("continue"));
     s->setValue(settingsKey("bars"), _bars->value());
@@ -381,10 +379,27 @@ void MidiCreatorWidget::applyConnection() {
     // GeneratorService reads Generator/* - the tab only writes the settings.
     saveSettings();
     GeneratorService::instance()->reloadSettings();
+    updateAccount();
+}
+
+void MidiCreatorWidget::updateAccount() {
+    QString source;
+    if (GeneratorAccount::token(&source).isEmpty()) {
+        _account->setText(tr("anonymous - for your own GPU quota add a Hugging Face profile in "
+                             "Settings > MidiPilot AI (base URL https://router.huggingface.co/v1)"));
+        return;
+    }
+    QString text = tr("Hugging Face token from the Settings (%1)").arg(source);
+    if (GeneratorAccount::sharedProfile().isEmpty() && GeneratorAccount::candidateProfiles().size() > 1) {
+        text += tr(" - several profiles qualify: pick one in Settings > MidiPilot AI with \"Share "
+                   "this token with the MidiCreator\"");
+    }
+    _account->setText(text);
 }
 
 void MidiCreatorWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    updateAccount(); // the Settings may have changed since
     if (!_schemaRequested) {
         _schemaRequested = true;
         refreshSchema(false);
@@ -702,8 +717,11 @@ void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
     Q_UNUSED(jobId);
     setBusy(false);
     QString text = tr("Failed: %1").arg(error);
-    if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive) && _token->text().isEmpty()) {
-        text += tr("\nAdd a Hugging Face token under Connection to use your account's GPU quota.");
+    if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
+        text += GeneratorAccount::token().isEmpty()
+            ? tr("\nFor your own account's GPU quota add a Hugging Face profile in Settings > "
+                 "MidiPilot AI (base URL https://router.huggingface.co/v1).")
+            : tr("\nThe GPU quota of your Hugging Face account is used up for now.");
     }
     setStatus(text, true);
 }

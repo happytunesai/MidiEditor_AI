@@ -134,7 +134,8 @@ text:
 - A compose result has the model's own tempo, meter and key; bring parts into
   another document with import_tracks_from_document.
 - The Space can be asleep (the first run is slower) or out of quota (the error
-  says so) - tell the user; a Hugging Face token in the MidiCreator tab gives
-  them their own account's quota.
+  says so) - tell the user; a Hugging Face provider profile in Settings >
+  MidiPilot AI (base URL https://router.huggingface.co/v1) shares its token
+  with the generator and gives them their own account's quota.
 )GUIDE");
 }
