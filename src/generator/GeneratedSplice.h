@@ -1,0 +1,71 @@
+#ifndef GENERATEDSPLICE_H
+#define GENERATEDSPLICE_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): turns one generated
+ * "continue" variant into an import plan for the source document.
+ *
+ * midi-composer returns prompt + continuation in one file (480 tpq, the
+ * prompt's timing preserved from tick 0). The plan
+ * - finds the prompt notes in it (same pitch, start within 1/16 beat - the
+ *   model's grid) and leaves them out,
+ * - maps the remapped channels back to the document's channels: by the prompt
+ *   notes each output channel carries (majority vote), else by track order
+ *   (snippet track k = output track k),
+ * - keeps NOTES only: the channel's instrument is already set in the document,
+ *   and a generated program change or controller would change it for the
+ *   existing material too (the MOVE-PC-001 rule: a program change belongs to
+ *   its channel),
+ * - groups the new notes per target channel into one new track each.
+ * TrackImport::apply() then inserts them as ONE undo step.
+ */
+
+#include "MidiSnippet.h"
+
+#include "../midi/TrackImport.h"
+
+#include <QByteArray>
+#include <QHash>
+#include <QString>
+#include <QVector>
+
+class MidiEvent;
+class MidiFile;
+
+namespace GeneratedSplice {
+
+struct Plan {
+    bool ok = false;
+    QString error;
+    QVector<TrackImport::Track> tracks;  ///< one per target channel with new notes
+    QHash<MidiEvent *, int> channelOf;   ///< generated note-on -> target channel
+    int generatedTpq = 480;
+    int newNotes = 0;
+    int promptNotesFound = 0;
+    int promptNotesMissing = 0;  ///< prompt notes the output did not contain
+    int droppedNotes = 0;        ///< new notes on channels that could not be mapped back
+    int firstNewTick = -1;       ///< generated ticks of the first / last new note
+    int lastNewTick = -1;
+};
+
+/** Plans the import of \a generated (one variant) continuing \a prompt.
+ *  \a variantLabel goes into the new tracks' names ("Piano - gen v3"). */
+Plan plan(MidiFile *generated, const MidiSnippet::Result &prompt, const QString &variantLabel);
+
+/** Target tick of generated tick \a tick: the snippet's tick 0 is the
+ *  document's \a windowStart; ticks rescaled between the resolutions. */
+int targetTick(int tick, int generatedTpq, int targetTpq, int windowStart);
+
+struct Summary {
+    bool ok = false;
+    int ticksPerQuarter = 0;
+    int notes = 0;
+    int lastNoteTick = 0;
+};
+/** Note count and length of an SMF without building a MidiFile (no global
+ *  state touched - safe to call at any time). Pure. */
+Summary summarize(const QByteArray &smf);
+
+} // namespace GeneratedSplice
+
+#endif // GENERATEDSPLICE_H

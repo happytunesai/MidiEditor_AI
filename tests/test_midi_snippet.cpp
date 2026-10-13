@@ -1,0 +1,345 @@
+/*
+ * test_midi_snippet
+ *
+ * Experimental MidiCreator (playground): the prompt export (MidiSnippet) and
+ * the splice of a generated continuation (GeneratedSplice).
+ *
+ *  1. vlq() / writeSmf(): the bytes of a minimal format-1 file.
+ *  2. build(): the window starts on a bar line, notes sounding past the end
+ *     are cut there, one track per channel in channel order with the program
+ *     in effect, tempo/meter/key at tick 0; the SMF loads back into MidiFile.
+ *  3. build(): whole bars are dropped from the front to fit the event budget.
+ *  4. build(): selection-only and muted tracks.
+ *  5. plan(): prompt notes found and left out, output channels mapped back by
+ *     prompt-note votes and by track order, an unmappable channel dropped,
+ *     notes only; targetTick() rescales and offsets; TrackImport::apply puts
+ *     the notes at the right ticks/channels.
+ *  6. summarize(): note count and length without a MidiFile.
+ *
+ * Harness: the REAL MidiFile/MidiChannel/MidiTrack/Protocol/MidiEvent stack;
+ * only the GUI periphery is ODR-shimmed, same approach as test_track_order.
+ */
+
+#include <QtTest/QtTest>
+#include <QObject>
+#include <QColor>
+#include <QDir>
+#include <QFile>
+
+#include "../src/generator/GeneratedSplice.h"
+#include "../src/generator/MidiSnippet.h"
+#include "../src/midi/MidiChannel.h"
+#include "../src/midi/MidiFile.h"
+#include "../src/midi/MidiTrack.h"
+#include "../src/midi/TrackImport.h"
+#include "../src/protocol/Protocol.h"
+#include "../src/MidiEvent/KeySignatureEvent.h"
+#include "../src/MidiEvent/MidiEvent.h"
+#include "../src/MidiEvent/NoteOnEvent.h"
+#include "../src/MidiEvent/OffEvent.h"
+#include "../src/MidiEvent/ProgChangeEvent.h"
+#include "../src/MidiEvent/TempoChangeEvent.h"
+
+#include "../src/gui/Appearance.h"
+QColor Appearance::borderColor() { return QColor(); }
+QColor *Appearance::channelColor(int) {
+    static QColor c(128, 128, 128);
+    return &c;
+}
+QColor *Appearance::trackColor(int) {
+    static QColor c(128, 128, 128);
+    return &c;
+}
+
+#include "../src/gui/EventWidget.h"
+void EventWidget::setEvents(QList<MidiEvent *>) {}
+void EventWidget::reload() {}
+QList<MidiEvent *> EventWidget::events() { return {}; }
+
+using MidiSnippet::RawEvent;
+
+class TestMidiSnippet : public QObject {
+    Q_OBJECT
+
+private:
+    // 192 tpq, 4/4 (a bar = 768 ticks). Track 1 "Melody" on ch 0 (program 0),
+    // a new track "Strings" on ch 3 (program 48), key D major at 0.
+    struct Song {
+        MidiFile *f = nullptr;
+        MidiTrack *melody = nullptr;
+        MidiTrack *strings = nullptr;
+        QList<NoteOnEvent *> melodyNotes;
+    };
+
+    static Song makeSong() {
+        Song s;
+        s.f = new MidiFile();
+        s.melody = s.f->track(1);
+        s.melody->setName(QStringLiteral("Melody"));
+        s.melody->assignChannel(0);
+        s.f->addTrack();
+        s.strings = s.f->tracks()->last();
+        s.strings->setName(QStringLiteral("Strings"));
+        s.strings->assignChannel(3);
+        place(s.f, new ProgChangeEvent(3, 48, s.strings), 3, 0);
+        place(s.f, new KeySignatureEvent(16, 2, false, s.melody), 16, 0);
+        // melody: a quarter note on every beat of bars 1-4
+        for (int beat = 0; beat < 16; ++beat) {
+            s.melodyNotes << s.f->channel(0)->insertNote(60 + beat % 12, beat * 192, beat * 192 + 180,
+                                                         90, s.melody, false);
+        }
+        // strings: one whole note per bar, the last one sounds into bar 5
+        for (int bar = 0; bar < 4; ++bar) {
+            s.f->channel(3)->insertNote(48 + bar, bar * 768, bar * 768 + 1000, 70, s.strings, false);
+        }
+        return s;
+    }
+
+    static void place(MidiFile *f, MidiEvent *ev, int ch, int tick) {
+        ev->setFile(f);
+        f->channel(ch)->insertEvent(ev, tick, false);
+    }
+
+    static MidiFile *load(const QByteArray &bytes) {
+        const QString path = QDir::temp().filePath(
+            QStringLiteral("test_midi_snippet_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
+        QFile file(path);
+        file.open(QIODevice::WriteOnly);
+        file.write(bytes);
+        file.close();
+        bool ok = false;
+        MidiFile *f = new MidiFile(path, &ok);
+        QFile::remove(path);
+        return ok ? f : nullptr;
+    }
+
+    static QList<NoteOnEvent *> notesOn(MidiFile *f, int ch) {
+        QList<NoteOnEvent *> out;
+        QMultiMap<int, MidiEvent *> *map = f->channel(ch)->eventMap();
+        for (auto it = map->begin(); it != map->end(); ++it) {
+            if (auto *on = dynamic_cast<NoteOnEvent *>(it.value())) out << on;
+        }
+        return out;
+    }
+
+    static QByteArray note(int ch, int pitch, bool on) {
+        QByteArray b;
+        b.append(char((on ? 0x90 : 0x80) | ch)).append(char(pitch)).append(char(on ? 80 : 0));
+        return b;
+    }
+
+private slots:
+
+    void vlq_encodesLikeTheSpec() {
+        QCOMPARE(MidiSnippet::vlq(0), QByteArray("\x00", 1));
+        QCOMPARE(MidiSnippet::vlq(0x7F), QByteArray("\x7F"));
+        QCOMPARE(MidiSnippet::vlq(0x80), QByteArray("\x81\x00", 2));
+        QCOMPARE(MidiSnippet::vlq(0x3FFF), QByteArray("\xFF\x7F"));
+        QCOMPARE(MidiSnippet::vlq(0x200000), QByteArray("\x81\x80\x80\x00", 4));
+    }
+
+    void writeSmf_minimalFile() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        // same tick: note-off (order 1) before note-on (order 2)
+        tracks.append({{96, 2, note(0, 60, true)}, {96, 1, note(0, 62, false)},
+                       {0, 2, note(0, 62, true)}, {200, 1, note(0, 60, false)}});
+        const QByteArray smf = MidiSnippet::writeSmf(96, tracks);
+        QCOMPARE(smf.left(4), QByteArray("MThd"));
+        QCOMPARE(smf.mid(8, 6), QByteArray("\x00\x01\x00\x02\x00\x60", 6));
+        // conductor: empty track = delta 0 + end of track
+        QCOMPARE(smf.mid(14, 12), QByteArray("MTrk\x00\x00\x00\x04\x00\xFF\x2F\x00", 12));
+        const QByteArray expected = QByteArray("\x00\x90\x3E\x50", 4)   // 0: on 62
+                                    + QByteArray("\x60\x80\x3E\x00", 4) // 96: off 62
+                                    + QByteArray("\x00\x90\x3C\x50", 4) // 96: on 60
+                                    + QByteArray("\x68\x80\x3C\x00", 4) // 200: off 60
+                                    + QByteArray("\x00\xFF\x2F\x00", 4);
+        QCOMPARE(smf.mid(26, 8), QByteArray("MTrk\x00\x00\x00\x14", 8));
+        QCOMPARE(smf.mid(34), expected);
+    }
+
+    void build_windowOnBarLinesCutAtTheEnd() {
+        Song s = makeSong();
+        MidiSnippet::Options o;
+        o.startTick = 768 + 100; // inside bar 2 -> back to its bar line
+        o.endTick = 4 * 768;     // the end of bar 4
+        const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(r.startTick, 768);
+        QCOMPARE(r.endTick, 4 * 768);
+        QCOMPARE(r.ticksPerQuarter, 192);
+        QCOMPARE(r.channels, QList<int>({0, 3}));
+        QCOMPARE(r.trackNames.value(0), QStringLiteral("Melody"));
+        QCOMPARE(r.trackNames.value(3), QStringLiteral("Strings"));
+        QCOMPARE(r.barsDropped, 0);
+        // bars 2-4: 12 melody notes + 3 string notes, relative ticks
+        QCOMPARE(r.notes.size(), 15);
+        QCOMPARE(r.notes.first().tick, 0);
+        QCOMPARE(r.notes.first().channel, 0);
+        QCOMPARE(r.notes.first().pitch, 64); // beat 4 of the song
+
+        MidiFile *back = load(r.smf);
+        QVERIFY(back);
+        QCOMPARE(back->ticksPerQuarter(), 192);
+        const QList<NoteOnEvent *> strings = notesOn(back, 3);
+        QCOMPARE(strings.size(), 3);
+        QCOMPARE(strings[0]->midiTime(), 0);
+        QCOMPARE(strings[0]->note(), 49);
+        // the last string note sounded to 3304; cut at the window end
+        QCOMPARE(strings[2]->offEvent()->midiTime(), 3 * 768);
+        QCOMPARE(back->channel(3)->progAtTick(0), 48);
+        QCOMPARE(notesOn(back, 0).size(), 12);
+        // key signature in effect at the start went to tick 0 (track 0)
+        bool keyFound = false;
+        QMultiMap<int, MidiEvent *> *meta = back->channel(16)->eventMap();
+        for (auto it = meta->begin(); it != meta->end(); ++it) {
+            if (auto *k = dynamic_cast<KeySignatureEvent *>(it.value())) {
+                keyFound = it.key() == 0 && k->tonality() == 2;
+            }
+        }
+        QVERIFY(keyFound);
+    }
+
+    void build_dropsWholeBarsToFitTheBudget() {
+        Song s = makeSong();
+        MidiSnippet::Options o;
+        o.startTick = 0;
+        o.endTick = 4 * 768;
+        // full window: 16 + 4 notes + 2 programs + 3 meta = 25 events
+        o.maxEvents = 16;
+        const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        // bar 3 on: 8 + 2 notes + 2 + 3 = 15 <= 16 (bar 2 on would be 20)
+        QCOMPARE(r.barsDropped, 2);
+        QCOMPARE(r.startTick, 2 * 768);
+        QCOMPARE(r.notes.size(), 10);
+        QVERIFY(r.eventCount <= 16);
+
+        o.maxEvents = 3; // not even the last bar fits
+        const MidiSnippet::Result tooDense = MidiSnippet::build(s.f, o);
+        QVERIFY(!tooDense.ok);
+        QVERIFY(!tooDense.error.isEmpty());
+    }
+
+    void build_selectionOnlyAndMutedTracks() {
+        Song s = makeSong();
+        MidiSnippet::Options o;
+        o.startTick = 0;
+        o.endTick = 4 * 768;
+        o.onlyEvents = {s.melodyNotes[5], s.melodyNotes[6]};
+        const MidiSnippet::Result sel = MidiSnippet::build(s.f, o);
+        QVERIFY2(sel.ok, qPrintable(sel.error));
+        QCOMPARE(sel.notes.size(), 2);
+        QCOMPARE(sel.channels, QList<int>({0}));
+
+        MidiSnippet::Options all;
+        all.startTick = 0;
+        all.endTick = 4 * 768;
+        s.strings->setMuted(true);
+        const MidiSnippet::Result unmuted = MidiSnippet::build(s.f, all);
+        QVERIFY2(unmuted.ok, qPrintable(unmuted.error));
+        QCOMPARE(unmuted.channels, QList<int>({0}));
+        QCOMPARE(unmuted.notes.size(), 16);
+    }
+
+    void plan_mapsChannelsBackAndKeepsNewNotesOnly() {
+        // The prompt: two notes on document channel 3 (192 tpq), window at
+        // tick 1536; channels [3, 5] -> snippet tracks 1 and 2.
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 1536;
+        prompt.channels = {3, 5};
+        prompt.trackNames = {{3, QStringLiteral("Strings")}, {5, QStringLiteral("Flute")}};
+        prompt.notes = {{0, 3, 60}, {192, 3, 64}};
+
+        // The model's answer (480 tpq, remapped channels): track 1 / ch 0 =
+        // the prompt notes + two new ones; track 2 / ch 1 = one new note and
+        // no prompt note (mapped by track order); track 3 / ch 2 = a new
+        // instrument the prompt does not have.
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{0, 2, note(0, 60, true)}, {400, 1, note(0, 60, false)},
+                       {480, 2, note(0, 64, true)}, {900, 1, note(0, 64, false)},
+                       {960, 2, note(0, 67, true)}, {1400, 1, note(0, 67, false)},
+                       {1440, 2, note(0, 72, true)}, {1900, 1, note(0, 72, false)}});
+        tracks.append({{960, 2, note(1, 79, true)}, {1400, 1, note(1, 79, false)}});
+        tracks.append({{960, 2, note(2, 40, true)}, {1400, 1, note(2, 40, false)}});
+        MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(generated);
+
+        const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.generatedTpq, 480);
+        QCOMPARE(p.promptNotesFound, 2);
+        QCOMPARE(p.promptNotesMissing, 0);
+        QCOMPARE(p.newNotes, 3);
+        QCOMPARE(p.droppedNotes, 1);
+        QCOMPARE(p.firstNewTick, 960);
+        QCOMPARE(p.lastNewTick, 1440);
+        QCOMPARE(p.tracks.size(), 2);
+        QCOMPARE(p.tracks[0].assignedChannel, 3);
+        QCOMPARE(p.tracks[0].name, QStringLiteral("Strings - gen v1"));
+        QCOMPARE(p.tracks[0].events.size(), 2);
+        QCOMPARE(p.tracks[1].assignedChannel, 5);
+        QCOMPARE(p.tracks[1].name, QStringLiteral("Flute - gen v1"));
+        QCOMPARE(p.tracks[1].events.size(), 1);
+
+        QCOMPARE(GeneratedSplice::targetTick(960, 480, 192, 1536), 1536 + 384);
+        QCOMPARE(GeneratedSplice::targetTick(1440, 480, 192, 1536), 1536 + 576);
+
+        // ... and the import lands there.
+        MidiFile *dst = new MidiFile();
+        const QHash<MidiEvent *, int> channelOf = p.channelOf;
+        TrackImport::apply(
+            dst, p.tracks, QStringLiteral("MidiCreator: insert v1"),
+            [](int tick) { return GeneratedSplice::targetTick(tick, 480, 192, 1536); },
+            [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
+        const QList<NoteOnEvent *> strings = notesOn(dst, 3);
+        QCOMPARE(strings.size(), 2);
+        QCOMPARE(strings[0]->midiTime(), 1920);
+        QCOMPARE(strings[0]->note(), 67);
+        QCOMPARE(strings[0]->offEvent()->midiTime(), 1536 + 560);
+        QCOMPARE(strings[1]->midiTime(), 2112);
+        const QList<NoteOnEvent *> flute = notesOn(dst, 5);
+        QCOMPARE(flute.size(), 1);
+        QCOMPARE(flute[0]->note(), 79);
+        QVERIFY(notesOn(dst, 0).isEmpty());
+        QVERIFY(notesOn(dst, 1).isEmpty());
+        QVERIFY(notesOn(dst, 2).isEmpty());
+    }
+
+    void plan_nothingNew() {
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.channels = {0};
+        prompt.notes = {{0, 0, 60}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{10, 2, note(0, 60, true)}, {400, 1, note(0, 60, false)}});
+        MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(generated);
+        const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v2"));
+        QVERIFY(!p.ok);
+        QCOMPARE(p.promptNotesFound, 1); // 10 ticks off is within 1/16 beat
+        QCOMPARE(p.newNotes, 0);
+    }
+
+    void summarize_countsNotes() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, QByteArray("\xFF\x51\x03\x07\xA1\x20", 6)}});
+        tracks.append({{0, 2, note(0, 60, true)}, {100, 1, note(0, 60, false)},
+                       {960, 2, note(0, 62, true)}, {1000, 1, note(0, 62, false)}});
+        tracks.append({{480, 2, note(9, 36, true)}, {500, 1, note(9, 36, false)}});
+        const GeneratedSplice::Summary s = GeneratedSplice::summarize(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(s.ok);
+        QCOMPARE(s.ticksPerQuarter, 480);
+        QCOMPARE(s.notes, 3);
+        QCOMPARE(s.lastNoteTick, 960);
+        QVERIFY(!GeneratedSplice::summarize(QByteArray("garbage")).ok);
+    }
+};
+
+QTEST_GUILESS_MAIN(TestMidiSnippet)
+#include "test_midi_snippet.moc"

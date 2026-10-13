@@ -92,6 +92,14 @@ option(GENERATE_REPOSITORY "generate repository to update online repositories" O
 # build can disable this option to exclude src/collab and src/gui/collab from
 # the source list entirely.
 option(MIDIEDITOR_ENABLE_COLLAB "Enable collaboration features (PR-style async editing)" ON)
+
+# Experimental MidiCreator (issue #16, playground): MIDI-generation models
+# (Hugging Face Spaces via the Gradio API) as a dock next to MidiPilot. Sources
+# live in src/generator and are compiled only with this option.
+# ON on the experimental/midicreator branch only - any merge to main must flip
+# the default to OFF so release builds never contain it (playground rule:
+# source-only).
+option(MIDIEDITOR_EXPERIMENTAL_GENERATOR "Experimental MidiCreator (MIDI-generation models)" ON)
 if(PLAT_LINUX)
     execute_process(COMMAND lsb_release -si OUTPUT_VARIABLE LINUX_DISTRO OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     if(LINUX_DISTRO STREQUAL "Ubuntu")
@@ -372,6 +380,14 @@ else()
     message(STATUS "Collaboration features: DISABLED")
 endif()
 
+# Experimental MidiCreator sources (gated by option, see above).
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    message(STATUS "Experimental MidiCreator: ENABLED")
+else()
+    message(STATUS "Experimental MidiCreator: DISABLED")
+endif()
+
 # Optional zlib for Guitar Pro 6/7/8 support (ZIP-based formats)
 set(GP678_ENABLED OFF)
 find_package(ZLIB QUIET)
@@ -548,6 +564,9 @@ if(MIDIEDITOR_ENABLE_COLLAB)
     file(GLOB SOURCES_COLLAB CONFIGURE_DEPENDS "src/collab/*.cpp")
     file(GLOB SOURCES_GUI_COLLAB CONFIGURE_DEPENDS "src/gui/collab/*.cpp")
 endif()
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    file(GLOB SOURCES_GENERATOR CONFIGURE_DEPENDS "src/generator/*.cpp")
+endif()
 file(GLOB SOURCES_CONVERTER_BASE "src/converter/*.cpp")
 file(GLOB SOURCES_CONVERTER "src/converter/GuitarPro/*.cpp")
 file(GLOB SOURCES_CONVERTER_MML "src/converter/MML/*.cpp")
@@ -575,6 +594,7 @@ set(SOURCES
     ${SOURCES_AI}
     ${SOURCES_COLLAB}
     ${SOURCES_GUI_COLLAB}
+    ${SOURCES_GENERATOR}
     ${SOURCES_CONVERTER_BASE}
     ${SOURCES_CONVERTER}
     ${SOURCES_CONVERTER_MML}
@@ -615,6 +635,9 @@ if(MIDIEDITOR_ENABLE_COLLAB)
     file(GLOB HEADERS_COLLAB CONFIGURE_DEPENDS "src/collab/*.h")
     file(GLOB HEADERS_GUI_COLLAB CONFIGURE_DEPENDS "src/gui/collab/*.h")
 endif()
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    file(GLOB HEADERS_GENERATOR CONFIGURE_DEPENDS "src/generator/*.h")
+endif()
 file(GLOB HEADERS_CONVERTER "src/converter/GuitarPro/*.h")
 file(GLOB HEADERS_CONVERTER_MML "src/converter/MML/*.h")
 file(GLOB HEADERS_CONVERTER_MUSICXML "src/converter/MusicXml/*.h")
@@ -633,6 +656,7 @@ set(HEADERS
     ${HEADERS_AI}
     ${HEADERS_COLLAB}
     ${HEADERS_GUI_COLLAB}
+    ${HEADERS_GENERATOR}
     ${HEADERS_CONVERTER}
     ${HEADERS_CONVERTER_MML}
     ${HEADERS_CONVERTER_MUSICXML}

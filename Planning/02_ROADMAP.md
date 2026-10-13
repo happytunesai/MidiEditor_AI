@@ -13573,6 +13573,43 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   starts, shared GPU queues - fine for a spike, not for a stable feature). His fork
   github.com/asigalov61/midi-gen (standalone "MIDI Generator Piano Roll", PySide) shows
   the intended UX; UI reference only.
+  **Experiment started 2026-10-13** on the LOCAL branch `experimental/midicreator` (not
+  pushed). CMake option `MIDIEDITOR_EXPERIMENTAL_GENERATOR` (sources in `src/generator`),
+  ON on that branch only - any merge must flip the default to OFF. First backend:
+  skytnt/midi-composer (beat-based output, richer controls, same model as a possible
+  offline ONNX path). Probe findings (raw HTTP, before any C++):
+  - The Space (Gradio 5.9.1, ZeroGPU A10G) keeps per-session State (prompt mode, the
+    generated sequences). The simple `/call/<api>` route binds every call to a throwaway
+    session (its GET stream is keyed by the event id - an own `session_hash` gets "404
+    Session not found"), so State would not survive from call to call. The client speaks
+    the web UI's queue protocol instead: `POST queue/join {data, fn_index, session_hash}` +
+    `GET queue/data?session_hash=` (sse_v3: estimation, process_starts, process_generating
+    with diff updates, process_completed, close_stream).
+  - One generation = `lambda` (compose) or `lambda_1` (continue an uploaded MIDI) -> `run`
+    (23 POSITIONAL inputs, 3 of them State sent as null; streams progress) -> `finish_run`
+    (8 MIDI files, 480 tpq, prompt + continuation; tempo, meter, key and leading silence
+    preserved beat-exact). About 6 s per run (8 variants x 128 events) on a warm GPU.
+  - `remap_track_channel` must stay ON: with OFF the model put a continued string part on
+    the melody's channel; with ON every track stays on its own channel (renumbered in
+    track order, drums 9), which maps back to the document's channels.
+  - Errors arrive as `process_completed` with `success:false` + `output.error` (the GPU
+    quota message among them).
+  - Orpheus (Gradio 6.28) uses the same queue protocol and session State
+    (`update_state_from_dropdown` -> `generate_music_and_state` -> `add_batch`): second
+    backend, but its output is millisecond-timed (60 BPM / 1000 tpq).
+  On the branch: `src/midi/TrackImport` (the apply half of import_tracks_from_document as
+  its own unit, plus tick/channel mapping - cross-tab follow-up (a), usable on main on its
+  own); `src/generator`: GradioClient, MidiComposerBackend (schema checked against
+  `/config` before every session), MidiSnippet (prompt = selection or N bars before the
+  cursor, bar-aligned, trimmed from the front to the event budget, one track per channel),
+  GeneratedSplice (prompt notes found and left out, channels mapped back, NOTES only -
+  MOVE-PC-001), MidiCreatorWidget (dock tabbed next to MidiPilot: Continue inserts a
+  variant as new tracks in one undo step, Compose opens a variant as a new tab; right-click
+  entries on the selection and the measure ruler). Tests: TrackImport, GradioClient,
+  MidiSnippet, MidiCreatorLive (the real Space; skipped unless MIDICREATOR_LIVE=1).
+  Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
+  feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
+  the sampling loop ported to C++, ONNX Runtime re-added).
 
 ---
 

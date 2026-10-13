@@ -1,0 +1,129 @@
+#ifndef MIDICOMPOSERBACKEND_H
+#define MIDICOMPOSERBACKEND_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the skytnt/midi-composer
+ * Space (Gradio 5, ZeroGPU, Apache-2.0) as a generator backend.
+ *
+ * One generation is a short session (measured 2026-10-13, M0 probe):
+ *   lambda   (prompt mode 0: compose from instruments/drums/tempo/meter/key)
+ *   lambda_1 (prompt mode 1: continue an uploaded MIDI file)
+ *   run         streams progress, keeps 8 generated sequences in the session
+ *   finish_run  returns them as 8 MIDI files (prompt + continuation, 480 tpq,
+ *               the prompt's tempo/meter/key and leading silence preserved)
+ * remap_track_channel stays ON: the model was trained on remapped files (track
+ * n plays channel n-1, drums on 9). With it OFF the continuation mixed up the
+ * prompt's channels; with it ON every track stayed on its own channel, so the
+ * splice maps the remapped channels back by track order (GeneratedSplice).
+ *
+ * The run handler takes 23 POSITIONAL inputs (3 of them session State, sent as
+ * null). The Space can change them any time, so the schema is checked against
+ * /config before every session; choices (models, instruments, drum kits,
+ * meters, keys) are read from there too.
+ */
+
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
+
+#include <functional>
+
+class GradioClient;
+
+class MidiComposerBackend : public QObject {
+    Q_OBJECT
+
+public:
+    static const char *const kDefaultUrl;
+    static const char *const kSpaceId;
+
+    enum class Mode { Compose, Continue };
+
+    struct Request {
+        Mode mode = Mode::Compose;
+        QByteArray promptSmf;          ///< Continue: the prompt file
+        QString model;                 ///< exact choice; empty = the Space's default
+        QStringList instruments;       ///< Compose: exact choices, at most 15
+        QString drumKit = QStringLiteral("None");
+        int bpm = 0;                   ///< Compose: 0 = auto
+        QString timeSignature = QStringLiteral("auto");
+        QString keySignature = QStringLiteral("auto");
+        int promptEvents = 512;        ///< Continue: "use first n midi events"
+        int generateEvents = 256;
+        double temperature = 1.0;
+        double topP = 0.95;
+        int topK = 20;
+        qint64 seed = -1;              ///< -1 = random
+        bool allowControllers = false;
+    };
+
+    struct Schema {
+        bool valid = false;
+        QString error;
+        QString apiPrefix;
+        int fnCompose = -1;   ///< "lambda"
+        int fnContinue = -1;  ///< "lambda_1"
+        int fnRun = -1;       ///< "run"
+        int fnFinish = -1;    ///< "finish_run"
+        QStringList models;
+        QString defaultModel;
+        QStringList instruments;   ///< GM order: index = program number
+        QStringList drumKits;
+        QStringList timeSignatures;
+        QStringList keySignatures;
+        int maxPromptEvents = 512;
+        int maxGenerateEvents = 1024;
+    };
+
+    explicit MidiComposerBackend(QObject *parent = nullptr);
+
+    void setRootUrl(const QUrl &root);
+    QUrl rootUrl() const;
+    void setToken(const QString &token);
+    /** HF Space id for a status check, empty for a custom server. */
+    QString spaceId() const;
+
+    const Schema &schema() const;
+    /** Fetches /config and validates the run handler's inputs. */
+    void loadSchema(std::function<void(bool ok, const QString &error)> done);
+    /** Starts one generation (8 variants). Emits finished() or failed(). */
+    void start(const Request &request);
+    void cancel();
+    bool isRunning() const;
+    GradioClient *client() const;
+
+    // ---- pure helpers (unit-tested) ----------------------------------------
+    static Schema parseSchema(const QJsonObject &config);
+    /** The 23-slot data array for "run". \a promptPath = uploaded prompt
+     *  (Continue), ignored for Compose. */
+    static QJsonArray buildRunData(const Request &request, const Schema &schema,
+                                   const QString &promptPath);
+    /** Progress 0-100 from one process_generating message's output.data
+     *  (full array or sse_v3 diff form), or -1 when it carries none. */
+    static int progressPercent(const QJsonArray &generatingData);
+
+signals:
+    void statusChanged(const QString &text);
+    void progressChanged(int percent);
+    void finished(const QList<QByteArray> &variants, qint64 elapsedMs);
+    void failed(const QString &error);
+
+private:
+    void runSession(const Request &request);
+    void fail(const QString &error);
+    void onQueueMessage(const QJsonObject &msg);
+    void downloadNext(QList<QUrl> urls, QList<QByteArray> done);
+
+    GradioClient *_client = nullptr;
+    Schema _schema;
+    bool _running = false;
+    QString _session;
+    QElapsedTimer _timer;
+};
+
+#endif // MIDICOMPOSERBACKEND_H

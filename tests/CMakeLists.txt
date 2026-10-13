@@ -2338,3 +2338,137 @@ if(WIN32)
         ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
 endif()
 
+# -----------------------------------------------------------------------------
+# Experimental MidiCreator (issue #16, playground) - only with the option
+# -----------------------------------------------------------------------------
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    # Pure parts of the Gradio client and the midi-composer backend (SSE
+    # splitting, queue messages, /config schema check, run data). No network.
+    add_executable(test_gradio_client
+        test_gradio_client.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiComposerBackend.cpp
+    )
+    target_include_directories(test_gradio_client PRIVATE ../src/generator)
+    target_link_libraries(test_gradio_client PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME GradioClient COMMAND test_gradio_client)
+
+    # Prompt export (MidiSnippet) and the splice of a generated continuation
+    # (GeneratedSplice + TrackImport). Real MidiFile stack.
+    add_executable(test_midi_snippet
+        test_midi_snippet.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_midi_snippet PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_midi_snippet PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Test
+    )
+    add_test(NAME MidiSnippet COMMAND test_midi_snippet)
+
+    # The whole pipeline against the REAL Space (uses its GPU quota). Built
+    # and registered with the option, but every test function SKIPs unless
+    # MIDICREATOR_LIVE=1 is set - plain ctest runs never touch the network:
+    #   set MIDICREATOR_LIVE=1 & ctest --test-dir build -R MidiCreatorLive -V
+    add_executable(test_midicreator_live
+        test_midicreator_live.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_midicreator_live PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_midicreator_live PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME MidiCreatorLive COMMAND test_midicreator_live)
+    set_tests_properties(MidiCreatorLive PROPERTIES LABELS "live-api;slow" TIMEOUT 900)
+
+    if(WIN32)
+        get_target_property(_qt_core_loc Qt6::Core LOCATION)
+        get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive PROPERTIES
+            ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+    endif()
+endif()

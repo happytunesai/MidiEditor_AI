@@ -1,0 +1,126 @@
+#ifndef MIDICREATORWIDGET_H
+#define MIDICREATORWIDGET_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the generator panel, a
+ * dock next to MidiPilot. Unlike MidiPilot (a language model that edits the
+ * document through editor tools) the model here composes MIDI itself, so it
+ * is a surface of its own:
+ * - Continue: the selection, or the bars before the cursor, go to the model as
+ *   the prompt; a variant is inserted as new tracks (one undo step).
+ * - Compose: instruments, drums, tempo, meter and key; a variant opens as a
+ *   new untitled tab.
+ * Every run returns 8 variants. Settings live under Generator/*.
+ */
+
+#include "MidiComposerBackend.h"
+#include "MidiSnippet.h"
+
+#include <QList>
+#include <QPointer>
+#include <QWidget>
+
+class MainWindow;
+class MidiFile;
+class QButtonGroup;
+class QComboBox;
+class QDoubleSpinBox;
+class QGroupBox;
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QProgressBar;
+class QPushButton;
+class QRadioButton;
+class QSpinBox;
+class QToolButton;
+
+class MidiCreatorWidget : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent = nullptr);
+    ~MidiCreatorWidget() override;
+
+    /** The active document changed (tab switch, open, close). */
+    void onFileChanged(MidiFile *file);
+    /** Right-click entry: continue the current selection. */
+    void prepareContinueSelection();
+    /** Right-click entry: continue from \a tick (moves the cursor there). */
+    void prepareContinueFromTick(int tick);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+
+private:
+    void buildUi();
+    void loadSettings();
+    void saveSettings();
+    void applyConnection();
+    void checkSpace();
+    void refreshSchema(bool reportToUser);
+    void fillChoices();
+    void updateModeUi();
+    void updateSourceInfo();
+    void takeInstrumentsFromDocument();
+    void updateInstrumentCount();
+    void generate();
+    void cancel();
+    void onFinished(const QList<QByteArray> &variants, qint64 elapsedMs);
+    void onFailed(const QString &error);
+    void openVariant(int index);
+    void insertVariant(int index);
+    void setBusy(bool busy);
+    void setStatus(const QString &text, bool error = false);
+    bool buildPrompt(MidiSnippet::Result *out, QString *error);
+    int currentVariant() const;
+    MidiComposerBackend::Mode mode() const;
+
+    MainWindow *_mainWindow = nullptr;
+    QPointer<MidiFile> _file;
+    MidiComposerBackend *_backend = nullptr;
+    bool _schemaRequested = false;
+
+    // The finished (or running) job.
+    QPointer<MidiFile> _origin;
+    MidiComposerBackend::Mode _jobMode = MidiComposerBackend::Mode::Compose;
+    MidiSnippet::Result _jobPrompt;
+    QList<QByteArray> _variants;
+
+    // UI
+    QLabel *_spaceStatus = nullptr;
+    QComboBox *_model = nullptr;
+    QRadioButton *_modeContinue = nullptr;
+    QRadioButton *_modeCompose = nullptr;
+    QGroupBox *_continueBox = nullptr;
+    QRadioButton *_sourceSelection = nullptr;
+    QRadioButton *_sourceBars = nullptr;
+    QSpinBox *_bars = nullptr;
+    QLabel *_sourceInfo = nullptr;
+    QGroupBox *_composeBox = nullptr;
+    QLineEdit *_instrumentFilter = nullptr;
+    QListWidget *_instruments = nullptr;
+    QLabel *_instrumentCount = nullptr;
+    QComboBox *_drumKit = nullptr;
+    QSpinBox *_bpm = nullptr;
+    QComboBox *_meter = nullptr;
+    QComboBox *_key = nullptr;
+    QSpinBox *_length = nullptr;
+    QDoubleSpinBox *_temperature = nullptr;
+    QDoubleSpinBox *_topP = nullptr;
+    QSpinBox *_topK = nullptr;
+    QSpinBox *_seed = nullptr;
+    QPushButton *_generateButton = nullptr;
+    QPushButton *_cancelButton = nullptr;
+    QProgressBar *_progress = nullptr;
+    QLabel *_status = nullptr;
+    QListWidget *_variantList = nullptr;
+    QPushButton *_openButton = nullptr;
+    QPushButton *_insertButton = nullptr;
+    QToolButton *_connectionToggle = nullptr;
+    QWidget *_connectionPanel = nullptr;
+    QLineEdit *_url = nullptr;
+    QLineEdit *_token = nullptr;
+};
+
+#endif // MIDICREATORWIDGET_H

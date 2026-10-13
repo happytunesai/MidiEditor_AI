@@ -153,6 +153,9 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "UpdateDialogs.h"
 #include "AutoUpdater.h"
 #include "MidiPilotWidget.h"
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/MidiCreatorWidget.h"
+#endif
 #include "DocumentManager.h"
 #include "DocumentTabBar.h"
 #include "MidiVisualizerWidget.h"
@@ -1259,6 +1262,20 @@ MainWindow::MainWindow(QString initFile)
     addDockWidget(Qt::RightDockWidgetArea, _midiPilotDock);
     _midiPilotDock->setVisible(false);
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental MidiCreator (issue #16, playground): MIDI-generation models
+    // as a surface of their own, tabbed next to MidiPilot.
+    _midiCreatorWidget = new MidiCreatorWidget(this);
+    _midiCreatorDock = new QDockWidget(tr("MidiCreator (experimental)"), this);
+    _midiCreatorDock->setObjectName("midiCreatorDock");
+    _midiCreatorDock->setWidget(_midiCreatorWidget);
+    _midiCreatorDock->setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+    _midiCreatorDock->setMinimumWidth(280);
+    addDockWidget(Qt::RightDockWidgetArea, _midiCreatorDock);
+    tabifyDockWidget(_midiPilotDock, _midiCreatorDock);
+    _midiCreatorDock->setVisible(false);
+#endif
+
     connect(_midiPilotWidget, &MidiPilotWidget::requestRepaint, this, [this]() {
         // Invalidate the cached pixmap so the matrix redraws from current MidiFile data.
         // Without this, update() just repaints the stale cache (normally invalidated
@@ -2278,6 +2295,9 @@ void MainWindow::setActiveDocument(MidiFile *newFile) {
 
     Tool::setFile(newFile);
     _midiPilotWidget->onFileChanged(newFile);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    if (_midiCreatorWidget) _midiCreatorWidget->onFileChanged(newFile);
+#endif
     if (_mcpServer) _mcpServer->setFile(newFile);
 
     // The authentic-SID player is a singleton - rebind its source to the
@@ -3775,6 +3795,51 @@ void MainWindow::cloneCurrentDocument() {
     clone->setSaved(false);
     openInNewTab(clone, cloneTitle);
 }
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+void MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &title) {
+    // Same round trip as cloneCurrentDocument(): temp .mid -> MidiFile ->
+    // untitled, unsaved tab the user saves explicitly.
+    const QString tmp = QDir::temp().filePath(
+        QStringLiteral("midieditor_generated_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
+    QFile out(tmp);
+    if (!out.open(QIODevice::WriteOnly) || out.write(smf) != smf.size()) {
+        QMessageBox::warning(this, tr("MidiCreator"), tr("Could not write a temporary file."));
+        return;
+    }
+    out.close();
+    bool loadOk = false;
+    MidiFile *generated = new MidiFile(tmp, &loadOk);
+    QFile::remove(tmp);
+    if (!loadOk) {
+        // NB: like openFile(), a failed MidiFile is not deleted - a load that
+        // failed early leaves its channels uninitialised.
+        QMessageBox::warning(this, tr("MidiCreator"), tr("The generated file could not be read."));
+        return;
+    }
+    generated->setPath(QString());
+    generated->setSaved(false);
+    openInNewTab(generated, title);
+}
+
+void MainWindow::showMidiCreatorForSelection() {
+    if (!_midiCreatorDock || !_midiCreatorWidget) {
+        return;
+    }
+    _midiCreatorDock->setVisible(true);
+    _midiCreatorDock->raise();
+    _midiCreatorWidget->prepareContinueSelection();
+}
+
+void MainWindow::showMidiCreatorAtTick(int tick) {
+    if (!_midiCreatorDock || !_midiCreatorWidget) {
+        return;
+    }
+    _midiCreatorDock->setVisible(true);
+    _midiCreatorDock->raise();
+    _midiCreatorWidget->prepareContinueFromTick(tick);
+}
+#endif
 
 void MainWindow::closeAllTabs() {
     if (!_documentManager) {
@@ -11483,6 +11548,15 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     });
     viewMB->addAction(_toggleMidiPilotAction);
     _actionMap["toggle_midipilot"] = _toggleMidiPilotAction;
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental MidiCreator toggle - View menu only (no toolbar entry, no
+    // shortcut: the playground build leaves the layouts untouched).
+    QAction *toggleMidiCreator = _midiCreatorDock->toggleViewAction();
+    toggleMidiCreator->setText(tr("MidiCreator (experimental)"));
+    toggleMidiCreator->setToolTip(tr("Toggle the experimental MIDI generator panel"));
+    viewMB->addAction(toggleMidiCreator);
+#endif
 
     // Lyric Timeline toggle
     _toggleLyricTimeline = new QAction(tr("Lyric Timeline"), this);

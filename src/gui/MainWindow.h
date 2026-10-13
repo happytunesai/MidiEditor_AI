@@ -82,6 +82,9 @@ class AutoUpdater;
 class UpdateAvailableDialog;
 class PostUpdateDialog;
 class MidiPilotWidget;
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+class MidiCreatorWidget;
+#endif
 class MidiVisualizerWidget;
 class LyricVisualizerWidget;
 class McpToggleWidget;
@@ -161,6 +164,20 @@ public:
      * \return The currently loaded MidiFile, or nullptr if none
      */
     MidiFile *getFile();
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    /**
+     * \brief Experimental MidiCreator (playground): opens generated MIDI as a
+     *        new untitled tab (the cloneCurrentDocument() pattern).
+     */
+    void openGeneratedDocument(const QByteArray &smf, const QString &title);
+
+    /** \brief Shows the MidiCreator dock prepared to continue the selection. */
+    void showMidiCreatorForSelection();
+
+    /** \brief Shows the MidiCreator dock prepared to continue from \a tick. */
+    void showMidiCreatorAtTick(int tick);
+#endif
 
     /**
      * \brief Lists all open documents (tabs) across both editor groups for
@@ -2033,6 +2050,12 @@ private:
 
     /** \brief Action to toggle MidiPilot visibility */
     QAction *_toggleMidiPilotAction;
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    /** \brief Experimental MidiCreator dock (playground), tabbed next to MidiPilot */
+    QDockWidget *_midiCreatorDock = nullptr;
+    MidiCreatorWidget *_midiCreatorWidget = nullptr;
+#endif
 
 #ifdef FLUIDSYNTH_SUPPORT
     /** \brief Action to export audio */

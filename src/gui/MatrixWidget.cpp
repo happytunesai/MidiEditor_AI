@@ -2358,6 +2358,15 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             QAction *thinAct = rulerMenu.addAction(tr("Thin Tempo Map..."));
             connect(thinAct, &QAction::triggered, host,
                     &MainWindow::thinTempoMap);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+            // Experimental MidiCreator (playground): continue the music from
+            // the clicked position - the timeline is the spatial target.
+            rulerMenu.addSeparator();
+            const int clickedTick = file->tick(msOfXPos(event->pos().x()));
+            QAction *creatorAct = rulerMenu.addAction(tr("Continue from Here with MidiCreator..."));
+            connect(creatorAct, &QAction::triggered, host,
+                    [host, clickedTick]() { host->showMidiCreatorAtTick(clickedTick); });
+#endif
             rulerMenu.exec(event->globalPos());
         }
         event->accept();
@@ -2407,6 +2416,11 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *askAiAct = menu.addAction(tr("Ask MidiPilot about the selection"));
         connect(askAiAct, &QAction::triggered, mw, &MainWindow::askMidiPilotAboutSelection);
     }
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental MidiCreator (playground): the selection as the prompt.
+    QAction *creatorAct = menu.addAction(tr("Continue Selection with MidiCreator..."));
+    connect(creatorAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorForSelection);
+#endif
 
     menu.addSeparator();
 

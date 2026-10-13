@@ -1,0 +1,84 @@
+#ifndef MIDISNIPPET_H
+#define MIDISNIPPET_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the prompt for a
+ * "continue" generation - a window of the open document written as a small
+ * Standard MIDI File.
+ *
+ * - The window starts on a bar line (the model reads meter and beat position
+ *   from the file start) and ends where the continuation should begin; notes
+ *   that sound across the end are cut there.
+ * - The model only reads the FIRST n events of the prompt (midi-composer: at
+ *   most 512), so whole bars are dropped from the front until it fits - a
+ *   prompt cut at the back would make the model continue too early.
+ * - One track per channel, channels in ascending order, each with the program
+ *   in effect at the window start. That is the layout the Space's channel
+ *   remap produces anyway (track n -> channel n-1, drums 9), so the
+ *   generated tracks can be mapped back to the document's channels.
+ * - Tempo, meter and key in effect at the window start go to tick 0, changes
+ *   inside the window follow at their positions.
+ * - Muted tracks and channels stay out.
+ *
+ * Read-only on the document: no events are cloned, nothing touches the
+ * Protocol or MidiFile::save().
+ */
+
+#include <QByteArray>
+#include <QHash>
+#include <QList>
+#include <QString>
+
+class MidiEvent;
+class MidiFile;
+
+namespace MidiSnippet {
+
+struct PromptNote {
+    int tick = 0;     ///< relative to the window start, source ticks
+    int channel = 0;  ///< source channel
+    int pitch = 0;
+};
+
+struct Options {
+    int startTick = 0;  ///< window start; moved back to the start of its bar
+    int endTick = 0;    ///< window end (exclusive); notes are cut here
+    /** Non-empty: only these note-ons (a selection); other events are ignored. */
+    QList<MidiEvent *> onlyEvents;
+    bool skipMuted = true;
+    /** Event budget of the model's prompt (notes + program changes + meta). */
+    int maxEvents = 480;
+};
+
+struct Result {
+    bool ok = false;
+    QString error;
+    QByteArray smf;
+    int startTick = 0;          ///< absolute source tick of snippet tick 0
+    int endTick = 0;            ///< absolute source tick of the window end
+    int ticksPerQuarter = 192;
+    QList<int> channels;        ///< snippet track k (1-based) plays channels[k-1]
+    QHash<int, QString> trackNames; ///< source channel -> name of its main track
+    QList<PromptNote> notes;    ///< the prompt notes, for the splice
+    int eventCount = 0;         ///< notes + program changes + meta events written
+    int barsDropped = 0;        ///< whole bars dropped from the front to fit maxEvents
+};
+
+/** Builds the prompt from \a file. */
+Result build(MidiFile *file, const Options &options);
+
+struct RawEvent {
+    int tick = 0;
+    int order = 0;      ///< same tick: lower first (meta/program 0, note-off 1, note-on 2)
+    QByteArray bytes;   ///< status byte included; meta as FF type len data
+};
+
+/** Writes a format-1 SMF; tracks[0] is the conductor track. Pure. */
+QByteArray writeSmf(int ticksPerQuarter, const QList<QList<RawEvent>> &tracks);
+
+/** MIDI variable-length quantity. */
+QByteArray vlq(quint32 value);
+
+} // namespace MidiSnippet
+
+#endif // MIDISNIPPET_H
