@@ -349,7 +349,7 @@ void SongBuilder::runSection() {
     }
     if (_composing) {
         request.mode = MidiComposerBackend::Mode::Compose;
-        request.instrumentPrograms = s.instruments.isEmpty() ? _plan.band : s.instruments;
+        request.instrumentPrograms = SongPlan::composeInstruments(_plan, s); // the lead first
         request.drumKit = (s.drums && _plan.hasDrums()) ? _plan.drumKit : QStringLiteral("None");
         request.bpm = _plan.bpm;
         request.timeSignature = _plan.timeSignature;
@@ -405,6 +405,9 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
             in.sectionStartTick = SongPlan::entryTick(a, in.ticksPerBar);
             in.wantedPrograms = s.instruments.isEmpty() ? _plan.band : s.instruments;
             in.wantDrums = s.drums && _plan.hasDrums();
+            if (_plan.lead >= 0 && in.wantedPrograms.contains(_plan.lead)) {
+                in.leadProgram = _plan.lead; // the tune must be a tune
+            }
         } else {
             // the new material starts where the prompt ended, in the variant's ticks
             const int newFrom = _varyFrom >= 0 ? _varyFrom + _varyKeepTicks : _tick;
@@ -421,6 +424,10 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
             } else {
                 in.wantedChannels = job.prompt.channels;
                 in.wantDrums = job.prompt.channels.contains(9);
+            }
+            const int leadChannel = _plan.lead >= 0 ? _layout.channelForProgram(_plan.lead) : -1;
+            if (leadChannel >= 0 && in.wantedChannels.contains(leadChannel)) {
+                in.leadChannel = leadChannel; // continuations carry the document's channels
             }
         }
         SongPlan::Score score = SongPlan::scoreVariant(a, in);

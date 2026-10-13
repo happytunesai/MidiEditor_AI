@@ -102,7 +102,7 @@ When the user asks for a complete song ("an upbeat pirate metal song, at least
 4 minutes"), plan it yourself and call build_song ONCE with the plan as JSON
 text:
 {"title": "...", "bpm": 170, "timeSignature": "4/4", "key": "Dm",
- "band": [21, 110, 78, 30, 34], "drumKit": "Power", "model": null,
+ "band": [21, 110, 78, 30, 34], "drumKit": "Power", "lead": 110, "model": null,
  "sections": [
   {"name": "Intro", "bars": 8, "source": "compose", "instruments": [21, 78],
    "drums": false, "temperature": 0.9, "intent": "lonely shanty theme"},
@@ -125,6 +125,11 @@ text:
   continue, every later appearance of a part is a repeat or vary, keep a core
   band and one lead instrument, change instruments step by step, stay in the
   key. The variant picker also scores how well each variant fits the song.
+- "lead" names the instrument that carries the tune (what a singer would sing:
+  flute, whistle, fiddle, violin, lead synth ...); put it in every verse, chorus
+  and bridge. The picker then demands a real melody from it - variants where
+  it plays chords or is missing lose. Without a lead the result tends to sound
+  like a backing track.
 - bars = minutes * bpm / quarter notes per bar (4/4 = 4, 6/8 = 3); 6-14
   sections of 4-16 bars (at most 8 with 5 or more instruments, drums count as
   two); one meter for the whole song; band of 2-8 GM programs.

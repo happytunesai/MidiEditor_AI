@@ -159,7 +159,8 @@ QJsonArray GeneratorTools::schemas() {
         p["plan"] = QJsonObject{
             {"type", "string"},
             {"description", "The song plan as JSON text: {title, bpm, timeSignature, key, band "
-                            "[GM programs], drumKit, model, sections [{name, bars, source "
+                            "[GM programs], drumKit, lead (the tune's instrument), model, "
+                            "sections [{name, bars, source "
                             "compose|continue|repeat|vary, instruments, drums, temperature, "
                             "of, transpose, keep, intent}]} - see the MidiCreator guide."}};
         p["aiPicks"] = nullable(QJsonObject{{"type", "boolean"}},

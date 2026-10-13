@@ -24,6 +24,7 @@
  */
 
 #include <QtTest/QtTest>
+#include <algorithm>
 #include <QColor>
 #include <QDir>
 #include <QFile>
@@ -390,6 +391,63 @@ private slots:
         QCOMPARE(in.sectionStartTick, 1920);
         QVERIFY2(SongPlan::scoreVariant(held, in).reason.contains("covers 4/4 bars"),
                  qPrintable(SongPlan::scoreVariant(held, in).reason));
+    }
+
+    // The plan's lead carries the tune: it is part of the band, goes first to
+    // the model, and the pick demands a melody from it - a "flute" that plays
+    // chord pads (a backing track without a tune) loses.
+    void lead_isTheTune() {
+        const SongPlan::Plan p = SongPlan::parse(QStringLiteral(R"({"band": [30, 34, 48], "lead": 73,
+            "sections": [{"name": "Verse", "bars": 4, "source": "compose", "instruments": [30, 73, 34]}]})"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.lead, 73);
+        QCOMPARE(p.band, QList<int>({30, 34, 48, 73})); // added to the band
+        QVERIFY(p.warnings.join(";").contains("lead 73 was not in the band - added"));
+        QCOMPARE(p.sections[0].instruments, QList<int>({30, 73, 34})); // valid now
+        QCOMPARE(SongPlan::composeInstruments(p, p.sections[0]), QList<int>({73, 30, 34}));
+        QCOMPARE(SongPlan::parse(SongPlan::toJson(p)).lead, 73);
+        QVERIFY(SongPlan::describe(p).contains("; lead: Flute"));
+        QCOMPARE(SongPlan::parse(QStringLiteral(R"({"band": [0], "sections": [{"name": "A"}]})")).lead, -1);
+
+        auto variant = [](bool chords) {
+            GeneratedSplice::Analysis a;
+            a.ok = true;
+            a.ticksPerQuarter = 480;
+            a.programs = {{0, 73}, {1, 48}};
+            const int tune[] = {74, 76, 77, 79, 81, 79, 77, 76};
+            for (int i = 0; i < 16; ++i) {
+                if (chords) {
+                    for (int p : {69, 72, 76}) a.notes << ni(i * 480, 0, p, 460);
+                } else {
+                    a.notes << ni(i * 480, 0, tune[i % 8], 400);
+                }
+                a.notes << ni(i * 480, 1, 50 + i % 5, 460); // strings underneath
+            }
+            std::sort(a.notes.begin(), a.notes.end(), [](const GeneratedSplice::NoteInfo &x,
+                                                         const GeneratedSplice::NoteInfo &y) {
+                return x.tick < y.tick;
+            });
+            return a;
+        };
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73, 48};
+        in.leadProgram = 73;
+        const SongPlan::Score tune = SongPlan::scoreVariant(variant(false), in);
+        const SongPlan::Score pads = SongPlan::scoreVariant(variant(true), in);
+        QVERIFY2(tune.reason.contains("lead tune"), qPrintable(tune.reason));
+        QVERIFY2(pads.reason.contains("lead plays chords"), qPrintable(pads.reason));
+        QVERIFY2(tune.total > pads.total + 0.15, qPrintable(QStringLiteral("%1 vs %2").arg(tune.total).arg(pads.total)));
+        // a variant without the lead instrument
+        GeneratedSplice::Analysis none = variant(false);
+        none.programs = {{0, 30}, {1, 48}};
+        QVERIFY(SongPlan::scoreVariant(none, in).reason.contains("lead missing"));
+        // by document channel (continuations)
+        SongPlan::ScoreInput byChannel = in;
+        byChannel.leadProgram = -1;
+        byChannel.leadChannel = 0;
+        QCOMPARE(SongPlan::scoreVariant(variant(false), byChannel).total, tune.total);
     }
 
     void continuity_fitsTheSongSoFar() {

@@ -13709,6 +13709,17 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   author of issue #16 notes that skytnt's model has limited continuation and control,
   while Orpheus can be primed with instruments and a style - and offers to adapt its
   backend for MidiEditor AI. Next: the announced-instrument live check, then Orpheus.
+  **The tune (same night):** songs 5 and 6 (default model and tv2o-large by asigalov61,
+  same plan) sounded like backing tracks: in 13 of 13 sections no voice was melodic - the
+  "flute" played chord pads (0-3 % of its notes alone), strings and guitar chords, the bass
+  low. The score had not punished chords (a chord counted as "monophonic") and took the
+  busiest channel as the lead. Now the plan names a "lead" (the instrument that carries
+  the tune, added to the band if missing); a compose request lists it first (channel 0,
+  where most MIDI files keep the melody); the score judges that voice as a tune (notes
+  alone, no overlaps, pitch variety, register, singable density; weight 0.40 against 0.15)
+  and reports "lead tune N%", "lead plays chords" or "lead missing". The notes stay the
+  MIDI model's - the language model only plans and picks; a melody written by the
+  language model was ruled out on purpose.
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

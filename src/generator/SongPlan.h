@@ -65,6 +65,10 @@ struct Plan {
     QString key = QStringLiteral("auto");  ///< the Space's spelling (normalizeKey)
     QList<int> band;         ///< GM programs, 1-8, no duplicates; drums come from drumKit
     QString drumKit = QStringLiteral("None");
+    /** GM program of the instrument that carries the tune (the sung line):
+     *  always in the band; -1 = none. The variant pick then demands a real
+     *  melody from it - one note at a time, not chords. */
+    int lead = -1;
     QString model;           ///< empty = the Space's default
     QList<Section> sections;
 
@@ -119,6 +123,11 @@ QSet<int> scalePitchClasses(const QString &key);
 
 struct ScoreInput {
     int ticksPerBar = 1920;       ///< in the variant's ticks
+    /** The tune's voice, judged as a melody (monophonic, varied, singable):
+     *  a channel of the variant, or the program to find it by (compose).
+     *  Both -1 = the busiest pitched channel, judged leniently. */
+    int leadChannel = -1;
+    int leadProgram = -1;
     /** The song so far: pitch-class weights 0-11 (SongAssembly::
      *  pitchClassProfile); empty = the first section, no continuity term. */
     QVector<double> songProfile;
@@ -146,6 +155,11 @@ Score scoreVariant(const GeneratedSplice::Analysis &analysis, const ScoreInput &
  *  opens with a drum count-in or an empty bar - placed from tick 0, every
  *  composed section would begin with a gap. 0 when nothing pitched plays. */
 int entryTick(const GeneratedSplice::Analysis &analysis, int ticksPerBar);
+
+/** The GM programs a compose section asks the model for: its instruments
+ *  (the whole band when it names none), the lead first - channel 0, where
+ *  the melody sits in most MIDI files. */
+QList<int> composeInstruments(const Plan &plan, const Section &section);
 
 /** Cosine similarity of two pitch-class profiles (12 weights); 0 when one
  *  is empty. 1 = the same distribution (key centre and harmony). */

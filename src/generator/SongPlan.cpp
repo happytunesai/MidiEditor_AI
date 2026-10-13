@@ -149,6 +149,21 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
         p.error = QStringLiteral("The plan needs a band: \"band\": [GM program numbers].");
         return p;
     }
+    const QJsonValue leadValue = o.value(QStringLiteral("lead"));
+    if (leadValue.isDouble()) {
+        const int lead = leadValue.toInt(-1);
+        if (lead < 0 || lead > 127) {
+            p.warnings << QStringLiteral("lead %1 is not a GM program 0-127 - no lead").arg(lead);
+        } else if (p.band.contains(lead)) {
+            p.lead = lead;
+        } else if (p.band.size() < kMaxBand) {
+            p.band.append(lead);
+            p.lead = lead;
+            p.warnings << QStringLiteral("lead %1 was not in the band - added").arg(lead);
+        } else {
+            p.warnings << QStringLiteral("lead %1 is not in the full band - no lead").arg(lead);
+        }
+    }
     const QString kit = o.value(QStringLiteral("drumKit")).toString(QStringLiteral("None")).trimmed();
     bool kitFound = false;
     for (const QString &k : kDrumKits) {
@@ -274,6 +289,7 @@ QString SongPlan::toJson(const Plan &plan) {
     for (int p : plan.band) band.append(p);
     o[QStringLiteral("band")] = band;
     o[QStringLiteral("drumKit")] = plan.drumKit;
+    o[QStringLiteral("lead")] = plan.lead >= 0 ? QJsonValue(plan.lead) : QJsonValue();
     o[QStringLiteral("model")] = plan.model.isEmpty() ? QJsonValue() : QJsonValue(plan.model);
     QJsonArray sections;
     for (const Section &s : plan.sections) {
@@ -313,9 +329,11 @@ QString SongPlan::describe(const Plan &plan) {
                       .arg(plan.totalBars()).arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'));
     QStringList bandNames;
     for (int p : plan.band) bandNames << instrumentName(p);
-    out += QStringLiteral("Band: %1%2\n").arg(bandNames.join(QStringLiteral(", ")),
-                                             plan.hasDrums() ? QStringLiteral(" + drums (%1)").arg(plan.drumKit)
-                                                             : QString());
+    out += QStringLiteral("Band: %1%2%3\n").arg(bandNames.join(QStringLiteral(", ")),
+                                               plan.hasDrums() ? QStringLiteral(" + drums (%1)").arg(plan.drumKit)
+                                                               : QString(),
+                                               plan.lead >= 0 ? QStringLiteral("; lead: %1").arg(instrumentName(plan.lead))
+                                                              : QString());
     for (int i = 0; i < plan.sections.size(); ++i) {
         const Section &s = plan.sections.at(i);
         QString line = QStringLiteral("%1. %2 - %3 bars - ").arg(i + 1).arg(s.name).arg(s.bars);
@@ -364,6 +382,7 @@ Answer with ONE JSON object and nothing else:
   "key": e.g. "Dm", "E", "F#m", "Bb",
   "band": [General MIDI program numbers 0-127, 2-8 instruments, no duplicates],
   "drumKit": one of "None","Standard","Room","Power","Electric","TR-808","Jazz","Blush","Orchestra",
+  "lead": the GM program of the instrument that carries the tune (one of the band),
   "model": null,
   "sections": [
     {"name": "Intro", "bars": 8, "source": "compose", "instruments": [subset of band],
@@ -404,6 +423,11 @@ A red thread - the song must sound like ONE piece, not a medley:
 - Keep a core band (bass, drums, the harmony instrument) and ONE lead
   instrument through most sections; change the instrumentation step by step,
   never a completely new set of instruments from one section to the next.
+- The tune: a song needs a melody line on top - the part a singer would sing.
+  Name it in "lead": a melodic instrument (flute 73, whistle 78, fiddle 110,
+  violin 40, oboe 68, clarinet 71, trumpet 56, alto sax 65, lead synth 80/81,
+  accordion 21) - not the bass, not a pad, not the rhythm guitar - and put it in
+  every verse, chorus and bridge. The other instruments accompany it.
 - Stay in the key; only a repeat may transpose (a last chorus a tone higher).
 - A typical form: Intro (compose) - Verse 1 (continue, the band joins) -
   Pre-Chorus (continue) - Chorus (continue, full band) - Verse 2 (vary of
@@ -599,21 +623,48 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const bool drumsPresent = byChannel.value(9).size() >= 8;
     const double drums = in.wantDrums ? (drumsPresent ? 1.0 : 0.0) : (drumsPresent ? 0.5 : 1.0);
 
-    // The lead: the pitched channel with the most notes.
-    int lead = -1;
-    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
-        if (it.key() != 9 && (lead < 0 || it.value().size() > byChannel.value(lead).size())) {
-            lead = it.key();
+    // The lead. Requested (the plan's lead instrument): THAT voice is judged
+    // as a tune - one note at a time, varied pitches, a singing register, a
+    // singable density; chords or a missing lead score low (the model likes
+    // to give a "flute" chord pads - a backing track without a tune). Not
+    // requested: the busiest pitched channel, judged leniently.
+    const bool leadRequested = in.leadChannel >= 0 || in.leadProgram >= 0;
+    int lead = in.leadChannel;
+    if (lead < 0 && in.leadProgram >= 0) {
+        for (auto it = a.programs.constBegin(); it != a.programs.constEnd(); ++it) {
+            if (it.key() != 9 && it.value() == in.leadProgram && byChannel.contains(it.key())) {
+                lead = it.key();
+                break;
+            }
         }
     }
+    if (!leadRequested) {
+        for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+            if (it.key() != 9 && (lead < 0 || it.value().size() > byChannel.value(lead).size())) {
+                lead = it.key();
+            }
+        }
+    }
+    if (!byChannel.contains(lead) || lead == 9) {
+        lead = -1;
+    }
     double melody = 0.0;
-    QString leadText = QStringLiteral("no lead");
+    QString leadText = leadRequested ? QStringLiteral("lead missing") : QStringLiteral("no lead");
     if (lead >= 0) {
         const QList<GeneratedSplice::NoteInfo> &ln = byChannel[lead];
         QSet<int> pitches;
-        int overlapping = 0, repeats = 0;
+        QHash<int, int> starts;
+        QList<int> sortedPitches;
+        int overlapping = 0, repeats = 0, alone = 0;
+        for (const GeneratedSplice::NoteInfo &n : ln) {
+            starts[n.tick]++;
+        }
         for (int i = 0; i < ln.size(); ++i) {
             pitches.insert(ln[i].pitch);
+            sortedPitches.append(ln[i].pitch);
+            if (starts.value(ln[i].tick) == 1) {
+                ++alone;
+            }
             if (i > 0 && ln[i].tick < ln[i - 1].tick + ln[i - 1].duration && ln[i].tick != ln[i - 1].tick) {
                 ++overlapping;
             }
@@ -624,10 +675,23 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         const double n = ln.isEmpty() ? 1.0 : double(ln.size());
         const double variety = qMin(1.0, double(pitches.size()) / 7.0);
         const double repetition = double(repeats) / n;
-        const double mono = 1.0 - double(overlapping) / n;
-        melody = 0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition);
-        leadText = QStringLiteral("lead %1 pitches%2").arg(pitches.size())
-                       .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString());
+        if (leadRequested) {
+            std::sort(sortedPitches.begin(), sortedPitches.end());
+            const int median = sortedPitches.at(sortedPitches.size() / 2);
+            const double single = double(alone) / n;
+            const double mono = single * (1.0 - double(overlapping) / n);
+            const double reg = qBound(0.0, double(median - 52) / 8.0, 1.0);
+            const double perBar = n / double(qMax(1, in.sectionBars));
+            const double density = perBar <= 10.0 ? 1.0 : qMax(0.0, 1.0 - (perBar - 10.0) / 8.0);
+            melody = 0.45 * mono + 0.25 * variety + 0.15 * reg + 0.15 * density;
+            leadText = single < 0.5 ? QStringLiteral("lead plays chords")
+                                    : QStringLiteral("lead tune %1%").arg(int(std::lround(melody * 100.0)));
+        } else {
+            const double mono = 1.0 - double(overlapping) / n;
+            melody = 0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition);
+            leadText = QStringLiteral("lead %1 pitches%2").arg(pitches.size())
+                           .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString());
+        }
     }
     double scale = 1.0;
     if (!in.scale.isEmpty()) {
@@ -644,7 +708,8 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     // Accuracy shifts weight to "the wanted instruments, in key" (at 0.5 the
     // weights are 0.35 / 0.25 / 0.10 / 0.15 / 0.15).
     const double acc = qBound(0.0, in.accuracy, 1.0);
-    const double wCoverage = 0.35, wDrums = 0.10, wMelody = 0.15;
+    const double wCoverage = 0.35, wDrums = 0.10;
+    const double wMelody = leadRequested ? 0.40 : 0.15; // the tune is what a song needs most
     const double wInstruments = 0.15 + 0.2 * acc;
     const double wScale = 0.05 + 0.2 * acc;
     // The red thread: how close the variant's pitch classes are to the song so
@@ -673,6 +738,15 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
     }
     return s;
+}
+
+QList<int> SongPlan::composeInstruments(const Plan &plan, const Section &section) {
+    QList<int> programs = section.instruments.isEmpty() ? plan.band : section.instruments;
+    const int at = programs.indexOf(plan.lead);
+    if (at > 0) {
+        programs.move(at, 0);
+    }
+    return programs;
 }
 
 double SongPlan::profileSimilarity(const QVector<double> &a, const QVector<double> &b) {

@@ -509,7 +509,9 @@ void SongPlanWidget::showPlan() {
                              .arg(_plan.timeSignature, _plan.key).arg(_plan.totalBars())
                              .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'))
                              .arg(instrumentList(_plan.band).toHtmlEscaped(),
-                                  _plan.hasDrums() ? tr(" + drums (%1)").arg(_plan.drumKit) : QString()));
+                                  (_plan.hasDrums() ? tr(" + drums (%1)").arg(_plan.drumKit) : QString())
+                                      + (_plan.lead >= 0 ? tr(" - lead: %1").arg(MidiFile::gmInstrumentName(_plan.lead))
+                                                         : QString())));
     for (int i = 0; i < _plan.sections.size(); ++i) {
         const SongPlan::Section &s = _plan.sections.at(i);
         QString how;
