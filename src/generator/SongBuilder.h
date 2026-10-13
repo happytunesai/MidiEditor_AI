@@ -151,6 +151,7 @@ private:
     QVector<double> _songProfile;      ///< pitch classes of the song so far (continuity score)
     QList<SongPlan::Score> _scores;
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
+    QList<int> _offered;     ///< variant indexes the language model was shown (the best by score)
     GeneratorService::Job _pendingJob; ///< waiting for the language model's pick
 };
 

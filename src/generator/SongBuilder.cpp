@@ -19,6 +19,9 @@
 
 namespace {
 
+// How many variants the language model sees for a pick (the best by score).
+constexpr int kVariantsForThePick = 4;
+
 QString pickSystemPrompt() {
     return QStringLiteral(
         "You choose one of several MIDI variants that a MIDI-generation model wrote for ONE "
@@ -463,9 +466,21 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
                         : _varyFrom >= 0 ? QStringLiteral("a variation of %1: its first bars, then new").arg(s.repeatOf)
                                          : QStringLiteral("continues the song"),
                         s.intent.isEmpty() ? QStringLiteral("-") : s.intent);
+    // Only the best by score go to the language model: the Space always returns
+    // 8 (its batch size), the weakest practically never win, and half the
+    // variants is half the tokens of every pick.
     const QJsonArray summaries = GeneratorService::jobSummary(job).value(QStringLiteral("variants")).toArray();
-    message += QStringLiteral("Variants:\n");
+    _offered.clear();
     for (int i = 0; i < summaries.size() && i < _scores.size(); ++i) {
+        _offered.append(i);
+    }
+    std::stable_sort(_offered.begin(), _offered.end(),
+                     [this](int a, int b) { return _scores.at(a).total > _scores.at(b).total; });
+    while (_offered.size() > kVariantsForThePick) {
+        _offered.removeLast();
+    }
+    message += QStringLiteral("Variants (the %1 best of %2 by score):\n").arg(_offered.size()).arg(summaries.size());
+    for (int i : _offered) {
         message += QStringLiteral("v%1 score %2 (%3): %4\n")
                        .arg(i + 1).arg(_scores.at(i).total, 0, 'f', 2).arg(_scores.at(i).reason,
                             QString::fromUtf8(QJsonDocument(summaries.at(i).toObject())
@@ -503,7 +518,7 @@ void SongBuilder::onAiResponse(const QString &content) {
     const QJsonObject pick = open >= 0 && close > open
         ? QJsonDocument::fromJson(content.mid(open, close - open + 1).toUtf8()).object() : QJsonObject();
     const int variant = pick.value(QStringLiteral("variant")).toInt(0);
-    if (variant >= 1 && variant <= job.variants.size()) {
+    if (variant >= 1 && variant <= job.variants.size() && _offered.contains(variant - 1)) {
         place(job, variant - 1, tr("AI: %1").arg(pick.value(QStringLiteral("reason")).toString()));
     } else {
         place(job, best, tr("score %1 (AI answer unusable): %2")
