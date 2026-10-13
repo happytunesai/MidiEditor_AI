@@ -14,6 +14,7 @@
 #include <QSettings>
 #include <QTimer>
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -304,6 +305,18 @@ void SongBuilder::runSection() {
     }
     // the red thread: every variant is compared with the song so far
     _songProfile = SongAssembly::pitchClassProfile(_song, 0, _tick);
+    // continue with its own band: the model hears the song so far, the new
+    // instruments are announced to it, only the section's band is kept
+    _sectionChannels.clear();
+    if (s.source == SongPlan::Source::Continue && !s.instruments.isEmpty()) {
+        for (int program : s.instruments) {
+            const int ch = _layout.channelForProgram(program);
+            if (ch >= 0) _sectionChannels.insert(ch);
+        }
+        if (s.drums && _layout.drums) {
+            _sectionChannels.insert(9);
+        }
+    }
 
     MidiComposerBackend::Request request;
     request.model = _plan.model;
@@ -322,6 +335,8 @@ void SongBuilder::runSection() {
         spec.source = GeneratorService::PromptSpec::Source::Range;
         spec.endTick = _varyFrom >= 0 ? _varyFrom + _varyKeepTicks : _tick;
         spec.startTick = qMax(0, spec.endTick - 8 * tpb);
+        spec.seedChannels = QList<int>(_sectionChannels.begin(), _sectionChannels.end());
+        std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
         prompt = GeneratorService::buildPrompt(_song, spec);
         if (!prompt.ok) {
             _composing = true; // nothing audible to continue - compose with the whole band
@@ -397,8 +412,13 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
                 const int tpb = SongAssembly::ticksPerBar(_song, _plan);
                 in.sectionBars = qMax(1, s.bars - _varyKeepTicks / qMax(1, tpb));
             }
-            in.wantedChannels = job.prompt.channels;
-            in.wantDrums = job.prompt.channels.contains(9);
+            if (!_sectionChannels.isEmpty()) {
+                in.wantedChannels = QList<int>(_sectionChannels.begin(), _sectionChannels.end());
+                in.wantDrums = _sectionChannels.contains(9);
+            } else {
+                in.wantedChannels = job.prompt.channels;
+                in.wantDrums = job.prompt.channels.contains(9);
+            }
         }
         SongPlan::Score score = SongPlan::scoreVariant(a, in);
         if (_composing && in.sectionStartTick > 0) {
@@ -536,7 +556,8 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
             notes += SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks,
                                                      start + _varyKeepTicks, end, label, start - _varyFrom);
         } else if (plan.ok) {
-            notes = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks, start, end, label);
+            notes = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks, start, end, label, 0,
+                                                    _sectionChannels);
         }
     }
     delete generated;

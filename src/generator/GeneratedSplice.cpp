@@ -5,10 +5,12 @@
 #include "../midi/MidiTrack.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
+#include "../MidiEvent/ProgChangeEvent.h"
 
 #include <QCoreApplication>
 #include <QMap>
 #include <QPair>
+#include <QSet>
 
 #include <algorithm>
 #include <cmath>
@@ -40,10 +42,13 @@ QString tr(const char *text) {
 // the output (same pitch, start within 1/16 beat - the model's grid, nearest
 // unmatched candidate wins) are flagged isPrompt; every other note gets the
 // document channel it belongs to. Each prompt match votes "output channel X
-// is document channel Y"; an output channel without a prompt note falls back
-// to the track order (snippet track k plays prompt.channels[k-1], and the
-// Space's remap keeps that order). `out` must be sorted by tick.
-MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, int generatedTpq) {
+// is document channel Y"; an output channel without a prompt note is mapped by
+// its program (an instrument announced in the prompt - a seeded channel - has
+// no notes to vote with), else by the track order (snippet track k plays
+// prompt.channels[k-1], and the Space's remap keeps that order). `out` must be
+// sorted by tick; \a outPrograms = output channel -> its first program change.
+MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, int generatedTpq,
+                       const QHash<int, int> &outPrograms) {
     MatchStats stats;
     const int srcTpq = prompt.ticksPerQuarter > 0 ? prompt.ticksPerQuarter : 192;
     const double tolerance = double(generatedTpq) / 16.0 + 0.5;
@@ -91,6 +96,36 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
         }
         if (bestChannel >= 0) {
             channelMap.insert(it.key(), bestChannel);
+        }
+    }
+    // By program: drums to drums; a pitched channel to the prompt channel with
+    // the same program that no vote claimed yet.
+    QSet<int> claimed;
+    for (int ch : channelMap) {
+        claimed.insert(ch);
+    }
+    QSet<int> outChannels;
+    for (const OutNote &o : out) {
+        outChannels.insert(o.channel);
+    }
+    for (int outCh : outChannels) {
+        if (channelMap.contains(outCh)) {
+            continue;
+        }
+        int target = -1;
+        if (outCh == 9) {
+            if (prompt.channels.contains(9) && !claimed.contains(9)) target = 9;
+        } else if (outPrograms.contains(outCh)) {
+            for (auto p = prompt.programs.constBegin(); p != prompt.programs.constEnd(); ++p) {
+                if (p.key() != 9 && p.value() == outPrograms.value(outCh) && !claimed.contains(p.key())) {
+                    target = p.key();
+                    break;
+                }
+            }
+        }
+        if (target >= 0) {
+            channelMap.insert(outCh, target);
+            claimed.insert(target);
         }
     }
     for (OutNote &o : out) {
@@ -280,7 +315,18 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
         }
     }
     sortByTick(out);
-    const MatchStats stats = matchAndMap(out, prompt, p.generatedTpq);
+    QHash<int, int> outPrograms;
+    for (int ch = 0; ch < 16; ++ch) {
+        if (MidiChannel *channel = generated->channel(ch)) {
+            for (MidiEvent *ev : channel->eventMap()->values()) {
+                if (auto *pc = dynamic_cast<ProgChangeEvent *>(ev)) {
+                    outPrograms.insert(ch, pc->program());
+                    break;
+                }
+            }
+        }
+    }
+    const MatchStats stats = matchAndMap(out, prompt, p.generatedTpq, outPrograms);
     p.promptNotesFound = stats.found;
     p.promptNotesMissing = stats.missing;
 
@@ -335,7 +381,7 @@ GeneratedSplice::Analysis GeneratedSplice::analyze(const QByteArray &smf,
     a.meterDenominator = parsed.meterDenominator;
     a.programs = parsed.programs;
     if (prompt) {
-        const MatchStats stats = matchAndMap(parsed.notes, *prompt, parsed.tpq);
+        const MatchStats stats = matchAndMap(parsed.notes, *prompt, parsed.tpq, parsed.programs);
         a.promptNotesFound = stats.found;
         a.promptNotesMissing = stats.missing;
     }

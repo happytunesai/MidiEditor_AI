@@ -57,6 +57,7 @@ public:
         int atTick = -1;           ///< BarsBefore: continue from here; -1 = the cursor
         int bars = 8;              ///< BarsBefore
         QList<int> trackIndexes;   ///< non-empty: only these tracks feed the prompt
+        QList<int> seedChannels;   ///< announced although silent (MidiSnippet::Options)
     };
 
     static GeneratorService *instance();

@@ -147,6 +147,7 @@ private:
     bool _composing = true;            ///< compose (also when continue had nothing to continue)
     int _varyFrom = -1;                ///< vary: where the original starts (song ticks); -1 = no vary
     int _varyKeepTicks = 0;            ///< vary: the original's bars taken over, in song ticks
+    QSet<int> _sectionChannels;        ///< continue with its own band: the channels that play
     QVector<double> _songProfile;      ///< pitch classes of the song so far (continuity score)
     QList<SongPlan::Score> _scores;
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)

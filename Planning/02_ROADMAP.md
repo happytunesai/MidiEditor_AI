@@ -13689,8 +13689,19 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   uses). Because the tab mirrors every build, a test build replaced a plan the user had
   built before; the tab now keeps the last 12 plans ("Recent plans": created, changed,
   built or mirrored - picking one loads it, the plan on screen is kept).
-  Still open: a section that brings new instruments can only compose (no musical link to
-  the bar before) - next experiment: seed the new instruments into a continue prompt.
+  **Continue-first (next day):** a second full song had more repetition and one style but
+  still felt patchy - every compose section is generated without hearing the song. Now a
+  continue section can carry its own band: the prompt is the song's last 8 bars (all
+  instruments, for context) plus the section's new instruments ANNOUNCED - a track with
+  only the channel's program change (MidiSnippet seedChannels; the Space keeps empty
+  channels with remove_empty_channels off) - and only the section's band is placed (the
+  others fall silent). GeneratedSplice maps an output channel without prompt notes by its
+  program before the track order (an announced instrument has no notes to vote with;
+  drums to drums). The planner and the guide make continue the default for every new part
+  (compose only for the first section and at most one contrast). Tests: seeded prompt
+  tracks, program mapping (also against a misleading track order), the band filter, the
+  plan round trip. Open: whether the model really plays an announced instrument - live
+  check pending.
   Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

@@ -518,7 +518,9 @@ void SongPlanWidget::showPlan() {
                                     .arg(s.transpose > 0 ? QStringLiteral("+") : QString()).arg(s.transpose)
                               : tr("repeat %1").arg(s.repeatOf);
         } else if (s.source == SongPlan::Source::Continue) {
-            how = tr("continue");
+            how = s.instruments.isEmpty()
+                ? tr("continue")
+                : tr("continue: %1%2").arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
         } else if (s.source == SongPlan::Source::Vary) {
             how = tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep);
         } else {

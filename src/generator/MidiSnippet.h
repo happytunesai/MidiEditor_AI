@@ -51,6 +51,11 @@ struct Options {
     bool skipMuted = true;
     /** Event budget of the model's prompt (notes + program changes + meta). */
     int maxEvents = 480;
+    /** Channels announced to the model although they play nothing in the
+     *  window: a track with only the channel's program change, so the
+     *  continuation can bring that instrument in (the Song Builder's band
+     *  changes). Channels that play anyway are not doubled. */
+    QList<int> seedChannels;
 };
 
 struct Result {
@@ -61,6 +66,8 @@ struct Result {
     int endTick = 0;            ///< absolute source tick of the window end
     int ticksPerQuarter = 192;
     QList<int> channels;        ///< snippet track k (1-based) plays channels[k-1]
+    QHash<int, int> programs;   ///< channel -> its program in the prompt (seeded ones too)
+    QList<int> seeded;          ///< channels that were only announced (no notes)
     QHash<int, QString> trackNames; ///< source channel -> name of its main track
     QList<PromptNote> notes;    ///< the prompt notes, for the splice
     int eventCount = 0;         ///< notes + program changes + meta events written

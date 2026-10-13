@@ -282,6 +282,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     }
     MidiSnippet::Options options;
     options.maxEvents = kPromptEventBudget;
+    options.seedChannels = spec.seedChannels;
     for (int t : spec.trackIndexes) {
         MidiTrack *track = file->track(t);
         if (!track) {

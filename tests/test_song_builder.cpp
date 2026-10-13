@@ -27,6 +27,9 @@
 #include <QColor>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QObject>
 
 #include "../src/generator/GeneratedSplice.h"
@@ -223,6 +226,24 @@ private slots:
         QVERIFY(SongPlan::describe(p).contains("3. Outro - 4 bars - variation of Verse 1 (its first 3 bars"));
         // only the new bars are generated: (8 - 2 + 1) bars x 4 x (3 + 2 drums) x 2.5
         QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 350);
+        // continue with its own band: written back, described
+        const SongPlan::Plan band = SongPlan::parse(QStringLiteral(R"({"band": [21, 30, 34],
+            "drumKit": "Power", "sections": [
+              {"name": "Intro", "bars": 4, "source": "compose", "instruments": [21], "drums": false},
+              {"name": "Verse", "bars": 4, "source": "continue", "instruments": [21, 30, 34], "drums": true},
+              {"name": "Bridge", "bars": 4, "source": "continue"}]})"));
+        QVERIFY2(band.ok, qPrintable(band.error));
+        QCOMPARE(band.sections[1].instruments, QList<int>({21, 30, 34}));
+        const SongPlan::Plan bandAgain = SongPlan::parse(SongPlan::toJson(band));
+        QCOMPARE(bandAgain.sections[1].instruments, QList<int>({21, 30, 34}));
+        QVERIFY(bandAgain.sections[1].drums);
+        QVERIFY(bandAgain.sections[2].instruments.isEmpty()); // everybody goes on
+        const QJsonArray written = QJsonDocument::fromJson(SongPlan::toJson(band).toUtf8())
+                                       .object().value("sections").toArray();
+        QVERIFY(written.at(1).toObject().contains("instruments"));
+        QVERIFY(!written.at(2).toObject().contains("instruments")); // none written for it
+        QVERIFY(SongPlan::describe(band).contains("2. Verse - 4 bars - continue with Accordion"));
+        QVERIFY(SongPlan::describe(band).endsWith("3. Bridge - 4 bars - continue")); // no band of its own
         // a first section cannot vary
         const SongPlan::Plan first = SongPlan::parse(QStringLiteral(
             R"({"band": [0], "sections": [{"name": "A", "source": "vary", "of": "B"}]})"));
@@ -556,6 +577,12 @@ private slots:
         QCOMPARE(after.size(), 4);
         QCOMPARE(after[2]->midiTime(), 1920 + 7680);
         QCOMPARE(after[3]->offEvent()->midiTime(), 3840 + 7680);
+
+        // the section's own band: channel 1 is not in it - nothing placed
+        const int none = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920 + 15360, 3840 + 15360,
+                                                         QStringLiteral("Song: Bridge (v1)"), 15360, {0, 9});
+        QCOMPARE(none, 0);
+        QCOMPARE(notesOn(song, 1).size(), 4);
     }
 
     void pitchClassProfile_ofTheSongSoFar() {

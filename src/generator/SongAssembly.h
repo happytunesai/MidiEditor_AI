@@ -21,6 +21,7 @@
 #include <QHash>
 #include <QList>
 #include <QPair>
+#include <QSet>
 #include <QString>
 
 class MidiFile;
@@ -63,10 +64,12 @@ int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
 /** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
  *  back) whose start falls in [start, end), into the existing tracks.
  *  \a shift moves them in the song (a variation continues an EARLIER
- *  section's first bars and lands at its own position). */
+ *  section's first bars and lands at its own position); \a onlyChannels,
+ *  when not empty, keeps the section's own band (the others fall silent). */
 int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                       const MidiSnippet::Result &prompt, const QHash<int, MidiTrack *> &tracks,
-                      int start, int end, const QString &label, int shift = 0);
+                      int start, int end, const QString &label, int shift = 0,
+                      const QSet<int> &onlyChannels = {});
 
 /** Pitch classes of the pitched notes (not channel 9) sounding in
  *  [from, to), weighted by their duration inside the range: 12 values,

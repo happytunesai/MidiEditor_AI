@@ -216,6 +216,14 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     for (const Note &n : notes) {
         byChannel[n.channel].append(n);
     }
+    // Announced channels: a track with the program change only, in channel
+    // order like the others (the Space's remap keeps the track order).
+    for (int ch : options.seedChannels) {
+        if (ch >= 0 && ch < 16 && !byChannel.contains(ch)) {
+            byChannel.insert(ch, QList<Note>());
+            r.seeded.append(ch);
+        }
+    }
     for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
         const int ch = it.key();
         QHash<MidiTrack *, int> owners;
@@ -235,6 +243,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
 
         QList<RawEvent> events;
         const int program = file->channel(ch)->progAtTick(start);
+        r.programs.insert(ch, program);
         events.append({0, 0, QByteArray(1, char(0xC0 | ch)) + char(program & 0x7F)});
         ++eventCount;
         for (const Note &n : it.value()) {

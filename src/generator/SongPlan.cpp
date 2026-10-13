@@ -289,7 +289,8 @@ QString SongPlan::toJson(const Plan &plan) {
                 so[QStringLiteral("keep")] = s.keep;
             }
             so[QStringLiteral("bars")] = s.bars;
-            if (s.source == Source::Compose) {
+            if (s.source == Source::Compose
+                || (s.source == Source::Continue && !s.instruments.isEmpty())) {
                 QJsonArray instruments;
                 for (int p : s.instruments) instruments.append(p);
                 so[QStringLiteral("instruments")] = instruments;
@@ -327,6 +328,12 @@ QString SongPlan::describe(const Plan &plan) {
             }
         } else if (s.source == Source::Continue) {
             line += QStringLiteral("continue");
+            if (!s.instruments.isEmpty()) {
+                QStringList names;
+                for (int p : s.instruments) names << instrumentName(p);
+                line += QStringLiteral(" with %1%2").arg(names.join(QStringLiteral(", ")),
+                                                        s.drums ? QStringLiteral(" + drums") : QString());
+            }
         } else if (s.source == Source::Vary) {
             line += QStringLiteral("variation of %1 (its first %2 bars, then new)").arg(s.repeatOf).arg(s.keep);
         } else {
@@ -361,22 +368,27 @@ Answer with ONE JSON object and nothing else:
   "sections": [
     {"name": "Intro", "bars": 8, "source": "compose", "instruments": [subset of band],
      "drums": false, "temperature": 0.9, "intent": "what it should sound like"},
-    {"name": "Verse 1", "bars": 16, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
-    {"name": "Pre-Chorus", "bars": 8, "source": "continue", "temperature": 0.95, "intent": "..."},
-    {"name": "Chorus", "bars": 8, "source": "compose", "instruments": [...], "drums": true, "intent": "..."},
-    {"name": "Verse 2", "bars": 16, "source": "vary", "of": "Verse 1", "keep": 2, "intent": "..."},
+    {"name": "Verse 1", "bars": 8, "source": "continue", "instruments": [...], "drums": true,
+     "intent": "the band joins the intro theme"},
+    {"name": "Pre-Chorus", "bars": 4, "source": "continue", "temperature": 0.95, "intent": "..."},
+    {"name": "Chorus", "bars": 8, "source": "continue", "instruments": [...], "drums": true,
+     "temperature": 1.0, "intent": "..."},
+    {"name": "Verse 2", "bars": 8, "source": "vary", "of": "Verse 1", "keep": 2, "intent": "..."},
     {"name": "Chorus 2", "source": "repeat", "of": "Chorus", "transpose": 0}
   ]
 }
 
 How the sources work:
-- compose: new material with a chosen subset of the band (+ drums or not). Use it
-  for every section with a NEW character: intro, chorus, bridge, breakdown/drop,
-  solo, a quiet part. The first section must be compose.
-- continue: the model continues the last bars of the song with the instruments
-  playing there - for verses, pre-choruses, developments and outros after the
-  section before. No instrument joins in a continue section: to bring new
-  instruments or the drums in, compose.
+- compose: new material from nothing - the model does NOT hear the song so far,
+  so a compose section sounds like another piece. Use it for the first section
+  and at most once more for a deliberate contrast.
+- continue: the model hears the last bars of the song and goes on from there -
+  this is what makes the parts belong together. Give a continue section its own
+  "instruments" (and "drums") to change the band: new instruments are
+  announced to the model and join, the others fall silent. Without
+  "instruments" everybody playing goes on. Use continue for nearly every new
+  part: verses, pre-choruses, choruses, breakdowns, solos, outros; a higher
+  "temperature" (1.0-1.1) makes a continue section depart further.
 - repeat: copies an earlier section ("of" = its name), optionally transposed
   ("transpose" semitones, e.g. 2 for a last chorus a tone higher). Use it for
   every recurring chorus - it costs no generation.
@@ -386,16 +398,17 @@ How the sources work:
   chorus with a new ending, a reprise in the bridge or the outro.
 
 A red thread - the song must sound like ONE piece, not a medley:
-- Build it from FEW ideas: at most 3-4 compose sections (e.g. intro, verse,
-  chorus, bridge). Every later appearance of a part is a repeat or a vary of
-  its first appearance; developments are continue.
+- Build it from FEW ideas: compose only the first section (and at most one
+  contrast), let everything new grow with continue, and make every later
+  appearance of a part a repeat or a vary of its first appearance.
 - Keep a core band (bass, drums, the harmony instrument) and ONE lead
   instrument through most sections; change the instrumentation step by step,
   never a completely new set of instruments from one section to the next.
 - Stay in the key; only a repeat may transpose (a last chorus a tone higher).
-- A typical form: Intro (compose) - Verse 1 (compose) - Pre-Chorus (continue) -
-  Chorus (compose) - Verse 2 (vary of Verse 1) - Chorus 2 (repeat) - Bridge
-  (compose) - Chorus 3 (repeat, maybe +2) - Outro (vary of Intro).
+- A typical form: Intro (compose) - Verse 1 (continue, the band joins) -
+  Pre-Chorus (continue) - Chorus (continue, full band) - Verse 2 (vary of
+  Verse 1) - Chorus 2 (repeat) - Bridge (continue with fewer instruments) -
+  Chorus 3 (repeat, maybe +2) - Outro (continue, the band thins out).
 
 Rules:
 - Sum the bars so the song reaches the requested length:

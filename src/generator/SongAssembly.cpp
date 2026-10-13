@@ -195,7 +195,7 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
 int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                                     const MidiSnippet::Result &prompt,
                                     const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                    const QString &label, int shift) {
+                                    const QString &label, int shift, const QSet<int> &onlyChannels) {
     if (!song || !plan.ok || end <= start) {
         return 0;
     }
@@ -209,7 +209,7 @@ int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan 
     int placed = 0;
     for (const TrackImport::Track &t : plan.tracks) {
         MidiTrack *track = tracks.value(t.assignedChannel, nullptr);
-        if (!track) {
+        if (!track || (!onlyChannels.isEmpty() && !onlyChannels.contains(t.assignedChannel))) {
             continue;
         }
         TrackImport::Track entry;

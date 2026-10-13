@@ -200,6 +200,33 @@ private slots:
         QVERIFY(keyFound);
     }
 
+    // A channel that plays nothing in the window can be announced: a track
+    // with its program change only, in channel order with the others.
+    void build_announcesSeededChannels() {
+        Song s = makeSong();
+        s.f->addTrack();
+        MidiTrack *bass = s.f->tracks()->last();
+        bass->assignChannel(5);
+        place(s.f, new ProgChangeEvent(5, 33, bass), 5, 0);
+        MidiSnippet::Options o;
+        o.startTick = 768;
+        o.endTick = 4 * 768;
+        o.seedChannels = {5, 3}; // 3 plays anyway - not doubled
+        const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(r.channels, QList<int>({0, 3, 5}));
+        QCOMPARE(r.seeded, QList<int>({5}));
+        QCOMPARE(r.programs.value(0), 0);
+        QCOMPARE(r.programs.value(3), 48);
+        QCOMPARE(r.programs.value(5), 33);
+        MidiFile *back = load(r.smf);
+        QVERIFY(back);
+        QCOMPARE(back->numTracks(), 4); // conductor + melody + strings + the announced bass
+        QCOMPARE(back->channel(5)->progAtTick(0), 33);
+        QVERIFY(notesOn(back, 5).isEmpty());
+        QCOMPARE(notesOn(back, 3).size(), 3);
+    }
+
     void build_dropsWholeBarsToFitTheBudget() {
         Song s = makeSong();
         MidiSnippet::Options o;
@@ -307,6 +334,46 @@ private slots:
         QVERIFY(notesOn(dst, 0).isEmpty());
         QVERIFY(notesOn(dst, 1).isEmpty());
         QVERIFY(notesOn(dst, 2).isEmpty());
+    }
+
+    // An announced instrument has no prompt notes to vote with: its output
+    // channel is mapped by program - even when the output track order would
+    // say otherwise - and drums go to drums.
+    void plan_mapsAnnouncedInstrumentsByProgram() {
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.startTick = 0;
+        prompt.channels = {0, 2, 9};
+        prompt.programs = {{0, 21}, {2, 33}, {9, 16}};
+        prompt.seeded = {2, 9};
+        prompt.trackNames = {{0, QStringLiteral("Accordion")}, {2, QStringLiteral("Bass")},
+                             {9, QStringLiteral("Drums")}};
+        prompt.notes = {{0, 0, 62}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        // output track 1 = the bass on ch 1 (track order would say channel 0)
+        tracks.append({{0, 0, QByteArray("\xC1\x21", 2)}, {1920, 2, note(1, 38, true)},
+                       {2300, 1, note(1, 38, false)}});
+        tracks.append({{0, 0, QByteArray("\xC0\x15", 2)}, {0, 2, note(0, 62, true)}, {400, 1, note(0, 62, false)},
+                       {1920, 2, note(0, 65, true)}, {2300, 1, note(0, 65, false)}});
+        tracks.append({{1920, 2, note(9, 36, true)}, {1950, 1, note(9, 36, false)}});
+        MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(generated);
+        const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.newNotes, 3);
+        QCOMPARE(p.droppedNotes, 0);
+        QHash<int, int> perChannel;
+        for (const TrackImport::Track &t : p.tracks) perChannel[t.assignedChannel] += t.events.size();
+        QCOMPARE(perChannel.value(0), 1);
+        QCOMPARE(perChannel.value(2), 1);
+        QCOMPARE(perChannel.value(9), 1);
+        // analyze() takes the same decision on the raw bytes
+        const GeneratedSplice::Analysis a = GeneratedSplice::analyze(MidiSnippet::writeSmf(480, tracks), &prompt);
+        QHash<int, int> analysed;
+        for (const GeneratedSplice::NoteInfo &n : a.notes) analysed[n.channel]++;
+        QCOMPARE(analysed, perChannel);
     }
 
     void plan_nothingNew() {

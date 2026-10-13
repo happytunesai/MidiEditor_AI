@@ -42,8 +42,11 @@ struct Section {
     QString name;
     Source source = Source::Compose;
     int bars = 8;
-    QList<int> instruments;  ///< compose: GM programs out of the band; empty = whole band
-    bool drums = true;       ///< compose: with the plan's drum kit
+    /** compose: GM programs out of the band, empty = whole band; continue:
+     *  the section's own band (new ones are announced to the model, the
+     *  others fall silent), empty = whoever plays on */
+    QList<int> instruments;
+    bool drums = true;       ///< compose / continue with instruments: with the plan's drum kit
     double temperature = 0.95;
     int length = 0;          ///< events to generate; 0 = defaultLength()
     QString repeatOf;        ///< repeat / vary: name of an EARLIER section
