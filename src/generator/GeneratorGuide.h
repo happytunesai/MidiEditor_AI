@@ -15,6 +15,8 @@ namespace GeneratorGuide {
 
 /** The guide (markdown). */
 QString markdown();
+/** The native models installed right now, as a guide line. */
+QString installedNative();
 
 } // namespace GeneratorGuide
 

@@ -675,7 +675,7 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
                                                         : QStringLiteral("continue"),
                                        OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
                                        : NativeBackend::isNativeModel(job.request.model)
-                                           ? QStringLiteral("midi-composer, native")
+                                           ? job.request.model  // e.g. "Music-Llama-Medium (native)"
                                            : QStringLiteral("midi-composer"))
                 .arg(variant + 1).arg(why);
     advance(r);

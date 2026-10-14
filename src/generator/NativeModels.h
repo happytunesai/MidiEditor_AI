@@ -1,0 +1,120 @@
+#ifndef NATIVEMODELS_H
+#define NATIVEMODELS_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the models the native
+ * generator can run - the user chooses. Every midi-composer-family export
+ * (onnx/model_base.onnx + onnx/model_token.onnx, tokenizer v2) works:
+ * - known models on Hugging Face: a built-in starting list plus the repos the
+ *   user found with the Hub search or entered; their sizes, licenses and
+ *   availability come live from the Hub API (models get renamed, removed,
+ *   relicensed); each is downloaded on demand into <data dir>/models/<id>
+ *   (NativeModelsDialog);
+ * - folders of the user's own (any compatible export, e.g. a quantised copy).
+ * In the model lists every installed one is "<name> (native)" or
+ * "<folder> (native, own)". Nothing is bundled; nothing is downloaded unasked.
+ */
+
+#include <QJsonObject>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+class NativeModels : public QObject {
+    Q_OBJECT
+
+public:
+    struct CatalogEntry {
+        QString id;           ///< folder name under modelsRoot()
+        QString name;         ///< shown name
+        QString author;
+        QString repo;         ///< Hugging Face model repo
+        QString license;      ///< as last known ("none stated" when the repo states none)
+        QString description;
+        int sizeMB = 0;       ///< both .onnx files, as last known (0 = unknown)
+        bool hasConfig = true;  ///< config.json in the repo (fine-tunes may reuse the base's tokenizer)
+        bool builtIn = true;  ///< the starting list; else found/entered by the user
+    };
+    struct Model {
+        QString name;         ///< as in the model lists
+        QString folder;
+        QString catalogId;    ///< empty for the user's own
+    };
+    /** What the Hub says about a repo (GET /api/models/<repo>?blobs=true). */
+    struct RepoInfo {
+        bool ok = false;          ///< the answer could be read
+        QString repo;             ///< its current id (a renamed repo redirects)
+        bool compatible = false;  ///< both ONNX files present
+        bool hasConfig = false;
+        bool gated = false;       ///< needs an access request on Hugging Face
+        qint64 onnxBytes = 0;
+        QString license;          ///< empty = none stated
+        QString lastModified;
+    };
+
+    /** The first version's single model name - now the first installed model. */
+    static constexpr const char *kLegacyName = "midi-composer (native, on this PC)";
+
+    static NativeModels *instance();
+
+    /** The starting list plus the repos the user added. */
+    static QList<CatalogEntry> catalog();
+    static bool catalogEntry(const QString &id, CatalogEntry *entry);
+    /** An entry for a repo outside the starting list. */
+    static CatalogEntry entryForRepo(const QString &repo);
+    /** Remembers a found/entered repo (it stays in the list). */
+    void addRepo(const QString &repo);
+    void removeRepo(const QString &repo);
+    static QStringList savedRepos();
+
+    /** <data dir>/models (not created here). */
+    static QString modelsRoot();
+    static QString folderOf(const CatalogEntry &entry);
+    static QString displayName(const CatalogEntry &entry);
+    /** Download URL of a file of \a repo. */
+    static QString fileUrl(const QString &repo, const QString &path);
+    /** Hub API: a repo's files with sizes, license, gated; a model search. */
+    static QString hubModelUrl(const QString &repo);
+    static QString hubSearchUrl(const QString &text);
+
+    /** Every usable model: downloaded catalog models, then the user's own. */
+    static QList<Model> installed();
+    /** True for a native model's name (also the first version's single name). */
+    static bool isNativeName(const QString &model);
+    /** The folder of \a model, empty when it is not installed. */
+    static QString folderFor(const QString &model);
+
+    static QStringList customFolders();
+    /** Adds the user's own folder; returns the reason when it is not usable. */
+    QString addCustomFolder(const QString &dir);
+    void removeCustomFolder(const QString &dir);
+    /** Moves the first version's single setting (Generator/native_model_dir)
+     *  into the own folders. */
+    static void migrateLegacySetting();
+    /** Tells the panels that the list changed (download, delete, own folder). */
+    void notifyChanged();
+
+    // ---- pure helpers (unit-tested) ------------------------------------------
+    /** Empty when \a dir holds a usable model; else why not. */
+    static QString checkFolder(const QString &dir);
+    /** The tokenizer version from \a dir's config.json, empty without one. */
+    static QString tokenizerVersion(const QString &dir);
+    /** The tokenizer version in a config.json's bytes, empty when none. */
+    static QString tokenizerVersionOf(const QByteArray &configJson);
+    /** "<folder name> (native, own)", numbered when \a taken has it. */
+    static QString ownName(const QString &dir, const QStringList &taken);
+    static RepoInfo parseRepoInfo(const QJsonObject &json);
+    /** The model ids of a search answer (a JSON array of models). */
+    static QStringList parseSearch(const QByteArray &json);
+    /** "user/name" with the Hub's allowed characters? */
+    static bool isRepoId(const QString &text);
+
+signals:
+    void changed();
+
+private:
+    explicit NativeModels(QObject *parent = nullptr);
+};
+
+#endif // NATIVEMODELS_H

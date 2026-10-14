@@ -13849,6 +13849,24 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   Open: where the 164 MB model comes from for other users (a download like the SoundFonts
   - the 4-bit files are our quantisation of skytnt's Apache-2.0 export); Orpheus native
   needs its ONNX export.
+  **Model manager (2026-10-14):** the user chooses the native models (open source - every
+  user decides what they need). "Models..." next to the model lists (MidiCreator, Song
+  Plan) opens NativeModelsDialog: a starting list of midi-composer-family repos with an
+  ONNX export and tokenizer v2 (skytnt tv2o-medium and its J-pop/Touhou fine-tunes,
+  asigalov61's Music-Llama and Music-Llama-Medium, breadlicker45's bread-tv2o-medium; the
+  v1 midi-model is left out), the originals downloaded from the authors' repos into
+  <data dir>/models (.part files renamed when complete, disk-space check, cancel,
+  delete). Sizes, licenses and availability come live from the Hugging Face Hub API
+  (/api/models/<repo>?blobs=true: files and sizes, card license or license tag, gated;
+  a renamed repo redirects, a removed one says "not on Hugging Face anymore"); "Search"
+  queries /api/models?search=... and keeps only compatible results (both ONNX files,
+  config.json tokenizer v2); a repo id can be entered; a folder of one's own (e.g. a
+  quantised copy) can be added. Every installed model is "<name> (native)" or "<folder>
+  (native, own)" in the model lists, the guide lists them for MidiPilot/MCP; the first
+  version's single folder setting migrates to an own folder. Live: the manager showed
+  the live data, downloaded tv2o-medium (895 MB, ~20 s) and Music-Llama-Medium (~21 s),
+  the search found three more compatible repos; Music-Llama-Medium (float) composes in
+  36 s and built the 5-section test song in 152 s, 0 of 605 notes off the grid.
 
 ---
 

@@ -1,0 +1,100 @@
+#ifndef NATIVEMODELSDIALOG_H
+#define NATIVEMODELSDIALOG_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the model manager of the
+ * native generator. The user picks what runs on their PC: midi-composer-family
+ * models on Hugging Face - a starting list, plus whatever the Hub search finds
+ * or a repo id they enter (only compatible ones: both ONNX files, tokenizer
+ * v2) - downloaded from the authors' repos into <data dir>/models; or a folder
+ * of their own. Sizes, licenses and availability come live from the Hub API.
+ */
+
+#include "NativeModels.h"
+
+#include <QDialog>
+#include <QHash>
+#include <QPointer>
+#include <QSet>
+#include <QStringList>
+
+class QFile;
+class QLabel;
+class QLineEdit;
+class QNetworkAccessManager;
+class QNetworkReply;
+class QProgressBar;
+class QPushButton;
+class QTreeWidget;
+
+class NativeModelsDialog : public QDialog {
+    Q_OBJECT
+
+public:
+    explicit NativeModelsDialog(QWidget *parent = nullptr);
+    ~NativeModelsDialog() override;
+
+    void done(int result) override;
+
+private:
+    struct Row {
+        bool own = false;
+        NativeModels::CatalogEntry entry;  ///< catalog/found rows
+        QString folder;
+        bool found = false;                ///< a search result, not yet in the list
+    };
+
+    void refresh();
+    void updateButtons();
+    const Row *currentRow() const;
+    QString statusOf(const Row &row) const;
+    void fetchInfo(const QString &repo);
+    void search();
+    void checkCandidate(const QString &repo, bool entered);
+    void download();
+    void downloadNext();
+    void finishDownload(const QString &error);
+    void cancelDownload();
+    void deleteModel();
+    void addFolder();
+    void removeFromList();
+    void openPage();
+    void openFolder();
+    bool downloading() const;
+    QNetworkReply *get(const QString &url);
+
+    QList<Row> _rows;
+    QTreeWidget *_list = nullptr;
+    QLabel *_details = nullptr;
+    QLineEdit *_search = nullptr;
+    QPushButton *_searchButton = nullptr;
+    QProgressBar *_progress = nullptr;
+    QLabel *_status = nullptr;
+    QPushButton *_downloadButton = nullptr;
+    QPushButton *_cancelButton = nullptr;
+    QPushButton *_deleteButton = nullptr;
+    QPushButton *_addButton = nullptr;
+    QPushButton *_removeButton = nullptr;
+    QPushButton *_pageButton = nullptr;
+    QPushButton *_folderButton = nullptr;
+
+    QNetworkAccessManager *_network = nullptr;
+    /// what the Hub said, by lower-case repo id; a missing key = not asked yet
+    QHash<QString, NativeModels::RepoInfo> _info;
+    QHash<QString, QString> _infoError;  ///< "gone" / network errors
+    QSet<QString> _asking;
+    QStringList _found;                  ///< compatible search results this session
+    QString _selectRepo;                 ///< select this repo's row at the next refresh
+    int _searchPending = 0;
+
+    NativeModels::CatalogEntry _downloading;  ///< empty id = none
+    QStringList _files;           ///< repo paths still to fetch
+    QStringList _done;            ///< local .part files finished
+    QPointer<QNetworkReply> _reply;
+    QFile *_file = nullptr;
+    qint64 _bytesBefore = 0;
+    qint64 _bytesTotal = 0;
+    bool _writeFailed = false;
+};
+
+#endif // NATIVEMODELSDIALOG_H

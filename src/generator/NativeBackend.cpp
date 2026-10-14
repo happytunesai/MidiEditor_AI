@@ -2,6 +2,7 @@
 
 #include "MidiTokenizer.h"
 #include "NativeGenerator.h"
+#include "NativeModels.h"
 
 #include <QDir>
 #include <QHash>
@@ -10,14 +11,14 @@
 
 using namespace MidiTokenizer;
 
-const char *const NativeBackend::kModelName = "midi-composer (native, on this PC)";
+const char *const NativeBackend::kModelName = NativeModels::kLegacyName;
 
 namespace {
 constexpr int kVariants = 8;  // like the Space
 }
 
 bool NativeBackend::isNativeModel(const QString &model) {
-    return model == QLatin1String(kModelName);
+    return NativeModels::isNativeName(model);
 }
 
 bool NativeBackend::available() {
@@ -39,14 +40,6 @@ NativeBackend::NativeBackend(QObject *parent)
 NativeBackend::~NativeBackend() {
     cancel();
     waitForWorker();
-}
-
-void NativeBackend::setModelFolder(const QString &dir) {
-    _folder = dir.trimmed();
-}
-
-QString NativeBackend::modelFolder() const {
-    return _folder;
 }
 
 bool NativeBackend::isRunning() const {
@@ -74,11 +67,10 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
         emit failed(tr("This build has no ONNX Runtime - the native generator is not available."));
         return;
     }
-    if (!NativeGenerator::isModelFolder(_folder)) {
-        emit failed(_folder.isEmpty()
-                        ? tr("No model folder for the native generator - choose it in MidiCreator > "
-                             "Connection (\"Native model\").")
-                        : tr("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(_folder));
+    const QString modelFolder = NativeModels::folderFor(request.model);
+    if (modelFolder.isEmpty()) {
+        emit failed(tr("The model \"%1\" is not installed - download it or add a folder with "
+                       "\"Models...\" in the MidiCreator.").arg(request.model));
         return;
     }
 
@@ -123,7 +115,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
     _cancel = cancelFlag;
     _timer.start();
-    const QString folder = QDir(_folder).absolutePath();
+    const QString folder = QDir(modelFolder).absolutePath();
     emit statusChanged(_generator->loadedFolder() == folder ? tr("Generating on this PC (%1 variants)...").arg(kVariants)
                                                             : tr("Loading the model..."));
     emit progressChanged(0);

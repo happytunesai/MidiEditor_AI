@@ -1,0 +1,607 @@
+#include "NativeModelsDialog.h"
+
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QStorageInfo>
+#include <QTreeWidget>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace {
+
+QString sizeText(qint64 megabytes) {
+    if (megabytes <= 0) return QStringLiteral("?");
+    return megabytes >= 1024 ? QStringLiteral("%1 GB").arg(double(megabytes) / 1024.0, 0, 'f', 1)
+                             : QStringLiteral("%1 MB").arg(megabytes);
+}
+
+qint64 onnxMegabytes(const QString &folder) {
+    qint64 bytes = 0;
+    for (const QFileInfo &f : QDir(folder).entryInfoList({QStringLiteral("*.onnx")}, QDir::Files)) bytes += f.size();
+    return bytes / (1024 * 1024);
+}
+
+constexpr int kMaxCandidates = 30;  // search results checked per search
+
+} // namespace
+
+NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
+    setWindowTitle(tr("Native models"));
+    resize(820, 520);
+    _network = new QNetworkAccessManager(this);
+
+    auto *layout = new QVBoxLayout(this);
+    auto *intro = new QLabel(
+        tr("Models that run inside the editor, on this PC's processor - no Python, no server, no quota, "
+           "nothing leaves the PC. You choose which: they come from their authors' Hugging Face pages "
+           "into %1, nothing is downloaded unasked. Sizes, licenses and availability are read live from "
+           "Hugging Face. Any midi-composer ONNX export works: search for more, enter a repo id, or add "
+           "a folder of your own.")
+            .arg(QDir::toNativeSeparators(NativeModels::modelsRoot())),
+        this);
+    intro->setWordWrap(true);
+    intro->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(intro);
+
+    auto *searchRow = new QHBoxLayout();
+    _search = new QLineEdit(this);
+    _search->setPlaceholderText(tr("Search Hugging Face (e.g. midi-model) or enter a repo id (user/name)"));
+    _search->setText(QStringLiteral("midi-model"));
+    _searchButton = new QPushButton(tr("Search"), this);
+    searchRow->addWidget(_search, 1);
+    searchRow->addWidget(_searchButton);
+    layout->addLayout(searchRow);
+
+    _list = new QTreeWidget(this);
+    _list->setColumnCount(5);
+    _list->setHeaderLabels({tr("Model"), tr("Author"), tr("Size"), tr("License"), tr("Status")});
+    _list->setRootIsDecorated(false);
+    _list->setUniformRowHeights(true);
+    _list->header()->setStretchLastSection(true);
+    layout->addWidget(_list, 1);
+
+    _details = new QLabel(this);
+    _details->setWordWrap(true);
+    _details->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(_details);
+
+    _progress = new QProgressBar(this);
+    _progress->setRange(0, 1000);
+    _progress->setTextVisible(false);
+    _progress->setVisible(false);
+    layout->addWidget(_progress);
+    _status = new QLabel(this);
+    _status->setWordWrap(true);
+    layout->addWidget(_status);
+
+    auto *row1 = new QHBoxLayout();
+    _downloadButton = new QPushButton(tr("Download"), this);
+    _cancelButton = new QPushButton(tr("Cancel download"), this);
+    _deleteButton = new QPushButton(tr("Delete"), this);
+    _pageButton = new QPushButton(tr("Hugging Face page"), this);
+    row1->addWidget(_downloadButton);
+    row1->addWidget(_cancelButton);
+    row1->addWidget(_deleteButton);
+    row1->addWidget(_pageButton);
+    row1->addStretch();
+    layout->addLayout(row1);
+    auto *row2 = new QHBoxLayout();
+    _addButton = new QPushButton(tr("Add folder..."), this);
+    _addButton->setToolTip(tr("A folder with model_base.onnx and model_token.onnx (and config.json) of a "
+                              "midi-composer-family model - e.g. a smaller quantised copy"));
+    _removeButton = new QPushButton(tr("Remove from list"), this);
+    _removeButton->setToolTip(tr("Your own folder or a model you added - files on disk stay"));
+    _folderButton = new QPushButton(tr("Open folder"), this);
+    auto *close = new QPushButton(tr("Close"), this);
+    row2->addWidget(_addButton);
+    row2->addWidget(_removeButton);
+    row2->addWidget(_folderButton);
+    row2->addStretch();
+    row2->addWidget(close);
+    layout->addLayout(row2);
+
+    connect(_list, &QTreeWidget::currentItemChanged, this, [this]() { updateButtons(); });
+    connect(_searchButton, &QPushButton::clicked, this, &NativeModelsDialog::search);
+    connect(_search, &QLineEdit::returnPressed, this, &NativeModelsDialog::search);
+    connect(_downloadButton, &QPushButton::clicked, this, &NativeModelsDialog::download);
+    connect(_cancelButton, &QPushButton::clicked, this, &NativeModelsDialog::cancelDownload);
+    connect(_deleteButton, &QPushButton::clicked, this, &NativeModelsDialog::deleteModel);
+    connect(_pageButton, &QPushButton::clicked, this, &NativeModelsDialog::openPage);
+    connect(_addButton, &QPushButton::clicked, this, &NativeModelsDialog::addFolder);
+    connect(_removeButton, &QPushButton::clicked, this, &NativeModelsDialog::removeFromList);
+    connect(_folderButton, &QPushButton::clicked, this, &NativeModelsDialog::openFolder);
+    connect(close, &QPushButton::clicked, this, &QDialog::accept);
+
+    refresh();
+}
+
+NativeModelsDialog::~NativeModelsDialog() {
+    if (_reply) {
+        disconnect(_reply, nullptr, this, nullptr);
+        _reply->abort();
+    }
+    if (_file) {
+        _file->close();
+        QFile::remove(_file->fileName());
+    }
+    for (const QString &part : _done) QFile::remove(part);
+}
+
+void NativeModelsDialog::done(int result) {
+    if (downloading()) {
+        if (QMessageBox::question(this, tr("Download running"), tr("Stop the download?")) != QMessageBox::Yes) {
+            return;
+        }
+        cancelDownload();
+    }
+    QDialog::done(result);
+}
+
+bool NativeModelsDialog::downloading() const {
+    return !_downloading.id.isEmpty();
+}
+
+QNetworkReply *NativeModelsDialog::get(const QString &url) {
+    QNetworkRequest request{QUrl(url)};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MidiEditor AI"));
+    request.setTransferTimeout(30000);
+    return _network->get(request);
+}
+
+const NativeModelsDialog::Row *NativeModelsDialog::currentRow() const {
+    const int i = _list->indexOfTopLevelItem(_list->currentItem());
+    return i >= 0 && i < _rows.size() ? &_rows[i] : nullptr;
+}
+
+QString NativeModelsDialog::statusOf(const Row &row) const {
+    if (row.own) {
+        const QString why = NativeModels::checkFolder(row.folder);
+        return why.isEmpty() ? tr("installed") : tr("not usable: %1").arg(why);
+    }
+    const QString key = row.entry.repo.toLower();
+    if (_downloading.id == row.entry.id) return tr("downloading...");
+    const bool installed = NativeModels::checkFolder(row.folder).isEmpty();
+    if (_infoError.contains(key)) {
+        return installed ? tr("installed (no longer on Hugging Face)") : _infoError.value(key);
+    }
+    if (installed) return tr("installed");
+    if (!_info.contains(key)) return tr("checking...");
+    const NativeModels::RepoInfo &info = _info[key];
+    if (info.gated) return tr("gated - request access on its page");
+    if (!info.compatible) return tr("no ONNX export");
+    return row.found ? tr("found - Download adds it") : tr("available");
+}
+
+void NativeModelsDialog::refresh() {
+    const Row *current = currentRow();
+    const QString keep = current ? (current->own ? current->folder : current->entry.id) : QString();
+    _list->clear();
+    _rows.clear();
+    QList<NativeModels::CatalogEntry> entries = NativeModels::catalog();
+    for (const QString &repo : _found) {
+        bool known = false;
+        for (const auto &e : entries) known = known || e.repo.compare(repo, Qt::CaseInsensitive) == 0;
+        if (!known) {
+            Row row;
+            row.entry = NativeModels::entryForRepo(repo);
+            row.folder = NativeModels::folderOf(row.entry);
+            row.found = true;
+            _rows << row;
+        }
+    }
+    QList<Row> listed;
+    for (const auto &e : entries) {
+        Row row;
+        row.entry = e;
+        row.folder = NativeModels::folderOf(e);
+        listed << row;
+    }
+    _rows = listed + _rows;
+    for (const QString &folder : NativeModels::customFolders()) {
+        Row row;
+        row.own = true;
+        row.folder = folder;
+        _rows << row;
+    }
+    for (const Row &row : _rows) {
+        auto *item = new QTreeWidgetItem(_list);
+        if (row.own) {
+            item->setText(0, QFileInfo(QDir::cleanPath(row.folder)).fileName());
+            item->setText(1, tr("your folder"));
+            item->setText(2, sizeText(onnxMegabytes(row.folder)));
+            item->setText(3, QStringLiteral("-"));
+            item->setToolTip(0, QDir::toNativeSeparators(row.folder));
+        } else {
+            const QString key = row.entry.repo.toLower();
+            const bool known = _info.contains(key);
+            const NativeModels::RepoInfo info = _info.value(key);
+            item->setText(0, row.entry.name);
+            item->setText(1, row.entry.author);
+            item->setText(2, sizeText(known && info.onnxBytes > 0 ? info.onnxBytes >> 20 : row.entry.sizeMB));
+            item->setText(3, known ? (info.license.isEmpty() ? tr("none stated") : info.license) : row.entry.license);
+            item->setToolTip(0, row.entry.description);
+            if (!known && !_infoError.contains(key) && !_asking.contains(key)) fetchInfo(row.entry.repo);
+        }
+        item->setText(4, statusOf(row));
+    }
+    for (int i = 0; i < _rows.size(); ++i) {
+        const Row &r = _rows[i];
+        if (!keep.isEmpty() && (r.own ? r.folder : r.entry.id) == keep) _list->setCurrentItem(_list->topLevelItem(i));
+    }
+    if (!_selectRepo.isEmpty()) {  // the repo the user just entered
+        for (int i = 0; i < _rows.size(); ++i) {
+            if (!_rows[i].own && _rows[i].entry.repo.compare(_selectRepo, Qt::CaseInsensitive) == 0) {
+                _list->setCurrentItem(_list->topLevelItem(i));
+            }
+        }
+        _selectRepo.clear();
+    }
+    if (!_list->currentItem() && _list->topLevelItemCount() > 0) _list->setCurrentItem(_list->topLevelItem(0));
+    for (int c = 0; c < 4; ++c) _list->resizeColumnToContents(c);
+    updateButtons();
+}
+
+void NativeModelsDialog::fetchInfo(const QString &repo) {
+    const QString key = repo.toLower();
+    _asking.insert(key);
+    QNetworkReply *reply = get(NativeModels::hubModelUrl(repo));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, key]() {
+        reply->deleteLater();
+        _asking.remove(key);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401 || status == 404) {
+            // the Hub answers a removed (or private) repo like this
+            _infoError.insert(key, tr("not on Hugging Face anymore"));
+        } else if (reply->error() != QNetworkReply::NoError) {
+            _infoError.insert(key, tr("offline? (%1)").arg(reply->errorString()));
+        } else {
+            _info.insert(key, NativeModels::parseRepoInfo(QJsonDocument::fromJson(reply->readAll()).object()));
+        }
+        refresh();
+    });
+}
+
+void NativeModelsDialog::search() {
+    const QString text = _search->text().trimmed();
+    if (text.isEmpty() || _searchPending > 0) return;
+    if (NativeModels::isRepoId(text)) {
+        _status->setText(tr("Checking %1...").arg(text));
+        checkCandidate(text, true);
+        return;
+    }
+    _searchButton->setEnabled(false);
+    _status->setText(tr("Searching Hugging Face for \"%1\"...").arg(text));
+    QNetworkReply *reply = get(NativeModels::hubSearchUrl(text));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, text]() {
+        reply->deleteLater();
+        _searchButton->setEnabled(true);
+        if (reply->error() != QNetworkReply::NoError) {
+            _status->setText(tr("Search failed: %1").arg(reply->errorString()));
+            return;
+        }
+        QStringList candidates;
+        const QList<NativeModels::CatalogEntry> entries = NativeModels::catalog();
+        for (const QString &id : NativeModels::parseSearch(reply->readAll())) {
+            bool known = _found.contains(id, Qt::CaseInsensitive);
+            for (const auto &e : entries) known = known || e.repo.compare(id, Qt::CaseInsensitive) == 0;
+            if (!known) candidates << id;
+            if (candidates.size() >= kMaxCandidates) break;
+        }
+        if (candidates.isEmpty()) {
+            _status->setText(tr("No other models for \"%1\".").arg(text));
+            return;
+        }
+        _status->setText(tr("Checking %n model(s) for an ONNX export...", nullptr, int(candidates.size())));
+        for (const QString &id : candidates) checkCandidate(id, false);
+    });
+}
+
+void NativeModelsDialog::checkCandidate(const QString &repo, bool entered) {
+    ++_searchPending;
+    auto finishOne = [this]() {
+        if (--_searchPending == 0) {
+            _status->setText(_found.isEmpty() ? tr("No compatible model found (it needs onnx/model_base.onnx, "
+                                                   "onnx/model_token.onnx and the v2 tokenizer).")
+                                              : tr("%n compatible model(s) found - select one to download.",
+                                                   nullptr, int(_found.size())));
+            refresh();
+        }
+    };
+    QNetworkReply *reply = get(NativeModels::hubModelUrl(repo));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, repo, entered, finishOne]() {
+        reply->deleteLater();
+        const NativeModels::RepoInfo info = reply->error() == QNetworkReply::NoError
+            ? NativeModels::parseRepoInfo(QJsonDocument::fromJson(reply->readAll()).object())
+            : NativeModels::RepoInfo();
+        if (!info.ok || !info.compatible) {
+            if (entered) {
+                QMessageBox::information(this, tr("Not usable"),
+                                         info.ok ? tr("%1 has no ONNX export (onnx/model_base.onnx and "
+                                                      "onnx/model_token.onnx).").arg(repo)
+                                                 : tr("%1 was not found on Hugging Face.").arg(repo));
+            }
+            finishOne();
+            return;
+        }
+        auto accept = [this, info, entered]() {
+            _info.insert(info.repo.toLower(), info);
+            if (entered) {
+                bool listed = false;
+                for (const auto &e : NativeModels::catalog()) {
+                    listed = listed || e.repo.compare(info.repo, Qt::CaseInsensitive) == 0;
+                }
+                if (!listed) NativeModels::instance()->addRepo(info.repo);
+                _selectRepo = info.repo;  // ready to download
+            } else if (!_found.contains(info.repo, Qt::CaseInsensitive)) {
+                _found << info.repo;
+            }
+        };
+        if (!info.hasConfig) {  // fine-tunes reuse their base's (v2) tokenizer
+            accept();
+            finishOne();
+            return;
+        }
+        QNetworkReply *config = get(NativeModels::fileUrl(info.repo, QStringLiteral("config.json")));
+        connect(config, &QNetworkReply::finished, this, [this, config, info, entered, accept, finishOne]() {
+            config->deleteLater();
+            const QString version = NativeModels::tokenizerVersionOf(config->readAll());
+            if (version.isEmpty() || version == QLatin1String("v2")) {
+                accept();
+            } else if (entered) {
+                QMessageBox::information(this, tr("Not usable"),
+                                         tr("%1 uses tokenizer %2 - only v2 models run natively.").arg(info.repo, version));
+            }
+            finishOne();
+        });
+    });
+}
+
+void NativeModelsDialog::updateButtons() {
+    const Row *row = currentRow();
+    const bool busy = downloading();
+    const bool installed = row && NativeModels::checkFolder(row->folder).isEmpty();
+    const NativeModels::RepoInfo info = row ? _info.value(row->entry.repo.toLower()) : NativeModels::RepoInfo();
+    const bool downloadable = row && !row->own && !installed && !info.gated
+                              && !_infoError.contains(row->entry.repo.toLower()) && (!info.ok || info.compatible);
+    _downloadButton->setEnabled(!busy && downloadable);
+    _cancelButton->setEnabled(busy);
+    _deleteButton->setEnabled(!busy && row && !row->own && installed);
+    _pageButton->setEnabled(row && !row->own);
+    _addButton->setEnabled(!busy);
+    _removeButton->setEnabled(row && (row->own || row->found || (!row->entry.builtIn && !installed)));
+    if (!row) {
+        _details->clear();
+        return;
+    }
+    if (row->own) {
+        _details->setText(tr("Your folder: %1").arg(QDir::toNativeSeparators(row->folder)));
+        return;
+    }
+    QString text = row->entry.description + QLatin1Char(' ')
+                   + tr("Source: huggingface.co/%1 - in the model lists as \"%2\".")
+                         .arg(row->entry.repo, NativeModels::displayName(row->entry));
+    if (info.ok && !info.lastModified.isEmpty()) text += QLatin1Char(' ') + tr("Updated %1.").arg(info.lastModified.left(10));
+    if (installed) text += QLatin1Char(' ') + tr("Folder: %1").arg(QDir::toNativeSeparators(row->folder));
+    _details->setText(text);
+}
+
+void NativeModelsDialog::download() {
+    const Row *row = currentRow();
+    if (!row || row->own || downloading()) return;
+    const NativeModels::CatalogEntry entry = row->entry;
+    const NativeModels::RepoInfo info = _info.value(entry.repo.toLower());
+    const QString folder = NativeModels::folderOf(entry);
+    if (!QDir().mkpath(folder)) {
+        QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
+        return;
+    }
+    _bytesTotal = info.ok && info.onnxBytes > 0 ? info.onnxBytes : qint64(entry.sizeMB) * 1024 * 1024;
+    const QStorageInfo storage(folder);
+    if (storage.isValid() && _bytesTotal > 0 && storage.bytesAvailable() < _bytesTotal * 11 / 10) {
+        QMessageBox::warning(this, tr("Download"),
+                             tr("Not enough disk space: %1 needed, %2 free.")
+                                 .arg(sizeText(_bytesTotal * 11 / 10 >> 20), sizeText(storage.bytesAvailable() >> 20)));
+        return;
+    }
+    if (row->found || !entry.builtIn) NativeModels::instance()->addRepo(entry.repo);  // it stays in the list
+    _downloading = entry;
+    _downloading.hasConfig = info.ok ? info.hasConfig : entry.hasConfig;
+    _files.clear();
+    if (_downloading.hasConfig) _files << QStringLiteral("config.json");
+    _files << QStringLiteral("onnx/model_token.onnx") << QStringLiteral("onnx/model_base.onnx");
+    _done.clear();
+    _bytesBefore = 0;
+    _progress->setValue(0);
+    _progress->setVisible(true);
+    _status->setText(tr("Downloading %1 from huggingface.co/%2...").arg(entry.name, entry.repo));
+    refresh();
+    downloadNext();
+}
+
+void NativeModelsDialog::downloadNext() {
+    if (!downloading()) return;
+    if (_files.isEmpty()) {
+        finishDownload(QString());
+        return;
+    }
+    const QString path = _files.takeFirst();
+    const QString local = QDir(NativeModels::folderOf(_downloading)).filePath(QFileInfo(path).fileName() + QStringLiteral(".part"));
+    _file = new QFile(local, this);
+    if (!_file->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        const QString error = _file->errorString();
+        delete _file;
+        _file = nullptr;
+        finishDownload(tr("Could not write %1: %2").arg(QDir::toNativeSeparators(local), error));
+        return;
+    }
+    _writeFailed = false;
+    QNetworkRequest request{QUrl(NativeModels::fileUrl(_downloading.repo, path))};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MidiEditor AI"));
+    request.setTransferTimeout(120000);  // inactivity, not a cap: big files take minutes
+    QNetworkReply *reply = _network->get(request);
+    _reply = reply;
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply]() {
+        if (!_file) return;
+        const QByteArray data = reply->readAll();
+        if (_file->write(data) != data.size()) {
+            _writeFailed = true;
+            reply->abort();
+        }
+    });
+    connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 received, qint64) {
+        const qint64 now = _bytesBefore + received;
+        _progress->setValue(int(qMin<qint64>(1000, now * 1000 / qMax<qint64>(1, _bytesTotal))));
+        _status->setText(tr("Downloading %1: %2 of %3").arg(_downloading.name, sizeText(now >> 20), sizeText(_bytesTotal >> 20)));
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, local]() {
+        reply->deleteLater();
+        if (_file) {
+            if (reply->bytesAvailable() > 0) {
+                const QByteArray rest = reply->readAll();
+                if (_file->write(rest) != rest.size()) _writeFailed = true;
+            }
+            if (!_file->flush()) _writeFailed = true;
+            _file->close();
+            delete _file;
+            _file = nullptr;
+        }
+        _done << local;
+        if (_writeFailed) {
+            finishDownload(tr("could not write to the disk"));
+            return;
+        }
+        if (reply->error() != QNetworkReply::NoError) {
+            finishDownload(reply->error() == QNetworkReply::OperationCanceledError ? tr("cancelled")
+                                                                                 : reply->errorString());
+            return;
+        }
+        _bytesBefore += QFileInfo(local).size();
+        downloadNext();
+    });
+}
+
+void NativeModelsDialog::finishDownload(const QString &failure) {
+    const NativeModels::CatalogEntry entry = _downloading;
+    QString error = failure;
+    const QString folder = NativeModels::folderOf(entry);
+    if (error.isEmpty()) {
+        // complete: the .part files become the model
+        for (const QString &part : _done) {
+            const QString target = part.chopped(5);
+            QFile::remove(target);
+            if (!QFile::rename(part, target)) {
+                error = tr("could not rename %1").arg(QDir::toNativeSeparators(part));
+                break;
+            }
+        }
+        if (error.isEmpty() && !entry.hasConfig) {
+            // a fine-tune without config.json uses its base's tokenizer
+            QFile config(QDir(folder).filePath(QStringLiteral("config.json")));
+            if (config.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                const QJsonObject tokenizer{{QStringLiteral("version"), QStringLiteral("v2")},
+                                            {QStringLiteral("optimise_midi"), true}};
+                config.write(QJsonDocument(QJsonObject{{QStringLiteral("tokenizer"), tokenizer}}).toJson());
+            }
+        }
+    }
+    if (!error.isEmpty()) {
+        QDir dir(folder);
+        for (const QString &part : dir.entryList({QStringLiteral("*.part")}, QDir::Files)) dir.remove(part);
+        if (dir.exists() && dir.isEmpty()) QDir().rmdir(folder);
+    }
+    _done.clear();
+    _files.clear();
+    _downloading = NativeModels::CatalogEntry();
+    _progress->setVisible(false);
+    if (error.isEmpty()) {
+        _status->setText(tr("%1 is installed - choose \"%2\" as the model.").arg(entry.name, NativeModels::displayName(entry)));
+        NativeModels::instance()->notifyChanged();
+    } else {
+        _status->setText(tr("Download of %1 stopped: %2").arg(entry.name, error));
+    }
+    refresh();
+}
+
+void NativeModelsDialog::cancelDownload() {
+    if (_reply) {
+        _reply->abort();  // finished() cleans up
+    } else if (downloading()) {
+        finishDownload(tr("cancelled"));
+    }
+}
+
+void NativeModelsDialog::deleteModel() {
+    const Row *row = currentRow();
+    if (!row || row->own) return;
+    const NativeModels::CatalogEntry entry = row->entry;
+    const QString folder = NativeModels::folderOf(entry);
+    // only ever inside the models folder
+    const QString root = QDir::cleanPath(NativeModels::modelsRoot()) + QLatin1Char('/');
+    if (!QDir::cleanPath(folder).startsWith(root)) return;
+    if (QMessageBox::question(this, tr("Delete model"),
+                              tr("Delete %1 (%2) from this PC? You can download it again later.")
+                                  .arg(entry.name, sizeText(onnxMegabytes(folder))))
+        != QMessageBox::Yes) {
+        return;
+    }
+    _status->setText(QDir(folder).removeRecursively()
+                         ? tr("%1 deleted.").arg(entry.name)
+                         : tr("Could not delete everything in %1 - is the model still in use?")
+                               .arg(QDir::toNativeSeparators(folder)));
+    NativeModels::instance()->notifyChanged();
+    refresh();
+}
+
+void NativeModelsDialog::addFolder() {
+    const QString dir = QFileDialog::getExistingDirectory(this, tr("Folder of a midi-composer ONNX model"));
+    if (dir.isEmpty()) return;
+    const QString why = NativeModels::instance()->addCustomFolder(dir);
+    if (!why.isEmpty()) {
+        QMessageBox::warning(this, tr("Not a usable model"), why);
+        return;
+    }
+    _status->setText(tr("Added - it is \"%1\" in the model lists.").arg(NativeModels::ownName(dir, {})));
+    refresh();
+}
+
+void NativeModelsDialog::removeFromList() {
+    const Row *row = currentRow();
+    if (!row) return;
+    if (row->own) {
+        NativeModels::instance()->removeCustomFolder(row->folder);
+    } else if (row->found) {
+        _found.removeAll(row->entry.repo);
+    } else if (!row->entry.builtIn) {
+        NativeModels::instance()->removeRepo(row->entry.repo);
+    }
+    refresh();
+}
+
+void NativeModelsDialog::openPage() {
+    const Row *row = currentRow();
+    if (row && !row->own) QDesktopServices::openUrl(QUrl(QStringLiteral("https://huggingface.co/") + row->entry.repo));
+}
+
+void NativeModelsDialog::openFolder() {
+    const Row *row = currentRow();
+    const QString folder = row && QDir(row->folder).exists() ? row->folder : NativeModels::modelsRoot();
+    QDir().mkpath(folder);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}

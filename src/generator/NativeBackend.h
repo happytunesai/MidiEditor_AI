@@ -7,7 +7,8 @@
  * the Space (MidiComposerBackend) and Orpheus. Same requests, same signals, the
  * same result: 8 variants as MIDI files of prompt + continuation, made from the
  * tokens exactly as the Space would make them (MidiTokenizer). No network, no
- * quota; the model folder comes from the settings (Generator/native_model_dir).
+ * quota; the request's model names one of NativeModels::installed() - the
+ * user downloads or adds them (NativeModelsDialog).
  */
 
 #include "MidiComposerBackend.h"
@@ -27,8 +28,9 @@ class NativeBackend : public QObject {
     Q_OBJECT
 
 public:
-    /** The model name in the panels and the tools. */
+    /** The first version's single name - now the first installed model. */
     static const char *const kModelName;
+    /** "<name> (native)", "<folder> (native, own)" or kModelName. */
     static bool isNativeModel(const QString &model);
     /** Built with ONNX Runtime? */
     static bool available();
@@ -38,10 +40,8 @@ public:
     explicit NativeBackend(QObject *parent = nullptr);
     ~NativeBackend() override;
 
-    void setModelFolder(const QString &dir);
-    QString modelFolder() const;
-
-    /** Starts one generation (8 variants). Emits finished() or failed(). */
+    /** Starts one generation (8 variants) with the model request.model names.
+     *  Emits finished() or failed(). */
     void start(const MidiComposerBackend::Request &request);
     void cancel();
     bool isRunning() const;
@@ -56,7 +56,6 @@ private:
     void waitForWorker();
 
     std::shared_ptr<NativeGenerator> _generator;
-    QString _folder;
     QPointer<QThread> _worker;
     std::shared_ptr<std::atomic<bool>> _cancel;
     int _generation = 0;

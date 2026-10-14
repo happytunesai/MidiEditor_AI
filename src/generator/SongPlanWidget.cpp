@@ -2,6 +2,8 @@
 
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
+#include "NativeModels.h"
+#include "NativeModelsDialog.h"
 #include "SongBuilder.h"
 
 #include "../AppPaths.h"
@@ -316,8 +318,20 @@ void SongPlanWidget::buildUi() {
                               "continue and variation comes from Orpheus (10 variants, the strongest "
                               "continuation) while new material (compose) comes from midi-composer "
                               "(skytnt), which takes tempo, meter, key and instruments natively. "
-                              "\"As in the plan\" uses the plan's \"model\" field."));
+                              "\"As in the plan\" uses the plan's \"model\" field. Models marked "
+                              "\"(native)\" run inside the editor - choose them with \"Models...\"."));
     modelRow->addWidget(_midiModel, 1);
+    if (NativeBackend::available()) {
+        auto *models = new QPushButton(tr("Models..."), buildBox);
+        models->setToolTip(tr("Models that run inside the editor: download, search Hugging Face, add "
+                              "your own folder"));
+        connect(models, &QPushButton::clicked, this, [this]() {
+            NativeModelsDialog dialog(this);
+            dialog.exec();
+        });
+        modelRow->addWidget(models);
+        connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { fillMidiModels(); });
+    }
     bl->addLayout(modelRow);
     connect(_midiModel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
         AppPaths::settings()->setValue(QStringLiteral("Generator/song_midi_model"),

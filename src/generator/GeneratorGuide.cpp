@@ -1,5 +1,10 @@
 #include "GeneratorGuide.h"
 
+#include "NativeBackend.h"
+#include "NativeModels.h"
+
+#include <QStringList>
+
 QString GeneratorGuide::markdown() {
     // Raw-string chunks: MSVC limits a single string literal's length.
     return QStringLiteral(R"GUIDE(
@@ -176,12 +181,29 @@ text:
 - Prefer midi-composer for quick compose ideas with a chosen drum kit, exact
   key/meter tokens and reproducible seeds.
 
-### midi-composer on this PC
-- model "midi-composer (native, on this PC)" runs midi-composer inside the
+### Models on this PC (native)
+- Models named "<name> (native)" or "<folder> (native, own)" run inside the
   editor (no Python, no server, no Hugging Face quota, nothing leaves the
-  machine): the same model, prompts and settings as the Space, 8 variants on
-  the processor - about 10-20 s for 256 events. It needs the model folder
-  (MidiCreator > Connection > Native model); if it is missing the run says so.
-- Everything else (compose, continue, insert, build_song) works the same.
-)GUIDE");
+  machine): midi-composer-family models the user downloaded or added in
+  MidiCreator > Models... - the same prompts and settings as the Space, 8
+  variants on the processor, about 10-20 s for 256 events (the large
+  Music-Llama about twice as long).
+- Everything else (compose, continue, insert, build_song) works the same; in a
+  build_song plan put the exact name in "model".
+)GUIDE")
+           + installedNative();
+}
+
+QString GeneratorGuide::installedNative() {
+    if (!NativeBackend::available()) {
+        return QStringLiteral("- This build has no native generator.\n");
+    }
+    const QList<NativeModels::Model> models = NativeModels::installed();
+    if (models.isEmpty()) {
+        return QStringLiteral("- No native model is installed - the user can download one in "
+                              "MidiCreator > Models....\n");
+    }
+    QStringList names;
+    for (const NativeModels::Model &m : models) names << QStringLiteral("\"%1\"").arg(m.name);
+    return QStringLiteral("- Installed now: %1.\n").arg(names.join(QStringLiteral(", ")));
 }

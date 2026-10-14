@@ -109,8 +109,8 @@ QJsonArray GeneratorTools::schemas() {
                             "compose: e.g. \"C\", \"Am\", \"Bb\", \"F#m\"; default auto.");
         p["model"] = nullable(QJsonObject{{"type", "string"}},
                               "Model by its exact name (see the MidiCreator guide): a midi-composer "
-                              "variant, \"midi-composer (native, on this PC)\" (the same model inside the "
-                              "editor - no network, no quota; needs its model folder), or \"Orpheus "
+                              "variant, a model ending in \"(native)\" / \"(native, own)\" (runs inside "
+                              "the editor - no network, no quota; the guide lists the installed ones), or \"Orpheus "
                               "Medium Base Model\" / \"Orpheus Large Base Model\" / \"Orpheus Large "
                               "Fine-Tuned Model\" (the Orpheus Music Transformer, 10 variants, the "
                               "strongest continuation); null = midi-composer's default.");

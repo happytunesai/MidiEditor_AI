@@ -66,7 +66,9 @@ private:
     void refreshSchema(bool reportToUser);
     void fillChoices();
     void fillChoicesAfterJob();
-    void addNativeModel();
+    /** The model list: the Space's (or its default), Orpheus, the installed
+     *  native models; keeps the current choice unless \a preferSaved. */
+    void rebuildModels(bool preferSaved);
     void updateModeUi();
     void updateSourceInfo();
     void takeInstrumentsFromDocument();
@@ -125,7 +127,6 @@ private:
     QWidget *_connectionPanel = nullptr;
     QLineEdit *_url = nullptr;
     QLineEdit *_orpheusUrl = nullptr;
-    QLineEdit *_nativeFolder = nullptr;  ///< only when built with ONNX Runtime
     QLabel *_account = nullptr;  ///< which token from the Settings the runs use (read-only)
     QCheckBox *_aiTools = nullptr;
 };

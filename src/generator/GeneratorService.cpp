@@ -2,6 +2,7 @@
 
 #include "GeneratedSplice.h"
 #include "GeneratorAccount.h"
+#include "NativeModels.h"
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
@@ -180,6 +181,7 @@ GeneratorService *GeneratorService::instance() {
 GeneratorService::GeneratorService(QObject *parent)
     : QObject(parent), _backend(new MidiComposerBackend(this)), _orpheus(new OrpheusBackend(this)),
       _native(new NativeBackend(this)) {
+    NativeModels::migrateLegacySetting();  // the first version's single model folder
     reloadSettings();
     // Both backends report alike; whichever runs, the job is the running one.
     auto wire = [this](auto *backend) {
@@ -261,7 +263,9 @@ int GeneratorService::promptBudget(const QString &model) {
 
 QStringList GeneratorService::allModels() const {
     QStringList models = _backend->schema().models + OrpheusBackend::knownModels();
-    if (NativeBackend::available()) models << QString::fromLatin1(NativeBackend::kModelName);
+    if (NativeBackend::available()) {
+        for (const NativeModels::Model &m : NativeModels::installed()) models << m.name;
+    }
     return models;
 }
 
@@ -278,7 +282,6 @@ void GeneratorService::reloadSettings() {
     const QString orpheusUrl = s->value(QStringLiteral("Generator/orpheus_url")).toString().trimmed();
     _orpheus->setRootUrl(orpheusUrl.isEmpty() ? QUrl(QString::fromLatin1(OrpheusBackend::kUrl))
                                               : QUrl::fromUserInput(orpheusUrl));
-    _native->setModelFolder(s->value(QStringLiteral("Generator/native_model_dir")).toString());
 }
 
 bool GeneratorService::aiToolsEnabled() {

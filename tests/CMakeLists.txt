@@ -2420,6 +2420,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/OrpheusConvert.cpp
         ../src/generator/NativeBackend.cpp
         ../src/generator/NativeGenerator.cpp
+        ../src/generator/NativeModels.cpp
         ../src/generator/MidiTokenizer.cpp
         ../src/generator/SongBuilder.cpp
         ../src/generator/SongAssembly.cpp
@@ -2628,6 +2629,17 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_link_libraries(test_midi_tokenizer PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME MidiTokenizer COMMAND test_midi_tokenizer)
 
+    # The native generator's model list: folder checks, the Hugging Face Hub
+    # API answers, search results, names - no network.
+    add_executable(test_native_models
+        test_native_models.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/AppPaths.cpp
+    )
+    target_include_directories(test_native_models PRIVATE ../src/generator ../src)
+    target_link_libraries(test_native_models PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME NativeModels COMMAND test_native_models)
+
     # The whole pipeline against the REAL Space (uses its GPU quota). Built
     # and registered with the option, but every test function SKIPs unless
     # MIDICREATOR_LIVE=1 is set - plain ctest runs never touch the network:
@@ -2688,7 +2700,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus ResourceStats MidiTokenizer PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus ResourceStats MidiTokenizer NativeModels PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
     endif()
 endif()
