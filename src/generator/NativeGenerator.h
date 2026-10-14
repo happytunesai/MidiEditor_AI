@@ -1,0 +1,60 @@
+#ifndef NATIVEGENERATOR_H
+#define NATIVEGENERATOR_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): midi-composer running in
+ * the editor - its ONNX export (model_base.onnx, a 12-layer transformer with a
+ * key/value cache, and model_token.onnx for the up to 8 tokens of an event) on
+ * ONNX Runtime's CPU provider. The generation loop of the Space's app_onnx.py:
+ * masks per event type, temperature, top-p, top-k, a batch of variants.
+ * No Python, no server; the model folder holds the two .onnx files (a 4-bit
+ * block-wise quantised copy is as good as the original at a fifth of the size).
+ *
+ * Not thread-affine: NativeBackend runs it in a worker thread. Built only with
+ * ONNX Runtime (MIDIEDITOR_NATIVE_GENERATOR); otherwise load() says so.
+ */
+
+#include "MidiTokenizer.h"
+
+#include <QString>
+#include <QVector>
+
+#include <functional>
+#include <memory>
+
+class NativeGenerator {
+public:
+    NativeGenerator();
+    ~NativeGenerator();
+
+    /** True when the editor was built with ONNX Runtime. */
+    static bool available();
+    /** A folder with model_base.onnx and model_token.onnx? */
+    static bool isModelFolder(const QString &dir);
+
+    /** Loads the two models (about a second); a no-op when \a dir is loaded. */
+    bool load(const QString &dir, QString *error);
+    QString loadedFolder() const;
+
+    struct Settings {
+        int events = 256;          ///< new events per variant
+        int batch = 8;             ///< variants
+        float temperature = 1.0f;
+        float topP = 0.95f;
+        int topK = 20;
+        quint32 seed = 0;
+        bool allowControllers = false;
+        bool allowPatchChange = true;
+        QVector<int> disabledChannels;  ///< channels the model may not use
+    };
+    /** Continues \a prompt; returns the NEW rows of every variant. \a progress
+     *  gets the events done so far and returns false to cancel. */
+    QVector<MidiTokenizer::Rows> generate(const MidiTokenizer::Rows &prompt, const Settings &settings,
+                                          const std::function<bool(int)> &progress, QString *error);
+
+private:
+    struct Private;
+    std::unique_ptr<Private> d;
+};
+
+#endif // NATIVEGENERATOR_H

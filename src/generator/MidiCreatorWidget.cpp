@@ -3,6 +3,7 @@
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "GradioClient.h"
+#include "NativeGenerator.h"
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
@@ -14,7 +15,9 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDir>
 #include <QDoubleSpinBox>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -105,6 +108,7 @@ void MidiCreatorWidget::buildUi() {
     auto *modelForm = new QFormLayout();
     _model = new QComboBox(content);
     _model->addItem(tr("(Space default)"), QString());
+    addNativeModel();  // works without the Space's configuration
     _model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     _model->setMinimumContentsLength(12);
     modelForm->addRow(tr("Model:"), _model);
@@ -299,6 +303,31 @@ void MidiCreatorWidget::buildUi() {
     orpheusRow->addWidget(_orpheusUrl, 1);
     orpheusRow->addWidget(resetOrpheus);
     cf->addRow(tr("Orpheus URL:"), orpheusRow);
+    if (NativeBackend::available()) {
+        // midi-composer inside the editor: only the model files are needed
+        auto *nativeRow = new QHBoxLayout();
+        _nativeFolder = new QLineEdit(_connectionPanel);
+        _nativeFolder->setPlaceholderText(tr("Folder with model_base.onnx and model_token.onnx"));
+        _nativeFolder->setToolTip(tr("For the model \"%1\": midi-composer's ONNX export (a 4-bit copy "
+                                     "is as good and five times smaller). It runs on this PC's processor "
+                                     "- no Python, no server, no quota.")
+                                      .arg(QString::fromLatin1(NativeBackend::kModelName)));
+        auto *browse = new QPushButton(tr("Browse..."), _connectionPanel);
+        nativeRow->addWidget(_nativeFolder, 1);
+        nativeRow->addWidget(browse);
+        cf->addRow(tr("Native model:"), nativeRow);
+        connect(browse, &QPushButton::clicked, this, [this]() {
+            const QString dir = QFileDialog::getExistingDirectory(this, tr("midi-composer model folder"),
+                                                                  _nativeFolder->text());
+            if (dir.isEmpty()) return;
+            _nativeFolder->setText(QDir::toNativeSeparators(dir));
+            applyConnection();
+            if (!NativeGenerator::isModelFolder(dir)) {
+                setStatus(tr("\"%1\" has no model_base.onnx and model_token.onnx.").arg(dir), true);
+            }
+        });
+        connect(_nativeFolder, &QLineEdit::editingFinished, this, [this]() { applyConnection(); });
+    }
     connect(resetOrpheus, &QPushButton::clicked, this, [this]() {
         _orpheusUrl->clear();
         applyConnection();
@@ -354,6 +383,7 @@ void MidiCreatorWidget::loadSettings() {
     auto s = AppPaths::settings();
     _url->setText(s->value(settingsKey("space_url")).toString());
     _orpheusUrl->setText(s->value(settingsKey("orpheus_url")).toString());
+    if (_nativeFolder) _nativeFolder->setText(s->value(settingsKey("native_model_dir")).toString());
     const bool compose = s->value(settingsKey("mode")).toString() == QLatin1String("compose");
     (compose ? _modeCompose : _modeContinue)->setChecked(true);
     _bars->setValue(s->value(settingsKey("bars"), 8).toInt());
@@ -369,6 +399,7 @@ void MidiCreatorWidget::saveSettings() {
     auto s = AppPaths::settings();
     s->setValue(settingsKey("space_url"), _url->text().trimmed());
     s->setValue(settingsKey("orpheus_url"), _orpheusUrl->text().trimmed());
+    if (_nativeFolder) s->setValue(settingsKey("native_model_dir"), _nativeFolder->text().trimmed());
     s->remove(settingsKey("hf_token")); // the token lives in the Settings (MidiPilot AI) now
     s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose
                                          ? QStringLiteral("compose") : QStringLiteral("continue"));
@@ -496,6 +527,17 @@ void MidiCreatorWidget::refreshSchema(bool reportToUser) {
     });
 }
 
+void MidiCreatorWidget::addNativeModel() {
+    if (!NativeBackend::available()) return;
+    const QString name = QString::fromLatin1(NativeBackend::kModelName);
+    _model->addItem(name, name);
+    _model->setItemData(_model->count() - 1,
+                        tr("midi-composer inside the editor (ONNX Runtime): 8 variants on this PC's "
+                           "processor - no Python, no server, no quota. Needs the model folder "
+                           "(Connection > Native model)."),
+                        Qt::ToolTipRole);
+}
+
 void MidiCreatorWidget::fillChoices() {
     const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
     auto s = AppPaths::settings();
@@ -515,6 +557,7 @@ void MidiCreatorWidget::fillChoices() {
                                "continuation; top-k and the seed do not apply."),
                             Qt::ToolTipRole);
     }
+    addNativeModel();
     const int modelIndex = _model->findData(savedModel.isEmpty() ? schema.defaultModel : savedModel);
     _model->setCurrentIndex(qMax(0, modelIndex));
     _model->blockSignals(false);
@@ -874,6 +917,7 @@ void MidiCreatorWidget::setBusy(bool busy) {
     // a running job keeps its server (the Default buttons only write the settings then)
     _url->setEnabled(!busy);
     _orpheusUrl->setEnabled(!busy);
+    if (_nativeFolder) _nativeFolder->setEnabled(!busy);
     _progress->setVisible(busy);
     if (busy) {
         _progress->setRange(0, 0);

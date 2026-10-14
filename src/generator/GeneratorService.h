@@ -18,6 +18,7 @@
 
 #include "MidiComposerBackend.h"
 #include "MidiSnippet.h"
+#include "NativeBackend.h"
 #include "OrpheusBackend.h"
 
 #include <QJsonObject>
@@ -66,6 +67,7 @@ public:
 
     MidiComposerBackend *backend() const;
     OrpheusBackend *orpheus() const;
+    NativeBackend *native() const;
     /** How many prompt events a model reads: midi-composer at most 512 (480
      *  leaves tokenizer slack), Orpheus up to 6656 tokens - more context is
      *  what it is best at ("good prime seed MIDI is everything"). */
@@ -136,6 +138,7 @@ private:
 
     MidiComposerBackend *_backend = nullptr;
     OrpheusBackend *_orpheus = nullptr;
+    NativeBackend *_native = nullptr;  ///< midi-composer in the editor (ONNX Runtime)
     bool _orpheusJob = false;  ///< the running job is Orpheus' (cancel the right one)
     QList<Job> _jobs;   ///< newest last, the last few only
     int _nextId = 1;

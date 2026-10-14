@@ -2418,6 +2418,9 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratorAccount.cpp
         ../src/generator/OrpheusBackend.cpp
         ../src/generator/OrpheusConvert.cpp
+        ../src/generator/NativeBackend.cpp
+        ../src/generator/NativeGenerator.cpp
+        ../src/generator/MidiTokenizer.cpp
         ../src/generator/SongBuilder.cpp
         ../src/generator/SongAssembly.cpp
         ../src/generator/SongPlan.cpp
@@ -2612,6 +2615,19 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     add_test(NAME ResourceStats COMMAND test_resource_stats)
 
+    # midi-composer's v2 tokenizer in C++ for the native generator, against
+    # golden files from the Python original (tests/golden/midi_tokenizer -
+    # tracked, unlike tests/data: the repo's examples and generated songs).
+    add_executable(test_midi_tokenizer
+        test_midi_tokenizer.cpp
+        ../src/generator/MidiTokenizer.cpp
+    )
+    target_include_directories(test_midi_tokenizer PRIVATE ../src/generator)
+    target_compile_definitions(test_midi_tokenizer PRIVATE
+        MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
+    target_link_libraries(test_midi_tokenizer PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME MidiTokenizer COMMAND test_midi_tokenizer)
+
     # The whole pipeline against the REAL Space (uses its GPU quota). Built
     # and registered with the option, but every test function SKIPs unless
     # MIDICREATOR_LIVE=1 is set - plain ctest runs never touch the network:
@@ -2672,7 +2688,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus ResourceStats PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus ResourceStats MidiTokenizer PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
     endif()
 endif()

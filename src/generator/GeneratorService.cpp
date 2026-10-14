@@ -178,7 +178,8 @@ GeneratorService *GeneratorService::instance() {
 }
 
 GeneratorService::GeneratorService(QObject *parent)
-    : QObject(parent), _backend(new MidiComposerBackend(this)), _orpheus(new OrpheusBackend(this)) {
+    : QObject(parent), _backend(new MidiComposerBackend(this)), _orpheus(new OrpheusBackend(this)),
+      _native(new NativeBackend(this)) {
     reloadSettings();
     // Both backends report alike; whichever runs, the job is the running one.
     auto wire = [this](auto *backend) {
@@ -201,6 +202,7 @@ GeneratorService::GeneratorService(QObject *parent)
     };
     wire(_backend);
     wire(_orpheus);
+    wire(_native);
 }
 
 void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
@@ -249,12 +251,18 @@ OrpheusBackend *GeneratorService::orpheus() const {
     return _orpheus;
 }
 
+NativeBackend *GeneratorService::native() const {
+    return _native;
+}
+
 int GeneratorService::promptBudget(const QString &model) {
     return OrpheusBackend::isOrpheusModel(model) ? 2000 : kPromptEventBudget;
 }
 
 QStringList GeneratorService::allModels() const {
-    return _backend->schema().models + OrpheusBackend::knownModels();
+    QStringList models = _backend->schema().models + OrpheusBackend::knownModels();
+    if (NativeBackend::available()) models << QString::fromLatin1(NativeBackend::kModelName);
+    return models;
 }
 
 void GeneratorService::reloadSettings() {
@@ -270,6 +278,7 @@ void GeneratorService::reloadSettings() {
     const QString orpheusUrl = s->value(QStringLiteral("Generator/orpheus_url")).toString().trimmed();
     _orpheus->setRootUrl(orpheusUrl.isEmpty() ? QUrl(QString::fromLatin1(OrpheusBackend::kUrl))
                                               : QUrl::fromUserInput(orpheusUrl));
+    _native->setModelFolder(s->value(QStringLiteral("Generator/native_model_dir")).toString());
 }
 
 bool GeneratorService::aiToolsEnabled() {
@@ -419,9 +428,11 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     }
     emit jobStarted(job.id);
     _orpheusJob = OrpheusBackend::isOrpheusModel(r.model);
-    if (_orpheusJob) {
-        // Orpheus needs programs; the panel names instruments the way
-        // midi-composer's list does (GM order: index = program)
+    const bool nativeJob = NativeBackend::isNativeModel(r.model);
+    if (_orpheusJob || nativeJob) {
+        // Orpheus and the native generator need programs; the panel names
+        // instruments the way midi-composer's list does (GM order: index =
+        // program)
         const QStringList names = _backend->schema().instruments;
         for (const QString &name : r.instruments) {
             const int program = names.indexOf(name);
@@ -429,7 +440,11 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
                 r.instrumentPrograms.append(program);
             }
         }
+    }
+    if (_orpheusJob) {
         _orpheus->start(r);
+    } else if (nativeJob) {
+        _native->start(r);
     } else {
         _backend->start(r);
     }
@@ -446,6 +461,7 @@ void GeneratorService::cancel() {
     _done = nullptr;
     _backend->cancel();
     _orpheus->cancel();
+    _native->cancel();
     Job *job = mutableJob(id);
     if (!job) {
         emit jobCancelled(id);

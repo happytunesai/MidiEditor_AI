@@ -386,6 +386,33 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         # resource monitor for local models: GPU counters, adapters, ports, processes
         target_link_libraries(MidiEditorAI PRIVATE pdh dxgi iphlpapi psapi)
+
+        # Native generator: midi-composer inside the editor on ONNX Runtime
+        # (CPU). The SDK is the NuGet package Microsoft.ML.OnnxRuntime unpacked
+        # to onnxruntime/ort-cpu-<version> (gitignored), or -DONNXRUNTIME_ROOT.
+        if(NOT ONNXRUNTIME_ROOT)
+            file(GLOB _ort_candidates "${CMAKE_SOURCE_DIR}/onnxruntime/ort-cpu-*")
+            if(_ort_candidates)
+                list(SORT _ort_candidates)
+                list(GET _ort_candidates -1 ONNXRUNTIME_ROOT)
+            endif()
+        endif()
+        set(_ort_native "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native")
+        if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/build/native/include/onnxruntime_cxx_api.h"
+           AND EXISTS "${_ort_native}/onnxruntime.lib")
+            target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+            target_include_directories(MidiEditorAI PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+            target_link_libraries(MidiEditorAI PRIVATE "${_ort_native}/onnxruntime.lib")
+            add_custom_command(TARGET MidiEditorAI POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${_ort_native}/onnxruntime.dll"
+                    "${_ort_native}/onnxruntime_providers_shared.dll"
+                    $<TARGET_FILE_DIR:MidiEditorAI>/
+                COMMENT "Copying ONNX Runtime (native generator)")
+            message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT}")
+        else()
+            message(STATUS "Native generator: DISABLED (no ONNX Runtime in onnxruntime/ort-cpu-*)")
+        endif()
     endif()
     message(STATUS "Experimental MidiCreator: ENABLED")
 else()

@@ -166,13 +166,22 @@ text:
 - One run returns 10 variants (midi-composer: 8); about 20-50 s.
 - compose with Orpheus starts from a seed on the requested bpm,
   timeSignature, key, instruments and drums (a count-in bar and a chord - not
-  part of the result); at least one instrument or the drums. Its drum kits
-  are not chosen - the drums are General MIDI drums.
+  part of the result); at least one pitched instrument (drums alone are not
+  enough, also for continue). Its drum kits are not chosen - the drums are
+  General MIDI drums.
 - Instruments a continue section brings in are announced to Orpheus with
   one note each (not part of the result).
 - Levers: temperature 0.1-1.0 (0.9 default), topP; length in notes, at most
   about 460 per run. No topK, no seed - results are not reproducible.
 - Prefer midi-composer for quick compose ideas with a chosen drum kit, exact
   key/meter tokens and reproducible seeds.
+
+### midi-composer on this PC
+- model "midi-composer (native, on this PC)" runs midi-composer inside the
+  editor (no Python, no server, no Hugging Face quota, nothing leaves the
+  machine): the same model, prompts and settings as the Space, 8 variants on
+  the processor - about 10-20 s for 256 events. It needs the model folder
+  (MidiCreator > Connection > Native model); if it is missing the run says so.
+- Everything else (compose, continue, insert, build_song) works the same.
 )GUIDE");
 }

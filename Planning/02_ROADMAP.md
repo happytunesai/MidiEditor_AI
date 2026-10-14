@@ -13831,6 +13831,24 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   or an optional CUDA download). Orpheus has no ONNX export (PyTorch .pth only) - an export
   with the KV cache as inputs/outputs would make it native the same way (ask its author).
   Then the 3.0 decision.
+  **Native generator in the editor (2026-10-14):** the model "midi-composer (native, on
+  this PC)" in the MidiCreator, the Song Plan and the tools. MidiTokenizer = the v2
+  tokenizer in C++ (midi2score with MIDI.py's note pairing, tokenize with every quirk of
+  the original - dict order, stable sorts, round half to even, the setup optimisation -
+  detokenize, the Space's compose prompt); tests/golden/midi_tokenizer holds the Python
+  tokenizer's output for seven files (the repo's examples, generated songs, a raw Orpheus
+  file), and the C++ port matches every row and every detokenized event. NativeGenerator
+  = the generation loop on ONNX Runtime (CPU); NativeBackend = the third backend (same
+  requests and signals, a worker thread, cancel, the Space's masks: no other instruments
+  and no patch changes when composing with instruments). ONNX Runtime 1.24.4 CPU (NuGet,
+  onnxruntime/ort-cpu-*, gitignored; onnxruntime.dll 13.5 MB next to the exe), found by
+  CMake (MIDIEDITOR_NATIVE_GENERATOR); without it the model is not offered. Model folder
+  in MidiCreator > Connection > Native model (Generator/native_model_dir). Live: compose
+  8 x 256 events in 16 s, continue in 18 s; a whole 5-section song (compose, continue,
+  compose, vary, continue - all native) in 68 s, 0 of 445 notes off the grid.
+  Open: where the 164 MB model comes from for other users (a download like the SoundFonts
+  - the 4-bit files are our quantisation of skytnt's Apache-2.0 export); Orpheus native
+  needs its ONNX export.
 
 ---
 

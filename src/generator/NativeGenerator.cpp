@@ -1,0 +1,339 @@
+#include "NativeGenerator.h"
+
+#include <QDir>
+#include <QFileInfo>
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+#include <string>
+#include <vector>
+
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <onnxruntime_cxx_api.h>
+#endif
+
+using namespace MidiTokenizer;
+
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+
+namespace {
+
+// Input/output names of a session; for every past_key_values input the index
+// of the present output that feeds it next time.
+struct Io {
+    std::vector<std::string> in, out;
+    std::vector<const char *> inC, outC;
+    std::vector<int> pastFrom;                    // per input, -1 = no cache input
+    std::vector<std::vector<int64_t>> inShape;    // dims as declared (-1 = dynamic)
+    int input(const char *name) const {
+        for (size_t i = 0; i < in.size(); ++i)
+            if (in[i] == name) return int(i);
+        return -1;
+    }
+    int output(const char *name) const {
+        for (size_t i = 0; i < out.size(); ++i)
+            if (out[i] == name) return int(i);
+        return -1;
+    }
+};
+
+Io ioOf(Ort::Session &s) {
+    Io io;
+    Ort::AllocatorWithDefaultOptions alloc;
+    for (size_t i = 0; i < s.GetInputCount(); ++i) {
+        io.in.push_back(s.GetInputNameAllocated(i, alloc).get());
+        io.inShape.push_back(s.GetInputTypeInfo(i).GetTensorTypeAndShapeInfo().GetShape());
+    }
+    for (size_t i = 0; i < s.GetOutputCount(); ++i) io.out.push_back(s.GetOutputNameAllocated(i, alloc).get());
+    for (const std::string &n : io.in) {
+        int from = -1;
+        static const std::string past = "past_key_values";
+        if (n.rfind(past, 0) == 0) from = io.output(("present" + n.substr(past.size())).c_str());
+        io.pastFrom.push_back(from);
+    }
+    for (auto &n : io.in) io.inC.push_back(n.c_str());
+    for (auto &n : io.out) io.outC.push_back(n.c_str());
+    return io;
+}
+
+std::vector<Ort::Value> nulls(size_t n) {
+    std::vector<Ort::Value> v;
+    v.reserve(n);
+    for (size_t i = 0; i < n; ++i) v.emplace_back(nullptr);
+    return v;
+}
+
+} // namespace
+
+struct NativeGenerator::Private {
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "MidiCreator"};
+    std::unique_ptr<Ort::Session> base;
+    std::unique_ptr<Ort::Session> token;
+    Io baseIo, tokenIo;
+    QString folder;
+    int embedding = 1024;
+};
+
+#else
+
+struct NativeGenerator::Private {
+    QString folder;
+};
+
+#endif
+
+NativeGenerator::NativeGenerator() : d(new Private) {}
+
+NativeGenerator::~NativeGenerator() = default;
+
+bool NativeGenerator::available() {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool NativeGenerator::isModelFolder(const QString &dir) {
+    const QDir d(dir);
+    return !dir.trimmed().isEmpty() && QFileInfo(d.filePath(QStringLiteral("model_base.onnx"))).isFile()
+           && QFileInfo(d.filePath(QStringLiteral("model_token.onnx"))).isFile();
+}
+
+QString NativeGenerator::loadedFolder() const {
+    return d->folder;
+}
+
+bool NativeGenerator::load(const QString &dir, QString *error) {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    const QString folder = QDir(dir).absolutePath();
+    if (d->base && d->folder == folder) return true;
+    if (!isModelFolder(folder)) {
+        *error = QStringLiteral("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
+        return false;
+    }
+    try {
+        Ort::SessionOptions options;
+        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+        auto path = [&folder](const char *name) {
+#ifdef _WIN32
+            return QDir(folder).filePath(QString::fromLatin1(name)).toStdWString();
+#else
+            return QDir(folder).filePath(QString::fromLatin1(name)).toStdString();
+#endif
+        };
+        auto base = std::make_unique<Ort::Session>(d->env, path("model_base.onnx").c_str(), options);
+        auto token = std::make_unique<Ort::Session>(d->env, path("model_token.onnx").c_str(), options);
+        Io baseIo = ioOf(*base), tokenIo = ioOf(*token);
+        if (baseIo.input("x") < 0 || baseIo.output("hidden") < 0 || tokenIo.input("x") < 0
+            || tokenIo.input("hidden") < 0 || tokenIo.output("y") < 0) {
+            *error = QStringLiteral("The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
+            return false;
+        }
+        const auto hidden = base->GetOutputTypeInfo(size_t(baseIo.output("hidden"))).GetTensorTypeAndShapeInfo().GetShape();
+        d->embedding = hidden.size() == 3 && hidden[2] > 0 ? int(hidden[2]) : 1024;
+        d->base = std::move(base);
+        d->token = std::move(token);
+        d->baseIo = std::move(baseIo);
+        d->tokenIo = std::move(tokenIo);
+        d->folder = folder;
+        return true;
+    } catch (const std::exception &e) {
+        *error = QStringLiteral("The model could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));
+        return false;
+    }
+#else
+    Q_UNUSED(dir);
+    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    return false;
+#endif
+}
+
+QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
+                                        const std::function<bool(int)> &progress, QString *error) {
+    QVector<Rows> generated(qMax(1, s.batch));
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    if (!d->base) {
+        *error = QStringLiteral("No model loaded.");
+        return {};
+    }
+    if (prompt.isEmpty()) {
+        *error = QStringLiteral("The prompt is empty.");
+        return {};
+    }
+    try {
+        const int B = qMax(1, s.batch), S = kRowSize, V = kVocab, E = d->embedding;
+        const Io &bio = d->baseIo, &tio = d->tokenIo;
+        const int bx = bio.input("x"), bHidden = bio.output("hidden");
+        const int tHidden = tio.input("hidden"), tx = tio.input("x"), ty = tio.output("y");
+        Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        static float noFloat = 0.0f;
+        static int64_t noInt = 0;
+        auto emptyPast = [&](const Io &io) {
+            std::vector<Ort::Value> past = nulls(io.in.size());
+            for (size_t i = 0; i < io.in.size(); ++i) {
+                if (io.pastFrom[i] < 0) continue;
+                std::vector<int64_t> shape = io.inShape[i];
+                shape[0] = B;
+                shape[2] = 0;
+                past[i] = Ort::Value::CreateTensor<float>(cpu, &noFloat, 0, shape.data(), shape.size());
+            }
+            return past;
+        };
+
+        // the events the model may start; the parameters per event type
+        QVector<int> eventIds;
+        for (int t = 0; t < kTypes; ++t) {
+            const Type type = Type(t);
+            if (type == Type::ControlChange && !s.allowControllers) continue;
+            if (type == Type::PatchChange && !s.allowPatchChange) continue;
+            eventIds << eventId(type);
+        }
+        eventIds << kEos;
+        std::sort(eventIds.begin(), eventIds.end());
+
+        std::vector<Rows> seqs(size_t(B), prompt);
+        std::vector<Ort::Value> bpast = emptyPast(bio);
+        size_t pastLen = 0;
+        std::mt19937 rng(s.seed);
+        std::uniform_real_distribution<float> uni(0.0f, 1.0f);
+        std::vector<float> p(static_cast<size_t>(V));
+
+        for (int step = 0; step < s.events; ++step) {
+            const size_t cur = size_t(seqs[0].size());
+            const size_t rows = cur - pastLen;
+            std::vector<int64_t> x(size_t(B) * rows * S);
+            for (int b = 0; b < B; ++b)
+                for (size_t r = 0; r < rows; ++r)
+                    for (int c = 0; c < S; ++c) x[(b * rows + r) * S + c] = seqs[b][int(pastLen + r)][c];
+            const int64_t xShape[3] = {B, int64_t(rows), S};
+            std::vector<Ort::Value> in;
+            for (size_t i = 0; i < bio.in.size(); ++i) {
+                if (int(i) == bx) in.push_back(Ort::Value::CreateTensor<int64_t>(cpu, x.data(), x.size(), xShape, 3));
+                else in.push_back(std::move(bpast[i]));
+            }
+            std::vector<Ort::Value> out = d->base->Run(Ort::RunOptions{nullptr}, bio.inC.data(), in.data(), in.size(),
+                                                       bio.outC.data(), bio.outC.size());
+            const float *hid = out[size_t(bHidden)].GetTensorData<float>();
+            std::vector<float> hiddenLast(size_t(B) * E);
+            for (int b = 0; b < B; ++b)
+                std::copy_n(hid + (size_t(b) * rows + rows - 1) * E, E, hiddenLast.begin() + size_t(b) * E);
+            bpast = nulls(bio.in.size());
+            for (size_t i = 0; i < bio.in.size(); ++i)
+                if (bio.pastFrom[i] >= 0) bpast[i] = std::move(out[size_t(bio.pastFrom[i])]);
+
+            // the event's tokens, one at a time
+            std::vector<Ort::Value> tpast = emptyPast(tio);
+            std::vector<Row> next(static_cast<size_t>(B));
+            for (Row &r : next) r.fill(kPad);
+            std::vector<bool> end(size_t(B), false);
+            std::vector<Type> type(size_t(B), Type::Note);
+            std::vector<int64_t> last(size_t(B), 0);
+            for (int i = 0; i < S; ++i) {
+                const int64_t hShape[3] = {B, i == 0 ? 1 : 0, E};
+                const int64_t xs[2] = {B, i == 0 ? 0 : 1};
+                std::vector<Ort::Value> tin;
+                for (size_t k = 0; k < tio.in.size(); ++k) {
+                    if (int(k) == tHidden) {
+                        tin.push_back(i == 0 ? Ort::Value::CreateTensor<float>(cpu, hiddenLast.data(), hiddenLast.size(), hShape, 3)
+                                             : Ort::Value::CreateTensor<float>(cpu, &noFloat, 0, hShape, 3));
+                    } else if (int(k) == tx) {
+                        tin.push_back(i == 0 ? Ort::Value::CreateTensor<int64_t>(cpu, &noInt, 0, xs, 2)
+                                             : Ort::Value::CreateTensor<int64_t>(cpu, last.data(), last.size(), xs, 2));
+                    } else {
+                        tin.push_back(std::move(tpast[k]));
+                    }
+                }
+                std::vector<Ort::Value> tout = d->token->Run(Ort::RunOptions{nullptr}, tio.inC.data(), tin.data(),
+                                                             tin.size(), tio.outC.data(), tio.outC.size());
+                tpast = nulls(tio.in.size());
+                for (size_t k = 0; k < tio.in.size(); ++k)
+                    if (tio.pastFrom[k] >= 0) tpast[k] = std::move(tout[size_t(tio.pastFrom[k])]);
+                const float *logits = tout[size_t(ty)].GetTensorData<float>();
+
+                for (int b = 0; b < B; ++b) {
+                    // allowed tokens - app_onnx.py's mask
+                    QVector<int> allowed;
+                    if (end[b]) {
+                        allowed << kPad;
+                    } else if (i == 0) {
+                        allowed = eventIds;
+                    } else {
+                        const QVector<ParamRange> &params = paramsOf(type[b]);
+                        if (i > params.size()) {
+                            allowed << kPad;
+                        } else {
+                            const ParamRange range = params[i - 1];
+                            const bool channel = range.first == paramsOf(Type::Note)[3].first;
+                            for (int v = 0; v < range.count; ++v)
+                                if (!channel || !s.disabledChannels.contains(v)) allowed << range.first + v;
+                        }
+                    }
+                    // softmax over the vocabulary, then top-p / top-k among the allowed
+                    const float *l = logits + size_t(b) * V;
+                    float mx = -INFINITY;
+                    for (int v = 0; v < V; ++v) mx = std::max(mx, l[v] / s.temperature);
+                    float sum = 0.0f;
+                    for (int v = 0; v < V; ++v) sum += (p[size_t(v)] = std::exp(l[v] / s.temperature - mx));
+                    std::vector<std::pair<float, int>> cand;
+                    cand.reserve(size_t(allowed.size()));
+                    for (int id : allowed) cand.push_back({p[size_t(id)] / sum, id});
+                    std::stable_sort(cand.begin(), cand.end(), [](const auto &a, const auto &c) { return a.first > c.first; });
+                    float before = 0.0f, keep = 0.0f;
+                    for (size_t k = 0; k < cand.size(); ++k) {
+                        const float pk = cand[k].first;
+                        if (before > s.topP || int(k) >= s.topK) cand[k].first = 0.0f;
+                        before += pk;
+                        keep += cand[k].first;
+                    }
+                    int pick = cand.front().second;
+                    if (keep > 0.0f) {
+                        float u = uni(rng) * keep;
+                        for (const auto &c : cand) {
+                            if (c.first <= 0.0f) continue;
+                            pick = c.second;
+                            if ((u -= c.first) <= 0.0f) break;
+                        }
+                    }
+                    last[size_t(b)] = pick;
+                    next[size_t(b)][i] = pick;
+                    if (i == 0 && !end[b]) {
+                        if (pick == kEos) end[b] = true;
+                        else typeOfId(pick, &type[size_t(b)]);
+                    }
+                }
+                if (i > 0) {
+                    bool done = true;
+                    for (int b = 0; b < B; ++b)
+                        if (!end[b] && paramsOf(type[size_t(b)]).size() != i) done = false;
+                    if (done) break;
+                }
+            }
+            for (int b = 0; b < B; ++b) {
+                seqs[size_t(b)] << next[size_t(b)];
+                generated[b] << next[size_t(b)];
+            }
+            pastLen = cur;
+            if (progress && !progress(step + 1)) {
+                *error = QStringLiteral("Cancelled.");
+                return {};
+            }
+            if (std::all_of(end.begin(), end.end(), [](bool e) { return e; })) break;
+        }
+    } catch (const std::exception &e) {
+        *error = QStringLiteral("Generation failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        return {};
+    }
+    return generated;
+#else
+    Q_UNUSED(prompt);
+    Q_UNUSED(s);
+    Q_UNUSED(progress);
+    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    return {};
+#endif
+}
