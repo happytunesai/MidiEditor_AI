@@ -13807,9 +13807,30 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   Possible fix: follow the variant's own beat (a local tempo fit) instead of the
   prompt's tempo map. Continuations with long context (the Song Builder) stayed on
   the grid.
-  Next: play with it (evaluation), then the 3.0 decision - an offline
-  feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
-  the sampling loop ported to C++, ONNX Runtime re-added).
+  **Native probe (2026-10-14):** the requirement is native use like everything else in
+  the editor - the local Python servers are an external dependency, not a feature.
+  Probe outside the repo (MidiGenerators\native): midi-composer's official ONNX export
+  (skytnt/midi-model-tv2o-medium: model_base.onnx, a 12-layer Llama with KV cache, and
+  model_token.onnx, 3 layers, up to 8 tokens per event) on ONNX Runtime 1.24.4 from C++ -
+  app_onnx.py's loop ported (cache in/out, masks per event type, top-p/top-k, batch).
+  Greedy output token-identical with the Python reference (64/64) on the CPU and on
+  DirectML. Speed for 8 variants per event step: float CPU 107-121 ms (8 x 128 events
+  ~15 s); DirectML no faster (135-141 ms even with the cache kept on the GPU - the cache
+  grows every step, and DirectML sets its kernels up for every new shape); 4-bit
+  block-wise weights (MatMulNBits, block 32) on the CPU 54-70 ms (~8 s, like the local
+  PyTorch GPU server; one variant 29 ms/event). Quality by teacher forcing (same reference
+  sequence: own top choice and mean -log p): float 97.0 % / 0.0914, 4-bit 97.0 % / 0.0934,
+  plain int8 96.9 % / 0.1007 (and it changed pitches early in greedy runs) - 4-bit is as
+  good as the original at 164 MB instead of 895. Runtime: onnxruntime.dll 16.5 MB
+  (+ DirectML.dll 17.7 MB only for the GPU path). So the native path is: CPU, 4-bit model
+  downloaded on demand (like the SoundFonts), no GPU requirement.
+  Next for the native path: the v2 tokenizer (MIDI <-> tokens) in C++ against golden files
+  from the Python tokenizer; a NativeBackend as the third backend (gated, ONNX Runtime
+  as an optional dependency); the compose prompt (instruments, drum kit, tempo, meter,
+  key) as tokens; model download dialog. GPU later only if needed (a static-shape export
+  or an optional CUDA download). Orpheus has no ONNX export (PyTorch .pth only) - an export
+  with the KV cache as inputs/outputs would make it native the same way (ask its author).
+  Then the 3.0 decision.
 
 ---
 
