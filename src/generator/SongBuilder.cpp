@@ -46,6 +46,16 @@ SongBuilder::SongBuilder(QObject *parent) : QObject(parent), _ai(new AiClient(th
     connect(_ai, &AiClient::responseReceived, this,
             [this](const QString &content, const QJsonObject &) { onAiResponse(content); });
     connect(_ai, &AiClient::errorOccurred, this, [this](const QString &error) { onAiError(error); });
+    // Cancelled elsewhere (the MidiCreator tab, an agent): the build stops
+    // there - Resume generates the section again.
+    connect(GeneratorService::instance(), &GeneratorService::jobCancelled, this, [this](int id) {
+        if (!_running || id != _jobId) {
+            return;
+        }
+        _jobId = 0;
+        ++_generation; // the job's done callback comes too late then
+        fail(tr("The generation was cancelled - Resume builds the section again."));
+    });
 }
 
 bool SongBuilder::isPlanning() const {
@@ -233,7 +243,13 @@ void SongBuilder::stop() {
         _aiTask = AiTask::None;
         _ai->cancelRequest();
     }
-    GeneratorService::instance()->cancel();
+    // only our own job: while the language model picks, the MidiCreator tab
+    // may run one of its own
+    GeneratorService *service = GeneratorService::instance();
+    if (_jobId && service->runningJobId() == _jobId) {
+        service->cancel();
+    }
+    _jobId = 0;
     emit stopped();
 }
 
@@ -243,6 +259,16 @@ int SongBuilder::sectionStart() const {
 
 int SongBuilder::sectionEnd() const {
     return _tick + _plan.sections.at(_index).bars * SongAssembly::ticksPerBar(_song, _plan);
+}
+
+bool SongBuilder::bandTracksIntact() const {
+    // The user may edit the song meanwhile - but the band tracks must stay.
+    for (MidiTrack *track : _tracks) {
+        if (!_song->tracks()->contains(track)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 void SongBuilder::runSection() {
@@ -257,12 +283,9 @@ void SongBuilder::runSection() {
         finishSong();
         return;
     }
-    // The user may edit the song meanwhile - but the band tracks must stay.
-    for (MidiTrack *track : _tracks) {
-        if (!_song->tracks()->contains(track)) {
-            fail(tr("A band track of the song was removed - the build cannot continue."));
-            return;
-        }
+    if (!bandTracksIntact()) {
+        fail(tr("A band track of the song was removed - the build cannot continue."));
+        return;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
     emit status(tr("Section %1/%2: %3 (%4 bars)...").arg(_index + 1).arg(_plan.sections.size())
@@ -345,6 +368,15 @@ void SongBuilder::runSection() {
         spec.seedChannels = QList<int>(_sectionChannels.begin(), _sectionChannels.end());
         std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
         prompt = GeneratorService::buildPrompt(_song, spec);
+        if (prompt.ok && orpheus
+                && std::all_of(prompt.channels.cbegin(), prompt.channels.cend(), [](int ch) { return ch == 9; })) {
+            // Orpheus needs a pitched note to go on from: midi-composer
+            // continues drums alone (with its own prompt length)
+            request.model = QString();
+            spec.startTick = qMax(0, spec.endTick - 8 * tpb);
+            spec.maxEvents = GeneratorService::promptBudget(QString());
+            prompt = GeneratorService::buildPrompt(_song, spec);
+        }
         if (!prompt.ok) {
             _composing = true; // nothing audible to continue - compose with the whole band
             _varyFrom = -1;
@@ -382,6 +414,7 @@ void SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
             }
         },
         &error);
+    _jobId = jobId;
     if (!jobId) {
         fail(error);
     }
@@ -391,6 +424,12 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
     if (!_running) {
         return;
     }
+    _jobId = 0;
+    if (!_song) {
+        fail(tr("The song's tab was closed."));
+        return;
+    }
+    _tried.clear();
     const SongPlan::Section &s = _plan.sections.at(_index);
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
         fail(tr("%1: %2").arg(s.name, job.error.isEmpty() ? tr("no variants") : job.error));
@@ -565,6 +604,10 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
         fail(tr("The song's tab was closed."));
         return;
     }
+    if (!bandTracksIntact()) {
+        fail(tr("A band track of the song was removed - the build cannot continue."));
+        return;
+    }
     const SongPlan::Section &s = _plan.sections.at(_index);
     const int start = sectionStart();
     const int end = sectionEnd();
@@ -602,6 +645,25 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
         }
     }
     delete generated;
+    if (notes == 0) {
+        // Nothing of this variant fits the section's band (or no new notes):
+        // the next best by score, else the section fails (Resume generates anew).
+        _tried.insert(variant);
+        int next = -1;
+        for (int i = 0; i < job.variants.size() && i < _scores.size(); ++i) {
+            if (!_tried.contains(i) && (next < 0 || _scores.at(i).total > _scores.at(next).total)) {
+                next = i;
+            }
+        }
+        if (next >= 0) {
+            place(job, next, tr("score %1 (v%2 had nothing to place): %3")
+                                 .arg(_scores.at(next).total, 0, 'f', 2).arg(variant + 1)
+                                 .arg(_scores.at(next).reason));
+        } else {
+            fail(tr("%1: no variant had notes for the section - Resume generates it again.").arg(s.name));
+        }
+        return;
+    }
     SectionResult r;
     r.name = s.name;
     r.startTick = start;

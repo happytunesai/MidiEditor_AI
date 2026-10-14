@@ -11,8 +11,9 @@
  * 2. start(): the plan is built section by section into a NEW tab:
  *    compose -> one generation with the section's instruments, placed at its
  *    bar; continue -> the last bars of the song continued; repeat -> a copy of
- *    an earlier section (no generation). Each section is one undo step; the
- *    section markers come last.
+ *    an earlier section (no generation). Each section is one undo step (a
+ *    variation two: the bars it takes over, then the new part); the section
+ *    markers come last.
  * 3. Per section the 8 variants are scored (SongPlan::scoreVariant) and, if
  *    asked, the language model picks one from their summaries and the
  *    section's intent.
@@ -125,6 +126,7 @@ private:
     void onAiError(const QString &error);
     int sectionStart() const;
     int sectionEnd() const;
+    bool bandTracksIntact() const;
 
     AiClient *_ai = nullptr;
     enum class AiTask { None, Plan, Pick };
@@ -153,7 +155,9 @@ private:
     QList<SongPlan::Score> _scores;
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
     QList<int> _offered;     ///< variant indexes the language model was shown (the best by score)
+    QSet<int> _tried;        ///< variants of this job that had nothing to place
     GeneratorService::Job _pendingJob; ///< waiting for the language model's pick
+    int _jobId = 0;          ///< the generator job of the section being built
 };
 
 #endif // SONGBUILDER_H

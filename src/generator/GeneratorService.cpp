@@ -258,6 +258,9 @@ QStringList GeneratorService::allModels() const {
 }
 
 void GeneratorService::reloadSettings() {
+    if (isBusy()) {
+        return; // a running job keeps its server and token; start() reads them again
+    }
     auto s = AppPaths::settings();
     const QString url = s->value(QStringLiteral("Generator/space_url")).toString().trimmed();
     _backend->setRootUrl(url.isEmpty() ? QUrl(QString::fromLatin1(MidiComposerBackend::kDefaultUrl))
@@ -271,6 +274,14 @@ void GeneratorService::reloadSettings() {
 
 bool GeneratorService::aiToolsEnabled() {
     return AppPaths::settings()->value(QStringLiteral("Generator/ai_tools"), false).toBool();
+}
+
+void GeneratorService::setAiToolsEnabled(bool enabled) {
+    if (enabled == aiToolsEnabled()) {
+        return;
+    }
+    AppPaths::settings()->setValue(QStringLiteral("Generator/ai_tools"), enabled);
+    emit aiToolsChanged(enabled);
 }
 
 bool GeneratorService::isBusy() const {
@@ -313,7 +324,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     options.maxEvents = spec.maxEvents > 0 ? spec.maxEvents : kPromptEventBudget;
     options.seedChannels = spec.seedChannels;
     for (int t : spec.trackIndexes) {
-        MidiTrack *track = file->track(t);
+        MidiTrack *track = t >= 0 ? file->track(t) : nullptr;
         if (!track) {
             r.error = tr("Invalid track index %1 (the document has %2 tracks).")
                           .arg(t).arg(file->numTracks());
@@ -431,14 +442,24 @@ void GeneratorService::cancel() {
     }
     const int id = _runningId;
     _runningId = 0;
+    const Done done = _done;
     _done = nullptr;
     _backend->cancel();
     _orpheus->cancel();
-    if (Job *job = mutableJob(id)) {
-        job->running = false;
-        job->error = tr("Cancelled.");
+    Job *job = mutableJob(id);
+    if (!job) {
+        emit jobCancelled(id);
+        return;
     }
+    job->running = false;
+    job->error = tr("Cancelled.");
+    const Job snapshot = *job;
     emit jobCancelled(id);
+    // Whoever started it hears the end too (an MCP reply, an agent step) -
+    // the caller that cancelled has dropped its callback already.
+    if (done) {
+        done(snapshot);
+    }
 }
 
 int GeneratorService::addJobForTests(Job job) {

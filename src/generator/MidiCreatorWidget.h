@@ -65,6 +65,7 @@ private:
     void checkSpace();
     void refreshSchema(bool reportToUser);
     void fillChoices();
+    void fillChoicesAfterJob();
     void updateModeUi();
     void updateSourceInfo();
     void takeInstrumentsFromDocument();

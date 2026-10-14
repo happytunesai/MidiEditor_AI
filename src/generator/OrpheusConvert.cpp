@@ -112,7 +112,16 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
         s.error = QStringLiteral("Not a MIDI file.");
         return s;
     }
-    const int headerLength = (b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7];
+    // Chunk lengths are unsigned 32 bit: a corrupt download must not move the
+    // read position outside the buffer.
+    const auto chunkLength = [b](int at) {
+        return (quint32(b[at]) << 24) | (quint32(b[at + 1]) << 16) | (quint32(b[at + 2]) << 8) | quint32(b[at + 3]);
+    };
+    const quint32 headerLength = chunkLength(4);
+    if (headerLength > quint32(n - 8)) {
+        s.error = QStringLiteral("Not a MIDI file.");
+        return s;
+    }
     const int division = (b[12] << 8) | b[13];
     if (division <= 0 || (division & 0x8000)) {
         s.error = QStringLiteral("SMPTE timing is not supported.");
@@ -132,11 +141,10 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
     QList<RawNote> raw;
     QSet<int> noteChannels;
     bool meterSeen = false;
-    int pos = 8 + headerLength;
+    int pos = 8 + int(headerLength);
     while (pos + 8 <= n) {
         const QByteArray id = smf.mid(pos, 4);
-        const int length = (b[pos + 4] << 24) | (b[pos + 5] << 16) | (b[pos + 6] << 8) | b[pos + 7];
-        const int end = qMin(n, pos + 8 + qMax(0, length));
+        const int end = pos + 8 + int(qMin<quint32>(chunkLength(pos + 4), quint32(n - pos - 8)));
         int i = pos + 8;
         pos = end;
         if (id != "MTrk") {
@@ -313,6 +321,10 @@ OrpheusConvert::Alignment OrpheusConvert::align(const QList<Note> &prompt, const
     for (auto it = byKey.begin(); it != byKey.end(); ++it) {
         std::sort(it.value().begin(), it.value().end());
     }
+    double lastPromptMs = prompt.first().ms;
+    for (const Note &p : prompt) {
+        lastPromptMs = qMax(lastPromptMs, p.ms);
+    }
     auto repeats = [&](const Note &o, double offset) {
         const auto it = byKey.constFind(o.program * 128 + o.pitch);
         if (it == byKey.constEnd()) {
@@ -322,10 +334,22 @@ OrpheusConvert::Alignment OrpheusConvert::align(const QList<Note> &prompt, const
         const auto lb = std::lower_bound(it->begin(), it->end(), t - tolerance);
         return lb != it->end() && *lb <= t + tolerance;
     };
+    // A repeat lies inside the prompt: the preview is its end, so nothing
+    // behind its last onset (plus one 16 ms step of rounding) is one - a new
+    // note just after the join chord with a pitch of it stays new.
+    auto inPreview = [&](const Note &o, double offset) {
+        return o.ms + offset <= lastPromptMs + 20.0 && repeats(o, offset);
+    };
     const int lead = qMin(80, int(output.size()));
-    a.considered = lead;
+    // The offset is judged on notes that surely belong to the preview (the
+    // prompt's last 120 tokens: a time token per onset plus two per note, so
+    // at least its last 40 notes, a few spare for the stray): on loop material
+    // an offset a loop earlier would also "match" new notes that repeat the
+    // loop - within the preview both match alike and the later offset wins.
+    const int judged = qMin(lead, qMin(36, int(prompt.size())));
+    a.considered = judged;
     QSet<qint64> candidates;
-    for (int i = 0; i < qMin(24, lead); ++i) {
+    for (int i = 0; i < qMin(24, judged); ++i) {
         const auto it = byKey.constFind(output[i].program * 128 + output[i].pitch);
         if (it == byKey.constEnd()) {
             continue;
@@ -337,8 +361,10 @@ OrpheusConvert::Alignment OrpheusConvert::align(const QList<Note> &prompt, const
     int best = -1;
     qint64 bestOffset = 0;
     for (qint64 offset : candidates) {
+        // (the limit to the prompt's end is for flagging only: here it would
+        // favour an offset a step early, whose window still reaches a new note)
         int matched = 0;
-        for (int i = 0; i < lead; ++i) {
+        for (int i = 0; i < judged; ++i) {
             if (repeats(output[i], double(offset))) {
                 ++matched;
             }
@@ -348,21 +374,21 @@ OrpheusConvert::Alignment OrpheusConvert::align(const QList<Note> &prompt, const
             bestOffset = offset;
         }
     }
-    if (best < requiredMatches(int(prompt.size()), lead)) {
+    if (best < requiredMatches(int(prompt.size()), judged)) {
         return a;
     }
     a.ok = true;
     a.offsetMs = double(bestOffset);
-    a.matched = best;
     for (int i = 0; i < lead; ++i) {
-        if (repeats(output[i], a.offsetMs)) {
+        if (inPreview(output[i], a.offsetMs)) {
             a.previewEndMs = qMax(a.previewEndMs, output[i].ms);
         }
     }
     // Only the preview can repeat the prompt - the continuation lies behind it.
     for (int i = 0; i < output.size(); ++i) {
-        if (output[i].ms <= a.previewEndMs + 0.5 && repeats(output[i], a.offsetMs)) {
+        if (output[i].ms <= a.previewEndMs + 0.5 && inPreview(output[i], a.offsetMs)) {
             a.isPrompt[i] = true;
+            ++a.matched;
         }
     }
     return a;
@@ -640,9 +666,22 @@ QByteArray OrpheusConvert::withJoinNotes(const QByteArray &prompt, int *added) {
     if (!s.ok || s.silentChannels.isEmpty() || s.notes.isEmpty()) {
         return prompt;
     }
-    const int beat = s.tpq * 4 / qMax(1, s.denominator);
-    const qint64 bar = qint64(beat) * qMax(1, s.numerator);
-    const qint64 join = ((s.endTick + bar - 1) / bar) * bar; // the bar line after the last note
+    // the bar grid of the meter in effect at the end: a change inside the
+    // prompt moves the bar lines (its tick is one)
+    int numerator = s.numerator;
+    int denominator = s.denominator;
+    qint64 meterTick = 0;
+    for (const RawEvent &e : s.conductor) {
+        if (e.tick <= s.endTick && e.tick >= meterTick && e.bytes.size() >= 5 && uchar(e.bytes[1]) == 0x58) {
+            numerator = qMax(1, int(uchar(e.bytes[3])));
+            denominator = 1 << qMin(6, int(uchar(e.bytes[4])));
+            meterTick = e.tick;
+        }
+    }
+    const int beat = s.tpq * 4 / qMax(1, denominator);
+    const qint64 bar = qint64(beat) * qMax(1, numerator);
+    // the bar line after the last note
+    const qint64 join = meterTick + ((s.endTick - meterTick + bar - 1) / bar) * bar;
     // the last bar's harmony: pitch classes by sounding time
     QHash<int, double> weight;
     for (const Note &n : s.notes) {

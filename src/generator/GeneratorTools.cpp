@@ -11,6 +11,7 @@
 #include <QTimer>
 
 #include <climits>
+#include <cmath>
 #include <memory>
 
 namespace {
@@ -233,7 +234,11 @@ QString GeneratorTools::requestFromArgs(const QJsonObject &args, MidiComposerBac
     spec->endTick = integer("endTick", -1, -1, INT_MAX);
     spec->trackIndexes.clear();
     for (const QJsonValue &v : args.value(QStringLiteral("trackIndexes")).toArray()) {
-        spec->trackIndexes.append(v.toInt(-1));
+        const double index = v.toDouble(-1.0);
+        if (!v.isDouble() || index < 0.0 || index > 65535.0 || index != std::floor(index)) {
+            return QStringLiteral("trackIndexes are track indexes (0 = the first track).");
+        }
+        spec->trackIndexes.append(int(index));
     }
     if (spec->source == GeneratorService::PromptSpec::Source::Range
             && r->mode == MidiComposerBackend::Mode::Continue
@@ -268,8 +273,9 @@ QString GeneratorTools::requestFromArgs(const QJsonObject &args, MidiComposerBac
     if (isNull(seed) || !seed.isDouble()) {
         r->seed = -1;
     } else {
-        const qint64 value = qint64(seed.toDouble());
-        r->seed = value < 0 ? 0 : (value > 2147483647 ? 2147483647 : value);
+        // clamped as a double: converting 1e300 to an integer is undefined
+        const double value = seed.toDouble();
+        r->seed = value < 0.0 ? 0 : (value > 2147483647.0 ? 2147483647 : qint64(value));
     }
     r->allowControllers = false;
     return QString();

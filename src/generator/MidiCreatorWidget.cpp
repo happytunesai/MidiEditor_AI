@@ -324,7 +324,7 @@ void MidiCreatorWidget::buildUi() {
                             "the guide tells them to ask before generating repeatedly."));
     cf->addRow(_aiTools);
     connect(_aiTools, &QCheckBox::toggled, this, [](bool on) {
-        AppPaths::settings()->setValue(QStringLiteral("Generator/ai_tools"), on);
+        GeneratorService::instance()->setAiToolsEnabled(on);
     });
     auto *privacy = new QLabel(tr("The prompt material (selection or bars) is sent to this "
                                   "server. Hugging Face Spaces run on shared GPUs with a daily "
@@ -397,8 +397,11 @@ void MidiCreatorWidget::saveSettings() {
 
 void MidiCreatorWidget::applyConnection() {
     // GeneratorService reads Generator/* - the tab only writes the settings.
+    // A running job keeps its server; the next start reads the settings again.
     saveSettings();
-    GeneratorService::instance()->reloadSettings();
+    if (!GeneratorService::instance()->isBusy()) {
+        GeneratorService::instance()->reloadSettings();
+    }
     updateAccount();
 }
 
@@ -420,7 +423,7 @@ void MidiCreatorWidget::updateAccount() {
 void MidiCreatorWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
     updateAccount(); // the Settings may have changed since
-    if (!_schemaRequested) {
+    if (!_schemaRequested && !GeneratorService::instance()->isBusy()) {
         _schemaRequested = true;
         refreshSchema(false);
     }
@@ -429,6 +432,11 @@ void MidiCreatorWidget::showEvent(QShowEvent *event) {
 
 void MidiCreatorWidget::checkSpace() {
     applyConnection();
+    if (GeneratorService::instance()->isBusy()) {
+        // the job shares the connection: its end would drop this lookup
+        _spaceStatus->setText(tr("A generation is running - check again when it is done."));
+        return;
+    }
     MidiComposerBackend *backend = GeneratorService::instance()->backend();
     const QString id = backend->spaceId();
     if (id.isEmpty()) {
@@ -725,6 +733,7 @@ void MidiCreatorWidget::onJobStarted(int jobId) {
 void MidiCreatorWidget::onJobFinished(int jobId) {
     showJob(jobId);
     setBusy(false);
+    fillChoicesAfterJob();
     const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
     if (!job) {
         return;
@@ -746,6 +755,7 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
 void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
     Q_UNUSED(jobId);
     setBusy(false);
+    fillChoicesAfterJob();
     QString text = tr("Failed: %1").arg(error);
     if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
         text += GeneratorAccount::token().isEmpty()
@@ -849,9 +859,21 @@ void MidiCreatorWidget::insertVariant(int index) {
     setStatus(text);
 }
 
+void MidiCreatorWidget::fillChoicesAfterJob() {
+    // The tab was first shown while a job ran (no schema request then): the
+    // job read the configuration itself.
+    if (!_schemaRequested && GeneratorService::instance()->backend()->schema().valid) {
+        _schemaRequested = true;
+        fillChoices();
+    }
+}
+
 void MidiCreatorWidget::setBusy(bool busy) {
     _generateButton->setEnabled(!busy);
     _cancelButton->setEnabled(busy);
+    // a running job keeps its server (the Default buttons only write the settings then)
+    _url->setEnabled(!busy);
+    _orpheusUrl->setEnabled(!busy);
     _progress->setVisible(busy);
     if (busy) {
         _progress->setRange(0, 0);

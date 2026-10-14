@@ -248,6 +248,36 @@ private slots:
         QVERIFY(!tooDense.error.isEmpty());
     }
 
+    // A tempo curve puts its tempo events into the prompt's conductor: they
+    // count against the budget like notes (the model reads the first n events).
+    void build_tempoCurveCountsAgainstTheBudget() {
+        Song s = makeSong();
+        for (int tick = 96; tick < 4 * 768; tick += 96) { // an eighth-note ramp, 31 events
+            place(s.f, new TempoChangeEvent(17, 500000 - tick * 10, s.f->track(0)), 17, tick);
+        }
+        MidiSnippet::Options o;
+        o.startTick = 0;
+        o.endTick = 4 * 768;
+        // full window: 20 notes + 2 programs + tempo 1 + 31 + meter + key = 56
+        // (counting the conductor as 3 events said 25 and kept every bar)
+        o.maxEvents = 40;
+        const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        // bar 2 on: 15 + 2 + (1 + 23) + 2 = 43; bar 3 on: 10 + 2 + (1 + 15) + 2 = 30
+        QCOMPARE(r.barsDropped, 2);
+        QCOMPARE(r.startTick, 2 * 768);
+        QCOMPARE(r.eventCount, 30);
+        QVERIFY(r.eventCount <= o.maxEvents);
+
+        // announced channels count too: one program change each
+        o.maxEvents = 30;
+        o.seedChannels = {5};
+        const MidiSnippet::Result seeded = MidiSnippet::build(s.f, o);
+        QVERIFY2(seeded.ok, qPrintable(seeded.error));
+        QCOMPARE(seeded.barsDropped, 3);
+        QVERIFY(seeded.eventCount <= o.maxEvents);
+    }
+
     void build_selectionOnlyAndMutedTracks() {
         Song s = makeSong();
         MidiSnippet::Options o;

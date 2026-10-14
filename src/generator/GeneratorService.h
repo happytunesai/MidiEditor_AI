@@ -73,10 +73,14 @@ public:
     /** Our name for every model of both backends, midi-composer's first (from
      *  its schema once read, else empty) and Orpheus' (known names). */
     QStringList allModels() const;
-    /** Server URL and HF token from Generator/* (the panel calls it after edits). */
+    /** Server URL and HF token from Generator/* (the panel calls it after edits).
+     *  No-op while a job runs: it keeps its server; start() reads them again. */
     void reloadSettings();
     /** Opt-in: may MidiPilot and MCP clients start generations? (Generator/ai_tools) */
     static bool aiToolsEnabled();
+    /** Switches the opt-in; aiToolsChanged() tells the MCP server, whose
+     *  clients must list their tools again. */
+    void setAiToolsEnabled(bool enabled);
 
     bool isBusy() const;
     int runningJobId() const;
@@ -88,8 +92,8 @@ public:
 
     using Done = std::function<void(const Job &job)>;
     /** Starts a job. Returns its id, or 0 with \a error (busy, no prompt).
-     *  \a done is called once when the job finishes or fails - never after
-     *  cancel(). */
+     *  \a done is called once when the job finishes, fails or is cancelled
+     *  (error "Cancelled.") - a caller that cancels drops its callback first. */
     int start(const MidiComposerBackend::Request &request, const MidiSnippet::Result &prompt,
               MidiFile *origin, const QString &source, Done done, QString *error);
     /** Stops waiting for the running job (the Space finishes it anyway). */
@@ -122,6 +126,7 @@ signals:
     void jobFinished(int id);
     void jobFailed(int id, const QString &error);
     void jobCancelled(int id);
+    void aiToolsChanged(bool enabled);
 
 private:
     explicit GeneratorService(QObject *parent = nullptr);

@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QJsonValue>
 
+#include <algorithm>
 #include <cmath>
 
 const char *const OrpheusBackend::kUrl = "https://asigalov61-orpheus-music-transformer.hf.space";
@@ -209,8 +210,11 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
     QByteArray input;
     if (_compose) {
         const bool drums = !request.drumKit.isEmpty() && request.drumKit != QLatin1String("None");
-        if (request.instrumentPrograms.isEmpty() && !drums) {
-            fail(tr("Orpheus composes from instruments: choose at least one instrument or the drums."));
+        // the Space marks the prompt's end by its last pitched note: drums
+        // alone make it fail
+        if (request.instrumentPrograms.isEmpty()) {
+            fail(tr("Orpheus composes from instruments: choose at least one pitched instrument "
+                    "(drums alone are not enough)."));
             return;
         }
         const QString meter = request.timeSignature;
@@ -227,6 +231,14 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
         }
         input = OrpheusConvert::withJoinNotes(request.promptSmf);
         _sent = OrpheusConvert::read(input);
+        const bool pitched = std::any_of(_sent.notes.cbegin(), _sent.notes.cend(), [](const OrpheusConvert::Note &n) {
+            return n.program != OrpheusConvert::kDrums;
+        });
+        if (!pitched) {
+            fail(tr("Orpheus continues from pitched instruments - the prompt has drums only. "
+                    "Use midi-composer for it, or include an instrument."));
+            return;
+        }
     }
 
     auto uploadAndGenerate = [this, request, input]() {

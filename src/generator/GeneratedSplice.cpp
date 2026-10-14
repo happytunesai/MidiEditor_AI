@@ -60,8 +60,13 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
               });
     for (const MidiSnippet::PromptNote &pn : promptNotes) {
         const double expected = double(pn.tick) * double(generatedTpq) / double(srcTpq);
+        // Instruments in unison share pitch and tick: among equally close
+        // candidates the one on this channel's snippet track wins, so the
+        // votes do not swap the doubled instruments.
+        const int promptTrack = int(prompt.channels.indexOf(pn.channel)) + 1;
         int best = -1;
         double bestDistance = tolerance;
+        bool bestOnTrack = false;
         for (int i = 0; i < out.size(); ++i) {
             const OutNote &o = out[i];
             if (double(o.tick) > expected + tolerance) {
@@ -71,9 +76,11 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
                 continue;
             }
             const double d = std::fabs(double(o.tick) - expected);
-            if (d <= bestDistance) {
+            const bool onTrack = promptTrack > 0 && o.trackIndex == promptTrack;
+            if (d < bestDistance || (d == bestDistance && (onTrack || !bestOnTrack))) {
                 bestDistance = d;
                 best = i;
+                bestOnTrack = onTrack;
             }
         }
         if (best < 0) {
@@ -164,18 +171,25 @@ ParsedSmf parseSmf(const QByteArray &smf) {
     if (n < 14 || smf.left(4) != "MThd") {
         return p;
     }
-    const int headerLength = (b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7];
+    // Chunk lengths are unsigned 32 bit: a corrupt reply must not move the
+    // read position outside the buffer.
+    const auto chunkLength = [b](int at) {
+        return (quint32(b[at]) << 24) | (quint32(b[at + 1]) << 16) | (quint32(b[at + 2]) << 8) | quint32(b[at + 3]);
+    };
+    const quint32 headerLength = chunkLength(4);
+    if (headerLength > quint32(n - 8)) {
+        return p;
+    }
     p.tpq = (b[12] << 8) | b[13];
     if (p.tpq <= 0 || (p.tpq & 0x8000)) {
         return p; // SMPTE timing is not something the model writes
     }
     bool meterSeen = false;
-    int pos = 8 + headerLength;
+    int pos = 8 + int(headerLength);
     int trackIndex = -1;
     while (pos + 8 <= n) {
         const QByteArray id = smf.mid(pos, 4);
-        const int length = (b[pos + 4] << 24) | (b[pos + 5] << 16) | (b[pos + 6] << 8) | b[pos + 7];
-        const int end = qMin(n, pos + 8 + qMax(0, length));
+        const int end = pos + 8 + int(qMin<quint32>(chunkLength(pos + 4), quint32(n - pos - 8)));
         int i = pos + 8;
         pos = end;
         if (id != "MTrk") {

@@ -2597,6 +2597,21 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     add_test(NAME Orpheus COMMAND test_orpheus)
 
+    # The resource monitor for local models, its pure part: the Windows GPU
+    # counters' instance names, the Task Manager's GPU utilisation, local
+    # server ports, Ollama's loaded models.
+    add_executable(test_resource_stats
+        test_resource_stats.cpp
+        ../src/generator/ResourceStats.cpp
+    )
+    target_include_directories(test_resource_stats PRIVATE ../src/generator)
+    target_link_libraries(test_resource_stats PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME ResourceStats COMMAND test_resource_stats)
+
     # The whole pipeline against the REAL Space (uses its GPU quota). Built
     # and registered with the option, but every test function SKIPs unless
     # MIDICREATOR_LIVE=1 is set - plain ctest runs never touch the network:
@@ -2657,7 +2672,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus ResourceStats PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
     endif()
 endif()

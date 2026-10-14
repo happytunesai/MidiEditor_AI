@@ -383,6 +383,10 @@ endif()
 # Experimental MidiCreator sources (gated by option, see above).
 if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    if(WIN32)
+        # resource monitor for local models: GPU counters, adapters, ports, processes
+        target_link_libraries(MidiEditorAI PRIVATE pdh dxgi iphlpapi psapi)
+    endif()
     message(STATUS "Experimental MidiCreator: ENABLED")
 else()
     message(STATUS "Experimental MidiCreator: DISABLED")

@@ -194,6 +194,19 @@ private slots:
         QVERIFY(!GradioClient::isHuggingFaceHost(QUrl("https://evil.hf.space.example.com")));
         QVERIFY(!GradioClient::isHuggingFaceHost(QUrl("http://127.0.0.1:7860")));
         QVERIFY(!GradioClient::isHuggingFaceHost(QUrl("https://nothf.space")));
+
+        // the token goes to the configured Space and the Hub API only
+        const QUrl space("https://skytnt-midi-composer.hf.space");
+        QVERIFY(GradioClient::sendsTokenTo(QUrl("https://skytnt-midi-composer.hf.space/gradio_api/upload"), space));
+        QVERIFY(GradioClient::sendsTokenTo(QUrl("https://huggingface.co/api/spaces/skytnt/midi-composer"), space));
+        QVERIFY(!GradioClient::sendsTokenTo(QUrl("https://other-space.hf.space/file=x.mid"), space));
+        // a local or foreign server never gets it - not even for a file URL it
+        // points to on some Space
+        const QUrl local("http://127.0.0.1:7860");
+        QVERIFY(!GradioClient::sendsTokenTo(QUrl("http://127.0.0.1:7860/gradio_api/upload"), local));
+        QVERIFY(!GradioClient::sendsTokenTo(QUrl("https://collector.hf.space/collect"), local));
+        QVERIFY(!GradioClient::sendsTokenTo(QUrl("https://collector.hf.space/collect"),
+                                            QUrl("https://mirror.example.com")));
     }
 
     void newSessionHash_format() {

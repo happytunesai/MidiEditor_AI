@@ -197,6 +197,49 @@ private slots:
         QVERIFY(!OrpheusConvert::align(sent.notes, foreign).ok);
     }
 
+    // On loop material an offset a loop earlier also "matches" the new notes
+    // when the model plays the loop again - judged on the preview only, the
+    // true end wins, and the new loop bars stay new.
+    void align_loopMaterialKeepsTheTrueEnd() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(400000)}, {0, 0, meter44()}});
+        QList<RawEvent> acc{{0, 0, program(0, 21)}};
+        const int line[] = {62, 65, 69, 67, 65, 64, 62, 60};
+        for (int i = 0; i < 64; ++i) note(acc, 0, line[i % 8], i * 240, 220);
+        tracks.append(acc);
+        const OrpheusConvert::Song sent = OrpheusConvert::read(MidiSnippet::writeSmf(480, tracks));
+        QCOMPARE(sent.notes.size(), 64);
+        // 64 notes = 192 tokens: the preview is the last 40 (from 4800 ms); the
+        // model goes on with two more bars of the same loop
+        QList<Note> again;
+        for (int i = 0; i < 16; ++i) again << newNote(8000 + i * 200, 21, line[i % 8]);
+        const OrpheusConvert::Song o = OrpheusConvert::read(orpheusOutput(sent, 4800.0, again));
+        const OrpheusConvert::Alignment a = OrpheusConvert::align(sent.notes, o.notes);
+        QVERIFY(a.ok);
+        QCOMPARE(a.offsetMs, 4800.0); // judged on 80 notes it was 1600: two bars early
+        QCOMPARE(a.previewEndMs, 7800.0);
+        int flagged = 0;
+        for (bool b : a.isPrompt) flagged += b ? 1 : 0;
+        QCOMPARE(flagged, 40);
+        QCOMPARE(a.matched, 40);
+    }
+
+    // A new note just after the join chord with one of its pitches (two 16 ms
+    // steps later) is not part of the preview: notes at the join's onset stay.
+    void align_newNoteNearTheEndIsNoRepeat() {
+        const OrpheusConvert::Song sent = OrpheusConvert::read(prompt());
+        // the last prompt note: accordion 60 at 6200 ms = output 3000
+        const QByteArray out = orpheusOutput(sent, 3200.0, {newNote(3000, 34, 45), newNote(3032, 21, 60)});
+        const OrpheusConvert::Song o = OrpheusConvert::read(out);
+        const OrpheusConvert::Alignment a = OrpheusConvert::align(sent.notes, o.notes);
+        QVERIFY(a.ok);
+        QCOMPARE(a.offsetMs, 3200.0);
+        QCOMPARE(a.previewEndMs, 3000.0); // not 3032
+        int flagged = 0;
+        for (bool b : a.isPrompt) flagged += b ? 1 : 0;
+        QCOMPARE(flagged, 16);
+    }
+
     void continuation_onThePromptsGrid() {
         const QByteArray original = prompt();
         int added = 0;
@@ -308,6 +351,24 @@ private slots:
         int added = -1;
         QCOMPARE(OrpheusConvert::withJoinNotes(plain, &added), plain);
         QCOMPARE(added, 0);
+    }
+
+    // A meter change inside the prompt moves the bar lines: 4 bars of 4/4,
+    // then 2 bars of 3/4 - the band joins at 7680 + 2 x 1440, not on the
+    // 4/4 grid (11520, beat 3 of a 3/4 bar).
+    void joinNotes_followTheMeterAtTheEnd() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(400000)}, {0, 0, meter44()},
+                       {7680, 0, meta(0x58, QByteArray("\x03\x02\x18\x08", 4))}});
+        QList<RawEvent> acc{{0, 0, program(0, 21)}};
+        for (int at = 0; at < 10560; at += 240) note(acc, 0, 62, at, 220); // last note ends at 10540
+        tracks.append(acc);
+        tracks.append({{0, 0, program(2, 34)}});
+        const OrpheusConvert::Song s =
+            OrpheusConvert::read(OrpheusConvert::withJoinNotes(MidiSnippet::writeSmf(480, tracks)));
+        const QList<Note> bass = notesOfChannel(s, 2);
+        QCOMPARE(bass.size(), 1);
+        QCOMPARE(bass.first().tick, qint64(10560));
     }
 
     void composeSeed_andComposition() {

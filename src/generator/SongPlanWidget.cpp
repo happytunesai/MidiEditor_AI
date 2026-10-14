@@ -108,7 +108,7 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     });
     connect(builder, &SongBuilder::finished, this, [this](const QString &summary) {
         log(summary);
-        setStatus(summary + tr(" Play it - every section is one undo step."));
+        setStatus(summary + tr(" Play it - every section is one undo step (a variation two)."));
         updateButtons();
     });
     connect(builder, &SongBuilder::failed, this, [this](const QString &error) {
@@ -519,7 +519,8 @@ void SongPlanWidget::createPlan() {
 
 void SongPlanWidget::refinePlan() {
     const QString instruction = _refine->text().trimmed();
-    if (instruction.isEmpty() || !_plan.ok) {
+    // Enter while the plan is still being written keeps the typed instruction
+    if (instruction.isEmpty() || !_plan.ok || SongBuilder::instance()->isPlanning()) {
         return;
     }
     log(tr("You: %1").arg(instruction));
@@ -633,6 +634,8 @@ void SongPlanWidget::updateButtons() {
     _planButton->setEnabled(!building && !planning);
     _refineButton->setEnabled(!building && !planning && _plan.ok);
     _refine->setEnabled(!building && _plan.ok);
+    // the build works on its own copy: an edit now would only scramble the table
+    _planJson->setReadOnly(building);
     _buildButton->setEnabled(!building && !planning && _plan.ok);
     _stopButton->setEnabled(building);
     _resumeButton->setEnabled(!building && builder->canResume());

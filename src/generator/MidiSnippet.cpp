@@ -10,8 +10,10 @@
 #include "../MidiEvent/TimeSignatureEvent.h"
 
 #include <QCoreApplication>
+#include <QHash>
 #include <QMap>
 #include <QSet>
+#include <QVector>
 
 #include <algorithm>
 
@@ -59,6 +61,21 @@ void metaEvents(QMultiMap<int, MidiEvent *> *map, int tick, int endTick,
     if (inEffect) {
         out.append({0, 0, inEffect->save()});
     }
+}
+
+// The ticks of every event of type T, ascending.
+template <typename T>
+QVector<int> ticksOf(QMultiMap<int, MidiEvent *> *map) {
+    QVector<int> ticks;
+    if (!map) {
+        return ticks;
+    }
+    for (auto it = map->cbegin(); it != map->cend(); ++it) {
+        if (dynamic_cast<T *>(it.value())) {
+            ticks.append(it.key());
+        }
+    }
+    return ticks;
 }
 
 } // namespace
@@ -172,18 +189,39 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
         return r;
     }
 
+    QMultiMap<int, MidiEvent *> *keyMap = file->channel(16) ? file->channel(16)->eventMap() : nullptr;
     // Count what the model will see; drop whole bars from the front until it
-    // fits the budget (the model reads the FIRST n events only).
+    // fits the budget (the model reads the FIRST n events only): the notes,
+    // one program per channel (announced ones too) and the conductor - a
+    // tempo curve puts many tempo events there. Sorted once: a long range
+    // drops many bars.
+    QVector<int> noteTicks;
+    QHash<int, int> lastTickOf; // channel -> its last note
+    for (const Note &note : notes) {
+        noteTicks.append(note.tick);
+        lastTickOf[note.channel] = qMax(lastTickOf.value(note.channel, -1), note.tick);
+    }
+    std::sort(noteTicks.begin(), noteTicks.end());
+    const QVector<int> metaTicks[] = {ticksOf<TempoChangeEvent>(file->tempoEvents()),
+                                      ticksOf<TimeSignatureEvent>(file->timeSignatureEvents()),
+                                      ticksOf<KeySignatureEvent>(keyMap)};
     auto countFrom = [&](int from) {
-        int n = 0;
+        int n = int(noteTicks.cend() - std::lower_bound(noteTicks.cbegin(), noteTicks.cend(), from));
         QSet<int> chans;
-        for (const Note &note : notes) {
-            if (note.tick >= from) {
-                ++n;
-                chans.insert(note.channel);
-            }
+        for (auto it = lastTickOf.cbegin(); it != lastTickOf.cend(); ++it) {
+            if (it.value() >= from) chans.insert(it.key());
         }
-        return n + int(chans.size()) + 3; // + one program per channel + tempo/meter/key
+        for (int ch : options.seedChannels) {
+            if (ch >= 0 && ch < 16) chans.insert(ch);
+        }
+        n += int(chans.size());
+        // like metaEvents(): the one in effect at `from` + the changes inside
+        for (const QVector<int> &ticks : metaTicks) {
+            const auto after = std::upper_bound(ticks.cbegin(), ticks.cend(), from);
+            n += (after != ticks.cbegin() ? 1 : 0)
+                 + int(std::lower_bound(after, ticks.cend(), options.endTick) - after);
+        }
+        return n;
     };
     while (countFrom(start) > options.maxEvents) {
         int s = 0, e = 0;
@@ -206,9 +244,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     QList<RawEvent> conductor;
     metaEvents<TempoChangeEvent>(file->tempoEvents(), start, options.endTick, conductor);
     metaEvents<TimeSignatureEvent>(file->timeSignatureEvents(), start, options.endTick, conductor);
-    if (MidiChannel *meta = file->channel(16)) {
-        metaEvents<KeySignatureEvent>(meta->eventMap(), start, options.endTick, conductor);
-    }
+    metaEvents<KeySignatureEvent>(keyMap, start, options.endTick, conductor);
     tracks.append(conductor);
     int eventCount = conductor.size();
 

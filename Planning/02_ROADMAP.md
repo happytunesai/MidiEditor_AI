@@ -13760,6 +13760,49 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   Orpheus) in 40 s with the same scores as through the Spaces - no quota and nothing
   leaves the machine. The Orpheus model repo also has fine-tuned checkpoints the Space
   does not offer (Mono Melodies, Loops, Karaoke, ...) - a local server could serve them.
+  **Branch review (2026-10-14):** six read-only review lanes over the whole branch
+  (network/token, Orpheus conversion, MIDI splice/import, Song Builder, job service +
+  agent/MCP, UI wiring), every finding traced again before a fix. Fixed: a cancel from
+  elsewhere (the MidiCreator tab, an agent) left the waiting caller hanging - the job's
+  callback now always runs (error "Cancelled."), the Song Builder stops resumably and
+  cancels only its own job; a crash when the song's tab closed during a "vary"
+  generation; the HF token went to any *.hf.space host a server named in its answer -
+  now only the configured Space and huggingface.co, same-origin redirects only; a URL
+  edit during a job re-targeted the running session (settings apply at the next
+  start); Orpheus alignment on loop material (judged on 80 output notes, an offset a
+  loop earlier also "matched" new notes that repeat the loop and placed the variant
+  bars early - now judged on notes that surely belong to the preview, the last 120
+  prompt tokens = at least the last 40 notes; a new note just behind the prompt's end
+  no longer counts as a repeat); a drums-only Orpheus prompt made the Space fail
+  (rejected with a clear message, the Song Builder continues such a section with
+  midi-composer); the join notes followed the first meter, not the one in effect at
+  the prompt's end; corrupt SMF chunk lengths could read outside the buffer; unison doubling
+  could swap two instruments' continuations (ties go to the channel's own snippet
+  track); tempo curves were not counted in the prompt budget (and the budget loop is
+  no longer bars x notes); a variant with nothing to place was accepted (now the next
+  best, else the section fails resumably); band tracks are checked again before
+  placing; trackIndexes/seed arguments validated; the generator stops at shutdown;
+  switching the AI-tool opt-in tells MCP clients to list their tools again; smaller
+  UI fixes (refine while planning, plan JSON read-only during a build, timeouts named
+  as such). Documented instead of changed: a variation is two undo steps.
+  **Resource monitor (2026-10-14):** a fourth dock tab "Monitor" - a task manager for
+  local models: two-minute graphs of CPU, memory, GPU utilisation (the busiest engine,
+  as the Task Manager counts it - CUDA work showed up on the "3D" engine here), dedicated
+  and shared GPU memory; the light area is the machine, the strong one the local model
+  servers. Below: midi-composer, Orpheus, MidiPilot's connection and Ollama profiles -
+  the process listening on the port plus its children (CPU, RAM, VRAM, GPU), the models
+  Ollama keeps loaded (/api/ps, share on the GPU), and the processes with the most video
+  memory. Windows only (PDH GPU counters, DXGI for the adapter, the TCP table for the
+  ports); samples once a second in a worker thread while the dock is open. Live with
+  the local Orpheus server: idle it holds its models in RAM (11 GB, 0 VRAM); composing
+  showed GPU 95 % and 6.9 GB VRAM, all attributed to the server's process (the port's
+  owner is the venv launcher's child - found through the TCP table).
+  Observation from that run: Orpheus compose from the seed drifts off our beat in
+  some variants - on the grid for the first bars, then off for a stretch, sometimes
+  back on (its clock is 16 ms steps, not beats); the fine 1/24 snap holds those notes.
+  Possible fix: follow the variant's own beat (a local tempo fit) instead of the
+  prompt's tempo map. Continuations with long context (the Song Builder) stayed on
+  the grid.
   Next: play with it (evaluation), then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).

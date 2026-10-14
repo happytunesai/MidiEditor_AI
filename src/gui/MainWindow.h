@@ -84,6 +84,7 @@ class PostUpdateDialog;
 class MidiPilotWidget;
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 class MidiCreatorWidget;
+class ResourceMonitorWidget;
 class SongPlanWidget;
 #endif
 class MidiVisualizerWidget;
@@ -2062,6 +2063,8 @@ private:
     QTabWidget *_midiPilotTabs = nullptr;
     MidiCreatorWidget *_midiCreatorWidget = nullptr;
     SongPlanWidget *_songPlanWidget = nullptr;
+    /** A task manager for local models (CPU, memory, GPU, VRAM, the servers). */
+    ResourceMonitorWidget *_resourceMonitor = nullptr;
 #endif
 
 #ifdef FLUIDSYNTH_SUPPORT

@@ -137,7 +137,8 @@ text:
   before you start; the call takes minutes. "weirdness" (0-1) sets the
   generator's randomness, "accuracy" (0-1) how strictly variants must match.
 - The song opens as a new tab: one track per band instrument, section markers,
-  each section one undo step. Afterwards inspect it (get_document_overview,
+  each section one undo step (a variation two: the bars it takes over, then the
+  new part). Afterwards inspect it (get_document_overview,
   query_events) and refine with the editor tools.
 
 ### Limits

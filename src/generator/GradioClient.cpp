@@ -64,10 +64,24 @@ QNetworkRequest GradioClient::makeRequest(const QUrl &url) const {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setTransferTimeout(kJsonTimeoutMs);
-    if (!_token.isEmpty() && isHuggingFaceHost(url)) {
+    if (!_token.isEmpty() && sendsTokenTo(url, _root)) {
         request.setRawHeader("Authorization", "Bearer " + _token.toUtf8());
+        // and never on to another host
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                             QNetworkRequest::SameOriginRedirectPolicy);
     }
     return request;
+}
+
+bool GradioClient::sendsTokenTo(const QUrl &url, const QUrl &root) {
+    // The configured Space itself and the Hub's own API - not a host a server
+    // names in its answer (a file URL on another Space would get the token).
+    if (!isHuggingFaceHost(url)) {
+        return false;
+    }
+    const QString host = url.host().toLower();
+    return host == QLatin1String("huggingface.co")
+        || (isHuggingFaceHost(root) && host == root.host().toLower());
 }
 
 QUrl GradioClient::apiUrl(const QString &path) const {
@@ -95,6 +109,13 @@ void GradioClient::cancel() {
 }
 
 QString GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray &body) {
+    // Our own cancel() never gets here (the generation check drops it): an
+    // abort is the transfer timeout or a download that grew too large.
+    if (reply->error() == QNetworkReply::OperationCanceledError) {
+        return reply->property("tooLarge").toBool()
+            ? tr("The file is larger than %1 MB.").arg(kMaxDownloadBytes / (1024 * 1024))
+            : tr("No answer from the server for %1 s.").arg(kJsonTimeoutMs / 1000);
+    }
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     QString detail;
     const QJsonDocument doc = QJsonDocument::fromJson(body);
@@ -293,6 +314,7 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
     const int gen = _generation;
     connect(reply, &QNetworkReply::downloadProgress, this, [reply](qint64 received, qint64) {
         if (received > kMaxDownloadBytes) {
+            reply->setProperty("tooLarge", true);
             reply->abort();
         }
     });

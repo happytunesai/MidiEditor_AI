@@ -173,6 +173,11 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
             continue;
         }
         for (NoteOnEvent *on : notesIn(variant, ch, entry, entry + span)) {
+            // with another resolution a note at the very end can round onto
+            // the next section's first tick
+            if (GeneratedSplice::targetTick(on->midiTime() - entry, variantTpq, songTpq, start) >= end) {
+                continue;
+            }
             TrackImport::Track &t = byTarget[target];
             t.existing = tracks.value(target);
             t.events.append(on);

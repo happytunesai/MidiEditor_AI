@@ -110,6 +110,10 @@ public:
     static QUrl fileUrl(const QJsonValue &fileData, const QUrl &root, const QString &prefix);
     /** True for hosts the HF token may be sent to. */
     static bool isHuggingFaceHost(const QUrl &url);
+    /** True when a request to \a url carries the token: the configured
+     *  Space (\a root on a Hugging Face host) or huggingface.co itself - never
+     *  another host a server's answer points to. */
+    static bool sendsTokenTo(const QUrl &url, const QUrl &root);
     /**  root as a string without trailing slashes (the base for paths). */
     static QString baseOf(const QUrl &root);
 

@@ -154,7 +154,10 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "AutoUpdater.h"
 #include "MidiPilotWidget.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/GeneratorService.h"
 #include "../generator/MidiCreatorWidget.h"
+#include "../generator/ResourceMonitorWidget.h"
+#include "../generator/SongBuilder.h"
 #include "../generator/SongPlanWidget.h"
 #endif
 #include "DocumentManager.h"
@@ -1275,6 +1278,13 @@ MainWindow::MainWindow(QString initFile)
                                         "language model plans, the MIDI model composes"));
     _midiPilotTabs->setTabToolTip(2, tr("Experimental: MIDI generation with a Hugging Face "
                                         "model, every knob (playground build)"));
+    // A task manager for local models: samples only while the dock is open.
+    _resourceMonitor = new ResourceMonitorWidget(this);
+    _midiPilotTabs->addTab(_resourceMonitor, tr("Monitor"));
+    _midiPilotTabs->setTabToolTip(3, tr("Experimental: CPU, memory, GPU and video memory, and "
+                                        "what the local model servers use"));
+    connect(_midiPilotDock, &QDockWidget::visibilityChanged, _resourceMonitor,
+            [this](bool visible) { _resourceMonitor->setActive(visible); });
     _midiPilotDock->setWidget(_midiPilotTabs);
 #else
     _midiPilotDock->setWidget(_midiPilotWidget);
@@ -1306,6 +1316,11 @@ MainWindow::MainWindow(QString initFile)
     // broadcastToolsChanged() existed but nothing ever called it.
     connect(_midiPilotWidget, &MidiPilotWidget::ffxivModeChanged,
             _mcpServer, [this]() { _mcpServer->broadcastToolsChanged(); });
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // the generator tools come and go with their opt-in the same way
+    connect(GeneratorService::instance(), &GeneratorService::aiToolsChanged,
+            _mcpServer, [this]() { _mcpServer->broadcastToolsChanged(); });
+#endif
     // v2.5.0: one status-bar line per MCP tool call. Until now an MCP client
     // was visible only through its Protocol entries - reads and file
     // operations (not undo steps) left no trace at all. Strings concatenated,
@@ -1710,6 +1725,13 @@ void MainWindow::beginShutdown() {
     if (_midiPilotWidget) {
         _midiPilotWidget->abortActiveRequest();
     }
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The generator outlives the window (app-level singletons): a reply in
+    // the pump below would place notes while the views are gone. Stop first -
+    // it ends the builder's language-model pick too.
+    SongBuilder::instance()->stop();
+    GeneratorService::instance()->cancel();
+#endif
 }
 
 void MainWindow::performEarlyCleanup() {
