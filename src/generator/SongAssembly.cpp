@@ -149,7 +149,7 @@ int SongAssembly::ticksPerBar(MidiFile *song, const SongPlan::Plan &plan) {
 
 int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                                 const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                const QString &label, int entryTick) {
+                                const QString &label, int entryTick, const QSet<int> &onlyChannels) {
     if (!song || !variant || end <= start) {
         return 0;
     }
@@ -168,7 +168,8 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
         } else {
             target = layout.channelForProgram(variant->channel(ch)->progAtTick(0));
         }
-        if (target < 0 || !tracks.contains(target)) {
+        if (target < 0 || !tracks.contains(target)
+            || (!onlyChannels.isEmpty() && !onlyChannels.contains(target))) {
             continue;
         }
         for (NoteOnEvent *on : notesIn(variant, ch, entry, entry + span)) {

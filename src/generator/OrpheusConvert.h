@@ -91,7 +91,7 @@ Alignment align(const QList<Note> &prompt, const QList<Note> &output, double tol
 struct Converted {
     bool ok = false;
     QString error;
-    QByteArray smf;        ///< 480 tpq on the prompt's grid
+    QByteArray smf;        ///< 480 tpq on the prompt's grid, onsets on a musical grid
     int newNotes = 0;
     int matched = 0;
     int droppedLeadIn = 0; ///< stray notes before the end of the preview
@@ -117,10 +117,12 @@ struct Seed {
     int notes = 0;
 };
 /** The compose seed (Orpheus' own way - a few drum hits and a chord of the
- *  instruments - but on OUR grid): a count-in bar of hi-hats at \a bpm in
- *  \a numerator / \a denominator, then on the next downbeat a chord of the
- *  key's tonic triad, one note per instrument in its register (+ a kick with
- *  \a drums). The model takes over tempo, meter, key and instruments from it.
+ *  instruments - but on OUR grid): a count-in bar in eighths at \a bpm in
+ *  \a numerator / \a denominator (with \a drums hi-hats, a kick on the one and
+ *  a snare in the middle; else the first instrument arpeggiates the tonic
+ *  chord), then on the next downbeat a chord of the key's tonic triad, one
+ *  note per instrument in its register (+ a kick). The model takes over
+ *  tempo, meter, key and instruments from it.
  *  \a key in the usual spellings ("Dm", "F#", "Bb", "E♭m"); "auto" = C. */
 Seed composeSeed(const QList<int> &programs, bool drums, int bpm, int numerator, int denominator,
                  const QString &key);
@@ -130,10 +132,13 @@ Seed composeSeed(const QList<int> &programs, bool drums, int bpm, int numerator,
  *  with the seed's tempo, meter and key. */
 Converted composition(const Seed &seed, const QByteArray &output, int gridPerQuarter = 24);
 
-/** \a prompt with its silent (announced) channels joining: one short note
- *  each at the bar line after the last note - a pitch of the last bar's
- *  harmony in the instrument's register, a kick on the drums. Returns the
- *  prompt unchanged when nothing is announced; \a added = notes added. */
+/** \a prompt with its silent (announced) channels joining: at the bar line
+ *  after the last note EVERY instrument plays one short note - the new ones
+ *  and the ones already playing (with the new ones alone Orpheus dropped
+ *  the others) - a pitch of the last bar's harmony in the instrument's
+ *  register (the lowest instrument gets the root), a kick on the drums.
+ *  Returns the prompt unchanged when nothing is announced; \a added = notes
+ *  added. */
 QByteArray withJoinNotes(const QByteArray &prompt, int *added = nullptr);
 
 /** Lowest pitch of an instrument's typical register (a chord tone is placed

@@ -312,9 +312,11 @@ void SongPlanWidget::buildUi() {
     _midiModel = new QComboBox(buildBox);
     _midiModel->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     _midiModel->setMinimumContentsLength(16);
-    _midiModel->setToolTip(tr("The model that writes the notes. Orpheus (asigalov61) continues the "
-                              "song best and returns 10 variants per section; midi-composer (skytnt) "
-                              "is faster. \"As in the plan\" uses the plan's \"model\" field."));
+    _midiModel->setToolTip(tr("The model that writes the notes. With Orpheus (asigalov61) every "
+                              "continue and variation comes from Orpheus (10 variants, the strongest "
+                              "continuation) while new material (compose) comes from midi-composer "
+                              "(skytnt), which takes tempo, meter, key and instruments natively. "
+                              "\"As in the plan\" uses the plan's \"model\" field."));
     modelRow->addWidget(_midiModel, 1);
     bl->addLayout(modelRow);
     connect(_midiModel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {

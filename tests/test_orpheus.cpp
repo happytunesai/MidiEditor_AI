@@ -11,8 +11,9 @@
  *  3. continuation(): the result in midi-composer's form - the prompt's own
  *     notes plus the new ones on the prompt's grid and channels (snapped),
  *     the lead-in and our join notes gone; GeneratedSplice maps it back.
- *  4. withJoinNotes(): announced instruments join on the bar line after the
- *     last note with a pitch of the last bar's harmony (a kick on drums).
+ *  4. withJoinNotes(): when instruments are announced the whole band joins on
+ *     the bar line after the last note, each with a pitch of the last bar's
+ *     harmony (the root to the lowest instrument, a kick on drums).
  *  5. composeSeed() / composition(): count-in and tonic chord on our tempo,
  *     meter and key; the result starts on the seed's downbeat, seed dropped.
  *  6. OrpheusBackend: model names, the Space schema, the 13 inputs.
@@ -200,7 +201,7 @@ private slots:
         const QByteArray original = prompt();
         int added = 0;
         const QByteArray sentBytes = OrpheusConvert::withJoinNotes(original, &added);
-        QCOMPARE(added, 2); // bass and drums join
+        QCOMPARE(added, 3); // the whole band joins: accordion, bass and drums
         const OrpheusConvert::Song sent = OrpheusConvert::read(sentBytes);
         const OrpheusConvert::Song orig = OrpheusConvert::read(original);
         // the join notes sit on the bar line after the last note: tick 7680 = 6400 ms;
@@ -255,6 +256,32 @@ private slots:
         QCOMPARE(perChannel.value(9), 1);
     }
 
+    // Orpheus' 16 ms steps do not divide the beat: an eighth at 150 BPM (200 ms)
+    // comes back as 192 and 208 ms by turns - the result lands on the eighths
+    // anyway, while a real thirty-second stays one.
+    void snap_jitteredEighthsLandOnTheGrid() {
+        const OrpheusConvert::Song orig = OrpheusConvert::read(prompt());
+        const OrpheusConvert::Song sent = OrpheusConvert::read(OrpheusConvert::withJoinNotes(prompt()));
+        // the preview starts at 3200 ms; the join chord sits at output 3200 (song 6400)
+        QList<Note> fresh;
+        double t = 3200.0;
+        for (int i = 0; i < 5; ++i) {
+            fresh << newNote(t, 21, 70 + i, 150);
+            t += (i % 2) ? 208.0 : 192.0;
+        }
+        fresh << newNote(3200.0 + 50.0, 34, 45, 40); // a thirty-second after the downbeat
+        const OrpheusConvert::Converted c =
+            OrpheusConvert::continuation(sent, orig, orpheusOutput(sent, 3200.0, fresh));
+        QVERIFY2(c.ok, qPrintable(c.error));
+        const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
+        QList<qint64> acc;
+        for (const Note &n : notesOfChannel(r, 0)) {
+            if (n.tick >= 7680) acc << n.tick;
+        }
+        QCOMPARE(acc, QList<qint64>({7680, 7920, 8160, 8400, 8640}));
+        QCOMPARE(notesOfChannel(r, 2).first().tick, qint64(7740));
+    }
+
     void joinNotes_announcedInstrumentsEnter() {
         const OrpheusConvert::Song s = OrpheusConvert::read(OrpheusConvert::withJoinNotes(prompt()));
         QCOMPARE(s.silentChannels, QList<int>());
@@ -265,6 +292,12 @@ private slots:
         // the last bar's strongest pitch class: D (62, 65, 69, 67, 65, 64, 62, 60 -> D twice)
         QCOMPARE(bass.first().pitch % 12, 2);
         QCOMPARE(notesOfChannel(s, 9).first().pitch, 36);
+        // the accordion, already playing, joins too (else Orpheus dropped it) - with the next
+        // pitch class of the harmony, the root went to the lowest instrument
+        const QList<Note> acc = notesOfChannel(s, 0);
+        QCOMPARE(acc.size(), 33);
+        QCOMPARE(acc.last().tick, qint64(7680));
+        QCOMPARE(acc.last().pitch, 65);
         // nothing announced: unchanged
         QList<QList<RawEvent>> tracks;
         tracks.append({{0, 0, tempo(500000)}});
@@ -284,7 +317,12 @@ private slots:
         QCOMPARE(s.tempos.first().second, 400000);
         QCOMPARE(s.numerator, 4);
         const QList<Note> hats = notesOfChannel(s, 9);
-        QCOMPARE(hats.size(), 5); // four hi-hats and the kick on the downbeat
+        QCOMPARE(hats.size(), 11); // eight hi-hat eighths, kick and snare, the kick on the downbeat
+        QCOMPARE(hats.first().pitch, 36);          // the kick on the one
+        QCOMPARE(hats.first().tick, qint64(0));
+        int snares = 0;
+        for (const Note &n : hats) snares += (n.pitch == 38 && n.tick == 960) ? 1 : 0;
+        QCOMPARE(snares, 1);                       // the snare in the middle of the bar
         QCOMPARE(hats.last().pitch, 36);
         QCOMPARE(hats.last().tick, qint64(1920));
         // the D minor triad, one tone per instrument in its register
@@ -296,7 +334,7 @@ private slots:
         const OrpheusConvert::Song quiet = OrpheusConvert::read(
             OrpheusConvert::composeSeed({73}, false, 90, 3, 4, "G").smf);
         QCOMPARE(notesOfChannel(quiet, 9).size(), 0);
-        QCOMPARE(notesOfChannel(quiet, 0).size(), 4); // 3 pulse notes + the chord tone
+        QCOMPARE(notesOfChannel(quiet, 0).size(), 7); // an arpeggio of 6 eighths + the chord tone
         QCOMPARE(notesOfChannel(quiet, 0).first().pitch % 12, 7);
 
         // Orpheus repeats the whole (short) seed, then composes; the downbeat

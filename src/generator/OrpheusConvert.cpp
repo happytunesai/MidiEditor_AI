@@ -74,6 +74,28 @@ QByteArray writeTracks(const QList<RawEvent> &conductor, const QList<int> &order
     return MidiSnippet::writeSmf(kOutTpq, tracks);
 }
 
+// Orpheus counts time in 16 ms steps, which do not divide our beat (an
+// eighth at 140 BPM is 13.4 steps: it writes 13 and 14 by turns). Onsets
+// snap to the coarsest musical grid within reach - sixteenths, then
+// sixteenth triplets, then thirty-seconds - else to 1/fine of a quarter.
+qint64 snapMusical(double ticks, int fine) {
+    auto nearest = [ticks](double grid) { return std::round(ticks / grid) * grid; };
+    const double q = double(kOutTpq);
+    const double sixteenth = nearest(q / 4.0);
+    if (std::fabs(ticks - sixteenth) <= q * 0.055) {
+        return qint64(std::llround(sixteenth));
+    }
+    const double triplet = nearest(q / 6.0);
+    if (std::fabs(ticks - triplet) <= q * 0.03) {
+        return qint64(std::llround(triplet));
+    }
+    const double thirtySecond = nearest(q / 8.0);
+    if (std::fabs(ticks - thirtySecond) <= q * 0.03) {
+        return qint64(std::llround(thirtySecond));
+    }
+    return qint64(std::llround(nearest(q / double(qMax(1, fine)))));
+}
+
 int requiredMatches(int promptNotes, int considered) {
     return qMax(qMin(3, promptNotes), int(0.25 * double(qMin(considered, promptNotes))));
 }
@@ -363,7 +385,7 @@ OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const S
     }
     c.matched = al.matched;
     const double step = double(kOutTpq) / double(qMax(1, gridPerQuarter));
-    auto snap = [step](double t) { return qint64(std::llround(std::round(t / step) * step)); };
+    auto snap = [gridPerQuarter](double t) { return snapMusical(t, gridPerQuarter); };
     const double scale = double(kOutTpq) / double(qMax(1, original.tpq));
 
     QHash<int, int> channelOfProgram;
@@ -496,25 +518,38 @@ OrpheusConvert::Seed OrpheusConvert::composeSeed(const QList<int> &programsIn, b
         ++s.notes;
         ++ch;
     }
+    // The count-in moves in eighths: four equal quarters made Orpheus go on
+    // in stiff quarters with every instrument in unison.
+    const int eighth = kOutTpq / 2;
+    const int eighths = int(bar / eighth);
     if (drums) {
         order.append(9);
         programOf.insert(9, 0);
-        for (int b = 0; b < s.numerator; ++b) {
-            notes[9].append({b * beat, 2, noteOn(9, 42, 70)});
-            notes[9].append({b * beat + beat / 2, 1, noteOff(9, 42)});
+        for (int e = 0; e < eighths; ++e) {
+            notes[9].append({e * eighth, 2, noteOn(9, 42, e % 2 ? 60 : 75)});
+            notes[9].append({e * eighth + eighth / 2, 1, noteOff(9, 42)});
             ++s.notes;
         }
+        // kick on the one, snare in the middle of the bar
+        notes[9].append({0, 2, noteOn(9, 36, 90)});
+        notes[9].append({beat / 2, 1, noteOff(9, 36)});
+        const int middle = int(bar / 2 / beat) * beat;
+        notes[9].append({middle, 2, noteOn(9, 38, 85)});
+        notes[9].append({middle + beat / 2, 1, noteOff(9, 38)});
         notes[9].append({int(bar), 2, noteOn(9, 36, 90)});
         notes[9].append({int(bar) + beat / 2, 1, noteOff(9, 36)});
-        ++s.notes;
+        s.notes += 3;
     } else if (!order.isEmpty()) {
-        // no drums wanted: the pulse comes from the first instrument's tonic
+        // no drums wanted: the first instrument arpeggiates the tonic chord in eighths
         const int first = order.first();
-        const int pitch = placeAbove(tonic, registerBase(programOf.value(first)));
+        const int base = registerBase(programOf.value(first));
+        const QList<int> arpeggio = {placeAbove(tonic, base), placeAbove(chord.at(2), base),
+                                     placeAbove(chord.at(1), base), placeAbove(tonic, base) + 12};
         QList<RawEvent> pulse;
-        for (int b = 0; b < s.numerator; ++b) {
-            pulse.append({b * beat, 2, noteOn(first, pitch, 64)});
-            pulse.append({b * beat + beat / 2, 1, noteOff(first, pitch)});
+        for (int e = 0; e < eighths; ++e) {
+            const int pitch = arpeggio.at(e % arpeggio.size());
+            pulse.append({e * eighth, 2, noteOn(first, pitch, e % 2 ? 58 : 68)});
+            pulse.append({e * eighth + eighth - 20, 1, noteOff(first, pitch)});
             ++s.notes;
         }
         notes[first] = pulse + notes[first];
@@ -539,7 +574,7 @@ OrpheusConvert::Converted OrpheusConvert::composition(const Seed &seed, const QB
     }
     c.matched = al.matched;
     const double step = double(kOutTpq) / double(qMax(1, gridPerQuarter));
-    auto snap = [step](double t) { return qint64(std::llround(std::round(t / step) * step)); };
+    auto snap = [gridPerQuarter](double t) { return snapMusical(t, gridPerQuarter); };
     const double scale = double(kOutTpq) / double(qMax(1, seedSong.tpq));
     const double downbeat = double(seed.downbeatTick);
 
@@ -624,9 +659,25 @@ QByteArray OrpheusConvert::withJoinNotes(const QByteArray &prompt, int *added) {
     if (pcs.isEmpty()) {
         pcs.append(0);
     }
+    // EVERY instrument of the prompt joins, not only the announced ones:
+    // with the new ones alone on the downbeat Orpheus took them for the new
+    // band and dropped the instruments that were playing (all 10 variants).
+    // The lowest instrument gets the strongest pitch class (the root).
+    QList<int> pitched;
+    for (int ch : s.channels) {
+        if (ch != 9) pitched.append(ch);
+    }
+    std::stable_sort(pitched.begin(), pitched.end(), [&s](int a, int b) {
+        return registerBase(s.programs.value(a)) < registerBase(s.programs.value(b));
+    });
+    QHash<int, int> joinPitch;
+    for (int i = 0; i < pitched.size(); ++i) {
+        const int ch = pitched.at(i);
+        joinPitch.insert(ch, placeAbove(pcs.at(i % pcs.size()), registerBase(s.programs.value(ch))));
+    }
+    joinPitch.insert(9, 36);
     QList<QList<RawEvent>> tracks;
     tracks.append(s.conductor);
-    int k = 0;
     for (int ch : s.channels) {
         QList<RawEvent> events;
         events.append({0, 0, programChange(ch, s.programs.value(ch, 0))});
@@ -636,12 +687,10 @@ QByteArray OrpheusConvert::withJoinNotes(const QByteArray &prompt, int *added) {
                 events.append({int(n.endTick), 1, noteOff(ch, n.pitch)});
             }
         }
-        if (s.silentChannels.contains(ch)) {
-            const int pitch = ch == 9 ? 36 : placeAbove(pcs.at(k++ % pcs.size()), registerBase(s.programs.value(ch)));
-            events.append({int(join), 2, noteOn(ch, pitch, ch == 9 ? 90 : 72)});
-            events.append({int(join + beat / 2), 1, noteOff(ch, pitch)});
-            if (added) ++*added;
-        }
+        const int pitch = joinPitch.value(ch, 60);
+        events.append({int(join), 2, noteOn(ch, pitch, ch == 9 ? 90 : 72)});
+        events.append({int(join + beat / 2), 1, noteOff(ch, pitch)});
+        if (added) ++*added;
         tracks.append(events);
     }
     return MidiSnippet::writeSmf(s.tpq, tracks);

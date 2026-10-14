@@ -159,7 +159,9 @@ text:
   Orpheus is a continuation model: it reads up to about 16 bars of the song
   (2000 prompt events) and continues them in the same tempo, instruments and
   style - the strongest choice for continuing a song and for whole songs
-  (build_song: "model": "Orpheus Large Fine-Tuned Model" in the plan).
+  (build_song: "model": "Orpheus Large Fine-Tuned Model" in the plan; its
+  compose sections then come from midi-composer, everything else from
+  Orpheus).
 - One run returns 10 variants (midi-composer: 8); about 20-50 s.
 - compose with Orpheus starts from a seed on the requested bpm,
   timeSignature, key, instruments and drums (a count-in bar and a chord - not

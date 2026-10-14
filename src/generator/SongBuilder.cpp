@@ -353,6 +353,12 @@ void SongBuilder::runSection() {
     }
     if (_composing) {
         request.mode = MidiComposerBackend::Mode::Compose;
+        if (orpheus) {
+            // Orpheus is a continuation model (its own Space says so): new
+            // material comes from midi-composer, which takes tempo, meter, key
+            // and instruments natively - Orpheus continues and varies from there
+            request.model = QString();
+        }
         request.instrumentPrograms = SongPlan::composeInstruments(_plan, s); // the lead first
         request.drumKit = (s.drums && _plan.hasDrums()) ? _plan.drumKit : QStringLiteral("None");
         request.bpm = _plan.bpm;
@@ -571,8 +577,17 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
     const QString label = tr("Song: %1 (v%2)").arg(s.name).arg(variant + 1);
     int notes = 0;
     if (_composing) {
+        // the section's own band only (Orpheus may add instruments of its own)
+        QSet<int> band;
+        for (int program : (s.instruments.isEmpty() ? _plan.band : s.instruments)) {
+            const int ch = _layout.channelForProgram(program);
+            if (ch >= 0) band.insert(ch);
+        }
+        if (s.drums && _layout.drums) {
+            band.insert(9);
+        }
         notes = SongAssembly::placeComposed(_song, generated, _layout, _tracks, start, end, label,
-                                            _entryTicks.value(variant, 0));
+                                            _entryTicks.value(variant, 0), band);
     } else {
         const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, job.prompt,
                                                                  QStringLiteral("v%1").arg(variant + 1));
@@ -593,9 +608,11 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
     r.endTick = end;
     r.bars = s.bars;
     r.notes = notes;
-    r.how = tr("%1 v%2 - %3").arg(_composing ? QStringLiteral("compose")
-                                  : _varyFrom >= 0 ? QStringLiteral("variation of %1").arg(s.repeatOf)
-                                                   : QStringLiteral("continue"))
+    r.how = tr("%1 (%2) v%3 - %4").arg(_composing ? QStringLiteral("compose")
+                                       : _varyFrom >= 0 ? QStringLiteral("variation of %1").arg(s.repeatOf)
+                                                        : QStringLiteral("continue"),
+                                       OrpheusBackend::isOrpheusModel(job.request.model)
+                                           ? QStringLiteral("Orpheus") : QStringLiteral("midi-composer"))
                 .arg(variant + 1).arg(why);
     advance(r);
 }

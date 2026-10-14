@@ -59,7 +59,7 @@ int ticksPerBar(MidiFile *song, const SongPlan::Plan &plan);
  *  Returns the notes placed. */
 int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                   const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
-                  int entryTick = 0);
+                  int entryTick = 0, const QSet<int> &onlyChannels = {});
 
 /** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
  *  back) whose start falls in [start, end), into the existing tracks.
