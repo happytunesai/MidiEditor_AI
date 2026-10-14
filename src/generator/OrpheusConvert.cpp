@@ -1,0 +1,691 @@
+#include "OrpheusConvert.h"
+
+#include <QMap>
+#include <QSet>
+
+#include <algorithm>
+#include <cmath>
+
+using MidiSnippet::RawEvent;
+
+namespace {
+
+constexpr int kOutTpq = 480;
+
+quint32 readVlq(const unsigned char *b, int end, int &i) {
+    quint32 v = 0;
+    for (int k = 0; k < 4 && i < end; ++k) {
+        const unsigned char c = b[i++];
+        v = (v << 7) | (c & 0x7F);
+        if (!(c & 0x80)) {
+            break;
+        }
+    }
+    return v;
+}
+
+QByteArray meta(int type, const QByteArray &data) {
+    QByteArray b;
+    b.append(char(0xFF)).append(char(type)).append(MidiSnippet::vlq(quint32(data.size()))).append(data);
+    return b;
+}
+
+QByteArray noteOn(int channel, int pitch, int velocity) {
+    QByteArray b;
+    b.append(char(0x90 | channel)).append(char(pitch & 0x7F)).append(char(qBound(1, velocity, 127)));
+    return b;
+}
+
+QByteArray noteOff(int channel, int pitch) {
+    QByteArray b;
+    b.append(char(0x80 | channel)).append(char(pitch & 0x7F)).append(char(0));
+    return b;
+}
+
+QByteArray programChange(int channel, int program) {
+    QByteArray b;
+    b.append(char(0xC0 | channel)).append(char(program & 0x7F));
+    return b;
+}
+
+// The pitch of pitch class \a pc at or above \a base.
+int placeAbove(int pc, int base) {
+    return base + ((pc - base % 12) % 12 + 12) % 12;
+}
+
+// Major-key sharps (negative = flats) by tonic pitch class.
+int sharpsOf(int tonic, bool minor) {
+    static const int major[12] = {0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5};
+    return major[((minor ? tonic + 3 : tonic) % 12 + 12) % 12];
+}
+
+// Writes \a notesByChannel in \a order (one track per channel with its
+// program first) behind \a conductor.
+QByteArray writeTracks(const QList<RawEvent> &conductor, const QList<int> &order,
+                       const QHash<int, int> &programs, const QMap<int, QList<RawEvent>> &notesByChannel) {
+    QList<QList<RawEvent>> tracks;
+    tracks.append(conductor);
+    for (int ch : order) {
+        QList<RawEvent> events;
+        events.append({0, 0, programChange(ch, programs.value(ch, 0))});
+        events.append(notesByChannel.value(ch));
+        tracks.append(events);
+    }
+    return MidiSnippet::writeSmf(kOutTpq, tracks);
+}
+
+int requiredMatches(int promptNotes, int considered) {
+    return qMax(qMin(3, promptNotes), int(0.25 * double(qMin(considered, promptNotes))));
+}
+
+} // namespace
+
+// ---- reading ---------------------------------------------------------------
+
+OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
+    Song s;
+    const auto *b = reinterpret_cast<const unsigned char *>(smf.constData());
+    const int n = int(smf.size());
+    if (n < 14 || smf.left(4) != "MThd") {
+        s.error = QStringLiteral("Not a MIDI file.");
+        return s;
+    }
+    const int headerLength = (b[4] << 24) | (b[5] << 16) | (b[6] << 8) | b[7];
+    const int division = (b[12] << 8) | b[13];
+    if (division <= 0 || (division & 0x8000)) {
+        s.error = QStringLiteral("SMPTE timing is not supported.");
+        return s;
+    }
+    s.tpq = division;
+
+    struct Open {
+        qint64 tick;
+        int velocity;
+    };
+    struct RawNote {
+        qint64 tick, endTick;
+        int channel, pitch, velocity;
+    };
+    QHash<int, QList<Open>> open; // channel * 128 + pitch
+    QList<RawNote> raw;
+    QSet<int> noteChannels;
+    bool meterSeen = false;
+    int pos = 8 + headerLength;
+    while (pos + 8 <= n) {
+        const QByteArray id = smf.mid(pos, 4);
+        const int length = (b[pos + 4] << 24) | (b[pos + 5] << 16) | (b[pos + 6] << 8) | b[pos + 7];
+        const int end = qMin(n, pos + 8 + qMax(0, length));
+        int i = pos + 8;
+        pos = end;
+        if (id != "MTrk") {
+            continue;
+        }
+        qint64 tick = 0;
+        unsigned char status = 0;
+        while (i < end) {
+            tick += readVlq(b, end, i);
+            if (i >= end) {
+                break;
+            }
+            if (b[i] & 0x80) {
+                status = b[i++];
+            } else if (!status) {
+                break; // data byte without any status
+            }
+            if (status == 0xFF) {
+                if (i >= end) {
+                    break;
+                }
+                const int type = b[i++];
+                const int len = int(readVlq(b, end, i));
+                const QByteArray data = smf.mid(i, qMax(0, qMin(len, end - i)));
+                i += len;
+                status = 0;
+                if (type == 0x2F) {
+                    break;
+                }
+                if (type == 0x51 && data.size() == 3) {
+                    const int us = (uchar(data[0]) << 16) | (uchar(data[1]) << 8) | uchar(data[2]);
+                    s.tempos.append({tick, us});
+                    s.conductor.append({int(tick), 0, meta(type, data)});
+                } else if (type == 0x58 && data.size() >= 2) {
+                    if (!meterSeen) {
+                        s.numerator = qMax(1, int(uchar(data[0])));
+                        s.denominator = 1 << qMin(6, int(uchar(data[1])));
+                        meterSeen = true;
+                    }
+                    s.conductor.append({int(tick), 0, meta(type, data)});
+                } else if (type == 0x59 && data.size() >= 2) {
+                    s.conductor.append({int(tick), 0, meta(type, data)});
+                }
+                continue;
+            }
+            if (status == 0xF0 || status == 0xF7) {
+                i += int(readVlq(b, end, i));
+                status = 0;
+                continue;
+            }
+            const int hi = status & 0xF0;
+            const int ch = status & 0x0F;
+            const int count = (hi == 0xC0 || hi == 0xD0) ? 1 : 2;
+            if (i + count > end) {
+                break;
+            }
+            const int d1 = b[i];
+            const int d2 = count == 2 ? b[i + 1] : 0;
+            i += count;
+            if (hi == 0xC0 || hi == 0x90 || hi == 0x80) {
+                if (!s.channels.contains(ch)) {
+                    s.channels.append(ch);
+                }
+            }
+            if (hi == 0xC0) {
+                if (!s.programs.contains(ch)) {
+                    s.programs.insert(ch, d1);
+                }
+            } else if (hi == 0x90 && d2 > 0) {
+                open[ch * 128 + d1].append({tick, d2});
+                noteChannels.insert(ch);
+            } else if (hi == 0x80 || hi == 0x90) {
+                QList<Open> &list = open[ch * 128 + d1];
+                if (!list.isEmpty()) {
+                    const Open o = list.takeFirst();
+                    raw.append({o.tick, qMax(tick, o.tick + 1), ch, d1, o.velocity});
+                }
+            }
+        }
+    }
+    std::sort(s.tempos.begin(), s.tempos.end(),
+              [](const QPair<qint64, int> &a, const QPair<qint64, int> &c) { return a.first < c.first; });
+    if (s.tempos.isEmpty() || s.tempos.first().first > 0) {
+        s.tempos.prepend({0, 500000});
+    }
+    for (int ch : s.channels) {
+        if (!noteChannels.contains(ch) && s.programs.contains(ch)) {
+            s.silentChannels.append(ch);
+        }
+    }
+    for (const RawNote &r : raw) {
+        Note note;
+        note.tick = r.tick;
+        note.endTick = r.endTick;
+        note.channel = r.channel;
+        note.program = r.channel == 9 ? kDrums : s.programs.value(r.channel, 0);
+        note.pitch = r.pitch;
+        note.velocity = r.velocity;
+        note.ms = msAt(s, double(r.tick));
+        note.durMs = msAt(s, double(r.endTick)) - note.ms;
+        s.notes.append(note);
+        s.endTick = qMax(s.endTick, r.endTick);
+    }
+    std::sort(s.notes.begin(), s.notes.end(), [](const Note &a, const Note &c) {
+        return a.tick != c.tick ? a.tick < c.tick : (a.channel != c.channel ? a.channel < c.channel : a.pitch < c.pitch);
+    });
+    s.ok = true;
+    return s;
+}
+
+double OrpheusConvert::msAt(const Song &song, double tick) {
+    const QList<QPair<qint64, int>> &t = song.tempos;
+    const double tpq = double(qMax(1, song.tpq));
+    if (t.isEmpty()) {
+        return tick * 500.0 / tpq;
+    }
+    if (tick <= 0.0) {
+        return tick * double(t.first().second) / 1000.0 / tpq;
+    }
+    double ms = 0.0;
+    for (int i = 0; i < t.size(); ++i) {
+        const double from = double(t[i].first);
+        const double to = i + 1 < t.size() ? double(t[i + 1].first) : tick;
+        const double until = qMin(tick, qMax(from, to));
+        if (until > from) {
+            ms += (until - from) * double(t[i].second) / 1000.0 / tpq;
+        }
+        if (tick <= to) {
+            break;
+        }
+    }
+    return ms;
+}
+
+double OrpheusConvert::tickAt(const Song &song, double ms) {
+    const QList<QPair<qint64, int>> &t = song.tempos;
+    const double tpq = double(qMax(1, song.tpq));
+    if (t.isEmpty()) {
+        return ms * tpq / 500.0;
+    }
+    if (ms <= 0.0) {
+        return ms * 1000.0 * tpq / double(t.first().second);
+    }
+    double acc = 0.0;
+    for (int i = 0; i < t.size(); ++i) {
+        const double from = double(t[i].first);
+        const double perTick = double(t[i].second) / 1000.0 / tpq;
+        if (i + 1 < t.size()) {
+            const double segMs = (double(t[i + 1].first) - from) * perTick;
+            if (ms <= acc + segMs) {
+                return from + (ms - acc) / perTick;
+            }
+            acc += segMs;
+        } else {
+            return from + (ms - acc) / perTick;
+        }
+    }
+    return 0.0;
+}
+
+// ---- alignment -------------------------------------------------------------
+
+OrpheusConvert::Alignment OrpheusConvert::align(const QList<Note> &prompt, const QList<Note> &output,
+                                                double tolerance) {
+    Alignment a;
+    a.isPrompt = QList<bool>(output.size(), false);
+    if (prompt.isEmpty() || output.isEmpty()) {
+        return a;
+    }
+    QHash<int, QList<double>> byKey; // instrument * 128 + pitch -> starts (ms)
+    for (const Note &p : prompt) {
+        byKey[p.program * 128 + p.pitch].append(p.ms);
+    }
+    for (auto it = byKey.begin(); it != byKey.end(); ++it) {
+        std::sort(it.value().begin(), it.value().end());
+    }
+    auto repeats = [&](const Note &o, double offset) {
+        const auto it = byKey.constFind(o.program * 128 + o.pitch);
+        if (it == byKey.constEnd()) {
+            return false;
+        }
+        const double t = o.ms + offset;
+        const auto lb = std::lower_bound(it->begin(), it->end(), t - tolerance);
+        return lb != it->end() && *lb <= t + tolerance;
+    };
+    const int lead = qMin(80, int(output.size()));
+    a.considered = lead;
+    QSet<qint64> candidates;
+    for (int i = 0; i < qMin(24, lead); ++i) {
+        const auto it = byKey.constFind(output[i].program * 128 + output[i].pitch);
+        if (it == byKey.constEnd()) {
+            continue;
+        }
+        for (double t : *it) {
+            candidates.insert(qRound64(t - output[i].ms));
+        }
+    }
+    int best = -1;
+    qint64 bestOffset = 0;
+    for (qint64 offset : candidates) {
+        int matched = 0;
+        for (int i = 0; i < lead; ++i) {
+            if (repeats(output[i], double(offset))) {
+                ++matched;
+            }
+        }
+        if (matched > best || (matched == best && offset > bestOffset)) {
+            best = matched;
+            bestOffset = offset;
+        }
+    }
+    if (best < requiredMatches(int(prompt.size()), lead)) {
+        return a;
+    }
+    a.ok = true;
+    a.offsetMs = double(bestOffset);
+    a.matched = best;
+    for (int i = 0; i < lead; ++i) {
+        if (repeats(output[i], a.offsetMs)) {
+            a.previewEndMs = qMax(a.previewEndMs, output[i].ms);
+        }
+    }
+    // Only the preview can repeat the prompt - the continuation lies behind it.
+    for (int i = 0; i < output.size(); ++i) {
+        if (output[i].ms <= a.previewEndMs + 0.5 && repeats(output[i], a.offsetMs)) {
+            a.isPrompt[i] = true;
+        }
+    }
+    return a;
+}
+
+// ---- conversion ------------------------------------------------------------
+
+OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const Song &original,
+                                                       const QByteArray &output, int gridPerQuarter) {
+    Converted c;
+    const Song out = read(output);
+    if (!out.ok) {
+        c.error = out.error;
+        return c;
+    }
+    const Alignment al = align(sent.notes, out.notes);
+    if (!al.ok) {
+        c.error = QStringLiteral("The variant does not repeat the end of the prompt - it cannot be placed.");
+        return c;
+    }
+    c.matched = al.matched;
+    const double step = double(kOutTpq) / double(qMax(1, gridPerQuarter));
+    auto snap = [step](double t) { return qint64(std::llround(std::round(t / step) * step)); };
+    const double scale = double(kOutTpq) / double(qMax(1, original.tpq));
+
+    QHash<int, int> channelOfProgram;
+    for (int ch : original.channels) {
+        if (ch != 9 && !channelOfProgram.contains(original.programs.value(ch, 0))) {
+            channelOfProgram.insert(original.programs.value(ch, 0), ch);
+        }
+    }
+    QList<int> order = original.channels;
+    QHash<int, int> programs = original.programs;
+    QSet<int> used(original.channels.begin(), original.channels.end());
+    QMap<int, QList<RawEvent>> notes;
+
+    for (const Note &p : original.notes) {
+        const int at = int(std::llround(double(p.tick) * scale));
+        const int end = qMax(at + 1, int(std::llround(double(p.endTick) * scale)));
+        notes[p.channel].append({at, 2, noteOn(p.channel, p.pitch, p.velocity)});
+        notes[p.channel].append({end, 1, noteOff(p.channel, p.pitch)});
+    }
+    for (int i = 0; i < out.notes.size(); ++i) {
+        const Note &o = out.notes[i];
+        if (al.isPrompt[i]) {
+            continue;
+        }
+        if (o.ms < al.previewEndMs - 0.5) {
+            ++c.droppedLeadIn; // the stray lead-in of the preview
+            continue;
+        }
+        int ch = -1;
+        if (o.program == kDrums) {
+            ch = 9;
+            if (!used.contains(9)) {
+                used.insert(9);
+                order.append(9);
+            }
+        } else if (channelOfProgram.contains(o.program)) {
+            ch = channelOfProgram.value(o.program);
+        } else {
+            for (int free = 0; free < 16 && ch < 0; ++free) {
+                if (free != 9 && !used.contains(free)) {
+                    ch = free;
+                }
+            }
+            if (ch < 0) {
+                continue; // sixteen channels in use
+            }
+            used.insert(ch);
+            order.append(ch);
+            programs.insert(ch, o.program);
+            channelOfProgram.insert(o.program, ch);
+        }
+        const qint64 at = snap(tickAt(original, o.ms + al.offsetMs) * scale);
+        qint64 end = snap(tickAt(original, o.ms + o.durMs + al.offsetMs) * scale);
+        if (end <= at) {
+            end = at + qint64(std::llround(step));
+        }
+        if (at < 0) {
+            continue;
+        }
+        notes[ch].append({int(at), 2, noteOn(ch, o.pitch, o.velocity)});
+        notes[ch].append({int(end), 1, noteOff(ch, o.pitch)});
+        ++c.newNotes;
+    }
+    QList<RawEvent> conductor;
+    for (const RawEvent &e : original.conductor) {
+        conductor.append({int(std::llround(double(e.tick) * scale)), 0, e.bytes});
+    }
+    if (conductor.isEmpty()) {
+        const int us = original.tempos.isEmpty() ? 500000 : original.tempos.first().second;
+        QByteArray tempo;
+        tempo.append(char((us >> 16) & 0xFF)).append(char((us >> 8) & 0xFF)).append(char(us & 0xFF));
+        conductor.append({0, 0, meta(0x51, tempo)});
+    }
+    c.smf = writeTracks(conductor, order, programs, notes);
+    c.ok = true;
+    return c;
+}
+
+OrpheusConvert::Seed OrpheusConvert::composeSeed(const QList<int> &programsIn, bool drums, int bpm,
+                                                int numerator, int denominator, const QString &key) {
+    Seed s;
+    s.tpq = kOutTpq;
+    s.bpm = qBound(30, bpm > 0 ? bpm : 120, 240);
+    s.numerator = numerator > 0 ? qMin(numerator, 16) : 4;
+    s.denominator = (denominator == 2 || denominator == 4 || denominator == 8 || denominator == 16) ? denominator : 4;
+    const int beat = kOutTpq * 4 / s.denominator;
+    const qint64 bar = qint64(beat) * s.numerator;
+    s.downbeatTick = bar;
+
+    bool minor = false;
+    int tonic = tonicOf(key, &minor);
+    if (tonic < 0) {
+        tonic = 0;
+        minor = false;
+    }
+    const QList<int> chord = {tonic, (tonic + 7) % 12, (tonic + (minor ? 3 : 4)) % 12};
+
+    QList<RawEvent> conductor;
+    const int us = int(std::lround(60000000.0 / double(s.bpm)));
+    QByteArray tempo;
+    tempo.append(char((us >> 16) & 0xFF)).append(char((us >> 8) & 0xFF)).append(char(us & 0xFF));
+    conductor.append({0, 0, meta(0x51, tempo)});
+    int log2 = 0;
+    while ((1 << log2) < s.denominator) ++log2;
+    QByteArray meter;
+    meter.append(char(s.numerator)).append(char(log2)).append(char(24)).append(char(8));
+    conductor.append({0, 0, meta(0x58, meter)});
+    QByteArray keySig;
+    keySig.append(char(sharpsOf(tonic, minor))).append(char(minor ? 1 : 0));
+    conductor.append({0, 0, meta(0x59, keySig)});
+
+    QList<int> programs;
+    for (int p : programsIn) {
+        if (p >= 0 && p < 128 && !programs.contains(p) && programs.size() < 15) {
+            programs.append(p);
+        }
+    }
+    QList<int> order;
+    QHash<int, int> programOf;
+    QMap<int, QList<RawEvent>> notes;
+    int ch = 0;
+    for (int i = 0; i < programs.size(); ++i) {
+        if (ch == 9) ++ch;
+        const int p = programs.at(i);
+        order.append(ch);
+        programOf.insert(ch, p);
+        const int pitch = placeAbove(chord.at(i % chord.size()), registerBase(p));
+        notes[ch].append({int(bar), 2, noteOn(ch, pitch, 80)});
+        notes[ch].append({int(bar + 2 * beat), 1, noteOff(ch, pitch)});
+        ++s.notes;
+        ++ch;
+    }
+    if (drums) {
+        order.append(9);
+        programOf.insert(9, 0);
+        for (int b = 0; b < s.numerator; ++b) {
+            notes[9].append({b * beat, 2, noteOn(9, 42, 70)});
+            notes[9].append({b * beat + beat / 2, 1, noteOff(9, 42)});
+            ++s.notes;
+        }
+        notes[9].append({int(bar), 2, noteOn(9, 36, 90)});
+        notes[9].append({int(bar) + beat / 2, 1, noteOff(9, 36)});
+        ++s.notes;
+    } else if (!order.isEmpty()) {
+        // no drums wanted: the pulse comes from the first instrument's tonic
+        const int first = order.first();
+        const int pitch = placeAbove(tonic, registerBase(programOf.value(first)));
+        QList<RawEvent> pulse;
+        for (int b = 0; b < s.numerator; ++b) {
+            pulse.append({b * beat, 2, noteOn(first, pitch, 64)});
+            pulse.append({b * beat + beat / 2, 1, noteOff(first, pitch)});
+            ++s.notes;
+        }
+        notes[first] = pulse + notes[first];
+    }
+    s.smf = writeTracks(conductor, order, programOf, notes);
+    return s;
+}
+
+OrpheusConvert::Converted OrpheusConvert::composition(const Seed &seed, const QByteArray &output,
+                                                      int gridPerQuarter) {
+    Converted c;
+    const Song seedSong = read(seed.smf);
+    const Song out = read(output);
+    if (!seedSong.ok || !out.ok) {
+        c.error = out.ok ? seedSong.error : out.error;
+        return c;
+    }
+    const Alignment al = align(seedSong.notes, out.notes);
+    if (!al.ok) {
+        c.error = QStringLiteral("The variant does not repeat the seed - it cannot be placed.");
+        return c;
+    }
+    c.matched = al.matched;
+    const double step = double(kOutTpq) / double(qMax(1, gridPerQuarter));
+    auto snap = [step](double t) { return qint64(std::llround(std::round(t / step) * step)); };
+    const double scale = double(kOutTpq) / double(qMax(1, seedSong.tpq));
+    const double downbeat = double(seed.downbeatTick);
+
+    QHash<int, int> channelOfProgram;
+    QHash<int, int> programs;
+    QList<int> order;
+    QMap<int, QList<RawEvent>> notes;
+    int nextChannel = 0;
+    for (int i = 0; i < out.notes.size(); ++i) {
+        const Note &o = out.notes[i];
+        if (al.isPrompt[i]) {
+            continue;
+        }
+        if (o.ms < al.previewEndMs - 0.5) {
+            ++c.droppedLeadIn;
+            continue;
+        }
+        const qint64 at = snap((tickAt(seedSong, o.ms + al.offsetMs) - downbeat) * scale);
+        qint64 end = snap((tickAt(seedSong, o.ms + o.durMs + al.offsetMs) - downbeat) * scale);
+        if (at < 0) {
+            continue; // before the downbeat: part of the seed bar
+        }
+        if (end <= at) {
+            end = at + qint64(std::llround(step));
+        }
+        int ch = 9;
+        if (o.program != kDrums) {
+            if (!channelOfProgram.contains(o.program)) {
+                if (nextChannel == 9) ++nextChannel;
+                if (nextChannel > 15) {
+                    continue;
+                }
+                channelOfProgram.insert(o.program, nextChannel);
+                programs.insert(nextChannel, o.program);
+                order.append(nextChannel);
+                ++nextChannel;
+            }
+            ch = channelOfProgram.value(o.program);
+        } else if (!order.contains(9)) {
+            order.append(9);
+            programs.insert(9, 0);
+        }
+        notes[ch].append({int(at), 2, noteOn(ch, o.pitch, o.velocity)});
+        notes[ch].append({int(end), 1, noteOff(ch, o.pitch)});
+        ++c.newNotes;
+    }
+    QList<RawEvent> conductor;
+    for (const RawEvent &e : seedSong.conductor) {
+        if (e.tick == 0) {
+            conductor.append(e);
+        }
+    }
+    c.smf = writeTracks(conductor, order, programs, notes);
+    c.ok = true;
+    return c;
+}
+
+QByteArray OrpheusConvert::withJoinNotes(const QByteArray &prompt, int *added) {
+    if (added) {
+        *added = 0;
+    }
+    const Song s = read(prompt);
+    if (!s.ok || s.silentChannels.isEmpty() || s.notes.isEmpty()) {
+        return prompt;
+    }
+    const int beat = s.tpq * 4 / qMax(1, s.denominator);
+    const qint64 bar = qint64(beat) * qMax(1, s.numerator);
+    const qint64 join = ((s.endTick + bar - 1) / bar) * bar; // the bar line after the last note
+    // the last bar's harmony: pitch classes by sounding time
+    QHash<int, double> weight;
+    for (const Note &n : s.notes) {
+        if (n.channel == 9) continue;
+        const qint64 overlap = qMin(n.endTick, join) - qMax(n.tick, join - bar);
+        if (overlap > 0) {
+            weight[n.pitch % 12] += double(overlap);
+        }
+    }
+    QList<int> pcs = weight.keys();
+    std::sort(pcs.begin(), pcs.end(), [&weight](int a, int b) {
+        return weight.value(a) != weight.value(b) ? weight.value(a) > weight.value(b) : a < b;
+    });
+    if (pcs.isEmpty()) {
+        pcs.append(0);
+    }
+    QList<QList<RawEvent>> tracks;
+    tracks.append(s.conductor);
+    int k = 0;
+    for (int ch : s.channels) {
+        QList<RawEvent> events;
+        events.append({0, 0, programChange(ch, s.programs.value(ch, 0))});
+        for (const Note &n : s.notes) {
+            if (n.channel == ch) {
+                events.append({int(n.tick), 2, noteOn(ch, n.pitch, n.velocity)});
+                events.append({int(n.endTick), 1, noteOff(ch, n.pitch)});
+            }
+        }
+        if (s.silentChannels.contains(ch)) {
+            const int pitch = ch == 9 ? 36 : placeAbove(pcs.at(k++ % pcs.size()), registerBase(s.programs.value(ch)));
+            events.append({int(join), 2, noteOn(ch, pitch, ch == 9 ? 90 : 72)});
+            events.append({int(join + beat / 2), 1, noteOff(ch, pitch)});
+            if (added) ++*added;
+        }
+        tracks.append(events);
+    }
+    return MidiSnippet::writeSmf(s.tpq, tracks);
+}
+
+int OrpheusConvert::registerBase(int p) {
+    if (p == kDrums) return 36;
+    if ((p >= 32 && p <= 39) || p == 43 || p == 58) return 36;   // basses, contrabass, tuba
+    if (p == 42 || p == 57 || p == 67 || p == 70 || p == 47) return 48; // cello, trombone, bari sax, bassoon, timpani
+    if (p >= 24 && p <= 31) return 52;                            // guitars
+    if (p == 40 || p == 110 || p == 68 || p == 109 || p == 56) return 67; // violin, fiddle, oboe, bagpipe, trumpet
+    if ((p >= 72 && p <= 79) || (p >= 8 && p <= 15)) return 72;   // pipes, chromatic percussion
+    if (p >= 80 && p <= 87) return 64;                            // synth leads
+    return 60;
+}
+
+int OrpheusConvert::tonicOf(const QString &keyIn, bool *minor) {
+    if (minor) *minor = false;
+    const QString key = keyIn.trimmed();
+    if (key.isEmpty() || key.compare(QLatin1String("auto"), Qt::CaseInsensitive) == 0) {
+        return -1;
+    }
+    static const QHash<QChar, int> letters = {{'C', 0}, {'D', 2}, {'E', 4}, {'F', 5},
+                                              {'G', 7}, {'A', 9}, {'B', 11}};
+    const QChar letter = key.at(0).toUpper();
+    if (!letters.contains(letter)) {
+        return -1;
+    }
+    int pc = letters.value(letter);
+    int rest = 1;
+    if (key.size() > 1) {
+        const QChar a = key.at(1);
+        if (a == QLatin1Char('#') || a == QChar(0x266F)) {
+            ++pc;
+            rest = 2;
+        } else if (a == QLatin1Char('b') || a == QChar(0x266D)) {
+            --pc;
+            rest = 2;
+        }
+    }
+    const QString tail = key.mid(rest).trimmed().toLower();
+    if (minor) {
+        *minor = (tail.startsWith(QLatin1Char('m')) && !tail.startsWith(QLatin1String("maj")))
+                 || tail.contains(QLatin1String("minor"));
+    }
+    return (pc % 12 + 12) % 12;
+}

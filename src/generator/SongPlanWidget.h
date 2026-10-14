@@ -45,6 +45,9 @@ private:
     /** The language-model choices: MidiPilot's connection, then every
      *  provider profile of the Settings with its model and its favourites. */
     void fillLanguageModels();
+    /** The MIDI model: the plan's choice, midi-composer's variants (once its
+     *  schema is read), Orpheus' models. */
+    void fillMidiModels();
     /** Keeps \a planJson (when it parses) in the recent plans - a plan that
      *  a new one or a mirrored build replaces is never lost. */
     void remember(const QString &planJson);
@@ -69,6 +72,7 @@ private:
 
     QScrollArea *_scroll = nullptr;
     QComboBox *_llm = nullptr;
+    QComboBox *_midiModel = nullptr;
     QComboBox *_recent = nullptr;
     QLineEdit *_style = nullptr;
     QPlainTextEdit *_description = nullptr;

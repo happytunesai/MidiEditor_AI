@@ -290,6 +290,24 @@ void MidiCreatorWidget::buildUi() {
     urlRow->addWidget(_url, 1);
     urlRow->addWidget(resetUrl);
     cf->addRow(tr("Server URL:"), urlRow);
+    auto *orpheusRow = new QHBoxLayout();
+    _orpheusUrl = new QLineEdit(_connectionPanel);
+    _orpheusUrl->setPlaceholderText(QString::fromLatin1(OrpheusBackend::kUrl));
+    _orpheusUrl->setToolTip(tr("Where the Orpheus models run: the Hugging Face Space, or a local "
+                               "copy of it (e.g. http://127.0.0.1:7861)."));
+    auto *resetOrpheus = new QPushButton(tr("Default"), _connectionPanel);
+    orpheusRow->addWidget(_orpheusUrl, 1);
+    orpheusRow->addWidget(resetOrpheus);
+    cf->addRow(tr("Orpheus URL:"), orpheusRow);
+    connect(resetOrpheus, &QPushButton::clicked, this, [this]() {
+        _orpheusUrl->clear();
+        applyConnection();
+        saveSettings();
+    });
+    connect(_orpheusUrl, &QLineEdit::editingFinished, this, [this]() {
+        applyConnection();
+        saveSettings();
+    });
     _account = new QLabel(_connectionPanel);
     _account->setWordWrap(true);
     _account->setToolTip(tr("The Hugging Face token comes from the Settings (MidiPilot AI): a "
@@ -335,6 +353,7 @@ void MidiCreatorWidget::buildUi() {
 void MidiCreatorWidget::loadSettings() {
     auto s = AppPaths::settings();
     _url->setText(s->value(settingsKey("space_url")).toString());
+    _orpheusUrl->setText(s->value(settingsKey("orpheus_url")).toString());
     const bool compose = s->value(settingsKey("mode")).toString() == QLatin1String("compose");
     (compose ? _modeCompose : _modeContinue)->setChecked(true);
     _bars->setValue(s->value(settingsKey("bars"), 8).toInt());
@@ -349,6 +368,7 @@ void MidiCreatorWidget::loadSettings() {
 void MidiCreatorWidget::saveSettings() {
     auto s = AppPaths::settings();
     s->setValue(settingsKey("space_url"), _url->text().trimmed());
+    s->setValue(settingsKey("orpheus_url"), _orpheusUrl->text().trimmed());
     s->remove(settingsKey("hf_token")); // the token lives in the Settings (MidiPilot AI) now
     s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose
                                          ? QStringLiteral("compose") : QStringLiteral("continue"));
@@ -477,6 +497,15 @@ void MidiCreatorWidget::fillChoices() {
     _model->clear();
     for (const QString &m : schema.models) {
         _model->addItem(m, m);
+    }
+    // the second backend: Orpheus continues from the song (compose = from a seed
+    // on the chosen tempo, meter and key); 10 variants, no top-k, no seed
+    for (const QString &m : OrpheusBackend::knownModels()) {
+        _model->addItem(m, m);
+        _model->setItemData(_model->count() - 1,
+                            tr("Orpheus Music Transformer (asigalov61): 10 variants, the strongest "
+                               "continuation; top-k and the seed do not apply."),
+                            Qt::ToolTipRole);
     }
     const int modelIndex = _model->findData(savedModel.isEmpty() ? schema.defaultModel : savedModel);
     _model->setCurrentIndex(qMax(0, modelIndex));
@@ -646,6 +675,7 @@ void MidiCreatorWidget::generate() {
         spec.source = _sourceSelection->isChecked() ? GeneratorService::PromptSpec::Source::Selection
                                                     : GeneratorService::PromptSpec::Source::BarsBefore;
         spec.bars = _bars->value();
+        spec.maxEvents = GeneratorService::promptBudget(request.model);
         prompt = GeneratorService::buildPrompt(_file, spec);
         if (!prompt.ok) {
             setStatus(prompt.error, true);

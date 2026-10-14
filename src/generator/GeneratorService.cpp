@@ -23,6 +23,7 @@
 #include <QSettings>
 
 #include <algorithm>
+#include <type_traits>
 #include <cmath>
 
 namespace {
@@ -177,59 +178,83 @@ GeneratorService *GeneratorService::instance() {
 }
 
 GeneratorService::GeneratorService(QObject *parent)
-    : QObject(parent), _backend(new MidiComposerBackend(this)) {
+    : QObject(parent), _backend(new MidiComposerBackend(this)), _orpheus(new OrpheusBackend(this)) {
     reloadSettings();
-    connect(_backend, &MidiComposerBackend::statusChanged, this, [this](const QString &text) {
-        if (_runningId) {
-            emit jobStatus(_runningId, text);
-        }
-    });
-    connect(_backend, &MidiComposerBackend::progressChanged, this, [this](int percent) {
-        if (_runningId) {
-            emit jobProgress(_runningId, percent);
-        }
-    });
-    connect(_backend, &MidiComposerBackend::finished, this,
-            [this](const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
-        const int id = _runningId;
-        _runningId = 0;
-        const Done done = _done;
-        _done = nullptr;
-        Job *job = mutableJob(id);
-        if (!job) {
-            return;
-        }
-        job->variants = variants;
-        job->elapsedMs = elapsedMs;
-        job->seed = seed;
-        job->running = false;
-        const Job snapshot = *job; // done() may start the next job
-        emit jobFinished(id);
-        if (done) {
-            done(snapshot);
-        }
-    });
-    connect(_backend, &MidiComposerBackend::failed, this, [this](const QString &error) {
-        const int id = _runningId;
-        _runningId = 0;
-        const Done done = _done;
-        _done = nullptr;
-        Job *job = mutableJob(id);
-        if (!job) {
-            return;
-        }
-        job->running = false;
-        job->error = error;
-        const Job snapshot = *job;
-        emit jobFailed(id, error);
-        if (done) {
-            done(snapshot);
-        }
-    });
+    // Both backends report alike; whichever runs, the job is the running one.
+    auto wire = [this](auto *backend) {
+        using Backend = std::remove_pointer_t<decltype(backend)>;
+        connect(backend, &Backend::statusChanged, this, [this](const QString &text) {
+            if (_runningId) {
+                emit jobStatus(_runningId, text);
+            }
+        });
+        connect(backend, &Backend::progressChanged, this, [this](int percent) {
+            if (_runningId) {
+                emit jobProgress(_runningId, percent);
+            }
+        });
+        connect(backend, &Backend::finished, this,
+                [this](const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
+                    onBackendFinished(variants, elapsedMs, seed);
+                });
+        connect(backend, &Backend::failed, this, [this](const QString &error) { onBackendFailed(error); });
+    };
+    wire(_backend);
+    wire(_orpheus);
+}
+
+void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
+    const int id = _runningId;
+    _runningId = 0;
+    const Done done = _done;
+    _done = nullptr;
+    Job *job = mutableJob(id);
+    if (!job) {
+        return;
+    }
+    job->variants = variants;
+    job->elapsedMs = elapsedMs;
+    job->seed = seed;
+    job->running = false;
+    const Job snapshot = *job; // done() may start the next job
+    emit jobFinished(id);
+    if (done) {
+        done(snapshot);
+    }
+}
+
+void GeneratorService::onBackendFailed(const QString &error) {
+    const int id = _runningId;
+    _runningId = 0;
+    const Done done = _done;
+    _done = nullptr;
+    Job *job = mutableJob(id);
+    if (!job) {
+        return;
+    }
+    job->running = false;
+    job->error = error;
+    const Job snapshot = *job;
+    emit jobFailed(id, error);
+    if (done) {
+        done(snapshot);
+    }
 }
 
 MidiComposerBackend *GeneratorService::backend() const {
     return _backend;
+}
+
+OrpheusBackend *GeneratorService::orpheus() const {
+    return _orpheus;
+}
+
+int GeneratorService::promptBudget(const QString &model) {
+    return OrpheusBackend::isOrpheusModel(model) ? 2000 : kPromptEventBudget;
+}
+
+QStringList GeneratorService::allModels() const {
+    return _backend->schema().models + OrpheusBackend::knownModels();
 }
 
 void GeneratorService::reloadSettings() {
@@ -238,6 +263,10 @@ void GeneratorService::reloadSettings() {
     _backend->setRootUrl(url.isEmpty() ? QUrl(QString::fromLatin1(MidiComposerBackend::kDefaultUrl))
                                        : QUrl::fromUserInput(url));
     _backend->setToken(GeneratorAccount::token()); // from the Settings, like every key
+    _orpheus->setToken(GeneratorAccount::token());
+    const QString orpheusUrl = s->value(QStringLiteral("Generator/orpheus_url")).toString().trimmed();
+    _orpheus->setRootUrl(orpheusUrl.isEmpty() ? QUrl(QString::fromLatin1(OrpheusBackend::kUrl))
+                                              : QUrl::fromUserInput(orpheusUrl));
 }
 
 bool GeneratorService::aiToolsEnabled() {
@@ -281,7 +310,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
         return r;
     }
     MidiSnippet::Options options;
-    options.maxEvents = kPromptEventBudget;
+    options.maxEvents = spec.maxEvents > 0 ? spec.maxEvents : kPromptEventBudget;
     options.seedChannels = spec.seedChannels;
     for (int t : spec.trackIndexes) {
         MidiTrack *track = file->track(t);
@@ -378,7 +407,21 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         r.promptEvents = 512;
     }
     emit jobStarted(job.id);
-    _backend->start(r);
+    _orpheusJob = OrpheusBackend::isOrpheusModel(r.model);
+    if (_orpheusJob) {
+        // Orpheus needs programs; the panel names instruments the way
+        // midi-composer's list does (GM order: index = program)
+        const QStringList names = _backend->schema().instruments;
+        for (const QString &name : r.instruments) {
+            const int program = names.indexOf(name);
+            if (program >= 0 && !r.instrumentPrograms.contains(program)) {
+                r.instrumentPrograms.append(program);
+            }
+        }
+        _orpheus->start(r);
+    } else {
+        _backend->start(r);
+    }
     return job.id;
 }
 
@@ -390,6 +433,7 @@ void GeneratorService::cancel() {
     _runningId = 0;
     _done = nullptr;
     _backend->cancel();
+    _orpheus->cancel();
     if (Job *job = mutableJob(id)) {
         job->running = false;
         job->error = tr("Cancelled.");

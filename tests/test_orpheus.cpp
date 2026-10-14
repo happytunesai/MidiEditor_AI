@@ -1,0 +1,414 @@
+/*
+ * test_orpheus
+ *
+ * Experimental MidiCreator (playground): the Orpheus Music Transformer
+ * backend's pure parts - everything without network.
+ *
+ *  1. OrpheusConvert::read(): notes in milliseconds through a tempo map,
+ *     programs, channel order, announced (silent) channels; msAt/tickAt.
+ *  2. align(): the output's leading notes repeat the prompt's END (with a
+ *     stray lead-in note), found by instrument + pitch + time.
+ *  3. continuation(): the result in midi-composer's form - the prompt's own
+ *     notes plus the new ones on the prompt's grid and channels (snapped),
+ *     the lead-in and our join notes gone; GeneratedSplice maps it back.
+ *  4. withJoinNotes(): announced instruments join on the bar line after the
+ *     last note with a pitch of the last bar's harmony (a kick on drums).
+ *  5. composeSeed() / composition(): count-in and tonic chord on our tempo,
+ *     meter and key; the result starts on the seed's downbeat, seed dropped.
+ *  6. OrpheusBackend: model names, the Space schema, the 13 inputs.
+ */
+
+#include <QtTest/QtTest>
+#include <QColor>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+
+#include "../src/generator/GeneratedSplice.h"
+#include "../src/generator/MidiSnippet.h"
+#include "../src/generator/OrpheusBackend.h"
+#include "../src/generator/OrpheusConvert.h"
+#include "../src/midi/MidiFile.h"
+
+#include "../src/gui/Appearance.h"
+QColor Appearance::borderColor() { return QColor(); }
+QColor *Appearance::channelColor(int) {
+    static QColor c(128, 128, 128);
+    return &c;
+}
+QColor *Appearance::trackColor(int) {
+    static QColor c(128, 128, 128);
+    return &c;
+}
+
+#include "../src/gui/EventWidget.h"
+void EventWidget::setEvents(QList<MidiEvent *>) {}
+void EventWidget::reload() {}
+QList<MidiEvent *> EventWidget::events() { return {}; }
+
+using MidiSnippet::RawEvent;
+using OrpheusConvert::Note;
+
+class TestOrpheus : public QObject {
+    Q_OBJECT
+
+private:
+    static QByteArray meta(int type, const QByteArray &data) {
+        QByteArray b;
+        b.append(char(0xFF)).append(char(type)).append(MidiSnippet::vlq(quint32(data.size()))).append(data);
+        return b;
+    }
+    static QByteArray tempo(int us) {
+        QByteArray d;
+        d.append(char((us >> 16) & 0xFF)).append(char((us >> 8) & 0xFF)).append(char(us & 0xFF));
+        return meta(0x51, d);
+    }
+    static QByteArray meter44() { return meta(0x58, QByteArray("\x04\x02\x18\x08", 4)); }
+    static QByteArray on(int ch, int pitch, int vel = 90) {
+        QByteArray b;
+        b.append(char(0x90 | ch)).append(char(pitch)).append(char(vel));
+        return b;
+    }
+    static QByteArray off(int ch, int pitch) {
+        QByteArray b;
+        b.append(char(0x80 | ch)).append(char(pitch)).append(char(0));
+        return b;
+    }
+    static QByteArray program(int ch, int p) {
+        QByteArray b;
+        b.append(char(0xC0 | ch)).append(char(p));
+        return b;
+    }
+    static void note(QList<RawEvent> &t, int ch, int pitch, int at, int len) {
+        t.append({at, 2, on(ch, pitch)});
+        t.append({at + len, 1, off(ch, pitch)});
+    }
+
+    // A MidiSnippet-like prompt at 480 tpq, 150 BPM (a quarter = 400 ms), 4/4:
+    // ch 0 accordion (21) plays 4 bars of eighths, ch 2 bass (34) and ch 9
+    // drums are announced (program only).
+    static QByteArray prompt() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(400000)}, {0, 0, meter44()}});
+        QList<RawEvent> acc{{0, 0, program(0, 21)}};
+        const int line[] = {62, 65, 69, 67, 65, 64, 62, 60};
+        for (int i = 0; i < 32; ++i) note(acc, 0, line[i % 8], i * 240, 220);
+        tracks.append(acc);
+        tracks.append({{0, 0, program(2, 34)}});
+        tracks.append({{0, 0, program(9, 16)}});
+        return MidiSnippet::writeSmf(480, tracks);
+    }
+
+    // What Orpheus returns: 1000 tpq, 60 BPM (a tick = a millisecond), one
+    // track, channels by first appearance - a stray piano note, the preview
+    // (\a previewFrom..end of \a sent, starting at 0 ms) and new notes.
+    static QByteArray orpheusOutput(const OrpheusConvert::Song &sent, double previewFromMs,
+                                    const QList<Note> &newNotes) {
+        QList<RawEvent> t{{0, 0, tempo(1000000)}};
+        QHash<int, int> channelOf; // program -> output channel
+        int next = 0;
+        auto channelFor = [&](int prog) {
+            if (prog == OrpheusConvert::kDrums) return 9;
+            if (!channelOf.contains(prog)) {
+                if (next == 9) ++next;
+                channelOf.insert(prog, next);
+                t.append({0, 0, program(next, prog)});
+                ++next;
+            }
+            return channelOf.value(prog);
+        };
+        const int stray = channelFor(0);
+        note(t, stray, 60, 0, 128);
+        for (const Note &n : sent.notes) {
+            if (n.ms + 0.5 < previewFromMs) continue;
+            const int ch = channelFor(n.program);
+            note(t, ch, n.pitch, int(std::lround(n.ms - previewFromMs)), qMax(16, int(std::lround(n.durMs))));
+        }
+        for (const Note &n : newNotes) {
+            note(t, channelFor(n.program), n.pitch, int(std::lround(n.ms)), int(std::lround(n.durMs)));
+        }
+        return MidiSnippet::writeSmf(1000, {t});
+    }
+
+    static Note newNote(double ms, int program, int pitch, double durMs = 180) {
+        Note n;
+        n.ms = ms;
+        n.durMs = durMs;
+        n.program = program;
+        n.pitch = pitch;
+        return n;
+    }
+
+    static QList<Note> notesOfChannel(const OrpheusConvert::Song &s, int ch) {
+        QList<Note> out;
+        for (const Note &n : s.notes) if (n.channel == ch) out << n;
+        return out;
+    }
+
+private slots:
+
+    void read_msThroughTheTempoMap() {
+        const OrpheusConvert::Song s = OrpheusConvert::read(prompt());
+        QVERIFY2(s.ok, qPrintable(s.error));
+        QCOMPARE(s.tpq, 480);
+        QCOMPARE(s.channels, QList<int>({0, 2, 9}));
+        QCOMPARE(s.silentChannels, QList<int>({2, 9}));
+        QCOMPARE(s.programs.value(0), 21);
+        QCOMPARE(s.programs.value(2), 34);
+        QCOMPARE(s.notes.size(), 32);
+        QCOMPARE(s.notes.at(1).ms, 200.0); // an eighth at 150 BPM
+        QCOMPARE(s.notes.at(1).program, 21);
+        QCOMPARE(s.endTick, qint64(31 * 240 + 220));
+
+        // two tempos: 120 BPM, from bar 2 on 60 BPM
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(500000)}, {1920, 0, tempo(1000000)}});
+        QList<RawEvent> t{{0, 0, program(0, 0)}};
+        note(t, 0, 60, 3840, 480);
+        tracks.append(t);
+        const OrpheusConvert::Song two = OrpheusConvert::read(MidiSnippet::writeSmf(480, tracks));
+        QCOMPARE(OrpheusConvert::msAt(two, 1920), 2000.0);
+        QCOMPARE(OrpheusConvert::msAt(two, 3840), 6000.0);
+        QCOMPARE(two.notes.first().ms, 6000.0);
+        QCOMPARE(two.notes.first().durMs, 1000.0);
+        QCOMPARE(OrpheusConvert::tickAt(two, 6000.0), 3840.0);
+        QCOMPARE(OrpheusConvert::tickAt(two, 1000.0), 960.0);
+        QCOMPARE(OrpheusConvert::tickAt(two, 7000.0), 4320.0); // the last tempo continues
+    }
+
+    void align_findsTheEndOfThePrompt() {
+        const OrpheusConvert::Song sent = OrpheusConvert::read(prompt());
+        // preview: the last 2 bars (from 3200 ms), then new notes 1 bar later
+        const QByteArray out = orpheusOutput(sent, 3200.0, {newNote(3300, 21, 74), newNote(3500, 34, 38)});
+        const OrpheusConvert::Song o = OrpheusConvert::read(out);
+        const OrpheusConvert::Alignment a = OrpheusConvert::align(sent.notes, o.notes);
+        QVERIFY(a.ok);
+        QCOMPARE(a.offsetMs, 3200.0);
+        QCOMPARE(a.matched, 16); // the two preview bars of eighths
+        QVERIFY(!a.isPrompt.first()); // the stray piano note
+        QCOMPARE(a.previewEndMs, 3000.0); // the last eighth of the prompt (6200 ms in the song)
+        int flagged = 0;
+        for (bool b : a.isPrompt) flagged += b ? 1 : 0;
+        QCOMPARE(flagged, 16);
+        // nothing in common: no alignment
+        QList<Note> foreign;
+        for (int i = 0; i < 20; ++i) foreign << newNote(i * 100, 73, 80 + i % 3);
+        QVERIFY(!OrpheusConvert::align(sent.notes, foreign).ok);
+    }
+
+    void continuation_onThePromptsGrid() {
+        const QByteArray original = prompt();
+        int added = 0;
+        const QByteArray sentBytes = OrpheusConvert::withJoinNotes(original, &added);
+        QCOMPARE(added, 2); // bass and drums join
+        const OrpheusConvert::Song sent = OrpheusConvert::read(sentBytes);
+        const OrpheusConvert::Song orig = OrpheusConvert::read(original);
+        // the join notes sit on the bar line after the last note: tick 7680 = 6400 ms;
+        // the preview starts at 3200 ms -> output 3200 ms is the join; new notes after it
+        const QByteArray out = orpheusOutput(sent, 3200.0,
+                                             {newNote(3207, 21, 74, 190),    // 1 ms off the grid, 7 ms late
+                                              newNote(3400, 34, 38, 400),
+                                              newNote(3400, OrpheusConvert::kDrums, 36, 100),
+                                              newNote(3600, 73, 81, 200)});  // a flute the prompt lacks
+        const OrpheusConvert::Converted c = OrpheusConvert::continuation(sent, orig, out);
+        QVERIFY2(c.ok, qPrintable(c.error));
+        QCOMPARE(c.newNotes, 4);
+        QCOMPARE(c.droppedLeadIn, 1);
+        const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
+        QCOMPARE(r.tpq, 480);
+        QCOMPARE(r.tempos.first().second, 400000);
+        QCOMPARE(r.channels.mid(0, 3), QList<int>({0, 2, 9})); // the prompt's order first
+        QCOMPARE(r.programs.value(2), 34);
+        // the prompt's own 32 notes are there, exactly
+        const QList<Note> acc = notesOfChannel(r, 0);
+        QCOMPARE(acc.size(), 33);
+        QCOMPARE(acc.at(31).tick, qint64(31 * 240));
+        // new notes: 6400 ms + 7 ms -> tick 7680 + 8.4 -> snapped to 7680
+        QCOMPARE(acc.at(32).tick, qint64(7680));
+        QCOMPARE(acc.at(32).pitch, 74);
+        const QList<Note> bass = notesOfChannel(r, 2);
+        QCOMPARE(bass.size(), 1);             // the join note is gone
+        QCOMPARE(bass.first().tick, qint64(7920));
+        QCOMPARE(bass.first().pitch, 38);
+        QCOMPARE(notesOfChannel(r, 9).size(), 1);
+        QCOMPARE(notesOfChannel(r, 9).first().pitch, 36);
+        QCOMPARE(notesOfChannel(r, 9).first().tick, qint64(7920));
+        // the flute got a channel of its own behind the prompt's
+        QCOMPARE(r.channels.size(), 4);
+        QCOMPARE(r.programs.value(r.channels.at(3)), 73);
+
+        // GeneratedSplice takes it like a midi-composer variant
+        MidiSnippet::Result p;
+        p.ok = true;
+        p.ticksPerQuarter = 480;
+        p.startTick = 0;
+        p.channels = {0, 2, 9};
+        p.programs = {{0, 21}, {2, 34}, {9, 16}};
+        for (const Note &n : orig.notes) p.notes.append({int(n.tick), n.channel, n.pitch});
+        const GeneratedSplice::Analysis an = GeneratedSplice::analyze(c.smf, &p);
+        QCOMPARE(an.promptNotesFound, 32);
+        QCOMPARE(an.promptNotesMissing, 0);
+        QHash<int, int> perChannel;
+        for (const GeneratedSplice::NoteInfo &n : an.notes) perChannel[n.channel]++;
+        QCOMPARE(perChannel.value(0), 1);
+        QCOMPARE(perChannel.value(2), 1);
+        QCOMPARE(perChannel.value(9), 1);
+    }
+
+    void joinNotes_announcedInstrumentsEnter() {
+        const OrpheusConvert::Song s = OrpheusConvert::read(OrpheusConvert::withJoinNotes(prompt()));
+        QCOMPARE(s.silentChannels, QList<int>());
+        const QList<Note> bass = notesOfChannel(s, 2);
+        QCOMPARE(bass.size(), 1);
+        QCOMPARE(bass.first().tick, qint64(7680)); // the bar line after the last note
+        QVERIFY(bass.first().pitch >= 36 && bass.first().pitch < 48);
+        // the last bar's strongest pitch class: D (62, 65, 69, 67, 65, 64, 62, 60 -> D twice)
+        QCOMPARE(bass.first().pitch % 12, 2);
+        QCOMPARE(notesOfChannel(s, 9).first().pitch, 36);
+        // nothing announced: unchanged
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(500000)}});
+        QList<RawEvent> t{{0, 0, program(0, 0)}};
+        note(t, 0, 60, 0, 240);
+        tracks.append(t);
+        const QByteArray plain = MidiSnippet::writeSmf(480, tracks);
+        int added = -1;
+        QCOMPARE(OrpheusConvert::withJoinNotes(plain, &added), plain);
+        QCOMPARE(added, 0);
+    }
+
+    void composeSeed_andComposition() {
+        const OrpheusConvert::Seed seed = OrpheusConvert::composeSeed({21, 34, 73}, true, 150, 4, 4, "Dm");
+        QCOMPARE(seed.downbeatTick, qint64(1920));
+        const OrpheusConvert::Song s = OrpheusConvert::read(seed.smf);
+        QCOMPARE(s.tempos.first().second, 400000);
+        QCOMPARE(s.numerator, 4);
+        const QList<Note> hats = notesOfChannel(s, 9);
+        QCOMPARE(hats.size(), 5); // four hi-hats and the kick on the downbeat
+        QCOMPARE(hats.last().pitch, 36);
+        QCOMPARE(hats.last().tick, qint64(1920));
+        // the D minor triad, one tone per instrument in its register
+        QCOMPARE(notesOfChannel(s, 0).first().pitch, 62);  // accordion: D4
+        QCOMPARE(notesOfChannel(s, 1).first().pitch, 45);  // bass: A2
+        QCOMPARE(notesOfChannel(s, 2).first().pitch, 77);  // flute: F5
+        QCOMPARE(s.programs.value(1), 34);
+        // no drums: the first instrument gives the pulse
+        const OrpheusConvert::Song quiet = OrpheusConvert::read(
+            OrpheusConvert::composeSeed({73}, false, 90, 3, 4, "G").smf);
+        QCOMPARE(notesOfChannel(quiet, 9).size(), 0);
+        QCOMPARE(notesOfChannel(quiet, 0).size(), 4); // 3 pulse notes + the chord tone
+        QCOMPARE(notesOfChannel(quiet, 0).first().pitch % 12, 7);
+
+        // Orpheus repeats the whole (short) seed, then composes; the downbeat
+        // (1920 ticks = 1600 ms) becomes tick 0
+        const QByteArray out = orpheusOutput(s, 0.0, {newNote(1700, 21, 69), newNote(1900, 34, 38, 300),
+                                                      newNote(1900, OrpheusConvert::kDrums, 38, 50)});
+        const OrpheusConvert::Converted c = OrpheusConvert::composition(seed, out);
+        QVERIFY2(c.ok, qPrintable(c.error));
+        QCOMPARE(c.newNotes, 3);
+        QCOMPARE(c.droppedLeadIn, 1); // the stray note
+        const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
+        QCOMPARE(r.tempos.first().second, 400000);
+        QCOMPARE(r.numerator, 4);
+        QCOMPARE(r.notes.size(), 3); // no seed note
+        QCOMPARE(r.notes.at(0).tick, qint64(120)); // 100 ms after the downbeat = a sixteenth
+        QCOMPARE(r.notes.at(0).program, 21);
+        QCOMPARE(r.notes.at(1).tick, qint64(360));
+        QCOMPARE(notesOfChannel(r, 9).size(), 1);
+    }
+
+    void composition_dropsWhatComesBeforeTheDownbeat() {
+        const OrpheusConvert::Seed seed = OrpheusConvert::composeSeed({21}, true, 150, 4, 4, "C");
+        const OrpheusConvert::Song s = OrpheusConvert::read(seed.smf);
+        // new notes: one at 1000 ms (inside the count-in bar), two after the downbeat (1600 ms)
+        const QByteArray out = orpheusOutput(s, 0.0, {newNote(1000, 21, 64), newNote(1800, 21, 67),
+                                                      newNote(2000, 21, 72)});
+        const OrpheusConvert::Converted c = OrpheusConvert::composition(seed, out);
+        QVERIFY2(c.ok, qPrintable(c.error));
+        const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
+        QCOMPARE(r.notes.size(), 2);
+        QCOMPARE(r.notes.at(0).tick, qint64(240)); // 200 ms after the downbeat = an eighth
+        QCOMPARE(r.notes.at(1).tick, qint64(480));
+        QCOMPARE(r.programs.value(r.notes.at(0).channel), 21);
+    }
+
+    void keysAndRegisters() {
+        bool minor = false;
+        QCOMPARE(OrpheusConvert::tonicOf("Dm", &minor), 2);
+        QVERIFY(minor);
+        QCOMPARE(OrpheusConvert::tonicOf("F#", &minor), 6);
+        QVERIFY(!minor);
+        QCOMPARE(OrpheusConvert::tonicOf("Bb", &minor), 10);
+        QCOMPARE(OrpheusConvert::tonicOf(QStringLiteral("E") + QChar(0x266D) + "m", &minor), 3);
+        QVERIFY(minor);
+        QCOMPARE(OrpheusConvert::tonicOf("Cmaj", &minor), 0);
+        QVERIFY(!minor);
+        QCOMPARE(OrpheusConvert::tonicOf("auto", &minor), -1);
+        QCOMPARE(OrpheusConvert::tonicOf("H", &minor), -1);
+        QCOMPARE(OrpheusConvert::registerBase(34), 36);
+        QCOMPARE(OrpheusConvert::registerBase(30), 52);
+        QCOMPARE(OrpheusConvert::registerBase(73), 72);
+        QCOMPARE(OrpheusConvert::registerBase(0), 60);
+    }
+
+    void backend_modelsSchemaData() {
+        QVERIFY(OrpheusBackend::isOrpheusModel("Orpheus Large Fine-Tuned Model"));
+        QVERIFY(OrpheusBackend::isOrpheusModel(" orpheus medium base model"));
+        QVERIFY(!OrpheusBackend::isOrpheusModel("generic pretrain model (tv2o-medium) by skytnt"));
+        QCOMPARE(OrpheusBackend::spaceModel("Orpheus Large Base Model"), QStringLiteral("Large Base Model"));
+        QCOMPARE(OrpheusBackend::spaceModel("Orpheus: Medium Base Model"), QStringLiteral("Medium Base Model"));
+        QCOMPARE(OrpheusBackend::knownModels().size(), 3);
+
+        // a config shaped like the Space's (Gradio 6)
+        auto comp = [](int id, const char *type, const QJsonObject &props = {}) {
+            return QJsonObject{{"id", id}, {"type", type}, {"props", props}};
+        };
+        QJsonArray components{
+            comp(1, "dropdown", QJsonObject{{"value", "Medium Base Model"},
+                                            {"choices", QJsonArray{QJsonArray{"Medium Base Model", "Medium Base Model"},
+                                                                   QJsonArray{"Large Base Model", "Large Base Model"},
+                                                                   QJsonArray{"Large Fine-Tuned Model", "Large Fine-Tuned Model"}}}}),
+            comp(2, "state"), comp(10, "file"), comp(11, "dropdown"),
+            comp(12, "slider", QJsonObject{{"maximum", 6656}}), comp(13, "slider", QJsonObject{{"maximum", 1024}}),
+            comp(14, "slider"), comp(15, "slider"), comp(16, "checkbox"), comp(17, "checkbox"),
+            comp(18, "state"), comp(19, "state"), comp(20, "state"), comp(21, "checkbox")};
+        QJsonArray deps{
+            QJsonObject{{"id", 0}, {"api_name", "js_fn"}, {"inputs", QJsonArray()}},
+            QJsonObject{{"id", 3}, {"api_name", "update_state_from_dropdown"}, {"inputs", QJsonArray{1, 2}}},
+            QJsonObject{{"id", 4}, {"api_name", "generate_music_and_state"},
+                        {"inputs", QJsonArray{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 2, 21}}}};
+        const QJsonObject config{{"api_prefix", "/gradio_api"}, {"components", components}, {"dependencies", deps}};
+        const OrpheusBackend::Schema s = OrpheusBackend::parseSchema(config);
+        QVERIFY2(s.valid, qPrintable(s.error));
+        QCOMPARE(s.fnSetModel, 3);
+        QCOMPARE(s.fnGenerate, 4);
+        QCOMPARE(s.models, QStringList({"Medium Base Model", "Large Base Model", "Large Fine-Tuned Model"}));
+        QCOMPARE(s.defaultModel, QStringLiteral("Medium Base Model"));
+        QCOMPARE(s.maxGenerateTokens, 1024);
+        QCOMPARE(s.maxPromptTokens, 6656);
+
+        const QJsonArray data = OrpheusBackend::buildGenerateData("/tmp/p.mid", 5000, 1.15, 0.96, s);
+        QCOMPARE(data.size(), 13);
+        QCOMPARE(data.at(0).toObject().value("path").toString(), QStringLiteral("/tmp/p.mid"));
+        QCOMPARE(data.at(2).toInt(), 6656);
+        QCOMPARE(data.at(3).toInt(), 1024);    // clamped to the Space's maximum
+        QCOMPARE(data.at(4).toDouble(), 1.0);  // Orpheus' temperature tops out at 1.0
+        QVERIFY(data.at(8).isNull() && data.at(11).isNull());
+        QCOMPARE(OrpheusBackend::tokensFor(100, s), 220);
+        QCOMPARE(OrpheusBackend::tokensFor(2000, s), 1024);
+
+        // a changed Space is refused with a reason
+        QJsonObject broken = config;
+        QJsonArray d2 = deps;
+        QJsonObject gen = d2.at(2).toObject();
+        gen["inputs"] = QJsonArray{10, 11, 12};
+        d2[2] = gen;
+        broken["dependencies"] = d2;
+        const OrpheusBackend::Schema b = OrpheusBackend::parseSchema(broken);
+        QVERIFY(!b.valid);
+        QVERIFY(b.error.contains("13"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestOrpheus)
+#include "test_orpheus.moc"

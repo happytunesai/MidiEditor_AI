@@ -150,5 +150,26 @@ text:
   says so) - tell the user; a Hugging Face provider profile in Settings >
   MidiPilot AI (base URL https://router.huggingface.co/v1) shares its token
   with the generator and gives them their own account's quota.
+)GUIDE")
+    + QStringLiteral(R"GUIDE(
+### Two models: midi-composer and Orpheus
+- model "Orpheus Large Fine-Tuned Model" (best quality), "Orpheus Large Base
+  Model" or "Orpheus Medium Base Model" (faster) selects the Orpheus Music
+  Transformer by asigalov61 (2.3M training MIDIs) instead of midi-composer.
+  Orpheus is a continuation model: it reads up to about 16 bars of the song
+  (2000 prompt events) and continues them in the same tempo, instruments and
+  style - the strongest choice for continuing a song and for whole songs
+  (build_song: "model": "Orpheus Large Fine-Tuned Model" in the plan).
+- One run returns 10 variants (midi-composer: 8); about 20-50 s.
+- compose with Orpheus starts from a seed on the requested bpm,
+  timeSignature, key, instruments and drums (a count-in bar and a chord - not
+  part of the result); at least one instrument or the drums. Its drum kits
+  are not chosen - the drums are General MIDI drums.
+- Instruments a continue section brings in are announced to Orpheus with
+  one note each (not part of the result).
+- Levers: temperature 0.1-1.0 (0.9 default), topP; length in notes, at most
+  about 460 per run. No topK, no seed - results are not reproducible.
+- Prefer midi-composer for quick compose ideas with a chosen drum kit, exact
+  key/meter tokens and reproducible seeds.
 )GUIDE");
 }

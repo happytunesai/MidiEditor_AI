@@ -322,7 +322,9 @@ void SongBuilder::runSection() {
     }
 
     MidiComposerBackend::Request request;
-    request.model = _plan.model;
+    const QString midiModel = _options.midiModel.isEmpty() ? _plan.model : _options.midiModel;
+    const bool orpheus = OrpheusBackend::isOrpheusModel(midiModel);
+    request.model = midiModel;
     request.generateEvents = SongPlan::defaultLength(_plan, s);
     request.temperature = SongPlan::effectiveTemperature(s.temperature, _options.weirdness);
     request.topP = SongPlan::effectiveTopP(_options.weirdness);
@@ -337,7 +339,9 @@ void SongBuilder::runSection() {
         GeneratorService::PromptSpec spec;
         spec.source = GeneratorService::PromptSpec::Source::Range;
         spec.endTick = _varyFrom >= 0 ? _varyFrom + _varyKeepTicks : _tick;
-        spec.startTick = qMax(0, spec.endTick - 8 * tpb);
+        // Orpheus reads far more of the song (it continues best with context)
+        spec.startTick = qMax(0, spec.endTick - (orpheus ? 16 : 8) * tpb);
+        spec.maxEvents = GeneratorService::promptBudget(midiModel);
         spec.seedChannels = QList<int>(_sectionChannels.begin(), _sectionChannels.end());
         std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
         prompt = GeneratorService::buildPrompt(_song, spec);

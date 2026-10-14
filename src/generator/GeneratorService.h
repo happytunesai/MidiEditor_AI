@@ -18,6 +18,7 @@
 
 #include "MidiComposerBackend.h"
 #include "MidiSnippet.h"
+#include "OrpheusBackend.h"
 
 #include <QJsonObject>
 #include <QList>
@@ -58,11 +59,20 @@ public:
         int bars = 8;              ///< BarsBefore
         QList<int> trackIndexes;   ///< non-empty: only these tracks feed the prompt
         QList<int> seedChannels;   ///< announced although silent (MidiSnippet::Options)
+        int maxEvents = 0;         ///< prompt budget; 0 = midi-composer's (promptBudget())
     };
 
     static GeneratorService *instance();
 
     MidiComposerBackend *backend() const;
+    OrpheusBackend *orpheus() const;
+    /** How many prompt events a model reads: midi-composer at most 512 (480
+     *  leaves tokenizer slack), Orpheus up to 6656 tokens - more context is
+     *  what it is best at ("good prime seed MIDI is everything"). */
+    static int promptBudget(const QString &model);
+    /** Our name for every model of both backends, midi-composer's first (from
+     *  its schema once read, else empty) and Orpheus' (known names). */
+    QStringList allModels() const;
     /** Server URL and HF token from Generator/* (the panel calls it after edits). */
     void reloadSettings();
     /** Opt-in: may MidiPilot and MCP clients start generations? (Generator/ai_tools) */
@@ -115,9 +125,13 @@ signals:
 
 private:
     explicit GeneratorService(QObject *parent = nullptr);
+    void onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
+    void onBackendFailed(const QString &error);
     Job *mutableJob(int id);
 
     MidiComposerBackend *_backend = nullptr;
+    OrpheusBackend *_orpheus = nullptr;
+    bool _orpheusJob = false;  ///< the running job is Orpheus' (cancel the right one)
     QList<Job> _jobs;   ///< newest last, the last few only
     int _nextId = 1;
     int _runningId = 0;

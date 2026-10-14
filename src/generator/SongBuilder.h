@@ -58,6 +58,7 @@ public:
         double accuracy = 0.5;     ///< variant choice: instruments and key weigh more
         QString style;             ///< for the language model's pick
         QString exclude;           ///< for the language model's pick
+        QString midiModel;         ///< the generator model; empty = the plan's "model"
     };
 
     static SongBuilder *instance();

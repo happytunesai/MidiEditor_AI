@@ -107,11 +107,16 @@ QJsonArray GeneratorTools::schemas() {
         p["key"] = nullable(QJsonObject{{"type", "string"}},
                             "compose: e.g. \"C\", \"Am\", \"Bb\", \"F#m\"; default auto.");
         p["model"] = nullable(QJsonObject{{"type", "string"}},
-                              "Model variant by its exact name (see the MidiCreator guide); null = default.");
+                              "Model by its exact name (see the MidiCreator guide): a midi-composer "
+                              "variant, or \"Orpheus Medium Base Model\" / \"Orpheus Large Base Model\" / "
+                              "\"Orpheus Large Fine-Tuned Model\" (the Orpheus Music Transformer, 10 "
+                              "variants, the strongest continuation); null = midi-composer's default.");
         p["length"] = nullable(QJsonObject{{"type", "integer"}},
-                               "MIDI events to generate, 16-1024 (default 256).");
+                               "MIDI events (notes) to generate, 16-1024 (default 256; Orpheus: at most "
+                               "about 460).");
         p["temperature"] = nullable(QJsonObject{{"type", "number"}},
-                                    "0.1-1.2 (default 1.0): lower = closer to the prompt/style.");
+                                    "0.1-1.2 (default 1.0; Orpheus at most 1.0): lower = closer to the "
+                                    "prompt/style.");
         p["topP"] = nullable(QJsonObject{{"type", "number"}}, "0.1-1.0 (default 0.95).");
         p["topK"] = nullable(QJsonObject{{"type", "integer"}}, "1-128 (default 20).");
         p["seed"] = nullable(QJsonObject{{"type", "integer"}},
@@ -397,6 +402,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
     }
     MidiSnippet::Result prompt;
     if (request.mode == MidiComposerBackend::Mode::Continue) {
+        spec.maxEvents = GeneratorService::promptBudget(request.model);
         prompt = GeneratorService::buildPrompt(file, spec);
         if (!prompt.ok) {
             return deliverLater(failure(prompt.error));

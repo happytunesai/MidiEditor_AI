@@ -21,6 +21,7 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QPointer>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -306,6 +307,21 @@ void SongPlanWidget::buildUi() {
                             "melodic lead, key) - faster and without language-model calls."));
     _aiPicks->setChecked(true);
     bl->addWidget(_aiPicks);
+    auto *modelRow = new QHBoxLayout();
+    modelRow->addWidget(new QLabel(tr("MIDI model:"), buildBox));
+    _midiModel = new QComboBox(buildBox);
+    _midiModel->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _midiModel->setMinimumContentsLength(16);
+    _midiModel->setToolTip(tr("The model that writes the notes. Orpheus (asigalov61) continues the "
+                              "song best and returns 10 variants per section; midi-composer (skytnt) "
+                              "is faster. \"As in the plan\" uses the plan's \"model\" field."));
+    modelRow->addWidget(_midiModel, 1);
+    bl->addLayout(modelRow);
+    connect(_midiModel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+        AppPaths::settings()->setValue(QStringLiteral("Generator/song_midi_model"),
+                                       _midiModel->currentData().toString());
+    });
+    fillMidiModels();
     auto *buttons = new QHBoxLayout();
     _buildButton = new QPushButton(tr("Build song"), buildBox);
     _stopButton = new QPushButton(tr("Stop"), buildBox);
@@ -338,6 +354,16 @@ void SongPlanWidget::buildUi() {
 void SongPlanWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
     fillLanguageModels(); // profiles and favourites may have changed in the Settings
+    fillMidiModels();
+    if (!GeneratorService::instance()->backend()->schema().valid && !GeneratorService::instance()->isBusy()) {
+        // midi-composer's variants come from its Space - read them once
+        QPointer<SongPlanWidget> self(this);
+        GeneratorService::instance()->backend()->loadSchema([self](bool ok, const QString &) {
+            if (self && ok) {
+                self->fillMidiModels();
+            }
+        });
+    }
 }
 
 void SongPlanWidget::replacePlan(const QString &planJson) {
@@ -389,6 +415,20 @@ void SongPlanWidget::fillRecent() {
                          o.value(QStringLiteral("plan")).toString());
     }
     _recent->setCurrentIndex(0);
+}
+
+void SongPlanWidget::fillMidiModels() {
+    const QString saved = AppPaths::settings()->value(QStringLiteral("Generator/song_midi_model")).toString();
+    const QSignalBlocker block(_midiModel);
+    _midiModel->clear();
+    _midiModel->addItem(tr("As in the plan (midi-composer by default)"), QString());
+    for (const QString &m : GeneratorService::instance()->allModels()) {
+        _midiModel->addItem(m, m);
+    }
+    if (!saved.isEmpty() && _midiModel->findData(saved) < 0) {
+        _midiModel->addItem(saved, saved); // a model the list does not know (yet)
+    }
+    _midiModel->setCurrentIndex(qMax(0, _midiModel->findData(saved)));
 }
 
 void SongPlanWidget::fillLanguageModels() {
@@ -566,6 +606,7 @@ void SongPlanWidget::build() {
     options.accuracy = _accuracy->value() / 100.0;
     options.style = _style->text();
     options.exclude = _exclude->text();
+    options.midiModel = _midiModel->currentData().toString();
     QString error;
     if (!SongBuilder::instance()->start(_plan, _mainWindow, options, tr("the Song Plan tab"), &error)) {
         setStatus(error, true);

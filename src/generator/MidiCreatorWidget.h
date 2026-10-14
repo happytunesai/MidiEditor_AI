@@ -122,6 +122,7 @@ private:
     QToolButton *_connectionToggle = nullptr;
     QWidget *_connectionPanel = nullptr;
     QLineEdit *_url = nullptr;
+    QLineEdit *_orpheusUrl = nullptr;
     QLabel *_account = nullptr;  ///< which token from the Settings the runs use (read-only)
     QCheckBox *_aiTools = nullptr;
 };
