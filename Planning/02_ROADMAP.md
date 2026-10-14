@@ -13720,7 +13720,47 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   and reports "lead tune N%", "lead plays chords" or "lead missing". The notes stay the
   MIDI model's - the language model only plans and picks; a melody written by the
   language model was ruled out on purpose.
-  Next: play with it (evaluation), Orpheus backend, then the 3.0 decision - an offline
+  **M5 - Orpheus as a second backend (2026-10-14):** asigalov61/Orpheus-Music-Transformer
+  (Gradio 6.28, ZeroGPU, same queue protocol and session State as midi-composer): the model
+  is chosen with update_state_from_dropdown, generate_music_and_state takes 13 positional
+  inputs (4 State) and returns 10 batches as (audio, plot, MIDI). Probe: 18 s for 128
+  tokens (medium), 25 s for 512 (large fine-tuned); its MIDI is 1000 tpq at 60 BPM (a tick
+  = a millisecond), one track, channels by first appearance; each batch starts with the
+  prompt's last 120 tokens (about 40 notes) and a stray note where that cut falls inside a
+  note. Orpheus encodes every note with its instrument in 16 ms steps, so it can be primed
+  with instruments - but only through notes. In the editor a model named "Orpheus ..."
+  routes a job to OrpheusBackend; OrpheusConvert rewrites every batch in midi-composer's
+  form (prompt + continuation, 480 tpq on the prompt's grid and channels), so insert, the
+  Song Builder, scoring and the tools are unchanged: alignment by instrument + pitch + time
+  (ties to the later offset - the preview is the prompt's end), the stray lead-in dropped,
+  ms -> ticks through the prompt's tempo map, onsets snapped to sixteenths / sixteenth
+  triplets / thirty-seconds within reach (16 ms steps do not divide the beat: an eighth at
+  140 BPM came back as 13 and 14 steps by turns). Compose = a continuation of a seed on our
+  tempo, meter, key and instruments (a count-in bar in eighths and a tonic chord); announced
+  instruments join with one note each on the bar line after the prompt - and so does every
+  instrument already playing (with only the new ones on that downbeat, all 10 variants
+  dropped the lead). None of these seed notes reach a result. Prompts for Orpheus take 2000
+  events (16 bars in the Song Builder); the Song Builder takes new material (compose) from
+  midi-composer and lets Orpheus continue and vary - a seed of plain quarters had made it go
+  on in stiff unison quarters. Live through MCP: a 3-section song in 40 s, the verse with
+  the announced guitar, bass and drums AND the accordion lead ("lead tune 96%", "fits the
+  song 98%"), 0 of 266 notes off the 32nd grid; compose from the seed: 10 variants in 32 s
+  on the bar grid. The Orpheus URL is configurable (MidiCreator > Connection): a local copy
+  of the Space runs on an RTX 4070 Ti SUPER 16 GB (checkpoints: medium 1.9 GB, large and
+  large fine-tuned 3.0 GB each in fp32; midi-composer tv2o-medium 0.47 GB) - Windows needs
+  a launcher that tolerates the Space's fixed C:\tools\fluidsynth path, uses the editor's
+  libfluidsynth and skips torch.compile (no Triton), bound to 127.0.0.1 without the public
+  share link. The Space's local stand-in for the ZeroGPU decorator swallows a bare @GPU
+  ("wrapper() takes 1 positional argument"), so the launcher provides its own "spaces"
+  module and sets HF_SPACE_ID. midi-composer runs locally the same way, with its own
+  environment (Gradio 5.9.1) and torch 2.6: transformers refuses to load the Music-Llama
+  .bin checkpoints with an older torch (CVE-2025-32434). Measured locally: Orpheus large
+  fine-tuned 10 variants of 660 tokens in 35 s (about 10 GB VRAM), midi-composer 8 variants
+  of 128 events in 9 s, a fully local 3-section song (compose midi-composer, continue
+  Orpheus) in 40 s with the same scores as through the Spaces - no quota and nothing
+  leaves the machine. The Orpheus model repo also has fine-tuned checkpoints the Space
+  does not offer (Mono Melodies, Loops, Karaoke, ...) - a local server could serve them.
+  Next: play with it (evaluation), then the 3.0 decision - an offline
   feature needs the midi-model ONNX path (tv2o-medium ~938 MB fp32, the v2 tokenizer and
   the sampling loop ported to C++, ONNX Runtime re-added).
 
