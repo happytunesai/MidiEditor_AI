@@ -292,23 +292,46 @@ void ResourceMonitorWidget::reloadEndpoints() {
     };
     QList<Endpoint> list;
 
-    Endpoint composer;
-    composer.id = QStringLiteral("midi-composer");
-    composer.label = tr("midi-composer");
-    composer.url = urlOr(s->value(QStringLiteral("Generator/space_url")).toString(),
-                         MidiComposerBackend::kDefaultUrl);
-    list << composer;
-
-    Endpoint orpheus;
-    orpheus.id = QStringLiteral("orpheus");
-    orpheus.label = tr("Orpheus");
-    orpheus.url = urlOr(s->value(QStringLiteral("Generator/orpheus_url")).toString(), OrpheusBackend::kUrl);
-    list << orpheus;
-
-    for (Endpoint &e : list) {
-        if (ResourceStats::localPort(e.url) < 0) {
-            e.remoteNote = tr("Hugging Face Space - runs remotely, on their GPU");
+    // The generators: the URL in MidiCreator > Connection decides where they
+    // run. While it points elsewhere, the local copy's usual port is probed
+    // too - a server running here but unused is shown, not hidden.
+    struct Generator {
+        const char *id;
+        QString label;
+        QString setting;  // the field in MidiCreator > Connection
+        QString key;
+        const char *defaultUrl;
+        int localPort;    // the port the local copy uses (MidiGenerators start scripts)
+    };
+    const Generator generators[] = {
+        {"midi-composer", tr("midi-composer"), tr("Server URL"), QStringLiteral("Generator/space_url"),
+         MidiComposerBackend::kDefaultUrl, 7860},
+        {"orpheus", tr("Orpheus"), tr("Orpheus URL"), QStringLiteral("Generator/orpheus_url"),
+         OrpheusBackend::kUrl, 7861},
+    };
+    for (const Generator &g : generators) {
+        Endpoint e;
+        e.id = QString::fromLatin1(g.id);
+        e.label = g.label;
+        const QString value = s->value(g.key).toString().trimmed();
+        e.url = urlOr(value, g.defaultUrl);
+        if (ResourceStats::localPort(e.url) >= 0) {
+            list << e;
+            continue;
         }
+        e.remoteNote = e.url.host().endsWith(QLatin1String(".hf.space"))
+            ? tr("uses the Hugging Face Space (%1 = %2) - it runs there, not on this PC")
+                  .arg(g.setting, value.isEmpty() ? tr("Default") : e.url.host())
+            : tr("uses %1 - a server on another machine").arg(e.url.host());
+        list << e;
+        Endpoint local;
+        local.id = e.id + QStringLiteral(":local");
+        local.label = tr("%1 (local, not in use)").arg(g.label);
+        local.url = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(g.localPort));
+        local.companionOf = e.id;
+        local.hint = tr("To use it: MidiCreator > Connection > %1 = http://127.0.0.1:%2")
+                         .arg(g.setting).arg(g.localPort);
+        list << local;
     }
 
     // MidiPilot's connection, when it is a server on this machine.
@@ -470,38 +493,60 @@ void ResourceMonitorWidget::pollOllama(const Endpoint &endpoint) {
     });
 }
 
+QString ResourceMonitorWidget::usageHtml(const EndpointUse &use) const {
+    QString process = tr("%1, PID %2").arg(use.process.isEmpty() ? tr("process") : use.process).arg(use.pid);
+    if (use.processCount > 1) {
+        process += tr(" + %n child process(es)", nullptr, use.processCount - 1);
+    }
+    return process.toHtmlEscaped() + QStringLiteral("<br>")
+           + tr("CPU %1 &middot; RAM %2 &middot; VRAM %3 &middot; GPU %4")
+                 .arg(percent(use.cpu), ResourceStats::formatBytes(use.ram),
+                      ResourceStats::formatBytes(use.vram), percent(use.gpu));
+}
+
 QString ResourceMonitorWidget::serversHtml(const ResourceSample &sample) const {
     const QString muted = palette().color(QPalette::PlaceholderText).name();
+    const auto useOf = [&sample](const QString &id) -> const EndpointUse * {
+        const auto found = std::find_if(sample.endpoints.cbegin(), sample.endpoints.cend(),
+                                        [&](const EndpointUse &e) { return e.id == id; });
+        return found != sample.endpoints.cend() && found->listening ? &*found : nullptr;
+    };
     QStringList blocks;
     for (const Endpoint &endpoint : _endpoints) {
-        const auto found = std::find_if(sample.endpoints.cbegin(), sample.endpoints.cend(),
-                                        [&](const EndpointUse &e) { return e.id == endpoint.id; });
+        if (!endpoint.companionOf.isEmpty()) {
+            continue; // shown under the endpoint it belongs to
+        }
         QString html = QStringLiteral("<b>%1</b>").arg(endpoint.label.toHtmlEscaped());
         if (!endpoint.remoteNote.isEmpty()) {
             html += QStringLiteral(" <span style='color:%1'>- %2</span>")
                         .arg(muted, endpoint.remoteNote.toHtmlEscaped());
+            // the local copy runs anyway: say so, with what it holds
+            for (const Endpoint &local : _endpoints) {
+                const EndpointUse *use = local.companionOf == endpoint.id ? useOf(local.id) : nullptr;
+                if (!use) continue;
+                html += QStringLiteral("<br><span style='color:#e3a72f'>&#9679;</span> %1<br>%2<br>"
+                                       "<span style='color:%3'>%4</span>")
+                            .arg(tr("A local copy runs on %1:%2 but is not in use")
+                                     .arg(local.url.host()).arg(local.url.port())
+                                     .toHtmlEscaped(),
+                                 usageHtml(*use), muted, local.hint.toHtmlEscaped());
+            }
             blocks << html;
             continue;
         }
         const int port = ResourceStats::localPort(endpoint.url);
-        html += QStringLiteral(" <span style='color:%1'>%2:%3</span><br>")
+        html += QStringLiteral(" <span style='color:%1'>%2:%3 - %4</span><br>")
                     .arg(muted, endpoint.url.host().toHtmlEscaped())
-                    .arg(port);
-        if (found == sample.endpoints.cend() || !found->listening) {
+                    .arg(port)
+                    .arg(tr("on this PC"));
+        const EndpointUse *use = useOf(endpoint.id);
+        if (!use) {
             html += QStringLiteral("<span style='color:%1'>&#9675; %2</span>")
-                        .arg(muted, tr("not running").toHtmlEscaped());
+                        .arg(muted, tr("not running - start the local server").toHtmlEscaped());
             blocks << html;
             continue;
         }
-        const EndpointUse &use = *found;
-        QString process = tr("%1, PID %2").arg(use.process.isEmpty() ? tr("process") : use.process).arg(use.pid);
-        if (use.processCount > 1) {
-            process += tr(" + %n child process(es)", nullptr, use.processCount - 1);
-        }
-        html += QStringLiteral("<span style='color:#2fb35a'>&#9679;</span> %1<br>").arg(process.toHtmlEscaped());
-        html += tr("CPU %1 &middot; RAM %2 &middot; VRAM %3 &middot; GPU %4")
-                    .arg(percent(use.cpu), ResourceStats::formatBytes(use.ram),
-                         ResourceStats::formatBytes(use.vram), percent(use.gpu));
+        html += QStringLiteral("<span style='color:#2fb35a'>&#9679;</span> ") + usageHtml(*use);
         const auto models = _ollamaModels.constFind(endpoint.id);
         if (models != _ollamaModels.constEnd()) {
             if (models->isEmpty()) {

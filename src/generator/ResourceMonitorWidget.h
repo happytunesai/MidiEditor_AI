@@ -45,7 +45,12 @@ private:
         QString label;
         QUrl url;
         bool ollama = false;
-        QString remoteNote;  ///< shown for a server that is not on this machine
+        QString remoteNote;   ///< shown for a server that is not on this machine
+        /// A local copy's usual port, probed while the URL points elsewhere:
+        /// shown under that endpoint (the id it belongs to) - a server that
+        /// runs here but is not used.
+        QString companionOf;
+        QString hint;         ///< what to set to use it
     };
 
     void buildUi();
@@ -54,6 +59,7 @@ private:
     void onSample(const ResourceSample &sample);
     void pollOllama(const Endpoint &endpoint);
     QString serversHtml(const ResourceSample &sample) const;
+    QString usageHtml(const EndpointUse &use) const;
     QString topVramHtml(const ResourceSample &sample) const;
 
     QThread *_thread = nullptr;

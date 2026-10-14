@@ -13793,7 +13793,11 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   the process listening on the port plus its children (CPU, RAM, VRAM, GPU), the models
   Ollama keeps loaded (/api/ps, share on the GPU), and the processes with the most video
   memory. Windows only (PDH GPU counters, DXGI for the adapter, the TCP table for the
-  ports); samples once a second in a worker thread while the dock is open. Live with
+  ports); samples once a second in a worker thread while the dock is open. A generator
+  whose URL points at its Space says so ("uses the Hugging Face Space (Server URL =
+  Default) - it runs there, not on this PC"); a local copy running on its usual port
+  (7860 midi-composer, 7861 Orpheus) meanwhile shows up under it as "not in use", with
+  what it holds and the setting that would use it. Live with
   the local Orpheus server: idle it holds its models in RAM (11 GB, 0 VRAM); composing
   showed GPU 95 % and 6.9 GB VRAM, all attributed to the server's process (the port's
   owner is the venv launcher's child - found through the TCP table).
