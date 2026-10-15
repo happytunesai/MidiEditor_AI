@@ -1,6 +1,7 @@
 #include "OrpheusBackend.h"
 
 #include "GradioClient.h"
+#include "NativeDevice.h"
 #include "NativeModels.h"
 #include "OrpheusGenerator.h"
 #include "OrpheusTokenizer.h"
@@ -465,20 +466,22 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _cancel = cancelFlag;
     const QString folder = QDir(modelFolder).absolutePath();
     emit progressChanged(0);
-    emit statusChanged(_native->loadedFolder() == folder
-                           ? tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants)
-                           : tr("Loading the Orpheus model..."));
+    const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
+    const QString composing = gpu ? tr("Orpheus is composing on the graphics card (%1 variants)...").arg(kVariants)
+                                  : tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants);
+    emit statusChanged(_native->loadedFolder() == folder ? composing : tr("Loading the Orpheus model..."));
 
     // The destructor waits for the worker, so `this` outlives it; results come
     // back through queued calls (dropped when stale).
     std::shared_ptr<OrpheusGenerator> generator = _native;
-    QThread *worker = QThread::create([this, generator, folder, input, settings, generation, cancelFlag]() {
+    QThread *worker = QThread::create([this, generator, folder, input, settings, generation, cancelFlag, gpu,
+                                       composing]() {
         QString error;
         QList<QByteArray> raw;
-        if (generator->load(folder, &error)) {
-            QMetaObject::invokeMethod(this, [this, generation]() {
-                if (generation == _generation)
-                    emit statusChanged(tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants));
+        if (generator->load(folder, &error, gpu)) {
+            const QString note = generator->deviceNote();
+            QMetaObject::invokeMethod(this, [this, generation, composing, note]() {
+                if (generation == _generation) emit statusChanged(note.isEmpty() ? composing : note);
             }, Qt::QueuedConnection);
             // load_midi(), the Space's prompt cut and its preview
             QVector<int> prime = OrpheusTokenizer::tokenize(input).tokens;
@@ -523,18 +526,22 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
     auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
     _cancel = cancelFlag;
     emit progressChanged(0);
-    emit statusChanged(_native->loadedFolder() == folder ? tr("Orpheus is choosing new pitches on this PC...")
-                                                         : tr("Loading the Orpheus model..."));
+    const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
+    const QString choosing = gpu ? tr("Orpheus is choosing new pitches on the graphics card...")
+                                 : tr("Orpheus is choosing new pitches on this PC...");
+    emit statusChanged(_native->loadedFolder() == folder ? choosing : tr("Loading the Orpheus model..."));
     std::shared_ptr<OrpheusGenerator> generator = _native;
     const QByteArray smf = request.promptSmf;
     const QList<MidiComposerBackend::NoteRef> notes = request.repitch;
-    QThread *worker = QThread::create([this, generator, folder, smf, notes, settings, generation, cancelFlag]() {
+    QThread *worker = QThread::create([this, generator, folder, smf, notes, settings, generation, cancelFlag, gpu,
+                                       choosing]() {
         QString error;
         QList<QByteArray> raw;
         QList<QList<int>> pitches;
-        if (generator->load(folder, &error)) {
-            QMetaObject::invokeMethod(this, [this, generation]() {
-                if (generation == _generation) emit statusChanged(tr("Orpheus is choosing new pitches on this PC..."));
+        if (generator->load(folder, &error, gpu)) {
+            const QString note = generator->deviceNote();
+            QMetaObject::invokeMethod(this, [this, generation, choosing, note]() {
+                if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : note);
             }, Qt::QueuedConnection);
             const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes);
             if (plan.masked.isEmpty()) {

@@ -142,6 +142,7 @@ struct ScoreInput {
 
 struct Score {
     double total = 0.0;           ///< 0..1
+    double coverage = 0.0;        ///< share of the section's bars it fills, 0..1
     QString reason;
 };
 
@@ -149,6 +150,12 @@ struct Score {
  *  notes; drums only when nothing else plays), wanted instruments present,
  *  drums as wanted, a melodic lead voice, scale fit. */
 Score scoreVariant(const GeneratedSplice::Analysis &analysis, const ScoreInput &input);
+
+/** The variants to choose from, best score first, at most \a max: when some
+ *  fill at least \a minCoverage of the section, the ones that do not are left
+ *  out - a short variant leaves the section's last bars silent, whatever else
+ *  speaks for it. */
+QList<int> candidates(const QList<Score> &scores, int max, double minCoverage = 0.75);
 
 /** Where a COMPOSE variant's section begins: the start of the bar in which
  *  the first pitched note (not channel 9) starts. Full-band output usually

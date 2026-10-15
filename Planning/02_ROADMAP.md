@@ -13916,6 +13916,29 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   original checkpoint in the editor: the .pth is a zip of float32 tensors and the graph
   layout is fixed - or host the export); more inpainting kinds (an instrument's notes in a
   range, not only pitches); re-pitch as an MCP/agent tool.
+  **Graphics card (CUDA) + fuller sections (2026-10-15):** a "GPU" box next to "Models..."
+  (MidiCreator, Song Plan; Generator/native_device) runs the native models through ONNX
+  Runtime's CUDA provider. The editor links the GPU build of onnxruntime.dll when the GPU
+  package of the same version is unpacked next to the CPU one (onnxruntime/ort-gpu-*,
+  MIDIEDITOR_NATIVE_CUDA; it runs on the processor as well) and copies
+  onnxruntime_providers_cuda.dll (276 MB). The user installs CUDA 12 and cuDNN 9 from
+  NVIDIA; NativeDevice checks for an NVIDIA card (DXGI), the provider DLL, cudart / cuBLAS /
+  cuFFT 12 and cuDNN 9 (CUDA_PATH_V12_* newest first, cuDNN's install folders, PATH - the
+  folders found go first on PATH) and asks the CUDA runtime for a device; the box's tooltip
+  names what is missing. The check runs when a panel is shown, not at start-up. On the
+  graphics card the Orpheus cache lives in the card's memory (ORT's CUDA allocator) and the
+  prompt is prefilled for all rows at once; when CUDA fails the generator runs on the
+  processor and the status says why. Measured (Large-FT 4-bit, RTX 4070 Ti SUPER): ten
+  variants of 256 tokens 7.9 s (processor 24.2 s); backend end to end continue 7.6 s
+  (19.8), compose 5.4 s (12.4), re-pitch 3.3 s (10.7); greedy and inpainting identical to
+  the processor. Sampling sorts only the tokens within e^-30 of the best (same result).
+  A Song Builder run on the native models had 14 silent bars at the ends of three sections
+  (the Space runs of the same plan none): the picked variants did not fill their sections -
+  the model itself was checked (native and PyTorch continuations of the same prompt reach
+  the same length, no early end token). SongPlan::candidates now leaves variants that fill
+  less than 75 % of their section out of the pick (the language model's choice and the
+  fallbacks) whenever some fill it. ctest: ENVIRONMENT "PATH=a;b" is a ;-list - only the Qt
+  folder reached the tests; OrpheusNative/OrpheusLive get the whole PATH (escaped).
 
 ---
 

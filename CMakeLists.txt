@@ -397,19 +397,42 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
                 list(GET _ort_candidates -1 ONNXRUNTIME_ROOT)
             endif()
         endif()
-        set(_ort_native "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native")
+        # The graphics card: the GPU package of the SAME version
+        # (Microsoft.ML.OnnxRuntime.Gpu.Windows unpacked to onnxruntime/ort-gpu-<version>,
+        # gitignored). Its onnxruntime.dll is the GPU build - it runs on the
+        # processor as well - and brings the CUDA provider, which needs CUDA 12
+        # and cuDNN 9 from NVIDIA at run time (NativeDevice checks for them).
+        # Headers come from the CPU package (the GPU one has none).
+        set(ONNXRUNTIME_BIN "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native")
+        set(ONNXRUNTIME_CUDA OFF)
+        if(ONNXRUNTIME_ROOT)
+            get_filename_component(_ort_dir_name "${ONNXRUNTIME_ROOT}" NAME)
+            string(REPLACE "ort-cpu-" "ort-gpu-" _ort_gpu_name "${_ort_dir_name}")
+            set(_ort_gpu_native "${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_gpu_name}/runtimes/win-x64/native")
+            if(NOT _ort_gpu_name STREQUAL _ort_dir_name AND EXISTS "${_ort_gpu_native}/onnxruntime.lib"
+               AND EXISTS "${_ort_gpu_native}/onnxruntime_providers_cuda.dll")
+                set(ONNXRUNTIME_BIN "${_ort_gpu_native}")
+                set(ONNXRUNTIME_CUDA ON)
+            endif()
+        endif()
         if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/build/native/include/onnxruntime_cxx_api.h"
-           AND EXISTS "${_ort_native}/onnxruntime.lib")
+           AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
             target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
             target_include_directories(MidiEditorAI PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
-            target_link_libraries(MidiEditorAI PRIVATE "${_ort_native}/onnxruntime.lib")
+            target_link_libraries(MidiEditorAI PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            set(ONNXRUNTIME_DLLS "${ONNXRUNTIME_BIN}/onnxruntime.dll" "${ONNXRUNTIME_BIN}/onnxruntime_providers_shared.dll")
+            if(ONNXRUNTIME_CUDA)
+                target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+                list(APPEND ONNXRUNTIME_DLLS "${ONNXRUNTIME_BIN}/onnxruntime_providers_cuda.dll")
+            endif()
             add_custom_command(TARGET MidiEditorAI POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${_ort_native}/onnxruntime.dll"
-                    "${_ort_native}/onnxruntime_providers_shared.dll"
-                    $<TARGET_FILE_DIR:MidiEditorAI>/
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} $<TARGET_FILE_DIR:MidiEditorAI>/
                 COMMENT "Copying ONNX Runtime (native generator)")
-            message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT}")
+            if(ONNXRUNTIME_CUDA)
+                message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT}, GPU build (CUDA) from ${ONNXRUNTIME_BIN}")
+            else()
+                message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT} (processor only)")
+            endif()
         else()
             message(STATUS "Native generator: DISABLED (no ONNX Runtime in onnxruntime/ort-cpu-*)")
         endif()

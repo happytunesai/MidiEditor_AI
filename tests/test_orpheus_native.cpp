@@ -6,7 +6,10 @@
  * Python (check_orpheus_onnx.py writes them into the model folder). Every
  * test SKIPs unless ORPHEUS_MODEL_DIR names such a folder - plain ctest runs
  * never load a model:
- *   set ORPHEUS_MODEL_DIR=...\orpheus-medium-gqa16-nbits4 & ctest -R OrpheusNative -V
+ *   set ORPHEUS_MODEL_DIR=...\orpheus-medium-4bit & ctest -R OrpheusNative -V
+ * ORPHEUS_DEVICE=cuda runs it on the graphics card (the references come from
+ * the processor: float16 attention may round a near tie differently, so the
+ * greedy runs there are compared for their first tokens only).
  *
  *  1. greedy continuation of prompt.txt = greedy_ort.txt (and a batch's rows agree);
  *  2. inpainting: greedy choice of the masked pitches = infill_ort.txt;
@@ -56,8 +59,10 @@ private slots:
         QString error;
         QElapsedTimer t;
         t.start();
-        QVERIFY2(_gen.load(_dir, &error), qPrintable(error));
-        qInfo("model loaded in %lld ms", t.elapsed());
+        const bool gpu = qEnvironmentVariable("ORPHEUS_DEVICE") == QLatin1String("cuda");
+        QVERIFY2(_gen.load(_dir, &error, gpu), qPrintable(error));
+        qInfo("model loaded in %lld ms on the %s", t.elapsed(), _gen.usesGpu() ? "graphics card" : "processor");
+        if (gpu) QVERIFY2(_gen.usesGpu(), qPrintable(_gen.deviceNote()));
     }
 
     void greedy_matchesPython() {
@@ -71,13 +76,21 @@ private slots:
         QString error;
         const QVector<QVector<int>> got = _gen.generate(prompt, s, {}, &error);
         QVERIFY2(got.size() == 1, qPrintable(error));
-        QCOMPARE(got[0], want);
+        if (_gen.usesGpu()) {
+            int same = 0;
+            while (same < want.size() && same < got[0].size() && got[0][same] == want[same]) ++same;
+            qInfo("graphics card: greedy identical to the processor reference for %d of %d tokens", same, int(want.size()));
+            QVERIFY(same >= 8);
+        } else {
+            QCOMPARE(got[0], want);
+        }
         // a batch: every row the same (one prefill, copied)
         s.batch = 3;
         s.tokens = 16;
         const QVector<QVector<int>> rows = _gen.generate(prompt, s, {}, &error);
         QCOMPARE(rows.size(), 3);
-        for (const QVector<int> &r : rows) QCOMPARE(r, want.mid(0, 16));
+        for (const QVector<int> &r : rows) QCOMPARE(r, rows[0]);  // one prefill, every row alike
+        if (!_gen.usesGpu()) QCOMPARE(rows[0], want.mid(0, 16));
     }
 
     void infill_matchesPython() {
@@ -100,7 +113,14 @@ private slots:
         QCOMPARE(lastDone, total);
         const int end = masked.last().index + 1;
         QCOMPARE(got[0].size(), prompt.size());
-        QCOMPARE(got[0].mid(0, end), ref[3].mid(0, end));
+        if (_gen.usesGpu()) {
+            int same = 0;
+            for (const OrpheusGenerator::Masked &m : masked) same += got[0][m.index] == ref[3][m.index] ? 1 : 0;
+            qInfo("graphics card: %d of %d inpainted pitches as on the processor", same, int(masked.size()));
+            QVERIFY(same * 2 >= masked.size());
+        } else {
+            QCOMPARE(got[0].mid(0, end), ref[3].mid(0, end));
+        }
         QCOMPARE(got[0].mid(end), prompt.mid(end));  // behind the last masked token: as it was
         // sampled, a batch: only the masked tokens change, each within its range
         s.batch = 3;

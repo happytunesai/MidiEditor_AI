@@ -81,12 +81,16 @@ private:
                           QString *error) {
         QSignalSpy done(&backend, &OrpheusBackend::finished);
         QSignalSpy failed(&backend, &OrpheusBackend::failed);
+        QStringList statuses;
+        QObject::connect(&backend, &OrpheusBackend::statusChanged, &backend,
+                         [&statuses](const QString &text) { statuses << text; });
         QElapsedTimer t;
         t.start();
         backend.start(request);
         while (done.isEmpty() && failed.isEmpty() && t.elapsed() < 600000) done.wait(500);
-        qInfo("%s: %lld ms", request.mode == Mode::Inpaint ? "re-pitch"
-                             : request.mode == Mode::Compose ? "compose" : "continue", t.elapsed());
+        qInfo("%s: %lld ms (%s)", request.mode == Mode::Inpaint ? "re-pitch"
+                                  : request.mode == Mode::Compose ? "compose" : "continue", t.elapsed(),
+              qPrintable(statuses.value(statuses.size() - 1)));
         if (!failed.isEmpty()) {
             *error = failed.first().first().toString();
             return {};
@@ -107,7 +111,8 @@ private slots:
         QVERIFY(_data.isValid());
         AppPaths::setSettingsScopeForTests(QStringLiteral("MidiEditorTests"), QStringLiteral("OrpheusLive"));
         AppPaths::settings()->clear();
-        AppPaths::setExeDirForTests(_data.path());
+        if (qEnvironmentVariable("ORPHEUS_DEVICE") == QLatin1String("cuda"))
+            AppPaths::settings()->setValue(QStringLiteral("Generator/native_device"), QStringLiteral("cuda"));
         QCOMPARE(NativeModels::instance()->addCustomFolder(dir), QString());
         for (const NativeModels::Model &m : NativeModels::installed())
             if (m.family == NativeModels::Family::Orpheus) _model = m.name;

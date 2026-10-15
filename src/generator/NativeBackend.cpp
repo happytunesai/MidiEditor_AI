@@ -1,6 +1,7 @@
 #include "NativeBackend.h"
 
 #include "MidiTokenizer.h"
+#include "NativeDevice.h"
 #include "NativeGenerator.h"
 #include "NativeModels.h"
 
@@ -117,20 +118,23 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     _cancel = cancelFlag;
     _timer.start();
     const QString folder = QDir(modelFolder).absolutePath();
-    emit statusChanged(_generator->loadedFolder() == folder ? tr("Generating on this PC (%1 variants)...").arg(kVariants)
-                                                            : tr("Loading the model..."));
+    const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
+    const QString generating = gpu ? tr("Generating on the graphics card (%1 variants)...").arg(kVariants)
+                                   : tr("Generating on this PC (%1 variants)...").arg(kVariants);
+    emit statusChanged(_generator->loadedFolder() == folder ? generating : tr("Loading the model..."));
     emit progressChanged(0);
 
     // The destructor waits for the worker, so `this` outlives it; results go
     // back to this thread through queued calls (dropped when stale).
     std::shared_ptr<NativeGenerator> generator = _generator;
-    QThread *worker = QThread::create([this, generator, folder, prompt, settings, generation, cancelFlag, seed]() {
+    QThread *worker = QThread::create([this, generator, folder, prompt, settings, generation, cancelFlag, seed, gpu,
+                                       generating]() {
         QString error;
         QList<QByteArray> variants;
-        if (generator->load(folder, &error)) {
-            QMetaObject::invokeMethod(this, [this, generation]() {
-                if (generation == _generation)
-                    emit statusChanged(tr("Generating on this PC (%1 variants)...").arg(kVariants));
+        if (generator->load(folder, &error, gpu)) {
+            const QString note = generator->deviceNote();
+            QMetaObject::invokeMethod(this, [this, generation, generating, note]() {
+                if (generation == _generation) emit statusChanged(note.isEmpty() ? generating : note);
             }, Qt::QueuedConnection);
             int lastPercent = -1;
             const QVector<Rows> rows = generator->generate(prompt, settings, [&](int done) {

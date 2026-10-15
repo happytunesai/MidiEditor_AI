@@ -3,6 +3,7 @@
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "NativeModels.h"
+#include "NativeDevice.h"
 #include "NativeModelsDialog.h"
 #include "SongBuilder.h"
 
@@ -330,6 +331,8 @@ void SongPlanWidget::buildUi() {
             dialog.exec();
         });
         modelRow->addWidget(models);
+        _gpu = NativeModelsDialog::deviceBox(buildBox);  // CPU or graphics card for the native models
+        modelRow->addWidget(_gpu);
         connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { fillMidiModels(); });
     }
     bl->addLayout(modelRow);
@@ -369,6 +372,10 @@ void SongPlanWidget::buildUi() {
 
 void SongPlanWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    if (_gpu) {
+        NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
+                                                       && !NativeDevice::check().usable);  // installed meanwhile?
+    }
     fillLanguageModels(); // profiles and favourites may have changed in the Settings
     fillMidiModels();
     if (!GeneratorService::instance()->backend()->schema().valid && !GeneratorService::instance()->isBusy()) {

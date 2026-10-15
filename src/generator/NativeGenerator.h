@@ -32,9 +32,12 @@ public:
     /** A folder with model_base.onnx and model_token.onnx? */
     static bool isModelFolder(const QString &dir);
 
-    /** Loads the two models (about a second); a no-op when \a dir is loaded. */
-    bool load(const QString &dir, QString *error);
+    /** Loads the two models (about a second); a no-op when \a dir is loaded on
+     *  the same device. \a gpu: through CUDA (NativeDevice checked it); when
+     *  that fails the processor, and deviceNote() says why. */
+    bool load(const QString &dir, QString *error, bool gpu = false);
     QString loadedFolder() const;
+    QString deviceNote() const;
 
     struct Settings {
         int events = 256;          ///< new events per variant

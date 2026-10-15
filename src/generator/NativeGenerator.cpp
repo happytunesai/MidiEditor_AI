@@ -75,6 +75,8 @@ struct NativeGenerator::Private {
     std::unique_ptr<Ort::Session> token;
     Io baseIo, tokenIo;
     QString folder;
+    QString deviceNote;
+    bool wantedGpu = false;
     int embedding = 1024;
 };
 
@@ -82,6 +84,7 @@ struct NativeGenerator::Private {
 
 struct NativeGenerator::Private {
     QString folder;
+    QString deviceNote;
 };
 
 #endif
@@ -108,10 +111,14 @@ QString NativeGenerator::loadedFolder() const {
     return d->folder;
 }
 
-bool NativeGenerator::load(const QString &dir, QString *error) {
+QString NativeGenerator::deviceNote() const {
+    return d->deviceNote;
+}
+
+bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
-    if (d->base && d->folder == folder) return true;
+    if (d->base && d->folder == folder && d->wantedGpu == gpu) return true;
     if (!isModelFolder(folder)) {
         *error = QStringLiteral("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
         return false;
@@ -126,8 +133,28 @@ bool NativeGenerator::load(const QString &dir, QString *error) {
             return QDir(folder).filePath(QString::fromLatin1(name)).toStdString();
 #endif
         };
-        auto base = std::make_unique<Ort::Session>(d->env, path("model_base.onnx").c_str(), options);
-        auto token = std::make_unique<Ort::Session>(d->env, path("model_token.onnx").c_str(), options);
+        d->deviceNote.clear();
+        std::unique_ptr<Ort::Session> base, token;
+        bool cuda = false;
+        if (gpu) {
+            try {
+                Ort::SessionOptions gpuOptions;
+                gpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+                OrtCUDAProviderOptions cudaOptions;
+                cudaOptions.device_id = 0;
+                gpuOptions.AppendExecutionProvider_CUDA(cudaOptions);
+                base = std::make_unique<Ort::Session>(d->env, path("model_base.onnx").c_str(), gpuOptions);
+                token = std::make_unique<Ort::Session>(d->env, path("model_token.onnx").c_str(), gpuOptions);
+                cuda = true;
+            } catch (const std::exception &e) {
+                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
+                                    .arg(QString::fromLocal8Bit(e.what()));
+            }
+        }
+        if (!cuda) {
+            base = std::make_unique<Ort::Session>(d->env, path("model_base.onnx").c_str(), options);
+            token = std::make_unique<Ort::Session>(d->env, path("model_token.onnx").c_str(), options);
+        }
         Io baseIo = ioOf(*base), tokenIo = ioOf(*token);
         if (baseIo.input("x") < 0 || baseIo.output("hidden") < 0 || tokenIo.input("x") < 0
             || tokenIo.input("hidden") < 0 || tokenIo.output("y") < 0) {
@@ -141,6 +168,7 @@ bool NativeGenerator::load(const QString &dir, QString *error) {
         d->baseIo = std::move(baseIo);
         d->tokenIo = std::move(tokenIo);
         d->folder = folder;
+        d->wantedGpu = gpu;
         return true;
     } catch (const std::exception &e) {
         *error = QStringLiteral("The model could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));

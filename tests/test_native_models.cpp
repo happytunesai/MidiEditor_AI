@@ -10,6 +10,9 @@
  *  3. parseSearch() / isRepoId() / entryForRepo(): search results and repo ids.
  *  4. Names: "<name> (native)", "<folder> (native, own)", numbering, the first
  *     version's single name; the starting list is consistent.
+ *  5. Families: a folder with orpheus.onnx is Orpheus (and usable).
+ *  6. NativeDevice: where the CUDA 12 / cuDNN 9 DLLs are looked for (toolkits
+ *     newest first, cuDNN's install layout, PATH), version text.
  */
 
 #include <QtTest/QtTest>
@@ -18,6 +21,7 @@
 #include <QObject>
 #include <QTemporaryDir>
 
+#include "../src/generator/NativeDevice.h"
 #include "../src/generator/NativeModels.h"
 
 class TestNativeModels : public QObject {
@@ -141,6 +145,51 @@ private slots:
         NativeModels::CatalogEntry e;
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("music-llama"), &e));
         QCOMPARE(e.author, QStringLiteral("asigalov61"));
+    }
+    void family_orpheusFolder() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::MidiComposer);
+        touch(dir.filePath(QStringLiteral("orpheus.onnx")));
+        QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::Orpheus);
+        QCOMPARE(NativeModels::checkFolder(dir.path()), QString());  // usable without the midi-composer files
+    }
+
+    void device_candidateFoldersAndVersions() {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+        // cuDNN's installer: <root>/v9.x/bin/12.y (and a CUDA 11 folder that must not come first)
+        QVERIFY(QDir(root.path()).mkpath(QStringLiteral("v9.11/bin/12.9")));
+        QVERIFY(QDir(root.path()).mkpath(QStringLiteral("v9.11/bin/11.8")));
+        QVERIFY(QDir(root.path()).mkpath(QStringLiteral("v9.2/bin/12.4")));
+        const QList<QPair<QString, QString>> env{
+            {QStringLiteral("CUDA_PATH"), QStringLiteral("C:/CUDA/v13.0")},
+            {QStringLiteral("CUDA_PATH_V12_4"), QStringLiteral("C:/CUDA/v12.4")},
+            {QStringLiteral("CUDA_PATH_V12_9"), QStringLiteral("C:/CUDA/v12.9")},
+            {QStringLiteral("CUDA_PATH_V11_0"), QStringLiteral("C:/CUDA/v11.0")},
+            {QStringLiteral("Path"), QStringLiteral("C:/Tools;C:/CUDA/v12.9/bin;C:/Windows")}};
+        const QStringList f = NativeDevice::candidateFolders(QStringLiteral("C:/App"), env, root.path());
+        QCOMPARE(f.value(0), QStringLiteral("C:/App"));
+        QCOMPARE(f.value(1), QStringLiteral("C:/CUDA/v12.9/bin"));  // newest toolkit first
+        QCOMPARE(f.value(2), QStringLiteral("C:/CUDA/v12.4/bin"));
+        QVERIFY(!f.contains(QStringLiteral("C:/CUDA/v13.0/bin")));  // CUDA 13 is not what the provider loads
+        QVERIFY(!f.contains(QStringLiteral("C:/CUDA/v11.0/bin")));
+        const int cudnn = int(f.indexOf(QDir::cleanPath(root.filePath(QStringLiteral("v9.11/bin/12.9")))));
+        QCOMPARE(cudnn, 3);  // the newest cuDNN, its CUDA 12 folder
+        QVERIFY(f.indexOf(QDir::cleanPath(root.filePath(QStringLiteral("v9.2/bin/12.4")))) > cudnn);
+        QVERIFY(!f.contains(QDir::cleanPath(root.filePath(QStringLiteral("v9.11/bin/11.8")))));
+        QVERIFY(f.contains(QStringLiteral("C:/Tools")));
+        QCOMPARE(f.count(QStringLiteral("C:/CUDA/v12.9/bin")), 1);  // PATH does not repeat it
+        // CUDA_PATH itself counts when it is a 12.x toolkit
+        const QStringList g = NativeDevice::candidateFolders(QString(), {{QStringLiteral("CUDA_PATH"), QStringLiteral("D:/cuda/v12.6")}},
+                                                             QStringLiteral("D:/nowhere"));
+        QCOMPARE(g, QStringList{QStringLiteral("D:/cuda/v12.6/bin")});
+
+        QCOMPARE(NativeDevice::versionText(12090), QStringLiteral("12.9"));
+        QCOMPARE(NativeDevice::versionText(13000), QStringLiteral("13.0"));
+        QCOMPARE(NativeDevice::versionText(0), QStringLiteral("?"));
+        QVERIFY(NativeDevice::requiredDlls().contains(QStringLiteral("cudnn64_9.dll")));
+        QVERIFY(NativeDevice::requiredDlls().contains(QStringLiteral("cudart64_12.dll")));
     }
 };
 

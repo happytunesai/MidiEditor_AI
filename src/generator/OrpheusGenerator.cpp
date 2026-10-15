@@ -39,24 +39,45 @@ int OrpheusGenerator::sample(const float *logits, int vocab, float temperature, 
         idx.resize(size_t(vocab));
         std::iota(idx.begin(), idx.end(), 0);
     }
-    std::stable_sort(idx.begin(), idx.end(), [logits](int a, int c) { return logits[a] > logits[c]; });
+    auto byLogit = [logits](int a, int c) { return logits[a] > logits[c]; };
     size_t keep = idx.size();
     if (topP < 1.0f) {
-        // top_p(): drop a token once the probabilities BEFORE it exceed the threshold
-        const double mx = logits[idx[0]];
+        // top_p(): drop a token once the probabilities BEFORE it exceed the
+        // threshold. Only tokens within e^-30 of the best can matter (all the
+        // others together weigh less than the vocabulary x 1e-13), so only they
+        // are sorted - the normalisation still runs over every token.
+        double mx = -INFINITY;
+        for (int i : idx) mx = std::max(mx, double(logits[i]));
         double sum = 0.0;
         for (int i : idx) sum += std::exp(double(logits[i]) - mx);
+        const auto split = std::stable_partition(idx.begin(), idx.end(), [&](int i) { return double(logits[i]) > mx - 30.0; });
+        std::stable_sort(idx.begin(), split, byLogit);
+        const size_t candidates = size_t(split - idx.begin());
         double cum = 0.0;
-        for (size_t k = 0; k < idx.size(); ++k) {
-            if (k > 0 && cum > double(topP)) {
-                keep = k;
-                break;
-            }
+        keep = 0;
+        for (size_t k = 0; k < candidates; ++k) {
+            if (k > 0 && cum > double(topP)) break;
             cum += std::exp(double(logits[idx[k]]) - mx) / sum;
+            keep = k + 1;
+        }
+        if (keep == candidates && cum <= double(topP)) {
+            // a threshold so close to 1 that the far tail counts: the full order
+            std::stable_sort(idx.begin(), idx.end(), byLogit);
+            keep = idx.size();
+            cum = 0.0;
+            for (size_t k = 0; k < idx.size(); ++k) {
+                if (k > 0 && cum > double(topP)) {
+                    keep = k;
+                    break;
+                }
+                cum += std::exp(double(logits[idx[k]]) - mx) / sum;
+            }
         }
     } else {
         // generate()'s default filter: top_k with 10 % of the vocabulary
         keep = std::min(keep, size_t(std::ceil(0.1 * double(vocab))));
+        std::nth_element(idx.begin(), idx.begin() + std::ptrdiff_t(keep - 1), idx.end(), byLogit);
+        std::stable_sort(idx.begin(), idx.begin() + std::ptrdiff_t(keep), byLogit);
     }
     if (temperature <= 0.0f) return idx[0];
     const double mx = double(logits[idx[0]]) / double(temperature);
@@ -84,19 +105,28 @@ struct OrpheusGenerator::Private {
     Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "Orpheus"};
     std::unique_ptr<Ort::Session> session;
     QString folder;
+    QString deviceNote;     // why the graphics card is not used although asked for
+    bool wantedGpu = false; // what load() was asked for (a fallback keeps it)
     int layers = 0;
     int heads = 0;
     int headSize = 64;
     int vocab = kVocab;
     bool half = true;
+    bool cuda = false;  // the session runs on the graphics card
     std::vector<std::string> past, present;
 
     // The cache: per layer a key and a value buffer [batch, heads, maxLen, head]
-    // that the model reads and writes in place (bound as input AND output).
+    // that the model reads and writes in place (bound as input AND output) - in
+    // main memory, or in the graphics card's (else every step would copy it).
     struct Buffer {
         char *data = nullptr;
-        ~Buffer() { std::free(data); }
+        Ort::Allocator *gpu = nullptr;
+        ~Buffer() {
+            if (gpu) gpu->Free(data);
+            else std::free(data);
+        }
     };
+    std::unique_ptr<Ort::Allocator> gpuAllocator;
     std::vector<std::unique_ptr<Buffer>> cache;
     int batch = 0;
     int maxLen = 0;
@@ -104,16 +134,32 @@ struct OrpheusGenerator::Private {
     size_t element() const { return half ? 2 : 4; }
     size_t rowBytes() const { return size_t(heads) * size_t(maxLen) * size_t(headSize) * element(); }
 
+    Ort::MemoryInfo cacheMemory() const {
+        return cuda ? Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault)
+                    : Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+    }
+
     bool allocate(int b, int len, QString *error) {
         cache.clear();
         batch = b;
         maxLen = len;
         for (size_t i = 0; i < past.size(); ++i) {
             auto buf = std::make_unique<Buffer>();
-            buf->data = static_cast<char *>(std::calloc(size_t(b), rowBytes()));  // zero pages, touched lazily
+            if (cuda) {
+                try {
+                    buf->data = static_cast<char *>(gpuAllocator->Alloc(size_t(b) * rowBytes()));
+                    buf->gpu = gpuAllocator.get();
+                } catch (const std::exception &) {
+                    buf->data = nullptr;
+                }
+            } else {
+                buf->data = static_cast<char *>(std::calloc(size_t(b), rowBytes()));  // zero pages, touched lazily
+            }
             if (!buf->data) {
                 cache.clear();
-                *error = QStringLiteral("Not enough memory for the model's cache (%1 MB).")
+                *error = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB) - fewer variants or a "
+                                        "shorter prompt would fit.")
+                             .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
                              .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0);
                 return false;
             }
@@ -140,10 +186,11 @@ struct OrpheusGenerator::Private {
         io.BindInput("total_sequence_length", totalValue);
         const int64_t kvShape[4] = {rows, heads, maxLen, headSize};
         const auto type = half ? ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+        const Ort::MemoryInfo kvMemory = cacheMemory();
         std::vector<Ort::Value> kv;
         kv.reserve(past.size());
         for (size_t i = 0; i < past.size(); ++i) {
-            kv.push_back(Ort::Value::CreateTensor(cpu, cache[i]->data, rowBytes() * size_t(rows), kvShape, 4, type));
+            kv.push_back(Ort::Value::CreateTensor(kvMemory, cache[i]->data, rowBytes() * size_t(rows), kvShape, 4, type));
             io.BindInput(past[i].c_str(), kv.back());
             io.BindOutput(present[i].c_str(), kv.back());
         }
@@ -165,8 +212,16 @@ struct OrpheusGenerator::Private {
         }
     }
 
-    /** Runs \a prefix once (row 0) and gives every row its cache and logits. */
+    /** Runs \a prefix and gives every row its cache and logits: on the processor
+     *  once (row 0, then copied), on the graphics card for all rows at once. */
     void prefill(const QVector<int> &prefix, std::vector<float> &logits) {
+        if (cuda) {
+            std::vector<int64_t> ids;
+            ids.reserve(size_t(batch) * size_t(prefix.size()));
+            for (int r = 0; r < batch; ++r) ids.insert(ids.end(), prefix.begin(), prefix.end());
+            run(ids, batch, int(prefix.size()), 0, logits.data());
+            return;
+        }
         std::vector<int64_t> ids(prefix.begin(), prefix.end());
         run(ids, 1, int(ids.size()), 0, logits.data());
         broadcastRow0(int(ids.size()));
@@ -179,6 +234,7 @@ struct OrpheusGenerator::Private {
 
 struct OrpheusGenerator::Private {
     QString folder;
+    QString deviceNote;
 };
 
 #endif
@@ -203,23 +259,63 @@ QString OrpheusGenerator::loadedFolder() const {
     return d->folder;
 }
 
-bool OrpheusGenerator::load(const QString &dir, QString *error) {
+bool OrpheusGenerator::usesGpu() const {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    return d->session && d->cuda;
+#else
+    return false;
+#endif
+}
+
+QString OrpheusGenerator::deviceNote() const {
+    return d->deviceNote;
+}
+
+bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
-    if (d->session && d->folder == folder) return true;
+    if (d->session && d->folder == folder && d->wantedGpu == gpu) return true;
     if (!isModelFolder(folder)) {
         *error = QStringLiteral("No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
         return false;
     }
+    d->deviceNote.clear();
+    d->cache.clear();
+    d->gpuAllocator.reset();
+    d->session.reset();
     try {
         Ort::SessionOptions options;
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+        bool cuda = false;
+        if (gpu) {
+            try {
+                OrtCUDAProviderOptions cudaOptions;
+                cudaOptions.device_id = 0;
+                options.AppendExecutionProvider_CUDA(cudaOptions);
+                cuda = true;
+            } catch (const std::exception &e) {
+                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
+                                    .arg(QString::fromLocal8Bit(e.what()));
+            }
+        }
 #ifdef _WIN32
         const std::wstring path = modelPath(folder).toStdWString();
 #else
         const std::string path = modelPath(folder).toStdString();
 #endif
-        auto session = std::make_unique<Ort::Session>(d->env, path.c_str(), options);
+        std::unique_ptr<Ort::Session> session;
+        try {
+            session = std::make_unique<Ort::Session>(d->env, path.c_str(), options);
+        } catch (const std::exception &e) {
+            if (!cuda) throw;
+            // e.g. a CUDA DLL that does not load: the processor instead
+            d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
+                                .arg(QString::fromLocal8Bit(e.what()));
+            cuda = false;
+            Ort::SessionOptions cpuOptions;
+            cpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+            session = std::make_unique<Ort::Session>(d->env, path.c_str(), cpuOptions);
+        }
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;
         bool ids = false, seqlens = false, total = false;
@@ -247,6 +343,12 @@ bool OrpheusGenerator::load(const QString &dir, QString *error) {
                                     "(GroupQueryAttention with a cache buffer).").arg(dir);
             return false;
         }
+        if (cuda) {
+            d->gpuAllocator = std::make_unique<Ort::Allocator>(
+                *session, Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault));
+        }
+        d->cuda = cuda;
+        d->wantedGpu = gpu;
         d->session = std::move(session);
         d->past = past;
         d->present = present;

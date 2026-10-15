@@ -4,6 +4,7 @@
 #include "GeneratorService.h"
 #include "GradioClient.h"
 #include "NativeModels.h"
+#include "NativeDevice.h"
 #include "NativeModelsDialog.h"
 
 #include "../AppPaths.h"
@@ -122,6 +123,8 @@ void MidiCreatorWidget::buildUi() {
             dialog.exec();
         });
         modelRow->addWidget(models);
+        _gpu = NativeModelsDialog::deviceBox(content);  // CPU or graphics card for the native models
+        modelRow->addWidget(_gpu);
         connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { rebuildModels(false); });
     }
     rebuildModels(true);  // native models work without the Space's configuration
@@ -470,6 +473,10 @@ void MidiCreatorWidget::updateAccount() {
 
 void MidiCreatorWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    if (_gpu) {
+        NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
+                                                       && !NativeDevice::check().usable);  // installed meanwhile?
+    }
     updateAccount(); // the Settings may have changed since
     if (!_schemaRequested && !GeneratorService::instance()->isBusy()) {
         _schemaRequested = true;

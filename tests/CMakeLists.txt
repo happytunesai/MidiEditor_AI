@@ -2423,6 +2423,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeBackend.cpp
         ../src/generator/NativeGenerator.cpp
         ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
         ../src/generator/MidiTokenizer.cpp
         ../src/generator/SongBuilder.cpp
         ../src/generator/SongAssembly.cpp
@@ -2556,6 +2557,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/OrpheusTokenizer.cpp
         ../src/generator/OrpheusGenerator.cpp
         ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
         ../src/AppPaths.cpp
         ../src/generator/MidiComposerBackend.cpp
         ../src/generator/GradioClient.cpp
@@ -2618,6 +2620,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/OrpheusTokenizer.cpp
         ../src/generator/OrpheusGenerator.cpp
         ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
         ../src/AppPaths.cpp
         ../src/generator/MidiComposerBackend.cpp
         ../src/generator/GradioClient.cpp
@@ -2669,15 +2672,15 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     target_compile_definitions(test_orpheus_live PRIVATE
         MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
-    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        if(ONNXRUNTIME_CUDA)
+            target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+        endif()
         target_include_directories(test_orpheus_live PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
-        target_link_libraries(test_orpheus_live PRIVATE "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+        target_link_libraries(test_orpheus_live PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         add_custom_command(TARGET test_orpheus_live POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.dll"
-                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime_providers_shared.dll"
-                "$<TARGET_FILE_DIR:test_orpheus_live>")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_orpheus_live>")
     endif()
     add_test(NAME OrpheusLive COMMAND test_orpheus_live)
     set_tests_properties(OrpheusLive PROPERTIES LABELS "slow" TIMEOUT 1800)
@@ -2735,16 +2738,16 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     target_include_directories(test_orpheus_native PRIVATE ../src/generator)
     target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
-    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        if(ONNXRUNTIME_CUDA)
+            target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+        endif()
         target_include_directories(test_orpheus_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
-        target_link_libraries(test_orpheus_native PRIVATE "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+        target_link_libraries(test_orpheus_native PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         # next to the exe: Windows has its own, older onnxruntime.dll in System32
         add_custom_command(TARGET test_orpheus_native POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.dll"
-                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime_providers_shared.dll"
-                "$<TARGET_FILE_DIR:test_orpheus_native>")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_orpheus_native>")
     endif()
     add_test(NAME OrpheusNative COMMAND test_orpheus_native)
     set_tests_properties(OrpheusNative PROPERTIES LABELS "slow" TIMEOUT 900)
@@ -2754,11 +2757,19 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     add_executable(test_native_models
         test_native_models.cpp
         ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
         ../src/AppPaths.cpp
     )
     target_include_directories(test_native_models PRIVATE ../src/generator ../src)
     target_link_libraries(test_native_models PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME NativeModels COMMAND test_native_models)
+
+    # NativeDevice (the CUDA check) asks DXGI for the NVIDIA card
+    if(WIN32)
+        foreach(_t test_generator_tools test_orpheus test_orpheus_live test_native_models)
+            target_link_libraries(${_t} PRIVATE dxgi)
+        endforeach()
+    endif()
 
     # The whole pipeline against the REAL Space (uses its GPU quota). Built
     # and registered with the option, but every test function SKIPs unless
@@ -2822,5 +2833,10 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
         set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+        # The tests on a real model may use the graphics card: they need the
+        # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line
+        # above keeps only the Qt folder - here the semicolons are escaped.
+        string(REPLACE ";" "\\;" _path_escaped "${_qt_bin_dir};$ENV{PATH}")
+        set_tests_properties(OrpheusNative OrpheusLive PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
     endif()
 endif()

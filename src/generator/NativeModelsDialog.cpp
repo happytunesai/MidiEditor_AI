@@ -1,5 +1,10 @@
 #include "NativeModelsDialog.h"
 
+#include "NativeDevice.h"
+
+#include "../AppPaths.h"
+
+#include <QCheckBox>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -17,6 +22,7 @@
 #include <QNetworkRequest>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSettings>
 #include <QStorageInfo>
 #include <QTreeWidget>
 #include <QUrl>
@@ -604,4 +610,46 @@ void NativeModelsDialog::openFolder() {
     const QString folder = row && QDir(row->folder).exists() ? row->folder : NativeModels::modelsRoot();
     QDir().mkpath(folder);
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+QCheckBox *NativeModelsDialog::deviceBox(QWidget *parent) {
+    auto *box = new QCheckBox(tr("GPU"), parent);
+    box->setProperty("checkedOnce", false);
+    {
+        const QSignalBlocker block(box);
+        box->setChecked(AppPaths::settings()->value(QStringLiteral("Generator/native_device")).toString()
+                        == QLatin1String("cuda"));
+    }
+    box->setToolTip(tr("Native models on the graphics card (CUDA) instead of the processor."));
+    connect(box, &QCheckBox::toggled, box, [box](bool on) {
+        if (on) {
+            const NativeDevice::CudaStatus status = NativeDevice::check(!box->property("checkedOnce").toBool());
+            box->setProperty("checkedOnce", true);
+            if (!status.usable) {
+                const QSignalBlocker block(box);
+                box->setChecked(false);
+                refreshDeviceBox(box);
+                QMessageBox::information(box->window(), tr("Graphics card"),
+                                         status.summary() + QStringLiteral("\n\n") + NativeDevice::installHint());
+                return;
+            }
+        }
+        NativeDevice::setPreferred(on ? NativeDevice::Device::Cuda : NativeDevice::Device::Cpu);
+    });
+    connect(NativeModels::instance(), &NativeModels::changed, box, [box]() {
+        if (box->property("checkedOnce").toBool()) refreshDeviceBox(box);
+    });
+    return box;
+}
+
+void NativeModelsDialog::refreshDeviceBox(QCheckBox *box, bool recheck) {
+    if (!box) return;
+    const NativeDevice::CudaStatus status = NativeDevice::check(recheck);
+    box->setProperty("checkedOnce", true);
+    const QSignalBlocker block(box);
+    box->setChecked(NativeDevice::preferred() == NativeDevice::Device::Cuda);
+    box->setEnabled(status.usable || box->isChecked());
+    box->setToolTip(status.usable
+                        ? tr("Native models on the graphics card: %1.\nOff: on the processor.").arg(status.summary())
+                        : status.summary() + QStringLiteral("\n\n") + NativeDevice::installHint());
 }

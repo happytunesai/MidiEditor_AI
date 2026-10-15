@@ -36,9 +36,14 @@ public:
     /** A folder with orpheus.onnx? */
     static bool isModelFolder(const QString &dir);
 
-    /** Loads the model (a second or two); a no-op when \a dir is loaded. */
-    bool load(const QString &dir, QString *error);
+    /** Loads the model (a second or two); a no-op when \a dir is loaded on the
+     *  same device. \a gpu: on the graphics card through CUDA (NativeDevice
+     *  checked it) - when that fails it runs on the processor and deviceNote()
+     *  says why. */
+    bool load(const QString &dir, QString *error, bool gpu = false);
     QString loadedFolder() const;
+    bool usesGpu() const;
+    QString deviceNote() const;
 
     /** The prompt window: longer prompts keep the start token and their last
      *  kWindow - 1 tokens (the Space keeps 6656; on the CPU the cache of ten

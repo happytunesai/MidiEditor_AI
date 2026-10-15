@@ -119,6 +119,20 @@ private:
     }
 
 private slots:
+    void candidates_leaveOutShortVariantsWhenOthersFill() {
+        QList<SongPlan::Score> s(5);
+        s[0].total = 0.9; s[0].coverage = 0.4;   // the best score, but it fills 40 % of the section
+        s[1].total = 0.7; s[1].coverage = 1.0;
+        s[2].total = 0.8; s[2].coverage = 0.8;
+        s[3].total = 0.6; s[3].coverage = 0.5;
+        s[4].total = 0.5; s[4].coverage = 0.75;
+        QCOMPARE(SongPlan::candidates(s, 4), QList<int>({2, 1, 4}));
+        QCOMPARE(SongPlan::candidates(s, 1), QList<int>({2}));
+        for (SongPlan::Score &x : s) x.coverage = 0.3;  // none fills: all, by score
+        QCOMPARE(SongPlan::candidates(s, 3), QList<int>({0, 2, 1}));
+        QVERIFY(SongPlan::candidates({}, 4).isEmpty());
+    }
+
 
     // ---- 1. parse ---------------------------------------------------------------
 

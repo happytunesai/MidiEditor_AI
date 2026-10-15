@@ -73,6 +73,7 @@ private:
     QScrollArea *_scroll = nullptr;
     QComboBox *_llm = nullptr;
     QComboBox *_midiModel = nullptr;
+    QCheckBox *_gpu = nullptr;  ///< native models on the graphics card
     QComboBox *_recent = nullptr;
     QLineEdit *_style = nullptr;
     QPlainTextEdit *_description = nullptr;

@@ -498,6 +498,22 @@ int SongPlan::effectiveTopK(double weirdness) {
 
 // ---- budgets, keys, scores ---------------------------------------------------------
 
+QList<int> SongPlan::candidates(const QList<Score> &scores, int max, double minCoverage) {
+    QList<int> order;
+    for (int i = 0; i < scores.size(); ++i) order.append(i);
+    std::stable_sort(order.begin(), order.end(),
+                     [&scores](int a, int b) { return scores.at(a).total > scores.at(b).total; });
+    const bool someFill = std::any_of(order.cbegin(), order.cend(),
+                                      [&](int i) { return scores.at(i).coverage >= minCoverage; });
+    if (someFill) {
+        order.erase(std::remove_if(order.begin(), order.end(),
+                                   [&](int i) { return scores.at(i).coverage < minCoverage; }),
+                    order.end());
+    }
+    while (order.size() > qMax(1, max)) order.removeLast();
+    return order;
+}
+
 int SongPlan::defaultLength(const Plan &plan, const Section &section) {
     if (section.length > 0) {
         return qBound(16, section.length, 1024);
@@ -730,6 +746,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale + wContinuity;
     s.total = (wCoverage * coverage + wInstruments * instruments + wDrums * drums
                + wMelody * melody + wScale * scale + wContinuity * qMax(0.0, continuity)) / sum;
+    s.coverage = coverage;
     s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
                    .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
                    .arg(drumsPresent ? QStringLiteral("yes") : QStringLiteral("no"), leadText)

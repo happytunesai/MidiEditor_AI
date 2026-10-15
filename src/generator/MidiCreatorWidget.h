@@ -102,6 +102,7 @@ private:
     // UI
     QLabel *_spaceStatus = nullptr;
     QComboBox *_model = nullptr;
+    QCheckBox *_gpu = nullptr;  ///< native models on the graphics card
     QRadioButton *_modeContinue = nullptr;
     QRadioButton *_modeCompose = nullptr;
     QRadioButton *_modeRepitch = nullptr;

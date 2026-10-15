@@ -495,10 +495,9 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
         }
         _scores.append(score);
         _entryTicks.append(_composing ? in.sectionStartTick : 0);
-        if (_scores.last().total > _scores.at(best).total) {
-            best = i;
-        }
     }
+    // the best of those that fill the section (if any do)
+    best = SongPlan::candidates(_scores, 1).value(0, 0);
     if (_options.aiPicks) {
         askLanguageModel(job, best);
         return;
@@ -534,15 +533,12 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
     // Only the best by score go to the language model: the Space always returns
     // 8 (its batch size), the weakest practically never win, and half the
     // variants is half the tokens of every pick.
+    // (and of those, only the ones that fill the section when some do - a
+    // short variant leaves its last bars silent)
     const QJsonArray summaries = GeneratorService::jobSummary(job).value(QStringLiteral("variants")).toArray();
     _offered.clear();
-    for (int i = 0; i < summaries.size() && i < _scores.size(); ++i) {
-        _offered.append(i);
-    }
-    std::stable_sort(_offered.begin(), _offered.end(),
-                     [this](int a, int b) { return _scores.at(a).total > _scores.at(b).total; });
-    while (_offered.size() > kVariantsForThePick) {
-        _offered.removeLast();
+    for (int i : SongPlan::candidates(_scores, kVariantsForThePick)) {
+        if (i < summaries.size()) _offered.append(i);
     }
     message += QStringLiteral("Variants (the %1 best of %2 by score):\n").arg(_offered.size()).arg(summaries.size());
     for (int i : _offered) {
@@ -574,10 +570,7 @@ void SongBuilder::onAiResponse(const QString &content) {
         return;
     }
     const GeneratorService::Job job = _pendingJob;
-    int best = 0;
-    for (int i = 1; i < _scores.size(); ++i) {
-        if (_scores.at(i).total > _scores.at(best).total) best = i;
-    }
+    const int best = SongPlan::candidates(_scores, 1).value(0, 0);
     const int open = content.indexOf(QLatin1Char('{'));
     const int close = content.lastIndexOf(QLatin1Char('}'));
     const QJsonObject pick = open >= 0 && close > open
@@ -599,10 +592,7 @@ void SongBuilder::onAiError(const QString &error) {
         return;
     }
     if (task == AiTask::Pick && _running) {
-        int best = 0;
-        for (int i = 1; i < _scores.size(); ++i) {
-            if (_scores.at(i).total > _scores.at(best).total) best = i;
-        }
+        const int best = SongPlan::candidates(_scores, 1).value(0, 0);
         place(_pendingJob, best, tr("score %1 (AI error: %2)").arg(_scores.at(best).total, 0, 'f', 2)
                                      .arg(error.left(60)));
     }

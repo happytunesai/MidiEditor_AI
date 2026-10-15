@@ -18,6 +18,7 @@
 #include <QSet>
 #include <QStringList>
 
+class QCheckBox;
 class QFile;
 class QLabel;
 class QLineEdit;
@@ -35,6 +36,14 @@ public:
     ~NativeModelsDialog() override;
 
     void done(int result) override;
+
+    /** The "GPU" box next to a model list (MidiCreator, Song Plan): native
+     *  models on the graphics card (CUDA) or the processor. Shows the stored
+     *  choice; CUDA itself is checked by refreshDeviceBox() - call it when the
+     *  panel is shown (not at start-up: the check loads the CUDA runtime). The
+     *  boxes of both panels follow each other (NativeModels::changed). */
+    static QCheckBox *deviceBox(QWidget *parent);
+    static void refreshDeviceBox(QCheckBox *box, bool recheck = false);
 
 private:
     struct Row {
