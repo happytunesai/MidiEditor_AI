@@ -79,7 +79,8 @@ Tokenized tokenize(const QByteArray &smf);
  *  dropped, as in the Space. */
 QVector<Note> notesOf(const QVector<int> &tokens);
 /** A Standard MIDI File of notesOf(\a tokens): 1000 ticks per quarter at 60
- *  BPM (one tick = one millisecond), a program change per channel. */
+ *  BPM (one tick = one millisecond), every instrument on a channel of its own
+ *  with its program change (drums on 9), as the Space writes it. */
 QByteArray writeMidi(const QVector<int> &tokens);
 /** sanitize_tokens(): per chord the leading time token(s), then each
  *  instrument-and-pitch token once with its duration-and-velocity token;

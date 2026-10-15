@@ -1,5 +1,7 @@
 #include "OrpheusTokenizer.h"
 
+#include <QHash>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -576,8 +578,24 @@ QByteArray writeMidi(const QVector<int> &tokens) {
     std::vector<Raw> raw;
     int program[16];
     std::fill(std::begin(program), std::end(program), -1);
+    // Every instrument on a channel of its own, as the Space's writer
+    // (patch_enhanced_score_notes) leaves it: save_midi's channels can put two
+    // instruments on one (a preview that starts with a stray duration token
+    // makes a default note on channel 0, then the real instrument joins it),
+    // and a reader that takes a channel's first program would mistake them.
+    QHash<int, int> channelOfPatch;
+    int nextChannel = 0;
+    auto channelFor = [&](int patch) {
+        if (patch >= kDrums) return 9;
+        const auto it = channelOfPatch.constFind(patch);
+        if (it != channelOfPatch.constEnd()) return it.value();
+        if (nextChannel == 9) ++nextChannel;
+        const int ch = nextChannel <= 15 ? nextChannel++ : 15;  // more than 15: the last channel, program changes inline
+        channelOfPatch.insert(patch, ch);
+        return ch;
+    };
     for (const Note &n : notes) {
-        const int ch = n.channel & 0x0F;
+        const int ch = channelFor(n.patch);
         if (ch != 9 && n.patch < 128 && program[ch] != n.patch) {
             raw.push_back({program[ch] < 0 ? 0 : n.time, 0, QByteArray(1, char(0xC0 | ch)) + char(n.patch)});
             program[ch] = n.patch;

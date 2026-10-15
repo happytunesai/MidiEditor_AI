@@ -453,6 +453,22 @@ private slots:
         QCOMPARE(OrpheusConvert::registerBase(0), 60);
     }
 
+    void writeMidi_strayDurationKeepsTheInstrument() {
+        // a preview cut inside a note starts with that note's duration token:
+        // save_midi makes a default note (program 0) on channel 0 - the flute
+        // that follows must still read as the flute (it went to channel 0 as
+        // well, behind a program change the reader did not take)
+        using namespace OrpheusTokenizer;
+        const QVector<int> preview{16868, 60, noteToken(73, 60), 16868, 12, noteToken(73, 62), 16868,
+                                   12, noteToken(73, 64), 16868};
+        const OrpheusConvert::Song s = OrpheusConvert::read(writeMidi(preview));
+        QVERIFY(s.ok);
+        QCOMPARE(s.notes.size(), 4);
+        QCOMPARE(s.notes[0].program, 0);  // the stray default note
+        for (int i = 1; i < 4; ++i) QCOMPARE(s.notes[i].program, 73);
+        QVERIFY(s.notes[1].channel != s.notes[0].channel);
+    }
+
     void repitch_planAndFile() {
         // re-pitch notes 4..7 of the accordion line (and one the file does not have)
         const QByteArray smf = prompt();

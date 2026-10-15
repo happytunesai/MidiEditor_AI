@@ -13939,6 +13939,15 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   less than 75 % of their section out of the pick (the language model's choice and the
   fallbacks) whenever some fill it. ctest: ENVIRONMENT "PATH=a;b" is a ;-list - only the Qt
   folder reached the tests; OrpheusNative/OrpheusLive get the whole PATH (escaped).
+  Fixed the same day: a native Song Builder run stopped at a section with "the variant does
+  not repeat the end of the prompt" - every variant. The prompt's last 120 tokens (the
+  preview) began with a stray duration token; save_midi turns it into a default note
+  (program 0) on channel 0 and puts the real instrument on channel 0 as well, behind a
+  program change - OrpheusConvert::read takes a channel's first program, so the whole
+  preview read as program 0 and matched nothing. writeMidi now gives every instrument a
+  channel of its own (as the Space's writer patch_enhanced_score_notes leaves it).
+  Reproduced with the song's bridge (a flute line) as the prompt plus four announced
+  instruments; regression test writeMidi_strayDurationKeepsTheInstrument.
 
 ---
 
