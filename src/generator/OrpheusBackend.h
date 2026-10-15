@@ -27,7 +27,8 @@
  * prompt file, tokens exactly as the Space makes them (OrpheusTokenizer), ten
  * continuations written as the Space writes its MIDI files (preview + new
  * notes) - so the conversion and everything after it are the same. Only the
- * prompt window is shorter (OrpheusGenerator::kWindow), and the seed works.
+ * prompt window is shorter on the processor (OrpheusGenerator::kWindow; on the
+ * graphics card the Space's), and the seed works.
  *
  * Inpainting (Mode::Inpaint, native only): the prompt's chosen notes get new
  * pitches - their instrument-and-pitch tokens are masked and drawn again from

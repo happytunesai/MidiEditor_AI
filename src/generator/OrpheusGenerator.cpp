@@ -377,7 +377,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         *error = QStringLiteral("No model loaded.");
         return {};
     }
-    const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn);
+    const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn, qMax(16, s.window));
     const int B = qMax(1, s.batch), V = d->vocab;
     const int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
     QVector<QVector<int>> out(B);

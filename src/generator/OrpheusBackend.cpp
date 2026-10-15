@@ -434,9 +434,13 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _running = true;
     _timer.start();
     _lastPitches.clear();
+    // on the graphics card the model reads as much of the prompt as the Space does
+    const bool onGpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
+    const int gpuWindow = onGpu ? OrpheusGenerator::kGpuWindow : OrpheusGenerator::kWindow;
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
         OrpheusGenerator::Settings settings;
         settings.batch = kVariants;
+        settings.window = gpuWindow;
         settings.temperature = float(qBound(0.1, request.temperature, 1.0));
         settings.topP = float(qBound(0.1, request.topP, 1.0));
         settings.seed = request.seed >= 0 ? quint32(request.seed & 0x7FFFFFFF)
@@ -454,6 +458,7 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     OrpheusGenerator::Settings settings;
     settings.tokens = tokensFor(request.generateEvents, _schema);
     settings.batch = kVariants;
+    settings.window = gpuWindow;
     settings.temperature = float(qBound(0.1, request.temperature, 1.0));
     settings.topP = float(qBound(0.1, request.topP, 1.0));
     const quint32 seed = request.seed >= 0 ? quint32(request.seed & 0x7FFFFFFF)
@@ -466,7 +471,7 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _cancel = cancelFlag;
     const QString folder = QDir(modelFolder).absolutePath();
     emit progressChanged(0);
-    const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
+    const bool gpu = onGpu;
     const QString composing = gpu ? tr("Orpheus is composing on the graphics card (%1 variants)...").arg(kVariants)
                                   : tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants);
     emit statusChanged(_native->loadedFolder() == folder ? composing : tr("Loading the Orpheus model..."));
@@ -543,7 +548,7 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
             QMetaObject::invokeMethod(this, [this, generation, choosing, note]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : note);
             }, Qt::QueuedConnection);
-            const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes);
+            const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes, settings.window);
             if (plan.masked.isEmpty()) {
                 error = tr("None of the chosen notes reached the model (muted, or outside the prompt).");
             } else {

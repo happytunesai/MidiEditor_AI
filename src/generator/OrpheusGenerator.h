@@ -45,10 +45,12 @@ public:
     bool usesGpu() const;
     QString deviceNote() const;
 
-    /** The prompt window: longer prompts keep the start token and their last
-     *  kWindow - 1 tokens (the Space keeps 6656; on the CPU the cache of ten
-     *  variants grows with it). */
+    /** The prompt window on the processor: longer prompts keep the start
+     *  token and their last kWindow - 1 tokens (the cache of ten variants grows
+     *  with it, and so does every step). On the graphics card the Space's
+     *  window (kGpuWindow = 6656 tokens: about 5 GB of cache for ten variants). */
     static constexpr int kWindow = 2048;
+    static constexpr int kGpuWindow = 6656;
 
     struct Settings {
         int tokens = 512;          ///< new tokens per variant (generate)
@@ -56,6 +58,7 @@ public:
         float temperature = 0.9f;
         float topP = 0.96f;        ///< >= 1: top-k of 10 % of the vocabulary, as x-transformers does
         quint32 seed = 0;
+        int window = kWindow;      ///< prompt tokens the model reads (generate)
     };
 
     /** Continues \a prime (kStart first); the NEW tokens of every variant, up
