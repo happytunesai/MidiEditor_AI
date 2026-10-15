@@ -1,0 +1,149 @@
+/*
+ * test_orpheus_native
+ *
+ * Experimental MidiCreator (playground): the native Orpheus generator on a
+ * REAL model (ONNX Runtime, CPU) against references from the same model in
+ * Python (check_orpheus_onnx.py writes them into the model folder). Every
+ * test SKIPs unless ORPHEUS_MODEL_DIR names such a folder - plain ctest runs
+ * never load a model:
+ *   set ORPHEUS_MODEL_DIR=...\orpheus-medium-gqa16-nbits4 & ctest -R OrpheusNative -V
+ *
+ *  1. greedy continuation of prompt.txt = greedy_ort.txt (and a batch's rows agree);
+ *  2. inpainting: greedy choice of the masked pitches = infill_ort.txt;
+ *  3. ten sampled variants of 256 tokens: time and well-formed tokens.
+ */
+
+#include <QtTest/QtTest>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QObject>
+
+#include <algorithm>
+
+#include "../src/generator/OrpheusGenerator.h"
+#include "../src/generator/OrpheusTokenizer.h"
+
+using namespace OrpheusTokenizer;
+
+class TestOrpheusNative : public QObject {
+    Q_OBJECT
+
+private:
+    QString _dir;
+    OrpheusGenerator _gen;
+
+    static QVector<QVector<int>> readRows(const QString &path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return {};
+        const QList<QByteArray> lines = f.readAll().split('\n');
+        QVector<QVector<int>> rows;
+        const int n = lines.value(0).trimmed().toInt();
+        for (int i = 1; i <= n && i < lines.size(); ++i) {
+            QVector<int> row;
+            for (const QByteArray &p : lines[i].trimmed().split(' '))
+                if (!p.isEmpty()) row << p.toInt();
+            rows << row;
+        }
+        return rows;
+    }
+
+private slots:
+    void initTestCase() {
+        _dir = qEnvironmentVariable("ORPHEUS_MODEL_DIR");
+        if (_dir.isEmpty()) QSKIP("set ORPHEUS_MODEL_DIR to an Orpheus model folder to run");
+        if (!OrpheusGenerator::available()) QSKIP("built without ONNX Runtime");
+        QString error;
+        QElapsedTimer t;
+        t.start();
+        QVERIFY2(_gen.load(_dir, &error), qPrintable(error));
+        qInfo("model loaded in %lld ms", t.elapsed());
+    }
+
+    void greedy_matchesPython() {
+        const QVector<int> prompt = readRows(QDir(_dir).filePath(QStringLiteral("prompt.txt"))).value(0);
+        const QVector<int> want = readRows(QDir(_dir).filePath(QStringLiteral("greedy_ort.txt"))).value(0);
+        QVERIFY(!prompt.isEmpty() && !want.isEmpty());
+        OrpheusGenerator::Settings s;
+        s.tokens = int(want.size());
+        s.batch = 1;
+        s.temperature = 0.0f;
+        QString error;
+        const QVector<QVector<int>> got = _gen.generate(prompt, s, {}, &error);
+        QVERIFY2(got.size() == 1, qPrintable(error));
+        QCOMPARE(got[0], want);
+        // a batch: every row the same (one prefill, copied)
+        s.batch = 3;
+        s.tokens = 16;
+        const QVector<QVector<int>> rows = _gen.generate(prompt, s, {}, &error);
+        QCOMPARE(rows.size(), 3);
+        for (const QVector<int> &r : rows) QCOMPARE(r, want.mid(0, 16));
+    }
+
+    void infill_matchesPython() {
+        const QVector<QVector<int>> ref = readRows(QDir(_dir).filePath(QStringLiteral("infill_ort.txt")));
+        QCOMPARE(ref.size(), 4);
+        const QVector<int> &prompt = ref[0];
+        QVector<OrpheusGenerator::Masked> masked;
+        for (int index : ref[1]) masked << OrpheusGenerator::Masked{index, ref[2][0], ref[2][1]};
+        OrpheusGenerator::Settings s;
+        s.batch = 1;  // the reference ran one row (4-bit kernels may round a batch differently)
+        s.temperature = 0.0f;
+        QString error;
+        int lastDone = 0, total = 0;
+        const QVector<QVector<int>> got = _gen.infill(prompt, masked, s, [&](int done, int all) {
+            lastDone = done;
+            total = all;
+            return true;
+        }, &error);
+        QVERIFY2(got.size() == 1, qPrintable(error));
+        QCOMPARE(lastDone, total);
+        const int end = masked.last().index + 1;
+        QCOMPARE(got[0].size(), prompt.size());
+        QCOMPARE(got[0].mid(0, end), ref[3].mid(0, end));
+        QCOMPARE(got[0].mid(end), prompt.mid(end));  // behind the last masked token: as it was
+        // sampled, a batch: only the masked tokens change, each within its range
+        s.batch = 3;
+        s.temperature = 1.0f;
+        s.topP = 0.96f;
+        const QVector<QVector<int>> rows = _gen.infill(prompt, masked, s, {}, &error);
+        QCOMPARE(rows.size(), 3);
+        for (const QVector<int> &row : rows) {
+            for (int i = 0; i < row.size(); ++i) {
+                const bool isMasked = std::any_of(masked.cbegin(), masked.cend(),
+                                                  [i](const OrpheusGenerator::Masked &m) { return m.index == i; });
+                if (isMasked) QVERIFY(row[i] >= ref[2][0] && row[i] <= ref[2][1]);
+                else QCOMPARE(row[i], prompt[i]);
+            }
+        }
+    }
+
+    void sampledVariants_areWellFormed() {
+        const QVector<int> prompt = readRows(QDir(_dir).filePath(QStringLiteral("prompt.txt"))).value(0);
+        OrpheusGenerator::Settings s;
+        s.tokens = 256;
+        s.batch = 10;
+        s.temperature = 0.9f;
+        s.topP = 0.96f;
+        s.seed = 7;
+        QString error;
+        QElapsedTimer t;
+        t.start();
+        const QVector<QVector<int>> got = _gen.generate(prompt, s, {}, &error);
+        qInfo("10 variants x 256 tokens after %d prompt tokens: %lld ms", int(prompt.size()), t.elapsed());
+        QVERIFY2(got.size() == 10, qPrintable(error));
+        int notes = 0;
+        for (const QVector<int> &v : got) {
+            QVERIFY(!v.isEmpty());
+            for (int tok : v) QVERIFY(tok >= 0 && tok < kVocab && tok != kEos);  // cut at the end token
+            notes += int(notesOf(sanitize(v)).size());
+        }
+        QVERIFY(notes > 10 * 30);
+        // the same seed again: the same variants
+        const QVector<QVector<int>> again = _gen.generate(prompt, s, {}, &error);
+        QCOMPARE(again, got);
+    }
+};
+
+QTEST_MAIN(TestOrpheusNative)
+#include "test_orpheus_native.moc"

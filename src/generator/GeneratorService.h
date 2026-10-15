@@ -14,6 +14,11 @@
  *   (GeneratedSplice::analyze - no global state touched); only insert and
  *   open load a variant into the editor.
  * Every job's progress is broadcast, so the panel shows runs an agent started.
+ *
+ * Re-pitch jobs (Mode::Inpaint, a native Orpheus model): the selected notes
+ * get new pitches; the prompt is the selection with bars of context before it,
+ * each variant keeps the new pitch per selected note (Job::pitches), and
+ * applyRepitch() changes those notes in the origin document - one undo step.
  */
 
 #include "MidiComposerBackend.h"
@@ -44,6 +49,9 @@ public:
         QPointer<MidiFile> origin;  ///< continue: the document the prompt came from
         MidiSnippet::Result prompt; ///< continue only
         QList<QByteArray> variants;
+        /** Re-pitch jobs: per variant the new pitch of each request.repitch note
+         *  (-1 = not reached, unchanged). */
+        QList<QList<int>> pitches;
         qint64 seed = -1;
         qint64 elapsedMs = 0;
         bool running = false;
@@ -91,6 +99,11 @@ public:
 
     /** Builds a continue prompt from \a file. */
     static MidiSnippet::Result buildPrompt(MidiFile *file, const PromptSpec &spec);
+    /** The prompt for re-pitching the selected notes of \a file: from \a contextBars
+     *  bars before the first one to the end of the last one, every (unmuted)
+     *  track; \a notes gets the selected notes in the prompt's ticks. */
+    static MidiSnippet::Result buildRepitchPrompt(MidiFile *file, int contextBars, int maxEvents,
+                                                  QList<MidiComposerBackend::NoteRef> *notes);
 
     using Done = std::function<void(const Job &job)>;
     /** Starts a job. Returns its id, or 0 with \a error (busy, no prompt).
@@ -113,6 +126,9 @@ public:
      *  document, one undo step. \a actor prefixes the Protocol entry
      *  ("MidiPilot", "MidiPilotMCP (...)"; empty = the MidiCreator tab). */
     QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor);
+    /** Re-pitch jobs: the variant's new pitches on the selected notes of the
+     *  origin document, one undo step (notes changed since are left alone). */
+    QJsonObject applyRepitch(int jobId, int variantIndex, const QString &actor);
     /** Any job: the variant as a new untitled tab. */
     QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow);
 

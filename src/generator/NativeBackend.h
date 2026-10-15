@@ -30,7 +30,8 @@ class NativeBackend : public QObject {
 public:
     /** The first version's single name - now the first installed model. */
     static const char *const kModelName;
-    /** "<name> (native)", "<folder> (native, own)" or kModelName. */
+    /** "<name> (native)", "<folder> (native, own)" or kModelName - of the
+     *  midi-composer family (native Orpheus models go to the OrpheusBackend). */
     static bool isNativeModel(const QString &model);
     /** Built with ONNX Runtime? */
     static bool available();

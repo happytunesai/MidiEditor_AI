@@ -1,9 +1,18 @@
 #include "OrpheusBackend.h"
 
 #include "GradioClient.h"
+#include "NativeModels.h"
+#include "OrpheusGenerator.h"
+#include "OrpheusTokenizer.h"
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QJsonValue>
+#include <QRandomGenerator>
+#include <QSet>
+#include <QThread>
+
+#include <cstring>
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +24,8 @@ const char *const OrpheusBackend::kModelPrefix = "Orpheus ";
 namespace {
 
 constexpr int kInputs = 13;
+constexpr int kVariants = 10;        // NUM_OUT_BATCHES
+constexpr int kPreviewTokens = 120;  // PREVIEW_LENGTH
 
 QString tr(const char *text) {
     return QCoreApplication::translate("OrpheusBackend", text);
@@ -48,8 +59,22 @@ int maximumOf(const QJsonObject &component, int fallback) {
 
 } // namespace
 
-OrpheusBackend::OrpheusBackend(QObject *parent) : QObject(parent), _client(new GradioClient(this)) {
+OrpheusBackend::OrpheusBackend(QObject *parent)
+    : QObject(parent), _client(new GradioClient(this)), _native(std::make_shared<OrpheusGenerator>()) {
     _client->setRootUrl(QUrl(QString::fromLatin1(kUrl)));
+}
+
+OrpheusBackend::~OrpheusBackend() {
+    cancel();
+    waitForWorker();
+}
+
+void OrpheusBackend::waitForWorker() {
+    if (_worker) _worker->wait();
+}
+
+bool OrpheusBackend::nativeAvailable() {
+    return OrpheusGenerator::available();
 }
 
 void OrpheusBackend::setRootUrl(const QUrl &root) {
@@ -74,6 +99,7 @@ bool OrpheusBackend::isRunning() const {
 }
 
 bool OrpheusBackend::isOrpheusModel(const QString &model) {
+    if (NativeModels::isNativeName(model)) return NativeModels::isOrpheusName(model);
     return model.trimmed().startsWith(QLatin1String("Orpheus"), Qt::CaseInsensitive);
 }
 
@@ -182,6 +208,16 @@ void OrpheusBackend::start(const MidiComposerBackend::Request &request) {
     if (_running) {
         return;
     }
+    if (NativeModels::isNativeName(request.model)) {
+        startNative(request);
+        return;
+    }
+    if (request.mode == MidiComposerBackend::Mode::Inpaint) {
+        emit failed(tr("Re-pitching runs with a native Orpheus model only (MidiCreator > Models...: "
+                       "a folder with orpheus.onnx)."));
+        return;
+    }
+    _seedUsed = -1;
     _running = true;
     _timer.start();
     emit progressChanged(-1);
@@ -198,6 +234,43 @@ void OrpheusBackend::start(const MidiComposerBackend::Request &request) {
     });
 }
 
+bool OrpheusBackend::prepare(const MidiComposerBackend::Request &request, QByteArray *input) {
+    _compose = request.mode == MidiComposerBackend::Mode::Compose;
+    if (_compose) {
+        const bool drums = !request.drumKit.isEmpty() && request.drumKit != QLatin1String("None");
+        // the Space marks the prompt's end by its last pitched note: drums
+        // alone make it fail
+        if (request.instrumentPrograms.isEmpty()) {
+            fail(tr("Orpheus composes from instruments: choose at least one pitched instrument "
+                    "(drums alone are not enough)."));
+            return false;
+        }
+        const QString meter = request.timeSignature;
+        const int numerator = meter.contains(QLatin1Char('/')) ? meter.section(QLatin1Char('/'), 0, 0).toInt() : 4;
+        const int denominator = meter.contains(QLatin1Char('/')) ? meter.section(QLatin1Char('/'), 1, 1).toInt() : 4;
+        _seed = OrpheusConvert::composeSeed(request.instrumentPrograms, drums, request.bpm, numerator, denominator,
+                                            request.keySignature);
+        *input = _seed.smf;
+    } else {
+        _original = OrpheusConvert::read(request.promptSmf);
+        if (!_original.ok || _original.notes.isEmpty()) {
+            fail(tr("There is no prompt material to continue."));
+            return false;
+        }
+        *input = OrpheusConvert::withJoinNotes(request.promptSmf);
+        _sent = OrpheusConvert::read(*input);
+        const bool pitched = std::any_of(_sent.notes.cbegin(), _sent.notes.cend(), [](const OrpheusConvert::Note &n) {
+            return n.program != OrpheusConvert::kDrums;
+        });
+        if (!pitched) {
+            fail(tr("Orpheus continues from pitched instruments - the prompt has drums only. "
+                    "Use midi-composer for it, or include an instrument."));
+            return false;
+        }
+    }
+    return true;
+}
+
 void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
     const QString model = spaceModel(request.model);
     if (!model.isEmpty() && !_schema.models.contains(model)) {
@@ -206,39 +279,9 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
         return;
     }
     _session = GradioClient::newSessionHash();
-    _compose = request.mode == MidiComposerBackend::Mode::Compose;
     QByteArray input;
-    if (_compose) {
-        const bool drums = !request.drumKit.isEmpty() && request.drumKit != QLatin1String("None");
-        // the Space marks the prompt's end by its last pitched note: drums
-        // alone make it fail
-        if (request.instrumentPrograms.isEmpty()) {
-            fail(tr("Orpheus composes from instruments: choose at least one pitched instrument "
-                    "(drums alone are not enough)."));
-            return;
-        }
-        const QString meter = request.timeSignature;
-        const int numerator = meter.contains(QLatin1Char('/')) ? meter.section(QLatin1Char('/'), 0, 0).toInt() : 4;
-        const int denominator = meter.contains(QLatin1Char('/')) ? meter.section(QLatin1Char('/'), 1, 1).toInt() : 4;
-        _seed = OrpheusConvert::composeSeed(request.instrumentPrograms, drums, request.bpm, numerator, denominator,
-                                            request.keySignature);
-        input = _seed.smf;
-    } else {
-        _original = OrpheusConvert::read(request.promptSmf);
-        if (!_original.ok || _original.notes.isEmpty()) {
-            fail(tr("There is no prompt material to continue."));
-            return;
-        }
-        input = OrpheusConvert::withJoinNotes(request.promptSmf);
-        _sent = OrpheusConvert::read(input);
-        const bool pitched = std::any_of(_sent.notes.cbegin(), _sent.notes.cend(), [](const OrpheusConvert::Note &n) {
-            return n.program != OrpheusConvert::kDrums;
-        });
-        if (!pitched) {
-            fail(tr("Orpheus continues from pitched instruments - the prompt has drums only. "
-                    "Use midi-composer for it, or include an instrument."));
-            return;
-        }
+    if (!prepare(request, &input)) {
+        return;
     }
 
     auto uploadAndGenerate = [this, request, input]() {
@@ -356,7 +399,7 @@ void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw) {
     }
     _running = false;
     emit progressChanged(100);
-    emit finished(variants, _timer.elapsed(), -1);
+    emit finished(variants, _timer.elapsed(), _seedUsed);
 }
 
 void OrpheusBackend::fail(const QString &error) {
@@ -366,9 +409,301 @@ void OrpheusBackend::fail(const QString &error) {
 }
 
 void OrpheusBackend::cancel() {
+    if (_cancel) _cancel->store(true);
     if (!_running) {
         return;
     }
     _running = false;
+    ++_generation;  // a late native result is dropped
     _client->cancel();
+}
+
+void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
+    waitForWorker();  // a cancelled run finishing its last step
+    if (!OrpheusGenerator::available()) {
+        emit failed(tr("This build has no ONNX Runtime - native models are not available."));
+        return;
+    }
+    const QString modelFolder = NativeModels::folderFor(request.model);
+    if (modelFolder.isEmpty()) {
+        emit failed(tr("The model \"%1\" is not installed - add its folder with \"Models...\" in the MidiCreator.")
+                        .arg(request.model));
+        return;
+    }
+    _running = true;
+    _timer.start();
+    _lastPitches.clear();
+    if (request.mode == MidiComposerBackend::Mode::Inpaint) {
+        OrpheusGenerator::Settings settings;
+        settings.batch = kVariants;
+        settings.temperature = float(qBound(0.1, request.temperature, 1.0));
+        settings.topP = float(qBound(0.1, request.topP, 1.0));
+        settings.seed = request.seed >= 0 ? quint32(request.seed & 0x7FFFFFFF)
+                                          : quint32(QRandomGenerator::global()->bounded(0x7FFFFFFF));
+        _seedUsed = qint64(settings.seed);
+        startInpaint(request, QDir(modelFolder).absolutePath(), settings);
+        return;
+    }
+    QByteArray input;
+    if (!prepare(request, &input)) {
+        return;  // prepare() reported it
+    }
+    // the Space's settings: all of the prompt (the generator applies its
+    // window), the tokens for the events, temperature and top-p in its ranges
+    OrpheusGenerator::Settings settings;
+    settings.tokens = tokensFor(request.generateEvents, _schema);
+    settings.batch = kVariants;
+    settings.temperature = float(qBound(0.1, request.temperature, 1.0));
+    settings.topP = float(qBound(0.1, request.topP, 1.0));
+    const quint32 seed = request.seed >= 0 ? quint32(request.seed & 0x7FFFFFFF)
+                                           : quint32(QRandomGenerator::global()->bounded(0x7FFFFFFF));
+    settings.seed = seed;
+    _seedUsed = qint64(seed);
+
+    const int generation = ++_generation;
+    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
+    _cancel = cancelFlag;
+    const QString folder = QDir(modelFolder).absolutePath();
+    emit progressChanged(0);
+    emit statusChanged(_native->loadedFolder() == folder
+                           ? tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants)
+                           : tr("Loading the Orpheus model..."));
+
+    // The destructor waits for the worker, so `this` outlives it; results come
+    // back through queued calls (dropped when stale).
+    std::shared_ptr<OrpheusGenerator> generator = _native;
+    QThread *worker = QThread::create([this, generator, folder, input, settings, generation, cancelFlag]() {
+        QString error;
+        QList<QByteArray> raw;
+        if (generator->load(folder, &error)) {
+            QMetaObject::invokeMethod(this, [this, generation]() {
+                if (generation == _generation)
+                    emit statusChanged(tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants));
+            }, Qt::QueuedConnection);
+            // load_midi(), the Space's prompt cut and its preview
+            QVector<int> prime = OrpheusTokenizer::tokenize(input).tokens;
+            if (prime.size() > OrpheusTokenizer::kMaxPrime) prime.resize(OrpheusTokenizer::kMaxPrime);
+            const QVector<int> preview = prime.mid(qMax(0, int(prime.size()) - kPreviewTokens));
+            int lastPercent = -1;
+            const QVector<QVector<int>> variants = generator->generate(prime, settings, [&](int done, int total) {
+                const int percent = done * 100 / qMax(1, total);
+                if (percent != lastPercent) {
+                    lastPercent = percent;
+                    QMetaObject::invokeMethod(this, [this, generation, percent]() {
+                        if (generation == _generation) emit progressChanged(percent);
+                    }, Qt::QueuedConnection);
+                }
+                return !cancelFlag->load();
+            }, &error);
+            for (const QVector<int> &tokens : variants)
+                raw << OrpheusTokenizer::writeMidi(preview + OrpheusTokenizer::sanitize(tokens));
+        }
+        QMetaObject::invokeMethod(this, [this, generation, raw, error]() {
+            if (generation != _generation) return;
+            if (raw.isEmpty()) {
+                _running = false;
+                emit failed(error.isEmpty() ? tr("The native Orpheus model returned no variants.") : error);
+                return;
+            }
+            convertAndFinish(raw);
+        }, Qt::QueuedConnection);
+    });
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    _worker = worker;
+    worker->start(QThread::LowPriority);
+}
+
+QList<QList<int>> OrpheusBackend::lastPitches() const {
+    return _lastPitches;
+}
+
+void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, const QString &folder,
+                                  const OrpheusGenerator::Settings &settings) {
+    const int generation = ++_generation;
+    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
+    _cancel = cancelFlag;
+    emit progressChanged(0);
+    emit statusChanged(_native->loadedFolder() == folder ? tr("Orpheus is choosing new pitches on this PC...")
+                                                         : tr("Loading the Orpheus model..."));
+    std::shared_ptr<OrpheusGenerator> generator = _native;
+    const QByteArray smf = request.promptSmf;
+    const QList<MidiComposerBackend::NoteRef> notes = request.repitch;
+    QThread *worker = QThread::create([this, generator, folder, smf, notes, settings, generation, cancelFlag]() {
+        QString error;
+        QList<QByteArray> raw;
+        QList<QList<int>> pitches;
+        if (generator->load(folder, &error)) {
+            QMetaObject::invokeMethod(this, [this, generation]() {
+                if (generation == _generation) emit statusChanged(tr("Orpheus is choosing new pitches on this PC..."));
+            }, Qt::QueuedConnection);
+            const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes);
+            if (plan.masked.isEmpty()) {
+                error = tr("None of the chosen notes reached the model (muted, or outside the prompt).");
+            } else {
+                int lastPercent = -1;
+                const QVector<QVector<int>> rows = generator->infill(plan.tokens, plan.masked, settings,
+                                                                     [&](int done, int total) {
+                    const int percent = done * 100 / qMax(1, total);
+                    if (percent != lastPercent) {
+                        lastPercent = percent;
+                        QMetaObject::invokeMethod(this, [this, generation, percent]() {
+                            if (generation == _generation) emit progressChanged(percent);
+                        }, Qt::QueuedConnection);
+                    }
+                    return !cancelFlag->load();
+                }, &error);
+                for (const QVector<int> &row : rows) {
+                    QList<int> p;
+                    for (int i = 0; i < notes.size(); ++i) p << -1;
+                    for (int k = 0; k < plan.masked.size(); ++k)
+                        p[plan.target[k]] = OrpheusTokenizer::pitchOf(row[plan.masked[k].index]);
+                    pitches << p;
+                    raw << repitched(smf, notes, p);
+                }
+            }
+        }
+        QMetaObject::invokeMethod(this, [this, generation, raw, pitches, error]() {
+            if (generation != _generation) return;
+            _running = false;
+            if (raw.isEmpty()) {
+                emit failed(error.isEmpty() ? tr("The native Orpheus model returned no variants.") : error);
+                return;
+            }
+            _lastPitches = pitches;
+            emit progressChanged(100);
+            emit finished(raw, _timer.elapsed(), _seedUsed);
+        }, Qt::QueuedConnection);
+    });
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    _worker = worker;
+    worker->start(QThread::LowPriority);
+}
+
+OrpheusBackend::RepitchPlan OrpheusBackend::repitchPlan(const OrpheusTokenizer::Tokenized &t,
+                                                        const QList<MidiComposerBackend::NoteRef> &notes,
+                                                        int window) {
+    using namespace OrpheusTokenizer;
+    RepitchPlan plan;
+    // the chosen notes by their note-on (first one wins)
+    QHash<quint64, int> wanted;
+    auto key = [](qint64 tick, int channel, int pitch) {
+        return (quint64(tick) << 16) | (quint64(channel & 0xFF) << 8) | quint64(pitch & 0xFF);
+    };
+    for (int i = 0; i < notes.size(); ++i) {
+        const quint64 k = key(notes[i].tick, notes[i].channel, notes[i].pitch);
+        if (!wanted.contains(k)) wanted.insert(k, i);
+    }
+    QVector<int> index, target;  // token index and chosen note per masked token
+    QSet<int> taken;
+    for (int p = 0; p < t.tokens.size(); ++p) {
+        if (!isNote(t.tokens[p]) || t.noteOfToken.value(p, -1) < 0) continue;
+        const Note &n = t.notes[t.noteOfToken[p]];
+        if (n.source < 0 || n.source >= t.sources.size()) continue;
+        const Source &s = t.sources[n.source];
+        const int i = wanted.value(key(s.tick, s.channel, s.pitch), -1);
+        if (i < 0 || taken.contains(i)) continue;
+        taken.insert(i);
+        index << p;
+        target << i;
+    }
+    if (index.isEmpty()) return plan;
+    // the model reads at most window - 1 tokens before the first chosen note
+    const int keepFrom = qMax(1, index.first() - (window - 1));
+    plan.tokens = QVector<int>{kStart} + t.tokens.mid(keepFrom);
+    for (int k = 0; k < index.size(); ++k) {
+        const int at = index[k] - keepFrom + 1;
+        if (at + 2 >= 8192) break;  // beyond the model's reach
+        const int patch = patchOf(t.tokens[index[k]]);
+        OrpheusGenerator::Masked m;
+        m.index = at;
+        // pitched: a wide but playable range; drums: the General MIDI kit
+        m.first = noteToken(patch, patch == kDrums ? 27 : 12);
+        m.last = noteToken(patch, patch == kDrums ? 87 : 120);
+        plan.masked << m;
+        plan.target << target[k];
+    }
+    return plan;
+}
+
+QByteArray OrpheusBackend::repitched(const QByteArray &smf, const QList<MidiComposerBackend::NoteRef> &notes,
+                                     const QList<int> &pitches) {
+    QHash<quint64, int> newPitch;  // (tick, channel, pitch) -> new pitch
+    for (int i = 0; i < notes.size() && i < pitches.size(); ++i) {
+        if (pitches[i] < 0 || pitches[i] == notes[i].pitch) continue;
+        const quint64 k = (quint64(notes[i].tick) << 16) | (quint64(notes[i].channel & 0xFF) << 8)
+                          | quint64(notes[i].pitch & 0xFF);
+        if (!newPitch.contains(k)) newPitch.insert(k, qBound(0, pitches[i], 127));
+    }
+    QByteArray out = smf;
+    if (newPitch.isEmpty() || out.size() < 14 || !out.startsWith("MThd")) return out;
+    auto *b = reinterpret_cast<unsigned char *>(out.data());
+    const int n = int(out.size());
+    auto u32 = [b](int at) {
+        return (quint32(b[at]) << 24) | (quint32(b[at + 1]) << 16) | (quint32(b[at + 2]) << 8) | quint32(b[at + 3]);
+    };
+    auto vlq = [b](int &i, int end) {
+        quint32 v = 0;
+        for (int k = 0; k < 4 && i < end; ++k) {
+            const unsigned char c = b[i++];
+            v = (v << 7) | (c & 0x7F);
+            if (!(c & 0x80)) break;
+        }
+        return v;
+    };
+    int pos = 8 + int(u32(4));
+    while (pos + 8 <= n) {
+        const bool track = std::memcmp(b + pos, "MTrk", 4) == 0;
+        const int end = qMin(n, pos + 8 + int(u32(pos + 4)));
+        int i = pos + 8;
+        pos = end;
+        if (!track) continue;
+        // open notes per (channel, pitch): the new pitch of each, first in first out
+        QHash<int, QList<int>> open;
+        qint64 tick = 0;
+        int running = 0;
+        while (i < end) {
+            tick += vlq(i, end);
+            if (i >= end) break;
+            int status = b[i];
+            if (status & 0x80) {
+                ++i;
+                if (status < 0xF0) running = status;
+            } else if (running) {
+                status = running;
+            } else {
+                break;
+            }
+            if (status == 0xFF) {
+                if (i >= end) break;
+                ++i;
+                const int len = int(vlq(i, end));
+                i += len;
+                continue;
+            }
+            if (status == 0xF0 || status == 0xF7) {
+                const int len = int(vlq(i, end));
+                i += len;
+                continue;
+            }
+            const int kind = status & 0xF0, ch = status & 0x0F;
+            const int bytes = (kind == 0xC0 || kind == 0xD0) ? 1 : 2;
+            if (i + bytes > end) break;
+            if (kind == 0x90 && b[i + 1] > 0) {
+                const int pitch = b[i];
+                const quint64 k = (quint64(tick) << 16) | (quint64(ch) << 8) | quint64(pitch);
+                const int to = newPitch.value(k, -1);
+                open[ch * 128 + pitch].append(to);
+                if (to >= 0) b[i] = static_cast<unsigned char>(to);
+            } else if (kind == 0x80 || kind == 0x90) {
+                const int pitch = b[i];
+                QList<int> &queue = open[ch * 128 + pitch];
+                if (!queue.isEmpty()) {
+                    const int to = queue.takeFirst();
+                    if (to >= 0) b[i] = static_cast<unsigned char>(to);
+                }
+            }
+            i += bytes;
+        }
+    }
+    return out;
 }

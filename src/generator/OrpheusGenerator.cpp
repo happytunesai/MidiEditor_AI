@@ -1,0 +1,392 @@
+#include "OrpheusGenerator.h"
+
+#include "OrpheusTokenizer.h"
+
+#include <QDir>
+#include <QFileInfo>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <numeric>
+#include <random>
+#include <string>
+
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <onnxruntime_cxx_api.h>
+#endif
+
+using namespace OrpheusTokenizer;
+
+namespace {
+
+constexpr int kMaxLen = 8192;  // the model's max_seq_len (its rotary tables)
+
+QString modelPath(const QString &dir) {
+    return QDir(dir).filePath(QStringLiteral("orpheus.onnx"));
+}
+
+} // namespace
+
+int OrpheusGenerator::sample(const float *logits, int vocab, float temperature, float topP, double u,
+                             const std::vector<int> &allowed) {
+    std::vector<int> idx = allowed;
+    if (idx.empty()) {
+        idx.resize(size_t(vocab));
+        std::iota(idx.begin(), idx.end(), 0);
+    }
+    std::stable_sort(idx.begin(), idx.end(), [logits](int a, int c) { return logits[a] > logits[c]; });
+    size_t keep = idx.size();
+    if (topP < 1.0f) {
+        // top_p(): drop a token once the probabilities BEFORE it exceed the threshold
+        const double mx = logits[idx[0]];
+        double sum = 0.0;
+        for (int i : idx) sum += std::exp(double(logits[i]) - mx);
+        double cum = 0.0;
+        for (size_t k = 0; k < idx.size(); ++k) {
+            if (k > 0 && cum > double(topP)) {
+                keep = k;
+                break;
+            }
+            cum += std::exp(double(logits[idx[k]]) - mx) / sum;
+        }
+    } else {
+        // generate()'s default filter: top_k with 10 % of the vocabulary
+        keep = std::min(keep, size_t(std::ceil(0.1 * double(vocab))));
+    }
+    if (temperature <= 0.0f) return idx[0];
+    const double mx = double(logits[idx[0]]) / double(temperature);
+    std::vector<double> p(keep);
+    double sum = 0.0;
+    for (size_t k = 0; k < keep; ++k) sum += (p[k] = std::exp(double(logits[idx[k]]) / double(temperature) - mx));
+    double r = u * sum;
+    for (size_t k = 0; k < keep; ++k) {
+        r -= p[k];
+        if (r < 0.0) return idx[k];
+    }
+    return idx[keep - 1];
+}
+
+QVector<int> OrpheusGenerator::windowed(const QVector<int> &prime, int window) {
+    if (prime.size() <= window) return prime;
+    QVector<int> out{kStart};
+    out += prime.mid(prime.size() - (window - 1));
+    return out;
+}
+
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+
+struct OrpheusGenerator::Private {
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "Orpheus"};
+    std::unique_ptr<Ort::Session> session;
+    QString folder;
+    int layers = 0;
+    int heads = 0;
+    int headSize = 64;
+    int vocab = kVocab;
+    bool half = true;
+    std::vector<std::string> past, present;
+
+    // The cache: per layer a key and a value buffer [batch, heads, maxLen, head]
+    // that the model reads and writes in place (bound as input AND output).
+    struct Buffer {
+        char *data = nullptr;
+        ~Buffer() { std::free(data); }
+    };
+    std::vector<std::unique_ptr<Buffer>> cache;
+    int batch = 0;
+    int maxLen = 0;
+
+    size_t element() const { return half ? 2 : 4; }
+    size_t rowBytes() const { return size_t(heads) * size_t(maxLen) * size_t(headSize) * element(); }
+
+    bool allocate(int b, int len, QString *error) {
+        cache.clear();
+        batch = b;
+        maxLen = len;
+        for (size_t i = 0; i < past.size(); ++i) {
+            auto buf = std::make_unique<Buffer>();
+            buf->data = static_cast<char *>(std::calloc(size_t(b), rowBytes()));  // zero pages, touched lazily
+            if (!buf->data) {
+                cache.clear();
+                *error = QStringLiteral("Not enough memory for the model's cache (%1 MB).")
+                             .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0);
+                return false;
+            }
+            cache.push_back(std::move(buf));
+        }
+        return true;
+    }
+
+    /** One run: \a n tokens per row for the first \a rows rows, after \a pastLen
+     *  cached ones; logits of the last token per row into \a logits. */
+    void run(const std::vector<int64_t> &ids, int rows, int n, int pastLen, float *logits) {
+        Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+        Ort::IoBinding io(*session);
+        const int64_t idsShape[2] = {rows, n};
+        Ort::Value idsValue = Ort::Value::CreateTensor<int64_t>(cpu, const_cast<int64_t *>(ids.data()), ids.size(),
+                                                                idsShape, 2);
+        std::vector<int32_t> seqlens(size_t(rows), int32_t(pastLen + n - 1));
+        const int64_t slShape[1] = {rows};
+        Ort::Value slValue = Ort::Value::CreateTensor<int32_t>(cpu, seqlens.data(), seqlens.size(), slShape, 1);
+        int32_t total = int32_t(pastLen + n);
+        Ort::Value totalValue = Ort::Value::CreateTensor<int32_t>(cpu, &total, 1, slShape, 0);  // a scalar
+        io.BindInput("input_ids", idsValue);
+        io.BindInput("seqlens_k", slValue);
+        io.BindInput("total_sequence_length", totalValue);
+        const int64_t kvShape[4] = {rows, heads, maxLen, headSize};
+        const auto type = half ? ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+        std::vector<Ort::Value> kv;
+        kv.reserve(past.size());
+        for (size_t i = 0; i < past.size(); ++i) {
+            kv.push_back(Ort::Value::CreateTensor(cpu, cache[i]->data, rowBytes() * size_t(rows), kvShape, 4, type));
+            io.BindInput(past[i].c_str(), kv.back());
+            io.BindOutput(present[i].c_str(), kv.back());
+        }
+        const int64_t lgShape[2] = {rows, vocab};
+        Ort::Value lgValue = Ort::Value::CreateTensor<float>(cpu, logits, size_t(rows) * size_t(vocab), lgShape, 2);
+        io.BindOutput("logits", lgValue);
+        session->Run(Ort::RunOptions{nullptr}, io);
+    }
+
+    /** Row 0's first \a len positions into every other row. */
+    void broadcastRow0(int len) {
+        const size_t span = size_t(len) * size_t(headSize) * element();
+        const size_t headBytes = size_t(maxLen) * size_t(headSize) * element();
+        for (auto &buf : cache) {
+            for (int r = 1; r < batch; ++r)
+                for (int h = 0; h < heads; ++h)
+                    std::memcpy(buf->data + (size_t(r) * size_t(heads) + size_t(h)) * headBytes,
+                                buf->data + size_t(h) * headBytes, span);
+        }
+    }
+
+    /** Runs \a prefix once (row 0) and gives every row its cache and logits. */
+    void prefill(const QVector<int> &prefix, std::vector<float> &logits) {
+        std::vector<int64_t> ids(prefix.begin(), prefix.end());
+        run(ids, 1, int(ids.size()), 0, logits.data());
+        broadcastRow0(int(ids.size()));
+        for (int r = 1; r < batch; ++r)
+            std::copy_n(logits.begin(), vocab, logits.begin() + std::ptrdiff_t(r) * vocab);
+    }
+};
+
+#else
+
+struct OrpheusGenerator::Private {
+    QString folder;
+};
+
+#endif
+
+OrpheusGenerator::OrpheusGenerator() : d(new Private) {}
+
+OrpheusGenerator::~OrpheusGenerator() = default;
+
+bool OrpheusGenerator::available() {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool OrpheusGenerator::isModelFolder(const QString &dir) {
+    return !dir.trimmed().isEmpty() && QFileInfo(modelPath(dir)).isFile();
+}
+
+QString OrpheusGenerator::loadedFolder() const {
+    return d->folder;
+}
+
+bool OrpheusGenerator::load(const QString &dir, QString *error) {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    const QString folder = QDir(dir).absolutePath();
+    if (d->session && d->folder == folder) return true;
+    if (!isModelFolder(folder)) {
+        *error = QStringLiteral("No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
+        return false;
+    }
+    try {
+        Ort::SessionOptions options;
+        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+#ifdef _WIN32
+        const std::wstring path = modelPath(folder).toStdWString();
+#else
+        const std::string path = modelPath(folder).toStdString();
+#endif
+        auto session = std::make_unique<Ort::Session>(d->env, path.c_str(), options);
+        Ort::AllocatorWithDefaultOptions alloc;
+        std::vector<std::string> past, present;
+        bool ids = false, seqlens = false, total = false;
+        int heads = 0, headSize = 64;
+        bool half = false;
+        for (size_t i = 0; i < session->GetInputCount(); ++i) {
+            const std::string name = session->GetInputNameAllocated(i, alloc).get();
+            ids |= name == "input_ids";
+            seqlens |= name == "seqlens_k";
+            total |= name == "total_sequence_length";
+            if (name.rfind("past_", 0) == 0) {
+                past.push_back(name);
+                present.push_back("present_" + name.substr(5));
+                const auto info = session->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo();
+                const auto shape = info.GetShape();
+                if (shape.size() == 4) {
+                    heads = int(shape[1]);
+                    headSize = shape[3] > 0 ? int(shape[3]) : 64;
+                }
+                half = info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16;
+            }
+        }
+        if (!ids || !seqlens || !total || past.empty() || heads <= 0) {
+            *error = QStringLiteral("The model in \"%1\" is not an Orpheus export for the editor "
+                                    "(GroupQueryAttention with a cache buffer).").arg(dir);
+            return false;
+        }
+        d->session = std::move(session);
+        d->past = past;
+        d->present = present;
+        d->layers = int(past.size() / 2);
+        d->heads = heads;
+        d->headSize = headSize;
+        d->half = half;
+        d->cache.clear();
+        d->folder = folder;
+        return true;
+    } catch (const std::exception &e) {
+        *error = QStringLiteral("The model could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));
+        return false;
+    }
+#else
+    Q_UNUSED(dir);
+    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    return false;
+#endif
+}
+
+QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, const Settings &s,
+                                                 const std::function<bool(int, int)> &progress, QString *error) {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    if (!d->session) {
+        *error = QStringLiteral("No model loaded.");
+        return {};
+    }
+    const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn);
+    const int B = qMax(1, s.batch), V = d->vocab;
+    const int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
+    QVector<QVector<int>> out(B);
+    try {
+        if (!d->allocate(B, int(prime.size()) + T + 1, error)) return {};
+        std::vector<float> logits(size_t(B) * size_t(V));
+        d->prefill(prime, logits);
+        std::mt19937_64 rng(s.seed);
+        std::uniform_real_distribution<double> uni(0.0, 1.0);
+        std::vector<bool> done(size_t(B), false);
+        std::vector<int64_t> next(size_t(B), kPad);
+        for (int step = 0; step < T; ++step) {
+            for (int r = 0; r < B; ++r) {
+                const double u = uni(rng);  // drawn for every row: a variant does not depend on the others ending
+                if (done[size_t(r)]) {
+                    next[size_t(r)] = kPad;
+                    continue;
+                }
+                const int tok = sample(logits.data() + size_t(r) * size_t(V), V, s.temperature, s.topP, u);
+                next[size_t(r)] = tok;
+                if (tok == kEos) done[size_t(r)] = true;
+                else out[r] << tok;
+            }
+            if (progress && !progress(step + 1, T)) {
+                *error = QStringLiteral("Cancelled.");
+                d->cache.clear();
+                return {};
+            }
+            if (step + 1 == T || std::all_of(done.begin(), done.end(), [](bool v) { return v; })) break;
+            d->run(next, B, 1, int(prime.size()) + step, logits.data());
+        }
+        d->cache.clear();  // the cache of ten variants is large: give it back
+    } catch (const std::exception &e) {
+        d->cache.clear();
+        *error = QStringLiteral("Generation failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        return {};
+    }
+    return out;
+#else
+    Q_UNUSED(primeIn);
+    Q_UNUSED(s);
+    Q_UNUSED(progress);
+    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    return {};
+#endif
+}
+
+QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const QVector<Masked> &maskedIn,
+                                               const Settings &s, const std::function<bool(int, int)> &progress,
+                                               QString *error) {
+    const int B = qMax(1, s.batch);
+    QVector<Masked> masked;
+    for (const Masked &m : maskedIn)
+        if (m.index > 0 && m.index < tokens.size() && m.first <= m.last) masked << m;
+    std::sort(masked.begin(), masked.end(), [](const Masked &a, const Masked &c) { return a.index < c.index; });
+    if (masked.isEmpty()) return QVector<QVector<int>>(B, tokens);
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    if (!d->session) {
+        *error = QStringLiteral("No model loaded.");
+        return {};
+    }
+    const int V = d->vocab;
+    const int first = masked.first().index, end = masked.last().index + 1;
+    if (end + 1 > kMaxLen) {
+        *error = QStringLiteral("The passage is too long for the model (%1 tokens, at most %2).").arg(end).arg(kMaxLen - 1);
+        return {};
+    }
+    QVector<QVector<int>> seqs(B, tokens);
+    try {
+        if (!d->allocate(B, end + 1, error)) return {};
+        std::vector<float> logits(size_t(B) * size_t(V));
+        d->prefill(tokens.mid(0, first), logits);
+        std::mt19937_64 rng(s.seed);
+        std::uniform_real_distribution<double> uni(0.0, 1.0);
+        std::vector<int64_t> column(static_cast<size_t>(B));
+        int mi = 0;
+        for (int pos = first; pos < end; ++pos) {
+            if (mi < masked.size() && masked[mi].index == pos) {
+                const Masked &m = masked[mi++];
+                for (int r = 0; r < B; ++r) {
+                    // never two notes of one instrument on one pitch in a chord
+                    std::vector<int> chord;
+                    for (int k = pos - 1; k >= 0 && !isTime(seqs[r][k]); --k)
+                        if (isNote(seqs[r][k])) chord.push_back(seqs[r][k]);
+                    std::vector<int> allowed;
+                    for (int t = m.first; t <= m.last; ++t)
+                        if (std::find(chord.begin(), chord.end(), t) == chord.end()) allowed.push_back(t);
+                    if (allowed.empty()) allowed.push_back(tokens[pos]);
+                    seqs[r][pos] = sample(logits.data() + size_t(r) * size_t(V), V, s.temperature, s.topP, uni(rng),
+                                          allowed);
+                }
+            }
+            if (progress && !progress(pos - first + 1, end - first)) {
+                *error = QStringLiteral("Cancelled.");
+                d->cache.clear();
+                return {};
+            }
+            if (pos + 1 == end) break;
+            for (int r = 0; r < B; ++r) column[size_t(r)] = seqs[r][pos];
+            d->run(column, B, 1, pos, logits.data());
+        }
+        d->cache.clear();
+    } catch (const std::exception &e) {
+        d->cache.clear();
+        *error = QStringLiteral("Inpainting failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        return {};
+    }
+    return seqs;
+#else
+    Q_UNUSED(progress);
+    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    return {};
+#endif
+}

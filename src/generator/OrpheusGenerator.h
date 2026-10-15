@@ -1,0 +1,88 @@
+#ifndef ORPHEUSGENERATOR_H
+#define ORPHEUSGENERATOR_H
+
+/*
+ * Experimental MidiCreator (issue #16, playground): the Orpheus Music
+ * Transformer running in the editor on ONNX Runtime's CPU provider - no Python,
+ * no server. The model folder holds orpheus.onnx (built from the original
+ * checkpoint by export_orpheus_gqa.py: GroupQueryAttention with the rotary
+ * embedding inside, a key/value cache buffer per layer that the model updates
+ * in place, usually 4-bit weights and a float16 cache) and orpheus.json.
+ *
+ * generate() is the Space's continuation (x-transformers' generate: top-p on
+ * the raw logits, then temperature; the end token stops a variant). infill() is
+ * inpainting the way the author does it: the known tokens go in as they are,
+ * the masked ones (e.g. the pitches of one instrument) are drawn from the model
+ * given everything before them, restricted to a range. A batch of variants
+ * shares one prefill of the prompt.
+ *
+ * Not thread-affine: OrpheusBackend runs it in a worker thread. Built only
+ * with ONNX Runtime (MIDIEDITOR_NATIVE_GENERATOR); otherwise load() says so.
+ */
+
+#include <QString>
+#include <QVector>
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+class OrpheusGenerator {
+public:
+    OrpheusGenerator();
+    ~OrpheusGenerator();
+
+    static bool available();
+    /** A folder with orpheus.onnx? */
+    static bool isModelFolder(const QString &dir);
+
+    /** Loads the model (a second or two); a no-op when \a dir is loaded. */
+    bool load(const QString &dir, QString *error);
+    QString loadedFolder() const;
+
+    /** The prompt window: longer prompts keep the start token and their last
+     *  kWindow - 1 tokens (the Space keeps 6656; on the CPU the cache of ten
+     *  variants grows with it). */
+    static constexpr int kWindow = 2048;
+
+    struct Settings {
+        int tokens = 512;          ///< new tokens per variant (generate)
+        int batch = 10;            ///< variants
+        float temperature = 0.9f;
+        float topP = 0.96f;        ///< >= 1: top-k of 10 % of the vocabulary, as x-transformers does
+        quint32 seed = 0;
+    };
+
+    /** Continues \a prime (kStart first); the NEW tokens of every variant, up
+     *  to (not including) its end token. \a progress gets the tokens done and
+     *  returns false to cancel. */
+    QVector<QVector<int>> generate(const QVector<int> &prime, const Settings &settings,
+                                   const std::function<bool(int, int)> &progress, QString *error);
+
+    struct Masked {
+        int index = 0;  ///< position in the sequence
+        int first = 0;  ///< allowed tokens first..last
+        int last = 0;
+    };
+    /** \a tokens with the \a masked positions drawn anew (left to right, each
+     *  given everything before it, never repeating an instrument-and-pitch
+     *  token of its chord); every variant's whole sequence. Tokens behind the
+     *  last masked one are not needed and stay as they are. */
+    QVector<QVector<int>> infill(const QVector<int> &tokens, const QVector<Masked> &masked, const Settings &settings,
+                                 const std::function<bool(int, int)> &progress, QString *error);
+
+    // ---- pure helpers (unit-tested) ------------------------------------------
+    /** x-transformers' top_p on raw logits, then softmax(logits / temperature)
+     *  over what is left; only the tokens in \a allowed (all when empty). A
+     *  draw \a u in [0, 1) picks the token. */
+    static int sample(const float *logits, int vocab, float temperature, float topP, double u,
+                      const std::vector<int> &allowed = {});
+    /** The Space's prompt cut: kStart + the last \a window - 1 tokens. */
+    static QVector<int> windowed(const QVector<int> &prime, int window = kWindow);
+
+private:
+    struct Private;
+    std::unique_ptr<Private> d;
+};
+
+#endif // ORPHEUSGENERATOR_H

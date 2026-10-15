@@ -18,7 +18,8 @@ constexpr int kVariants = 8;  // like the Space
 }
 
 bool NativeBackend::isNativeModel(const QString &model) {
-    return NativeModels::isNativeName(model);
+    // native Orpheus models run in the OrpheusBackend
+    return NativeModels::isNativeName(model) && !NativeModels::isOrpheusName(model);
 }
 
 bool NativeBackend::available() {

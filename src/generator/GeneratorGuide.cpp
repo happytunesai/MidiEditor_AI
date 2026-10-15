@@ -177,7 +177,8 @@ text:
 - Instruments a continue section brings in are announced to Orpheus with
   one note each (not part of the result).
 - Levers: temperature 0.1-1.0 (0.9 default), topP; length in notes, at most
-  about 460 per run. No topK, no seed - results are not reproducible.
+  about 460 per run. No topK; no seed on the Space (results are not
+  reproducible) - a native Orpheus model takes one.
 - Prefer midi-composer for quick compose ideas with a chosen drum kit, exact
   key/meter tokens and reproducible seeds.
 
@@ -188,6 +189,12 @@ text:
   MidiCreator > Models... - the same prompts and settings as the Space, 8
   variants on the processor, about 10-20 s for 256 events (the large
   Music-Llama about twice as long).
+- A native model of the Orpheus family (marked below) is Orpheus on this PC:
+  everything said about Orpheus above holds (10 variants, continuation,
+  compose from a seed), it reads the last ~2000 tokens of the prompt (about
+  900 notes) and takes a seed; about 20-60 s. In build_song its compose
+  sections come from a native midi-composer model when one is installed - the
+  whole song stays on this PC.
 - Everything else (compose, continue, insert, build_song) works the same; in a
   build_song plan put the exact name in "model".
 )GUIDE")
@@ -204,6 +211,10 @@ QString GeneratorGuide::installedNative() {
                               "MidiCreator > Models....\n");
     }
     QStringList names;
-    for (const NativeModels::Model &m : models) names << QStringLiteral("\"%1\"").arg(m.name);
+    for (const NativeModels::Model &m : models) {
+        names << QStringLiteral("\"%1\" (%2)").arg(m.name, m.family == NativeModels::Family::Orpheus
+                                                                   ? QStringLiteral("Orpheus")
+                                                                   : QStringLiteral("midi-composer"));
+    }
     return QStringLiteral("- Installed now: %1.\n").arg(names.join(QStringLiteral(", ")));
 }

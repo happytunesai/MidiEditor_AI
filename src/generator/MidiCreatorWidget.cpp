@@ -126,20 +126,28 @@ void MidiCreatorWidget::buildUi() {
     }
     rebuildModels(true);  // native models work without the Space's configuration
     modelForm->addRow(tr("Model:"), modelRow);
+    connect(_model, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() { updateSourceInfo(); });
     root->addLayout(modelForm);
 
     auto *modeRow = new QHBoxLayout();
     _modeContinue = new QRadioButton(tr("Continue"), content);
     _modeCompose = new QRadioButton(tr("Compose new"), content);
+    _modeRepitch = new QRadioButton(tr("Re-pitch"), content);
+    _modeRepitch->setToolTip(tr("New pitches for the selected notes, chosen by Orpheus on this PC from "
+                                "the music around them: rhythm, lengths, velocities and instruments "
+                                "stay (a native Orpheus model)."));
     auto *modeGroup = new QButtonGroup(this);
     modeGroup->addButton(_modeContinue);
     modeGroup->addButton(_modeCompose);
+    modeGroup->addButton(_modeRepitch);
     _modeContinue->setChecked(true);
     modeRow->addWidget(_modeContinue);
     modeRow->addWidget(_modeCompose);
+    modeRow->addWidget(_modeRepitch);
     modeRow->addStretch();
     root->addLayout(modeRow);
     connect(_modeContinue, &QRadioButton::toggled, this, [this]() { updateModeUi(); });
+    connect(_modeRepitch, &QRadioButton::toggled, this, [this]() { updateModeUi(); });
 
     // ---- Continue ----
     _continueBox = new QGroupBox(tr("Continue"), content);
@@ -165,6 +173,23 @@ void MidiCreatorWidget::buildUi() {
     root->addWidget(_continueBox);
     connect(_sourceSelection, &QRadioButton::toggled, this, [this]() { updateSourceInfo(); });
     connect(_bars, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() { updateSourceInfo(); });
+
+    // ---- Re-pitch ----
+    _repitchBox = new QGroupBox(tr("Re-pitch"), content);
+    auto *rl = new QVBoxLayout(_repitchBox);
+    auto *contextRow = new QHBoxLayout();
+    contextRow->addWidget(new QLabel(tr("Bars before the selection the model hears:"), _repitchBox));
+    _contextBars = new QSpinBox(_repitchBox);
+    _contextBars->setRange(0, 32);
+    _contextBars->setValue(8);
+    contextRow->addWidget(_contextBars);
+    contextRow->addStretch();
+    rl->addLayout(contextRow);
+    _repitchInfo = new QLabel(_repitchBox);
+    _repitchInfo->setWordWrap(true);
+    rl->addWidget(_repitchInfo);
+    root->addWidget(_repitchBox);
+    connect(_contextBars, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() { updateSourceInfo(); });
 
     // ---- Compose ----
     _composeBox = new QGroupBox(tr("Compose"), content);
@@ -372,8 +397,11 @@ void MidiCreatorWidget::loadSettings() {
     auto s = AppPaths::settings();
     _url->setText(s->value(settingsKey("space_url")).toString());
     _orpheusUrl->setText(s->value(settingsKey("orpheus_url")).toString());
-    const bool compose = s->value(settingsKey("mode")).toString() == QLatin1String("compose");
-    (compose ? _modeCompose : _modeContinue)->setChecked(true);
+    const QString savedMode = s->value(settingsKey("mode")).toString();
+    (savedMode == QLatin1String("compose")   ? _modeCompose
+     : savedMode == QLatin1String("repitch") ? _modeRepitch
+                                             : _modeContinue)->setChecked(true);
+    _contextBars->setValue(s->value(settingsKey("repitch_context_bars"), 8).toInt());
     _bars->setValue(s->value(settingsKey("bars"), 8).toInt());
     _length->setValue(s->value(settingsKey("gen_events"), 256).toInt());
     _temperature->setValue(s->value(settingsKey("temperature"), 1.0).toDouble());
@@ -388,8 +416,10 @@ void MidiCreatorWidget::saveSettings() {
     s->setValue(settingsKey("space_url"), _url->text().trimmed());
     s->setValue(settingsKey("orpheus_url"), _orpheusUrl->text().trimmed());
     s->remove(settingsKey("hf_token")); // the token lives in the Settings (MidiPilot AI) now
-    s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose
-                                         ? QStringLiteral("compose") : QStringLiteral("continue"));
+    s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose   ? QStringLiteral("compose")
+                                     : mode() == MidiComposerBackend::Mode::Inpaint ? QStringLiteral("repitch")
+                                                                                    : QStringLiteral("continue"));
+    s->setValue(settingsKey("repitch_context_bars"), _contextBars->value());
     s->setValue(settingsKey("bars"), _bars->value());
     s->setValue(settingsKey("gen_events"), _length->value());
     s->setValue(settingsKey("temperature"), _temperature->value());
@@ -538,9 +568,13 @@ void MidiCreatorWidget::rebuildModels(bool preferSaved) {
     if (NativeBackend::available()) {
         for (const NativeModels::Model &m : NativeModels::installed()) {
             _model->addItem(m.name, m.name);
-            _model->setItemData(_model->count() - 1,
-                                tr("Runs inside the editor on this PC's processor: 8 variants, no Python, "
-                                   "no server, no quota.\n%1").arg(QDir::toNativeSeparators(m.folder)),
+            const QString what = m.family == NativeModels::Family::Orpheus
+                                     ? tr("Orpheus Music Transformer inside the editor on this PC's processor: "
+                                          "10 variants, the strongest continuation; no Python, no server, no "
+                                          "quota; top-k does not apply.")
+                                     : tr("Runs inside the editor on this PC's processor: 8 variants, no Python, "
+                                          "no server, no quota.");
+            _model->setItemData(_model->count() - 1, what + QLatin1Char('\n') + QDir::toNativeSeparators(m.folder),
                                 Qt::ToolTipRole);
         }
     }
@@ -578,15 +612,40 @@ void MidiCreatorWidget::fillChoices() {
 }
 
 MidiComposerBackend::Mode MidiCreatorWidget::mode() const {
-    return _modeCompose->isChecked() ? MidiComposerBackend::Mode::Compose
-                                     : MidiComposerBackend::Mode::Continue;
+    return _modeCompose->isChecked()   ? MidiComposerBackend::Mode::Compose
+           : _modeRepitch->isChecked() ? MidiComposerBackend::Mode::Inpaint
+                                       : MidiComposerBackend::Mode::Continue;
 }
 
 void MidiCreatorWidget::updateModeUi() {
-    const bool compose = mode() == MidiComposerBackend::Mode::Compose;
-    _continueBox->setVisible(!compose);
-    _composeBox->setVisible(compose);
+    const MidiComposerBackend::Mode m = mode();
+    _continueBox->setVisible(m == MidiComposerBackend::Mode::Continue);
+    _composeBox->setVisible(m == MidiComposerBackend::Mode::Compose);
+    _repitchBox->setVisible(m == MidiComposerBackend::Mode::Inpaint);
+    _length->setEnabled(m != MidiComposerBackend::Mode::Inpaint);  // the selection sets the length
     updateSourceInfo();
+}
+
+bool MidiCreatorWidget::selectNativeOrpheus() {
+    if (NativeModels::isOrpheusName(_model->currentData().toString())) {
+        return true;
+    }
+    for (int i = 0; i < _model->count(); ++i) {
+        if (NativeModels::isOrpheusName(_model->itemData(i).toString())) {
+            _model->setCurrentIndex(i);
+            return true;
+        }
+    }
+    return false;
+}
+
+void MidiCreatorWidget::prepareRepitchSelection() {
+    _modeRepitch->setChecked(true);
+    if (!selectNativeOrpheus()) {
+        setStatus(tr("Re-pitching needs a native Orpheus model: add a folder with orpheus.onnx in "
+                     "\"Models...\"."), true);
+    }
+    updateModeUi();
 }
 
 void MidiCreatorWidget::onFileChanged(MidiFile *file) {
@@ -615,11 +674,29 @@ void MidiCreatorWidget::prepareContinueFromTick(int tick) {
 }
 
 void MidiCreatorWidget::updateSourceInfo() {
-    if (!_sourceInfo) {
+    if (!_sourceInfo || !_repitchInfo) {
         return;
     }
     if (!_file) {
         _sourceInfo->setText(tr("No document is open."));
+        _repitchInfo->setText(tr("No document is open."));
+        return;
+    }
+    if (mode() == MidiComposerBackend::Mode::Inpaint) {
+        int notes = 0;
+        if (Selection *sel = Selection::forFile(_file)) {
+            for (MidiEvent *ev : sel->selectedEvents()) {
+                if (dynamic_cast<NoteOnEvent *>(ev)) ++notes;
+            }
+        }
+        QString text = notes > 0
+            ? tr("The %1 selected notes get new pitches; Orpheus hears %2 bar(s) before them and "
+                 "everything that plays along.").arg(notes).arg(_contextBars->value())
+            : tr("Select the notes that should get new pitches (read when you click Generate).");
+        if (!NativeModels::isOrpheusName(_model->currentData().toString())) {
+            text += QLatin1Char('\n') + tr("Choose a native Orpheus model above (\"Models...\" adds one).");
+        }
+        _repitchInfo->setText(text);
         return;
     }
     if (_sourceSelection->isChecked()) {
@@ -714,7 +791,21 @@ void MidiCreatorWidget::generate() {
     request.seed = _seed->value();
 
     MidiSnippet::Result prompt;
-    if (request.mode == MidiComposerBackend::Mode::Continue) {
+    if (request.mode == MidiComposerBackend::Mode::Inpaint) {
+        if (!NativeModels::isOrpheusName(request.model) && !selectNativeOrpheus()) {
+            setStatus(tr("Re-pitching needs a native Orpheus model: add a folder with orpheus.onnx in "
+                         "\"Models...\"."), true);
+            return;
+        }
+        request.model = _model->currentData().toString();
+        prompt = GeneratorService::buildRepitchPrompt(_file, _contextBars->value(),
+                                                      GeneratorService::promptBudget(request.model),
+                                                      &request.repitch);
+        if (!prompt.ok) {
+            setStatus(prompt.error, true);
+            return;
+        }
+    } else if (request.mode == MidiComposerBackend::Mode::Continue) {
         GeneratorService::PromptSpec spec;
         spec.source = _sourceSelection->isChecked() ? GeneratorService::PromptSpec::Source::Selection
                                                     : GeneratorService::PromptSpec::Source::BarsBefore;
@@ -784,6 +875,8 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
     }
     text += job->mode == MidiComposerBackend::Mode::Continue
                 ? tr(". Insert one into the source (Ctrl+Z removes it again) or open it as a tab.")
+            : job->mode == MidiComposerBackend::Mode::Inpaint
+                ? tr(". Apply one to the source (Ctrl+Z restores the pitches) or open it as a tab to listen.")
                 : tr(". Open one as a tab.");
     setStatus(text);
 }
@@ -810,9 +903,17 @@ void MidiCreatorWidget::showJob(int jobId) {
         return;
     }
     const bool continueJob = job->mode == MidiComposerBackend::Mode::Continue;
+    const bool repitchJob = job->mode == MidiComposerBackend::Mode::Inpaint;
     const QJsonArray variants = GeneratorService::jobSummary(*job).value(QStringLiteral("variants")).toArray();
     for (const QJsonValue &value : variants) {
         const QJsonObject v = value.toObject();
+        if (repitchJob) {
+            _variantList->addItem(tr("v%1 - %2 of %3 pitches changed")
+                                      .arg(v.value(QStringLiteral("variant")).toInt())
+                                      .arg(v.value(QStringLiteral("changedPitches")).toInt())
+                                      .arg(v.value(QStringLiteral("reached")).toInt()));
+            continue;
+        }
         QString text = continueJob
             ? tr("v%1 - %2 new notes").arg(v.value(QStringLiteral("variant")).toInt())
                   .arg(v.value(QStringLiteral("newNotes")).toInt())
@@ -838,6 +939,11 @@ bool MidiCreatorWidget::shownJobIsContinue() const {
     return job && job->mode == MidiComposerBackend::Mode::Continue;
 }
 
+bool MidiCreatorWidget::shownJobIsRepitch() const {
+    const GeneratorService::Job *job = GeneratorService::instance()->job(_shownJobId);
+    return job && job->mode == MidiComposerBackend::Mode::Inpaint;
+}
+
 void MidiCreatorWidget::openVariant(int index) {
     if (index < 0 || !_shownJobId) {
         return;
@@ -856,7 +962,8 @@ void MidiCreatorWidget::insertVariant(int index) {
     if (index < 0 || !job) {
         return;
     }
-    if (job->mode != MidiComposerBackend::Mode::Continue) {
+    const bool repitch = job->mode == MidiComposerBackend::Mode::Inpaint;
+    if (job->mode != MidiComposerBackend::Mode::Continue && !repitch) {
         setStatus(tr("Insert is for Continue results. Open this variant as a tab and copy "
                      "what you like."), true);
         return;
@@ -879,6 +986,16 @@ void MidiCreatorWidget::insertVariant(int index) {
     const QJsonObject r = service->insertVariant(_shownJobId, index, QString());
     if (!r.value(QStringLiteral("success")).toBool()) {
         setStatus(r.value(QStringLiteral("error")).toString(), true);
+        return;
+    }
+    if (repitch) {
+        QString text = tr("Applied v%1: %2 notes got new pitches. Ctrl+Z restores them in one step.")
+                           .arg(index + 1).arg(r.value(QStringLiteral("changedNotes")).toInt());
+        if (r.contains(QStringLiteral("missingNotes"))) {
+            text += tr(" %1 notes were changed or removed since and were left alone.")
+                        .arg(r.value(QStringLiteral("missingNotes")).toInt());
+        }
+        setStatus(text);
         return;
     }
     QString text = tr("Inserted v%1: %2 notes in %3 new track(s), bars %4-%5. Ctrl+Z removes them "
@@ -918,7 +1035,13 @@ void MidiCreatorWidget::setBusy(bool busy) {
     const bool hasVariant = !busy && job && currentVariant() >= 0
                             && currentVariant() < job->variants.size();
     _openButton->setEnabled(hasVariant);
-    _insertButton->setEnabled(hasVariant && shownJobIsContinue());
+    const bool repitch = shownJobIsRepitch();
+    _insertButton->setText(repitch ? tr("Apply to source") : tr("Insert into source"));
+    _insertButton->setToolTip(repitch ? tr("Give the selected notes of the source document this variant's "
+                                           "pitches - one undo step")
+                                      : tr("Add the variant's new notes to the source document as new "
+                                           "tracks - one undo step"));
+    _insertButton->setEnabled(hasVariant && (shownJobIsContinue() || repitch));
 }
 
 void MidiCreatorWidget::setStatus(const QString &text, bool error) {

@@ -10,6 +10,7 @@
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
 #include "../midi/TrackImport.h"
+#include "../protocol/Protocol.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
 #include "../tool/Selection.h"
@@ -108,7 +109,27 @@ int maxPolyphony(const QList<GeneratedSplice::NoteInfo> &notes) {
     return best;
 }
 
+// A re-pitch variant: how many selected notes got another pitch.
+QJsonObject repitchSummary(const GeneratorService::Job &job, int index) {
+    QJsonObject v;
+    v[QStringLiteral("variant")] = index + 1;
+    const QList<int> pitches = job.pitches.value(index);
+    int changed = 0, reached = 0;
+    for (int i = 0; i < job.request.repitch.size() && i < pitches.size(); ++i) {
+        if (pitches[i] < 0) continue;
+        ++reached;
+        if (pitches[i] != job.request.repitch[i].pitch) ++changed;
+    }
+    v[QStringLiteral("notes")] = int(job.request.repitch.size());
+    v[QStringLiteral("reached")] = reached;
+    v[QStringLiteral("changedPitches")] = changed;
+    return v;
+}
+
 QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
+    if (job.mode == MidiComposerBackend::Mode::Inpaint) {
+        return repitchSummary(job, index);
+    }
     const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
     const GeneratedSplice::Analysis a =
         GeneratedSplice::analyze(job.variants.at(index), continueJob ? &job.prompt : nullptr);
@@ -217,6 +238,9 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
         return;
     }
     job->variants = variants;
+    if (job->mode == MidiComposerBackend::Mode::Inpaint) {
+        job->pitches = _orpheus->lastPitches();
+    }
     job->elapsedMs = elapsedMs;
     job->seed = seed;
     job->running = false;
@@ -390,6 +414,53 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     return MidiSnippet::build(file, options);
 }
 
+MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int contextBars, int maxEvents,
+                                                         QList<MidiComposerBackend::NoteRef> *notes) {
+    MidiSnippet::Result r;
+    if (!file) {
+        r.error = tr("No document is open.");
+        return r;
+    }
+    Selection *sel = Selection::forFile(file);
+    QList<NoteOnEvent *> chosen;
+    int first = -1, last = -1;
+    for (MidiEvent *ev : sel ? sel->selectedEvents() : QList<MidiEvent *>()) {
+        NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
+        if (!on || !on->offEvent() || on->channel() < 0 || on->channel() > 15) {
+            continue;
+        }
+        chosen << on;
+        first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
+        last = qMax(last, on->offEvent()->midiTime());
+    }
+    if (chosen.isEmpty()) {
+        r.error = tr("Select the notes that should get new pitches.");
+        return r;
+    }
+    MidiSnippet::Options options;
+    int barStart = 0, barEnd = 0;
+    const int bar = file->measure(first, &barStart, &barEnd);
+    options.startTick = file->startTickOfMeasure(qMax(1, bar - qMax(0, contextBars)));
+    options.endTick = last;
+    options.maxEvents = maxEvents > 0 ? maxEvents : kPromptEventBudget;
+    r = MidiSnippet::build(file, options);
+    if (!r.ok) {
+        return r;
+    }
+    notes->clear();
+    for (NoteOnEvent *on : chosen) {
+        if (on->midiTime() < r.startTick) {
+            continue;  // in a bar dropped to fit the budget
+        }
+        notes->append({on->midiTime() - r.startTick, on->channel(), on->note()});
+    }
+    if (notes->isEmpty()) {
+        r.ok = false;
+        r.error = tr("The selection is too long for one run - select fewer bars.");
+    }
+    return r;
+}
+
 int GeneratorService::start(const MidiComposerBackend::Request &request,
                             const MidiSnippet::Result &prompt, MidiFile *origin,
                             const QString &source, Done done, QString *error) {
@@ -400,9 +471,19 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
                      .arg(running ? running->source : tr("someone else"));
         return 0;
     }
-    const bool continueJob = request.mode == MidiComposerBackend::Mode::Continue;
+    const bool repitchJob = request.mode == MidiComposerBackend::Mode::Inpaint;
+    const bool continueJob = request.mode == MidiComposerBackend::Mode::Continue || repitchJob;
     if (continueJob && (!prompt.ok || prompt.smf.isEmpty())) {
         *error = prompt.error.isEmpty() ? tr("There is no prompt to continue.") : prompt.error;
+        return 0;
+    }
+    if (repitchJob && !(NativeModels::isOrpheusName(request.model) && OrpheusBackend::nativeAvailable())) {
+        *error = tr("Re-pitching runs with a native Orpheus model: choose one as the model (MidiCreator > "
+                    "Models... adds a folder with orpheus.onnx).");
+        return 0;
+    }
+    if (repitchJob && request.repitch.isEmpty()) {
+        *error = tr("No notes to re-pitch.");
         return 0;
     }
     reloadSettings();
@@ -494,8 +575,9 @@ int GeneratorService::addJobForTests(Job job) {
 QJsonObject GeneratorService::jobSummary(const Job &job) {
     QJsonObject s;
     s[QStringLiteral("jobId")] = job.id;
-    s[QStringLiteral("mode")] = job.mode == MidiComposerBackend::Mode::Continue
-                                    ? QStringLiteral("continue") : QStringLiteral("compose");
+    s[QStringLiteral("mode")] = job.mode == MidiComposerBackend::Mode::Continue ? QStringLiteral("continue")
+                                : job.mode == MidiComposerBackend::Mode::Inpaint ? QStringLiteral("repitch")
+                                                                                 : QStringLiteral("compose");
     s[QStringLiteral("seed")] = job.seed >= 0 ? QJsonValue(double(job.seed)) : QJsonValue();
     s[QStringLiteral("elapsedSeconds")] = std::round(double(job.elapsedMs) / 100.0) / 10.0;
     s[QStringLiteral("model")] = job.request.model.isEmpty() ? QStringLiteral("(Space default)")
@@ -533,6 +615,29 @@ QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int
     if (variantIndex < 0 || variantIndex >= job.variants.size()) {
         return failure(tr("Variant %1 does not exist (the job has %2 variants).")
                            .arg(variantIndex + 1).arg(job.variants.size()));
+    }
+    if (job.mode == MidiComposerBackend::Mode::Inpaint) {
+        // the selected notes with their old and new pitches, at document ticks
+        const QList<int> pitches = job.pitches.value(variantIndex);
+        QJsonArray notes;
+        for (int i = 0; i < job.request.repitch.size() && notes.size() < qBound(1, maxNotes, 2000); ++i) {
+            const MidiComposerBackend::NoteRef &n = job.request.repitch[i];
+            QJsonObject o;
+            o[QStringLiteral("tick")] = job.prompt.startTick + n.tick;
+            o[QStringLiteral("channel")] = n.channel;
+            o[QStringLiteral("pitch")] = n.pitch;
+            const int to = pitches.value(i, -1);
+            o[QStringLiteral("newPitch")] = to;
+            if (to >= 0) o[QStringLiteral("newName")] = pitchName(to);
+            notes.append(o);
+        }
+        QJsonObject r;
+        r[QStringLiteral("success")] = true;
+        r[QStringLiteral("jobId")] = job.id;
+        r[QStringLiteral("variant")] = variantIndex + 1;
+        r[QStringLiteral("ticks")] = QStringLiteral("document ticks");
+        r[QStringLiteral("notes")] = notes;
+        return r;
     }
     const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
     const GeneratedSplice::Analysis a =
@@ -583,6 +688,9 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
     if (variantIndex < 0 || variantIndex >= j->variants.size()) {
         return failure(tr("Variant %1 does not exist (the job has %2 variants).")
                            .arg(variantIndex + 1).arg(j->variants.size()));
+    }
+    if (j->mode == MidiComposerBackend::Mode::Inpaint) {
+        return applyRepitch(jobId, variantIndex, actor);
     }
     if (j->mode != MidiComposerBackend::Mode::Continue) {
         return failure(tr("Insert is for continue jobs - open a compose variant as a new document."));
@@ -640,6 +748,69 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
     r[QStringLiteral("note")] = QStringLiteral(
         "Only notes were inserted (the channels keep their instruments). One undo step removes "
         "the whole insert.");
+    return r;
+}
+
+QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QString &actor) {
+    const Job *j = job(jobId);
+    if (!j) {
+        return failure(tr("Unknown jobId %1 (only the last %2 jobs are kept).").arg(jobId).arg(kKeptJobs));
+    }
+    if (j->running) {
+        return failure(tr("Job %1 is still running.").arg(jobId));
+    }
+    if (j->mode != MidiComposerBackend::Mode::Inpaint || variantIndex < 0 || variantIndex >= j->pitches.size()) {
+        return failure(tr("Variant %1 of job %2 has no new pitches.").arg(variantIndex + 1).arg(jobId));
+    }
+    MidiFile *origin = j->origin;
+    if (!origin) {
+        return failure(tr("The source document of job %1 was closed - open the variant as a new "
+                          "document instead.").arg(jobId));
+    }
+    // find each note again (the user may have edited meanwhile): its note-on at
+    // the tick, on the channel, with the old pitch
+    const QList<int> pitches = j->pitches.at(variantIndex);
+    QList<QPair<NoteOnEvent *, int>> changes;
+    int missing = 0;
+    for (int i = 0; i < j->request.repitch.size() && i < pitches.size(); ++i) {
+        const MidiComposerBackend::NoteRef &n = j->request.repitch[i];
+        if (pitches[i] < 0 || pitches[i] == n.pitch) {
+            continue;
+        }
+        const int tick = j->prompt.startTick + n.tick;
+        NoteOnEvent *found = nullptr;
+        QMultiMap<int, MidiEvent *> *map = origin->channel(n.channel)->eventMap();
+        for (auto it = map->find(tick); it != map->end() && it.key() == tick && !found; ++it) {
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(it.value());
+            if (on && on->note() == n.pitch) {
+                bool taken = false;
+                for (const auto &c : changes) taken = taken || c.first == on;
+                if (!taken) found = on;
+            }
+        }
+        if (found) {
+            changes.append({found, pitches[i]});
+        } else {
+            ++missing;
+        }
+    }
+    if (!changes.isEmpty()) {
+        origin->protocol()->startNewAction(
+            (actor.isEmpty() ? QStringLiteral("MidiCreator: re-pitch ") : actor + QStringLiteral(": MidiCreator re-pitch "))
+            + QStringLiteral("v%1 (%2 notes)").arg(variantIndex + 1).arg(changes.size()));
+        for (const auto &c : changes) {
+            c.first->setNote(c.second);
+        }
+        origin->protocol()->endAction();
+    }
+    QJsonObject r;
+    r[QStringLiteral("success")] = true;
+    r[QStringLiteral("changedNotes")] = int(changes.size());
+    if (missing > 0) {
+        r[QStringLiteral("missingNotes")] = missing;
+    }
+    r[QStringLiteral("note")] = QStringLiteral("Only pitches changed (timing, lengths, velocities and "
+                                               "instruments stay). One undo step restores them.");
     return r;
 }
 

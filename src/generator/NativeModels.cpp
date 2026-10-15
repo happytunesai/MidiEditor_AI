@@ -210,7 +210,7 @@ QList<NativeModels::Model> NativeModels::installed() {
     for (const CatalogEntry &e : catalog()) {
         const QString folder = folderOf(e);
         if (!checkFolder(folder).isEmpty()) continue;
-        out << Model{displayName(e), folder, e.id};
+        out << Model{displayName(e), folder, e.id, familyOf(folder)};
         taken << out.last().name;
     }
     for (const QString &dir : customFolders()) {
@@ -218,7 +218,7 @@ QList<NativeModels::Model> NativeModels::installed() {
         bool duplicate = false;
         for (const Model &m : out) duplicate = duplicate || samePath(m.folder, dir);
         if (duplicate) continue;
-        out << Model{ownName(dir, taken), clean(dir), QString()};
+        out << Model{ownName(dir, taken), clean(dir), QString(), familyOf(dir)};
         taken << out.last().name;
     }
     return out;
@@ -231,12 +231,20 @@ bool NativeModels::isNativeName(const QString &model) {
 QString NativeModels::folderFor(const QString &model) {
     const QList<Model> models = installed();
     if (model == QLatin1String(kLegacyName)) {
-        // the first version's single native model: the first installed one
-        return models.isEmpty() ? QString() : models.first().folder;
+        // the first version's single native model: the first installed midi-composer one
+        for (const Model &m : models)
+            if (m.family == Family::MidiComposer) return m.folder;
+        return QString();
     }
     for (const Model &m : models)
         if (m.name == model) return m.folder;
     return QString();
+}
+
+bool NativeModels::isOrpheusName(const QString &model) {
+    if (!isNativeName(model)) return false;
+    const QString folder = folderFor(model);
+    return !folder.isEmpty() && familyOf(folder) == Family::Orpheus;
 }
 
 QStringList NativeModels::customFolders() {
@@ -285,15 +293,22 @@ QString NativeModels::checkFolder(const QString &dir) {
     if (dir.trimmed().isEmpty()) return tr("No folder.");
     const QDir d(dir);
     if (!d.exists()) return tr("The folder does not exist.");
+    if (familyOf(dir) == Family::Orpheus) return QString();
     if (!QFileInfo(d.filePath(QStringLiteral("model_base.onnx"))).isFile()
         || !QFileInfo(d.filePath(QStringLiteral("model_token.onnx"))).isFile()) {
-        return tr("It needs model_base.onnx and model_token.onnx (a midi-composer ONNX export).");
+        return tr("It needs model_base.onnx and model_token.onnx (a midi-composer ONNX export) "
+                  "or orpheus.onnx (an Orpheus export for the editor).");
     }
     const QString version = tokenizerVersion(dir);
     if (!version.isEmpty() && version != QLatin1String("v2")) {
         return tr("Its tokenizer is %1 - only v2 models work (not the older midi-model).").arg(version);
     }
     return QString();
+}
+
+NativeModels::Family NativeModels::familyOf(const QString &dir) {
+    return QFileInfo(QDir(dir).filePath(QStringLiteral("orpheus.onnx"))).isFile() ? Family::Orpheus
+                                                                                 : Family::MidiComposer;
 }
 
 QString NativeModels::tokenizerVersion(const QString &dir) {

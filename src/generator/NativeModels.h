@@ -13,6 +13,10 @@
  * - folders of the user's own (any compatible export, e.g. a quantised copy).
  * In the model lists every installed one is "<name> (native)" or
  * "<folder> (native, own)". Nothing is bundled; nothing is downloaded unasked.
+ *
+ * Two families run natively: midi-composer's (NativeBackend) and the Orpheus
+ * Music Transformer (orpheus.onnx, an export made for the editor - the
+ * OrpheusBackend runs it instead of the Space). A folder's files tell which.
  */
 
 #include <QJsonObject>
@@ -36,10 +40,12 @@ public:
         bool hasConfig = true;  ///< config.json in the repo (fine-tunes may reuse the base's tokenizer)
         bool builtIn = true;  ///< the starting list; else found/entered by the user
     };
+    enum class Family { MidiComposer, Orpheus };
     struct Model {
         QString name;         ///< as in the model lists
         QString folder;
         QString catalogId;    ///< empty for the user's own
+        Family family = Family::MidiComposer;
     };
     /** What the Hub says about a repo (GET /api/models/<repo>?blobs=true). */
     struct RepoInfo {
@@ -84,6 +90,8 @@ public:
     static bool isNativeName(const QString &model);
     /** The folder of \a model, empty when it is not installed. */
     static QString folderFor(const QString &model);
+    /** A native model of the Orpheus family (installed)? */
+    static bool isOrpheusName(const QString &model);
 
     static QStringList customFolders();
     /** Adds the user's own folder; returns the reason when it is not usable. */
@@ -98,6 +106,8 @@ public:
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** Empty when \a dir holds a usable model; else why not. */
     static QString checkFolder(const QString &dir);
+    /** Which family the model in \a dir belongs to (orpheus.onnx = Orpheus). */
+    static Family familyOf(const QString &dir);
     /** The tokenizer version from \a dir's config.json, empty without one. */
     static QString tokenizerVersion(const QString &dir);
     /** The tokenizer version in a config.json's bytes, empty when none. */

@@ -1,6 +1,7 @@
 #include "SongBuilder.h"
 
 #include "GeneratedSplice.h"
+#include "NativeModels.h"
 
 #include "../AppPaths.h"
 #include "../ai/AiClient.h"
@@ -372,9 +373,9 @@ void SongBuilder::runSection() {
                 && std::all_of(prompt.channels.cbegin(), prompt.channels.cend(), [](int ch) { return ch == 9; })) {
             // Orpheus needs a pitched note to go on from: midi-composer
             // continues drums alone (with its own prompt length)
-            request.model = QString();
+            request.model = composeModelFor(midiModel);
             spec.startTick = qMax(0, spec.endTick - 8 * tpb);
-            spec.maxEvents = GeneratorService::promptBudget(QString());
+            spec.maxEvents = GeneratorService::promptBudget(request.model);
             prompt = GeneratorService::buildPrompt(_song, spec);
         }
         if (!prompt.ok) {
@@ -389,7 +390,7 @@ void SongBuilder::runSection() {
             // Orpheus is a continuation model (its own Space says so): new
             // material comes from midi-composer, which takes tempo, meter, key
             // and instruments natively - Orpheus continues and varies from there
-            request.model = QString();
+            request.model = composeModelFor(midiModel);
         }
         request.instrumentPrograms = SongPlan::composeInstruments(_plan, s); // the lead first
         request.drumKit = (s.drums && _plan.hasDrums()) ? _plan.drumKit : QStringLiteral("None");
@@ -400,6 +401,14 @@ void SongBuilder::runSection() {
         request.mode = MidiComposerBackend::Mode::Continue;
     }
     startGeneration(request, prompt);
+}
+
+QString SongBuilder::composeModelFor(const QString &orpheusModel) {
+    if (NativeModels::isNativeName(orpheusModel)) {
+        for (const NativeModels::Model &m : NativeModels::installed())
+            if (m.family == NativeModels::Family::MidiComposer) return m.name;
+    }
+    return QString();
 }
 
 void SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
@@ -673,10 +682,10 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
     r.how = tr("%1 (%2) v%3 - %4").arg(_composing ? QStringLiteral("compose")
                                        : _varyFrom >= 0 ? QStringLiteral("variation of %1").arg(s.repeatOf)
                                                         : QStringLiteral("continue"),
-                                       OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
-                                       : NativeBackend::isNativeModel(job.request.model)
+                                       NativeModels::isNativeName(job.request.model)
                                            ? job.request.model  // e.g. "Music-Llama-Medium (native)"
-                                           : QStringLiteral("midi-composer"))
+                                       : OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
+                                                                                          : QStringLiteral("midi-composer"))
                 .arg(variant + 1).arg(why);
     advance(r);
 }

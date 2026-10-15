@@ -52,6 +52,9 @@ public:
     void prepareContinueSelection();
     /** Right-click entry: continue from \a tick (moves the cursor there). */
     void prepareContinueFromTick(int tick);
+    /** Right-click entry: new pitches for the selected notes (a native Orpheus
+     *  model chooses them). */
+    void prepareRepitchSelection();
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -85,6 +88,9 @@ private:
     void setStatus(const QString &text, bool error = false);
     int currentVariant() const;
     bool shownJobIsContinue() const;
+    bool shownJobIsRepitch() const;
+    /** Selects the first installed native Orpheus model; false when there is none. */
+    bool selectNativeOrpheus();
     MidiComposerBackend::Mode mode() const;
 
     MainWindow *_mainWindow = nullptr;
@@ -98,6 +104,10 @@ private:
     QComboBox *_model = nullptr;
     QRadioButton *_modeContinue = nullptr;
     QRadioButton *_modeCompose = nullptr;
+    QRadioButton *_modeRepitch = nullptr;
+    QGroupBox *_repitchBox = nullptr;
+    QSpinBox *_contextBars = nullptr;
+    QLabel *_repitchInfo = nullptr;
     QGroupBox *_continueBox = nullptr;
     QRadioButton *_sourceSelection = nullptr;
     QRadioButton *_sourceBars = nullptr;

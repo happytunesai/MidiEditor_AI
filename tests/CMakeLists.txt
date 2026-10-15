@@ -2418,6 +2418,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratorAccount.cpp
         ../src/generator/OrpheusBackend.cpp
         ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
         ../src/generator/NativeBackend.cpp
         ../src/generator/NativeGenerator.cpp
         ../src/generator/NativeModels.cpp
@@ -2551,6 +2553,10 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_orpheus.cpp
         ../src/generator/OrpheusConvert.cpp
         ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/AppPaths.cpp
         ../src/generator/MidiComposerBackend.cpp
         ../src/generator/GradioClient.cpp
         ../src/generator/MidiSnippet.cpp
@@ -2601,6 +2607,82 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     add_test(NAME Orpheus COMMAND test_orpheus)
 
+    # The OrpheusBackend's native path end to end on a REAL model (continue,
+    # compose, re-pitch). Every test SKIPs unless ORPHEUS_MODEL_DIR is set;
+    # settings go to a throwaway scope:
+    #   set ORPHEUS_MODEL_DIR=<folder with orpheus.onnx> & ctest --test-dir build -R OrpheusLive -V
+    add_executable(test_orpheus_live
+        test_orpheus_live.cpp
+        ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_orpheus_live PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_orpheus_live PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    target_compile_definitions(test_orpheus_live PRIVATE
+        MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+        target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_orpheus_live PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_orpheus_live PRIVATE "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+        add_custom_command(TARGET test_orpheus_live POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.dll"
+                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime_providers_shared.dll"
+                "$<TARGET_FILE_DIR:test_orpheus_live>")
+    endif()
+    add_test(NAME OrpheusLive COMMAND test_orpheus_live)
+    set_tests_properties(OrpheusLive PROPERTIES LABELS "slow" TIMEOUT 1800)
+
+
     # The resource monitor for local models, its pure part: the Windows GPU
     # counters' instance names, the Task Manager's GPU utilisation, local
     # server ports, Ollama's loaded models.
@@ -2628,6 +2710,44 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
     target_link_libraries(test_midi_tokenizer PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME MidiTokenizer COMMAND test_midi_tokenizer)
+
+    # The Orpheus Music Transformer's tokens in C++ (TMIDIX's load_midi /
+    # save_midi / sanitize_tokens) against golden files from the Python code,
+    # next to midi-composer's (*.orpheus.* in tests/golden/midi_tokenizer).
+    add_executable(test_orpheus_tokenizer
+        test_orpheus_tokenizer.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+    )
+    target_include_directories(test_orpheus_tokenizer PRIVATE ../src/generator)
+    target_compile_definitions(test_orpheus_tokenizer PRIVATE
+        MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
+    target_link_libraries(test_orpheus_tokenizer PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME OrpheusTokenizer COMMAND test_orpheus_tokenizer)
+
+    # The native Orpheus generator on a REAL model against references from the
+    # same model in Python. Every test SKIPs unless ORPHEUS_MODEL_DIR is set:
+    #   set ORPHEUS_MODEL_DIR=<folder with orpheus.onnx> & ctest --test-dir build -R OrpheusNative -V
+    add_executable(test_orpheus_native
+        test_orpheus_native.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+    )
+    target_include_directories(test_orpheus_native PRIVATE ../src/generator)
+    target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+        target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_orpheus_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_orpheus_native PRIVATE "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.lib")
+        # next to the exe: Windows has its own, older onnxruntime.dll in System32
+        add_custom_command(TARGET test_orpheus_native POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.dll"
+                "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime_providers_shared.dll"
+                "$<TARGET_FILE_DIR:test_orpheus_native>")
+    endif()
+    add_test(NAME OrpheusNative COMMAND test_orpheus_native)
+    set_tests_properties(OrpheusNative PROPERTIES LABELS "slow" TIMEOUT 900)
 
     # The native generator's model list: folder checks, the Hugging Face Hub
     # API answers, search results, names - no network.
@@ -2700,7 +2820,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus ResourceStats MidiTokenizer NativeModels PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
     endif()
 endif()

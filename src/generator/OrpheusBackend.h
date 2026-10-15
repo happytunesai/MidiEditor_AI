@@ -20,11 +20,26 @@
  * (OrpheusConvert::composeSeed). The results come back millisecond-timed and
  * are rewritten on the prompt's grid in midi-composer's form, so the rest of
  * the generator treats both backends alike. Requests use the same Request as
- * MidiComposerBackend; top-k and the seed have no counterpart here.
+ * MidiComposerBackend; top-k has no counterpart here.
+ *
+ * A native Orpheus model (NativeModels: a folder with orpheus.onnx) runs the
+ * same job on this PC instead (OrpheusGenerator in a worker thread): the same
+ * prompt file, tokens exactly as the Space makes them (OrpheusTokenizer), ten
+ * continuations written as the Space writes its MIDI files (preview + new
+ * notes) - so the conversion and everything after it are the same. Only the
+ * prompt window is shorter (OrpheusGenerator::kWindow), and the seed works.
+ *
+ * Inpainting (Mode::Inpaint, native only): the prompt's chosen notes get new
+ * pitches - their instrument-and-pitch tokens are masked and drawn again from
+ * the model, each given everything before it, within its instrument; rhythm,
+ * lengths, velocities and instruments stay. Each variant is the prompt file
+ * with the new pitches; lastPitches() has them per chosen note.
  */
 
 #include "MidiComposerBackend.h"
 #include "OrpheusConvert.h"
+#include "OrpheusGenerator.h"
+#include "OrpheusTokenizer.h"
 
 #include <QElapsedTimer>
 #include <QJsonArray>
@@ -35,9 +50,15 @@
 #include <QStringList>
 #include <QUrl>
 
+#include <QPointer>
+
+#include <atomic>
 #include <functional>
+#include <memory>
 
 class GradioClient;
+class OrpheusGenerator;
+class QThread;
 
 class OrpheusBackend : public QObject {
     Q_OBJECT
@@ -60,6 +81,7 @@ public:
     };
 
     explicit OrpheusBackend(QObject *parent = nullptr);
+    ~OrpheusBackend() override;
 
     void setRootUrl(const QUrl &root);
     void setToken(const QString &token);
@@ -73,8 +95,11 @@ public:
     bool isRunning() const;
 
     // ---- pure helpers (unit-tested) ----------------------------------------
-    /** True for our names of Orpheus' models ("Orpheus Large Fine-Tuned Model"). */
+    /** True for our names of Orpheus' models ("Orpheus Large Fine-Tuned Model")
+     *  and for native models of the Orpheus family. */
     static bool isOrpheusModel(const QString &model);
+    /** Built with ONNX Runtime (native Orpheus models can run)? */
+    static bool nativeAvailable();
     /** Our names of the models the Space had when this was written. */
     static QStringList knownModels();
     /** The Space's name for one of ours ("Orpheus Large Base Model" -> "Large Base
@@ -88,15 +113,42 @@ public:
      *  (notes): tokens for \a events, within the Space's limits. */
     static int tokensFor(int events, const Schema &schema);
 
+    /** Inpainting, the pure part: which tokens of \a t are the chosen \a notes'
+     *  pitches (masked, with the range of their instrument), on a sequence cut
+     *  to \a window tokens before the first one. target = index into \a notes
+     *  per masked token. */
+    struct RepitchPlan {
+        QVector<int> tokens;
+        QVector<OrpheusGenerator::Masked> masked;
+        QVector<int> target;
+    };
+    static RepitchPlan repitchPlan(const OrpheusTokenizer::Tokenized &t,
+                                   const QList<MidiComposerBackend::NoteRef> &notes,
+                                   int window = OrpheusGenerator::kWindow);
+    /** \a smf with \a notes' pitches replaced by \a pitches (-1 = unchanged):
+     *  each note-on and the note-off that ends it. */
+    static QByteArray repitched(const QByteArray &smf, const QList<MidiComposerBackend::NoteRef> &notes,
+                                const QList<int> &pitches);
+    /** The last native inpainting's new pitches: per variant, per chosen note
+     *  (-1 = not found in the prompt, unchanged). */
+    QList<QList<int>> lastPitches() const;
+
 signals:
     void statusChanged(const QString &text);
     void progressChanged(int percent);
-    /** \a seed is always -1: the Space takes no seed. */
+    /** \a seed is -1 from the Space (it takes none), the seed used on this PC. */
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
     void failed(const QString &error);
 
 private:
+    /** The prompt file for a request (compose: the seed; continue: the prompt
+     *  with join notes) and the state the conversion needs; false = failed(). */
+    bool prepare(const MidiComposerBackend::Request &request, QByteArray *input);
     void runSession(const MidiComposerBackend::Request &request);
+    void startNative(const MidiComposerBackend::Request &request);
+    void startInpaint(const MidiComposerBackend::Request &request, const QString &folder,
+                      const OrpheusGenerator::Settings &settings);
+    void waitForWorker();
     void generate(const MidiComposerBackend::Request &request, const QString &promptPath);
     void onQueueMessage(const QJsonObject &msg);
     void downloadNext(QList<QUrl> urls, QList<QByteArray> raw);
@@ -112,6 +164,14 @@ private:
     OrpheusConvert::Seed _seed;       ///< compose
     OrpheusConvert::Song _sent;       ///< continue: what went to the Space (join notes included)
     OrpheusConvert::Song _original;   ///< continue: the job's prompt
+
+    // native runs
+    std::shared_ptr<OrpheusGenerator> _native;
+    QPointer<QThread> _worker;
+    std::shared_ptr<std::atomic<bool>> _cancel;
+    int _generation = 0;
+    qint64 _seedUsed = -1;            ///< reported with the result (-1 = the Space's run)
+    QList<QList<int>> _lastPitches;   ///< inpainting: per variant, per chosen note
 };
 
 #endif // ORPHEUSBACKEND_H

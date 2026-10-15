@@ -78,6 +78,10 @@ public:
     static QString languageModelProfile();
     static QString languageModelModel();
     static void setLanguageModel(const QString &profile, const QString &model);
+    /** The model that composes new material when \a orpheusModel builds (Orpheus
+     *  only continues): midi-composer - natively when Orpheus runs natively and a
+     *  native midi-composer model is installed, else its Space (empty). */
+    static QString composeModelFor(const QString &orpheusModel);
 
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,

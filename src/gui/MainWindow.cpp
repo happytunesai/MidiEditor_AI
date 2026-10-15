@@ -3877,6 +3877,16 @@ void MainWindow::showMidiCreatorAtTick(int tick) {
     _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
     _midiCreatorWidget->prepareContinueFromTick(tick);
 }
+
+void MainWindow::showMidiCreatorRepitch() {
+    if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
+        return;
+    }
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
+    _midiCreatorWidget->prepareRepitchSelection();
+}
 #endif
 
 void MainWindow::closeAllTabs() {

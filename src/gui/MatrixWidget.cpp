@@ -2420,6 +2420,9 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     // Experimental MidiCreator (playground): the selection as the prompt.
     QAction *creatorAct = menu.addAction(tr("Continue Selection with MidiCreator..."));
     connect(creatorAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorForSelection);
+    // ... and new pitches for it from Orpheus on this PC (inpainting)
+    QAction *repitchAct = menu.addAction(tr("Re-pitch Selection with Orpheus..."));
+    connect(repitchAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorRepitch);
 #endif
 
     menu.addSeparator();

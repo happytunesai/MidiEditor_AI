@@ -42,11 +42,21 @@ public:
     static const char *const kDefaultUrl;
     static const char *const kSpaceId;
 
-    enum class Mode { Compose, Continue };
+    /** Inpaint: new pitches for chosen notes of the prompt (a native Orpheus
+     *  model only - OrpheusBackend). */
+    enum class Mode { Compose, Continue, Inpaint };
+
+    /** A note of the prompt file: its note-on tick (the file's ticks), channel, pitch. */
+    struct NoteRef {
+        int tick = 0;
+        int channel = 0;
+        int pitch = 0;
+    };
 
     struct Request {
         Mode mode = Mode::Compose;
-        QByteArray promptSmf;          ///< Continue: the prompt file
+        QByteArray promptSmf;          ///< Continue / Inpaint: the prompt file
+        QList<NoteRef> repitch;        ///< Inpaint: the notes that get new pitches
         QString model;                 ///< exact choice; empty = the Space's default
         QStringList instruments;       ///< Compose: exact choices, at most 15
         /** Compose: GM program numbers (0-127) instead of names - mapped to

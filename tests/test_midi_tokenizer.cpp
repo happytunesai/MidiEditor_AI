@@ -15,6 +15,7 @@
 
 #include <QtTest/QtTest>
 #include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QObject>
 #include <QTextStream>
@@ -87,9 +88,12 @@ private:
     }
 
     static QStringList goldenNames() {
+        // the MIDI files with midi-composer goldens (the folder also holds the
+        // Orpheus tokenizer's, *.orpheus.*, and a file only it uses)
         QStringList names;
-        for (const QString &f : QDir(dataDir()).entryList({QStringLiteral("*.mid")}, QDir::Files, QDir::Name)) {
-            names << f.chopped(4);
+        const QDir dir(dataDir());
+        for (const QString &f : dir.entryList({QStringLiteral("*.mid")}, QDir::Files, QDir::Name)) {
+            if (QFileInfo::exists(dir.filePath(f.chopped(4) + QStringLiteral(".tokens.txt")))) names << f.chopped(4);
         }
         return names;
     }

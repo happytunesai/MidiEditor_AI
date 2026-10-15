@@ -182,6 +182,10 @@ public:
 
     /** \brief Shows the MidiCreator dock prepared to continue from \a tick. */
     void showMidiCreatorAtTick(int tick);
+
+    /** \brief Shows the MidiCreator dock prepared to give the selected notes
+     *         new pitches (a native Orpheus model). */
+    void showMidiCreatorRepitch();
 #endif
 
     /**

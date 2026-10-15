@@ -473,6 +473,80 @@ private slots:
         QVERIFY(closed.value("error").toString().contains("closed"));
     }
 
+    void repitchJob_summaryNotesAndApply() {
+        MidiFile *origin = makeSong();  // ch 0: beats 60, 61, 62, ... from tick 0
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 768;  // bar 2: beats 4..7 = pitches 64..67
+        GeneratorService::Job job;
+        job.mode = Mode::Inpaint;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.request.mode = Mode::Inpaint;
+        job.request.model = QStringLiteral("orpheus-medium (native, own)");
+        job.request.repitch = {{0, 0, 64}, {192, 0, 65}, {384, 0, 66}, {576, 0, 67}};
+        job.pitches = {{70, -1, 66, 55}};  // changed, not reached, same, changed
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 2, note(0, 70, true)}, {180, 1, note(0, 70, false)}});
+        job.variants = {MidiSnippet::writeSmf(192, tracks)};
+        GeneratorService *service = GeneratorService::instance();
+        const int id = service->addJobForTests(job);
+        const GeneratorService::Job *stored = service->job(id);
+
+        const QJsonObject summary = GeneratorService::jobSummary(*stored);
+        QCOMPARE(summary.value("mode").toString(), QStringLiteral("repitch"));
+        const QJsonObject v = summary.value("variants").toArray().at(0).toObject();
+        QCOMPARE(v.value("notes").toInt(), 4);
+        QCOMPARE(v.value("reached").toInt(), 3);
+        QCOMPARE(v.value("changedPitches").toInt(), 2);
+        const QJsonArray list = GeneratorService::variantNotes(*stored, 0, 50).value("notes").toArray();
+        QCOMPARE(list.size(), 4);
+        QCOMPARE(list.at(0).toObject().value("tick").toInt(), 768);
+        QCOMPARE(list.at(0).toObject().value("newPitch").toInt(), 70);
+        QCOMPARE(list.at(1).toObject().value("newPitch").toInt(), -1);
+
+        // the user changed the last note meanwhile: it is left alone
+        origin->protocol()->startNewAction(QStringLiteral("edit"));
+        notesOn(origin, 0).at(7)->setNote(40);
+        origin->protocol()->endAction();
+        const int stepsBefore = origin->protocol()->stepsBack();
+        const QJsonObject r = service->insertVariant(id, 0, QStringLiteral("MidiPilot"));  // = applyRepitch
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(r.value("changedNotes").toInt(), 1);
+        QCOMPARE(r.value("missingNotes").toInt(), 1);
+        QList<NoteOnEvent *> notes = notesOn(origin, 0);
+        QCOMPARE(notes.at(4)->note(), 70);
+        QCOMPARE(notes.at(5)->note(), 65);
+        QCOMPARE(notes.at(6)->note(), 66);
+        QCOMPARE(notes.at(7)->note(), 40);
+        QCOMPARE(notes.at(4)->offEvent()->midiTime(), 768 + 180);  // only the pitch changed
+        QCOMPARE(origin->protocol()->stepsBack(), stepsBefore + 1);
+        QCOMPARE(origin->protocol()->undoStep(origin->protocol()->stepsBack() - 1)->description(),
+                 QStringLiteral("MidiPilot: MidiCreator re-pitch v1 (1 notes)"));
+        origin->protocol()->undo(false);
+        QCOMPARE(notesOn(origin, 0).at(4)->note(), 64);
+
+        // refusals: no pitches for that variant, a closed document
+        QVERIFY(!service->applyRepitch(id, 3, QString()).value("success").toBool());
+        delete origin;
+        QVERIFY(service->applyRepitch(id, 0, QString()).value("error").toString().contains("closed"));
+    }
+
+    void repitch_needsANativeOrpheusModel() {
+        GeneratorService *service = GeneratorService::instance();
+        MidiComposerBackend::Request request;
+        request.mode = Mode::Inpaint;
+        request.model = QStringLiteral("Orpheus Medium Base Model");  // the Space: no inpainting
+        request.repitch = {{0, 0, 60}};
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.smf = QByteArray("MThd");
+        QString error;
+        QCOMPARE(service->start(request, prompt, nullptr, QStringLiteral("test"), nullptr, &error), 0);
+        QVERIFY(error.contains("native Orpheus"));
+    }
+
     void insert_refusesComposeJobs() {
         GeneratorService::Job job;
         job.mode = Mode::Compose;

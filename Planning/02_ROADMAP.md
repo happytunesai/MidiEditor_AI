@@ -13867,6 +13867,55 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   the live data, downloaded tv2o-medium (895 MB, ~20 s) and Music-Llama-Medium (~21 s),
   the search found three more compatible repos; Music-Llama-Medium (float) composes in
   36 s and built the 5-section test song in 152 s, 0 of 605 notes off the grid.
+  **Orpheus native + re-pitch (2026-10-15):** Orpheus runs in the editor too. Orpheus had
+  no ONNX export; MidiGenerators/native/tools/export_orpheus_gqa.py (outside the repo)
+  builds the graph node by node from the checkpoint: token embedding, pre-norm LayerNorm
+  (x-transformers' unit offset: the stored gamma + 1), ONNX Runtime's GroupQueryAttention
+  (the rotary embedding inside - 32 of 64 dims, interleaved - and one key/value buffer per
+  layer that past and present share through IoBinding, float16), FF with exact GELU, the
+  final norm, logits of the last token. Checked against the original model: last-token
+  logits within 2.5e-5, a prefix plus a 7-token chunk, 48 greedy tokens identical, batch
+  rows equal. A plain torch.onnx export with past/present (concat) worked as well, but
+  copying the growing cache every step made ten variants slow (batch 10 with 2000 tokens of
+  context: 508 ms per step, with GroupQueryAttention and a float16 cache 109 ms). 4-bit
+  MatMulNBits: 1831 MB -> 411 MB; teacher forcing over four songs (2000 tokens): top-1
+  agreement 97.7 %, -log p 0.747 against 0.752 for float, KL 0.0057 - as good as the
+  original; greedy identical to PyTorch float32.
+  OrpheusTokenizer = app.py's load_midi / save_midi / sanitize_tokens with TMIDIX in C++
+  (milliseconds with each delta rounded on its own and 400 ms per quarter before the first
+  tempo, the sustain pedal, the enhanced score's sorts and duplicate check, drums last,
+  duplicate pitches, the duration fix, chordify's absolute/relative guess); golden files
+  for the seven songs plus a quirks file and 40 sanitize rows (*.orpheus.* next to
+  midi-composer's) - all identical, mutation-checked. OrpheusGenerator = the ORT session
+  with the shared cache buffers: the prompt prefilled once and copied to the ten rows,
+  x-transformers' sampling (top-p on the raw logits keeping the token that crosses the
+  threshold, then temperature; top-k of 10 % without top-p; the end token), a prompt window
+  of 2048 tokens (the Space: 6656 - on the CPU the cache of ten variants grows with it).
+  The OrpheusBackend runs a native Orpheus model instead of the Space: the same seed and
+  join-note prompt files, the Space's prompt cut and 120-token preview, the variants
+  written as the Space writes them - the conversion onto the prompt's grid is unchanged;
+  the seed works. NativeModels knows two families (a folder with orpheus.onnx = Orpheus);
+  native Orpheus models go to the OrpheusBackend; a Song Builder run on native Orpheus
+  composes its new sections with a native midi-composer model when one is installed (the
+  whole song stays on this PC).
+  Re-pitch (inpainting, native Orpheus only): MidiCreator mode "Re-pitch" and right-click
+  "Re-pitch Selection with Orpheus...". The selected notes get new pitches: the prompt is
+  the selection with N bars of context (all unmuted tracks); the notes' instrument-and-pitch
+  tokens are masked and drawn from the model left to right, each given everything before
+  it, within its instrument (pitched 12-120, drums the GM kit 27-87, never a pitch its chord
+  already has); rhythm, lengths, velocities and instruments stay. Ten variants: "Open as
+  tab" to listen, "Apply to source" changes the pitches in one undo step (notes edited in
+  the meantime are left alone).
+  Tests: OrpheusTokenizer (golden files), sampling and window, the re-pitch plan and file,
+  applyRepitch (undo, notes changed meanwhile), the refusal without a native Orpheus model;
+  opt-in OrpheusNative (C++ greedy and inpainting = Python ORT on the same model) and
+  OrpheusLive (the backend end to end) with ORPHEUS_MODEL_DIR. Live (Medium 4-bit, CPU):
+  10 variants x 256 tokens after 600 prompt tokens in 18.9 s; continue (96 events) 16.7 s,
+  compose 8.3 s, re-pitch of 16 notes x 10 variants 7 s (118 of 160 pitches changed).
+  Open: models for other users (there is no ONNX export on Hugging Face - convert the
+  original checkpoint in the editor: the .pth is a zip of float32 tensors and the graph
+  layout is fixed - or host the export); more inpainting kinds (an instrument's notes in a
+  range, not only pitches); re-pitch as an MCP/agent tool.
 
 ---
 

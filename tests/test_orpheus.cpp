@@ -17,6 +17,8 @@
  *  5. composeSeed() / composition(): count-in and tonic chord on our tempo,
  *     meter and key; the result starts on the seed's downbeat, seed dropped.
  *  6. OrpheusBackend: model names, the Space schema, the 13 inputs.
+ *  7. Re-pitching (inpainting): the chosen notes' pitch tokens with their
+ *     instrument's range (also behind a cut window); the file with new pitches.
  */
 
 #include <QtTest/QtTest>
@@ -29,6 +31,7 @@
 #include "../src/generator/MidiSnippet.h"
 #include "../src/generator/OrpheusBackend.h"
 #include "../src/generator/OrpheusConvert.h"
+#include "../src/generator/OrpheusTokenizer.h"
 #include "../src/midi/MidiFile.h"
 
 #include "../src/gui/Appearance.h"
@@ -448,6 +451,53 @@ private slots:
         QCOMPARE(OrpheusConvert::registerBase(30), 52);
         QCOMPARE(OrpheusConvert::registerBase(73), 72);
         QCOMPARE(OrpheusConvert::registerBase(0), 60);
+    }
+
+    void repitch_planAndFile() {
+        // re-pitch notes 4..7 of the accordion line (and one the file does not have)
+        const QByteArray smf = prompt();
+        const int line[] = {62, 65, 69, 67, 65, 64, 62, 60};
+        QList<MidiComposerBackend::NoteRef> chosen;
+        for (int i = 4; i < 8; ++i) chosen.append({i * 240, 0, line[i % 8]});
+        chosen.append({99999, 0, 60});
+        const OrpheusTokenizer::Tokenized t = OrpheusTokenizer::tokenize(smf);
+        const OrpheusBackend::RepitchPlan plan = OrpheusBackend::repitchPlan(t, chosen);
+        QCOMPARE(plan.masked.size(), 4);
+        QCOMPARE(plan.tokens, t.tokens);  // short: nothing cut
+        for (int k = 0; k < plan.masked.size(); ++k) {
+            const OrpheusGenerator::Masked &m = plan.masked[k];
+            const int tok = plan.tokens[m.index];
+            QVERIFY(OrpheusTokenizer::isNote(tok));
+            QCOMPARE(OrpheusTokenizer::pitchOf(tok), chosen[plan.target[k]].pitch);
+            QCOMPARE(OrpheusTokenizer::patchOf(tok), 21);  // the accordion's program
+            QVERIFY(m.first <= tok && tok <= m.last);
+            QCOMPARE(OrpheusTokenizer::patchOf(m.first), 21);
+            QCOMPARE(OrpheusTokenizer::patchOf(m.last), 21);
+        }
+        QCOMPARE(plan.target, QVector<int>({0, 1, 2, 3}));
+        // a short window: the start token, then the last tokens before the first one
+        const OrpheusBackend::RepitchPlan cut = OrpheusBackend::repitchPlan(t, chosen, 6);
+        QCOMPARE(cut.masked.size(), 4);
+        QCOMPARE(cut.tokens.first(), OrpheusTokenizer::kStart);
+        QCOMPARE(cut.masked.first().index, 6);
+        for (int k = 0; k < 4; ++k)
+            QCOMPARE(cut.tokens[cut.masked[k].index], plan.tokens[plan.masked[k].index]);
+
+        // the file with new pitches: 4 and 7 change, 5 not reached, 6 the same
+        const QList<int> pitches{70, -1, line[6], 50, 55};
+        const QByteArray out = OrpheusBackend::repitched(smf, chosen, pitches);
+        const OrpheusConvert::Song before = OrpheusConvert::read(smf), after = OrpheusConvert::read(out);
+        QVERIFY(after.ok);
+        QCOMPARE(after.notes.size(), before.notes.size());
+        for (int i = 0; i < before.notes.size(); ++i) {
+            const Note &b = before.notes[i], &a = after.notes[i];
+            QCOMPARE(a.tick, b.tick);
+            QCOMPARE(a.endTick, b.endTick);  // each note-off follows its note
+            const int want = b.tick == 4 * 240 ? 70 : b.tick == 7 * 240 ? 50 : b.pitch;
+            QCOMPARE(a.pitch, want);
+        }
+        // nothing to change: the file as it was
+        QCOMPARE(OrpheusBackend::repitched(smf, chosen, {-1, -1, -1, -1, -1}), smf);
     }
 
     void backend_modelsSchemaData() {
