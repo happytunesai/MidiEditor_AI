@@ -179,7 +179,7 @@
     "description": "AI-powered MIDI editor with intelligent copilot, Guitar Pro import, FFXIV bard mode, and FluidSynth playback.",
     "url": "https://midieditor-ai.de",
     "downloadUrl": "https://github.com/happytunesai/MidiEditor_AI/releases/latest",
-    "softwareVersion": "2.5.2",
+    "softwareVersion": "2.5.4",
     "license": "https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
@@ -243,7 +243,7 @@
              onerror="this.parentElement.style.display='none';">
     </div>
 
-    <span class="hero-badge">v2.5.2 &middot; Open Source &middot; Windows</span>
+    <span class="hero-badge">v2.5.4 &middot; Open Source &middot; Windows</span>
 
     <h1 class="hero-title">
         The <span class="text-gradient">AI-Powered</span> MIDI Editor
@@ -255,7 +255,7 @@
 
     <div class="hero-actions">
         <a href="download.html" class="btn btn-primary">
-            &#x2B07; Download v2.5.2
+            &#x2B07; Download v2.5.4
         </a>
         <a href="docs-index.html" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
             &#x1F4D6; Documentation
@@ -651,12 +651,13 @@
     </div>
     <div class="whats-new reveal">
         <span class="latest-badge">Latest</span>
-        <h3>v2.5.2 - October 2026</h3>
-        <p class="whats-new-subtitle">Hotfix</p>
+        <h3>v2.5.4 - November 2026</h3>
+        <p class="whats-new-subtitle">Claude in MidiPilot</p>
         <ul>
-            <li><strong>Moving notes to another channel keeps every channel&rsquo;s instrument</strong> - Select All picks up the program changes as well, and a file set up by Fix X|V Channels holds the programs of several channels in every track. Move to Channel took them all along: the target channel ended up with the wrong instrument (a Distortion guitar could turn into Harmonics) and the track&rsquo;s own channel could fall back to piano. Program changes now stay on their channel; the notes play with the instrument of the channel they move to.</li>
-            <li><strong>Copy, paste and import as well</strong> - Copy to Channel, pasting onto another channel and Paste Special&rsquo;s <i>Paste to current edit track + channel</i> leave program changes of other channels out, and importing tracks from another tab brings a program change only along on a channel the track plays.</li>
-            <li><strong>Tempo and meter stay where they belong</strong> - a selected tempo, time signature, key signature or text event is never moved or pasted onto a MIDI channel any more.</li>
+            <li><strong>Claude as a MidiPilot provider</strong> - pick <em>Anthropic Claude</em> in Settings &rarr; MidiPilot AI or in the MidiPilot footer and use Claude's models (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 and older ones) in Simple and Agent mode. Text, reasoning summaries and tool calls stream live.</li>
+            <li><strong>Works with the API credits of a Claude Max or Team plan</strong> - link a Console organization to your plan on claude.ai (Settings &rarr; Billing) and paste an API key of that organization: MidiPilot then runs on the plan's monthly API credits.</li>
+            <li><strong>Long Agent runs stay affordable</strong> - the tool list, the system prompt and the conversation so far are cached, so every further step pays the full price only for what it adds.</li>
+            <li><strong>Token limit matched to today's models</strong> - Settings &rarr; MidiPilot AI offers <em>Automatic</em> or steps up to 128,000 tokens and shows what the selected model can write. The limit now works with OpenAI's GPT-5 models in Simple mode, and Gemini's Agent mode uses the model's full 65,536 tokens.</li>
         </ul>
         <a href="changelog.html" class="changelog-link">View Full Changelog &rarr;</a>
     </div>
@@ -715,7 +716,7 @@
     </div>
     <div class="hero-actions reveal" style="margin-bottom: 1.5rem;">
         <a href="download.html" class="btn btn-primary" style="font-size: 1.15rem; padding: 1rem 2.5rem;">
-            &#x2B07; Download MidiEditor AI v2.5.2
+            &#x2B07; Download MidiEditor AI v2.5.4
         </a>
     </div>
     <p class="reveal" style="color: var(--text-muted); font-size: .9rem;">
