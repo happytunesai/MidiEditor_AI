@@ -76,24 +76,32 @@ QList<NativeModels::CatalogEntry> projectExports() {
     using Family = NativeModels::Family;
     const QString account = NativeModels::projectAccount() + QLatin1Char('/');
     QList<NativeModels::CatalogEntry> out;
-    {
+    // both sizes carry the same statement of their authors
+    const auto muscriptor = [&](const QString &size, const QString &name, const QString &what, int mb) {
         NativeModels::CatalogEntry e;
-        e.id = QStringLiteral("muscriptor-small");
-        e.name = QStringLiteral("MuScriptor small");
+        e.id = QStringLiteral("muscriptor-") + size;
+        e.name = name;
         e.author = QStringLiteral("Kyutai x Mirelo");
-        e.repo = account + QStringLiteral("muscriptor-small-onnx");
+        e.repo = account + QStringLiteral("muscriptor-%1-onnx").arg(size);
         e.license = QStringLiteral("CC BY-NC 4.0");
-        e.description = NativeModels::tr("Turns a recording into MIDI (the Transcribe tab). The authors' weights "
-                                         "converted for the editor - non-commercial use only.");
-        e.sizeMB = 212;
+        e.description = what;
+        e.sizeMB = mb;
         e.hasConfig = false;
         e.family = Family::MuScriptor;
         e.files = {QStringLiteral("frontend.onnx"), QStringLiteral("decoder.onnx"), QStringLiteral("decoder.onnx.data"),
                    QStringLiteral("muscriptor.json"), QStringLiteral("README.md")};
         e.terms = QString::fromLatin1(kMuScriptorTerms);
-        e.termsUrl = QStringLiteral("https://huggingface.co/MuScriptor/muscriptor-small");
+        e.termsUrl = QStringLiteral("https://huggingface.co/MuScriptor/muscriptor-") + size;
         out << e;
-    }
+    };
+    muscriptor(QStringLiteral("small"), QStringLiteral("MuScriptor small"),
+               NativeModels::tr("Turns a recording into MIDI (the Transcribe tab). The authors' weights converted "
+                                "for the editor - non-commercial use only. The one to start with."),
+               212);
+    muscriptor(QStringLiteral("medium"), QStringLiteral("MuScriptor medium"),
+               NativeModels::tr("The larger transcription model: a little more accurate in one reading, three times "
+                                "the size and clearly slower - best on a graphics card. Non-commercial use only."),
+               605);
     {
         NativeModels::CatalogEntry e;
         e.id = QStringLiteral("beat-this");

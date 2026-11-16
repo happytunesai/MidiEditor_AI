@@ -151,18 +151,23 @@ private slots:
     }
     void projectExports_filesAndTerms() {
         // the exports made for the editor: a fixed list of files each, in the project's own repos
-        NativeModels::CatalogEntry mus, beat, medium, large, composer;
+        NativeModels::CatalogEntry mus, musMedium, beat, medium, large, composer;
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("muscriptor-small"), &mus));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("muscriptor-medium"), &musMedium));
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("beat-this"), &beat));
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("orpheus-medium"), &medium));
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("orpheus-large-ft"), &large));
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("tv2o-medium"), &composer));
         QCOMPARE(mus.family, NativeModels::Family::MuScriptor);
+        QCOMPARE(musMedium.family, NativeModels::Family::MuScriptor);
+        QCOMPARE(musMedium.files, mus.files);          // the same export, a larger model
+        QVERIFY(musMedium.repo != mus.repo);
+        QVERIFY(musMedium.sizeMB > 2 * mus.sizeMB);
         QCOMPARE(beat.family, NativeModels::Family::BeatThis);
         QCOMPARE(medium.family, NativeModels::Family::Orpheus);
         QCOMPARE(large.family, NativeModels::Family::Orpheus);
         QCOMPARE(composer.family, NativeModels::Family::MidiComposer);
-        for (const NativeModels::CatalogEntry &e : {mus, beat, medium, large}) {
+        for (const NativeModels::CatalogEntry &e : {mus, musMedium, beat, medium, large}) {
             QVERIFY2(e.repo.startsWith(NativeModels::projectAccount() + QLatin1Char('/')), qPrintable(e.repo));
             QVERIFY(e.builtIn);
             // the model page (origin, changes, license) comes along with every one of them
@@ -178,15 +183,19 @@ private slots:
         QVERIFY(medium.files.contains(QStringLiteral("orpheus.onnx")) && medium.files.contains(QStringLiteral("orpheus.json")));
         QVERIFY(medium.repo != large.repo);
 
-        // only MuScriptor's authors attach conditions: their words, the license, where they state them
+        // only MuScriptor's authors attach conditions (the same for both sizes): their words, the
+        // license, where they state them
         QVERIFY(mus.terms.contains(QStringLiteral("CC BY-NC 4.0")));
         QVERIFY(mus.terms.contains(QStringLiteral("Mirelo and Kyutai")));
         QVERIFY(mus.terms.contains(QStringLiteral("without having all the necessary rights")));
         QVERIFY(mus.terms.contains(QStringLiteral("indemnify, defend, and hold harmless")));
         QCOMPARE(mus.termsUrl, QStringLiteral("https://huggingface.co/MuScriptor/muscriptor-small"));
         QCOMPARE(mus.license, QStringLiteral("CC BY-NC 4.0"));
+        QCOMPARE(musMedium.terms, mus.terms);
+        QCOMPARE(musMedium.termsUrl, QStringLiteral("https://huggingface.co/MuScriptor/muscriptor-medium"));
+        QCOMPARE(musMedium.license, mus.license);
         for (const NativeModels::CatalogEntry &e : NativeModels::catalog())
-            QVERIFY2(e.terms.isEmpty() == (e.id != QLatin1String("muscriptor-small")), qPrintable(e.id));
+            QVERIFY2(e.terms.isEmpty() == (e.family != NativeModels::Family::MuScriptor), qPrintable(e.id));
 
         // the midi-composer layout: the two graphs, config.json when the repo has one
         QVERIFY(composer.files.isEmpty());

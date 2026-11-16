@@ -14333,6 +14333,9 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   four rows say "not on Hugging Face anymore".
   Uploaded and checked the same day (public, not gated, the licenses, every file equal
   to the export, the download answers without an account).
+  MuScriptor medium was added as a fifth entry (muscriptor-medium-onnx, 605 MB, the same
+  conditions): 0.556 against 0.516 in one reading on the test songs, 76 s against 46 s
+  for a 322 s song on the graphics card.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those
