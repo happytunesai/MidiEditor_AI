@@ -92,8 +92,8 @@ void MidiCreatorWidget::buildUi() {
     scroll->setWidget(content);
     auto *root = new QVBoxLayout(content);
 
-    auto *intro = new QLabel(tr("<b>Experimental.</b> Generates MIDI with the midi-composer "
-                                "model (Hugging Face Space). Every run returns 8 variants."),
+    auto *intro = new QLabel(tr("Generates MIDI with a music-generation model: continue your music, compose something "
+                                "new, or give a selection new pitches. Every run returns several variants."),
                              content);
     intro->setWordWrap(true);
     root->addWidget(intro);

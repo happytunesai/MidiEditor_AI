@@ -2465,7 +2465,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             QAction *fitAct = rulerMenu.addAction(tr("Zoom to Fit"));
             connect(fitAct, &QAction::triggered, host, &MainWindow::zoomToFit);
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-            // Experimental MidiCreator (playground): continue the music from
+            // MidiCreator: continue the music from
             // the clicked position - the timeline is the spatial target.
             rulerMenu.addSeparator();
             const int clickedTick = file->tick(msOfXPos(event->pos().x()));
@@ -2523,7 +2523,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         connect(askAiAct, &QAction::triggered, mw, &MainWindow::askMidiPilotAboutSelection);
     }
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental MidiCreator (playground): the selection as the prompt.
+    // MidiCreator: the selection as the prompt.
     QAction *creatorAct = menu.addAction(tr("Continue Selection with MidiCreator..."));
     connect(creatorAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorForSelection);
     // ... and new pitches for it from Orpheus on this PC (inpainting)

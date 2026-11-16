@@ -2,7 +2,7 @@
 #define GENERATORACCOUNT_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): which token the generator
+ * MidiCreator (issue #16): which token the generator
  * runs use. Tokens live in the Settings like every other key (Settings >
  * MidiPilot AI, provider profiles) - the MidiCreator has no key field of its
  * own. A profile on a host that also serves the generator (huggingface.co:

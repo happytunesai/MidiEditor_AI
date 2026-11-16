@@ -2,7 +2,7 @@
 #define SONGPLANWIDGET_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the Song Plan tab - the
+ * MidiCreator (issue #16): the Song Plan tab - the
  * Suno-style surface between MidiPilot and the MidiCreator tab:
  * - a brief (style, song, exclude, length, weirdness, accuracy) the language
  *   model turns into a plan; a chat line changes the plan;

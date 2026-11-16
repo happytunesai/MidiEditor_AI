@@ -985,7 +985,7 @@ void AgentRunner::processToolCalls(const QJsonObject &assistantMessage)
     }
     emit stepsPlanned(firstStep, plannedLabels);
 
-    // Processed by index so an asynchronous tool (experimental MidiCreator's
+    // Processed by index so an asynchronous tool (MidiCreator's
     // generate_midi) can pause the batch; continueToolBatch() resumes it.
     _toolBatch = toolCalls;
     _toolBatchIndex = 0;

@@ -1,7 +1,7 @@
 /*
  * test_orpheus_live
  *
- * Experimental MidiCreator (playground): the OrpheusBackend's native path end
+ * MidiCreator: the OrpheusBackend's native path end
  * to end on a REAL model - the same requests the MidiCreator panel and the
  * Song Builder send, through tokens, the generator, the Space's MIDI form and
  * the conversion onto the prompt's grid. Every test SKIPs unless

@@ -1,7 +1,7 @@
 /*
  * test_song_builder
  *
- * Experimental MidiCreator (playground): the Song Builder's pure parts.
+ * MidiCreator: the Song Builder's pure parts.
  *
  *  1. SongPlan::parse(): a full plan; the corrections it makes (clamped bpm,
  *     unknown meter/key/kit, band duplicates and range, instruments outside

@@ -1,7 +1,7 @@
 /*
  * test_gradio_client
  *
- * Experimental MidiCreator (playground): the pure parts of the Gradio client
+ * MidiCreator: the pure parts of the Gradio client
  * and the midi-composer backend - no network.
  *
  *  1. takeSseData(): complete events only, CRLF, split chunks, multi-line

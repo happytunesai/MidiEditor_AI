@@ -2,7 +2,7 @@
 #define SONGASSEMBLY_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the building blocks the
+ * MidiCreator (issue #16): the building blocks the
  * Song Builder assembles a song with - no network, no language model, no main
  * window, so they are unit-tested on real MidiFiles.
  *

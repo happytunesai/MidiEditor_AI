@@ -1183,7 +1183,7 @@ QJsonArray ToolDefinitions::toolSchemas(const ToolSchemaOptions &options) {
     }
 
 #if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
-    // Experimental MidiCreator (playground): only while the user opted in -
+    // MidiCreator: only while the user opted in -
     // a run costs their GPU quota and sends material to a remote server.
     if (GeneratorTools::enabled()) {
         for (const QJsonValue &t : GeneratorTools::schemas())
@@ -4072,7 +4072,7 @@ QJsonObject ToolDefinitions::execGetHelpSection(const QJsonObject &args) {
 }
 
 // ---------------------------------------------------------------------------
-// Asynchronous tools (experimental MidiCreator's generate_midi): a run takes
+// Asynchronous tools (MidiCreator's generate_midi): a run takes
 // seconds over the network, so the agent runner and the MCP server hand the
 // result over when it arrives instead of blocking the event loop.
 // ---------------------------------------------------------------------------

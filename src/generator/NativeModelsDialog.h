@@ -2,7 +2,7 @@
 #define NATIVEMODELSDIALOG_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the model manager of the
+ * MidiCreator (issue #16): the model manager of the
  * native generator. The user picks what runs on their PC: midi-composer-family
  * models on Hugging Face - a starting list, plus whatever the Hub search finds
  * or a repo id they enter (only compatible ones: both ONNX files, tokenizer

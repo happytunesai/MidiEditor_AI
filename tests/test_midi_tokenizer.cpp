@@ -1,7 +1,7 @@
 /*
  * test_midi_tokenizer
  *
- * Experimental MidiCreator (playground): the C++ port of midi-composer's v2
+ * MidiCreator: the C++ port of midi-composer's v2
  * tokenizer against golden files from the Python original (tests/golden/
  * midi_tokenizer, made with the Python tokenizer and the Space's settings). The model must see exactly the tokens the Space
  * would make - every row is compared.

@@ -141,7 +141,7 @@ QJsonArray GeneratorTools::schemas() {
                              "variants. null = random (the result reports the seed used).");
         tools.append(makeTool(
             kGenerate,
-            "EXPERIMENTAL MidiCreator: generate 8 variants with a MIDI-generation model (not a "
+            "MidiCreator: generate 8 variants with a MIDI-generation model (not a "
             "language model - it has NO text input). Steer it with the music you give it "
             "(mode continue) or the frame (mode compose), following the MidiCreator guide "
             "(MCP: resource midi://midicreator-guide). Takes about 6-30 s and spends the "
@@ -156,7 +156,7 @@ QJsonArray GeneratorTools::schemas() {
         p["maxNotes"] = nullable(QJsonObject{{"type", "integer"}}, "Default 200.");
         tools.append(makeTool(
             kGetVariant,
-            "EXPERIMENTAL MidiCreator: the notes of one generated variant (bar, tick, channel, "
+            "MidiCreator: the notes of one generated variant (bar, tick, channel, "
             "pitch name, velocity, duration). Continue jobs list only the NEW notes, at the "
             "document ticks and channels an insert would use. Read-only.",
             p));
@@ -172,7 +172,7 @@ QJsonArray GeneratorTools::schemas() {
                             "new_document: the variant opens as a new tab (the active document)."}};
         tools.append(makeTool(
             kApply,
-            "EXPERIMENTAL MidiCreator: use a generated variant - insert it into the document the "
+            "MidiCreator: use a generated variant - insert it into the document the "
             "prompt came from, or open it as a new document.",
             p));
     }
@@ -195,7 +195,7 @@ QJsonArray GeneratorTools::schemas() {
                                  "instruments and stay in key.");
         tools.append(makeTool(
             kBuildSong,
-            "EXPERIMENTAL MidiCreator Song Builder: builds a WHOLE song from a plan into a new "
+            "MidiCreator Song Builder: builds a WHOLE song from a plan into a new "
             "tab, section by section (compose = new material, continue = continue the song, "
             "repeat = copy an earlier section, vary = an earlier section's first bars developed "
             "anew). Takes several minutes and one generator run per compose/continue/vary "

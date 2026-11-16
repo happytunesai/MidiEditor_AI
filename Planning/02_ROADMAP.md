@@ -14353,8 +14353,14 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   the project's Hugging Face account, the optional ONNX Runtime for building, the
   source tree, model credits. Open for the release: eight media placeholders in the new
   pages, the CHANGELOG entry, the version bump, PLAYGROUND.md (still lists MidiCreator
-  as a candidate), the landing and download pages, and whether the panels keep their
-  "Experimental." line.
+  as a candidate), the landing and download pages. With 3.0 the features are no longer
+  experimental: the word is gone from the panels, the tab tooltips, the tool texts the
+  AI reads and the source comments (the CMake option keeps its name
+  MIDIEDITOR_EXPERIMENTAL_GENERATOR for now). **Release blocker to plan:** CI has no
+  ONNX Runtime step - a release build would show the tabs but offer no models on the PC
+  and no transcription; the runtime has to be fetched in CI and shipped, and the GPU
+  package (CUDA provider, several hundred MB) needs a decision: in the zip, a separate
+  download, or source builds only.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

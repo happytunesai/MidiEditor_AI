@@ -2,7 +2,7 @@
 #define TRANSCRIBECHECK_H
 
 /*
- * Experimental audio transcription (playground): a document checked against a
+ * Audio transcription: a document checked against a
  * recording - the document side of TranscribeCompare.
  *
  * run() reads the document's notes, puts them on the recording's time (the

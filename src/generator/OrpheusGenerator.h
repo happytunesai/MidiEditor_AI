@@ -2,7 +2,7 @@
 #define ORPHEUSGENERATOR_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the Orpheus Music
+ * MidiCreator (issue #16): the Orpheus Music
  * Transformer running in the editor on ONNX Runtime's CPU provider - no Python,
  * no server. The model folder holds orpheus.onnx (built from the original
  * checkpoint by export_orpheus_gqa.py: GroupQueryAttention with the rotary

@@ -2,7 +2,7 @@
 #define NATIVEGENERATOR_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): midi-composer running in
+ * MidiCreator (issue #16): midi-composer running in
  * the editor - its ONNX export (model_base.onnx, a 12-layer transformer with a
  * key/value cache, and model_token.onnx for the up to 8 tokens of an event) on
  * ONNX Runtime's CPU provider. The generation loop of the Space's app_onnx.py:

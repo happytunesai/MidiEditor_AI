@@ -1,7 +1,7 @@
 /*
  * test_muscriptor_tokens
  *
- * Experimental audio transcription (playground): the C++ port of MuScriptor's
+ * Audio transcription: the C++ port of MuScriptor's
  * token side and of its audio resampler against golden files made with the
  * Python original (tests/golden/muscriptor, written by
  * MidiGenerators/native/tools/make_muscriptor_golden.py).

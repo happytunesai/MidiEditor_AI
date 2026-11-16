@@ -1,7 +1,7 @@
 /*
  * test_midicreator_live
  *
- * Experimental MidiCreator (playground): the whole pipeline against the REAL
+ * MidiCreator: the whole pipeline against the REAL
  * skytnt/midi-composer Space - prompt export, upload, queue session, SSE,
  * download, splice and import. Uses GPU quota of the Space (anonymous, or the
  * account of HF_TOKEN), so it is SKIPPED unless MIDICREATOR_LIVE=1:

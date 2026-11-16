@@ -111,7 +111,7 @@ void TranscribeWidget::buildUi() {
     scroll->setWidget(content);
     auto *root = new QVBoxLayout(content);
 
-    auto *intro = new QLabel(tr("<b>Experimental.</b> Turns a recording into MIDI with the MuScriptor model, "
+    auto *intro = new QLabel(tr("Turns a recording into MIDI with the MuScriptor model, "
                                 "on this PC. The result opens as a new tab, one track per instrument."),
                              content);
     intro->setWordWrap(true);

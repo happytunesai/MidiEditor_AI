@@ -2,7 +2,7 @@
 #define TRANSCRIBESERVICE_H
 
 /*
- * Experimental audio transcription (playground): one job at a time - a
+ * Audio transcription: one job at a time - a
  * recording in, a MIDI file out.
  *
  *   1. the audio file is decoded (Qt Multimedia: wav, mp3, flac, ogg, m4a, ...)

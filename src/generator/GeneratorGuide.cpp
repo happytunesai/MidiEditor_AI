@@ -8,7 +8,7 @@
 QString GeneratorGuide::markdown() {
     // Raw-string chunks: MSVC limits a single string literal's length.
     return QStringLiteral(R"GUIDE(
-## MidiCreator - steering the MIDI generator (experimental)
+## MidiCreator - steering the MIDI generator
 
 MidiCreator runs a MIDI-generation model (skytnt/midi-composer on a Hugging Face
 Space). It composes the notes itself - but it has NO text input: words like

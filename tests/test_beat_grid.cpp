@@ -1,7 +1,7 @@
 /*
  * test_beat_grid
  *
- * Experimental audio transcription (playground): tempo and bars - the C++ port
+ * Audio transcription: tempo and bars - the C++ port
  * of MuScriptor's utils/beats.py and utils/midi.py and of beat-this' chunking
  * and peak picking against a golden file made with the Python originals
  * (tests/golden/muscriptor/beats.json, written by

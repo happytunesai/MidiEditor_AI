@@ -2,7 +2,7 @@
 #define MUSCRIPTORGENERATOR_H
 
 /*
- * Experimental audio transcription (playground): MuScriptor (Kyutai x Mirelo)
+ * Audio transcription: MuScriptor (Kyutai x Mirelo)
  * running in the editor on ONNX Runtime - no Python, no server. The model
  * folder holds the export made by MidiGenerators/native/tools/
  * export_muscriptor.py from the original weights:

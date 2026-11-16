@@ -2,7 +2,7 @@
 #define NATIVEDEVICE_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): where the native models
+ * MidiCreator (issue #16): where the native models
  * run - the processor, or an NVIDIA graphics card through CUDA.
  *
  * CUDA needs three things the editor does not ship (the user installs them

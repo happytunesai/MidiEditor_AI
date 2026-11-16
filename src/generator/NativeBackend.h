@@ -2,7 +2,7 @@
 #define NATIVEBACKEND_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): midi-composer on this PC,
+ * MidiCreator (issue #16): midi-composer on this PC,
  * inside the editor (NativeGenerator, ONNX Runtime) - the third backend next to
  * the Space (MidiComposerBackend) and Orpheus. Same requests, same signals, the
  * same result: 8 variants as MIDI files of prompt + continuation, made from the

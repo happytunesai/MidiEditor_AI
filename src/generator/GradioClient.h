@@ -2,7 +2,7 @@
 #define GRADIOCLIENT_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): a minimal client for
+ * MidiCreator (issue #16): a minimal client for
  * Gradio apps - Hugging Face Spaces or a locally started Gradio server.
  *
  * It speaks the queue protocol the Gradio web page itself uses (sse_v3):

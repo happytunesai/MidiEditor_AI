@@ -2,7 +2,7 @@
 #define MIDITOKENIZER_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): midi-composer's v2 MIDI
+ * MidiCreator (issue #16): midi-composer's v2 MIDI
  * tokenizer (skytnt/midi-model, midi_tokenizer.py + MIDI.py) in C++ for the
  * native generator - the model sees exactly the tokens the Space would make.
  *

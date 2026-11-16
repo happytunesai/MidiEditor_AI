@@ -2,7 +2,7 @@
 #define NATIVEMODELS_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the models the native
+ * MidiCreator (issue #16): the models the native
  * generator can run - the user chooses. Every midi-composer-family export
  * (onnx/model_base.onnx + onnx/model_token.onnx, tokenizer v2) works:
  * - known models on Hugging Face: a built-in starting list plus the repos the

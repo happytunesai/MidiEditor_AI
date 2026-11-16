@@ -2,7 +2,7 @@
 #define GENERATEDSPLICE_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): turns one generated
+ * MidiCreator (issue #16): turns one generated
  * "continue" variant into an import plan for the source document.
  *
  * midi-composer returns prompt + continuation in one file (480 tpq, the

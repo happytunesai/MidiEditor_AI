@@ -2,7 +2,7 @@
 #define TRANSCRIBECOMPARE_H
 
 /*
- * Experimental audio transcription (playground): a document's notes against
+ * Audio transcription: a document's notes against
  * what the model hears in a recording.
  *
  * The evidence is a number of readings of the recording (the same audio cut

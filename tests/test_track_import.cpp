@@ -2,7 +2,7 @@
  * test_track_import
  *
  * The shared track import engine (src/midi/TrackImport) - the apply half of
- * the import_tracks_from_document tool, also used by the experimental
+ * the import_tracks_from_document tool, also used by the
  * MidiCreator:
  *
  *  1. Every entry becomes one new track at the end, named and assigned as

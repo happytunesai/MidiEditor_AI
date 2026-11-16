@@ -1012,12 +1012,12 @@ QJsonObject McpServer::handleResourcesList(const QJsonObject &params) {
     }
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental MidiCreator: how to steer the generator tools - listed
+    // MidiCreator: how to steer the generator tools - listed
     // while the user lets AI clients use them.
     if (GeneratorService::aiToolsEnabled()) {
         QJsonObject res;
         res["uri"] = QString("midi://midicreator-guide");
-        res["name"] = QString("MidiCreator Guide (experimental)");
+        res["name"] = QString("MidiCreator Guide");
         res["description"] = QString(
             "How to steer the MIDI-generation model through generate_midi / "
             "get_generated_variant / apply_generated_variant: the levers (continue prompt, "

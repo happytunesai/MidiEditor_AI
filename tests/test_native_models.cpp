@@ -1,7 +1,7 @@
 /*
  * test_native_models
  *
- * Experimental MidiCreator (playground): the model list of the native
+ * MidiCreator: the model list of the native
  * generator, its pure part - no network, no downloads.
  *
  *  1. checkFolder(): both ONNX files needed, tokenizer v2 only (config.json).

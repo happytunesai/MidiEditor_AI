@@ -2,7 +2,7 @@
 #define SONGBUILDER_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the Song Builder - a whole
+ * MidiCreator (issue #16): the Song Builder - a whole
  * song from a description, Suno-style, with the language model as planner and
  * critic and the MIDI model as composer.
  *

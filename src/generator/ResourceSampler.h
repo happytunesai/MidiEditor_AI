@@ -2,7 +2,7 @@
 #define RESOURCESAMPLER_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): one sample of what this
+ * MidiCreator (issue #16): one sample of what this
  * machine is doing - CPU, memory, the GPU's utilisation and memory (dedicated
  * and shared, the Task Manager's numbers) - and of the local model servers:
  * the process listening on each watched port plus its child processes (Ollama

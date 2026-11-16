@@ -2,7 +2,7 @@
 #define BEATGRID_H
 
 /*
- * Experimental audio transcription (playground): tempo and bars for a
+ * Audio transcription: tempo and bars for a
  * transcription - the arithmetic of MuScriptor's utils/beats.py and
  * utils/midi.py (MIT) and of beat-this' chunking and peak picking (MIT) in
  * C++. The beat tracker (BeatTracker) gives beat and downbeat times; from them:

@@ -2,7 +2,7 @@
 #define RESOURCESTATS_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the pure part of the
+ * MidiCreator (issue #16): the pure part of the
  * resource monitor for local models - no system calls, so it can be tested.
  * Windows reports GPU use through performance counters whose instance names
  * carry the process, the adapter and the engine

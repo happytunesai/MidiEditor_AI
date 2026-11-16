@@ -165,7 +165,7 @@ void SongPlanWidget::buildUi() {
     scroll->setWidget(content);
     auto *root = new QVBoxLayout(content);
 
-    auto *intro = new QLabel(tr("<b>Experimental.</b> Describe a song: a language model plans it, "
+    auto *intro = new QLabel(tr("Describe a song: a language model plans it, "
                                 "the MIDI model composes it section by section."),
                              content);
     intro->setWordWrap(true);

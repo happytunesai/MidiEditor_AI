@@ -170,7 +170,7 @@ public:
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     /**
-     * \brief Experimental MidiCreator (playground): opens generated MIDI as a
+     * \brief MidiCreator: opens generated MIDI as a
      *        new untitled tab (the cloneCurrentDocument() pattern).
      * \return The new document, or nullptr with \a error set - no message
      *         box: agent and MCP calls land here too.
@@ -2073,7 +2073,7 @@ private:
     QAction *_toggleMidiPilotAction;
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    /** \brief Experimental MidiCreator (playground): a second tab inside the
+    /** \brief MidiCreator: a second tab inside the
      *  MidiPilot dock - the MidiPilot toggle opens/closes both, the tab bar on
      *  top switches between them. */
     QTabWidget *_midiPilotTabs = nullptr;
@@ -2081,7 +2081,7 @@ private:
     SongPlanWidget *_songPlanWidget = nullptr;
     /** A task manager for local models (CPU, memory, GPU, VRAM, the servers). */
     ResourceMonitorWidget *_resourceMonitor = nullptr;
-    /** Experimental audio transcription: a recording in, a MIDI tab out. */
+    /** Audio transcription: a recording in, a MIDI tab out. */
     TranscribeWidget *_transcribeWidget = nullptr;
 #endif
 

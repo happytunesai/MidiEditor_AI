@@ -1,7 +1,7 @@
 /*
  * test_orpheus
  *
- * Experimental MidiCreator (playground): the Orpheus Music Transformer
+ * MidiCreator: the Orpheus Music Transformer
  * backend's pure parts - everything without network.
  *
  *  1. OrpheusConvert::read(): notes in milliseconds through a tempo map,

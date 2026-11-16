@@ -104,7 +104,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental MidiCreator (playground build): its models run on Hugging
+    // MidiCreator: its models run on Hugging
     // Face too, so a Hugging Face profile can share its token with it - one
     // key in the Settings for both, and an explicit choice when several
     // profiles qualify. Shown only for a profile on such a host.

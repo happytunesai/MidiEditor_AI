@@ -2,7 +2,7 @@
 #define GENERATORSERVICE_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the ONE generator job
+ * MidiCreator (issue #16): the ONE generator job
  * queue, shared by the MidiCreator panel, MidiPilot's agent and MCP clients.
  *
  * - One job at a time (the Space's GPU quota is the user's; a second start

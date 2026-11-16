@@ -1,7 +1,7 @@
 /*
  * test_muscriptor_native
  *
- * Experimental audio transcription (playground): the native MuScriptor
+ * Audio transcription: the native MuScriptor
  * generator on a REAL model against the Python reference of the same model.
  * Every test SKIPs unless both are set:
  *   MUSCRIPTOR_MODEL_DIR  a folder with frontend.onnx, decoder.onnx,

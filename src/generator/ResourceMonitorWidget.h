@@ -2,7 +2,7 @@
 #define RESOURCEMONITORWIDGET_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): a task manager for local
+ * MidiCreator (issue #16): a task manager for local
  * models, a tab inside the MidiPilot dock. Graphs of the last two minutes for
  * CPU, memory, GPU utilisation, dedicated GPU memory (VRAM) and shared GPU
  * memory - the light area is the whole machine, the strong one the local

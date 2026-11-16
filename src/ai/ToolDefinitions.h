@@ -102,7 +102,7 @@ public:
                                    const QString &source = QString());
 
     /**
-     * \brief True for a tool that finishes asynchronously (experimental
+     * \brief True for a tool that finishes asynchronously (the
      *        MidiCreator's generate_midi): callers use executeToolAsync().
      */
     static bool isAsyncTool(const QString &toolName);

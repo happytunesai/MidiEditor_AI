@@ -2,7 +2,7 @@
 #define TRANSCRIBETOOLS_H
 
 /*
- * Experimental audio transcription (playground): the transcriber as tools for
+ * Audio transcription: the transcriber as tools for
  * MidiPilot's agent and MCP clients, next to the generator's (GeneratorTools,
  * the same opt-in):
  *

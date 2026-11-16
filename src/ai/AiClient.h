@@ -148,7 +148,7 @@ public:
      *        to the settings, unlike setProvider()/setApiKey()/setApiBaseUrl()/
      *        setModel(), which store MidiPilot's active connection. For a
      *        second client that talks to another stored provider profile
-     *        (the experimental Song Builder's planner). reloadSettings()
+     *        (the Song Builder's planner). reloadSettings()
      *        returns to the stored connection.
      */
     void useTransientConnection(const QString &provider, const QString &baseUrl,

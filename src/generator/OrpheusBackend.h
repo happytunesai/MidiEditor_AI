@@ -2,7 +2,7 @@
 #define ORPHEUSBACKEND_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the Orpheus Music
+ * MidiCreator (issue #16): the Orpheus Music
  * Transformer Space (asigalov61/Orpheus-Music-Transformer, Gradio 6, ZeroGPU)
  * as a second generator backend.
  *

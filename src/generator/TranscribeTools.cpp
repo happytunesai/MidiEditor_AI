@@ -115,7 +115,7 @@ QJsonArray TranscribeTools::schemas() {
     QJsonArray tools;
     tools.append(makeTool(
         kOptions,
-        "EXPERIMENTAL audio transcription: what transcribe_audio can use on this PC - the installed "
+        "Audio transcription: what transcribe_audio can use on this PC - the installed "
         "transcription models, whether the beat tracker (tempo and bars) is installed, processor or graphics "
         "card, the instrument names, and whether a transcription is running. Call it before transcribe_audio.",
         QJsonObject()));
@@ -177,7 +177,7 @@ QJsonArray TranscribeTools::schemas() {
                               "Open the result as a new, untitled tab (default true). false = only the report.");
     tools.append(makeTool(
         kTranscribe,
-        "EXPERIMENTAL audio transcription: turns a recording into MIDI with the MuScriptor model, on this PC "
+        "Audio transcription: turns a recording into MIDI with the MuScriptor model, on this PC "
         "(nothing is uploaded), one track per instrument, and opens it as a new tab. Takes about a seventh of the "
         "recording's length on a graphics card and about its length on the processor, per reading - tell the user "
         "before a long one. The model hears no dynamics and no pitch bends: velocities are 100, or with several "
@@ -223,7 +223,7 @@ QJsonArray TranscribeTools::schemas() {
         "into the track that plays their instrument (quieter when not every reading had them). null = add nothing.");
     tools.append(makeTool(
         kCompare,
-        "EXPERIMENTAL: checks the notes of the document THIS SESSION IS BOUND TO against a recording, to clean up a "
+        "Checks the notes of the document THIS SESSION IS BOUND TO against a recording, to clean up a "
         "transcription. After transcribe_audio opened a new tab, bind to it first (switch_document with the "
         "documentIndex it returned) - the answer's documentName says which document was checked. The model "
         "reads the recording several times (its 5 s pieces cut at other places each time); for every note of the "

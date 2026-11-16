@@ -2,7 +2,7 @@
 #define ORPHEUSCONVERT_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the pure half of the
+ * MidiCreator (issue #16): the pure half of the
  * Orpheus Music Transformer backend (asigalov61/Orpheus-Music-Transformer).
  *
  * Orpheus thinks in milliseconds, not beats: it reads a MIDI prompt with its

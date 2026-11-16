@@ -195,7 +195,7 @@ Write what the song should be - style, story, length - and a language model from
 
 ### Transcribe - a recording to MIDI
 
-Drop an audio file (wav, mp3, flac, ogg, m4a ...) and the transcription model writes down what it hears: one track per instrument, drums included. It runs on your PC only.
+Drop an audio file (wav, mp3, flac, ogg, m4a ...) onto the editor or the Transcribe tab - or use **File → Transcribe Audio...** - and the transcription model writes down what it hears: one track per instrument, drums included. It runs on your PC only.
 
 - **Tempo and bars** - a beat tracker finds tempo, time signature and downbeats, or the notes stay at the recording's own time so the MIDI remains in sync with the audio
 - **Readings** - the model can read the recording up to four times with its 5-second pieces cut in different places; the first reading finds the instruments, the notes the readings agree on stay, and unsure notes can be written quieter so they show in the velocity lane

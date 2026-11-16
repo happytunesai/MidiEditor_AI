@@ -2,7 +2,7 @@
 #define AUDIORESAMPLE_H
 
 /*
- * Experimental audio transcription (playground): sample-rate conversion the way
+ * Audio transcription: sample-rate conversion the way
  * MuScriptor's own loader does it (utils/resample.py, julius' ResampleFrac by
  * A. Defossez, MIT): a windowed-sinc filter with 24 zero crossings, cut at
  * 94.5 % of the lower Nyquist frequency, one kernel per output phase. The model

@@ -1,7 +1,7 @@
 /*
  * test_transcribe_service
  *
- * Experimental audio transcription (playground): the job service.
+ * Audio transcription: the job service.
  *
  * Always: the sample conversion of every decoder format to one channel, the
  * audio file check, the refusals of start() (no model, no file, a blocker).

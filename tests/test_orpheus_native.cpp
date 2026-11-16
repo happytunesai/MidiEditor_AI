@@ -1,7 +1,7 @@
 /*
  * test_orpheus_native
  *
- * Experimental MidiCreator (playground): the native Orpheus generator on a
+ * MidiCreator: the native Orpheus generator on a
  * REAL model (ONNX Runtime, CPU) against references from the same model in
  * Python (check_orpheus_onnx.py writes them into the model folder). Every
  * test SKIPs unless ORPHEUS_MODEL_DIR names such a folder - plain ctest runs

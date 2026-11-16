@@ -2,7 +2,7 @@
 #define MIDICREATORWIDGET_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the generator panel, a
+ * MidiCreator (issue #16): the generator panel, a
  * second tab inside the MidiPilot dock (the MidiPilot toggle opens and closes
  * both). Unlike MidiPilot (a language model that edits the
  * document through editor tools) the model here composes MIDI itself, so it

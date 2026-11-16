@@ -2,7 +2,7 @@
 #define GENERATORTOOLS_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the generator as tools for
+ * MidiCreator (issue #16): the generator as tools for
  * MidiPilot's agent and MCP clients - generate_midi (asynchronous: a run takes
  * seconds), get_generated_variant, apply_generated_variant and build_song (a
  * whole song from a plan, minutes). Only present

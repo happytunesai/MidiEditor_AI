@@ -1,7 +1,7 @@
 /*
  * test_midi_snippet
  *
- * Experimental MidiCreator (playground): the prompt export (MidiSnippet) and
+ * MidiCreator: the prompt export (MidiSnippet) and
  * the splice of a generated continuation (GeneratedSplice).
  *
  *  1. vlq() / writeSmf(): the bytes of a minimal format-1 file.

@@ -2,7 +2,7 @@
 #define MIDISNIPPET_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the prompt for a
+ * MidiCreator (issue #16): the prompt for a
  * "continue" generation - a window of the open document written as a small
  * Standard MIDI File.
  *

@@ -1,7 +1,7 @@
 /*
  * test_resource_stats
  *
- * Experimental MidiCreator (playground): the pure part of the resource
+ * MidiCreator: the pure part of the resource
  * monitor for local models - no system calls.
  *
  *  1. parseEngine() / parseMemory(): the instance names of the Windows GPU

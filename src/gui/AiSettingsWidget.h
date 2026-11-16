@@ -113,7 +113,7 @@ private:
      *  validates \ref _selectedProviderProfile only, it never looks for another
      *  profile that happens to describe the same values. */
     void updateProviderProfileSelection();
-    /** Experimental MidiCreator: show "Share this token with the MidiCreator"
+    /** MidiCreator: show "Share this token with the MidiCreator"
      *  for a Hugging Face profile (no-op in builds without the generator). */
     void updateCreatorShare();
 

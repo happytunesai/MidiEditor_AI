@@ -2,7 +2,7 @@
 #define MIDICOMPOSERBACKEND_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the skytnt/midi-composer
+ * MidiCreator (issue #16): the skytnt/midi-composer
  * Space (Gradio 5, ZeroGPU, Apache-2.0) as a generator backend.
  *
  * One generation is a short session (measured 2026-10-13, M0 probe):

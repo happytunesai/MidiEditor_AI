@@ -2,7 +2,7 @@
 #define TRANSCRIBEWIDGET_H
 
 /*
- * Experimental audio transcription (playground): the "Transcribe" tab in the
+ * Audio transcription: the "Transcribe" tab in the
  * MidiPilot dock - a recording in, a MIDI document out. Pick or drop an audio
  * file, choose the model and (optionally) the instruments to listen for, and
  * the result opens as a new tab. The work is TranscribeService's; this is its

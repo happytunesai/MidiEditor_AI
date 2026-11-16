@@ -2,7 +2,7 @@
 #define TRANSCRIBEMIDI_H
 
 /*
- * Experimental audio transcription (playground): the transcribed notes as a
+ * Audio transcription: the transcribed notes as a
  * Standard MIDI File - one named track per instrument in the order they first
  * play, each on a channel of its own (drums on 10).
  *

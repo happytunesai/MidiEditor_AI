@@ -2,7 +2,7 @@
 #define SONGPLAN_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the plan of a whole song
+ * MidiCreator (issue #16): the plan of a whole song
  * for the Song Builder - "describe a song, get a song", the language model
  * plans, the MIDI model composes.
  *

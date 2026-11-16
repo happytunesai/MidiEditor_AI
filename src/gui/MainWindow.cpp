@@ -1266,7 +1266,7 @@ MainWindow::MainWindow(QString initFile)
     _midiPilotDock = new QDockWidget(tr("MidiPilot"), this);
     _midiPilotDock->setObjectName("midiPilotDock"); // Phase 37.2: targeted by brand QSS
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental MidiCreator (issue #16, playground): MIDI-generation models
+    // MidiCreator (issue #16): MIDI-generation models
     // as surfaces of their own - tabs INSIDE the MidiPilot dock, so the
     // MidiPilot toggle opens and closes them all and the tab bar on top
     // switches between them: the chat, the Suno-style Song Plan (a song from a
@@ -1279,19 +1279,19 @@ MainWindow::MainWindow(QString initFile)
     _midiPilotTabs->addTab(_midiPilotWidget, tr("MidiPilot"));
     _midiPilotTabs->addTab(_songPlanWidget, tr("Song Plan"));
     _midiPilotTabs->addTab(_midiCreatorWidget, tr("MidiCreator"));
-    _midiPilotTabs->setTabToolTip(1, tr("Experimental: a whole song from a description - the "
+    _midiPilotTabs->setTabToolTip(1, tr("A whole song from a description - the "
                                         "language model plans, the MIDI model composes"));
-    _midiPilotTabs->setTabToolTip(2, tr("Experimental: MIDI generation with a Hugging Face "
-                                        "model, every knob (playground build)"));
-    // Experimental audio transcription: a recording in, a MIDI tab out.
+    _midiPilotTabs->setTabToolTip(2, tr("MIDI generation with music-generation models: continue, "
+                                        "compose, re-pitch - several variants per run"));
+    // Audio transcription: a recording in, a MIDI tab out.
     _transcribeWidget = new TranscribeWidget(this);
     _midiPilotTabs->addTab(_transcribeWidget, tr("Transcribe"));
-    _midiPilotTabs->setTabToolTip(3, tr("Experimental: turns a recording into MIDI with a model that "
+    _midiPilotTabs->setTabToolTip(3, tr("Turns a recording into MIDI with a model that "
                                         "runs on this PC"));
     // A task manager for local models: samples only while the dock is open.
     _resourceMonitor = new ResourceMonitorWidget(this);
     _midiPilotTabs->addTab(_resourceMonitor, tr("Monitor"));
-    _midiPilotTabs->setTabToolTip(4, tr("Experimental: CPU, memory, GPU and video memory, and "
+    _midiPilotTabs->setTabToolTip(4, tr("CPU, memory, GPU and video memory, and "
                                         "what the local model servers use"));
     connect(_midiPilotDock, &QDockWidget::visibilityChanged, _resourceMonitor,
             [this](bool visible) { _resourceMonitor->setActive(visible); });
@@ -9777,10 +9777,10 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     _exportMusicXmlAction->setEnabled(false);
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // Experimental audio transcription (playground): a recording to MIDI.
+    // Audio transcription: a recording to MIDI.
     fileMB->addSeparator();
     QAction *transcribeAction = new QAction(tr("Transcribe Audio..."), this);
-    transcribeAction->setStatusTip(tr("Experimental: turn a recording (wav, mp3, ...) into MIDI on this PC"));
+    transcribeAction->setStatusTip(tr("Turn a recording (wav, mp3, ...) into MIDI on this PC"));
     Appearance::setActionIcon(transcribeAction, ":/run_environment/graphics/tool/noicon.png");
     connect(transcribeAction, &QAction::triggered, this, [this]() { showTranscribe(); });
     fileMB->addAction(transcribeAction);

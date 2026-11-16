@@ -1,7 +1,7 @@
 /*
  * test_generator_tools
  *
- * Experimental MidiCreator (playground): the tool layer that lets MidiPilot's
+ * MidiCreator: the tool layer that lets MidiPilot's
  * agent and MCP clients steer the generator - everything without network.
  *
  *  1. normalizeKey(): "Bb" / "F#m" / "Eb major" -> the Space's spelling.

@@ -2,7 +2,7 @@
 #define ORPHEUSTOKENIZER_H
 
 /*
- * Experimental MidiCreator (issue #16, playground): the Orpheus Music
+ * MidiCreator (issue #16): the Orpheus Music
  * Transformer's tokens (asigalov61/Orpheus-Music-Transformer, app.py's
  * load_midi / save_midi / sanitize_tokens with TMIDIX) in C++ for the native
  * Orpheus generator - the model sees exactly the tokens the Space would make.

@@ -2,7 +2,7 @@
 #define MUSCRIPTORTOKENS_H
 
 /*
- * Experimental audio transcription (playground): the token side of MuScriptor
+ * Audio transcription: the token side of MuScriptor
  * (Kyutai x Mirelo, github.com/muscriptor/muscriptor, MIT) in C++ - the
  * vocabulary, the instrument groups, and the state machine that turns the
  * model's tokens into notes (events.py's OpenNoteTracker with the note

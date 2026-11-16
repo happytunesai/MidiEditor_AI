@@ -2,7 +2,7 @@
 #define BEATTRACKER_H
 
 /*
- * Experimental audio transcription (playground): beat-this (JKU Linz, MIT) -
+ * Audio transcription: beat-this (JKU Linz, MIT) -
  * the beat and downbeat tracker MuScriptor uses - running in the editor on
  * ONNX Runtime. The model folder holds the export made by
  * MidiGenerators/native/tools/export_beat_this.py:

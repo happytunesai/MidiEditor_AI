@@ -2200,7 +2200,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
             agentPrompt += EditorContext::ffxivContext(hasDrums, hasGuitar);
         }
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-        // Experimental MidiCreator: the generator tools are in the schema while
+        // MidiCreator: the generator tools are in the schema while
         // the user lets AI clients use them - the steering guide goes along
         // (MCP clients read the same text as midi://midicreator-guide).
         if (GeneratorService::aiToolsEnabled())

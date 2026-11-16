@@ -161,7 +161,7 @@ private:
     QMap<QTcpSocket *, QByteArray> _pendingData;
 
     // Where the JSON-RPC request being handled came from - set around
-    // handleJsonRpc() so an asynchronous tool (experimental MidiCreator's
+    // handleJsonRpc() so an asynchronous tool (MidiCreator's
     // generate_midi) can answer later on the same connection.
     struct ReplyContext {
         QPointer<QTcpSocket> socket;

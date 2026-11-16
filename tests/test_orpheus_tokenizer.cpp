@@ -1,7 +1,7 @@
 /*
  * test_orpheus_tokenizer
  *
- * Experimental MidiCreator (playground): the C++ port of the Orpheus Music
+ * MidiCreator: the C++ port of the Orpheus Music
  * Transformer's tokens (app.py's load_midi / save_midi / sanitize_tokens with
  * TMIDIX) against golden files from the Python original (tests/golden/
  * midi_tokenizer/*.orpheus.*, made by make_orpheus_golden.py). The native

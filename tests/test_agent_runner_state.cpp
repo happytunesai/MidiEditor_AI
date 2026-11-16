@@ -523,7 +523,7 @@ private slots:
     }
 };
 
-// The run loop with an asynchronous tool (experimental MidiCreator's
+// The run loop with an asynchronous tool (MidiCreator's
 // generate_midi): the batch pauses at the async call - the event loop keeps
 // running, nothing is sent - and resumes with the result in call order.
 class TestAgentRunnerAsyncBatch : public QObject {
