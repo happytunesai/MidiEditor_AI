@@ -14383,6 +14383,21 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   not run; the first use of the delay-loaded DLL inside the editor itself and the runtime
   row have not been seen on screen; the CI step has not run; no test loads a
   midi-composer model through the changed code.
+  **Long jobs over MCP (2026-11-16, found in a real run):** an MCP client transcribed a
+  14-minute song; its time limit for one tool call (five minutes) ended the call, the
+  job went on in the editor, and the agent no longer knew how it stood. Now a tool that
+  finishes asynchronously waits for its end only 45 seconds (under the one minute many
+  clients allow), then answers status "running" with the job's number, the time it has
+  been running, and the progress line and percentage the editor shows; `get_job_status`
+  (MCP only, offered with the generator tools) reports the same - waiting up to
+  `waitSeconds`, 45 by default, 280 at most - and hands over the tool's result once the
+  job is done, also to a client that reconnected. A job that is done within the first
+  wait answers exactly as before. `McpAsyncJobs` is the bookkeeping (pure, tested);
+  `McpServer` holds the waiting requests with their timers and feeds the progress from
+  the services' status signals. MidiPilot's own agent waits without a limit and is
+  unchanged. Not built: MCP progress notifications on the open request - whether a client
+  extends its time limit on them is the client's choice, the status tool works with all.
+  Open: a real client run through a long job with the new answers.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

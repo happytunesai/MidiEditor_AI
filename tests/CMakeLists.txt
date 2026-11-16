@@ -1971,6 +1971,24 @@ add_test(NAME McpSessionTable COMMAND test_mcp_session_table)
 set_tests_properties(McpSessionTable PROPERTIES TIMEOUT 60)
 
 # -----------------------------------------------------------------------------
+# test_mcp_async_jobs
+# -----------------------------------------------------------------------------
+# Long tool calls over MCP: a transcription or a song build outlasts a client's
+# time limit for one call, so the call answers "running" after a while and
+# get_job_status reports on. The bookkeeping behind it (jobs, progress, results,
+# what a caller is told) - pure Qt Core, times passed in.
+add_executable(test_mcp_async_jobs
+    test_mcp_async_jobs.cpp
+    ../src/ai/McpAsyncJobs.cpp
+)
+target_link_libraries(test_mcp_async_jobs PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME McpAsyncJobs COMMAND test_mcp_async_jobs)
+set_tests_properties(McpAsyncJobs PROPERTIES TIMEOUT 60)
+
+# -----------------------------------------------------------------------------
 # test_ai_file_naming
 # -----------------------------------------------------------------------------
 # Phase 51 (v2.5.0): the "AI gate" for documents MidiPilot and MCP clients
@@ -2092,6 +2110,7 @@ if(WIN32)
         AutoSaveScheduler
         DpiEnvOverrides
         McpSessionTable
+        McpAsyncJobs
         AiFileNaming
         ChatAttachments
         AnthropicMessages

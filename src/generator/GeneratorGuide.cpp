@@ -24,6 +24,12 @@ variants, so you can refine deliberately.
 - Never loop generations on your own: at most 2 calls per user request unless
   the user asks for more. Say what you are about to try.
 - One generation runs at a time (the MidiCreator tab may be running one).
+- MCP clients: a long job (a transcription, a comparison, a song build) can
+  outlast one tool call. The tool then answers with status "running", a jobId and the progress -
+  that is not an error and the job goes on. Do not start it again: call
+  get_job_status (it waits for the end up to waitSeconds) until the status is
+  "done"; its answer then holds the tool's result. The same after a tool call
+  timed out on your side. Tell the user the progress while you wait.
 
 ### The tools
 1. generate_midi - one run, 8 variants. Returns the jobId, the seed the Space

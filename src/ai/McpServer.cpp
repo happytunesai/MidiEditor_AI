@@ -23,6 +23,8 @@
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 #include "../generator/GeneratorGuide.h"
 #include "../generator/GeneratorService.h"
+#include "../generator/SongBuilder.h"
+#include "../generator/TranscribeService.h"
 #endif
 
 #include "../MidiEvent/MidiEvent.h"
@@ -93,6 +95,15 @@ void McpServer::stop() {
         return;
 
     _cleanupTimer.stop();
+
+    // nobody is waiting for a job any more (the jobs themselves go on in the editor)
+    for (const JobWaiter &waiting : _jobWaiters) {
+        if (waiting.timer) {
+            waiting.timer->stop();
+            waiting.timer->deleteLater();
+        }
+    }
+    _jobWaiters.clear();
 
     // Every session goes. The SSE streams come back to be closed HERE, with
     // the table's lock already released: close() emits disconnected()
@@ -687,6 +698,12 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         return result;
     }
 
+    // The state of a long-running job: it needs no document and no binding.
+    if (toolName == McpAsyncJobs::statusToolName()) {
+        session.toolCallCount++;
+        return jobStatusCall(args, session);
+    }
+
     if (!_file) {
         QJsonObject result;
         QJsonArray content;
@@ -884,31 +901,26 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         const QString clientName = session.clientName;
         session.toolCallCount++;
         QPointer<McpServer> self(this);
+        // A job that outlasts the client's time limit for one call must not
+        // leave the agent in the dark: the call waits for the end only so
+        // long, then answers "running" - get_job_status reports on from there
+        // (McpAsyncJobs). The waiter is there before the tool starts: a tool
+        // that refuses at once answers within the call below.
+        connectJobProgress();
+        const int jobId = _jobs.start(sessionId, toolName, QDateTime::currentMSecsSinceEpoch());
+        waitForJob(jobId, reply, McpAsyncJobs::kDefaultWaitSeconds, false, clientName);
         ToolDefinitions::executeToolAsync(
             toolName, args, targetFile, _widget, source,
-            [self, reply, sessionId, clientName, toolName](const QJsonObject &toolResult) {
+            [self, jobId, sessionId, clientName, toolName](const QJsonObject &toolResult) {
                 if (!self) {
                     return;
                 }
                 emit self->toolCalled(sessionId, clientName, toolName, !isToolError(toolResult),
                                       toolCallDetail(toolResult));
-                QJsonObject result;
-                QJsonArray content;
-                QJsonObject textContent;
-                textContent["type"] = QString("text");
-                textContent["text"] = QString::fromUtf8(
-                    QJsonDocument(toolResult).toJson(QJsonDocument::Compact));
-                content.append(textContent);
-                result["content"] = content;
-                if (isToolError(toolResult)) {
-                    result["isError"] = true;
-                }
-                // The client may have given up meanwhile - then the job's
-                // result still shows in the MidiCreator tab.
-                if (reply.socket && reply.socket->state() == QAbstractSocket::ConnectedState) {
-                    self->sendJsonResponse(reply.socket, 200, self->makeJsonRpcResult(reply.id, result),
-                                           reply.sessionId, reply.origin);
-                }
+                // The client may have given up meanwhile, or been told
+                // "running": the result stays with the job for get_job_status.
+                self->_jobs.finish(jobId, toolResult, QDateTime::currentMSecsSinceEpoch());
+                self->answerJobWaiters(jobId);
             });
         QJsonObject deferred;
         deferred[QStringLiteral("__deferred")] = true;
@@ -1214,9 +1226,144 @@ bool McpServer::checkRateLimit(Session &session) {
 // Tool schema conversion (OpenAI format -> MCP format)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Long tool calls: "running" instead of silence, and get_job_status
+// ---------------------------------------------------------------------------
+
+static QJsonObject jobToolResult(const QJsonObject &payload, bool isError) {
+    QJsonObject result;
+    QJsonArray content;
+    QJsonObject textContent;
+    textContent["type"] = QString("text");
+    textContent["text"] = QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact));
+    content.append(textContent);
+    result["content"] = content;
+    if (isError) {
+        result["isError"] = true;
+    }
+    return result;
+}
+
+void McpServer::connectJobProgress() {
+    if (_jobProgressConnected) {
+        return;
+    }
+    _jobProgressConnected = true;
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    const QStringList listening{QStringLiteral("transcribe_audio"), QStringLiteral("compare_with_recording")};
+    const QStringList generating{QStringLiteral("generate_midi")};
+    const QStringList building{QStringLiteral("build_song")};
+    connect(TranscribeService::instance(), &TranscribeService::statusChanged, this,
+            [this, listening](const QString &text) { _jobs.setProgress(listening, text, -1); });
+    connect(TranscribeService::instance(), &TranscribeService::progressChanged, this,
+            [this, listening](int percent) { _jobs.setProgress(listening, QString(), percent); });
+    connect(GeneratorService::instance(), &GeneratorService::jobStatus, this,
+            [this, generating](int, const QString &text) { _jobs.setProgress(generating, text, -1); });
+    connect(GeneratorService::instance(), &GeneratorService::jobProgress, this,
+            [this, generating](int, int percent) { _jobs.setProgress(generating, QString(), percent); });
+    connect(SongBuilder::instance(), &SongBuilder::status, this,
+            [this, building](const QString &text) { _jobs.setProgress(building, text, -1); });
+    connect(SongBuilder::instance(), &SongBuilder::sectionDone, this,
+            [this, building](int, const QString &text) { _jobs.setProgress(building, text, -1); });
+#endif
+}
+
+void McpServer::waitForJob(int jobId, const ReplyContext &reply, int seconds, bool statusTool,
+                           const QString &clientName) {
+    JobWaiter waiter;
+    waiter.jobId = jobId;
+    waiter.reply = reply;
+    waiter.statusTool = statusTool;
+    waiter.clientName = clientName;
+    QTimer *timer = new QTimer(this);
+    timer->setSingleShot(true);
+    waiter.timer = timer;
+    connect(timer, &QTimer::timeout, this, [this, timer]() {
+        // the wait is over and the job is not: say how far it is
+        for (int i = 0; i < _jobWaiters.size(); ++i) {
+            if (_jobWaiters[i].timer != timer) {
+                continue;
+            }
+            const JobWaiter waiting = _jobWaiters.takeAt(i);
+            answerJobWaiter(waiting);
+            break;
+        }
+        timer->deleteLater();
+    });
+    _jobWaiters.append(waiter);
+    timer->start(qMax(1, seconds) * 1000);
+}
+
+void McpServer::answerJobWaiters(int jobId) {
+    for (int i = int(_jobWaiters.size()) - 1; i >= 0; --i) {
+        if (_jobWaiters[i].jobId != jobId) {
+            continue;
+        }
+        const JobWaiter waiting = _jobWaiters.takeAt(i);
+        if (waiting.timer) {
+            waiting.timer->stop();
+            waiting.timer->deleteLater();
+        }
+        answerJobWaiter(waiting);
+    }
+}
+
+void McpServer::answerJobWaiter(const JobWaiter &waiter) {
+    // The client may have given up meanwhile: the job keeps its result.
+    if (!waiter.reply.socket || waiter.reply.socket->state() != QAbstractSocket::ConnectedState) {
+        return;
+    }
+    const McpAsyncJobs::Job *job = _jobs.find(waiter.jobId);
+    QJsonObject payload;
+    bool error = false;
+    if (!job) {
+        payload = McpAsyncJobs::noneJson();
+    } else if (!job->done) {
+        payload = McpAsyncJobs::runningJson(*job, QDateTime::currentMSecsSinceEpoch());
+        emit logMessage(QStringLiteral("Job %1 (%2) still running after %3 s - told %4")
+                            .arg(job->id).arg(job->tool)
+                            .arg(payload.value(QStringLiteral("runningForSeconds")).toInt())
+                            .arg(waiter.clientName));
+    } else if (waiter.statusTool) {
+        payload = McpAsyncJobs::doneJson(*job);
+        error = McpAsyncJobs::isError(*job);
+    } else {
+        payload = job->result;   // done within the call: the tool's own answer, as ever
+        error = McpAsyncJobs::isError(*job);
+    }
+    sendJsonResponse(waiter.reply.socket, 200, makeJsonRpcResult(waiter.reply.id, jobToolResult(payload, error)),
+                     waiter.reply.sessionId, waiter.reply.origin);
+}
+
+QJsonObject McpServer::jobStatusCall(const QJsonObject &args, Session &session) {
+    const QJsonValue wanted = args.value(QStringLiteral("jobId"));
+    const McpAsyncJobs::Job *job = wanted.isDouble() ? _jobs.find(int(wanted.toDouble()))
+                                                     : _jobs.latestFor(session.id);
+    if (!job) {
+        QJsonObject none = McpAsyncJobs::noneJson();
+        if (wanted.isDouble()) {
+            none[QStringLiteral("note")] = QStringLiteral("There is no job %1.").arg(int(wanted.toDouble()));
+        }
+        return jobToolResult(none, false);
+    }
+    if (job->done) {
+        return jobToolResult(McpAsyncJobs::doneJson(*job), McpAsyncJobs::isError(*job));
+    }
+    const int seconds = McpAsyncJobs::waitSeconds(args.value(QStringLiteral("waitSeconds")));
+    if (seconds <= 0 || !_currentReply.socket) {
+        return jobToolResult(McpAsyncJobs::runningJson(*job, QDateTime::currentMSecsSinceEpoch()), false);
+    }
+    // answer when it ends, or after the wait with how far it is
+    waitForJob(job->id, _currentReply, seconds, true, session.clientName);
+    QJsonObject deferred;
+    deferred[QStringLiteral("__deferred")] = true;
+    return deferred;
+}
+
 QJsonArray McpServer::convertToolSchemas() {
     QJsonArray openAiTools = ToolDefinitions::toolSchemas();
     QJsonArray mcpTools;
+    bool longRunning = false;   // a tool that can outlast one call is offered
 
     for (const QJsonValue &val : openAiTools) {
         QJsonObject tool = val.toObject();
@@ -1225,6 +1372,7 @@ QJsonArray McpServer::convertToolSchemas() {
         QJsonObject mcpTool;
         mcpTool["name"] = func["name"];
         mcpTool["description"] = func["description"];
+        longRunning = longRunning || ToolDefinitions::isAsyncTool(func["name"].toString());
 
         // inputSchema = the parameters object (already JSON Schema)
         QJsonObject inputSchema = func["parameters"].toObject();
@@ -1267,6 +1415,11 @@ QJsonArray McpServer::convertToolSchemas() {
         schema["required"] = required;
         t["inputSchema"] = schema;
         mcpTools.append(t);
+    }
+
+    // with them comes the tool that reports on a job that is still running
+    if (longRunning) {
+        mcpTools.append(McpAsyncJobs::statusToolSchema());
     }
 
     return mcpTools;

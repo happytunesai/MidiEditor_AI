@@ -11,6 +11,7 @@
 #include <QPointer>
 #include <QTimer>
 
+#include "McpAsyncJobs.h"
 #include "McpSessionTable.h"
 
 class MidiFile;
@@ -170,6 +171,28 @@ private:
         QString origin;
     };
     ReplyContext _currentReply;
+
+    // Long tool calls (McpAsyncJobs): a transcription or a song build outlasts
+    // a client's time limit for one call. The jobs, and the requests that are
+    // waiting for one of them - each with the timer that ends its wait.
+    struct JobWaiter {
+        int jobId = 0;
+        ReplyContext reply;
+        QTimer *timer = nullptr;
+        bool statusTool = false;   ///< get_job_status: the result goes inside its answer
+        QString clientName;
+    };
+    McpAsyncJobs _jobs;
+    QList<JobWaiter> _jobWaiters;
+    bool _jobProgressConnected = false;
+    /** Answers \a reply when the job ends, or after \a seconds with its state. */
+    void waitForJob(int jobId, const ReplyContext &reply, int seconds, bool statusTool, const QString &clientName);
+    void answerJobWaiters(int jobId);
+    void answerJobWaiter(const JobWaiter &waiter);
+    /** The tool get_job_status. */
+    QJsonObject jobStatusCall(const QJsonObject &args, Session &session);
+    /** The editor's status lines become the running jobs' progress. */
+    void connectJobProgress();
 
     QTimer _cleanupTimer;
 

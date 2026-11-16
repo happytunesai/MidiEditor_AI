@@ -162,6 +162,25 @@ A generation on a Hugging Face Space uses the GPU quota of the account set in th
 tools run locally.
 </p>
 
+<h4 id="long-jobs">Jobs that take longer than one tool call</h4>
+
+<p>
+A transcription or a song build can take many minutes, while an MCP client waits for a tool call only
+so long. So that the AI is not left without an answer, a tool that is not finished after 45 seconds
+answers with the status <b>running</b>: the job's number, how long it has been running, and the
+progress line and percentage the editor shows. The job goes on in the editor. MCP clients get one
+more tool for what follows:
+</p>
+
+<table>
+<tr><th>Tool</th><th>Description</th></tr>
+<tr><td><code>get_job_status</code></td><td>The state of a long-running job. While it runs: status <b>running</b> with the progress. Once it is finished: status <b>done</b> with the result of the tool that started it. It waits for the end for up to <code>waitSeconds</code> (45 by default), so the AI can wait in a few calls instead of asking again and again. It also answers after a tool call timed out on the client's side.</td></tr>
+</table>
+
+<p>
+MidiPilot's own Agent mode waits for a job without a limit and needs none of this.
+</p>
+
 <h3 id="files">Saving and opening documents</h3>
 
 <p>
