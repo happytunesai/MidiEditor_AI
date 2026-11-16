@@ -825,21 +825,20 @@ private slots:
         r = TranscribeTools::resultJson(result);
         QCOMPARE(r.value(QStringLiteral("readings")).toObject().value(QStringLiteral("notesByReadingsThatHeardThem")).toObject()
                      .value(QStringLiteral("1")).toObject().value(QStringLiteral("velocity")).toInt(), 40);
-        // the first of three readings found the instruments: the notes come from the other two,
-        // and "every reading" means those two
-        result.mergedReadings = 2;
-        result.agreement = 1;
+        // the first of three readings found the instruments and votes along: what it found is named
+        result.mergedReadings = 3;
+        result.agreement = 2;
         result.drumAgreement = 1;
         result.instrumentsFound = QStringList{QStringLiteral("acoustic_piano"), QStringLiteral("drums")};
-        result.notesByVotes = {25, 70};
+        result.notesByVotes = {5, 25, 70};
         r = TranscribeTools::resultJson(result);
         const QJsonObject scouted = r.value(QStringLiteral("readings")).toObject();
         QCOMPARE(scouted.value(QStringLiteral("count")).toInt(), 3);
-        QCOMPARE(scouted.value(QStringLiteral("notesComeFrom")).toInt(), 2);
+        QCOMPARE(scouted.value(QStringLiteral("notesComeFrom")).toInt(), 3);
         QCOMPARE(int(scouted.value(QStringLiteral("instrumentsTheFirstReadingFound")).toArray().size()), 2);
         const QJsonObject scoutedBy = scouted.value(QStringLiteral("notesByReadingsThatHeardThem")).toObject();
-        QCOMPARE(scoutedBy.keys(), (QStringList{QStringLiteral("1"), QStringLiteral("2")}));
-        QCOMPARE(scoutedBy.value(QStringLiteral("2")).toObject().value(QStringLiteral("velocity")).toInt(), 100);
+        QCOMPARE(scoutedBy.keys(), (QStringList{QStringLiteral("1"), QStringLiteral("2"), QStringLiteral("3")}));
+        QCOMPARE(scoutedBy.value(QStringLiteral("3")).toObject().value(QStringLiteral("velocity")).toInt(), 100);
         QCOMPARE(scoutedBy.value(QStringLiteral("1")).toObject().value(QStringLiteral("velocity")).toInt(), 40);
         // two readings, one of them the scout: one reading's notes, nothing to mark
         result.readings = 2;

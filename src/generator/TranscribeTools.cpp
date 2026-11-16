@@ -165,10 +165,10 @@ QJsonArray TranscribeTools::schemas() {
                               "notes and more wrong ones, higher = fewer notes, nearly all right.");
     p["findInstruments"] = nullable(
         QJsonObject{{"type", "boolean"}},
-        "readings >= 2 and no `instruments` (default true): the first reading only finds out which instruments play "
-        "(at least 2 % of the notes) and the others are limited to them; the notes come from those others. Measured, "
-        "the strongest single lever - two readings this way are as good as four free ones for the notes and better "
-        "for the drums. false = every reading free.");
+        "readings >= 2 and no `instruments` (default true): the first reading finds out which instruments play "
+        "(at least 2 % of the notes) and the others are limited to them. Of two readings the notes are the limited "
+        "one's; of three or four all are merged. Measured, the strongest single lever - two readings this way are as "
+        "good as four free ones for the notes and better for the drums. false = every reading free.");
     p["markUnsure"] = nullable(QJsonObject{{"type", "boolean"}},
                                "readings > 1 (default true): a note that not every reading had gets a lower velocity "
                                "(all readings = 100, down to 40 for a single one), so unsure notes can be found by "

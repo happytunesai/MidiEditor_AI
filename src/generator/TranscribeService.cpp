@@ -416,7 +416,8 @@ void TranscribeService::onDecoded() {
                 if (scouting && k == 0) {
                     instruments = MuScriptorTokens::foundInstruments(notes);
                     if (!instruments.isEmpty()) {
-                        // the scout's notes are not the result's: the limited readings hear the same better
+                        // its notes wait: of two readings the limited one alone is the result, of
+                        // three or four the scout votes last (so a limited reading names the instrument)
                         result.instrumentsFound = instruments;
                         scoutNotes = notes;
                         continue;
@@ -427,13 +428,15 @@ void TranscribeService::onDecoded() {
                 heard << notes;
             }
             if (ok) {
+                const bool scoutVotes = scouting && readings >= 3;
+                if (scoutVotes) heard << scoutNotes;
                 const int merged = int(heard.size());
                 const int need = agreementFor(merged, request.agreement);
                 const int needDrums = drumAgreementFor(merged, request.agreement);
                 r.notes = MuScriptorTokens::mergeReadings(heard, need, 0.05, needDrums);
                 // what a later comparison can ask: every reading made, the scout's too
                 evidence.readings = heard;
-                if (scouting) evidence.readings << scoutNotes;
+                if (scouting && !scoutVotes) evidence.readings << scoutNotes;
                 evidence.instruments = instruments;
                 heard.clear();
                 result.readings = readings;

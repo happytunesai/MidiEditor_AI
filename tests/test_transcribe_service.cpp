@@ -225,7 +225,8 @@ private slots:
         QCOMPARE(r.readings, qMin(request.readings, TranscribeService::kMaxReadings));
         // the first of several readings finds the instruments unless a list was given or it was turned off
         const bool scouted = r.readings > 1 && request.findInstruments && request.instruments.isEmpty();
-        QCOMPARE(r.mergedReadings, r.readings - (scouted ? 1 : 0));
+        // of two readings with a scout the limited one alone is the result; of more, all vote
+        QCOMPARE(r.mergedReadings, scouted && r.readings == 2 ? 1 : r.readings);
         QCOMPARE(!r.instrumentsFound.isEmpty(), scouted);
         if (scouted) qInfo("   the first reading found: %s", qPrintable(r.instrumentsFound.join(QStringLiteral(", "))));
         QCOMPARE(int(service->evidence().readings.size()), r.readings);   // every reading made is kept as evidence

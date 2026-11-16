@@ -233,7 +233,8 @@ recording's length on a graphics card, about its length on the processor.
   the first reading only finds out which instruments play and the others are
   limited to them (`findInstruments`, on by default): two readings this way found
   clearly more of the notes and far more of the drum hits than one - as many notes
-  as four free readings merged, and more of the drums. The result names the instruments found; if one the user knows is
+  as four free readings merged, and more of the drums; three or four readings this
+  way then have fewer wrong notes again. The result names the instruments found; if one the user knows is
   missing, transcribe again with `instruments`. Each reading costs the full time -
   say so, and offer 2 or 3 when the user wants it accurate. `agreement` moves the line: 1 keeps whatever any reading heard (most
   notes, most wrong ones), all readings keeps only what is nearly certain.

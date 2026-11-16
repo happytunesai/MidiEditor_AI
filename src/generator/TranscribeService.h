@@ -71,10 +71,12 @@ public:
         int readings = 1;
         /** How many readings must have a note for it to stay; 0 = agreementFor(). */
         int agreement = 0;
-        /** Two readings or more and no instrument list: the first reading only
-         *  finds out which instruments play (MuScriptorTokens::foundInstruments)
-         *  and the others are limited to them - the strongest single lever
-         *  measured. The notes come from those others. */
+        /** Two readings or more and no instrument list: the first reading finds
+         *  out which instruments play (MuScriptorTokens::foundInstruments) and
+         *  the others are limited to them - the strongest single lever
+         *  measured. With two readings the notes are the limited one's; with
+         *  three or four the first reading votes along with the limited ones
+         *  (measured better than leaving it out). */
         bool findInstruments = true;
         /** Several readings: a note not all of them had is written quieter. */
         bool markUnsure = true;
@@ -120,7 +122,7 @@ public:
         bool quantized = false;
         QString tempoNote;         ///< why tempo and bars were not detected although asked for
         int readings = 1;          ///< how often the recording was read
-        int mergedReadings = 1;    ///< the readings the notes come from (one less when the first found the instruments)
+        int mergedReadings = 1;    ///< the readings the notes come from (of two with a scout: the limited one alone)
         QStringList instrumentsFound;  ///< what the first reading found and the others were limited to
         int agreement = 1;         ///< readings that had to have a note
         int drumAgreement = 1;     ///< ... a drum hit

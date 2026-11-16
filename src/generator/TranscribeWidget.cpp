@@ -244,11 +244,10 @@ void TranscribeWidget::buildUi() {
                                "velocity lane and can be picked out there."));
     _markUnsure->setChecked(true);
     _scout = new QCheckBox(tr("First find the instruments"), readingBox);
-    _scout->setToolTip(tr("With two readings or more and \"Let the model decide\": the first reading only finds "
-                          "out which instruments play (those with at least 2 % of the notes), the others are "
-                          "limited to them. Without it the model spreads notes over instruments that are not "
-                          "there. On the test songs this was the strongest single lever - above all for the "
-                          "drums."));
+    _scout->setToolTip(tr("With two readings or more and \"Let the model decide\": the first reading finds out "
+                          "which instruments play (those with at least 2 % of the notes), the others are limited "
+                          "to them. Without it the model spreads notes over instruments that are not there. On "
+                          "the test songs this was the strongest single lever - above all for the drums."));
     _scout->setChecked(true);
     readingSide->addStretch(1);
     readingSide->addWidget(_scout);
@@ -399,8 +398,8 @@ void TranscribeWidget::updateUi() {
     _bpm->setEnabled(!busy);
     _readings->setEnabled(!busy);
     _scout->setEnabled(!busy && _readings->intValue() > 1 && _auto->isChecked());
-    // the readings the notes come from: one less when the first only finds the instruments
-    const int readings = _readings->intValue() - (_scout->isEnabled() && _scout->isChecked() ? 1 : 0);
+    // the readings the notes come from: of two with a scout, the limited one alone
+    const int readings = _readings->intValue() == 2 && _scout->isEnabled() && _scout->isChecked() ? 1 : _readings->intValue();
     _agreement->setEnabled(!busy && readings > 1);
     _markUnsure->setEnabled(!busy && readings > 1);
     // only the choices the number of readings allows
@@ -494,7 +493,7 @@ void TranscribeWidget::onFinished() {
         QStringList labels;
         for (const QString &id : r.instrumentsFound) labels << MuScriptorTokens::instrumentLabel(id);
         text += QLatin1Char('\n')
-                + tr("The first reading found %1; the notes are from %n reading(s) limited to them.", nullptr, r.mergedReadings)
+                + tr("The first reading found %1; the other %n reading(s) were limited to them.", nullptr, r.readings - 1)
                       .arg(labels.join(QStringLiteral(", ")));
     }
     if (r.mergedReadings > 1) {

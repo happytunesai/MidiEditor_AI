@@ -14214,10 +14214,13 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
     free readings merged for the notes and well above them for the drums (recall 0.62 ->
     0.79 at the same precision), at twice the time of one reading. Joined with the free
     reading it is no better (0.566 / 0.590 / 0.815): the free one is only the scout.
-  - Not measured yet: listed readings merged with each other (running: i167 / i250 / i333
-    in out_multi - the rule below for three and four readings with a scout is carried over
-    from the free readings until then), the original's beam search, and stems first (a
-    third model).
+  - Limited readings merged (i167 / i250 / i333: the list, the chunks cut elsewhere): the
+    scout and two limited ones, two of three, drums from any = 0.581 / 0.602 / 0.814 (20
+    songs better, none worse); the two limited ones alone, either = 0.572 / 0.597 / 0.819 -
+    so from three readings on the scout votes along. The scout and three limited ones, two
+    of four = 0.590 / 0.614 / 0.813 (21 / 0); four limited ones = 0.590 / 0.614 / 0.818,
+    no better for a fifth pass.
+  - Not measured yet: the original's beam search, and stems first (a third model).
   Built on that: `MuScriptorTokens::mergeReadings` (notes of different readings are one
   note at the same pitch within 50 ms - the same instrument first, then across
   instruments, a reading never counted twice; median start and end, the majority's
@@ -14228,11 +14231,12 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   the velocity lane. `findInstruments` (on by default, with two readings or more and no
   list given): the first reading only finds the instruments
   (`MuScriptorTokens::foundInstruments`), the others are limited to them and the notes
-  come from those - with two readings that is one limited reading, with three the two
-  limited ones joined (either), with four two of three; the result names the instruments
-  found. Real run, three readings, 164 s: the scout found piano and drums, the two limited
-  readings gave 2040 notes (1351 piano, 689 drum hits) where three free readings gave
-  1027. The panel has a group "Accuracy": knob "Readings", "Keep: ...",
+  come from those with two readings (the limited one alone); with three or four the
+  scout votes along, last, so that a limited reading names the instrument (two of three,
+  two of four, drum hits from any); the result names the instruments found. Real run with tempo detection, three readings, 164 s of audio in 81 s on
+  the graphics card: the scout found piano and drums; 1525 notes - 835 piano (two of
+  three), 690 drum hits (511 notes in all three readings, 496 in two, 518 hits in one);
+  three free readings had given 1027.
   "First find the instruments", "Unsure notes quieter"; the summary says what the first
   reading found and how many notes how many readings had. `transcribe_audio` got
   `readings`, `agreement`, `findInstruments`, `markUnsure`. Real run (164 s, three
