@@ -14420,7 +14420,7 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   them - no link field, no helper around a downloader, also not with the audio kept in
   memory only and deleted after the transcription: what is in question is getting at the
   file past the site's protection, not what happens to it afterwards. Step 7's "video
-  link" above is dropped. Candidate instead, not scheduled: "Record what is playing" -
+  link" above is dropped. Candidate instead, for 3.1: "Record what is playing" -
   the Transcribe tab records the sound this PC plays (Windows loopback capture, of one
   program where Windows allows it) into the recording it then transcribes. Nothing is
   downloaded and no protection is touched; it is a general recorder (a DAW, a stream, a
