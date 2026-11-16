@@ -2444,6 +2444,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
         ../src/generator/BeatTracker.cpp
+        ../src/generator/NativeRuntime.cpp
         ../src/generator/MuScriptorGenerator.cpp
         ../src/generator/MuScriptorTokens.cpp
         ../src/generator/AudioResample.cpp
@@ -2593,6 +2594,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/OrpheusBackend.cpp
         ../src/generator/OrpheusTokenizer.cpp
         ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
         ../src/generator/NativeModels.cpp
         ../src/generator/NativeDevice.cpp
         ../src/AppPaths.cpp
@@ -2656,6 +2658,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/OrpheusBackend.cpp
         ../src/generator/OrpheusTokenizer.cpp
         ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
         ../src/generator/NativeModels.cpp
         ../src/generator/NativeDevice.cpp
         ../src/AppPaths.cpp
@@ -2771,6 +2774,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     add_executable(test_orpheus_native
         test_orpheus_native.cpp
         ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
         ../src/generator/OrpheusTokenizer.cpp
     )
     target_include_directories(test_orpheus_native PRIVATE ../src/generator)
@@ -2795,9 +2800,23 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_native_models.cpp
         ../src/generator/NativeModels.cpp
         ../src/generator/NativeDevice.cpp
+        ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
     )
     target_include_directories(test_native_models PRIVATE ../src/generator ../src)
+    # the runtime's version as the editor is built with it (NativeRuntime's download list)
+    target_compile_definitions(test_native_models PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+    # the packages the editor is built with, when they are there: the files a download must equal
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.dll")
+        target_compile_definitions(test_native_models PRIVATE
+            MIDIEDITOR_ORT_CPU_DIR="${ONNXRUNTIME_ROOT}/runtimes/win-x64/native")
+        get_filename_component(_ort_test_name "${ONNXRUNTIME_ROOT}" NAME)
+        string(REPLACE "ort-cpu-" "ort-gpu-" _ort_test_gpu "${_ort_test_name}")
+        if(EXISTS "${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_test_gpu}/runtimes/win-x64/native/onnxruntime_providers_cuda.dll")
+            target_compile_definitions(test_native_models PRIVATE
+                MIDIEDITOR_ORT_GPU_DIR="${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_test_gpu}/runtimes/win-x64/native")
+        endif()
+    endif()
     target_link_libraries(test_native_models PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME NativeModels COMMAND test_native_models)
 
@@ -2842,6 +2861,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     add_executable(test_muscriptor_native
         test_muscriptor_native.cpp
         ../src/generator/BeatTracker.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
         ../src/generator/AudioResample.cpp
         ../src/generator/MuScriptorTokens.cpp
         ../src/generator/MuScriptorGenerator.cpp
@@ -2874,6 +2895,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
             test_transcribe_service.cpp
             ../src/generator/TranscribeService.cpp
             ../src/generator/BeatTracker.cpp
+            ../src/generator/NativeRuntime.cpp
             ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
             ../src/generator/MuScriptorTokens.cpp

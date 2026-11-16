@@ -10,8 +10,9 @@
  * - an NVIDIA graphics card with a current driver,
  * - the CUDA 12 runtime (cudart, cuBLAS, cuFFT - the CUDA Toolkit 12.x) and
  *   cuDNN 9 for CUDA 12,
- * - ONNX Runtime's CUDA provider (onnxruntime_providers_cuda.dll, from the
- *   same ONNX Runtime GPU package the editor was built with) next to the exe.
+ * - ONNX Runtime's CUDA provider (onnxruntime_providers_cuda.dll): the graphics
+ *   card package of the runtime, which the model manager downloads
+ *   (NativeRuntime), or the DLLs next to the exe in a developer's build.
  * check() looks for all of it - the toolkit's own folders (CUDA_PATH_V12_*),
  * cuDNN's install folder, PATH - and asks the CUDA runtime whether a device
  * answers. The folders it found go to PATH, so ONNX Runtime finds the DLLs.
@@ -27,7 +28,7 @@ namespace NativeDevice {
 enum class Device { Cpu, Cuda };
 
 struct CudaStatus {
-    bool built = false;        ///< the editor was built with ONNX Runtime's GPU package
+    bool built = false;        ///< the runtime in use brings ONNX Runtime's CUDA provider
     bool usable = false;       ///< everything there and a device answers
     QString gpu;               ///< the NVIDIA card's name, empty = none found
     int driverVersion = 0;     ///< CUDA version the driver supports (12090 = 12.9)

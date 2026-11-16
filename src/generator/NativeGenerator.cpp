@@ -1,5 +1,7 @@
 #include "NativeGenerator.h"
 
+#include "NativeRuntime.h"
+
 #include <QDir>
 #include <QFileInfo>
 
@@ -70,7 +72,8 @@ std::vector<Ort::Value> nulls(size_t n) {
 } // namespace
 
 struct NativeGenerator::Private {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "MidiCreator"};
+    // made at the first load(): the runtime's DLL is only in the process from then on
+    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> base;
     std::unique_ptr<Ort::Session> token;
     Io baseIo, tokenIo;
@@ -123,6 +126,14 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
         *error = QStringLiteral("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
         return false;
     }
+    // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
+    if (!NativeRuntime::ensureLoaded(error)) return false;
+    try {
+        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "MidiCreator");
+    } catch (const Ort::Exception &e) {
+        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
+        return false;
+    }
     try {
         Ort::SessionOptions options;
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
@@ -143,8 +154,8 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
                 OrtCUDAProviderOptions cudaOptions;
                 cudaOptions.device_id = 0;
                 gpuOptions.AppendExecutionProvider_CUDA(cudaOptions);
-                base = std::make_unique<Ort::Session>(d->env, path("model_base.onnx").c_str(), gpuOptions);
-                token = std::make_unique<Ort::Session>(d->env, path("model_token.onnx").c_str(), gpuOptions);
+                base = std::make_unique<Ort::Session>(*d->env, path("model_base.onnx").c_str(), gpuOptions);
+                token = std::make_unique<Ort::Session>(*d->env, path("model_token.onnx").c_str(), gpuOptions);
                 cuda = true;
             } catch (const std::exception &e) {
                 d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
@@ -152,8 +163,8 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
             }
         }
         if (!cuda) {
-            base = std::make_unique<Ort::Session>(d->env, path("model_base.onnx").c_str(), options);
-            token = std::make_unique<Ort::Session>(d->env, path("model_token.onnx").c_str(), options);
+            base = std::make_unique<Ort::Session>(*d->env, path("model_base.onnx").c_str(), options);
+            token = std::make_unique<Ort::Session>(*d->env, path("model_token.onnx").c_str(), options);
         }
         Io baseIo = ioOf(*base), tokenIo = ioOf(*token);
         if (baseIo.input("x") < 0 || baseIo.output("hidden") < 0 || tokenIo.input("x") < 0

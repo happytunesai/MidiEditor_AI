@@ -16,6 +16,10 @@
  *     use MuScriptor's download asks to accept.
  *  6. NativeDevice: where the CUDA 12 / cuDNN 9 DLLs are looked for (toolkits
  *     newest first, cuDNN's install layout, PATH), version text.
+ *  7. NativeRuntime: the runtime that is downloaded on demand - where it is
+ *     looked for, which of several is taken, what counts as complete, the
+ *     check of every file against its SHA-256, and the hosted file lists
+ *     against the packages the editor is built with.
  */
 
 #include <QtTest/QtTest>
@@ -26,6 +30,7 @@
 
 #include "../src/generator/NativeDevice.h"
 #include "../src/generator/NativeModels.h"
+#include "../src/generator/NativeRuntime.h"
 
 class TestNativeModels : public QObject {
     Q_OBJECT
@@ -277,6 +282,108 @@ private slots:
         touch(dir.filePath(QStringLiteral("beat_frontend.onnx")));
         QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::BeatThis);
         QCOMPARE(NativeModels::checkFolder(dir.path()), QString());
+    }
+
+    void runtime_whereAndWhich() {
+        using namespace NativeRuntime;
+        // next to the exe first, then the downloaded packages of the version the editor is built with
+        QCOMPARE(candidateFolders(QStringLiteral("C:/app/bin"), QStringLiteral("C:/data/runtime"), QStringLiteral("1.24.4")),
+                 (QStringList{QStringLiteral("C:/app/bin"), QStringLiteral("C:/data/runtime/onnxruntime-1.24.4-gpu"),
+                              QStringLiteral("C:/data/runtime/onnxruntime-1.24.4-cpu")}));
+        // built against no known version: only what sits next to the exe
+        QCOMPARE(candidateFolders(QStringLiteral("C:/app/bin"), QStringLiteral("C:/data/runtime"), QString()),
+                 QStringList{QStringLiteral("C:/app/bin")});
+
+        QTemporaryDir exe, gpu, cpu, empty, odd;
+        QVERIFY(exe.isValid() && gpu.isValid() && cpu.isValid() && empty.isValid() && odd.isValid());
+        touch(exe.filePath(QStringLiteral("onnxruntime.dll")));
+        touch(cpu.filePath(QStringLiteral("onnxruntime.dll")));
+        touch(gpu.filePath(QStringLiteral("onnxruntime.dll")));
+        touch(gpu.filePath(QStringLiteral("onnxruntime_providers_cuda.dll")));
+        touch(odd.filePath(QStringLiteral("onnxruntime_providers_cuda.dll")));   // the provider without the runtime
+        QCOMPARE(kindIn(empty.path()), Kind::None);
+        QCOMPARE(kindIn(QString()), Kind::None);
+        QCOMPARE(kindIn(odd.path()), Kind::None);
+        QCOMPARE(kindIn(cpu.path()), Kind::Cpu);
+        QCOMPARE(kindIn(gpu.path()), Kind::Gpu);
+        // a downloaded graphics card package wins over a processor-only runtime next to the exe;
+        // within a kind the candidates' order stays
+        QCOMPARE(runtimeFolders({exe.path(), gpu.path(), cpu.path(), empty.path(), odd.path()}),
+                 (QStringList{gpu.path(), exe.path(), cpu.path()}));
+        QCOMPARE(runtimeFolders({exe.path(), cpu.path()}), (QStringList{exe.path(), cpu.path()}));
+        QVERIFY(runtimeFolders({empty.path(), odd.path()}).isEmpty());
+    }
+
+    void runtime_onlyTheExpectedFiles() {
+        using namespace NativeRuntime;
+        Package p;
+        p.kind = Kind::Cpu;
+        p.version = QStringLiteral("0");
+        p.files << File{QStringLiteral("x-a.dll"), QStringLiteral("a.dll"), 5,
+                        QByteArray("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")};   // "hello"
+        p.files << File{QStringLiteral("x-b.dll"), QStringLiteral("b.dll"), 6,
+                        QByteArray("711e9609339e92b03ddc0a211827dba421f38f9ed8b9d806e1ffdd8c15ffa03d")};   // "world!"
+        QCOMPARE(p.bytes(), qint64(11));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("a.dll is missing")));
+        QVERIFY(!isComplete(p, dir.path()));
+        touch(dir.filePath(QStringLiteral("a.dll")), "hello");
+        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("b.dll is missing")));
+        // an unfinished download: the size gives it away without reading the file
+        touch(dir.filePath(QStringLiteral("b.dll")), "wor");
+        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("b.dll has the wrong size")));
+        QVERIFY(!isComplete(p, dir.path()));
+        // the right size and another content: complete at a glance, refused by its hash
+        touch(dir.filePath(QStringLiteral("b.dll")), "w0rld!");
+        QVERIFY(isComplete(p, dir.path()));
+        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("b.dll is not the expected file")));
+        touch(dir.filePath(QStringLiteral("b.dll")), "world!");
+        QCOMPARE(verify(p, dir.path()), QString());
+        QVERIFY(isComplete(p, dir.path()));
+        QCOMPARE(sha256Of(dir.filePath(QStringLiteral("a.dll"))),
+                 QByteArray("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"));
+        QVERIFY(sha256Of(dir.filePath(QStringLiteral("none.dll"))).isEmpty());
+        // nothing to compare with is never fine
+        QVERIFY(!verify(Package(), dir.path()).isEmpty());
+        QVERIFY(!isComplete(Package(), dir.path()));
+    }
+
+    void runtime_whatIsHosted() {
+        using namespace NativeRuntime;
+        QVERIFY(!package(Kind::None).isValid());
+        if (version().isEmpty()) QSKIP("built without ONNX Runtime");
+        const Package cpu = package(Kind::Cpu), gpu = package(Kind::Gpu);
+        if (!cpu.isValid()) QSKIP("the files of this ONNX Runtime version are not hosted");
+        QVERIFY(gpu.isValid());
+        QCOMPARE(cpu.version, version());
+        QVERIFY(baseUrl().contains(version()));
+        QSet<QString> assets;
+        for (const Package &p : {cpu, gpu}) {
+            QSet<QString> names;
+            for (const File &f : p.files) {
+                QVERIFY2(!assets.contains(f.asset), qPrintable(f.asset));   // one name per file where they are hosted
+                assets.insert(f.asset);
+                names.insert(f.name);
+                QVERIFY(f.bytes > 0);
+                QCOMPARE(int(f.sha256.size()), 64);
+                QCOMPARE(f.sha256, f.sha256.toLower());
+                QCOMPARE(fileUrl(f), baseUrl() + f.asset);
+            }
+            QVERIFY(names.contains(QStringLiteral("onnxruntime.dll")));
+            // the CUDA provider is what makes the graphics card package one
+            QCOMPARE(names.contains(QStringLiteral("onnxruntime_providers_cuda.dll")), p.kind == Kind::Gpu);
+        }
+        QVERIFY(gpu.bytes() > cpu.bytes());
+#ifdef MIDIEDITOR_ORT_CPU_DIR
+        // what a download is checked against is what the editor is built with
+        QCOMPARE(verify(cpu, QStringLiteral(MIDIEDITOR_ORT_CPU_DIR)), QString());
+#endif
+#ifdef MIDIEDITOR_ORT_GPU_DIR
+        QCOMPARE(verify(gpu, QStringLiteral(MIDIEDITOR_ORT_GPU_DIR)), QString());
+        // ... and the two packages' files are not interchangeable
+        QVERIFY(!verify(cpu, QStringLiteral(MIDIEDITOR_ORT_GPU_DIR)).isEmpty());
+#endif
     }
 
     void device_candidateFoldersAndVersions() {

@@ -71,6 +71,21 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     intro->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(intro);
 
+    auto *runtimeRow = new QHBoxLayout();
+    _runtimeLabel = new QLabel(this);
+    _runtimeLabel->setWordWrap(true);
+    _runtimeButton = new QPushButton(this);
+    _runtimeGpuButton = new QPushButton(this);
+    _runtimeGpuButton->setToolTip(tr("For an NVIDIA graphics card: the runtime's GPU build with its CUDA provider. The "
+                                     "card also needs a current driver, the CUDA Toolkit 12.x and cuDNN 9 - the GPU box "
+                                     "next to \"Models...\" says what is missing."));
+    runtimeRow->addWidget(_runtimeLabel, 1);
+    runtimeRow->addWidget(_runtimeButton);
+    runtimeRow->addWidget(_runtimeGpuButton);
+    layout->addLayout(runtimeRow);
+    connect(_runtimeButton, &QPushButton::clicked, this, [this]() { downloadRuntime(NativeRuntime::Kind::Cpu); });
+    connect(_runtimeGpuButton, &QPushButton::clicked, this, [this]() { downloadRuntime(NativeRuntime::Kind::Gpu); });
+
     auto *searchRow = new QHBoxLayout();
     _search = new QLineEdit(this);
     _search->setPlaceholderText(tr("Search Hugging Face (e.g. midi-model) or enter a repo id (user/name)"));
@@ -411,7 +426,85 @@ void NativeModelsDialog::checkCandidate(const QString &repo, bool entered) {
     });
 }
 
+void NativeModelsDialog::updateRuntimeRow() {
+    const NativeRuntime::Status s = NativeRuntime::status();
+    const bool busy = downloading();
+    const NativeRuntime::Package cpu = NativeRuntime::package(NativeRuntime::Kind::Cpu);
+    const NativeRuntime::Package gpu = NativeRuntime::package(NativeRuntime::Kind::Gpu);
+    const QString v = NativeRuntime::version();
+    QString text;
+    bool offerCpu = false, offerGpu = false;
+    if (!s.built) {
+        text = tr("This build of the editor cannot run models on this PC.");
+    } else if (s.installed == NativeRuntime::Kind::None) {
+        if (cpu.isValid()) {
+            text = tr("Models on this PC run on ONNX Runtime %1. It is not installed yet - a download of %2, once.")
+                       .arg(v, sizeText(qMax<qint64>(1, cpu.bytes() >> 20)));
+            offerCpu = true;
+            offerGpu = gpu.isValid();
+        } else {
+            text = tr("Models on this PC need ONNX Runtime %1 next to the editor.").arg(v);
+        }
+    } else if (s.installed == NativeRuntime::Kind::Cpu) {
+        text = tr("Runtime: ONNX Runtime %1, on the processor.").arg(v);
+        offerGpu = gpu.isValid();
+    } else {
+        text = tr("Runtime: ONNX Runtime %1, on the processor and the graphics card.").arg(v);
+    }
+    // a runtime of the other kind is already in the process: the new one counts from the next start
+    if (s.loaded && s.installed != NativeRuntime::Kind::None && s.loadedKind != s.installed) {
+        text += QLatin1Char(' ') + tr("Restart the editor to use it.");
+    }
+    _runtimeLabel->setText(text);
+    _runtimeButton->setText(tr("Download runtime (%1)").arg(sizeText(qMax<qint64>(1, cpu.bytes() >> 20))));
+    _runtimeGpuButton->setText(s.installed == NativeRuntime::Kind::None
+                                   ? tr("With graphics card support (%1)").arg(sizeText(gpu.bytes() >> 20))
+                                   : tr("Add graphics card support (%1)").arg(sizeText(gpu.bytes() >> 20)));
+    _runtimeButton->setVisible(offerCpu);
+    _runtimeGpuButton->setVisible(offerGpu);
+    _runtimeButton->setEnabled(!busy);
+    _runtimeGpuButton->setEnabled(!busy);
+}
+
+QString NativeModelsDialog::downloadFolder() const {
+    return _runtime.isValid() ? NativeRuntime::folderOf(_runtime.kind) : NativeModels::folderOf(_downloading);
+}
+
+void NativeModelsDialog::downloadRuntime(NativeRuntime::Kind kind) {
+    if (downloading()) return;
+    const NativeRuntime::Package package = NativeRuntime::package(kind);
+    if (!package.isValid()) return;
+    const QString folder = NativeRuntime::folderOf(kind);
+    if (!QDir().mkpath(folder)) {
+        QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
+        return;
+    }
+    const QStorageInfo storage(folder);
+    if (storage.isValid() && storage.bytesAvailable() < package.bytes() * 11 / 10) {
+        QMessageBox::warning(this, tr("Download"),
+                             tr("Not enough disk space: %1 needed, %2 free.")
+                                 .arg(sizeText(package.bytes() * 11 / 10 >> 20), sizeText(storage.bytesAvailable() >> 20)));
+        return;
+    }
+    _runtime = package;
+    _downloading = NativeModels::CatalogEntry();
+    _downloading.id = QStringLiteral("onnxruntime");
+    _downloading.name = kind == NativeRuntime::Kind::Gpu ? tr("ONNX Runtime with graphics card support")
+                                                         : tr("ONNX Runtime");
+    _files.clear();
+    for (const NativeRuntime::File &f : package.files) _files << f.asset;
+    _done.clear();
+    _bytesBefore = 0;
+    _bytesTotal = package.bytes();
+    _progress->setValue(0);
+    _progress->setVisible(true);
+    _status->setText(tr("Downloading %1...").arg(_downloading.name));
+    refresh();
+    downloadNext();
+}
+
 void NativeModelsDialog::updateButtons() {
+    updateRuntimeRow();
     const Row *row = currentRow();
     const bool busy = downloading();
     const bool installed = row && NativeModels::checkFolder(row->folder).isEmpty();
@@ -448,13 +541,37 @@ void NativeModelsDialog::download() {
     if (!row || row->own || downloading()) return;
     const NativeModels::CatalogEntry entry = row->entry;
     const NativeModels::RepoInfo info = _info.value(entry.repo.toLower());
-    const QString folder = NativeModels::folderOf(entry);
     const bool found = row->found;   // the row is gone once a dialog has run
     if (!entry.terms.isEmpty() && !confirmTerms(entry)) {
         _status->setText(tr("%1 was not downloaded.").arg(entry.name));
         return;
     }
     if (downloading()) return;
+    // nothing runs without the runtime: fetch it first, then the model
+    const NativeRuntime::Package runtime = NativeRuntime::package(NativeRuntime::Kind::Cpu);
+    if (NativeRuntime::built() && !NativeRuntime::installed() && runtime.isValid()) {
+        const auto answer = QMessageBox::question(
+            this, tr("Runtime"),
+            tr("Models on this PC run on ONNX Runtime %1, which is not installed yet (%2, downloaded once into the "
+               "editor's data folder). Download it now, before %3?")
+                .arg(NativeRuntime::version(), sizeText(qMax<qint64>(1, runtime.bytes() >> 20)), entry.name),
+            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
+        if (answer == QMessageBox::Cancel || downloading()) return;
+        if (answer == QMessageBox::Yes) {
+            _afterRuntime = entry;
+            _afterRuntimeInfo = info;
+            _afterRuntimeFound = found;
+            downloadRuntime(NativeRuntime::Kind::Cpu);
+            if (!downloading()) _afterRuntime = NativeModels::CatalogEntry();  // it did not start
+            return;
+        }
+    }
+    startDownload(entry, info, found);
+}
+
+void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, const NativeModels::RepoInfo &info,
+                                       bool found) {
+    const QString folder = NativeModels::folderOf(entry);
     if (!QDir().mkpath(folder)) {
         QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
         return;
@@ -538,7 +655,17 @@ void NativeModelsDialog::downloadNext() {
         return;
     }
     const QString path = _files.takeFirst();
-    const QString local = QDir(NativeModels::folderOf(_downloading)).filePath(QFileInfo(path).fileName() + QStringLiteral(".part"));
+    QString name = QFileInfo(path).fileName();
+    QString url = NativeModels::fileUrl(_downloading.repo, path);
+    if (_runtime.isValid()) {
+        // the runtime's files have their own names where they are hosted
+        for (const NativeRuntime::File &f : _runtime.files) {
+            if (f.asset != path) continue;
+            name = f.name;
+            url = NativeRuntime::fileUrl(f);
+        }
+    }
+    const QString local = QDir(downloadFolder()).filePath(name + QStringLiteral(".part"));
     _file = new QFile(local, this);
     if (!_file->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         const QString error = _file->errorString();
@@ -548,7 +675,7 @@ void NativeModelsDialog::downloadNext() {
         return;
     }
     _writeFailed = false;
-    QNetworkRequest request{QUrl(NativeModels::fileUrl(_downloading.repo, path))};
+    QNetworkRequest request{QUrl(url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MidiEditor AI"));
     request.setTransferTimeout(120000);  // inactivity, not a cap: big files take minutes
@@ -596,8 +723,9 @@ void NativeModelsDialog::downloadNext() {
 
 void NativeModelsDialog::finishDownload(const QString &failure) {
     const NativeModels::CatalogEntry entry = _downloading;
+    const NativeRuntime::Package runtime = _runtime;
     QString error = failure;
-    const QString folder = NativeModels::folderOf(entry);
+    const QString folder = downloadFolder();
     if (error.isEmpty()) {
         // complete: the .part files become the model
         for (const QString &part : _done) {
@@ -608,7 +736,15 @@ void NativeModelsDialog::finishDownload(const QString &failure) {
                 break;
             }
         }
-        if (error.isEmpty() && entry.files.isEmpty() && !entry.hasConfig) {
+        // executable code: only the very files the editor was built to expect are kept
+        if (error.isEmpty() && runtime.isValid()) {
+            const QString bad = NativeRuntime::verify(runtime, folder);
+            if (!bad.isEmpty()) {
+                error = tr("the download is not the expected runtime (%1)").arg(bad);
+                for (const NativeRuntime::File &f : runtime.files) QFile::remove(QDir(folder).filePath(f.name));
+            }
+        }
+        if (error.isEmpty() && !runtime.isValid() && entry.files.isEmpty() && !entry.hasConfig) {
             // a fine-tune without config.json uses its base's tokenizer
             QFile config(QDir(folder).filePath(QStringLiteral("config.json")));
             if (config.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -626,7 +762,23 @@ void NativeModelsDialog::finishDownload(const QString &failure) {
     _done.clear();
     _files.clear();
     _downloading = NativeModels::CatalogEntry();
+    _runtime = NativeRuntime::Package();
     _progress->setVisible(false);
+    if (runtime.isValid()) {
+        const NativeModels::CatalogEntry next = _afterRuntime;
+        _afterRuntime = NativeModels::CatalogEntry();
+        if (!error.isEmpty()) {
+            _status->setText(tr("Download of %1 stopped: %2").arg(entry.name, error));
+            refresh();
+            return;
+        }
+        NativeDevice::check(true);   // the graphics card may be usable now
+        _status->setText(tr("%1 is installed.").arg(entry.name));
+        NativeModels::instance()->notifyChanged();
+        refresh();
+        if (!next.id.isEmpty()) startDownload(next, _afterRuntimeInfo, _afterRuntimeFound);
+        return;
+    }
     if (error.isEmpty()) {
         _status->setText(tr("%1 is installed.").arg(entry.name) + QLatin1Char(' ') + whereUsed(entry));
         noteInstalled(folder);

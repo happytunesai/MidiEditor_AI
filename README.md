@@ -206,7 +206,7 @@ Drop an audio file (wav, mp3, flac, ogg, m4a ...) onto the editor or the Transcr
 
 ### Models on your PC
 
-**Models...** on each of the three tabs opens the model manager. A model that runs inside the editor needs no Python, no server and no account, and nothing leaves the machine. Nothing is bundled - you download what you want.
+**Models...** on each of the three tabs opens the model manager. A model that runs inside the editor needs no Python, no server and no account, and nothing leaves the machine. Nothing is bundled - you download what you want. That includes the runtime the models run on (ONNX Runtime): the model manager fetches it the first time it is needed, about 14 MB for the processor or about 290 MB with graphics card support, and checks every file against its checksum.
 
 | Model | Used for | By | License | Source |
 |-------|----------|----|---------|--------|
@@ -715,7 +715,7 @@ https://github.com/user-attachments/assets/789ad60b-69d1-46aa-acce-4970f6e2acf2
 - **Visual Studio 2019/2022** (MSVC Build Tools)
 - **Qt 6.5.3** (with Multimedia module)
 - **CMake 3.20+**
-- *Optional:* **ONNX Runtime** for the models that run inside the editor (native MidiCreator models, Transcribe) - the NuGet package `Microsoft.ML.OnnxRuntime` unpacked to `onnxruntime/ort-cpu-<version>` (or `-DONNXRUNTIME_ROOT=...`); the GPU package `Microsoft.ML.OnnxRuntime.Gpu.Windows` next to it as `onnxruntime/ort-gpu-<version>` adds the graphics card. Without it the editor builds as before and offers no native models.
+- *Optional:* **ONNX Runtime** for the models that run inside the editor (native MidiCreator models, Transcribe) - the NuGet package `Microsoft.ML.OnnxRuntime` unpacked to `onnxruntime/ort-cpu-<version>` (or `-DONNXRUNTIME_ROOT=...`); the GPU package `Microsoft.ML.OnnxRuntime.Gpu.Windows` next to it as `onnxruntime/ort-gpu-<version>` adds the graphics card. Without it the editor builds as before and offers no native models. The DLL is delay-loaded; `-DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF` leaves it out of the bin folder, as the release builds do, and the model manager then downloads it on demand.
 
 ### Build
 

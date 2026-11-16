@@ -14356,11 +14356,33 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   as a candidate), the landing and download pages. With 3.0 the features are no longer
   experimental: the word is gone from the panels, the tab tooltips, the tool texts the
   AI reads and the source comments (the CMake option keeps its name
-  MIDIEDITOR_EXPERIMENTAL_GENERATOR for now). **Release blocker to plan:** CI has no
-  ONNX Runtime step - a release build would show the tabs but offer no models on the PC
-  and no transcription; the runtime has to be fetched in CI and shipped, and the GPU
-  package (CUDA provider, several hundred MB) needs a decision: in the zip, a separate
-  download, or source builds only.
+  MIDIEDITOR_EXPERIMENTAL_GENERATOR for now).
+  **The runtime on demand (decided and built 2026-11-16):** nobody who does not use the
+  models has to download ONNX Runtime; whoever wants them gets it when it is needed, the
+  way the SoundFonts are offered. The editor is still built against ONNX Runtime, but
+  `onnxruntime.dll` is delay-loaded (`/DELAYLOAD`), so an installation without it starts
+  and works as before. `NativeRuntime` finds a runtime - next to the exe (a developer's
+  build; `MIDIEDITOR_BUNDLE_ONNXRUNTIME`, ON locally, OFF in CI) or downloaded into
+  `<data dir>/runtime/onnxruntime-<version>-cpu|gpu` (kept across updates) - prefers one
+  with the CUDA provider, checks a downloaded one file by file against the SHA-256 the
+  editor was built with (it is executable code), and loads it before the first use; the
+  four generators create their ONNX Runtime environment at the first load instead of at
+  construction. The model manager has a runtime row (what is installed; "Download
+  runtime", 14 MB; graphics card support, 290 MB) and asks for the runtime before a
+  model's download when it is missing, then goes on with the model. The graphics card
+  check asks the runtime in use instead of a compile-time flag. Hosting: the unchanged
+  files of Microsoft's packages (MIT) in a release of the project's repository,
+  `onnxruntime-<version>`, like `soundfonts` - it must not be marked "Latest", the update
+  check asks GitHub for the latest release. CI fetches the SDK (headers and import
+  library) from NuGet and configures with the DLL not bundled.
+  Checked: the exe lists onnxruntime.dll as a delay-load dependency; the editor starts and
+  closes without the DLLs next to it; a real transcription (MuScriptor and the beat
+  tracker) and the Orpheus model test run through the changed loading; the hosted file
+  list is tested against the packages the editor is built with. Open: the release with
+  the files does not exist yet (prepared outside the repository), so a real download has
+  not run; the first use of the delay-loaded DLL inside the editor itself and the runtime
+  row have not been seen on screen; the CI step has not run; no test loads a
+  midi-composer model through the changed code.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

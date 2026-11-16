@@ -1,5 +1,7 @@
 #include "BeatTracker.h"
 
+#include "NativeRuntime.h"
+
 #include "BeatGrid.h"
 
 #include <QDir>
@@ -64,7 +66,8 @@ std::vector<float> BeatTracker::aggregate(const std::vector<std::vector<float>> 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 struct BeatTracker::Private {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "BeatThis"};
+    // made at the first load(): the runtime's DLL is only in the process from then on
+    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> frontend;
     std::unique_ptr<Ort::Session> model;
     QString folder;
@@ -136,6 +139,14 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
                                 "beat_this.json).").arg(dir);
         return false;
     }
+    // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
+    if (!NativeRuntime::ensureLoaded(error)) return false;
+    try {
+        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "BeatThis");
+    } catch (const Ort::Exception &e) {
+        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
+        return false;
+    }
     QFile configFile(configPath(folder));
     const QJsonObject cfg = configFile.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(configFile.readAll()).object()
                                                                  : QJsonObject();
@@ -170,16 +181,16 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
         const std::string front = frontendPath(folder).toStdString();
         const std::string net = modelPath(folder).toStdString();
 #endif
-        auto frontend = std::make_unique<Ort::Session>(d->env, front.c_str(), cpuOptions);
+        auto frontend = std::make_unique<Ort::Session>(*d->env, front.c_str(), cpuOptions);
         std::unique_ptr<Ort::Session> model;
         try {
-            model = std::make_unique<Ort::Session>(d->env, net.c_str(), options);
+            model = std::make_unique<Ort::Session>(*d->env, net.c_str(), options);
         } catch (const std::exception &e) {
             if (!cuda) throw;
             d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
                                 .arg(QString::fromLocal8Bit(e.what()));
             cuda = false;
-            model = std::make_unique<Ort::Session>(d->env, net.c_str(), cpuOptions);
+            model = std::make_unique<Ort::Session>(*d->env, net.c_str(), cpuOptions);
         }
         d->cuda = cuda;
         d->wantedGpu = gpu;

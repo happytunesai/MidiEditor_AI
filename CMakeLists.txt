@@ -99,7 +99,10 @@ option(MIDIEDITOR_ENABLE_COLLAB "Enable collaboration features (PR-style async e
 # ON on the experimental/midicreator branch only - any merge to main must flip
 # the default to OFF so release builds never contain it (playground rule:
 # source-only).
-option(MIDIEDITOR_EXPERIMENTAL_GENERATOR "Experimental MidiCreator (MIDI-generation models)" ON)
+option(MIDIEDITOR_EXPERIMENTAL_GENERATOR "MidiCreator, Song Plan, Transcribe (MIDI-generation and transcription models)" ON)
+# ONNX Runtime's DLLs next to the exe (a developer's build). OFF for a release: the editor
+# then starts without them and the model manager downloads the runtime when it is wanted.
+option(MIDIEDITOR_BUNDLE_ONNXRUNTIME "Copy the ONNX Runtime DLLs next to the editor" ON)
 if(PLAT_LINUX)
     execute_process(COMMAND lsb_release -si OUTPUT_VARIABLE LINUX_DISTRO OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     if(LINUX_DISTRO STREQUAL "Ubuntu")
@@ -417,17 +420,30 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         endif()
         if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/build/native/include/onnxruntime_cxx_api.h"
            AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
-            target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+            # the version, from the package's folder name (ort-cpu-1.24.4): which runtime the
+            # model manager offers to download (NativeRuntime)
+            get_filename_component(_ort_root_name "${ONNXRUNTIME_ROOT}" NAME)
+            string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" ONNXRUNTIME_VERSION "${_ort_root_name}")
+            target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1
+                                                            MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
             target_include_directories(MidiEditorAI PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
             target_link_libraries(MidiEditorAI PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            # Delay-loaded: the editor starts without onnxruntime.dll. NativeRuntime brings
+            # it into the process - from next to the exe or from the downloaded runtime -
+            # before the first use.
+            if(MSVC)
+                target_link_options(MidiEditorAI PRIVATE "/DELAYLOAD:onnxruntime.dll")
+                target_link_libraries(MidiEditorAI PRIVATE delayimp)
+            endif()
             set(ONNXRUNTIME_DLLS "${ONNXRUNTIME_BIN}/onnxruntime.dll" "${ONNXRUNTIME_BIN}/onnxruntime_providers_shared.dll")
             if(ONNXRUNTIME_CUDA)
-                target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
                 list(APPEND ONNXRUNTIME_DLLS "${ONNXRUNTIME_BIN}/onnxruntime_providers_cuda.dll")
             endif()
-            add_custom_command(TARGET MidiEditorAI POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} $<TARGET_FILE_DIR:MidiEditorAI>/
-                COMMENT "Copying ONNX Runtime (native generator)")
+            if(MIDIEDITOR_BUNDLE_ONNXRUNTIME)
+                add_custom_command(TARGET MidiEditorAI POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} $<TARGET_FILE_DIR:MidiEditorAI>/
+                    COMMENT "Copying ONNX Runtime (native generator)")
+            endif()
             if(ONNXRUNTIME_CUDA)
                 message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT}, GPU build (CUDA) from ${ONNXRUNTIME_BIN}")
             else()
@@ -437,7 +453,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
             message(STATUS "Native generator: DISABLED (no ONNX Runtime in onnxruntime/ort-cpu-*)")
         endif()
     endif()
-    message(STATUS "Experimental MidiCreator: ENABLED")
+    message(STATUS "MidiCreator: ENABLED")
 else()
     message(STATUS "Experimental MidiCreator: DISABLED")
 endif()

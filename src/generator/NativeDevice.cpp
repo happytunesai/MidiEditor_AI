@@ -1,5 +1,7 @@
 #include "NativeDevice.h"
 
+#include "NativeRuntime.h"
+
 #include "NativeModels.h"
 
 #include "../AppPaths.h"
@@ -28,7 +30,6 @@ namespace NativeDevice {
 namespace {
 
 const QString kDeviceKey = QStringLiteral("Generator/native_device");
-const QString kProviderDll = QStringLiteral("onnxruntime_providers_cuda.dll");
 
 QString tr(const char *text) {
     return QCoreApplication::translate("NativeDevice", text);
@@ -69,19 +70,18 @@ QString nvidiaGpu() {
 
 CudaStatus runCheck() {
     CudaStatus s;
-#ifdef MIDIEDITOR_NATIVE_CUDA
-    s.built = true;
-#endif
+    // the runtime in use - the one next to the exe or the downloaded one - with the CUDA provider
+    s.built = NativeRuntime::hasCudaProvider();
     if (!s.built) {
-        s.missing << tr("this build of the editor has no GPU support (ONNX Runtime CPU package)");
+        s.missing << (NativeRuntime::built()
+                          ? tr("the runtime's graphics card support (\"Models...\" downloads it)")
+                          : tr("this build of the editor cannot run models on this PC"));
         return s;
     }
 #ifdef Q_OS_WIN
     s.gpu = nvidiaGpu();
     if (s.gpu.isEmpty()) s.missing << tr("no NVIDIA graphics card");
     const QString exeDir = AppPaths::exeDir();
-    if (!QFileInfo::exists(QDir(exeDir).filePath(kProviderDll)))
-        s.missing << tr("%1 next to the editor (ONNX Runtime GPU package)").arg(kProviderDll);
 
     QList<QPair<QString, QString>> env;
     const QProcessEnvironment pe = QProcessEnvironment::systemEnvironment();

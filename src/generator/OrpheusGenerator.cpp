@@ -1,5 +1,7 @@
 #include "OrpheusGenerator.h"
 
+#include "NativeRuntime.h"
+
 #include "OrpheusTokenizer.h"
 
 #include <QDir>
@@ -102,7 +104,8 @@ QVector<int> OrpheusGenerator::windowed(const QVector<int> &prime, int window) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 struct OrpheusGenerator::Private {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "Orpheus"};
+    // made at the first load(): the runtime's DLL is only in the process from then on
+    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> session;
     QString folder;
     QString deviceNote;     // why the graphics card is not used although asked for
@@ -279,6 +282,14 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
         *error = QStringLiteral("No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
         return false;
     }
+    // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
+    if (!NativeRuntime::ensureLoaded(error)) return false;
+    try {
+        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "Orpheus");
+    } catch (const Ort::Exception &e) {
+        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
+        return false;
+    }
     d->deviceNote.clear();
     d->cache.clear();
     d->gpuAllocator.reset();
@@ -305,7 +316,7 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
 #endif
         std::unique_ptr<Ort::Session> session;
         try {
-            session = std::make_unique<Ort::Session>(d->env, path.c_str(), options);
+            session = std::make_unique<Ort::Session>(*d->env, path.c_str(), options);
         } catch (const std::exception &e) {
             if (!cuda) throw;
             // e.g. a CUDA DLL that does not load: the processor instead
@@ -314,7 +325,7 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
             cuda = false;
             Ort::SessionOptions cpuOptions;
             cpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session>(d->env, path.c_str(), cpuOptions);
+            session = std::make_unique<Ort::Session>(*d->env, path.c_str(), cpuOptions);
         }
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;

@@ -1,5 +1,7 @@
 #include "MuScriptorGenerator.h"
 
+#include "NativeRuntime.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -64,7 +66,8 @@ int MuScriptorGenerator::chunkCount(qint64 samples, int chunkSamples) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 struct MuScriptorGenerator::Private {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "MuScriptor"};
+    // made at the first load(): the runtime's DLL is only in the process from then on
+    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> frontend;
     std::unique_ptr<Ort::Session> decoder;
     QString folder;
@@ -239,6 +242,14 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
                                 "muscriptor.json).").arg(dir);
         return false;
     }
+    // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
+    if (!NativeRuntime::ensureLoaded(error)) return false;
+    try {
+        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "MuScriptor");
+    } catch (const Ort::Exception &e) {
+        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
+        return false;
+    }
     QFile configFile(configPath(folder));
     const QJsonObject cfg = configFile.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(configFile.readAll()).object()
                                                                  : QJsonObject();
@@ -274,16 +285,16 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         const std::string dec = decoderPath(folder).toStdString();
 #endif
         // the front end stays on the processor: one short run per chunk
-        auto frontend = std::make_unique<Ort::Session>(d->env, front.c_str(), cpuOptions);
+        auto frontend = std::make_unique<Ort::Session>(*d->env, front.c_str(), cpuOptions);
         std::unique_ptr<Ort::Session> decoder;
         try {
-            decoder = std::make_unique<Ort::Session>(d->env, dec.c_str(), options);
+            decoder = std::make_unique<Ort::Session>(*d->env, dec.c_str(), options);
         } catch (const std::exception &e) {
             if (!cuda) throw;
             d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
                                 .arg(QString::fromLocal8Bit(e.what()));
             cuda = false;
-            decoder = std::make_unique<Ort::Session>(d->env, dec.c_str(), cpuOptions);
+            decoder = std::make_unique<Ort::Session>(*d->env, dec.c_str(), cpuOptions);
         }
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;
@@ -322,7 +333,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
                                     .arg(QString::fromLocal8Bit(e.what()));
                 d->gpuAllocator.reset();
                 cuda = false;
-                decoder = std::make_unique<Ort::Session>(d->env, dec.c_str(), cpuOptions);
+                decoder = std::make_unique<Ort::Session>(*d->env, dec.c_str(), cpuOptions);
             }
         }
         d->cuda = cuda;

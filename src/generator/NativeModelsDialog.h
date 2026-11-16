@@ -11,9 +11,13 @@
  * The exports made for the editor (Orpheus, MuScriptor, the beat tracker) are
  * in the same list; MuScriptor's conditions of use are confirmed before its
  * download.
+ * The runtime the models run on (ONNX Runtime, NativeRuntime) is not shipped
+ * with the editor: the row above the list offers it, and a model's download
+ * asks for it first when it is missing.
  */
 
 #include "NativeModels.h"
+#include "NativeRuntime.h"
 
 #include <QDialog>
 #include <QHash>
@@ -70,6 +74,14 @@ private:
     void search();
     void checkCandidate(const QString &repo, bool entered);
     void download();
+    /** Starts fetching a model's files (after the questions download() asks). */
+    void startDownload(const NativeModels::CatalogEntry &entry, const NativeModels::RepoInfo &info, bool found);
+    /** The runtime row: what is installed, and what can be downloaded. */
+    void updateRuntimeRow();
+    /** Fetches the runtime's processor or graphics card package. */
+    void downloadRuntime(NativeRuntime::Kind kind);
+    /** Where the files of the running download go. */
+    QString downloadFolder() const;
     /** The authors' conditions of use of a model that has some: shown, and
      *  true only when the user ticked that they accept them. Asked before
      *  every download of it; nothing is stored. */
@@ -90,6 +102,9 @@ private:
     QList<Row> _rows;
     QTreeWidget *_list = nullptr;
     QLabel *_details = nullptr;
+    QLabel *_runtimeLabel = nullptr;
+    QPushButton *_runtimeButton = nullptr;     ///< the processor package
+    QPushButton *_runtimeGpuButton = nullptr;  ///< the graphics card package
     QLineEdit *_search = nullptr;
     QPushButton *_searchButton = nullptr;
     QProgressBar *_progress = nullptr;
@@ -119,6 +134,10 @@ private:
     void noteInstalled(const QString &folder);
 
     NativeModels::CatalogEntry _downloading;  ///< empty id = none
+    NativeRuntime::Package _runtime;          ///< valid while the runtime is what is being downloaded
+    NativeModels::CatalogEntry _afterRuntime; ///< the model to fetch once the runtime is there
+    NativeModels::RepoInfo _afterRuntimeInfo;
+    bool _afterRuntimeFound = false;
     QStringList _files;           ///< repo paths still to fetch
     QStringList _done;            ///< local .part files finished
     QPointer<QNetworkReply> _reply;

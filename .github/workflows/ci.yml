@@ -133,6 +133,21 @@ jobs:
           Remove-Item fs.zip
           "- [x] **Dependencies** - Qt 6.5, MSVC 2019 x64, FluidSynth $v" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: "\U0001F9E0 Download ONNX Runtime SDK"
+        shell: pwsh
+        run: |
+          # Headers and import library only. The editor is built against ONNX
+          # Runtime (the models that run on the user's PC) but does not ship it:
+          # the DLL is delay-loaded and the model manager downloads the runtime
+          # when it is wanted (MIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF below). The
+          # version here must be one src/generator/NativeRuntime.cpp lists.
+          $v = "1.24.4"
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$v" -OutFile ort.zip
+          Expand-Archive ort.zip -DestinationPath "onnxruntime\ort-cpu-$v"
+          Remove-Item ort.zip
+          if (-not (Test-Path "onnxruntime\ort-cpu-$v\runtimes\win-x64\native\onnxruntime.lib")) { throw "ONNX Runtime SDK: onnxruntime.lib not found" }
+          "- [x] **ONNX Runtime SDK** - $v (headers + import library, runtime not bundled)" >> $env:GITHUB_STEP_SUMMARY
+
       - name: "\U0001F4C2 Unpack libsidplayfp"
         shell: pwsh
         run: |
@@ -151,7 +166,7 @@ jobs:
         shell: pwsh
         run: |
           $fsDir = "$env:GITHUB_WORKSPACE\fluidsynth\fluidsynth-v2.5.2-win10-x64-cpp11"
-          & cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release "-DFLUIDSYNTH_DIR=$fsDir"
+          & cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release "-DFLUIDSYNTH_DIR=$fsDir" -DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "- [x] **Configure** - CMake Release, NMake Makefiles" >> $env:GITHUB_STEP_SUMMARY
 

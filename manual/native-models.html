@@ -95,10 +95,38 @@ runs the models with ONNX Runtime, on the processor or on the graphics card.
 <div class="highlight-box">
 <p>&#x1F4A1; <b>Find it in:</b> the button <b>Models&hellip;</b> next to the model list of the
 <b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs. Nothing is bundled with the editor and
-nothing is downloaded unasked - each model is fetched when you ask for it.</p>
+nothing is downloaded unasked - the models and the runtime they run on are fetched when you ask for
+them.</p>
 </div>
 
 <div class="media-todo" data-media="screenshot" data-file="native-models-dialog.png">The "Native models" window: the list with Model / Author / Size / License / Status columns, one model installed, one downloading with the progress bar, the buttons below.<span class="media-file">Save as: <code>manual/screenshots/native-models-dialog.png</code></span></div>
+
+<hr>
+
+<h2 id="runtime">The runtime</h2>
+
+<p>
+The models run on ONNX Runtime, a library by Microsoft. It is not part of the editor's download, so
+nobody who does not use models on their PC has to fetch it. The row at the top of the model manager
+says what is installed and offers what is missing:
+</p>
+
+<ul>
+<li><b>Download runtime</b> fetches the runtime for the processor - a small download, once.</li>
+<li><b>With graphics card support</b> or <b>Add graphics card support</b> fetches the larger version
+that also runs the models on an NVIDIA graphics card. The button names the size.</li>
+</ul>
+
+<p>
+You do not have to think of it first: when you download a model and the runtime is not there yet, the
+model manager asks whether to fetch it, and continues with the model afterwards.
+</p>
+
+<p>
+The runtime is stored in the editor's data folder and stays there when the editor is updated. Every
+downloaded file is checked against its checksum before the editor uses it. After adding graphics card
+support to a runtime that is already in use, restart the editor.
+</p>
 
 <hr>
 
@@ -227,8 +255,9 @@ processor. The setting is shared by the MidiCreator, Song Plan and Transcribe ta
 </p>
 
 <p>
-For the graphics card the editor needs an NVIDIA card with a current driver, the CUDA Toolkit 12.x
-and cuDNN 9 for CUDA 12. It finds them in their install folders. When something is missing, the
+For the graphics card the editor needs the runtime's graphics card support (see
+<a href="#runtime">The runtime</a>), an NVIDIA card with a current driver, the CUDA Toolkit 12.x and
+cuDNN 9 for CUDA 12. It finds the last two in their install folders. When something is missing, the
 box's tooltip and the message that appears on ticking it name exactly what.
 </p>
 
