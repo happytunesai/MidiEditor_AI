@@ -289,7 +289,7 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
                             aggregate(downChunks, frames, d->chunk, d->border), d->fps, beats, downbeats);
         return true;
     } catch (const std::exception &e) {
-        *error = QStringLiteral("Tempo detection failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = NativeRuntime::runError(QStringLiteral("Tempo detection"), QString::fromLocal8Bit(e.what()), d->cuda);
         return false;
     }
 #else

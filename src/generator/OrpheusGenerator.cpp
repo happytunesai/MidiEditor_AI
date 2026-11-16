@@ -161,9 +161,10 @@ struct OrpheusGenerator::Private {
             if (!buf->data) {
                 cache.clear();
                 *error = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB) - fewer variants or a "
-                                        "shorter prompt would fit.")
+                                        "shorter prompt would fit. %3")
                              .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
-                             .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0);
+                             .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0)
+                             .arg(NativeRuntime::memoryHint(cuda));
                 return false;
             }
             cache.push_back(std::move(buf));
@@ -423,7 +424,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         d->cache.clear();  // the cache of ten variants is large: give it back
     } catch (const std::exception &e) {
         d->cache.clear();
-        *error = QStringLiteral("Generation failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = NativeRuntime::runError(QStringLiteral("Generation"), QString::fromLocal8Bit(e.what()), d->cuda);
         return {};
     }
     return out;
@@ -493,7 +494,7 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         d->cache.clear();
     } catch (const std::exception &e) {
         d->cache.clear();
-        *error = QStringLiteral("Inpainting failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = NativeRuntime::runError(QStringLiteral("Re-pitching"), QString::fromLocal8Bit(e.what()), d->cuda);
         return {};
     }
     return seqs;

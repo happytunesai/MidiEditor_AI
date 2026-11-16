@@ -124,7 +124,8 @@ model manager asks whether to fetch it, and continues with the model afterwards.
 
 <p>
 The runtime is stored in the editor's data folder and stays there when the editor is updated. Every
-downloaded file is checked against its checksum before the editor uses it. After adding graphics card
+downloaded file is checked against its checksum before the editor uses it, and a broken-off download
+continues where it stopped, as with the models. After adding graphics card
 support to a runtime that is already in use, restart the editor.
 </p>
 
@@ -165,6 +166,19 @@ appearing in a list.
 <li>When the status says <b>installed</b>, close the window. The panel that opened it selects the
 model you just installed.</li>
 </ol>
+
+<p>
+When the connection breaks off, the download tries again by itself a few times and continues where it
+stopped. If it still ends, what arrived stays: the model shows as <b>partly downloaded</b>, and the
+next <b>Download</b> continues from there instead of starting over. <b>Cancel download</b> removes the
+unfinished files.
+</p>
+
+<p>
+Before a model is used, every file is checked against the size and the checksum its page on Hugging
+Face publishes. A file that does not match is removed and downloaded again on the next try - a broken
+download never ends up as a model that fails later.
+</p>
 
 <table class="info-table">
 <tr><th>Button</th><th>What it does</th></tr>
@@ -262,8 +276,15 @@ box's tooltip and the message that appears on ticking it name exactly what.
 </p>
 
 <p>
+When the graphics card runs out of memory during a run - often because a game, a video or another
+model holds it - the run stops with a message that says so and names the way out: close what else uses
+the card, or untick <b>GPU</b> to run on the processor. A model that does not fit on the card when it
+is loaded runs on the processor by itself.
+</p>
+
+<p>
 The <a href="resource-monitor.html">Monitor</a> tab shows what a running model uses of the processor,
-the memory and the graphics card.
+the memory and the graphics card, and gives the models' memory back on request.
 </p>
 
 <hr>

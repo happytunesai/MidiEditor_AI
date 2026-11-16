@@ -49,6 +49,8 @@ private:
     void start();
     void onFinished();
     void openResult();
+    /** Selects the notes of the transcription's document not every reading had. */
+    void selectUnsure();
     void setStatus(const QString &text, bool error = false);
     QStringList checkedInstruments() const;
 
@@ -73,6 +75,7 @@ private:
     QPushButton *_start = nullptr;
     QPushButton *_cancel = nullptr;
     QPushButton *_open = nullptr;
+    QPushButton *_selectUnsure = nullptr;
     QProgressBar *_progress = nullptr;
     QLabel *_status = nullptr;
     QLabel *_noModel = nullptr;

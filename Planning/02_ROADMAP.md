@@ -14398,6 +14398,20 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   unchanged. Not built: MCP progress notifications on the open request - whether a client
   extends its time limit on them is the client's choice, the status tool works with all.
   Open: a real client run through a long job with the new answers.
+  **Built 2026-11-17 (all five points below):** model downloads are checked file by file
+  against the size and the hash the Hub publishes (`lfs.sha256` for large files, the blob
+  id for small ones) in a worker thread before anything is renamed into place - a file
+  that does not match is removed; the runtime goes through the same check. A dropped
+  connection is tried again (four times, 2/4/6/8 s) and a download continues with an HTTP
+  range where it stopped - also on the next Download after it ended (the parts stay, the
+  row says "partly downloaded"; Cancel removes them); both hosts answer ranges with 206
+  after their redirect, a server that ignores the range starts the part over.
+  `NativeRuntime::runError` turns a run's error into "the graphics card ran out of memory"
+  (or the main memory) with the way out, for transcription, tempo detection, generation
+  and re-pitching. `releaseModel()` on both backends (a fresh generator object; a running
+  job keeps its own reference) behind "Free Model Memory" in the Monitor tab. "Select
+  Unsure" in the Transcribe tab selects the notes below full velocity in the result's tab
+  (the service remembers the document the tab or a tool opened). Not seen on screen yet.
   **Before the release - from an outside second opinion (2026-11-16), what is taken up:**
   (1) model downloads get the same check the runtime has: the Hub's answer carries the
   SHA-256 of every large file, compare it after the download (today a model file is only

@@ -94,6 +94,12 @@ public:
     void start(const MidiComposerBackend::Request &request);
     void cancel();
     bool isRunning() const;
+    /** Lets go of the loaded model and its memory (the graphics card's too);
+     *  the next run loads it again. A run in progress keeps its own model
+     *  until it ends. */
+    void releaseModel();
+    /** A model is loaded, or a run is using one. */
+    bool holdsModel() const;
 
     // ---- pure helpers (unit-tested) ----------------------------------------
     /** True for our names of Orpheus' models ("Orpheus Large Fine-Tuned Model")

@@ -151,6 +151,32 @@ private slots:
         QCOMPARE(int(notes.size()), 112);
     }
 
+    void unsureNotes_counted() {
+        // the notes not every reading had - what "Select Unsure" picks
+        TranscribeService::Result r;
+        r.mergedReadings = 3;
+        r.request.markUnsure = true;
+        r.notesByVotes = {5, 25, 70};
+        QCOMPARE(TranscribeService::unsureNotes(r), 30);
+        r.request.markUnsure = false;   // written at one velocity: nothing to pick out
+        QCOMPARE(TranscribeService::unsureNotes(r), 0);
+        r.request.markUnsure = true;
+        r.mergedReadings = 1;           // one reading: every note is as sure as the next
+        r.notesByVotes.clear();
+        QCOMPARE(TranscribeService::unsureNotes(r), 0);
+        r.mergedReadings = 4;
+        r.notesByVotes = {0, 12, 3, 40};
+        QCOMPARE(TranscribeService::unsureNotes(r), 15);
+        // the document it was opened as is kept only while it exists
+        TranscribeService *service = TranscribeService::instance();
+        {
+            QObject document;
+            service->setResultDocument(&document);
+            QCOMPARE(service->resultDocument(), &document);
+        }
+        QVERIFY(!service->resultDocument());
+    }
+
     void audioFiles() {
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("C:/music/Song.WAV")));
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("take 3.mp3")));

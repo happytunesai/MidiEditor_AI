@@ -281,6 +281,15 @@ NativeBackend *GeneratorService::native() const {
     return _native;
 }
 
+void GeneratorService::releaseModels() {
+    _native->releaseModel();
+    _orpheus->releaseModel();
+}
+
+bool GeneratorService::holdsModels() const {
+    return _native->holdsModel() || _orpheus->holdsModel();
+}
+
 int GeneratorService::promptBudget(const QString &model) {
     return OrpheusBackend::isOrpheusModel(model) ? 2000 : kPromptEventBudget;
 }

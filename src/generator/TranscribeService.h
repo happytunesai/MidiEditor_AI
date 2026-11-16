@@ -150,6 +150,13 @@ public:
     /** The last finished job (empty midi when there is none). */
     const Result &lastResult() const { return _result; }
     const Evidence &evidence() const { return _evidence; }
+    /** The document the last result was opened as (the tab or a tool opens it);
+     *  null when there is none or it was closed. */
+    QObject *resultDocument() const { return _resultDocument.data(); }
+    void setResultDocument(QObject *document) { _resultDocument = document; }
+    /** The notes of a result with several readings that not every reading had
+     *  are written quieter: this many, 0 when nothing was marked. */
+    static int unsureNotes(const Result &result);
     /** evidence() is of this file as it is now, heard by this model (a name of
      *  NativeModels::transcribers(); empty = whichever), in at least
      *  \a readings readings? */
@@ -213,6 +220,7 @@ private:
     Request _request;
     Result _result;
     Evidence _evidence;
+    QPointer<QObject> _resultDocument;
     QElapsedTimer _timer;
     QPointer<QThread> _worker;
     std::shared_ptr<std::atomic<bool>> _cancel;

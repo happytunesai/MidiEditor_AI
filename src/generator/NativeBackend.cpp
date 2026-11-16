@@ -49,6 +49,16 @@ bool NativeBackend::isRunning() const {
     return _running;
 }
 
+void NativeBackend::releaseModel() {
+    // a run holds its own reference: it keeps the model until it ends, then it goes
+    _generator = std::make_shared<NativeGenerator>();
+}
+
+bool NativeBackend::holdsModel() const {
+    if (_worker && _worker->isRunning()) return true;
+    return !_generator->loadedFolder().isEmpty();
+}
+
 void NativeBackend::waitForWorker() {
     if (_worker) _worker->wait();
 }

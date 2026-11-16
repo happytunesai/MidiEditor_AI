@@ -213,6 +213,36 @@ bool hasCudaProvider() {
     return s.installed == Kind::Gpu;
 }
 
+bool isOutOfMemory(const QString &raw) {
+    static const char *const kSigns[] = {
+        "out of memory", "failed to allocate", "alloc_failed", "cudaerrormemoryallocation",
+        "bad_alloc", "not enough memory", "allocation failed", "memory allocation",
+    };
+    const QString text = raw.toLower();
+    for (const char *sign : kSigns)
+        if (text.contains(QLatin1String(sign))) return true;
+    return false;
+}
+
+QString memoryHint(bool gpu) {
+    return gpu ? QStringLiteral("Close what else uses the graphics card - a game, a video or stream, another model "
+                                "(the Monitor tab shows who holds video memory) - or untick GPU to run on the "
+                                "processor.")
+               : QStringLiteral("Close other programs, or choose a smaller model.");
+}
+
+QString runError(const QString &what, const QString &raw, bool gpu) {
+    if (!isOutOfMemory(raw)) return QStringLiteral("%1 failed: %2").arg(what, raw);
+    // the runtime's own words stay at the end, shortened, for whoever has to look into it
+    QString detail = raw.section(QLatin1Char('\n'), 0, 0).trimmed();
+    if (detail.size() > 160) detail = detail.left(157) + QStringLiteral("...");
+    return QStringLiteral("%1 stopped: %2 %3 (ONNX Runtime: %4)")
+        .arg(what,
+             gpu ? QStringLiteral("the graphics card ran out of memory.")
+                 : QStringLiteral("there is not enough free memory."),
+             memoryHint(gpu), detail);
+}
+
 bool ensureLoaded(QString *error) {
     if (!built()) {
         if (error) *error = QStringLiteral("This build has no ONNX Runtime - models on this PC are not available.");

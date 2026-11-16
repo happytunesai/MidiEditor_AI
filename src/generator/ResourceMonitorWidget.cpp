@@ -1,5 +1,6 @@
 #include "ResourceMonitorWidget.h"
 
+#include "GeneratorService.h"
 #include "MidiComposerBackend.h"
 #include "OrpheusBackend.h"
 
@@ -7,7 +8,9 @@
 #include "../ai/ProviderProfileStore.h"
 
 #include <QFrame>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -235,6 +238,26 @@ void ResourceMonitorWidget::buildUi() {
     _servers->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(_servers);
 
+    // the models inside the editor keep theirs loaded for the next run - until asked
+    auto *releaseRow = new QHBoxLayout();
+    _release = new QPushButton(tr("Free Model Memory"), content);
+    _release->setToolTip(tr("The models that run inside the editor (MidiCreator, Song Plan) keep their memory for "
+                            "the next run. This lets go of it - the graphics card's too, apart from a small part "
+                            "the driver keeps until the editor is closed. The next run loads the model again. "
+                            "The transcriber gives its memory back after every job by itself."));
+    connect(_release, &QPushButton::clicked, this, [this]() {
+        GeneratorService *service = GeneratorService::instance();
+        const bool running = service->native()->isRunning() || service->orpheus()->isRunning();
+        service->releaseModels();
+        _status->setText(running ? tr("A generation is running - its model lets go of the memory when it ends.")
+                                 : tr("The models let go of their memory. The next run loads them again."));
+        updateRelease();
+    });
+    _release->setEnabled(false);   // until it is known that a model is loaded
+    releaseRow->addWidget(_release);
+    releaseRow->addStretch(1);
+    layout->addLayout(releaseRow);
+
     auto *topTitle = new QLabel(tr("<b>Video memory by process</b>"), content);
     layout->addWidget(topTitle);
     _topVram = new QLabel(content);
@@ -259,6 +282,7 @@ void ResourceMonitorWidget::buildUi() {
 }
 
 void ResourceMonitorWidget::setActive(bool active) {
+    if (active) updateRelease();   // also where nothing is sampled
 #ifdef Q_OS_WIN
     if (_active == active) return;
     _active = active;
@@ -394,9 +418,14 @@ void ResourceMonitorWidget::requestSample() {
                               Qt::QueuedConnection);
 }
 
+void ResourceMonitorWidget::updateRelease() {
+    if (_release) _release->setEnabled(GeneratorService::instance()->holdsModels());
+}
+
 void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
     _waiting = false;
     if (!_active) return;
+    updateRelease();
 
     double modelsCpu = 0.0;
     qint64 modelsRam = 0;

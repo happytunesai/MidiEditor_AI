@@ -77,6 +77,8 @@ public:
         bool gated = false;       ///< needs an access request on Hugging Face
         qint64 onnxBytes = 0;
         QHash<QString, qint64> files;  ///< every file of the repo with its size
+        QHash<QString, QByteArray> sha256;   ///< large (LFS) files: their SHA-256, lower-case hex
+        QHash<QString, QByteArray> blobIds;  ///< small files: git's blob id (SHA-1), lower-case hex
         QString license;          ///< empty = none stated
         QString lastModified;
     };
@@ -157,6 +159,34 @@ public:
     /** "<folder name> (native, own)", numbered when \a taken has it. */
     static QString ownName(const QString &dir, const QStringList &taken);
     static RepoInfo parseRepoInfo(const QJsonObject &json);
+
+    /** One file of a download: where it comes from, where it goes, and what it
+     *  must be. It is written to target + ".part" and renamed when the whole
+     *  download is complete and checked. */
+    struct DownloadFile {
+        QString url;
+        QString target;
+        qint64 bytes = 0;    ///< 0 = not known
+        QByteArray sha256;   ///< lower-case hex, empty = not known
+        QByteArray gitSha1;  ///< the Hub's blob id of a small file, empty = not known
+    };
+    /** The files of an entry's download into \a folder, with what the Hub
+     *  says about each (sizes, hashes; nothing when \a info is not known). */
+    static QList<DownloadFile> downloadPlan(const CatalogEntry &entry, const RepoInfo &info, bool hasConfig,
+                                            const QString &folder);
+    /** Where the download of a file continues, from its .part: -1 = the part
+     *  is already complete, 0 = from the start, n = after the first n bytes. */
+    static qint64 resumeOffset(qint64 partBytes, qint64 expectedBytes);
+    /** Empty when the file at \a path is what \a file says - its size, then
+     *  its SHA-256 or blob id; else why not. */
+    static QString checkDownloaded(const QString &path, const DownloadFile &file);
+    /** git's (and the Hub's) blob id of a file's content: SHA-1 of
+     *  "blob <size>\0" followed by the content, lower-case hex. */
+    static QByteArray gitBlobSha1(const QByteArray &content);
+    /** Worth trying again (a dropped connection, a timeout, a busy server) -
+     *  not a file that is missing or not allowed. \a networkError is a
+     *  QNetworkReply::NetworkError, \a httpStatus 0 when there was none. */
+    static bool isRetryable(int networkError, int httpStatus);
     /** The model ids of a search answer (a JSON array of models). */
     static QStringList parseSearch(const QByteArray &json);
     /** "user/name" with the Hub's allowed characters? */

@@ -24,6 +24,7 @@
 #include <QWidget>
 
 class QLabel;
+class QPushButton;
 class QNetworkAccessManager;
 class QThread;
 class QTimer;
@@ -85,6 +86,8 @@ private:
     QLabel *_servers = nullptr;
     QLabel *_topVram = nullptr;
     QLabel *_status = nullptr;
+    QPushButton *_release = nullptr;   ///< the models inside the editor let go of their memory
+    void updateRelease();
 };
 
 #endif // RESOURCEMONITORWIDGET_H

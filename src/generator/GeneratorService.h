@@ -76,6 +76,12 @@ public:
     MidiComposerBackend *backend() const;
     OrpheusBackend *orpheus() const;
     NativeBackend *native() const;
+    /** The models that run inside the editor (midi-composer, Orpheus) let go
+     *  of their memory; they load again on the next run. The transcriber
+     *  gives its models back after every job anyway. */
+    void releaseModels();
+    /** One of them is loaded or in use. */
+    bool holdsModels() const;
     /** How many prompt events a model reads: midi-composer at most 512 (480
      *  leaves tokenizer slack), Orpheus up to 6656 tokens - more context is
      *  what it is best at ("good prime seed MIDI is everything"). */

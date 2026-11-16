@@ -70,6 +70,16 @@ OrpheusBackend::~OrpheusBackend() {
     waitForWorker();
 }
 
+void OrpheusBackend::releaseModel() {
+    // a run holds its own reference: it keeps the model until it ends, then it goes
+    _native = std::make_shared<OrpheusGenerator>();
+}
+
+bool OrpheusBackend::holdsModel() const {
+    if (_worker && _worker->isRunning()) return true;
+    return !_native->loadedFolder().isEmpty();
+}
+
 void OrpheusBackend::waitForWorker() {
     if (_worker) _worker->wait();
 }

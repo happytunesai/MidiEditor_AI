@@ -20,6 +20,9 @@
  *     looked for, which of several is taken, what counts as complete, the
  *     check of every file against its SHA-256, and the hosted file lists
  *     against the packages the editor is built with.
+ *  8. Downloads: the hashes the Hub gives, the plan of a download, where a
+ *     broken-off download continues, the check of a finished file, which
+ *     errors are tried again, and the message when memory runs out.
  */
 
 #include <QtTest/QtTest>
@@ -347,6 +350,139 @@ private slots:
         // nothing to compare with is never fine
         QVERIFY(!verify(Package(), dir.path()).isEmpty());
         QVERIFY(!isComplete(Package(), dir.path()));
+    }
+
+    void download_planAndHashes() {
+        // the Hub's answer: an LFS file's own SHA-256, a small file's blob id (an LFS file's
+        // blob id belongs to its pointer and is not used)
+        const NativeModels::RepoInfo info = NativeModels::parseRepoInfo(QJsonDocument::fromJson(R"({
+            "id": "happytunesai/muscriptor-small-onnx",
+            "siblings": [
+                {"rfilename": "decoder.onnx.data", "size": 214695936, "blobId": "aaaa",
+                 "lfs": {"sha256": "E6F0D9CF3D0C5B0A2E5B1A4C9D8E7F6A5B4C3D2E1F0A9B8C7D6E5F4A3B2C1D0E", "size": 214695936}},
+                {"rfilename": "muscriptor.json", "size": 550, "blobId": "CE013625030BA8DBA906F756967F9E9CA394464A"},
+                {"rfilename": "README.md", "size": 4910}
+            ]})").object());
+        QCOMPARE(info.sha256.value(QStringLiteral("decoder.onnx.data")),
+                 QByteArray("e6f0d9cf3d0c5b0a2e5b1a4c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e"));   // lower case
+        QVERIFY(!info.blobIds.contains(QStringLiteral("decoder.onnx.data")));
+        QCOMPARE(info.blobIds.value(QStringLiteral("muscriptor.json")), QByteArray("ce013625030ba8dba906f756967f9e9ca394464a"));
+        QVERIFY(!info.sha256.contains(QStringLiteral("muscriptor.json")));
+        QVERIFY(!info.sha256.contains(QStringLiteral("README.md")) && !info.blobIds.contains(QStringLiteral("README.md")));
+
+        // the plan: every file of the entry, into the folder under its own name, with what the Hub said
+        NativeModels::CatalogEntry mus, composer;
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("muscriptor-small"), &mus));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("tv2o-medium"), &composer));
+        const QList<NativeModels::DownloadFile> plan = NativeModels::downloadPlan(mus, info, false, QStringLiteral("C:/m"));
+        QCOMPARE(int(plan.size()), int(mus.files.size()));
+        for (const NativeModels::DownloadFile &f : plan) {
+            QVERIFY(f.url.startsWith(QStringLiteral("https://huggingface.co/happytunesai/muscriptor-small-onnx/resolve/main/")));
+            QVERIFY(f.target.startsWith(QStringLiteral("C:/m/")));
+            if (f.target.endsWith(QStringLiteral("/decoder.onnx.data"))) {
+                QCOMPARE(f.bytes, qint64(214695936));
+                QCOMPARE(int(f.sha256.size()), 64);
+                QVERIFY(f.gitSha1.isEmpty());
+            } else if (f.target.endsWith(QStringLiteral("/muscriptor.json"))) {
+                QCOMPARE(f.bytes, qint64(550));
+                QVERIFY(f.sha256.isEmpty());
+                QCOMPARE(int(f.gitSha1.size()), 40);
+            }
+        }
+        // the midi-composer layout: the graphs live in onnx/ on the Hub, side by side on disk
+        const QList<NativeModels::DownloadFile> composerPlan =
+            NativeModels::downloadPlan(composer, NativeModels::RepoInfo(), true, QStringLiteral("C:/c"));
+        QCOMPARE(int(composerPlan.size()), 3);
+        QCOMPARE(composerPlan[1].target, QStringLiteral("C:/c/model_token.onnx"));
+        QVERIFY(composerPlan[1].url.endsWith(QStringLiteral("/resolve/main/onnx/model_token.onnx?download=true")));
+        QCOMPARE(composerPlan[1].bytes, qint64(0));   // nothing known: nothing to hold it to
+        QVERIFY(composerPlan[1].sha256.isEmpty());
+    }
+
+    void download_continueAndCheck() {
+        // where a broken-off download continues
+        QCOMPARE(NativeModels::resumeOffset(0, 1000), qint64(0));
+        QCOMPARE(NativeModels::resumeOffset(-1, 1000), qint64(0));   // no part
+        QCOMPARE(NativeModels::resumeOffset(400, 1000), qint64(400));
+        QCOMPARE(NativeModels::resumeOffset(1000, 1000), qint64(-1));  // complete already
+        QCOMPARE(NativeModels::resumeOffset(1200, 1000), qint64(0));   // longer than the file: not this file
+        QCOMPARE(NativeModels::resumeOffset(400, 0), qint64(400));     // size not known: ask for the rest
+
+        // git's blob ids, as `git hash-object` gives them
+        QCOMPARE(NativeModels::gitBlobSha1("hello\n"), QByteArray("ce013625030ba8dba906f756967f9e9ca394464a"));
+        QCOMPARE(NativeModels::gitBlobSha1(QByteArray()), QByteArray("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"));
+
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        NativeModels::DownloadFile f;
+        f.target = dir.filePath(QStringLiteral("model.onnx"));
+        f.bytes = 5;
+        f.sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";   // "hello"
+        const QString path = f.target + QStringLiteral(".part");
+        QVERIFY(NativeModels::checkDownloaded(path, f).contains(QStringLiteral("missing")));
+        touch(path, "hell");
+        QVERIFY(NativeModels::checkDownloaded(path, f).contains(QStringLiteral("4 bytes instead of 5")));
+        touch(path, "jello");   // the right size, another content
+        QVERIFY(NativeModels::checkDownloaded(path, f).contains(QStringLiteral("not the published file")));
+        touch(path, "hello");
+        QCOMPARE(NativeModels::checkDownloaded(path, f), QString());
+        // a small file by its blob id
+        NativeModels::DownloadFile small;
+        small.target = dir.filePath(QStringLiteral("config.json"));
+        small.gitSha1 = "ce013625030ba8dba906f756967f9e9ca394464a";
+        touch(small.target + QStringLiteral(".part"), "hello\n");
+        QCOMPARE(NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small), QString());
+        touch(small.target + QStringLiteral(".part"), "hello!");
+        QVERIFY(!NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small).isEmpty());
+        // nothing known about a file: there only has to be one
+        NativeModels::DownloadFile unknown;
+        unknown.target = dir.filePath(QStringLiteral("x"));
+        touch(unknown.target + QStringLiteral(".part"), "anything");
+        QCOMPARE(NativeModels::checkDownloaded(unknown.target + QStringLiteral(".part"), unknown), QString());
+    }
+
+    void download_whatIsTriedAgain() {
+        // QNetworkReply's codes: 2 closed by the server, 4 timeout, 5 cancelled (a transfer timeout),
+        // 7 temporary failure, 99 unknown network error; 203 not found, 201 access denied, 101 proxy
+        for (int code : {1, 2, 3, 4, 5, 6, 7, 8, 99}) QVERIFY2(NativeModels::isRetryable(code, 0), qPrintable(QString::number(code)));
+        for (int code : {0, 101, 201, 203, 302}) QVERIFY2(!NativeModels::isRetryable(code, 0), qPrintable(QString::number(code)));
+        // by the server's answer: busy or broken is tried again, missing or forbidden is not
+        for (int status : {408, 429, 500, 502, 503, 504}) QVERIFY(NativeModels::isRetryable(401, status));
+        for (int status : {400, 401, 403, 404, 410, 416}) QVERIFY(!NativeModels::isRetryable(2, status));
+    }
+
+    void runError_whenMemoryRunsOut() {
+        using namespace NativeRuntime;
+        // what ONNX Runtime and the CUDA provider say when memory runs out
+        for (const char *raw : {
+                 "CUDA failure 2: out of memory ; GPU=0 ; hostname=PC ; file=cuda_allocator.cc ; line=47",
+                 "Failed to allocate memory for requested buffer of size 268435456",
+                 "CUBLAS failure 3: CUBLAS_STATUS_ALLOC_FAILED",
+                 "bad allocation: std::bad_alloc",
+                 "[ONNXRuntimeError] : 6 : RUNTIME_EXCEPTION : BFCArena::AllocateRawInternal Failed to allocate memory"}) {
+            QVERIFY2(isOutOfMemory(QString::fromLatin1(raw)), raw);
+        }
+        QVERIFY(!isOutOfMemory(QStringLiteral("Invalid input name: prefix")));
+        QVERIFY(!isOutOfMemory(QString()));
+
+        const QString raw = QStringLiteral("CUDA failure 2: out of memory ; GPU=0\nstack trace line");
+        const QString gpu = runError(QStringLiteral("Transcription"), raw, true);
+        QVERIFY(gpu.startsWith(QStringLiteral("Transcription stopped: the graphics card ran out of memory.")));
+        QVERIFY(gpu.contains(QStringLiteral("untick GPU")));
+        QVERIFY(gpu.contains(QStringLiteral("Monitor tab")));
+        QVERIFY(gpu.contains(QStringLiteral("(ONNX Runtime: CUDA failure 2: out of memory ; GPU=0)")));   // first line only
+        QVERIFY(!gpu.contains(QStringLiteral("stack trace")));
+        const QString cpu = runError(QStringLiteral("Generation"), QStringLiteral("std::bad_alloc"), false);
+        QVERIFY(cpu.startsWith(QStringLiteral("Generation stopped: there is not enough free memory.")));
+        QVERIFY(cpu.contains(QStringLiteral("smaller model")));
+        QVERIFY(!cpu.contains(QStringLiteral("GPU")));
+        // anything else stays as it was said
+        QCOMPARE(runError(QStringLiteral("Generation"), QStringLiteral("Invalid input"), true),
+                 QStringLiteral("Generation failed: Invalid input"));
+        // a long text is shortened
+        const QString longRaw = QStringLiteral("out of memory ") + QString(400, QLatin1Char('x'));
+        QVERIFY(runError(QStringLiteral("T"), longRaw, true).size() < 600);
+        QVERIFY(memoryHint(true) != memoryHint(false));
     }
 
     void runtime_whatIsHosted() {

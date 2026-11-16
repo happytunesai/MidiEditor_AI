@@ -125,9 +125,10 @@ struct MuScriptorGenerator::Private {
             }
             if (!buf->data) {
                 cache.clear();
-                *error = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB).")
+                *error = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB). %3")
                              .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
-                             .arg(double(bufferBytes()) * double(past.size()) / 1048576.0, 0, 'f', 0);
+                             .arg(double(bufferBytes()) * double(past.size()) / 1048576.0, 0, 'f', 0)
+                             .arg(NativeRuntime::memoryHint(cuda));
                 return false;
             }
             cache.push_back(std::move(buf));
@@ -499,7 +500,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
         result.chunks = chunks;
     } catch (const std::exception &e) {
         d->cache.clear();
-        *error = QStringLiteral("Transcription failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = NativeRuntime::runError(QStringLiteral("Transcription"), QString::fromLocal8Bit(e.what()), d->cuda);
         return Result();
     }
     return result;

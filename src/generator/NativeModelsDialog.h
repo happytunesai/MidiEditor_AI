@@ -34,6 +34,7 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QProgressBar;
 class QPushButton;
+class QThread;
 class QTreeWidget;
 
 class NativeModelsDialog : public QDialog {
@@ -89,7 +90,14 @@ private:
     /** Where an installed model shows up ("... in the Transcribe tab"). */
     static QString whereUsed(const NativeModels::CatalogEntry &entry);
     void downloadNext();
-    void finishDownload(const QString &error);
+    /** Every file is there: checks them (size, hash) in a worker thread. */
+    void checkDownload();
+    /** The end of a download. \a keepParts: a download that broke off keeps
+     *  what arrived, so the next Download continues there. */
+    void finishDownload(const QString &error, bool keepParts = false);
+    /** Fetches the files of \a plan into place (the shared part of a model's
+     *  and the runtime's download). */
+    void beginFiles(const QList<NativeModels::DownloadFile> &plan, qint64 totalBytes, const QString &status);
     void cancelDownload();
     void deleteModel();
     void addFolder();
@@ -138,13 +146,20 @@ private:
     NativeModels::CatalogEntry _afterRuntime; ///< the model to fetch once the runtime is there
     NativeModels::RepoInfo _afterRuntimeInfo;
     bool _afterRuntimeFound = false;
-    QStringList _files;           ///< repo paths still to fetch
-    QStringList _done;            ///< local .part files finished
+    QList<NativeModels::DownloadFile> _queue;    ///< still to fetch; the first one is being fetched
+    QList<NativeModels::DownloadFile> _fetched;  ///< complete .part files of this download
     QPointer<QNetworkReply> _reply;
+    QPointer<QThread> _checker;   ///< the check of a complete download
     QFile *_file = nullptr;
-    qint64 _bytesBefore = 0;
+    qint64 _bytesBefore = 0;      ///< bytes of the files before the current one
+    qint64 _fileOffset = 0;       ///< bytes of the current file that were there before this request
     qint64 _bytesTotal = 0;
     bool _writeFailed = false;
+    bool _rangeChecked = false;   ///< the answer to a continued request was looked at
+    bool _userCancelled = false;
+    int _retries = 0;             ///< attempts at the current file after a dropped connection
+    int _serial = 0;              ///< one per download: late callbacks of an earlier one are ignored
+    static constexpr int kMaxRetries = 4;
 };
 
 #endif // NATIVEMODELSDIALOG_H

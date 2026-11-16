@@ -3,6 +3,7 @@
 #include "../AppPaths.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -271,7 +272,14 @@ NativeModels::RepoInfo NativeModels::parseRepoInfo(const QJsonObject &json) {
         const QJsonObject f = v.toObject();
         const QString name = f.value(QStringLiteral("rfilename")).toString();
         const qint64 size = qint64(f.value(QStringLiteral("size")).toDouble());
-        if (!name.isEmpty()) info.files.insert(name, size);
+        if (!name.isEmpty()) {
+            info.files.insert(name, size);
+            // a large file's own hash; a small file's blob id (an LFS file's blob id is its pointer's)
+            const QString sha = f.value(QStringLiteral("lfs")).toObject().value(QStringLiteral("sha256")).toString();
+            const QString blob = f.value(QStringLiteral("blobId")).toString();
+            if (!sha.isEmpty()) info.sha256.insert(name, sha.toLower().toLatin1());
+            else if (!blob.isEmpty()) info.blobIds.insert(name, blob.toLower().toLatin1());
+        }
         if (name == QLatin1String("onnx/model_base.onnx")) {
             base = true;
             info.onnxBytes += size;
@@ -298,6 +306,64 @@ NativeModels::RepoInfo NativeModels::parseRepoInfo(const QJsonObject &json) {
     }
     info.lastModified = json.value(QStringLiteral("lastModified")).toString();
     return info;
+}
+
+QList<NativeModels::DownloadFile> NativeModels::downloadPlan(const CatalogEntry &entry, const RepoInfo &info,
+                                                             bool hasConfig, const QString &folder) {
+    QList<DownloadFile> plan;
+    for (const QString &path : downloadFiles(entry, hasConfig)) {
+        DownloadFile f;
+        f.url = fileUrl(entry.repo, path);
+        f.target = QDir(folder).filePath(QFileInfo(path).fileName());
+        if (info.ok) {
+            f.bytes = info.files.value(path, 0);
+            f.sha256 = info.sha256.value(path);
+            f.gitSha1 = info.blobIds.value(path);
+        }
+        plan << f;
+    }
+    return plan;
+}
+
+qint64 NativeModels::resumeOffset(qint64 partBytes, qint64 expectedBytes) {
+    if (partBytes <= 0) return 0;
+    if (expectedBytes > 0 && partBytes == expectedBytes) return -1;
+    if (expectedBytes > 0 && partBytes > expectedBytes) return 0;  // not this file: start over
+    return partBytes;
+}
+
+QByteArray NativeModels::gitBlobSha1(const QByteArray &content) {
+    QCryptographicHash hash(QCryptographicHash::Sha1);
+    hash.addData(QByteArrayLiteral("blob ") + QByteArray::number(content.size()) + QByteArray(1, '\0'));
+    hash.addData(content);
+    return hash.result().toHex();
+}
+
+QString NativeModels::checkDownloaded(const QString &path, const DownloadFile &file) {
+    const QFileInfo info(path);
+    const QString name = QFileInfo(file.target).fileName();
+    if (!info.isFile()) return QStringLiteral("%1 is missing").arg(name);
+    if (file.bytes > 0 && info.size() != file.bytes) {
+        return QStringLiteral("%1 has %2 bytes instead of %3").arg(name).arg(info.size()).arg(file.bytes);
+    }
+    if (!file.sha256.isEmpty()) {
+        QFile f(path);
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (!f.open(QIODevice::ReadOnly) || !hash.addData(&f)) return QStringLiteral("%1 cannot be read").arg(name);
+        if (hash.result().toHex() != file.sha256) return QStringLiteral("%1 is not the published file").arg(name);
+    } else if (!file.gitSha1.isEmpty()) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly)) return QStringLiteral("%1 cannot be read").arg(name);
+        if (gitBlobSha1(f.readAll()) != file.gitSha1) return QStringLiteral("%1 is not the published file").arg(name);
+    }
+    return QString();
+}
+
+bool NativeModels::isRetryable(int networkError, int httpStatus) {
+    if (httpStatus >= 400) return httpStatus == 408 || httpStatus == 429 || httpStatus >= 500;
+    // QNetworkReply's network layer: refused, closed, not found, timed out, cancelled by a
+    // transfer timeout, a temporary failure, ... (proxy and content errors start at 100)
+    return networkError > 0 && networkError < 100;
 }
 
 QStringList NativeModels::parseSearch(const QByteArray &json) {

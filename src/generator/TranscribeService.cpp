@@ -209,6 +209,13 @@ void TranscribeService::onBufferReady() {
     }
 }
 
+int TranscribeService::unsureNotes(const Result &result) {
+    if (result.mergedReadings <= 1 || !result.request.markUnsure) return 0;
+    int unsure = 0;
+    for (int v = 1; v < result.mergedReadings; ++v) unsure += result.notesByVotes.value(v - 1);
+    return unsure;
+}
+
 int TranscribeService::agreementFor(int readings, int wanted) {
     readings = qBound(1, readings, kMaxReadings);
     if (wanted >= 1 && wanted <= readings) return wanted;

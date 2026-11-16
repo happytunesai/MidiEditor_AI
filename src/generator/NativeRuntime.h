@@ -77,6 +77,18 @@ bool installed();
  *  CUDA provider. */
 bool hasCudaProvider();
 
+/** Does the runtime's error text say that memory ran out (the graphics
+ *  card's or the main memory)? */
+bool isOutOfMemory(const QString &raw);
+/** What to do when the memory ran out: on the graphics card (\a gpu) close
+ *  what else holds video memory or run on the processor; else close programs
+ *  or take a smaller model. */
+QString memoryHint(bool gpu);
+/** The message for a run (\a what: "Transcription", "Generation", ...) that
+ *  failed with the runtime's text \a raw: in plain words with the way out
+ *  when the memory ran out, "<what> failed: <raw>" otherwise. */
+QString runError(const QString &what, const QString &raw, bool gpu);
+
 /** Loads the runtime's DLL into the process if it is not there yet; false
  *  with the reason when none is installed or it does not load. Thread-safe.
  *  Every use of ONNX Runtime comes after a successful call. */

@@ -80,6 +80,7 @@ struct NativeGenerator::Private {
     QString folder;
     QString deviceNote;
     bool wantedGpu = false;
+    bool cuda = false;      // the sessions run on the graphics card
     int embedding = 1024;
 };
 
@@ -175,6 +176,7 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
         const auto hidden = base->GetOutputTypeInfo(size_t(baseIo.output("hidden"))).GetTensorTypeAndShapeInfo().GetShape();
         d->embedding = hidden.size() == 3 && hidden[2] > 0 ? int(hidden[2]) : 1024;
         d->base = std::move(base);
+        d->cuda = cuda;
         d->token = std::move(token);
         d->baseIo = std::move(baseIo);
         d->tokenIo = std::move(tokenIo);
@@ -364,7 +366,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
             if (std::all_of(end.begin(), end.end(), [](bool e) { return e; })) break;
         }
     } catch (const std::exception &e) {
-        *error = QStringLiteral("Generation failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = NativeRuntime::runError(QStringLiteral("Generation"), QString::fromLocal8Bit(e.what()), d->cuda);
         return {};
     }
     return generated;

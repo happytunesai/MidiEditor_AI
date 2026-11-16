@@ -133,6 +133,17 @@ private slots:
                                            QStringLiteral("generator_tools"));
     }
 
+    void releaseModels_nothingHeldAtFirst() {
+        // the Monitor tab's "Free Model Memory": nothing loaded yet, nothing to let go of -
+        // and asking for it anyway changes nothing and does not load anything
+        GeneratorService *service = GeneratorService::instance();
+        QVERIFY(!service->holdsModels());
+        service->releaseModels();
+        QVERIFY(!service->holdsModels());
+        QVERIFY(!service->native()->holdsModel());
+        QVERIFY(!service->orpheus()->holdsModel());
+    }
+
     // The generator's token comes from the Settings (provider profiles), never
     // from a field of its own: only a huggingface.co profile can share it, an
     // explicit choice wins, then MidiPilot's active HF connection, then the

@@ -13,6 +13,11 @@
 #include "../AppPaths.h"
 #include "../gui/KnobWidget.h"
 #include "../gui/MainWindow.h"
+#include "../MidiEvent/NoteOnEvent.h"
+#include "../midi/MidiChannel.h"
+#include "../midi/MidiFile.h"
+#include "../protocol/Protocol.h"
+#include "../tool/EventTool.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -301,8 +306,15 @@ void TranscribeWidget::buildUi() {
     _open = new QPushButton(tr("Open Again"), content);
     _open->setToolTip(tr("Opens the last transcription as a new tab once more"));
     connect(_open, &QPushButton::clicked, this, &TranscribeWidget::openResult);
+    _selectUnsure = new QPushButton(tr("Select Unsure"), content);
+    _selectUnsure->setToolTip(tr("Selects the notes of the transcription that not every reading heard (the "
+                                 "quieter ones) - to listen to them, check them in the velocity lane, or ask "
+                                 "MidiPilot about \"the selected notes\". Needs several readings and \"Unsure "
+                                 "notes quieter\"."));
+    connect(_selectUnsure, &QPushButton::clicked, this, &TranscribeWidget::selectUnsure);
     buttons->addWidget(_start, 1);
     buttons->addWidget(_cancel);
+    buttons->addWidget(_selectUnsure);
     buttons->addWidget(_open);
     root->addLayout(buttons);
 
@@ -421,6 +433,8 @@ void TranscribeWidget::updateUi() {
     _start->setToolTip(!listOk ? tr("Check at least one instrument, or let the model decide") : QString());
     _cancel->setEnabled(busy);
     _open->setEnabled(!busy && !TranscribeService::instance()->lastResult().midi.isEmpty());
+    _selectUnsure->setEnabled(!busy && TranscribeService::unsureNotes(TranscribeService::instance()->lastResult()) > 0
+                              && TranscribeService::instance()->resultDocument());
 }
 
 void TranscribeWidget::setStatus(const QString &text, bool error) {
@@ -513,8 +527,10 @@ void TranscribeWidget::onFinished() {
                              .arg(r.mergedReadings).arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
                        : tr("%1 readings merged, kept what at least %2 of them heard (drum hits: %3): %4.")
                              .arg(r.mergedReadings).arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
-        if (r.request.markUnsure && qMin(r.agreement, r.drumAgreement) < r.mergedReadings)
-            text += QLatin1Char(' ') + tr("Notes not every reading had are quieter.");
+        const int unsure = TranscribeService::unsureNotes(r);
+        if (unsure > 0)
+            text += QLatin1Char(' ') + tr("The %n note(s) not every reading had are quieter - \"Select Unsure\" picks "
+                                          "them out.", nullptr, unsure);
     }
     if (r.unfinishedChunks > 0)
         text += QLatin1Char('\n') + tr("%n passage(s) were too dense for the model to finish.", nullptr, r.unfinishedChunks);
@@ -533,7 +549,44 @@ void TranscribeWidget::openResult() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     if (r.midi.isEmpty() || !_mainWindow) return;
     QString error;
-    if (!_mainWindow->openGeneratedDocument(r.midi, r.title, &error)) setStatus(error, true);
+    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &error);
+    if (!document) {
+        setStatus(error, true);
+        return;
+    }
+    TranscribeService::instance()->setResultDocument(document);
+    updateUi();
+}
+
+void TranscribeWidget::selectUnsure() {
+    const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
+    MidiFile *file = static_cast<MidiFile *>(TranscribeService::instance()->resultDocument());
+    if (!file || !_mainWindow || !_mainWindow->isDocumentOpen(file)) {
+        setStatus(tr("The transcription's tab was closed - \"Open Again\" opens it once more."), true);
+        updateUi();
+        return;
+    }
+    // its tab in front: the selection is the active document's
+    const int index = _mainWindow->documentListIndexOf(file);
+    if (index < 0 || !_mainWindow->activateDocumentByListIndex(index)) return;
+    TranscribeMidi::Options written;
+    written.readings = r.mergedReadings;
+    const int full = TranscribeMidi::velocityFor(r.mergedReadings, written);   // what every reading had
+    QList<MidiEvent *> unsure;
+    for (int channel = 0; channel < 16; ++channel) {
+        const QMultiMap<int, MidiEvent *> *events = file->channel(channel)->eventMap();
+        for (auto it = events->constBegin(); it != events->constEnd(); ++it) {
+            NoteOnEvent *note = dynamic_cast<NoteOnEvent *>(it.value());
+            if (note && note->velocity() < full) unsure << note;
+        }
+    }
+    file->protocol()->startNewAction(tr("Select unsure notes"));
+    EventTool::batchSelectEvents(unsure);
+    file->protocol()->endAction();
+    setStatus(unsure.isEmpty()
+                  ? tr("No note of the transcription is below full velocity (%1) any more.").arg(full)
+                  : tr("%n unsure note(s) selected (velocity below %1) - play them, look at them in the velocity "
+                       "lane, or ask MidiPilot about \"the selected notes\".", nullptr, int(unsure.size())).arg(full));
 }
 
 void TranscribeWidget::showEvent(QShowEvent *event) {

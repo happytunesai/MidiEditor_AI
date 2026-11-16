@@ -578,6 +578,7 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
                 QString openError;
                 MidiFile *doc = mainWindow->openGeneratedDocument(result.midi, result.title, &openError);
                 if (doc) {
+                    service->setResultDocument(doc);   // the tab's "Select Unsure" works on it
                     r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(doc);
                     r[QStringLiteral("note")] = QStringLiteral(
                         "The transcription is open as a new, untitled tab and is now the active document in the "
