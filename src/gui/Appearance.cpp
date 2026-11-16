@@ -1131,6 +1131,18 @@ QStringList Appearance::availableStyles() {
     return styles;
 }
 
+/** Links in rich text (QLabel, QTextBrowser) take their colour from the palette,
+ *  which a style sheet cannot set - the default is a dark blue that does not
+ *  read on a dark theme. Only the two link roles are touched. */
+static void applyLinkColor(QApplication *app, const QColor &color) {
+    if (!color.isValid()) return;
+    QPalette palette = app->palette();
+    if (palette.color(QPalette::Link) == color && palette.color(QPalette::LinkVisited) == color) return;
+    palette.setColor(QPalette::Link, color);
+    palette.setColor(QPalette::LinkVisited, color);
+    app->setPalette(palette);
+}
+
 void Appearance::applyStyle() {
     QApplication *app = qobject_cast<QApplication *>(QApplication::instance());
     if (!app) return;
@@ -1184,6 +1196,8 @@ void Appearance::applyStyle() {
         } else {
             app->setStyleSheet("");
         }
+        // no theme: the style's own link colour (also undoes a theme's accent)
+        if (app->style()) applyLinkColor(app, app->style()->standardPalette().color(QPalette::Link));
         applyDarkTitleBar(shouldUseDarkMode());
         return;
     }
@@ -1197,6 +1211,7 @@ void Appearance::applyStyle() {
         qWarning("Appearance: failed to load %s", qPrintable(qssPath));
         app->setStyleSheet("");
     }
+    applyLinkColor(app, accentColor());   // links in the theme's accent
 
     applyDarkTitleBar(wantDark);
 }
