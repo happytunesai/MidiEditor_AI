@@ -14331,6 +14331,16 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   point to the download. Open: the upload itself (the folders are prepared outside the
   repository), then a real download of each in the editor - until the repos exist the
   four rows say "not on Hugging Face anymore".
+  Uploaded and checked the same day (public, not gated, the licenses, every file equal
+  to the export, the download answers without an account).
+  **Later - a first user must not have to search:** the models a panel needs stand out
+  or are chosen for them. Planned: the model manager opens on what the calling panel
+  needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those
+  rows first and marked as recommended, the list grouped by purpose (transcription,
+  Orpheus, midi-composer) instead of one flat list; with no model installed the panel
+  itself offers the download in one click ("Download MuScriptor small (210 MB)", the
+  beat tracker with it) instead of a hint to open "Models..."; and a model that was
+  just downloaded becomes the panel's choice when nothing was chosen before.
 
 ---
 
