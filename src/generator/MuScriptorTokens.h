@@ -164,6 +164,14 @@ QList<Note> trimOverlaps(QList<Note> notes);
  *  time; what would end before the recording starts goes. */
 QList<Note> shiftedBack(QList<Note> notes, double seconds);
 
+/** The instruments a free reading shows to be playing: every named group with
+ *  at least \a minShare of the pitched notes, most notes first, and "drums"
+ *  (last) when the hits are at least that share of all notes. What the model
+ *  wrote on a program that is no group's own counts for no group. A second
+ *  reading limited to this list no longer spreads notes over instruments that
+ *  are not there - and hears more of the ones that are. */
+QStringList foundInstruments(const QList<Note> &notes, double minShare = 0.02);
+
 /** Several readings of one recording into one list. Notes of different
  *  readings are the same note when they have the same pitch, are both drum
  *  hits or both not, and start within \a window seconds of the earliest of

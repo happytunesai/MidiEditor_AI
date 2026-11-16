@@ -635,6 +635,7 @@ private slots:
         QCOMPARE(r.readings, 1);
         QCOMPARE(r.agreement, 0);
         QVERIFY(r.markUnsure);
+        QVERIFY(r.findInstruments);
         QVERIFY(open);
         // nulls are the defaults too (strict mode sends every key)
         QCOMPARE(TranscribeTools::requestFromArgs(
@@ -643,7 +644,8 @@ private slots:
                            {QStringLiteral("bpm"), QJsonValue()}, {QStringLiteral("tempoChanges"), QJsonValue()},
                            {QStringLiteral("beatsPerBar"), QJsonValue()}, {QStringLiteral("quantize"), QJsonValue()},
                            {QStringLiteral("readings"), QJsonValue()}, {QStringLiteral("agreement"), QJsonValue()},
-                           {QStringLiteral("markUnsure"), QJsonValue()}, {QStringLiteral("openAsTab"), QJsonValue()}}),
+                           {QStringLiteral("markUnsure"), QJsonValue()}, {QStringLiteral("findInstruments"), QJsonValue()},
+                           {QStringLiteral("openAsTab"), QJsonValue()}}),
                      &r, &open),
                  QString());
         QCOMPARE(r.tempo, TranscribeService::Request::Tempo::Detect);
@@ -668,6 +670,7 @@ private slots:
                                     {QStringLiteral("readings"), 4},
                                     {QStringLiteral("agreement"), 3},
                                     {QStringLiteral("markUnsure"), false},
+                                    {QStringLiteral("findInstruments"), false},
                                     {QStringLiteral("openAsTab"), false}});
         QCOMPARE(TranscribeTools::requestFromArgs(a, &r, &open), QString());
         QCOMPARE(r.model, QStringLiteral("muscriptor-medium (native, own)"));
@@ -681,6 +684,7 @@ private slots:
         QCOMPARE(r.readings, 4);
         QCOMPARE(r.agreement, 3);
         QVERIFY(!r.markUnsure);
+        QVERIFY(!r.findInstruments);
         QVERIFY(!open);
         QJsonObject follow = a;
         follow[QStringLiteral("tempoChanges")] = QStringLiteral("follow");
@@ -772,16 +776,19 @@ private slots:
         QVERIFY(hints.contains(QStringLiteral("All velocities are 100")));
         // one reading: nothing about readings but the advice to take more
         QVERIFY(!r.contains(QStringLiteral("readings")));
-        QVERIFY(hints.contains(QStringLiteral("readings = 3")));
+        QVERIFY(hints.contains(QStringLiteral("readings = 2")));
 
         // three readings, two had to agree: who heard what, and what the velocities mean
         result.readings = 3;
+        result.mergedReadings = 3;
         result.agreement = 2;
         result.drumAgreement = 2;
         result.notesByVotes = {0, 30, 90};
         r = TranscribeTools::resultJson(result);
         const QJsonObject readings = r.value(QStringLiteral("readings")).toObject();
         QCOMPARE(readings.value(QStringLiteral("count")).toInt(), 3);
+        QCOMPARE(readings.value(QStringLiteral("notesComeFrom")).toInt(), 3);
+        QVERIFY(!readings.contains(QStringLiteral("instrumentsTheFirstReadingFound")));
         QCOMPARE(readings.value(QStringLiteral("keptWhenHeardByAtLeast")).toInt(), 2);
         QCOMPARE(readings.value(QStringLiteral("drumHitsKeptWhenHeardByAtLeast")).toInt(), 2);
         const QJsonObject by = readings.value(QStringLiteral("notesByReadingsThatHeardThem")).toObject();
@@ -794,7 +801,7 @@ private slots:
         for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString() + QLatin1Char('\n');
         QVERIFY(hints.contains(QStringLiteral("how many readings heard it")));
         QVERIFY(!hints.contains(QStringLiteral("All velocities are 100")));
-        QVERIFY(!hints.contains(QStringLiteral("readings = 3")));
+        QVERIFY(!hints.contains(QStringLiteral("readings = 2")));
         // not marked: the counts stay, the velocities are 100 again
         result.request.markUnsure = false;
         r = TranscribeTools::resultJson(result);
@@ -818,7 +825,34 @@ private slots:
         r = TranscribeTools::resultJson(result);
         QCOMPARE(r.value(QStringLiteral("readings")).toObject().value(QStringLiteral("notesByReadingsThatHeardThem")).toObject()
                      .value(QStringLiteral("1")).toObject().value(QStringLiteral("velocity")).toInt(), 40);
+        // the first of three readings found the instruments: the notes come from the other two,
+        // and "every reading" means those two
+        result.mergedReadings = 2;
+        result.agreement = 1;
+        result.drumAgreement = 1;
+        result.instrumentsFound = QStringList{QStringLiteral("acoustic_piano"), QStringLiteral("drums")};
+        result.notesByVotes = {25, 70};
+        r = TranscribeTools::resultJson(result);
+        const QJsonObject scouted = r.value(QStringLiteral("readings")).toObject();
+        QCOMPARE(scouted.value(QStringLiteral("count")).toInt(), 3);
+        QCOMPARE(scouted.value(QStringLiteral("notesComeFrom")).toInt(), 2);
+        QCOMPARE(int(scouted.value(QStringLiteral("instrumentsTheFirstReadingFound")).toArray().size()), 2);
+        const QJsonObject scoutedBy = scouted.value(QStringLiteral("notesByReadingsThatHeardThem")).toObject();
+        QCOMPARE(scoutedBy.keys(), (QStringList{QStringLiteral("1"), QStringLiteral("2")}));
+        QCOMPARE(scoutedBy.value(QStringLiteral("2")).toObject().value(QStringLiteral("velocity")).toInt(), 100);
+        QCOMPARE(scoutedBy.value(QStringLiteral("1")).toObject().value(QStringLiteral("velocity")).toInt(), 40);
+        // two readings, one of them the scout: one reading's notes, nothing to mark
+        result.readings = 2;
+        result.mergedReadings = 1;
+        result.notesByVotes.clear();
+        r = TranscribeTools::resultJson(result);
+        QCOMPARE(r.value(QStringLiteral("readings")).toObject().value(QStringLiteral("notesComeFrom")).toInt(), 1);
+        hints.clear();
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString() + QLatin1Char('\n');
+        QVERIFY(hints.contains(QStringLiteral("All velocities are 100")));
+        result.instrumentsFound.clear();
         result.readings = 1;
+        result.mergedReadings = 1;
         result.agreement = 1;
         result.drumAgreement = 1;
         result.notesByVotes.clear();
@@ -1326,6 +1360,7 @@ private slots:
         request.tempo = request.beatFolder.isEmpty() ? TranscribeService::Request::Tempo::Fixed
                                                      : TranscribeService::Request::Tempo::Detect;
         request.readings = 3;
+        request.findInstruments = false;   // three free readings, all of them merged
         QString error;
         QSignalSpy failed(service, &TranscribeService::failed);
         QVERIFY2(service->start(request, &error), qPrintable(error));

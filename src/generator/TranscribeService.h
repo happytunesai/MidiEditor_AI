@@ -71,6 +71,11 @@ public:
         int readings = 1;
         /** How many readings must have a note for it to stay; 0 = agreementFor(). */
         int agreement = 0;
+        /** Two readings or more and no instrument list: the first reading only
+         *  finds out which instruments play (MuScriptorTokens::foundInstruments)
+         *  and the others are limited to them - the strongest single lever
+         *  measured. The notes come from those others. */
+        bool findInstruments = true;
         /** Several readings: a note not all of them had is written quieter. */
         bool markUnsure = true;
         /** No MIDI file, no tempo: only the readings, kept as evidence() - what
@@ -115,9 +120,11 @@ public:
         bool quantized = false;
         QString tempoNote;         ///< why tempo and bars were not detected although asked for
         int readings = 1;          ///< how often the recording was read
+        int mergedReadings = 1;    ///< the readings the notes come from (one less when the first found the instruments)
+        QStringList instrumentsFound;  ///< what the first reading found and the others were limited to
         int agreement = 1;         ///< readings that had to have a note
         int drumAgreement = 1;     ///< ... a drum hit
-        QList<int> notesByVotes;   ///< several readings: [v - 1] = the notes v readings had (after the cut)
+        QList<int> notesByVotes;   ///< several merged readings: [v - 1] = the notes v of them had (after the cut)
         Request request;
     };
 

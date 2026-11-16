@@ -222,9 +222,10 @@ void TranscribeWidget::buildUi() {
     _readings->setKnobSize(48);
     _readings->setToolTip(tr("How often the model reads the recording. Every reading cuts the music into its 5 s "
                              "pieces at other places, so the readings miss and make up different notes - and a note "
-                             "most of them have is far more often right. On the test songs three readings gave "
-                             "clearly fewer wrong notes and many more of the drum hits, four also more of the notes. "
-                             "Each reading takes as long as one transcription.")
+                             "most of them have is far more often right. On the test songs two readings (the "
+                             "first finding the instruments) found clearly more of the notes and far more of the "
+                             "drum hits; three and four free readings gave fewer wrong notes. Each reading takes as "
+                             "long as one transcription.")
                           + QLatin1Char('\n') + KnobWidget::usageHint());
     rl->addWidget(_readings);
     auto *readingSide = new QVBoxLayout();
@@ -242,12 +243,21 @@ void TranscribeWidget::buildUi() {
     _markUnsure->setToolTip(tr("A note that not every reading had gets a lower velocity: the unsure ones show in the "
                                "velocity lane and can be picked out there."));
     _markUnsure->setChecked(true);
+    _scout = new QCheckBox(tr("First find the instruments"), readingBox);
+    _scout->setToolTip(tr("With two readings or more and \"Let the model decide\": the first reading only finds "
+                          "out which instruments play (those with at least 2 % of the notes), the others are "
+                          "limited to them. Without it the model spreads notes over instruments that are not "
+                          "there. On the test songs this was the strongest single lever - above all for the "
+                          "drums."));
+    _scout->setChecked(true);
     readingSide->addStretch(1);
+    readingSide->addWidget(_scout);
     readingSide->addWidget(_agreement);
     readingSide->addWidget(_markUnsure);
     readingSide->addStretch(1);
     rl->addLayout(readingSide, 1);
     connect(_readings, &KnobWidget::valueChanged, this, [this]() { updateUi(); });
+    connect(_scout, &QCheckBox::toggled, this, [this]() { updateUi(); });
     root->addWidget(readingBox);
 
     _noModel = new QLabel(tr("No transcription model is installed. Add the folder of a MuScriptor export "
@@ -343,6 +353,7 @@ void TranscribeWidget::loadSettings() {
     _readings->setValue(qBound(1, s->value(settingsKey("readings"), 1).toInt(), TranscribeService::kMaxReadings));
     _agreement->setCurrentIndex(qMax(0, _agreement->findData(s->value(settingsKey("agreement"), 0).toInt())));
     _markUnsure->setChecked(s->value(settingsKey("mark_unsure"), true).toBool());
+    _scout->setChecked(s->value(settingsKey("find_instruments"), true).toBool());
 }
 
 void TranscribeWidget::saveSettings() {
@@ -357,6 +368,7 @@ void TranscribeWidget::saveSettings() {
     s->setValue(settingsKey("readings"), _readings->intValue());
     s->setValue(settingsKey("agreement"), _agreement->currentData().toInt());
     s->setValue(settingsKey("mark_unsure"), _markUnsure->isChecked());
+    s->setValue(settingsKey("find_instruments"), _scout->isChecked());
     if (_model->count() > 0) s->setValue(settingsKey("model"), _model->currentData().toString());
 }
 
@@ -386,7 +398,9 @@ void TranscribeWidget::updateUi() {
     _meter->setEnabled(!busy && _detect->isChecked() && beatTracker);
     _bpm->setEnabled(!busy);
     _readings->setEnabled(!busy);
-    const int readings = _readings->intValue();
+    _scout->setEnabled(!busy && _readings->intValue() > 1 && _auto->isChecked());
+    // the readings the notes come from: one less when the first only finds the instruments
+    const int readings = _readings->intValue() - (_scout->isEnabled() && _scout->isChecked() ? 1 : 0);
     _agreement->setEnabled(!busy && readings > 1);
     _markUnsure->setEnabled(!busy && readings > 1);
     // only the choices the number of readings allows
@@ -439,6 +453,7 @@ void TranscribeWidget::start() {
     request.readings = _readings->intValue();
     request.agreement = _agreement->currentData().toInt();
     request.markUnsure = _markUnsure->isChecked();
+    request.findInstruments = _scout->isChecked();
     QString error;
     if (!TranscribeService::instance()->start(request, &error)) setStatus(error, true);
     updateUi();
@@ -475,19 +490,26 @@ void TranscribeWidget::onFinished() {
     } else if (!r.tempoNote.isEmpty()) {
         text += QLatin1Char('\n') + r.tempoNote;
     }
-    if (r.readings > 1) {
+    if (!r.instrumentsFound.isEmpty()) {
+        QStringList labels;
+        for (const QString &id : r.instrumentsFound) labels << MuScriptorTokens::instrumentLabel(id);
+        text += QLatin1Char('\n')
+                + tr("The first reading found %1; the notes are from %n reading(s) limited to them.", nullptr, r.mergedReadings)
+                      .arg(labels.join(QStringLiteral(", ")));
+    }
+    if (r.mergedReadings > 1) {
         QStringList shares;
-        for (int v = r.readings; v >= 1; --v) {
+        for (int v = r.mergedReadings; v >= 1; --v) {
             const int n = r.notesByVotes.value(v - 1);
-            if (n > 0) shares << (v == r.readings ? tr("%1 in all %2").arg(n).arg(v) : tr("%1 in %2").arg(n).arg(v));
+            if (n > 0) shares << (v == r.mergedReadings ? tr("%1 in all %2").arg(n).arg(v) : tr("%1 in %2").arg(n).arg(v));
         }
         text += QLatin1Char('\n')
                 + (r.drumAgreement == r.agreement
-                       ? tr("%1 readings, kept what at least %2 of them heard: %3.")
-                             .arg(r.readings).arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
-                       : tr("%1 readings, kept what at least %2 of them heard (drum hits: %3): %4.")
-                             .arg(r.readings).arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
-        if (r.request.markUnsure && qMin(r.agreement, r.drumAgreement) < r.readings)
+                       ? tr("%1 readings merged, kept what at least %2 of them heard: %3.")
+                             .arg(r.mergedReadings).arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
+                       : tr("%1 readings merged, kept what at least %2 of them heard (drum hits: %3): %4.")
+                             .arg(r.mergedReadings).arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
+        if (r.request.markUnsure && qMin(r.agreement, r.drumAgreement) < r.mergedReadings)
             text += QLatin1Char(' ') + tr("Notes not every reading had are quieter.");
     }
     if (r.unfinishedChunks > 0)

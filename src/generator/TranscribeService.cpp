@@ -372,8 +372,12 @@ void TranscribeService::onDecoded() {
             const QString where = result.gpu ? tr("on the graphics card") : tr("on the processor");
             // once, or several times with the chunks cut elsewhere (silence in front)
             const int readings = qBound(1, request.readings, kMaxReadings);
-            const int need = agreementFor(readings, request.agreement);
-            const int needDrums = drumAgreementFor(readings, request.agreement);
+            // with two readings or more and no list given, the first one finds the instruments
+            // and the others are limited to them
+            bool scouting = readings >= 2 && request.findInstruments && request.instruments.isEmpty()
+                            && !request.listenOnly;
+            QStringList instruments = request.instruments;
+            QList<MuScriptorTokens::Note> scoutNotes;
             MuScriptorGenerator::Result r;
             QList<QList<MuScriptorTokens::Note>> heard;
             for (int k = 0; ok && k < readings; ++k) {
@@ -386,7 +390,7 @@ void TranscribeService::onDecoded() {
                     shifted.insert(shifted.end(), samples.begin(), samples.end());
                 }
                 const MuScriptorGenerator::Result one = generator->transcribe(
-                    lead > 0 ? shifted : samples, request.instruments,
+                    lead > 0 ? shifted : samples, instruments,
                     [&](const MuScriptorGenerator::Progress &p) {
                         const double done = (k + (p.chunks > 0 ? double(p.chunk) / p.chunks : 0.0)) / readings;
                         const int percent = base + int(done * (100 - base));
@@ -405,22 +409,41 @@ void TranscribeService::onDecoded() {
                     &error);
                 ok = error.isEmpty();
                 if (!ok) break;
-                heard << (lead > 0 ? MuScriptorTokens::shiftedBack(one.notes, shift) : one.notes);
+                const QList<MuScriptorTokens::Note> notes =
+                    lead > 0 ? MuScriptorTokens::shiftedBack(one.notes, shift) : one.notes;
                 r.tokens += one.tokens;
-                r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
                 if (k == 0) r.chunks = one.chunks;
+                if (scouting && k == 0) {
+                    instruments = MuScriptorTokens::foundInstruments(notes);
+                    if (!instruments.isEmpty()) {
+                        // the scout's notes are not the result's: the limited readings hear the same better
+                        result.instrumentsFound = instruments;
+                        scoutNotes = notes;
+                        continue;
+                    }
+                    scouting = false;   // nothing found to limit to: an ordinary reading
+                }
+                r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
+                heard << notes;
             }
             if (ok) {
+                const int merged = int(heard.size());
+                const int need = agreementFor(merged, request.agreement);
+                const int needDrums = drumAgreementFor(merged, request.agreement);
                 r.notes = MuScriptorTokens::mergeReadings(heard, need, 0.05, needDrums);
+                // what a later comparison can ask: every reading made, the scout's too
                 evidence.readings = heard;
+                if (scouting) evidence.readings << scoutNotes;
+                evidence.instruments = instruments;
                 heard.clear();
                 result.readings = readings;
+                result.mergedReadings = merged;
                 result.agreement = need;
                 result.drumAgreement = needDrums;
-                if (readings > 1) {
-                    result.notesByVotes = QList<int>(readings, 0);
+                if (merged > 1) {
+                    result.notesByVotes = QList<int>(merged, 0);
                     for (const MuScriptorTokens::Note &n : r.notes)
-                        if (n.votes >= 1 && n.votes <= readings) ++result.notesByVotes[n.votes - 1];
+                        if (n.votes >= 1 && n.votes <= merged) ++result.notesByVotes[n.votes - 1];
                 }
             }
             if (ok && request.listenOnly) {
@@ -434,7 +457,7 @@ void TranscribeService::onDecoded() {
                 TranscribeMidi::Options options;
                 options.bpm = qBound(20.0, request.bpm, 400.0);
                 options.title = result.title;
-                options.readings = readings > 1 && request.markUnsure ? readings : 0;
+                options.readings = result.mergedReadings > 1 && request.markUnsure ? result.mergedReadings : 0;
                 result.bpm = options.bpm;
                 result.beatsPerBar = 4;
                 if (haveGrid) {

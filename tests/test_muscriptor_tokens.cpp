@@ -431,6 +431,47 @@ private slots:
         QCOMPARE(tracks[1][4].b, 70);
     }
 
+    void instrumentsOfAFreeReading() {
+        // four of the model's groups by their own programs (whatever those are)
+        QList<Instrument> groups;
+        for (const Instrument &i : instruments())
+            if (i.program != kDrumProgram && groups.size() < 4) groups << i;
+        QCOMPARE(int(groups.size()), 4);
+        // 100 pitched notes: 60 of the first, 30 of the second, 9 of the third, 1 of the fourth
+        // (a stray), and 12 drum hits
+        QList<Note> notes;
+        for (int i = 0; i < 60; ++i) notes.append({false, groups[0].program, 60, double(i), i + 0.5});
+        for (int i = 0; i < 30; ++i) notes.append({false, groups[1].program, 40, double(i), i + 0.5});
+        for (int i = 0; i < 9; ++i) notes.append({false, groups[2].program, 72, double(i), i + 0.5});
+        notes.append({false, groups[3].program, 80, 1.0, 1.5});
+        for (int i = 0; i < 12; ++i) notes.append({true, kDrumProgram, 36, double(i), double(i)});
+        // most notes first, drums last; the single stray note is under 2 %
+        QCOMPARE(foundInstruments(notes), (QStringList{groups[0].id, groups[1].id, groups[2].id, QStringLiteral("drums")}));
+        // the share decides: at 10 % the third (9 of 100) goes, at 0.5 % the stray stays
+        QCOMPARE(foundInstruments(notes, 0.10), (QStringList{groups[0].id, groups[1].id, QStringLiteral("drums")}));
+        QVERIFY(foundInstruments(notes, 0.005).contains(groups[3].id));
+        // drums count against all notes: 12 of 112 stays at 10 %, not at 11 %
+        QVERIFY(!foundInstruments(notes, 0.11).contains(QStringLiteral("drums")));
+        // the list can be given to the model as it is
+        QCOMPARE(int(groupsOf(foundInstruments(notes)).size()), 4);
+        // a program that is no group's own is nobody's
+        int nobody = -1;
+        for (int program = 0; program < 128 && nobody < 0; ++program)
+            if (instrumentIdForProgram(program, false).isEmpty()) nobody = program;
+        if (nobody >= 0) {
+            QList<Note> odd;
+            for (int i = 0; i < 10; ++i) odd.append({false, nobody, 60, double(i), i + 0.5});
+            QVERIFY(foundInstruments(odd).isEmpty());
+        }
+        QVERIFY(foundInstruments({}).isEmpty());
+        // drums alone
+        QCOMPARE(foundInstruments({{true, kDrumProgram, 36, 0.0, 0.0}}), QStringList{QStringLiteral("drums")});
+        // an instrument's share is of the pitched notes: one note among 99 drum hits is all of them
+        QList<Note> mostlyDrums = {{false, groups[0].program, 60, 0.0, 0.5}};
+        for (int i = 0; i < 99; ++i) mostlyDrums.append({true, kDrumProgram, 36, double(i), double(i)});
+        QCOMPARE(foundInstruments(mostlyDrums), (QStringList{groups[0].id, QStringLiteral("drums")}));
+    }
+
     void shiftedReadingsComeBack() {
         // 2.5 s of silence went in front: a note at 3.0 s there is at 0.5 s of the recording
         const QList<Note> back = shiftedBack({{false, 0, 60, 3.0, 3.5},    // plain

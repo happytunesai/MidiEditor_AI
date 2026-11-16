@@ -69,6 +69,7 @@ private:
     KnobWidget *_readings = nullptr;
     QComboBox *_agreement = nullptr;
     QCheckBox *_markUnsure = nullptr;
+    QCheckBox *_scout = nullptr;
     QPushButton *_start = nullptr;
     QPushButton *_cancel = nullptr;
     QPushButton *_open = nullptr;

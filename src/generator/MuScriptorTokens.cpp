@@ -1,5 +1,7 @@
 #include "MuScriptorTokens.h"
 
+#include <QHash>
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -337,6 +339,27 @@ QList<Note> shiftedBack(QList<Note> notes, double seconds) {
         out << n;
     }
     return out;
+}
+
+QStringList foundInstruments(const QList<Note> &notes, double minShare) {
+    QHash<QString, int> counts;
+    int drums = 0;
+    for (const Note &n : notes) {
+        if (n.drum) ++drums;
+        else ++counts[instrumentIdForProgram(n.program, false)];
+    }
+    const int total = int(notes.size());
+    const int pitched = std::max(1, total - drums);
+    QList<QPair<int, QString>> found;
+    for (auto it = counts.constBegin(); it != counts.constEnd(); ++it)
+        if (!it.key().isEmpty() && double(it.value()) / pitched >= minShare) found.append({it.value(), it.key()});
+    std::sort(found.begin(), found.end(), [](const QPair<int, QString> &a, const QPair<int, QString> &b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    QStringList ids;
+    for (const QPair<int, QString> &f : found) ids << f.second;
+    if (total > 0 && double(drums) / total >= minShare) ids << QStringLiteral("drums");
+    return ids;
 }
 
 namespace {

@@ -159,6 +159,8 @@ private slots:
         // MUSCRIPTOR_READINGS (1-4) and MUSCRIPTOR_AGREEMENT: several readings, merged
         request.readings = qMax(1, qEnvironmentVariableIntValue("MUSCRIPTOR_READINGS"));
         request.agreement = qEnvironmentVariableIntValue("MUSCRIPTOR_AGREEMENT");
+        // MUSCRIPTOR_FIND_INSTRUMENTS=0: every reading free (default: the first finds the instruments)
+        request.findInstruments = qEnvironmentVariable("MUSCRIPTOR_FIND_INSTRUMENTS") != QLatin1String("0");
         QString error;
 
         // a cancel while it works: one signal, free again, and no late result
@@ -221,20 +223,26 @@ private slots:
         }
         if (!request.beatFolder.isEmpty()) QVERIFY2(r.tempoDetected, qPrintable(r.tempoNote));
         QCOMPARE(r.readings, qMin(request.readings, TranscribeService::kMaxReadings));
-        QCOMPARE(r.agreement, TranscribeService::agreementFor(r.readings, request.agreement));
-        QCOMPARE(r.drumAgreement, TranscribeService::drumAgreementFor(r.readings, request.agreement));
-        if (r.readings > 1) {
+        // the first of several readings finds the instruments unless a list was given or it was turned off
+        const bool scouted = r.readings > 1 && request.findInstruments && request.instruments.isEmpty();
+        QCOMPARE(r.mergedReadings, r.readings - (scouted ? 1 : 0));
+        QCOMPARE(!r.instrumentsFound.isEmpty(), scouted);
+        if (scouted) qInfo("   the first reading found: %s", qPrintable(r.instrumentsFound.join(QStringLiteral(", "))));
+        QCOMPARE(int(service->evidence().readings.size()), r.readings);   // every reading made is kept as evidence
+        QCOMPARE(r.agreement, TranscribeService::agreementFor(r.mergedReadings, request.agreement));
+        QCOMPARE(r.drumAgreement, TranscribeService::drumAgreementFor(r.mergedReadings, request.agreement));
+        if (r.mergedReadings > 1) {
             // every note says how many readings had it, and none has fewer than asked for
             int counted = 0;
             QStringList shares;
-            for (int v = 1; v <= r.readings; ++v) {
+            for (int v = 1; v <= r.mergedReadings; ++v) {
                 counted += r.notesByVotes.value(v - 1);
                 shares << QStringLiteral("%1 in %2").arg(r.notesByVotes.value(v - 1)).arg(v);
                 if (v < qMin(r.agreement, r.drumAgreement)) QCOMPARE(r.notesByVotes.value(v - 1), 0);
             }
-            qInfo("   %d readings, at least %d had to agree: %s", r.readings, r.agreement, qPrintable(shares.join(QStringLiteral(", "))));
+            qInfo("   %d readings merged, at least %d had to agree: %s", r.mergedReadings, r.agreement, qPrintable(shares.join(QStringLiteral(", "))));
             QCOMPARE(counted, r.notes);
-            QVERIFY(r.notesByVotes.value(r.readings - 1) > 0);
+            QVERIFY(r.notesByVotes.value(r.mergedReadings - 1) > 0);
         } else {
             QVERIFY(r.notesByVotes.isEmpty());
         }

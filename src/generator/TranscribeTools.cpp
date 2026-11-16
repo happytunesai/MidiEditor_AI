@@ -154,14 +154,21 @@ QJsonArray TranscribeTools::schemas() {
                                      "half of the performance's feel).");
     p["readings"] = nullable(QJsonObject{{"type", "integer"}},
                              "1-4 (default 1): how often the model reads the recording, each time with its 5 s pieces "
-                             "cut at other places. The readings miss and make up different notes; merged, three "
-                             "readings have clearly fewer wrong notes and many more of the drum hits than one, four "
-                             "also more of the notes. Each reading takes as long as one transcription - offer 3 "
-                             "when accuracy matters more than time.");
+                             "cut at other places, and (see findInstruments) the first one finding the "
+                             "instruments for the others. Measured: 2 readings find clearly more of the notes and "
+                             "far more of the drum hits than one; more readings, merged, have fewer wrong notes. "
+                             "Each reading takes as long as one transcription - offer 2 or 3 when accuracy matters "
+                             "more than time.");
     p["agreement"] = nullable(QJsonObject{{"type", "integer"}},
                               "readings > 1: how many readings must have a note for it to stay (1 - readings). null "
                               "= 2 of 3 or 4 readings, 1 of 2, and every drum hit any reading heard. Lower = more "
                               "notes and more wrong ones, higher = fewer notes, nearly all right.");
+    p["findInstruments"] = nullable(
+        QJsonObject{{"type", "boolean"}},
+        "readings >= 2 and no `instruments` (default true): the first reading only finds out which instruments play "
+        "(at least 2 % of the notes) and the others are limited to them; the notes come from those others. Measured, "
+        "the strongest single lever - two readings this way are as good as four free ones for the notes and better "
+        "for the drums. false = every reading free.");
     p["markUnsure"] = nullable(QJsonObject{{"type", "boolean"}},
                                "readings > 1 (default true): a note that not every reading had gets a lower velocity "
                                "(all readings = 100, down to 40 for a single one), so unsure notes can be found by "
@@ -338,6 +345,8 @@ QString TranscribeTools::requestFromArgs(const QJsonObject &args, TranscribeServ
         r.agreement = agreement.toInt();
     }
     r.markUnsure = isNull(args.value(QStringLiteral("markUnsure"))) || args.value(QStringLiteral("markUnsure")).toBool(true);
+    r.findInstruments = isNull(args.value(QStringLiteral("findInstruments")))
+                        || args.value(QStringLiteral("findInstruments")).toBool(true);
     *openAsTab = isNull(args.value(QStringLiteral("openAsTab"))) || args.value(QStringLiteral("openAsTab")).toBool(true);
     *request = r;
     return QString();
@@ -386,21 +395,27 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
     }
     r[QStringLiteral("tempo")] = tempo;
 
-    const bool marked = result.readings > 1 && result.request.markUnsure
-                        && qMin(result.agreement, result.drumAgreement) < result.readings;
+    const bool marked = result.mergedReadings > 1 && result.request.markUnsure
+                        && qMin(result.agreement, result.drumAgreement) < result.mergedReadings;
     if (result.readings > 1) {
         QJsonObject readings;
         readings[QStringLiteral("count")] = result.readings;
+        readings[QStringLiteral("notesComeFrom")] = result.mergedReadings;
+        if (!result.instrumentsFound.isEmpty()) {
+            QJsonArray found;
+            for (const QString &id : result.instrumentsFound) found.append(id);
+            readings[QStringLiteral("instrumentsTheFirstReadingFound")] = found;
+        }
         readings[QStringLiteral("keptWhenHeardByAtLeast")] = result.agreement;
         readings[QStringLiteral("drumHitsKeptWhenHeardByAtLeast")] = result.drumAgreement;
         QJsonObject by;
-        for (int v = result.readings; v >= 1; --v) {
+        for (int v = result.mergedReadings; v >= 1; --v) {
             if (result.notesByVotes.value(v - 1) <= 0) continue;
             QJsonObject o;
             o[QStringLiteral("notes")] = result.notesByVotes.value(v - 1);
             if (marked) {
                 TranscribeMidi::Options options;
-                options.readings = result.readings;
+                options.readings = result.mergedReadings;
                 o[QStringLiteral("velocity")] = TranscribeMidi::velocityFor(v, options);
             }
             by[QString::number(v)] = o;
@@ -433,8 +448,9 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
                                     "loud it was: the quieter ones are the unsure ones - check those first, and delete "
                                     "them where they do not fit the music around them."));
     } else if (result.readings <= 1) {
-        hints.append(QStringLiteral("One reading only: transcribing again with readings = 3 gives clearly fewer "
-                                    "wrong notes and many more of the drum hits, at three times the time."));
+        hints.append(QStringLiteral("One reading only: transcribing again with readings = 2 (the first reading "
+                                    "finds the instruments, the second is limited to them) finds clearly more of the "
+                                    "notes and far more of the drum hits, at twice the time."));
     }
     hints.append(QStringLiteral("%1 a transcription is a draft: expect wrong and missing notes, check it against the "
                                 "recording.").arg(marked ? QStringLiteral("The model hears no dynamics;")
