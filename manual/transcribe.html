@@ -1,0 +1,308 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Transcribe | MidiEditor AI Manual</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1020">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="audio.css">
+<style>
+.screenshot-single { text-align: center; margin: 1.5rem 0; }
+.screenshot-single img,
+.screenshot-single video { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+.caption { text-align: center; color: var(--text-muted); font-style: italic; margin-top: 0.5rem; font-size: 0.9rem; }
+.info-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; }
+.info-table th, .info-table td { padding: 0.6rem 0.8rem; border: 1px solid var(--border); text-align: left; }
+.info-table th { background: var(--bg-secondary); font-weight: 600; }
+.info-table tr:nth-child(even) td { background: var(--table-alt); }
+.highlight-box {
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    border-radius: 0 8px 8px 0;
+}
+.highlight-box p { margin: 0; }
+</style>
+</head>
+<body>
+<nav class="site-nav" role="navigation" aria-label="Main navigation">
+<div class="container">
+    <a href="index.html" class="nav-brand">
+        <img class="brand-logo" src="Midieditor-ai_banner_w.png" alt="MidiEditor AI">
+    </a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">&#x2630;</button>
+    <ul class="nav-links">
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#showcase">Showcase</a></li>
+        <li class="nav-dropdown">
+            <span class="nav-dropdown-trigger active">Docs &#x25BE;</span>
+            <div class="nav-dropdown-menu">
+                <a href="docs-index.html">Manual Overview</a>
+                <a href="midipilot.html">MidiPilot AI</a>
+                <a href="prompt-examples.html">Prompt Examples</a>
+                <a href="ffxiv-channel-fixer.html">FFXIV Channel Fixer</a>
+                <a href="ffxiv-playability.html">Check FFXIV Playability</a>
+                <a href="ffxiv-drum-split.html">FFXIV Drum Split</a>
+                <a href="ffxiv-voice-limiter.html">FFXIV Voice Limiter</a>
+                <a href="auto-fit-voice-load.html">Auto-Fit Voice Load</a>
+                <a href="tempo-conversion.html">Convert Tempo</a>
+                <a href="supported-files.html">Supported Files</a>
+                <a href="themes.html">Themes &amp; Appearance</a>
+                <a href="lyrics.html">Lyric Editor</a>
+                <a href="soundfont.html">SoundFonts &amp; FluidSynth</a>
+                <a href="shortcuts.html">Keyboard Shortcuts</a>
+                <a href="mcp-server.html">MCP Server</a>
+                <a href="setup.html">Setup &amp; Installation</a>
+            </div>
+        </li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="https://github.com/happytunesai/MidiEditor_AI" target="_blank" rel="noopener noreferrer">GitHub &#x2197;</a></li>
+        <li><a href="download.html" class="nav-cta">&#x2B07; Download</a></li>
+    </ul>
+</div>
+</nav>
+
+<!-- Navigation injected by navigation.js -->
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<main id="main-content">
+
+<h1 id="transcribe">&#x1F3A7; Transcribe</h1>
+
+<p>
+<b>Transcribe</b> turns a recording into MIDI. A model listens to the audio file and writes down the
+notes it hears - one track per instrument, drums included - and the result opens as a new tab. It
+runs on this PC; the recording is not sent anywhere.
+</p>
+
+<hr>
+
+<h2 id="overview">What it is, and where to find it</h2>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the tab <b>Transcribe</b> of the MidiPilot dock. It needs a
+transcription model, and a beat tracker for tempo and bars: <b>Models&hellip;</b> on the tab downloads
+both - see <a href="native-models.html">Models on This PC</a>.</p>
+</div>
+
+<div class="media-todo" data-media="screenshot" data-file="transcribe-tab.png">The Transcribe tab with a recording chosen, "Detect tempo, bars and time signature" on, Readings at 3, and the summary of a finished transcription in the status area.<span class="media-file">Save as: <code>manual/screenshots/transcribe-tab.png</code></span></div>
+
+<p>The shortest way to a first result:</p>
+
+<ol>
+<li>Click <b>Models&hellip;</b>, download <b>MuScriptor small</b> and <b>Beat This! (beat tracker)</b>, and close the window.</li>
+<li>Drop an audio file onto the <b>Recording</b> field, or choose one with <b>Browse&hellip;</b>.</li>
+<li>Click <b>Transcribe</b>. The progress line shows how far the model is; the finished file opens as a new tab.</li>
+</ol>
+
+<hr>
+
+<h2 id="recording">The recording and the model</h2>
+
+<p>
+<b>Recording</b> takes an audio file - wav, mp3, flac, ogg, m4a and other common formats, up to 60
+minutes long. <b>Model</b> lists the installed transcription models; a model that was just downloaded
+is selected. The <b>GPU</b> box runs the model on the graphics card instead of the processor, which is
+several times faster.
+</p>
+
+<hr>
+
+<h2 id="tempo">Tempo and bars</h2>
+
+<p>
+A recording has no bar lines. This group decides how the notes are laid onto a grid.
+</p>
+
+<h3 id="tempo-detect">Detect tempo, bars and time signature</h3>
+
+<p>
+A beat tracker listens for the beats. The file gets the song's tempo, a time signature, and bar lines
+on the downbeats. So that the first downbeat falls on a bar line, the music starts a part of a bar
+later than in the recording - the summary says by how much.
+</p>
+
+<table class="info-table">
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td><b>Tempo changes: automatic</b></td><td>One tempo for a steady song, a tempo map for one that drifts</td></tr>
+<tr><td><b>Follow the performance</b></td><td>Always a tempo map: the tempo follows the band as it speeds up and slows down</td></tr>
+<tr><td><b>One tempo for the song</b></td><td>Always a single tempo</td></tr>
+<tr><td><b>Time signature</b></td><td><b>detect</b> reads it from where the downbeats fall. When the bars come out wrong, set the number of quarter beats in a bar and transcribe again.</td></tr>
+</table>
+
+<h3 id="tempo-fixed">The recording's own time at one tempo</h3>
+
+<p>
+Nothing is moved: a note at second 12.34 of the recording sits at second 12.34 of the file, so the
+MIDI stays in sync with the audio. The <b>Tempo</b> knob only decides where the bar lines fall - with
+the song's real tempo the notes sit near the grid.
+</p>
+
+<h3 id="snap">Snap to grid</h3>
+
+<p>
+Moves note starts and ends towards the subdivision of the beat they sit on - eighths, sixteenths or
+triplets, measured from the notes. 100&nbsp;% moves them all the way, 50&nbsp;% halfway, <b>off</b>
+leaves the performance's timing as it was heard. Snapped notes are tidier to edit and to print as a
+score.
+</p>
+
+<hr>
+
+<h2 id="accuracy">Accuracy</h2>
+
+<p>
+The model reads the recording in pieces of five seconds. Where a piece is cut decides which notes it
+catches and which it misses. The <b>Accuracy</b> group lets the model read the recording several times
+with the cuts in other places, and combines what the readings heard.
+</p>
+
+<table class="info-table">
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td><b>Readings</b></td><td>How often the model reads the recording, 1 to 4. Each reading takes the full time. The readings miss and add different notes, and a note that most of them have is far more often right.</td></tr>
+<tr><td><b>First find the instruments</b></td><td>With two readings or more and <b>Let the model decide</b>: the first reading finds out which instruments play, and the other readings are limited to those. This keeps notes from being spread over instruments that are not in the recording, and it finds far more of the drum hits.</td></tr>
+<tr><td><b>Keep</b></td><td>How many readings must have a note for it to stay. <b>automatic</b> keeps a note that two of three or four readings have, and every drum hit any reading heard. A lower number keeps more notes, a higher one keeps only the notes the readings agree on.</td></tr>
+<tr><td><b>Unsure notes quieter</b></td><td>A note that not every reading had gets a lower velocity. The unsure notes then show in the velocity lane and can be selected there.</td></tr>
+</table>
+
+<div class="highlight-box">
+<p>&#x1F4A1; With several readings and <b>Unsure notes quieter</b>, the velocity of a note says how
+sure the transcription is: 100 means every reading heard it, lower values mean fewer did. It is not
+how loud the note was played.</p>
+</div>
+
+<hr>
+
+<h2 id="instruments">Instruments</h2>
+
+<ul>
+<li><b>Let the model decide</b> - the model names the instruments itself.</li>
+<li><b>Only these</b> - a hard limit: check the instruments that really play, and nothing else can
+come out. When you know the line-up of the recording, this does in one reading what <b>First find
+the instruments</b> does with two.</li>
+</ul>
+
+<p>
+The model knows instrument groups such as acoustic piano, distorted electric guitar, electric bass,
+string ensemble, flutes, voice and drums. Each group that plays becomes one track.
+</p>
+
+<hr>
+
+<h2 id="result">The result</h2>
+
+<p>
+The transcription opens as a new untitled tab. The status area sums it up: the number of notes and
+tracks, how long it took and on which device, the tempo and time signature that were found, how far
+the music was moved for the bar lines, what the first reading found, and how many notes how many
+readings had.
+</p>
+
+<p>
+<b>Open Again</b> opens the last transcription as a new tab once more. <b>Cancel</b> stops a running
+transcription.
+</p>
+
+<p>
+Treat the result as a draft of the song: play it against the recording, remove tracks you do not need,
+join parts that were split over two instruments, and correct notes. The editing tools and
+<a href="midipilot.html">MidiPilot</a> work on it like on any other document.
+</p>
+
+<hr>
+
+<h2 id="compare">Cleaning up with MidiPilot</h2>
+
+<p>
+With the generator tools switched on (the box <b>Let MidiPilot and MCP clients use the generator and
+the transcriber</b> on the <a href="midicreator.html#ai-tools">MidiCreator</a> tab), MidiPilot's Agent
+mode and MCP clients can transcribe a recording themselves and check a document against its
+recording.
+</p>
+
+<p>
+The check lets the model read the recording several times and then says, for the open document, how
+many readings have each of its notes - and which notes several readings heard that the document does
+not have. On request it removes the notes no reading has and adds the ones the readings agree on, as
+one undo step. Ask for it in the chat, for example:
+</p>
+
+<ul>
+<li><i>"Transcribe C:\music\demo.mp3 with three readings."</i></li>
+<li><i>"Compare this transcription with its recording and tell me which measures fit worst."</i></li>
+<li><i>"Remove the notes that no reading has and add what at least two readings heard, then look at
+the unsure notes in the chorus yourself."</i></li>
+</ul>
+
+<p>
+See <a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a> for the tools
+behind this.
+</p>
+
+<hr>
+
+<h2 id="license">Rights and license</h2>
+
+<p>
+The transcription model is <b>MuScriptor</b> by Kyutai and Mirelo. Its weights are free for
+non-commercial use under the CC BY-NC 4.0 license, with conditions of use that the download asks you
+to accept. Transcribe only recordings you have the rights to. The beat tracker is <b>Beat This!</b>
+by the Institute of Computational Perception at JKU Linz (MIT license).
+</p>
+
+<hr>
+
+<h2 id="see-also">See also</h2>
+
+<ul>
+<li><a href="native-models.html">Models on This PC</a> - downloading MuScriptor and the beat tracker, and running them on the graphics card.</li>
+<li><a href="midicreator.html">MidiCreator</a> - continuing or re-pitching what was transcribed.</li>
+<li><a href="resource-monitor.html">Monitor</a> - processor, memory and graphics card while a transcription runs.</li>
+<li><a href="supported-files.html">Supported Files</a> - the formats the editor opens and writes.</li>
+</ul>
+
+</main>
+
+<footer class="site-footer">
+    <div class="footer-links">
+        <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
+        <a href="docs-index.html">Documentation</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="https://github.com/happytunesai/MidiEditor_AI/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="midipilot.html">MidiPilot</a>
+        <a href="supported-files.html">Supported Files</a>
+        <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes &#x1F3B6;</a>
+    </div>
+    <p class="footer-copy">
+        MidiEditor AI &copy; 2026 &middot;
+        <a href="https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE">License</a>
+        &middot; Made with &#x266A; + &#x1F916;
+        &middot; A <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes</a> project
+    </p>
+</footer>
+
+<button class="scroll-top" id="scrollTopBtn" title="Back to top">&#x2191;</button>
+<script>
+(function() {
+    var btn = document.getElementById('scrollTopBtn');
+    window.addEventListener('scroll', function() {
+        btn.classList.toggle('visible', window.scrollY > 300);
+    });
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+</script>
+<script src="lightbox.js"></script>
+<script src="navigation.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

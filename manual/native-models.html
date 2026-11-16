@@ -1,0 +1,288 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Models on This PC | MidiEditor AI Manual</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1020">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="audio.css">
+<style>
+.screenshot-single { text-align: center; margin: 1.5rem 0; }
+.screenshot-single img,
+.screenshot-single video { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+.caption { text-align: center; color: var(--text-muted); font-style: italic; margin-top: 0.5rem; font-size: 0.9rem; }
+.info-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; }
+.info-table th, .info-table td { padding: 0.6rem 0.8rem; border: 1px solid var(--border); text-align: left; }
+.info-table th { background: var(--bg-secondary); font-weight: 600; }
+.info-table tr:nth-child(even) td { background: var(--table-alt); }
+.highlight-box {
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    border-radius: 0 8px 8px 0;
+}
+.highlight-box p { margin: 0; }
+</style>
+</head>
+<body>
+<nav class="site-nav" role="navigation" aria-label="Main navigation">
+<div class="container">
+    <a href="index.html" class="nav-brand">
+        <img class="brand-logo" src="Midieditor-ai_banner_w.png" alt="MidiEditor AI">
+    </a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">&#x2630;</button>
+    <ul class="nav-links">
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#showcase">Showcase</a></li>
+        <li class="nav-dropdown">
+            <span class="nav-dropdown-trigger active">Docs &#x25BE;</span>
+            <div class="nav-dropdown-menu">
+                <a href="docs-index.html">Manual Overview</a>
+                <a href="midipilot.html">MidiPilot AI</a>
+                <a href="prompt-examples.html">Prompt Examples</a>
+                <a href="ffxiv-channel-fixer.html">FFXIV Channel Fixer</a>
+                <a href="ffxiv-playability.html">Check FFXIV Playability</a>
+                <a href="ffxiv-drum-split.html">FFXIV Drum Split</a>
+                <a href="ffxiv-voice-limiter.html">FFXIV Voice Limiter</a>
+                <a href="auto-fit-voice-load.html">Auto-Fit Voice Load</a>
+                <a href="tempo-conversion.html">Convert Tempo</a>
+                <a href="supported-files.html">Supported Files</a>
+                <a href="themes.html">Themes &amp; Appearance</a>
+                <a href="lyrics.html">Lyric Editor</a>
+                <a href="soundfont.html">SoundFonts &amp; FluidSynth</a>
+                <a href="shortcuts.html">Keyboard Shortcuts</a>
+                <a href="mcp-server.html">MCP Server</a>
+                <a href="setup.html">Setup &amp; Installation</a>
+            </div>
+        </li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="https://github.com/happytunesai/MidiEditor_AI" target="_blank" rel="noopener noreferrer">GitHub &#x2197;</a></li>
+        <li><a href="download.html" class="nav-cta">&#x2B07; Download</a></li>
+    </ul>
+</div>
+</nav>
+
+<!-- Navigation injected by navigation.js -->
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<main id="main-content">
+
+<h1 id="native-models">&#x1F4E6; Models on This PC</h1>
+
+<p>
+The models behind <a href="midicreator.html">MidiCreator</a>, <a href="song-plan.html">Song Plan</a>
+and <a href="transcribe.html">Transcribe</a> can run inside the editor itself. <b>Models&hellip;</b>
+opens the model manager, where you choose which ones to download.
+</p>
+
+<hr>
+
+<h2 id="overview">What it is, and how to open it</h2>
+
+<p>
+A model on this PC needs no Python, no server and no account, spends no quota, and sends nothing
+anywhere: the music you give it and the recording you transcribe stay on the machine. The editor
+runs the models with ONNX Runtime, on the processor or on the graphics card.
+</p>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the button <b>Models&hellip;</b> next to the model list of the
+<b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs. Nothing is bundled with the editor and
+nothing is downloaded unasked - each model is fetched when you ask for it.</p>
+</div>
+
+<div class="media-todo" data-media="screenshot" data-file="native-models-dialog.png">The "Native models" window: the list with Model / Author / Size / License / Status columns, one model installed, one downloading with the progress bar, the buttons below.<span class="media-file">Save as: <code>manual/screenshots/native-models-dialog.png</code></span></div>
+
+<hr>
+
+<h2 id="list">The models in the list</h2>
+
+<p>
+The list shows every model with its author, size, license and status. Size, license and availability
+are read live from Hugging Face.
+</p>
+
+<table class="info-table">
+<tr><th>Model</th><th>Used for</th><th>By</th><th>License</th></tr>
+<tr><td><b>midi-composer tv2o-medium</b></td><td>MidiCreator, Song Plan: compose and continue - the general model</td><td>skytnt</td><td>Apache-2.0</td></tr>
+<tr><td><b>Music-Llama-Medium</b>, <b>Music-Llama</b></td><td>MidiCreator, Song Plan: general models with their own training; Music-Llama is the large one</td><td>asigalov61</td><td>Apache-2.0</td></tr>
+<tr><td><b>tv2o-medium J-pop</b>, <b>tv2o-medium Touhou</b></td><td>MidiCreator, Song Plan: tv2o-medium fine-tuned on J-pop and on Touhou game music</td><td>skytnt</td><td>Apache-2.0</td></tr>
+<tr><td><b>bread-tv2o-medium</b></td><td>MidiCreator, Song Plan: a community model built like tv2o-medium</td><td>breadlicker45</td><td>as stated on its page</td></tr>
+<tr><td><b>Orpheus medium</b>, <b>Orpheus large (quality fine-tune)</b></td><td>MidiCreator, Song Plan: continue, compose, and <a href="midicreator.html#repitch">Re-pitch</a></td><td>Project Los Angeles</td><td>Apache-2.0</td></tr>
+<tr><td><b>MuScriptor small</b>, <b>MuScriptor medium</b></td><td><a href="transcribe.html">Transcribe</a>: recording to MIDI. Small is the one to start with; medium is larger and best on a graphics card.</td><td>Kyutai and Mirelo</td><td>CC BY-NC 4.0, non-commercial use only</td></tr>
+<tr><td><b>Beat This! (beat tracker)</b></td><td><a href="transcribe.html#tempo">Transcribe</a>: tempo, bars and time signature</td><td>JKU Linz</td><td>MIT</td></tr>
+</table>
+
+<p>
+In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. The
+transcription models are listed on the Transcribe tab; the beat tracker is used by that tab without
+appearing in a list.
+</p>
+
+<hr>
+
+<h2 id="download">Downloading and removing</h2>
+
+<ol>
+<li>Select a model. The line under the list describes it and names its source.</li>
+<li>Click <b>Download</b>. The progress bar and the status line show how far it is;
+<b>Cancel download</b> stops it and removes the unfinished files.</li>
+<li>When the status says <b>installed</b>, close the window. The panel that opened it selects the
+model you just installed.</li>
+</ol>
+
+<table class="info-table">
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td><b>Delete</b></td><td>Removes a downloaded model from this PC. It can be downloaded again later.</td></tr>
+<tr><td><b>Hugging Face page</b></td><td>Opens the model's page in the browser - its description, license and files</td></tr>
+<tr><td><b>Open folder</b></td><td>Opens the folder the selected model is stored in</td></tr>
+<tr><td><b>Remove from list</b></td><td>Takes a model you added yourself, or a folder of your own, out of the list. Files on disk stay.</td></tr>
+</table>
+
+<hr>
+
+<h2 id="terms">Conditions of use (MuScriptor)</h2>
+
+<p>
+The authors of MuScriptor attach conditions to their model: it is licensed for non-commercial use
+(CC BY-NC 4.0), and you undertake to transcribe only music you have the necessary rights to. Before a
+MuScriptor download starts, a window shows the license and the authors' conditions in their own
+words. <b>Download</b> becomes available once you tick <b>I have read the license and these
+conditions and accept them</b>.
+</p>
+
+<div class="media-todo" data-media="screenshot" data-file="native-models-terms.png">The "Conditions of use - MuScriptor small" window with the authors' text, the license link and the ticked acceptance box.<span class="media-file">Save as: <code>manual/screenshots/native-models-terms.png</code></span></div>
+
+<hr>
+
+<h2 id="origin">Where the converted models come from</h2>
+
+<p>
+The midi-composer models are downloaded from their authors' own Hugging Face repositories. Orpheus,
+MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly, so
+the project hosts copies converted to ONNX for the editor at
+<a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">huggingface.co/happytunesai</a>.
+The weights are the originals'; nothing was retrained. Each page names the original model, its authors,
+what was changed for the conversion, and the license:
+</p>
+
+<table class="info-table">
+<tr><th>Converted copy</th><th>Original</th></tr>
+<tr><td><a href="https://huggingface.co/happytunesai/orpheus-medium-onnx" target="_blank" rel="noopener noreferrer">happytunesai/orpheus-medium-onnx</a>, <a href="https://huggingface.co/happytunesai/orpheus-large-ft-onnx" target="_blank" rel="noopener noreferrer">happytunesai/orpheus-large-ft-onnx</a></td><td><a href="https://huggingface.co/asigalov61/Orpheus-Music-Transformer" target="_blank" rel="noopener noreferrer">Orpheus Music Transformer</a> by Project Los Angeles / Tegridy Code</td></tr>
+<tr><td><a href="https://huggingface.co/happytunesai/muscriptor-small-onnx" target="_blank" rel="noopener noreferrer">happytunesai/muscriptor-small-onnx</a>, <a href="https://huggingface.co/happytunesai/muscriptor-medium-onnx" target="_blank" rel="noopener noreferrer">happytunesai/muscriptor-medium-onnx</a></td><td><a href="https://huggingface.co/MuScriptor" target="_blank" rel="noopener noreferrer">MuScriptor</a> by Kyutai and Mirelo</td></tr>
+<tr><td><a href="https://huggingface.co/happytunesai/beat-this-onnx" target="_blank" rel="noopener noreferrer">happytunesai/beat-this-onnx</a></td><td><a href="https://github.com/CPJKU/beat_this" target="_blank" rel="noopener noreferrer">Beat This!</a> by the Institute of Computational Perception, JKU Linz</td></tr>
+</table>
+
+<p>
+All credit for the models belongs to their authors. A model's page (README.md) is downloaded into
+its folder together with the model.
+</p>
+
+<hr>
+
+<h2 id="search">Finding more models</h2>
+
+<p>
+Any ONNX export of a midi-composer-family model works. Type a search word into the line at the top
+and click <b>Search</b>: the manager looks through Hugging Face and lists the compatible models it
+finds. A repository id in the form <code>user/name</code> adds that model directly. A found model
+stays in the list once you download it.
+</p>
+
+<hr>
+
+<h2 id="own-folder">A folder of your own</h2>
+
+<p>
+<b>Add folder&hellip;</b> adds a model that is already on your disk - for example a smaller quantised
+copy you made yourself. The files in the folder tell the editor what it is:
+</p>
+
+<table class="info-table">
+<tr><th>Kind</th><th>Files in the folder</th></tr>
+<tr><td>midi-composer family</td><td><code>model_base.onnx</code>, <code>model_token.onnx</code> (and <code>config.json</code>)</td></tr>
+<tr><td>Orpheus</td><td><code>orpheus.onnx</code>, <code>orpheus.json</code></td></tr>
+<tr><td>MuScriptor</td><td><code>frontend.onnx</code>, <code>decoder.onnx</code> with <code>decoder.onnx.data</code>, <code>muscriptor.json</code></td></tr>
+<tr><td>Beat tracker</td><td><code>beat_frontend.onnx</code>, <code>beat_model.onnx</code>, <code>beat_this.json</code></td></tr>
+</table>
+
+<p>
+A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, own)</b>.
+</p>
+
+<hr>
+
+<h2 id="gpu">Processor or graphics card</h2>
+
+<p>
+The <b>GPU</b> box next to <b>Models&hellip;</b> runs the models on the graphics card instead of the
+processor. The setting is shared by the MidiCreator, Song Plan and Transcribe tabs.
+</p>
+
+<p>
+For the graphics card the editor needs an NVIDIA card with a current driver, the CUDA Toolkit 12.x
+and cuDNN 9 for CUDA 12. It finds them in their install folders. When something is missing, the
+box's tooltip and the message that appears on ticking it name exactly what.
+</p>
+
+<p>
+The <a href="resource-monitor.html">Monitor</a> tab shows what a running model uses of the processor,
+the memory and the graphics card.
+</p>
+
+<hr>
+
+<h2 id="see-also">See also</h2>
+
+<ul>
+<li><a href="midicreator.html">MidiCreator</a> - generating with the models.</li>
+<li><a href="song-plan.html">Song Plan</a> - whole songs from a description.</li>
+<li><a href="transcribe.html">Transcribe</a> - recordings to MIDI.</li>
+<li><a href="resource-monitor.html">Monitor</a> - resources of the local models.</li>
+</ul>
+
+</main>
+
+<footer class="site-footer">
+    <div class="footer-links">
+        <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
+        <a href="docs-index.html">Documentation</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="https://github.com/happytunesai/MidiEditor_AI/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="midipilot.html">MidiPilot</a>
+        <a href="supported-files.html">Supported Files</a>
+        <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes &#x1F3B6;</a>
+    </div>
+    <p class="footer-copy">
+        MidiEditor AI &copy; 2026 &middot;
+        <a href="https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE">License</a>
+        &middot; Made with &#x266A; + &#x1F916;
+        &middot; A <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes</a> project
+    </p>
+</footer>
+
+<button class="scroll-top" id="scrollTopBtn" title="Back to top">&#x2191;</button>
+<script>
+(function() {
+    var btn = document.getElementById('scrollTopBtn');
+    window.addEventListener('scroll', function() {
+        btn.classList.toggle('visible', window.scrollY > 300);
+    });
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+</script>
+<script src="lightbox.js"></script>
+<script src="navigation.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -56,6 +56,10 @@ MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar, 
 | Feature | Description |
 |---------|-------------|
 | 🤖 **MidiPilot AI Copilot** | Compose, edit, and transform MIDI via natural language chat with live Agent streaming |
+| 🎼 **MidiCreator** | MIDI-generation models that write the notes themselves (midi-composer, Orpheus Music Transformer): continue your music, compose inside a frame of instruments, tempo and key, or give a selection new pitches - several variants per run to listen to and pick from |
+| 📝 **Song Plan** | Describe a song in words: a language model plans the sections, the MIDI model composes them one by one into a new document - with markers, one track per instrument and an undo step per section |
+| 🎧 **Transcribe** | Turn a recording into MIDI on your own PC (MuScriptor): one track per instrument, tempo, bars and time signature detected from the audio, several readings for accuracy - and MidiPilot can check a transcription against its recording |
+| 📦 **Models on Your PC** | A model manager downloads the models that run inside the editor - no Python, no server, no account, nothing leaves the machine; on the processor or an NVIDIA graphics card |
 | 🤝 **Real-time Collaboration**  | Live multi-peer Live Sessions over LAN or WAN (peer-to-peer WebRTC + DTLS, up to 8 peers), async PR workflow with smart-paste tokens, optional Discord webhook for sharing, and a 6-second Connection Test diagnostic |
 | 📝 **Logging Settings**  | Five radio-selectable levels (Off / Errors / Warnings / Info / Debug) with live preview of the lines you'll see at each level, a size-callout warning that escalates with the level, 10 MB file rotation with 3 backups, per-category overrides, and an *Open log file* shortcut |
 | 🔒 **Lock Side Panels During Playback**  | Opt-in setting under *Settings → System & Performance* that restores the legacy v1.4.1-and-earlier behaviour of disabling the side panels for the duration of playback / recording |
@@ -164,6 +168,60 @@ MidiEditor AI
 2. Type a natural language instruction:
    > *"Create an 8-bar jazz waltz in Bb major with piano, bass, and drums"*
 3. Press Enter and watch the AI build your music
+
+## 🎼 MidiCreator, Song Plan & Transcribe
+
+Three tabs next to MidiPilot work with a different kind of model. MidiPilot is a language model that edits your file with tools; these models are trained on music itself.
+
+### MidiCreator - models that write the notes
+
+The MIDI-generation models read no text. You steer them with the music you give them and with the settings on the panel, and every run returns several variants.
+
+| Mode | What the model gets | What you get |
+|------|---------------------|--------------|
+| **Continue** | The selected notes, or the bars before the cursor | Variants that carry on in the same key, meter, tempo and instruments - inserted as new tracks in one undo step |
+| **Compose new** | A frame: instruments, drum kit, tempo, meter, key | Variants of a new piece inside that frame |
+| **Re-pitch** | The selected notes and the music around them | The same notes with new pitches - rhythm, lengths and instruments stay |
+
+Right-click the ruler (**Continue from Here with MidiCreator...**) or a selection (**Continue Selection with MidiCreator...**) to start from a position. The models run on their public Hugging Face Spaces or, as **(native)** models, inside the editor.
+
+📖 **[MidiCreator Documentation →](https://midieditor-ai.de/midicreator.html)**
+
+### Song Plan - a whole song from a description
+
+Write what the song should be - style, story, length - and a language model from your provider profiles turns it into a plan: tempo, key, band, lead instrument and a list of sections that are composed, continued, repeated or varied. Change the plan in words or as JSON, then **Build song**: the MIDI model fills a new tab section by section.
+
+📖 **[Song Plan Documentation →](https://midieditor-ai.de/song-plan.html)**
+
+### Transcribe - a recording to MIDI
+
+Drop an audio file (wav, mp3, flac, ogg, m4a ...) and the transcription model writes down what it hears: one track per instrument, drums included. It runs on your PC only.
+
+- **Tempo and bars** - a beat tracker finds tempo, time signature and downbeats, or the notes stay at the recording's own time so the MIDI remains in sync with the audio
+- **Readings** - the model can read the recording up to four times with its 5-second pieces cut in different places; the first reading finds the instruments, the notes the readings agree on stay, and unsure notes can be written quieter so they show in the velocity lane
+- **Instruments** - let the model decide, or name the instruments that really play
+- **Clean-up with MidiPilot** - the AI can compare a document with its recording, remove notes no reading has and add the ones the readings agree on
+
+📖 **[Transcribe Documentation →](https://midieditor-ai.de/transcribe.html)**
+
+### Models on your PC
+
+**Models...** on each of the three tabs opens the model manager. A model that runs inside the editor needs no Python, no server and no account, and nothing leaves the machine. Nothing is bundled - you download what you want.
+
+| Model | Used for | By | License | Source |
+|-------|----------|----|---------|--------|
+| **midi-composer** (tv2o-medium, J-pop and Touhou fine-tunes, Music-Llama, ...) | MidiCreator, Song Plan | SkyTNT, asigalov61, breadlicker45 | Apache-2.0 (as stated on each page) | The authors' own Hugging Face repositories |
+| **Orpheus Music Transformer** (medium, large quality fine-tune) | MidiCreator, Song Plan, Re-pitch | Project Los Angeles / Tegridy Code | Apache-2.0 | [orpheus-medium-onnx](https://huggingface.co/happytunesai/orpheus-medium-onnx), [orpheus-large-ft-onnx](https://huggingface.co/happytunesai/orpheus-large-ft-onnx) |
+| **MuScriptor** (small, medium) | Transcribe | Kyutai and Mirelo | CC BY-NC 4.0 - **non-commercial use only**, with the authors' conditions of use | [muscriptor-small-onnx](https://huggingface.co/happytunesai/muscriptor-small-onnx), [muscriptor-medium-onnx](https://huggingface.co/happytunesai/muscriptor-medium-onnx) |
+| **Beat This!** (beat tracker) | Transcribe: tempo and bars | Institute of Computational Perception, JKU Linz | MIT | [beat-this-onnx](https://huggingface.co/happytunesai/beat-this-onnx) |
+
+Orpheus, MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly. The project hosts copies converted to ONNX at **[huggingface.co/happytunesai](https://huggingface.co/happytunesai)** - the weights are the originals', nothing was retrained, and every model page names the original, its authors, what was changed and the license. Before a MuScriptor download the editor shows the authors' conditions of use and asks you to accept them.
+
+On an NVIDIA graphics card (CUDA Toolkit 12.x and cuDNN 9) the **GPU** box runs the models there instead of on the processor, and the **Monitor** tab shows what they use.
+
+📖 **[Models on This PC →](https://midieditor-ai.de/native-models.html)**
+
+---
 
 ## 🎮 FFXIV Bard Performance Mode
 
@@ -513,6 +571,8 @@ The AI has access to **32 core tools** plus `switch_document`, and **6 more when
 
 > **Tip:** The **Fix X\|V Channels** toolbar button runs the same channel setup deterministically - no AI call needed. Find it in **Tools → Fix X\|V Channels** or on the toolbar.
 
+**Generator and transcription tools (optional):** with the box *Let MidiPilot and MCP clients use the generator and the transcriber* ticked on the MidiCreator tab, the AI gets seven more tools - `generate_midi`, `get_generated_variant`, `apply_generated_variant`, `build_song`, `get_transcription_options`, `transcribe_audio` and `compare_with_recording` - plus a guide on how to steer models that read no text. "Continue the song by eight bars and keep the variant with the walking bass" or "transcribe this mp3 and clean it up against the recording" then run in the chat.
+
 ---
 
 ## 🔌 MCP Server (Model Context Protocol)
@@ -655,6 +715,7 @@ https://github.com/user-attachments/assets/789ad60b-69d1-46aa-acce-4970f6e2acf2
 - **Visual Studio 2019/2022** (MSVC Build Tools)
 - **Qt 6.5.3** (with Multimedia module)
 - **CMake 3.20+**
+- *Optional:* **ONNX Runtime** for the models that run inside the editor (native MidiCreator models, Transcribe) - the NuGet package `Microsoft.ML.OnnxRuntime` unpacked to `onnxruntime/ort-cpu-<version>` (or `-DONNXRUNTIME_ROOT=...`); the GPU package `Microsoft.ML.OnnxRuntime.Gpu.Windows` next to it as `onnxruntime/ort-gpu-<version>` adds the graphics card. Without it the editor builds as before and offers no native models.
 
 ### Build
 
@@ -718,6 +779,16 @@ MidiEditor_AI/
 │   │   ├── McpServer.*        # Built-in MCP server (Streamable HTTP, JSON-RPC 2.0)
 │   │   ├── MidiEventSerializer.* # Tuple-stable MIDI event JSON for AI / collab
 │   │   └── ConversationStore.*# Persistent conversation history (JSON save/load/resume)
+│   ├── generator/             # MidiCreator, Song Plan, Transcribe, model manager, Monitor
+│   │   ├── MidiCreatorWidget.* / SongPlanWidget.* / TranscribeWidget.* # The three panels
+│   │   ├── MidiComposerBackend.* / OrpheusBackend.* / GradioClient.*   # Models on Hugging Face Spaces
+│   │   ├── NativeBackend.* / NativeGenerator.* / OrpheusGenerator.*    # The same models inside the editor (ONNX Runtime)
+│   │   ├── SongPlan.* / SongBuilder.*   # Planning a song and building it section by section
+│   │   ├── MuScriptorGenerator.* / MuScriptorTokens.* / BeatTracker.* / BeatGrid.* # Recording -> notes, tempo and bars
+│   │   ├── TranscribeService.* / TranscribeCompare.* / TranscribeCheck.* # Readings, and a document checked against its recording
+│   │   ├── NativeModels.* / NativeModelsDialog.* / NativeDevice.*      # Model manager, downloads, processor or graphics card
+│   │   ├── GeneratorTools.* / TranscribeTools.* / GeneratorGuide.*     # Tools and steering guide for MidiPilot and MCP clients
+│   │   └── ResourceMonitorWidget.*      # Monitor tab: CPU, memory, GPU, model servers
 │   ├── collab/                # Real-time collaboration core
 │   │   ├── CollabService.*    # Singleton owning sidecar + commit history + LiveSession
 │   │   ├── CollabIdentity.*   # Display name + stable machine UUID
@@ -777,6 +848,17 @@ MidiEditor AI is built on the shoulders of these projects:
 | **MidiEditor** (original) | Markus Schwenk | [github.com/markusschwenk/midieditor](https://github.com/markusschwenk/midieditor) |
 | **ProMidEdit** | PROPHESSOR | [github.com/PROPHESSOR/ProMidEdit](https://github.com/PROPHESSOR/ProMidEdit) |
 | **jingkaimori fork** | jingkaimori | [github.com/jingkaimori/midieditor](https://github.com/jingkaimori/midieditor) |
+
+**Models** - all credit for the models belongs to their authors:
+
+| Model | Authors | Link |
+|-------|---------|------|
+| **midi-composer** / midi-model | SkyTNT | [huggingface.co/skytnt](https://huggingface.co/skytnt) |
+| **Orpheus Music Transformer**, Music-Llama | Project Los Angeles / Tegridy Code (asigalov61) | [huggingface.co/asigalov61/Orpheus-Music-Transformer](https://huggingface.co/asigalov61/Orpheus-Music-Transformer) |
+| **MuScriptor** | Kyutai and Mirelo | [huggingface.co/MuScriptor](https://huggingface.co/MuScriptor) |
+| **Beat This!** | Institute of Computational Perception, JKU Linz | [github.com/CPJKU/beat_this](https://github.com/CPJKU/beat_this) |
+
+The models run on ONNX Runtime by Microsoft. The idea of bringing music-generation models into the editor came from [issue #16](https://github.com/happytunesai/MidiEditor_AI/issues/16).
 
 **Third-party resources:**
 - 3D icons by Double-J Design

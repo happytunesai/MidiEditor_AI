@@ -14344,6 +14344,17 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   MuScriptor medium was added as a fifth entry (muscriptor-medium-onnx, 605 MB, the same
   conditions): 0.556 against 0.516 in one reading on the test songs, 76 s against 46 s
   for a 322 s song on the graphics card.
+  **Towards a release (2026-11-16):** the generator and transcription work is meant to
+  ship as version 3.0 (no date yet); the feature branch is being prepared for it. First
+  draft of the documentation: manual pages midicreator, song-plan, transcribe,
+  native-models and resource-monitor (sidebar group "Generate & Transcribe", index
+  cards, sitemap), the seven optional tools in the AI tools reference and on the MCP
+  page, help_db regenerated; README: feature rows, a chapter with the model table and
+  the project's Hugging Face account, the optional ONNX Runtime for building, the
+  source tree, model credits. Open for the release: eight media placeholders in the new
+  pages, the CHANGELOG entry, the version bump, PLAYGROUND.md (still lists MidiCreator
+  as a candidate), the landing and download pages, and whether the panels keep their
+  "Experimental." line.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

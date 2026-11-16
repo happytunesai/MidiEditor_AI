@@ -134,6 +134,34 @@ In Agent mode, the AI has access to <b>39 tools</b> (32 core + <code>switch_docu
 <tr><td><code>auto_fit_voice_load</code></td><td>The matching action tool: thins overloaded moments and over-dense passages (whole file or a tick range). Defaults to a dry run and requires the user's confirmation before the real pass - see <a href="auto-fit-voice-load.html#ai-tool">Auto-Fit Voice Load</a></td></tr>
 </table>
 
+<h3 id="generator-tools">Generator and transcription tools</h3>
+
+<p>
+Seven more tools hand the <a href="midicreator.html">MidiCreator</a> models and the
+<a href="transcribe.html">transcriber</a> to the AI. They appear for MidiPilot's Agent mode and for MCP
+clients when the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> on the
+MidiCreator tab (group <b>Connection</b>) is ticked. Together with them the AI gets a guide on how to
+steer the models - what a prompt is for a model that reads no text, which knob does what, and to ask
+before it generates repeatedly.
+</p>
+
+<table>
+<tr><th>Tool</th><th>Description</th></tr>
+<tr><td><code>generate_midi</code></td><td>One generator run: continue the music of the document (the bars before a position, the selection, or a tick range, optionally only some tracks) or compose inside a frame (instruments, drum kit, tempo, time signature, key). Returns the variants with a summary each - new notes, first and last bar, and per channel the note count, range and polyphony - and the seed that was used. Nothing in the document changes.</td></tr>
+<tr><td><code>get_generated_variant</code></td><td>Read the notes of one variant - bar, tick, channel, pitch, velocity, duration - to check it against the request before applying it</td></tr>
+<tr><td><code>apply_generated_variant</code></td><td>Insert a continuation into the document as new tracks (one undo step), or open any variant as a new tab</td></tr>
+<tr><td><code>build_song</code></td><td>Build a whole song from a plan of sections - the AI writes the plan itself; see <a href="song-plan.html">Song Plan</a>. The song opens as a new tab, each section one undo step.</td></tr>
+<tr><td><code>get_transcription_options</code></td><td>Read what transcription needs: the installed models, the instrument names, whether the beat tracker is installed, and whether a job is running</td></tr>
+<tr><td><code>transcribe_audio</code></td><td>Turn an audio file on this PC into MIDI and open it as a new tab - with the same settings as the <a href="transcribe.html">Transcribe</a> tab: tempo detection or the recording's own time, snapping, the number of readings and how many must agree, and an instrument list</td></tr>
+<tr><td><code>compare_with_recording</code></td><td>Check the document against a recording: how many readings of the recording have each note, which notes several readings heard that are missing, the numbers per track and the measures that fit worst. On request it removes the notes no reading has and adds the ones the readings agree on - one undo step. See <a href="transcribe.html#compare">Cleaning up with MidiPilot</a>.</td></tr>
+</table>
+
+<p>
+A generation on a Hugging Face Space uses the GPU quota of the account set in the
+<a href="midicreator.html#connection">Connection</a> group; models on this PC and all transcription
+tools run locally.
+</p>
+
 <h3 id="files">Saving and opening documents</h3>
 
 <p>
