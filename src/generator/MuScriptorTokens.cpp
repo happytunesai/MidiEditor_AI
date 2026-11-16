@@ -362,6 +362,16 @@ QStringList foundInstruments(const QList<Note> &notes, double minShare) {
     return ids;
 }
 
+QList<Note> onlyInstruments(const QList<Note> &notes, const QStringList &ids) {
+    if (ids.isEmpty()) return notes;
+    const bool drums = ids.contains(QStringLiteral("drums"));
+    QList<Note> out;
+    out.reserve(notes.size());
+    for (const Note &n : notes)
+        if (n.drum ? drums : ids.contains(instrumentIdForProgram(n.program, false))) out << n;
+    return out;
+}
+
 namespace {
 
 struct Heard {

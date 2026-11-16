@@ -469,8 +469,8 @@ QJsonObject TranscribeTools::execute(const QString &toolName, const QJsonObject 
     for (const NativeModels::Model &m : NativeModels::transcribers()) models.append(m.name);
     r[QStringLiteral("models")] = models;
     if (models.isEmpty())
-        r[QStringLiteral("note")] = QStringLiteral("No transcription model is installed: the user adds the folder of a "
-                                                   "MuScriptor export in the Transcribe tab (Models...).");
+        r[QStringLiteral("note")] = QStringLiteral("No transcription model is installed: the user downloads one in the "
+                                                   "Transcribe tab (Models... > MuScriptor small).");
     r[QStringLiteral("beatTrackerInstalled")] = !NativeModels::beatTrackerFolder().isEmpty();
     r[QStringLiteral("device")] = NativeDevice::preferred() == NativeDevice::Device::Cuda
                                       ? QStringLiteral("graphics card") : QStringLiteral("processor");

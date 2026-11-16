@@ -427,7 +427,8 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     }
     const QString modelFolder = NativeModels::folderFor(request.model);
     if (modelFolder.isEmpty()) {
-        emit failed(tr("The model \"%1\" is not installed - add its folder with \"Models...\" in the MidiCreator.")
+        emit failed(tr("The model \"%1\" is not installed - download it (or add its folder) with \"Models...\" in the "
+                       "MidiCreator.")
                         .arg(request.model));
         return;
     }

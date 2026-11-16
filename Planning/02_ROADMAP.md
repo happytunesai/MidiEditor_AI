@@ -14241,6 +14241,14 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
     the scout found (0.570 / 0.592 / 0.816): naming the instruments by hand is as good as
     the scout and saves its reading, it is not better. (The references are arrangements;
     their instruments are not always the recording's.)
+  - Review of the scout's vote (2026-11-16, one independent reviewer): the scout hears
+    freely, so wherever one vote is enough (drum hits by default, pitched notes with
+    "any reading") its notes of instruments it had NOT found came back although the
+    result said the others were limited to the list. It now votes with its notes of the
+    found instruments only (`MuScriptorTokens::onlyInstruments`,
+    `TranscribeService::votingReadings`; the evidence keeps its whole reading). Measured
+    the same as before: 0.581 / 0.814 with three readings, 0.590 / 0.813 with four
+    (`muscriptor_scout_filter_eval.py`). Its unfinished passages are counted too.
   - Not measured yet: the original's beam search.
   Built on that: `MuScriptorTokens::mergeReadings` (notes of different readings are one
   note at the same pitch within 50 ms - the same instrument first, then across

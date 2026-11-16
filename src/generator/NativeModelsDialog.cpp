@@ -175,18 +175,17 @@ void NativeModelsDialog::noteInstalled(const QString &folder) {
     }
 }
 
-QString NativeModelsDialog::lastInstalled(const QList<NativeModels::Family> &families) const {
-    for (int i = int(_installed.size()) - 1; i >= 0; --i)
-        if (families.contains(_installed[i].family)) return _installed[i].name;
-    return QString();
-}
-
 bool NativeModelsDialog::chooseInstalled(QComboBox *models, const QList<NativeModels::Family> &families) const {
-    const QString name = lastInstalled(families);
-    const int at = name.isEmpty() || !models ? -1 : models->findData(name);
-    if (at < 0) return false;
-    models->setCurrentIndex(at);
-    return true;
+    if (!models) return false;
+    // the last one that is still there (one may have been deleted again in the same visit)
+    for (int i = int(_installed.size()) - 1; i >= 0; --i) {
+        if (!families.contains(_installed[i].family)) continue;
+        const int at = models->findData(_installed[i].name);
+        if (at < 0) continue;
+        models->setCurrentIndex(at);
+        return true;
+    }
+    return false;
 }
 
 bool NativeModelsDialog::downloading() const {

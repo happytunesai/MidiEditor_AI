@@ -41,12 +41,9 @@ public:
 
     void done(int result) override;
 
-    /** The model lists' name of the last model this dialog installed (a
-     *  download or an added folder) that belongs to one of the families, empty
-     *  when there was none - the panel that opened the dialog chooses it. */
-    QString lastInstalled(const QList<NativeModels::Family> &families) const;
-    /** Chooses lastInstalled() in a panel's model list (items carry the
-     *  model's name as their data); false when there is nothing to choose. */
+    /** Chooses in a panel's model list (items carry the model's name as their
+     *  data) the last model of these families this dialog installed that the
+     *  list still has; false when there is nothing to choose. */
     bool chooseInstalled(QComboBox *models, const QList<NativeModels::Family> &families) const;
 
     /** The "GPU" box next to a model list (MidiCreator, Song Plan): native

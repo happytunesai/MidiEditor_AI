@@ -171,6 +171,10 @@ QList<Note> shiftedBack(QList<Note> notes, double seconds);
  *  reading limited to this list no longer spreads notes over instruments that
  *  are not there - and hears more of the ones that are. */
 QStringList foundInstruments(const QList<Note> &notes, double minShare = 0.02);
+/** The notes of the listed instruments only (drum hits when "drums" is
+ *  listed) - what a reading limited to them could have written. An empty list
+ *  keeps every note. */
+QList<Note> onlyInstruments(const QList<Note> &notes, const QStringList &ids);
 
 /** Several readings of one recording into one list. Notes of different
  *  readings are the same note when they have the same pitch, are both drum

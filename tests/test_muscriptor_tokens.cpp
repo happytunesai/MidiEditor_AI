@@ -454,6 +454,14 @@ private slots:
         QVERIFY(!foundInstruments(notes, 0.11).contains(QStringLiteral("drums")));
         // the list can be given to the model as it is
         QCOMPARE(int(groupsOf(foundInstruments(notes)).size()), 4);
+        // what a reading limited to the found ones could have written: the stray is gone, the rest stays
+        const QList<Note> kept = onlyInstruments(notes, foundInstruments(notes));
+        QCOMPARE(int(kept.size()), 111);
+        for (const Note &n : kept) QVERIFY(n.drum || n.program != groups[3].program);
+        // no drums listed: no drum hit; drums alone: only the hits; an empty list keeps everything
+        QCOMPARE(int(onlyInstruments(notes, {groups[0].id}).size()), 60);
+        QCOMPARE(int(onlyInstruments(notes, {QStringLiteral("drums")}).size()), 12);
+        QCOMPARE(int(onlyInstruments(notes, {}).size()), int(notes.size()));
         // a program that is no group's own is nobody's
         int nobody = -1;
         for (int program = 0; program < 128 && nobody < 0; ++program)

@@ -215,6 +215,19 @@ int TranscribeService::agreementFor(int readings, int wanted) {
     return readings >= 3 ? 2 : 1;
 }
 
+QList<QList<MuScriptorTokens::Note>> TranscribeService::votingReadings(
+    const QList<QList<MuScriptorTokens::Note>> &limited, const QList<MuScriptorTokens::Note> &scout,
+    const QStringList &found, int readings) {
+    if (found.isEmpty() || readings < 3) return limited;
+    // The scout heard freely, the others could only write what it found: a note of
+    // another instrument (or a drum hit when no drums were found) has nobody to
+    // agree with and would stay on the scout's word alone wherever one vote is
+    // enough. It votes with what the others could have written too.
+    QList<QList<MuScriptorTokens::Note>> voting = limited;
+    voting << MuScriptorTokens::onlyInstruments(scout, found);
+    return voting;
+}
+
 int TranscribeService::drumAgreementFor(int readings, int wanted) {
     readings = qBound(1, readings, kMaxReadings);
     return wanted >= 1 && wanted <= readings ? wanted : 1;
@@ -321,7 +334,7 @@ void TranscribeService::onDecoded() {
         const bool detect = request.tempo == Request::Tempo::Detect && !request.listenOnly;
         if (ok && detect) {
             if (!BeatTracker::isModelFolder(request.beatFolder)) {
-                result.tempoNote = tr("No beat tracker is installed (add its folder with \"Models...\") - written at "
+                result.tempoNote = tr("No beat tracker is installed (download it with \"Models...\") - written at "
                                       "%1 BPM in the recording's own time.").arg(request.bpm, 0, 'f', 1);
             } else {
                 post([this]() {
@@ -420,6 +433,8 @@ void TranscribeService::onDecoded() {
                         // three or four the scout votes last (so a limited reading names the instrument)
                         result.instrumentsFound = instruments;
                         scoutNotes = notes;
+                        // a reading that votes counts with the passages it could not finish
+                        if (readings >= 3) r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
                         continue;
                     }
                     scouting = false;   // nothing found to limit to: an ordinary reading
@@ -428,15 +443,17 @@ void TranscribeService::onDecoded() {
                 heard << notes;
             }
             if (ok) {
-                const bool scoutVotes = scouting && readings >= 3;
-                if (scoutVotes) heard << scoutNotes;
-                const int merged = int(heard.size());
+                // scouting is still set only when the scout found something to limit to
+                const QList<QList<MuScriptorTokens::Note>> voting =
+                    votingReadings(heard, scoutNotes, scouting ? instruments : QStringList(), readings);
+                const int merged = int(voting.size());
                 const int need = agreementFor(merged, request.agreement);
                 const int needDrums = drumAgreementFor(merged, request.agreement);
-                r.notes = MuScriptorTokens::mergeReadings(heard, need, 0.05, needDrums);
-                // what a later comparison can ask: every reading made, the scout's too
+                r.notes = MuScriptorTokens::mergeReadings(voting, need, 0.05, needDrums);
+                // what a later comparison can ask: every reading made, the scout's too - whole, as
+                // it was heard, and last
                 evidence.readings = heard;
-                if (scouting && !scoutVotes) evidence.readings << scoutNotes;
+                if (scouting) evidence.readings << scoutNotes;
                 evidence.instruments = instruments;
                 heard.clear();
                 result.readings = readings;

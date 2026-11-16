@@ -89,6 +89,68 @@ private slots:
         QCOMPARE(TranscribeService::drumAgreementFor(2, 3), 1);
     }
 
+    void votingReadings_theScoutCannotBringBackWhatItLeftOut() {
+        using MuScriptorTokens::Note;
+        QList<MuScriptorTokens::Instrument> groups;
+        for (const MuScriptorTokens::Instrument &i : MuScriptorTokens::instruments())
+            if (i.program != MuScriptorTokens::kDrumProgram && groups.size() < 2) groups << i;
+        QCOMPARE(int(groups.size()), 2);
+        const int main = groups[0].program, other = groups[1].program;
+        const int drum = MuScriptorTokens::kDrumProgram;
+        // the scout heard freely: 100 notes of one instrument, one stray note of another, two stray
+        // drum hits - under 2 % each, so it found the one instrument only
+        QList<Note> scout;
+        for (int i = 0; i < 100; ++i) scout.append({false, main, 60, double(i), i + 0.5});
+        scout.append({false, other, 72, 200.0, 200.5});
+        // (a hit has the length the collector gives it - without one the merge drops it anyway)
+        scout.append({true, drum, 36, 300.0, 300.01});
+        scout.append({true, drum, 38, 301.0, 301.01});
+        const QStringList found = MuScriptorTokens::foundInstruments(scout);
+        QCOMPARE(found, QStringList{groups[0].id});
+        // a reading limited to it can only have written that instrument
+        QList<Note> limited;
+        for (int i = 0; i < 100; ++i) limited.append({false, main, 60, double(i), i + 0.5});
+
+        // three readings: the two limited ones, then the scout - with what they could have written too
+        const QList<QList<Note>> three = TranscribeService::votingReadings({limited, limited}, scout, found, 3);
+        QCOMPARE(int(three.size()), 3);
+        QCOMPARE(int(three[0].size()), 100);
+        QCOMPARE(int(three[2].size()), 100);   // the scout is last, without its three stray notes
+        for (const Note &n : three[2]) QVERIFY(!n.drum && n.program == main);
+        // merged the way the service does by default (two of three, a drum hit from any reading):
+        // no drum hit and no other instrument comes back on the scout's word alone
+        QList<Note> notes = MuScriptorTokens::mergeReadings(three, TranscribeService::agreementFor(3, 0), 0.05,
+                                                            TranscribeService::drumAgreementFor(3, 0));
+        QCOMPARE(int(notes.size()), 100);
+        for (const Note &n : notes) QVERIFY(!n.drum && n.program == main && n.votes == 3);
+        // ... nor when one reading is enough for a pitched note
+        notes = MuScriptorTokens::mergeReadings(three, 1, 0.05, 1);
+        QCOMPARE(int(notes.size()), 100);
+
+        // four readings: the same, the scout fourth
+        const QList<QList<Note>> four = TranscribeService::votingReadings({limited, limited, limited}, scout, found, 4);
+        QCOMPARE(int(four.size()), 4);
+        QCOMPARE(int(four[3].size()), 100);
+        // two readings: the limited one alone is the result
+        QCOMPARE(int(TranscribeService::votingReadings({limited}, scout, found, 2).size()), 1);
+        // no scout (nothing found, a list given, or turned off): the readings as they are
+        QCOMPARE(int(TranscribeService::votingReadings({scout, limited, limited}, {}, {}, 3).size()), 3);
+        QCOMPARE(int(TranscribeService::votingReadings({scout, limited, limited}, {}, {}, 3)[0].size()), 103);
+
+        // what the scout found does vote: with drums found, its hits count
+        QList<Note> withDrums = scout;
+        for (int i = 0; i < 10; ++i) withDrums.append({true, drum, 36, 400.0 + i, 400.01 + i});
+        const QStringList foundDrums = MuScriptorTokens::foundInstruments(withDrums);
+        QVERIFY(foundDrums.contains(QStringLiteral("drums")));
+        const QList<QList<Note>> drums = TranscribeService::votingReadings({limited, limited}, withDrums, foundDrums, 3);
+        QCOMPARE(int(drums[2].size()), 112);   // 100 notes and all 12 hits; the stray pitched note is still out
+        notes = MuScriptorTokens::mergeReadings(drums, 2, 0.05, 1);
+        int hits = 0;
+        for (const Note &n : notes) hits += n.drum ? 1 : 0;
+        QCOMPARE(hits, 12);
+        QCOMPARE(int(notes.size()), 112);
+    }
+
     void audioFiles() {
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("C:/music/Song.WAV")));
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("take 3.mp3")));
@@ -225,10 +287,12 @@ private slots:
         QCOMPARE(r.readings, qMin(request.readings, TranscribeService::kMaxReadings));
         // the first of several readings finds the instruments unless a list was given or it was turned off
         const bool scouted = r.readings > 1 && request.findInstruments && request.instruments.isEmpty();
-        // of two readings with a scout the limited one alone is the result; of more, all vote
-        QCOMPARE(r.mergedReadings, scouted && r.readings == 2 ? 1 : r.readings);
-        QCOMPARE(!r.instrumentsFound.isEmpty(), scouted);
-        if (scouted) qInfo("   the first reading found: %s", qPrintable(r.instrumentsFound.join(QStringLiteral(", "))));
+        // of two readings with a scout the limited one alone is the result; of more, all vote.
+        // A scout that finds nothing to limit to is an ordinary reading: then every reading votes.
+        const bool limited = scouted && !r.instrumentsFound.isEmpty();
+        QCOMPARE(r.mergedReadings, limited && r.readings == 2 ? 1 : r.readings);
+        if (!scouted) QVERIFY(r.instrumentsFound.isEmpty());
+        if (limited) qInfo("   the first reading found: %s", qPrintable(r.instrumentsFound.join(QStringLiteral(", "))));
         QCOMPARE(int(service->evidence().readings.size()), r.readings);   // every reading made is kept as evidence
         QCOMPARE(r.agreement, TranscribeService::agreementFor(r.mergedReadings, request.agreement));
         QCOMPARE(r.drumAgreement, TranscribeService::drumAgreementFor(r.mergedReadings, request.agreement));

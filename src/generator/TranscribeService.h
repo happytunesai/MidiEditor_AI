@@ -76,7 +76,8 @@ public:
          *  the others are limited to them - the strongest single lever
          *  measured. With two readings the notes are the limited one's; with
          *  three or four the first reading votes along with the limited ones
-         *  (measured better than leaving it out). */
+         *  (measured better than leaving it out) - with its notes of the
+         *  instruments it found, so nothing outside the list comes back. */
         bool findInstruments = true;
         /** Several readings: a note not all of them had is written quieter. */
         bool markUnsure = true;
@@ -168,6 +169,15 @@ public:
     /** The same for drum hits: \a wanted when it is 1..\a readings, else one -
      *  a reading rarely makes a hit up and often misses one. */
     static int drumAgreementFor(int readings, int wanted);
+    /** The readings the notes are voted from. \a limited: every reading but a
+     *  scout's. \a found: what the scout found and the others were limited to
+     *  (empty = there was no scout). Of three readings or more the scout votes
+     *  too, last - with its notes of the found instruments only, so that no
+     *  instrument outside the list can come back through it; of two readings
+     *  the limited one alone is the result. */
+    static QList<QList<MuScriptorTokens::Note>> votingReadings(const QList<QList<MuScriptorTokens::Note>> &limited,
+                                                               const QList<MuScriptorTokens::Note> &scout,
+                                                               const QStringList &found, int readings);
     /** Seconds of silence in front of reading \a index of \a readings: the
      *  chunk cuts spread evenly over the chunk length. */
     static double readingShift(int index, int readings);

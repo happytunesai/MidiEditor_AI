@@ -230,11 +230,12 @@ recording's length on a graphics card, about its length on the processor.
   about half of the notes and makes some up; the readings differ in which. Measured
   on real songs: a note all of three readings have is right three times in four, a
   note only one has once in three. With two readings or more and no `instruments`,
-  the first reading only finds out which instruments play and the others are
+  the first reading finds out which instruments play and the others are
   limited to them (`findInstruments`, on by default): two readings this way found
   clearly more of the notes and far more of the drum hits than one - as many notes
-  as four free readings merged, and more of the drums; three or four readings this
-  way then have fewer wrong notes again. The result names the instruments found; if one the user knows is
+  as four free readings merged, and more of the drums; with three or four readings
+  the first one votes along (with its notes of the instruments it found) and there
+  are fewer wrong notes again. The result names the instruments found; if one the user knows is
   missing, transcribe again with `instruments`. Each reading costs the full time -
   say so, and offer 2 or 3 when the user wants it accurate. `agreement` moves the line: 1 keeps whatever any reading heard (most
   notes, most wrong ones), all readings keeps only what is nearly certain.

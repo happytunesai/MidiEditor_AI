@@ -1133,14 +1133,21 @@ QStringList Appearance::availableStyles() {
 
 /** Links in rich text (QLabel, QTextBrowser) take their colour from the palette,
  *  which a style sheet cannot set - the default is a dark blue that does not
- *  read on a dark theme. Only the two link roles are touched. */
+ *  read on a dark theme. Only the two link roles are touched. An invalid colour
+ *  (no theme) gives the palette back to the platform, if a theme had set it. */
 static void applyLinkColor(QApplication *app, const QColor &color) {
-    if (!color.isValid()) return;
+    static bool themed = false;
+    if (!color.isValid()) {
+        if (themed) app->setPalette(QPalette());   // nothing of ours left in it
+        themed = false;
+        return;
+    }
     QPalette palette = app->palette();
     if (palette.color(QPalette::Link) == color && palette.color(QPalette::LinkVisited) == color) return;
     palette.setColor(QPalette::Link, color);
     palette.setColor(QPalette::LinkVisited, color);
     app->setPalette(palette);
+    themed = true;
 }
 
 void Appearance::applyStyle() {
@@ -1196,8 +1203,7 @@ void Appearance::applyStyle() {
         } else {
             app->setStyleSheet("");
         }
-        // no theme: the style's own link colour (also undoes a theme's accent)
-        if (app->style()) applyLinkColor(app, app->style()->standardPalette().color(QPalette::Link));
+        applyLinkColor(app, QColor());   // no theme: the platform's own link colour
         applyDarkTitleBar(shouldUseDarkMode());
         return;
     }
