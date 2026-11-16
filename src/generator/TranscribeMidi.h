@@ -1,0 +1,91 @@
+#ifndef TRANSCRIBEMIDI_H
+#define TRANSCRIBEMIDI_H
+
+/*
+ * Experimental audio transcription (playground): the transcribed notes as a
+ * Standard MIDI File - one named track per instrument in the order they first
+ * play, each on a channel of its own (drums on 10).
+ *
+ * Two timings:
+ *   write()      - the recording's own time at one fixed tempo: a note at second
+ *                  s sits at s * bpm / 60 quarters. Nothing is moved.
+ *   layoutTimed() + writeTimed() - tempo and bars from a beat grid (BeatGrid), as
+ *                  the original's notes_to_midi() writes them: the notes moved
+ *                  onto the tracked beats by their measured lag, a constant
+ *                  tempo or a tempo map that follows the beats, a time
+ *                  signature, the music delayed by a part of a bar so that bar
+ *                  lines fall on downbeats, optionally snapped to the grid.
+ *
+ * The model hears no dynamics: every note gets the same velocity.
+ *
+ * Pure (QtCore only).
+ */
+
+#include "BeatGrid.h"
+#include "MuScriptorTokens.h"
+
+#include <QByteArray>
+#include <QList>
+#include <QString>
+
+#include <utility>
+#include <vector>
+
+namespace TranscribeMidi {
+
+struct Options {
+    double bpm = 120.0;           ///< write() only
+    int ticksPerQuarter = 480;
+    int velocity = 100;
+    QString title;  ///< the first track's name (e.g. the recording's file name)
+};
+
+struct Track {
+    QString name;
+    int program = 0;     ///< General MIDI program (0 for drums)
+    int channel = 0;     ///< 0-based; 9 = drums
+    bool drums = false;
+    int notes = 0;
+};
+
+/** The tracks the writers make, in file order. More than fifteen pitched
+ *  instruments share the last channel. */
+QList<Track> layout(const QList<MuScriptorTokens::Note> &notes);
+
+/** A type-1 file: a conductor track (name, tempo, 4/4), then layout()'s. */
+QByteArray write(const QList<MuScriptorTokens::Note> &notes, const Options &options);
+
+/** The tick of \a seconds at \a options' tempo. */
+int tickOf(double seconds, const Options &options);
+
+// ---- with a beat grid -------------------------------------------------------------
+
+struct TimedNote {
+    bool drum = false;
+    int program = 0;   ///< 128 for drums
+    int pitch = 0;
+    int on = 0;        ///< ticks
+    int off = 0;       ///< as the original writes it (a drum hit: a 32nd of a beat)
+};
+
+struct Timed {
+    BeatGrid::Grid grid;                              ///< the grid that was written
+    std::vector<std::pair<int, int>> tempoChanges;    ///< (tick, microseconds per quarter)
+    int beatsPerBar = 0;                              ///< 0 = no time signature
+    double barOffset = 0.0;   ///< seconds the music starts later in the file than in the recording
+    QList<TimedNote> notes;
+};
+
+/** notes_to_midi() up to the file: \a detected (nullptr = no grid: a
+ *  placeholder 120 BPM, nothing moved) with \a gridOptions' corrections. */
+Timed layoutTimed(const QList<MuScriptorTokens::Note> &notes, const BeatGrid::Grid *detected,
+                  const BeatGrid::Options &gridOptions, int ticksPerQuarter = 480);
+
+/** The file of \a timed: the conductor track carries the tempo changes, the
+ *  time signature and - when the music was delayed - a marker
+ *  "muscriptor:bar_offset=<seconds>" as the original writes it. */
+QByteArray writeTimed(const Timed &timed, const Options &options);
+
+} // namespace TranscribeMidi
+
+#endif // TRANSCRIBEMIDI_H

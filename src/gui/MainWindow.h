@@ -85,6 +85,7 @@ class MidiPilotWidget;
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 class MidiCreatorWidget;
 class ResourceMonitorWidget;
+class TranscribeWidget;
 class SongPlanWidget;
 #endif
 class MidiVisualizerWidget;
@@ -186,6 +187,11 @@ public:
     /** \brief Shows the MidiCreator dock prepared to give the selected notes
      *         new pitches (a native Orpheus model). */
     void showMidiCreatorRepitch();
+
+    /** \brief Shows the Transcribe tab (a recording to MIDI); with \a audioPath
+     *         that file is put into its file field, without one the file
+     *         dialog opens. */
+    void showTranscribe(const QString &audioPath = QString());
 #endif
 
     /**
@@ -2075,6 +2081,8 @@ private:
     SongPlanWidget *_songPlanWidget = nullptr;
     /** A task manager for local models (CPU, memory, GPU, VRAM, the servers). */
     ResourceMonitorWidget *_resourceMonitor = nullptr;
+    /** Experimental audio transcription: a recording in, a MIDI tab out. */
+    TranscribeWidget *_transcribeWidget = nullptr;
 #endif
 
 #ifdef FLUIDSYNTH_SUPPORT

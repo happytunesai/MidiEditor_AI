@@ -8,6 +8,7 @@
 #include "NativeModelsDialog.h"
 
 #include "../AppPaths.h"
+#include "../gui/KnobWidget.h"
 #include "../gui/MainWindow.h"
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
@@ -218,13 +219,16 @@ void MidiCreatorWidget::buildUi() {
     pl->addLayout(countRow);
     auto *composeForm = new QFormLayout();
     _drumKit = new QComboBox(_composeBox);
-    _bpm = new QSpinBox(_composeBox);
+    _bpm = new KnobWidget(_composeBox);
     _bpm->setRange(0, 255);
+    _bpm->setSuffix(tr(" BPM"));
     _bpm->setSpecialValueText(tr("auto"));
+    _bpm->setToolTip(tr("The tempo the model is asked for; all the way down = it chooses.") + QLatin1Char('\n')
+                     + KnobWidget::usageHint());
     _meter = new QComboBox(_composeBox);
     _key = new QComboBox(_composeBox);
     composeForm->addRow(tr("Drums:"), _drumKit);
-    composeForm->addRow(tr("BPM:"), _bpm);
+    composeForm->addRow(tr("Tempo:"), _bpm);
     composeForm->addRow(tr("Meter:"), _meter);
     composeForm->addRow(tr("Key:"), _key);
     pl->addLayout(composeForm);
@@ -245,32 +249,51 @@ void MidiCreatorWidget::buildUi() {
 
     // ---- Generation ----
     auto *genBox = new QGroupBox(tr("Generation"), content);
-    auto *gf = new QFormLayout(genBox);
-    _length = new QSpinBox(genBox);
+    auto *gv = new QVBoxLayout(genBox);
+    // the levers of a run, as knobs: turn, or press Enter on one to type a value
+    auto *knobRow = new QHBoxLayout();
+    _length = new KnobWidget(tr("Length"), genBox);
     _length->setRange(16, 1024);
-    _length->setSingleStep(64);
+    _length->setSingleStep(16);
+    _length->setDefaultValue(256);
     _length->setValue(256);
     _length->setToolTip(tr("Number of MIDI events to generate (more events = longer result "
-                           "and more GPU time)"));
-    _temperature = new QDoubleSpinBox(genBox);
+                           "and more GPU time)") + QLatin1Char('\n') + KnobWidget::usageHint());
+    _temperature = new KnobWidget(tr("Temperature"), genBox);
     _temperature->setRange(0.1, 1.2);
     _temperature->setSingleStep(0.05);
+    _temperature->setDecimals(2);
+    _temperature->setDefaultValue(1.0);
     _temperature->setValue(1.0);
-    _topP = new QDoubleSpinBox(genBox);
+    _temperature->setToolTip(tr("How freely the model chooses: lower stays closer to the prompt and the "
+                                "style, higher takes more chances.") + QLatin1Char('\n') + KnobWidget::usageHint());
+    _topP = new KnobWidget(tr("Top-p"), genBox);
     _topP->setRange(0.1, 1.0);
     _topP->setSingleStep(0.01);
+    _topP->setDecimals(2);
+    _topP->setDefaultValue(0.95);
     _topP->setValue(0.95);
-    _topK = new QSpinBox(genBox);
+    _topP->setToolTip(tr("Only the most likely next events that together reach this share are "
+                         "considered.") + QLatin1Char('\n') + KnobWidget::usageHint());
+    _topK = new KnobWidget(tr("Top-k"), genBox);
     _topK->setRange(1, 128);
+    _topK->setDefaultValue(20);
     _topK->setValue(20);
+    _topK->setToolTip(tr("Only this many of the most likely next events are considered.") + QLatin1Char('\n')
+                      + KnobWidget::usageHint());
+    knobRow->addStretch(1);
+    for (KnobWidget *knob : {_length, _temperature, _topP, _topK}) {
+        knob->setKnobSize(48);
+        knobRow->addWidget(knob);
+    }
+    knobRow->addStretch(1);
+    gv->addLayout(knobRow);
+    auto *gf = new QFormLayout();
+    gv->addLayout(gf);
     _seed = new QSpinBox(genBox);
     _seed->setRange(-1, 2147483647);
     _seed->setSpecialValueText(tr("random"));
     _seed->setValue(-1);
-    gf->addRow(tr("Length (events):"), _length);
-    gf->addRow(tr("Temperature:"), _temperature);
-    gf->addRow(tr("Top-p:"), _topP);
-    gf->addRow(tr("Top-k:"), _topK);
     gf->addRow(tr("Seed:"), _seed);
     root->addWidget(genBox);
 
@@ -363,11 +386,13 @@ void MidiCreatorWidget::buildUi() {
                             "the runs count against your account's GPU quota instead of the "
                             "small anonymous one; it is only sent to Hugging Face hosts."));
     cf->addRow(tr("Account:"), _account);
-    _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator"), _connectionPanel);
-    _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant and "
-                            "apply_generated_variant plus a steering guide for MidiPilot's "
-                            "agent mode and MCP clients. Every run they start costs GPU quota; "
-                            "the guide tells them to ask before generating repeatedly."));
+    _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator and the transcriber"),
+                             _connectionPanel);
+    _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant, apply_generated_variant and "
+                            "build_song, and for recordings transcribe_audio and get_transcription_options, plus "
+                            "a steering guide for MidiPilot's agent mode and MCP clients. Every generation they "
+                            "start on a Space costs GPU quota; the guide tells them to ask before generating "
+                            "repeatedly. Transcribing runs on this PC only."));
     cf->addRow(_aiTools);
     connect(_aiTools, &QCheckBox::toggled, this, [](bool on) {
         GeneratorService::instance()->setAiToolsEnabled(on);
@@ -424,11 +449,11 @@ void MidiCreatorWidget::saveSettings() {
                                                                                     : QStringLiteral("continue"));
     s->setValue(settingsKey("repitch_context_bars"), _contextBars->value());
     s->setValue(settingsKey("bars"), _bars->value());
-    s->setValue(settingsKey("gen_events"), _length->value());
+    s->setValue(settingsKey("gen_events"), _length->intValue());
     s->setValue(settingsKey("temperature"), _temperature->value());
     s->setValue(settingsKey("top_p"), _topP->value());
-    s->setValue(settingsKey("top_k"), _topK->value());
-    s->setValue(settingsKey("bpm"), _bpm->value());
+    s->setValue(settingsKey("top_k"), _topK->intValue());
+    s->setValue(settingsKey("bpm"), _bpm->intValue());
     if (_model->count() > 1) {
         s->setValue(settingsKey("model"), _model->currentData().toString());
     }
@@ -573,7 +598,7 @@ void MidiCreatorWidget::rebuildModels(bool preferSaved) {
     }
     // the models the user chose to run in the editor
     if (NativeBackend::available()) {
-        for (const NativeModels::Model &m : NativeModels::installed()) {
+        for (const NativeModels::Model &m : NativeModels::generators()) {
             _model->addItem(m.name, m.name);
             const QString what = m.family == NativeModels::Family::Orpheus
                                      ? tr("Orpheus Music Transformer inside the editor on this PC's processor: "
@@ -791,10 +816,10 @@ void MidiCreatorWidget::generate() {
     MidiComposerBackend::Request request;
     request.mode = mode();
     request.model = _model->currentData().toString();
-    request.generateEvents = _length->value();
+    request.generateEvents = _length->intValue();
     request.temperature = _temperature->value();
     request.topP = _topP->value();
-    request.topK = _topK->value();
+    request.topK = _topK->intValue();
     request.seed = _seed->value();
 
     MidiSnippet::Result prompt;
@@ -834,7 +859,7 @@ void MidiCreatorWidget::generate() {
             return;
         }
         request.drumKit = _drumKit->count() ? _drumKit->currentText() : QStringLiteral("None");
-        request.bpm = _bpm->value();
+        request.bpm = _bpm->intValue();
         request.timeSignature = _meter->count() ? _meter->currentText() : QStringLiteral("auto");
         request.keySignature = _key->count() ? _key->currentText() : QStringLiteral("auto");
     }

@@ -10,6 +10,7 @@
 #include "../AppPaths.h"
 #include "../ai/ModelFavorites.h"
 #include "../ai/ProviderProfileStore.h"
+#include "../gui/KnobWidget.h"
 #include "../gui/MainWindow.h"
 #include "../midi/MidiFile.h"
 
@@ -200,33 +201,37 @@ void SongPlanWidget::buildUi() {
     _exclude->setToolTip(tr("The planner leaves these out, and the variant picker avoids them. The "
                             "MIDI model itself reads no text."));
     bf->addRow(tr("Exclude:"), _exclude);
-    _minutes = new QDoubleSpinBox(briefBox);
+    // the song's three dials, as knobs: turn, or press Enter on one to type a value
+    auto *knobRow = new QHBoxLayout();
+    _minutes = new KnobWidget(tr("Length"), briefBox);
     _minutes->setRange(0.5, 8.0);
     _minutes->setSingleStep(0.5);
     _minutes->setDecimals(1);
     _minutes->setSuffix(tr(" min"));
+    _minutes->setDefaultValue(3.0);
     _minutes->setValue(3.0);
-    bf->addRow(tr("Length:"), _minutes);
-    auto makeSlider = [&](QSlider **slider, QLabel **value, const QString &label, const QString &tip) {
-        auto *row = new QHBoxLayout();
-        *slider = new QSlider(Qt::Horizontal, briefBox);
-        (*slider)->setRange(0, 100);
-        (*slider)->setValue(50);
-        (*slider)->setToolTip(tip);
-        *value = new QLabel(QStringLiteral("50%"), briefBox);
-        (*value)->setMinimumWidth(34);
-        row->addWidget(*slider, 1);
-        row->addWidget(*value);
-        bf->addRow(label, row);
-        QLabel *v = *value;
-        connect(*slider, &QSlider::valueChanged, this, [v](int x) { v->setText(QStringLiteral("%1%").arg(x)); });
+    _minutes->setToolTip(tr("About how long the song should be.") + QLatin1Char('\n') + KnobWidget::usageHint());
+    auto makeDial = [&](const QString &label, const QString &tip) {
+        auto *knob = new KnobWidget(label, briefBox);
+        knob->setRange(0, 100);
+        knob->setSingleStep(1);
+        knob->setSuffix(tr(" %"));
+        knob->setDefaultValue(50);
+        knob->setValue(50);
+        knob->setToolTip(tip + QLatin1Char('\n') + KnobWidget::usageHint());
+        return knob;
     };
-    makeSlider(&_weirdness, &_weirdnessValue, tr("Weirdness:"),
-               tr("How adventurous the generator is: its temperature, top-p and top-k per "
-                  "section (and how unusual the planner may get)."));
-    makeSlider(&_accuracy, &_accuracyValue, tr("Accuracy:"),
-               tr("How strictly each section must have the wanted instruments, stay in key and "
-                  "fit the style when one of the 8 variants is picked."));
+    _weirdness = makeDial(tr("Weirdness"), tr("How adventurous the generator is: its temperature, top-p and top-k "
+                                              "per section (and how unusual the planner may get)."));
+    _accuracy = makeDial(tr("Accuracy"), tr("How strictly each section must have the wanted instruments, stay in key "
+                                            "and fit the style when one of the 8 variants is picked."));
+    knobRow->addStretch(1);
+    for (KnobWidget *knob : {_minutes, _weirdness, _accuracy}) {
+        knob->setKnobSize(48);
+        knobRow->addWidget(knob);
+    }
+    knobRow->addStretch(1);
+    bf->addRow(knobRow);
     _planButton = new QPushButton(tr("Create plan"), briefBox);
     bf->addRow(_planButton);
     root->addWidget(briefBox);
@@ -509,8 +514,8 @@ void SongPlanWidget::saveSettings() {
     s->setValue(key("description"), _description->toPlainText());
     s->setValue(key("exclude"), _exclude->text());
     s->setValue(key("minutes"), _minutes->value());
-    s->setValue(key("weirdness"), _weirdness->value());
-    s->setValue(key("accuracy"), _accuracy->value());
+    s->setValue(key("weirdness"), _weirdness->intValue());
+    s->setValue(key("accuracy"), _accuracy->intValue());
     s->setValue(key("ai_picks"), _aiPicks->isChecked());
     s->setValue(key("plan"), _planJson->toPlainText());
 }

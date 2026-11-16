@@ -114,7 +114,7 @@ public:
      *  Space (\a root on a Hugging Face host) or huggingface.co itself - never
      *  another host a server's answer points to. */
     static bool sendsTokenTo(const QUrl &url, const QUrl &root);
-    /**  root as a string without trailing slashes (the base for paths). */
+    /** \a root as a string without trailing slashes (the base for paths). */
     static QString baseOf(const QUrl &root);
 
 private:

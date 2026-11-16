@@ -42,6 +42,20 @@ std::function<void()> executeAsync(const QString &toolName, const QJsonObject &a
                                    MidiFile *file, MainWindow *mainWindow, const QString &actor,
                                    std::function<void(const QJsonObject &)> done);
 
+/** More tools behind the same opt-in, hooked in at run time (the transcriber's:
+ *  TranscribeTools) - so code that links the generator tools alone needs
+ *  nothing of theirs. Every function is asked only for tools `handles` knows. */
+struct Extension {
+    std::function<bool(const QString &)> handles;
+    std::function<bool(const QString &)> isAsync;
+    std::function<QJsonArray()> schemas;
+    std::function<QJsonObject(const QString &, const QJsonObject &, MidiFile *, MainWindow *, const QString &)> execute;
+    std::function<std::function<void()>(const QString &, const QJsonObject &, MidiFile *, MainWindow *,
+                                        const QString &, std::function<void(const QJsonObject &)>)>
+        executeAsync;
+};
+void setExtension(const Extension &extension);
+
 // ---- pure helpers (unit-tested) ---------------------------------------------
 
 /** generate_midi arguments -> backend request (+ prompt spec for continue).

@@ -1,0 +1,77 @@
+#ifndef TRANSCRIBEWIDGET_H
+#define TRANSCRIBEWIDGET_H
+
+/*
+ * Experimental audio transcription (playground): the "Transcribe" tab in the
+ * MidiPilot dock - a recording in, a MIDI document out. Pick or drop an audio
+ * file, choose the model and (optionally) the instruments to listen for, and
+ * the result opens as a new tab. The work is TranscribeService's; this is its
+ * panel.
+ */
+
+#include <QString>
+#include <QWidget>
+
+class KnobWidget;
+class MainWindow;
+class QCheckBox;
+class QComboBox;
+class QDoubleSpinBox;
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QProgressBar;
+class QPushButton;
+class QRadioButton;
+
+class TranscribeWidget : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit TranscribeWidget(MainWindow *mainWindow, QWidget *parent = nullptr);
+
+    /** Puts \a path into the file field (a dropped or chosen recording). */
+    void setAudioFile(const QString &path);
+    /** The file dialog, then setAudioFile(). */
+    void browse();
+
+protected:
+    void showEvent(QShowEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
+
+private:
+    void buildUi();
+    void loadSettings();
+    void saveSettings();
+    void rebuildModels();
+    void updateUi();
+    void start();
+    void onFinished();
+    void openResult();
+    void setStatus(const QString &text, bool error = false);
+    QStringList checkedInstruments() const;
+
+    MainWindow *_mainWindow = nullptr;
+    QLineEdit *_file = nullptr;
+    QComboBox *_model = nullptr;
+    QCheckBox *_gpu = nullptr;
+    QRadioButton *_auto = nullptr;
+    QRadioButton *_only = nullptr;
+    QListWidget *_instruments = nullptr;
+    QRadioButton *_detect = nullptr;
+    QRadioButton *_fixed = nullptr;
+    QComboBox *_tempoMode = nullptr;
+    QComboBox *_meter = nullptr;
+    KnobWidget *_snap = nullptr;
+    QLabel *_noBeatTracker = nullptr;
+    KnobWidget *_bpm = nullptr;
+    QPushButton *_start = nullptr;
+    QPushButton *_cancel = nullptr;
+    QPushButton *_open = nullptr;
+    QProgressBar *_progress = nullptr;
+    QLabel *_status = nullptr;
+    QLabel *_noModel = nullptr;
+};
+
+#endif // TRANSCRIBEWIDGET_H

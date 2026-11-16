@@ -113,6 +113,11 @@ public:
               MidiFile *origin, const QString &source, Done done, QString *error);
     /** Stops waiting for the running job (the Space finishes it anyway). */
     void cancel();
+    /** Asked before a start: a non-empty answer is the reason not to (the
+     *  Transcribe tab's job wants the same processor or graphics card). */
+    void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
+    /** The blocker's answer now (empty = free): for runs of several jobs. */
+    QString blockedReason() const { return _blocker ? _blocker() : QString(); }
     /** Tests only: adopts a finished job (no network) and returns its id. */
     int addJobForTests(Job job);
 
@@ -160,6 +165,7 @@ private:
     int _nextId = 1;
     int _runningId = 0;
     Done _done;
+    std::function<QString()> _blocker;
 };
 
 #endif // GENERATORSERVICE_H

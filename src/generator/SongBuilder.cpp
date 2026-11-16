@@ -178,6 +178,13 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
         *error = tr("A generation is running - wait for it first.");
         return false;
     }
+    // e.g. a transcription on the same processor or graphics card: asked BEFORE the
+    // song's tab opens, not at the first section
+    const QString blocked = GeneratorService::instance()->blockedReason();
+    if (!blocked.isEmpty()) {
+        *error = blocked;
+        return false;
+    }
     SongAssembly::BandLayout layout = SongAssembly::layoutFor(plan);
     QString openError;
     MidiFile *song = mainWindow->openGeneratedDocument(
@@ -222,6 +229,11 @@ bool SongBuilder::resume(QString *error) {
     }
     if (GeneratorService::instance()->isBusy()) {
         *error = tr("A generation is running - wait for it first.");
+        return false;
+    }
+    const QString blocked = GeneratorService::instance()->blockedReason();
+    if (!blocked.isEmpty()) {
+        *error = blocked;
         return false;
     }
     _running = true;

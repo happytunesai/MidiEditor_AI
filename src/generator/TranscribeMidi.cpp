@@ -1,0 +1,249 @@
+#include "TranscribeMidi.h"
+
+#include <QMap>
+
+#include <algorithm>
+#include <cmath>
+
+using MuScriptorTokens::Note;
+
+namespace TranscribeMidi {
+
+namespace {
+
+constexpr double kDrumHitBeats = 1.0 / 32.0;   // the original's length of a drum hit
+
+/** The key a note's track is made for: its program, drums as their own. A
+ *  pitched note on the drum "program" belongs to the drums as well. */
+int trackKey(bool drum, int program) {
+    return drum || program >= MuScriptorTokens::kDrumProgram ? MuScriptorTokens::kDrumProgram : program;
+}
+
+void appendVarLen(QByteArray &out, quint32 value) {
+    char bytes[5];
+    int n = 0;
+    bytes[n++] = char(value & 0x7F);
+    while ((value >>= 7) != 0) bytes[n++] = char((value & 0x7F) | 0x80);
+    while (n > 0) out.append(bytes[--n]);
+}
+
+void appendBE(QByteArray &out, quint32 value, int bytes) {
+    for (int i = bytes - 1; i >= 0; --i) out.append(char((value >> (8 * i)) & 0xFF));
+}
+
+void appendMeta(QByteArray &track, quint32 delta, int type, const QByteArray &data) {
+    appendVarLen(track, delta);
+    track.append(char(0xFF));
+    track.append(char(type));
+    appendVarLen(track, quint32(data.size()));
+    track.append(data);
+}
+
+void appendChunk(QByteArray &file, QByteArray track) {
+    appendMeta(track, 0, 0x2F, QByteArray());  // end of track
+    file.append("MTrk");
+    appendBE(file, quint32(track.size()), 4);
+    file.append(track);
+}
+
+struct Message {
+    int tick = 0;
+    bool on = false;
+    int pitch = 0;
+};
+
+QList<Track> layoutOf(const QList<TimedNote> &notes) {
+    QList<Track> tracks;
+    QMap<int, int> indexOf;  // track key -> index
+    QList<int> free{0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15};
+    for (const TimedNote &n : notes) {
+        const int key = trackKey(n.drum, n.program);
+        auto it = indexOf.find(key);
+        if (it == indexOf.end()) {
+            Track t;
+            t.drums = key == MuScriptorTokens::kDrumProgram;
+            t.program = t.drums ? 0 : key;
+            t.channel = t.drums ? 9 : (free.isEmpty() ? 15 : free.takeFirst());
+            const QString id = MuScriptorTokens::instrumentIdForProgram(key, t.drums);
+            t.name = id.isEmpty() ? QStringLiteral("Program %1").arg(key) : MuScriptorTokens::instrumentLabel(id);
+            it = indexOf.insert(key, int(tracks.size()));
+            tracks << t;
+        }
+        ++tracks[it.value()].notes;
+    }
+    return tracks;
+}
+
+/** The file of notes in ticks; drum hits are written as 32nd notes, cut where
+ *  the same drum hits again. */
+QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair<int, int>> &tempoChanges,
+                      int beatsPerBar, const QString &marker, const Options &options) {
+    const QList<Track> tracks = layoutOf(notes);
+    QMap<int, int> indexOf;
+    for (const TimedNote &n : notes)
+        if (!indexOf.contains(trackKey(n.drum, n.program))) indexOf.insert(trackKey(n.drum, n.program), int(indexOf.size()));
+
+    QByteArray file("MThd");
+    appendBE(file, 6, 4);
+    appendBE(file, 1, 2);
+    appendBE(file, quint32(tracks.size() + 1), 2);
+    appendBE(file, quint32(options.ticksPerQuarter), 2);
+
+    QByteArray conductor;
+    if (!options.title.isEmpty()) appendMeta(conductor, 0, 0x03, options.title.toUtf8());
+    if (beatsPerBar > 0) {
+        QByteArray meter;
+        meter.append(char(qBound(1, beatsPerBar, 255)));
+        meter.append(QByteArray::fromHex("021808"));   // quarters, the usual clock values
+        appendMeta(conductor, 0, 0x58, meter);
+    }
+    if (!marker.isEmpty()) appendMeta(conductor, 0, 0x06, marker.toUtf8());
+    int tick = 0;
+    for (const auto &change : tempoChanges) {
+        QByteArray tempo;
+        appendBE(tempo, quint32(qBound(1, change.second, 0xFFFFFF)), 3);
+        appendMeta(conductor, quint32(std::max(0, change.first - tick)), 0x51, tempo);
+        tick = std::max(tick, change.first);
+    }
+    appendChunk(file, conductor);
+
+    const int drumTicks = std::max(1, options.ticksPerQuarter / 8);
+    for (int t = 0; t < tracks.size(); ++t) {
+        const Track &info = tracks[t];
+        QList<Message> messages;
+        QMap<int, int> lastDrumOff;  // pitch -> index of its last note-off in messages
+        for (const TimedNote &n : notes) {
+            if (indexOf.value(trackKey(n.drum, n.program)) != t) continue;
+            const int pitch = qBound(0, n.pitch, 127);
+            const int on = std::max(0, n.on);
+            const int off = info.drums ? on + drumTicks : std::max(on + 1, n.off);
+            if (info.drums) {
+                const auto prev = lastDrumOff.constFind(pitch);
+                if (prev != lastDrumOff.constEnd() && messages[prev.value()].tick > on) {
+                    const int prevOn = messages[prev.value() - 1].tick;
+                    messages[prev.value()].tick = std::max(prevOn + 1, on);
+                }
+                lastDrumOff[pitch] = int(messages.size()) + 1;
+            }
+            messages.append({on, true, pitch});
+            messages.append({off, false, pitch});
+        }
+        // note-offs first on a shared tick: a repeated note ends before it starts again
+        std::stable_sort(messages.begin(), messages.end(), [](const Message &a, const Message &b) {
+            if (a.tick != b.tick) return a.tick < b.tick;
+            return !a.on && b.on;
+        });
+
+        QByteArray track;
+        appendMeta(track, 0, 0x03, info.name.toUtf8());
+        if (!info.drums) {
+            appendVarLen(track, 0);
+            track.append(char(0xC0 | info.channel));
+            track.append(char(qBound(0, info.program, 127)));
+        }
+        int at = 0;
+        for (const Message &m : messages) {
+            appendVarLen(track, quint32(m.tick - at));
+            at = m.tick;
+            track.append(char((m.on ? 0x90 : 0x80) | info.channel));
+            track.append(char(m.pitch));
+            track.append(char(m.on ? qBound(1, options.velocity, 127) : 0));
+        }
+        appendChunk(file, track);
+    }
+    return file;
+}
+
+QList<TimedNote> fixedTicks(const QList<Note> &notes, const Options &options) {
+    QList<TimedNote> out;
+    out.reserve(notes.size());
+    for (const Note &n : notes)
+        out.append({n.drum, n.program, n.pitch, tickOf(n.onset, options), tickOf(n.offset, options)});
+    return out;
+}
+
+/** midi.py's quantized_notes: onto a grid of \a step beats, \a strength of the way. */
+QList<Note> quantized(const QList<Note> &notes, double step, double strength) {
+    const auto snap = [step](double t) { return std::nearbyint(t / step) * step; };
+    QList<Note> out;
+    out.reserve(notes.size());
+    for (Note n : notes) {
+        const double onset = snap(n.onset);
+        // a note shorter than half a step would round to nothing: the grid's shortest length
+        const double offset = std::max(snap(n.offset), onset + step);
+        n.onset += strength * (onset - n.onset);
+        n.offset += strength * (offset - n.offset);
+        out << n;
+    }
+    return MuScriptorTokens::trimOverlaps(out);   // the bumped short ones may overlap now
+}
+
+} // namespace
+
+int tickOf(double seconds, const Options &options) {
+    const double quarters = seconds * options.bpm / 60.0;
+    return int(std::max(0.0, std::nearbyint(quarters * options.ticksPerQuarter)));
+}
+
+QList<Track> layout(const QList<Note> &notes) {
+    QList<TimedNote> timed;
+    timed.reserve(notes.size());
+    for (const Note &n : notes) timed.append({n.drum, n.program, n.pitch, 0, 0});
+    return layoutOf(timed);
+}
+
+QByteArray write(const QList<Note> &notes, const Options &options) {
+    const int tempo = int(std::nearbyint(60000000.0 / std::max(1.0, options.bpm)));
+    return writeTicks(fixedTicks(notes, options), {{0, tempo}}, 4, QString(), options);
+}
+
+Timed layoutTimed(const QList<Note> &notesIn, const BeatGrid::Grid *detected, const BeatGrid::Options &gridOptions,
+                  int ticksPerQuarter) {
+    Timed timed;
+    std::vector<double> onsets;
+    onsets.reserve(size_t(notesIn.size()));
+    for (const Note &n : notesIn) onsets.push_back(n.onset);
+    timed.grid = BeatGrid::resolve(detected, gridOptions, onsets);
+    const BeatGrid::Grid &grid = timed.grid;
+
+    // the notes onto the beats: back by their measured lag (may go negative - the bar
+    // offset covers that), then from seconds to beats of the score
+    const double delay = grid.onsetDelay;
+    QList<Note> notes = notesIn;
+    double earliest = -delay;
+    for (Note &n : notes) {
+        if (delay != 0.0) {
+            n.onset -= delay;
+            n.offset -= delay;
+        }
+        earliest = std::min(earliest, n.onset);
+    }
+    const BeatGrid::Timeline timeline = BeatGrid::timelineFor(grid, earliest);
+    for (Note &n : notes) {
+        n.onset = timeline.beatsAt(n.onset);
+        n.offset = timeline.beatsAt(n.offset);
+    }
+    if (gridOptions.quantize && grid.subdivision > 0)
+        notes = quantized(notes, 1.0 / grid.subdivision, gridOptions.strength);
+
+    timed.tempoChanges = timeline.tempoChanges(ticksPerQuarter);
+    timed.beatsPerBar = grid.beatsPerBar;
+    // where the recording's 0 s plays in the file
+    timed.barOffset = -timeline.secondsAt(0.0);
+    if (timed.barOffset == 0.0) timed.barOffset = 0.0;   // no negative zero
+    timed.notes.reserve(notes.size());
+    for (const Note &n : notes) {
+        const int on = int(std::nearbyint(n.onset * ticksPerQuarter));
+        const int off = int(std::nearbyint((n.drum ? n.onset + kDrumHitBeats : n.offset) * ticksPerQuarter));
+        timed.notes.append({n.drum, n.program, n.pitch, on, off});
+    }
+    return timed;
+}
+
+QByteArray writeTimed(const Timed &timed, const Options &options) {
+    const QString marker = timed.barOffset != 0.0
+                               ? QStringLiteral("muscriptor:bar_offset=%1").arg(timed.barOffset, 0, 'f', 4) : QString();
+    return writeTicks(timed.notes, timed.tempoChanges, timed.beatsPerBar, marker, options);
+}
+
+} // namespace TranscribeMidi

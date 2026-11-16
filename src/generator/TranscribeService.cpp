@@ -1,0 +1,421 @@
+#include "TranscribeService.h"
+
+#include "AudioResample.h"
+#include "BeatGrid.h"
+#include "BeatTracker.h"
+#include "MuScriptorGenerator.h"
+#include "NativeDevice.h"
+#include "NativeModels.h"
+
+#include <QAudioBuffer>
+#include <QAudioDecoder>
+#include <QAudioFormat>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QThread>
+#include <QUrl>
+
+#include <cstdint>
+#include <functional>
+#include <new>
+
+namespace {
+
+const char *const kAudioEndings[] = {"wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff", "aif"};
+
+} // namespace
+
+TranscribeService *TranscribeService::instance() {
+    static TranscribeService *service = new TranscribeService(QCoreApplication::instance());
+    return service;
+}
+
+TranscribeService::TranscribeService(QObject *parent)
+    : QObject(parent), _generator(std::make_shared<MuScriptorGenerator>()) {}
+
+TranscribeService::~TranscribeService() {
+    if (_cancel) _cancel->store(true);
+    waitForWorker();
+}
+
+void TranscribeService::waitForWorker() {
+    if (_worker) _worker->wait();
+}
+
+QString TranscribeService::fileFilter() {
+    QStringList patterns;
+    for (const char *e : kAudioEndings) patterns << QStringLiteral("*.") + QLatin1String(e);
+    return tr("Audio files (%1);;All files (*)").arg(patterns.join(QLatin1Char(' ')));
+}
+
+bool TranscribeService::isAudioFile(const QString &path) {
+    const QString ending = QFileInfo(path).suffix().toLower();
+    for (const char *e : kAudioEndings)
+        if (ending == QLatin1String(e)) return true;
+    return false;
+}
+
+void TranscribeService::appendMono(const void *data, qsizetype frames, int channels, int sampleFormat,
+                                   std::vector<float> *mono) {
+    if (!data || frames <= 0 || channels <= 0) return;
+    const size_t at = mono->size();
+    mono->resize(at + size_t(frames));
+    float *out = mono->data() + at;
+    const float scale = 1.0f / float(channels);
+    switch (sampleFormat) {
+    case QAudioFormat::UInt8: {
+        const auto *p = static_cast<const quint8 *>(data);
+        for (qsizetype i = 0; i < frames; ++i) {
+            float sum = 0.0f;
+            for (int c = 0; c < channels; ++c) sum += (float(*p++) - 128.0f) / 128.0f;
+            out[i] = sum * scale;
+        }
+        break;
+    }
+    case QAudioFormat::Int16: {
+        const auto *p = static_cast<const qint16 *>(data);
+        for (qsizetype i = 0; i < frames; ++i) {
+            float sum = 0.0f;
+            for (int c = 0; c < channels; ++c) sum += float(*p++) / 32768.0f;
+            out[i] = sum * scale;
+        }
+        break;
+    }
+    case QAudioFormat::Int32: {
+        const auto *p = static_cast<const qint32 *>(data);
+        for (qsizetype i = 0; i < frames; ++i) {
+            float sum = 0.0f;
+            for (int c = 0; c < channels; ++c) sum += float(double(*p++) / 2147483648.0);
+            out[i] = sum * scale;
+        }
+        break;
+    }
+    case QAudioFormat::Float: {
+        const auto *p = static_cast<const float *>(data);
+        for (qsizetype i = 0; i < frames; ++i) {
+            float sum = 0.0f;
+            for (int c = 0; c < channels; ++c) sum += *p++;
+            out[i] = sum * scale;
+        }
+        break;
+    }
+    default:
+        mono->resize(at);
+        break;
+    }
+}
+
+bool TranscribeService::start(const Request &request, QString *error) {
+    if (_busy) {
+        *error = tr("A transcription is already running.");
+        return false;
+    }
+    const QString blocked = _blocker ? _blocker() : QString();
+    if (!blocked.isEmpty()) {
+        *error = blocked;
+        return false;
+    }
+    if (!MuScriptorGenerator::available()) {
+        *error = tr("This build has no ONNX Runtime - transcription is not available.");
+        return false;
+    }
+    const QString modelFolder = !request.modelFolder.isEmpty()                  ? request.modelFolder
+                                : NativeModels::isTranscriberName(request.model) ? NativeModels::folderFor(request.model)
+                                                                                 : QString();
+    if (!MuScriptorGenerator::isModelFolder(modelFolder)) {
+        *error = tr("No transcription model is installed - add a folder with a MuScriptor export with \"Models...\".");
+        return false;
+    }
+    const QFileInfo file(request.audioPath);
+    if (!file.isFile()) {
+        *error = tr("The file \"%1\" does not exist.").arg(request.audioPath);
+        return false;
+    }
+    if (isWindingDown()) {
+        // no waiting on this (the window's) thread: loading a model cannot be interrupted
+        *error = tr("The cancelled transcription is still finishing its last step - try again in a moment.");
+        return false;
+    }
+
+    _busy = true;
+    _decoding = true;
+    ++_generation;
+    _request = request;
+    _request.modelFolder = modelFolder;
+    _mono.clear();
+    _sampleRate = 0;
+    _timer.start();
+    _cancel = std::make_shared<std::atomic<bool>>(false);
+
+    releaseDecoder();
+    _decoder = new QAudioDecoder(this);
+    if (!_decoder->isSupported()) {
+        // without a decoder backend start() would do nothing and no signal would ever come
+        releaseDecoder();
+        _busy = false;
+        _decoding = false;
+        *error = tr("Qt Multimedia has no audio decoder in this installation.");
+        return false;
+    }
+    connect(_decoder, &QAudioDecoder::bufferReady, this, &TranscribeService::onBufferReady);
+    connect(_decoder, &QAudioDecoder::finished, this, &TranscribeService::onDecoded);
+    connect(_decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error), this,
+            [this](QAudioDecoder::Error) {
+                if (_decoding) fail(tr("The audio file could not be read: %1").arg(_decoder->errorString()));
+            });
+    _decoder->setSource(QUrl::fromLocalFile(file.absoluteFilePath()));
+    emit started();
+    emit statusChanged(tr("Reading %1...").arg(file.fileName()));
+    emit progressChanged(0);
+    _decoder->start();
+    return true;
+}
+
+void TranscribeService::releaseDecoder() {
+    if (!_decoder) return;
+    // a late signal of this decoder must not reach the next job; deleting it also
+    // lets go of the recording's file
+    _decoder->disconnect(this);
+    _decoder->stop();
+    _decoder->deleteLater();
+    _decoder = nullptr;
+}
+
+bool TranscribeService::isWindingDown() const {
+    return !_busy && _worker && _worker->isRunning();
+}
+
+void TranscribeService::onBufferReady() {
+    if (!_decoding || !_decoder) return;
+    try {
+        while (_decoder->bufferAvailable()) {
+            const QAudioBuffer buffer = _decoder->read();
+            if (!buffer.isValid()) continue;
+            const QAudioFormat format = buffer.format();
+            if (_sampleRate == 0) _sampleRate = format.sampleRate();
+            if (format.sampleRate() != _sampleRate) continue;
+            appendMono(buffer.constData<void>(), buffer.frameCount(), format.channelCount(),
+                       int(format.sampleFormat()), &_mono);
+        }
+    } catch (const std::bad_alloc &) {
+        fail(tr("Not enough memory for this recording."));
+        return;
+    }
+    if (_sampleRate > 0 && _mono.size() / size_t(_sampleRate) > size_t(kMaxMinutes) * 60) {
+        fail(tr("The recording is longer than %1 minutes.").arg(kMaxMinutes));
+    }
+}
+
+void TranscribeService::fail(const QString &error) {
+    if (!_busy) return;
+    _busy = false;
+    _decoding = false;
+    ++_generation;
+    if (_cancel) _cancel->store(true);
+    releaseDecoder();
+    _mono.clear();
+    _mono.shrink_to_fit();
+    emit failed(error);
+}
+
+void TranscribeService::cancel() {
+    if (!_busy) return;
+    _busy = false;
+    _decoding = false;
+    ++_generation;  // a late result is dropped
+    if (_cancel) _cancel->store(true);
+    releaseDecoder();
+    _mono.clear();
+    _mono.shrink_to_fit();
+    emit cancelled();
+}
+
+void TranscribeService::onDecoded() {
+    if (!_decoding) return;
+    _decoding = false;
+    releaseDecoder();
+    if (_mono.empty() || _sampleRate <= 0) {
+        _busy = false;
+        emit failed(tr("The file holds no audio that could be read."));
+        return;
+    }
+
+    const int generation = _generation;
+    Request request = _request;
+    if (request.tempo == Request::Tempo::Detect && request.beatFolder.isEmpty())
+        request.beatFolder = NativeModels::beatTrackerFolder();
+    const QString folder = QDir(request.modelFolder).absolutePath();
+    const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
+    const int sampleRate = _sampleRate;
+    auto audio = std::make_shared<std::vector<float>>(std::move(_mono));
+    _mono.clear();
+    const std::shared_ptr<std::atomic<bool>> cancelFlag = _cancel;
+    const std::shared_ptr<MuScriptorGenerator> generator = _generator;
+    const double audioSeconds = double(audio->size()) / sampleRate;
+    emit statusChanged(tr("Preparing %1 of audio...").arg(tr("%1:%2 min")
+                                                           .arg(int(audioSeconds) / 60)
+                                                           .arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0'))));
+
+    // The destructor waits for the worker, so `this` outlives it; results come
+    // back to this thread through queued calls (dropped when stale).
+    QThread *worker = QThread::create([this, generation, request, folder, gpu, sampleRate, audio, cancelFlag, generator,
+                                       audioSeconds]() {
+        const auto post = [this, generation](std::function<void()> f) {
+            QMetaObject::invokeMethod(this, [this, generation, f]() {
+                if (generation == _generation) f();
+            }, Qt::QueuedConnection);
+        };
+        QString error;
+        Result result;
+        result.request = request;
+        result.title = QFileInfo(request.audioPath).completeBaseName();
+        result.audioSeconds = audioSeconds;
+
+        bool ok = false;
+        try {
+        std::vector<float> samples = AudioResample::resample(*audio, sampleRate, MuScriptorGenerator::kSampleRate,
+                                                             [&](double) { return !cancelFlag->load(); });
+        audio->clear();
+        audio->shrink_to_fit();
+        ok = !samples.empty() && !cancelFlag->load();
+
+        // tempo and bars first (as the original does): the beat tracker on the same audio
+        BeatGrid::Grid grid;
+        bool haveGrid = false;
+        const bool detect = request.tempo == Request::Tempo::Detect;
+        if (ok && detect) {
+            if (!BeatTracker::isModelFolder(request.beatFolder)) {
+                result.tempoNote = tr("No beat tracker is installed (add its folder with \"Models...\") - written at "
+                                      "%1 BPM in the recording's own time.").arg(request.bpm, 0, 'f', 1);
+            } else {
+                post([this]() {
+                    emit statusChanged(tr("Finding the beat..."));
+                    emit progressChanged(1);
+                });
+                QString why;
+                BeatTracker tracker;
+                std::vector<double> beats, downbeats;
+                bool found = false;
+                const std::vector<float> forBeats = AudioResample::resample(
+                    samples, MuScriptorGenerator::kSampleRate, BeatTracker::kSampleRate,
+                    [&](double) { return !cancelFlag->load(); });
+                if (!forBeats.empty() && tracker.load(request.beatFolder, &why, gpu)) {
+                    found = tracker.track(forBeats, &beats, &downbeats, [&](double done) {
+                        const int percent = 1 + int(done * 9.0);
+                        post([this, percent]() { emit progressChanged(percent); });
+                        return !cancelFlag->load();
+                    }, &why) && BeatGrid::detect(beats, downbeats, &grid, &why);
+                }
+                if (found) {
+                    // the meter: the original's strict rule, then the editor's softer one
+                    const BeatGrid::Meter meter = BeatGrid::likelyMeter(grid.beats, downbeats);
+                    result.meterAgreement = meter.agreement;
+                    result.meterSure = grid.beatsPerBar > 0;
+                    if (grid.beatsPerBar == 0 && meter.agreement >= BeatGrid::kLikelyMeterAgreement)
+                        grid.beatsPerBar = meter.beatsPerBar;
+                }
+                tracker.unload();
+                ok = !cancelFlag->load();
+                haveGrid = ok && found;
+                if (ok && !found) {
+                    result.tempoNote = tr("%1 Written at %2 BPM in the recording's own time.")
+                                           .arg(why.isEmpty() ? tr("No beat was found.") : why)
+                                           .arg(request.bpm, 0, 'f', 1);
+                }
+            }
+        }
+        const int base = detect ? 10 : 0;   // the share of the progress bar the beat tracker had
+
+        if (ok) {
+            post([this]() { emit statusChanged(tr("Loading the model...")); });
+            ok = generator->load(folder, &error, gpu) && !cancelFlag->load();
+        }
+        if (ok) {
+            result.gpu = generator->usesGpu();
+            result.deviceNote = generator->deviceNote();
+            const QString where = result.gpu ? tr("on the graphics card") : tr("on the processor");
+            const MuScriptorGenerator::Result r = generator->transcribe(
+                samples, request.instruments,
+                [&](const MuScriptorGenerator::Progress &p) {
+                    const int percent = base + (p.chunks > 0 ? p.chunk * (100 - base) / p.chunks : 0);
+                    const QString text = tr("Transcribing %1: %2 of %3 s, %4 notes")
+                                             .arg(where)
+                                             .arg(qMin(p.chunk * 5, int(audioSeconds)))
+                                             .arg(int(audioSeconds))
+                                             .arg(p.notes);
+                    post([this, percent, text]() {
+                        emit progressChanged(percent);
+                        emit statusChanged(text);
+                    });
+                    return !cancelFlag->load();
+                },
+                &error);
+            ok = error.isEmpty();
+            if (ok) {
+                TranscribeMidi::Options options;
+                options.bpm = qBound(20.0, request.bpm, 400.0);
+                options.title = result.title;
+                result.bpm = options.bpm;
+                result.beatsPerBar = 4;
+                if (haveGrid) {
+                    BeatGrid::Options gridOptions;
+                    gridOptions.tempoMap = request.tempoMap;
+                    gridOptions.quantize = request.quantize;
+                    gridOptions.strength = qBound(0.0, request.quantizeStrength, 1.0);
+                    if (request.beatsPerBar > 0) {
+                        gridOptions.beatsPerBar = request.beatsPerBar;
+                        result.meterAgreement = 0.0;
+                        result.meterSure = true;
+                    }
+                    const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed(r.notes, &grid, gridOptions);
+                    result.midi = TranscribeMidi::writeTimed(timed, options);
+                    result.tempoDetected = true;
+                    result.bpm = timed.grid.bpm;
+                    result.beatsPerBar = timed.beatsPerBar;
+                    result.steady = timed.grid.steady;
+                    result.tempoChanges = int(timed.tempoChanges.size());
+                    result.barOffset = timed.barOffset;
+                    result.onsetDelay = timed.grid.onsetDelay;
+                    result.subdivision = timed.grid.subdivision;
+                    result.quantized = request.quantize && timed.grid.subdivision > 0;
+                } else {
+                    result.midi = TranscribeMidi::write(r.notes, options);
+                }
+                result.tracks = TranscribeMidi::layout(r.notes);
+                result.notes = int(r.notes.size());
+                result.tokens = r.tokens;
+                result.chunks = r.chunks;
+                result.unfinishedChunks = r.unfinishedChunks;
+                if (r.notes.isEmpty()) {
+                    ok = false;
+                    error = tr("The model found no notes in this recording.");
+                }
+            }
+        }
+        } catch (const std::bad_alloc &) {
+            ok = false;
+            error = tr("Not enough memory for this recording.");
+        } catch (const std::exception &e) {
+            ok = false;
+            error = tr("The transcription failed: %1").arg(QString::fromLocal8Bit(e.what()));
+        }
+        // The model does not stay in memory (or on the graphics card) between jobs:
+        // the composing models want the same room, and loading takes a few seconds.
+        generator->unload();
+        post([this, ok, error, result]() {
+            _busy = false;
+            if (!ok) {
+                emit failed(error.isEmpty() ? tr("The transcription failed.") : error);
+                return;
+            }
+            _result = result;
+            _result.elapsedSeconds = _timer.elapsed() / 1000.0;
+            emit progressChanged(100);
+            emit finished();
+        });
+    });
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    _worker = worker;
+    worker->start(QThread::LowPriority);
+}

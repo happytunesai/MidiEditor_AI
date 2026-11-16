@@ -88,6 +88,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include <QComboBox>
 
 #include "Appearance.h"
+#include "KnobWidget.h"
 #include "AboutDialog.h"
 #include "AutoSaveScheduler.h"
 #ifdef MIDIEDITOR_COLLAB_ENABLED
@@ -159,6 +160,8 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "../generator/ResourceMonitorWidget.h"
 #include "../generator/SongBuilder.h"
 #include "../generator/SongPlanWidget.h"
+#include "../generator/TranscribeService.h"
+#include "../generator/TranscribeWidget.h"
 #endif
 #include "DocumentManager.h"
 #include "DocumentTabBar.h"
@@ -264,6 +267,8 @@ MainWindow::MainWindow(QString initFile)
     : QMainWindow()
       , _initFile(initFile) {
     file = 0;
+    // custom-painted knobs take the theme's accent (it is in the style sheet, not in the palette)
+    KnobWidget::setAccentSource(&Appearance::accentColor);
     // Phase 45 step 4: AppPaths decides where settings live (native scope
     // normally, INI next to the exe in portable mode).
     _settings = AppPaths::settings().release();
@@ -1278,10 +1283,15 @@ MainWindow::MainWindow(QString initFile)
                                         "language model plans, the MIDI model composes"));
     _midiPilotTabs->setTabToolTip(2, tr("Experimental: MIDI generation with a Hugging Face "
                                         "model, every knob (playground build)"));
+    // Experimental audio transcription: a recording in, a MIDI tab out.
+    _transcribeWidget = new TranscribeWidget(this);
+    _midiPilotTabs->addTab(_transcribeWidget, tr("Transcribe"));
+    _midiPilotTabs->setTabToolTip(3, tr("Experimental: turns a recording into MIDI with a model that "
+                                        "runs on this PC"));
     // A task manager for local models: samples only while the dock is open.
     _resourceMonitor = new ResourceMonitorWidget(this);
     _midiPilotTabs->addTab(_resourceMonitor, tr("Monitor"));
-    _midiPilotTabs->setTabToolTip(3, tr("Experimental: CPU, memory, GPU and video memory, and "
+    _midiPilotTabs->setTabToolTip(4, tr("Experimental: CPU, memory, GPU and video memory, and "
                                         "what the local model servers use"));
     connect(_midiPilotDock, &QDockWidget::visibilityChanged, _resourceMonitor,
             [this](bool visible) { _resourceMonitor->setActive(visible); });
@@ -1731,6 +1741,7 @@ void MainWindow::beginShutdown() {
     // it ends the builder's language-model pick too.
     SongBuilder::instance()->stop();
     GeneratorService::instance()->cancel();
+    TranscribeService::instance()->cancel();  // its result would open a tab
 #endif
 }
 
@@ -1952,6 +1963,13 @@ void MainWindow::dropEvent(QDropEvent *ev) {
     foreach(QUrl url, urls) {
         QString newFile = url.toLocalFile();
         if (!newFile.isEmpty()) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+            // a recording is not a document: it goes to the Transcribe tab
+            if (TranscribeService::isAudioFile(newFile)) {
+                showTranscribe(newFile);
+                break;
+            }
+#endif
             loadFile(newFile);
             break;
         }
@@ -3880,6 +3898,20 @@ void MainWindow::showMidiCreatorAtTick(int tick) {
     _midiPilotDock->raise();
     _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
     _midiCreatorWidget->prepareContinueFromTick(tick);
+}
+
+void MainWindow::showTranscribe(const QString &audioPath) {
+    if (!_midiPilotDock || !_midiPilotTabs || !_transcribeWidget) {
+        return;
+    }
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    _midiPilotTabs->setCurrentWidget(_transcribeWidget);
+    if (audioPath.isEmpty()) {
+        _transcribeWidget->browse();
+    } else {
+        _transcribeWidget->setAudioFile(audioPath);
+    }
 }
 
 void MainWindow::showMidiCreatorRepitch() {
@@ -9743,6 +9775,16 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     fileMB->addAction(_exportMusicXmlAction);
     _actionMap["export_musicxml"] = _exportMusicXmlAction;
     _exportMusicXmlAction->setEnabled(false);
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Experimental audio transcription (playground): a recording to MIDI.
+    fileMB->addSeparator();
+    QAction *transcribeAction = new QAction(tr("Transcribe Audio..."), this);
+    transcribeAction->setStatusTip(tr("Experimental: turn a recording (wav, mp3, ...) into MIDI on this PC"));
+    Appearance::setActionIcon(transcribeAction, ":/run_environment/graphics/tool/noicon.png");
+    connect(transcribeAction, &QAction::triggered, this, [this]() { showTranscribe(); });
+    fileMB->addAction(transcribeAction);
+#endif
 
 #ifdef MIDIEDITOR_COLLAB_ENABLED
     fileMB->addSeparator();

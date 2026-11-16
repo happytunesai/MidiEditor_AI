@@ -198,14 +198,49 @@ text:
 - Everything else (compose, continue, insert, build_song) works the same; in a
   build_song plan put the exact name in "model".
 )GUIDE")
-           + installedNative();
+           + installedNative() + transcription();
+}
+
+QString GeneratorGuide::transcription() {
+    QStringList names;
+    for (const NativeModels::Model &m : NativeModels::transcribers()) names << QStringLiteral("\"%1\"").arg(m.name);
+    return QString::fromUtf8(R"GUIDE(
+## Transcribing a recording (transcribe_audio)
+
+A different kind of model: it LISTENS. `transcribe_audio` turns an audio file on this
+PC (wav, mp3, flac ...) into MIDI - one track per instrument - and opens it as a new
+tab. It runs on this PC only (no network, no quota), about a seventh of the
+recording's length on a graphics card, about its length on the processor.
+
+- Call `get_transcription_options` first: the installed models, the instrument
+  names, whether the beat tracker is installed, whether a job is running.
+- The strongest lever is `instruments`: a list of the instruments that really play
+  is a hard limit on what can come out. Without it a dense mix can come out as one
+  piano track - then ask the user what plays and transcribe again with the list.
+- `tempo: "detect"` (default) writes the song's tempo, a time signature and bar
+  lines on the downbeats; for that the music starts a part of a bar later than in
+  the recording (the result says by how much) and a tempo map follows a band that
+  drifts. `tempo: "fixed"` keeps the recording's own time at `bpm` - use it when
+  the MIDI must stay in sync with the audio file.
+- The time signature can come back as only "likely" or not at all: check the
+  result's hints and give `beatsPerBar` when the user knows the meter.
+- `quantize` snaps the notes to the beat's subdivision - tidy, less feel.
+- What a transcription is NOT: velocities (all 100), pitch bends, lyrics, a clean
+  score. Expect wrong, missing and doubled notes; the small model misses more of
+  the bass and drums than the medium one. Treat the result as a draft to clean up
+  with the editing tools (remove stray tracks, merge doubled parts, fix octaves).
+- Only recordings the user has the rights to; the model's weights are for
+  non-commercial use.
+)GUIDE")
+           + (names.isEmpty() ? QStringLiteral("- No transcription model is installed.\n")
+                              : QStringLiteral("- Installed transcription models: %1.\n").arg(names.join(QStringLiteral(", "))));
 }
 
 QString GeneratorGuide::installedNative() {
     if (!NativeBackend::available()) {
         return QStringLiteral("- This build has no native generator.\n");
     }
-    const QList<NativeModels::Model> models = NativeModels::installed();
+    const QList<NativeModels::Model> models = NativeModels::generators();
     if (models.isEmpty()) {
         return QStringLiteral("- No native model is installed - the user can download one in "
                               "MidiCreator > Models....\n");

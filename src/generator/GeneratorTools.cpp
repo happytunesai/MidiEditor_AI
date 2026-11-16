@@ -58,7 +58,20 @@ bool isNull(const QJsonValue &v) {
     return v.isNull() || v.isUndefined();
 }
 
+GeneratorTools::Extension &extension() {
+    static GeneratorTools::Extension e;
+    return e;
+}
+
+bool extended(const QString &toolName) {
+    return extension().handles && extension().handles(toolName);
+}
+
 } // namespace
+
+void GeneratorTools::setExtension(const Extension &e) {
+    extension() = e;
+}
 
 bool GeneratorTools::enabled() {
     return GeneratorService::aiToolsEnabled();
@@ -66,11 +79,12 @@ bool GeneratorTools::enabled() {
 
 bool GeneratorTools::handles(const QString &toolName) {
     return toolName == kGenerate || toolName == kGetVariant || toolName == kApply
-        || toolName == kBuildSong;
+        || toolName == kBuildSong || extended(toolName);
 }
 
 bool GeneratorTools::isAsync(const QString &toolName) {
-    return toolName == kGenerate || toolName == kBuildSong;
+    return toolName == kGenerate || toolName == kBuildSong
+        || (extended(toolName) && extension().isAsync && extension().isAsync(toolName));
 }
 
 QJsonArray GeneratorTools::schemas() {
@@ -189,6 +203,9 @@ QJsonArray GeneratorTools::schemas() {
             "number of runs, then call it once. Returns the sections with their bars and picks.",
             p));
     }
+    if (extension().schemas) {
+        for (const QJsonValue &t : extension().schemas()) tools.append(t);
+    }
     return tools;
 }
 
@@ -285,9 +302,12 @@ QString GeneratorTools::requestFromArgs(const QJsonObject &args, MidiComposerBac
 
 QJsonObject GeneratorTools::execute(const QString &toolName, const QJsonObject &args, MidiFile *file,
                                     MainWindow *mainWindow, const QString &actor) {
-    Q_UNUSED(file);
     if (mainWindow && mainWindow->isShuttingDown()) {
         return failure(QStringLiteral("The editor is shutting down."));
+    }
+    if (extended(toolName)) {
+        return extension().execute ? extension().execute(toolName, args, file, mainWindow, actor)
+                                   : failure(QStringLiteral("Unknown tool: %1").arg(toolName));
     }
     GeneratorService *service = GeneratorService::instance();
     const int jobId = args.value(QStringLiteral("jobId")).toInt(0);
@@ -327,6 +347,13 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
         return std::function<void()>([]() {});
     };
+    if (extended(toolName)) {
+        if (mainWindow && mainWindow->isShuttingDown()) {
+            return deliverLater(failure(QStringLiteral("The editor is shutting down.")));
+        }
+        return extension().executeAsync ? extension().executeAsync(toolName, args, file, mainWindow, actor, done)
+                                        : deliverLater(failure(QStringLiteral("Unknown tool: %1").arg(toolName)));
+    }
     if (toolName == kBuildSong) {
         const QJsonValue planValue = args.value(QStringLiteral("plan"));
         const QString planText = planValue.isObject()

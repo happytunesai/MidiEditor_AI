@@ -154,6 +154,28 @@ private slots:
         QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::Orpheus);
         QCOMPARE(NativeModels::checkFolder(dir.path()), QString());  // usable without the midi-composer files
     }
+    void family_transcriptionFolder() {
+        // a MuScriptor export needs all three of its files to count as one
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        touch(dir.filePath(QStringLiteral("decoder.onnx")));
+        touch(dir.filePath(QStringLiteral("muscriptor.json")));
+        QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::MidiComposer);
+        QVERIFY(!NativeModels::checkFolder(dir.path()).isEmpty());
+        touch(dir.filePath(QStringLiteral("frontend.onnx")));
+        QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::MuScriptor);
+        QCOMPARE(NativeModels::checkFolder(dir.path()), QString());
+    }
+    void family_beatTrackerFolder() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        touch(dir.filePath(QStringLiteral("beat_model.onnx")));
+        touch(dir.filePath(QStringLiteral("beat_this.json")));
+        QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::MidiComposer);
+        touch(dir.filePath(QStringLiteral("beat_frontend.onnx")));
+        QCOMPARE(NativeModels::familyOf(dir.path()), NativeModels::Family::BeatThis);
+        QCOMPARE(NativeModels::checkFolder(dir.path()), QString());
+    }
 
     void device_candidateFoldersAndVersions() {
         QTemporaryDir root;

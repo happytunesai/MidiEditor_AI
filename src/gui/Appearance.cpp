@@ -1413,6 +1413,21 @@ QColor Appearance::pianoBlackKeyHoverColor() {
     return Qt::lightGray; // Original Qt color for light mode
 }
 
+QColor Appearance::accentColor() {
+    // the colours of QCheckBox::indicator:checked in src/gui/themes/*.qss
+    switch (_theme) {
+    case ThemeBrand: return QColor(0x00, 0xB8, 0xFF);
+    case ThemeAmoled: return QColor(0xE6, 0x7E, 0x22);
+    case ThemeMaterial: return QColor(0x04, 0xB9, 0x7F);
+    case ThemePink: return QColor(0xDB, 0x70, 0x93);
+    case ThemeDark: return QColor(0x58, 0xA6, 0xFF);
+    case ThemeLight: return QColor(0x09, 0x69, 0xDA);
+    case ThemeNone: return QColor();   // no style sheet: the palette's highlight
+    default: break;
+    }
+    return shouldUseDarkMode() ? QColor(0x58, 0xA6, 0xFF) : QColor(0x09, 0x69, 0xDA);
+}
+
 QColor Appearance::pianoWhiteKeySelectedColor() {
     if (_theme == ThemePink) return QColor(245, 200, 215); // Pink selected
     if (_theme == ThemeBrand) return QColor(0x25, 0xD6, 0xFF); // brand --accent-hover for selected

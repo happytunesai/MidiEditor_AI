@@ -288,7 +288,7 @@ int GeneratorService::promptBudget(const QString &model) {
 QStringList GeneratorService::allModels() const {
     QStringList models = _backend->schema().models + OrpheusBackend::knownModels();
     if (NativeBackend::available()) {
-        for (const NativeModels::Model &m : NativeModels::installed()) models << m.name;
+        for (const NativeModels::Model &m : NativeModels::generators()) models << m.name;
     }
     return models;
 }
@@ -469,6 +469,16 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         *error = tr("A generation is already running (started by %1). Wait for it, or cancel it "
                     "in the MidiCreator tab.")
                      .arg(running ? running->source : tr("someone else"));
+        return 0;
+    }
+    const QString blocked = _blocker ? _blocker() : QString();
+    if (!blocked.isEmpty()) {
+        *error = blocked;
+        return 0;
+    }
+    if (NativeModels::isHelperName(request.model)) {
+        // it would fall through to the Space, which does not know it either
+        *error = tr("\"%1\" belongs to the Transcribe tab (recordings to MIDI) - it cannot compose.").arg(request.model);
         return 0;
     }
     const bool repitchJob = request.mode == MidiComposerBackend::Mode::Inpaint;

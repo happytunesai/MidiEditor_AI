@@ -17,6 +17,8 @@ namespace GeneratorGuide {
 QString markdown();
 /** The native models installed right now, as a guide line. */
 QString installedNative();
+/** The guide's part on transcribing recordings (transcribe_audio). */
+QString transcription();
 
 } // namespace GeneratorGuide
 

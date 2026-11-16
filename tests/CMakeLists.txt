@@ -2437,6 +2437,14 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     add_executable(test_generator_tools
         test_generator_tools.cpp
         ../src/generator/GeneratorTools.cpp
+        ../src/generator/TranscribeTools.cpp
+        ../src/generator/TranscribeService.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/AudioResample.cpp
         ../src/generator/GeneratorService.cpp
         ../src/generator/GeneratorAccount.cpp
         ../src/generator/OrpheusBackend.cpp
@@ -2503,6 +2511,9 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool
     )
     target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    # the transcriber's job service decodes audio through Qt Multimedia
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+    target_link_libraries(test_generator_tools PRIVATE Qt6::Multimedia)
     target_link_libraries(test_generator_tools PRIVATE
         Qt6::Core
         Qt6::Gui
@@ -2788,6 +2799,112 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_link_libraries(test_native_models PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME NativeModels COMMAND test_native_models)
 
+    # Audio transcription: MuScriptor's token side (vocabulary, instrument
+    # groups, tokens -> notes, the forced chunk start) and the audio resampler
+    # in C++ against golden files from the Python original
+    # (tests/golden/muscriptor, made by make_muscriptor_golden.py).
+    add_executable(test_muscriptor_tokens
+        test_muscriptor_tokens.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/AudioResample.cpp
+    )
+    target_include_directories(test_muscriptor_tokens PRIVATE ../src/generator)
+    target_compile_definitions(test_muscriptor_tokens PRIVATE
+        MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
+    target_link_libraries(test_muscriptor_tokens PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME MuScriptorTokens COMMAND test_muscriptor_tokens)
+
+    # Tempo and bars of a transcription: the port of MuScriptor's beats.py /
+    # midi.py and of beat-this' chunking and peak picking against a golden file
+    # from the Python originals (tests/golden/muscriptor/beats.json).
+    add_executable(test_beat_grid
+        test_beat_grid.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/MuScriptorTokens.cpp
+    )
+    target_include_directories(test_beat_grid PRIVATE ../src/generator)
+    target_compile_definitions(test_beat_grid PRIVATE
+        MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
+    target_link_libraries(test_beat_grid PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME BeatGrid COMMAND test_beat_grid)
+
+    # The native transcriber on a REAL model against the Python reference of the
+    # same model. Every test SKIPs unless MUSCRIPTOR_MODEL_DIR and
+    # MUSCRIPTOR_REF_AUDIO are set (see the test's header).
+    add_executable(test_muscriptor_native
+        test_muscriptor_native.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/AudioResample.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+    )
+    target_include_directories(test_muscriptor_native PRIVATE ../src/generator)
+    target_compile_definitions(test_muscriptor_native PRIVATE
+        MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
+    target_link_libraries(test_muscriptor_native PRIVATE Qt6::Core Qt6::Test)
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        if(ONNXRUNTIME_CUDA)
+            target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+        endif()
+        target_include_directories(test_muscriptor_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_muscriptor_native PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_muscriptor_native POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_muscriptor_native>")
+    endif()
+    add_test(NAME MuScriptorNative COMMAND test_muscriptor_native)
+    set_tests_properties(MuScriptorNative PROPERTIES LABELS "slow" TIMEOUT 900)
+
+    # The transcription job service: sample conversion, refusals - and, only
+    # with MUSCRIPTOR_MODEL_DIR and MUSCRIPTOR_AUDIO_FILE set, a real recording
+    # through Qt Multimedia's decoder, the resampler, the model and the writer.
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+    if(TARGET Qt6::Multimedia)
+        add_executable(test_transcribe_service
+            test_transcribe_service.cpp
+            ../src/generator/TranscribeService.cpp
+            ../src/generator/BeatTracker.cpp
+            ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+            ../src/generator/MuScriptorTokens.cpp
+            ../src/generator/MuScriptorGenerator.cpp
+            ../src/generator/AudioResample.cpp
+            ../src/generator/NativeModels.cpp
+            ../src/generator/NativeDevice.cpp
+            ../src/AppPaths.cpp
+        )
+        target_include_directories(test_transcribe_service PRIVATE ../src/generator ../src)
+        target_link_libraries(test_transcribe_service PRIVATE Qt6::Core Qt6::Gui Qt6::Multimedia Qt6::Test)
+        if(WIN32)
+            target_link_libraries(test_transcribe_service PRIVATE dxgi)
+        endif()
+        if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+            if(ONNXRUNTIME_CUDA)
+                target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+            endif()
+            target_include_directories(test_transcribe_service PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+            target_link_libraries(test_transcribe_service PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            add_custom_command(TARGET test_transcribe_service POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_transcribe_service>")
+        endif()
+        add_test(NAME TranscribeService COMMAND test_transcribe_service)
+        set_tests_properties(TranscribeService PROPERTIES LABELS "slow" TIMEOUT 2400)
+        if(WIN32)
+            get_target_property(_qt_core_loc_ts Qt6::Core LOCATION)
+            get_filename_component(_qt_bin_dir_ts "${_qt_core_loc_ts}" DIRECTORY)
+            string(REPLACE ";" "\\;" _path_escaped_ts "${_qt_bin_dir_ts};$ENV{PATH}")
+            set_tests_properties(TranscribeService PROPERTIES ENVIRONMENT "PATH=${_path_escaped_ts}")
+        endif()
+    endif()
+
     # NativeDevice (the CUDA check) asks DXGI for the NVIDIA card
     if(WIN32)
         foreach(_t test_generator_tools test_orpheus test_orpheus_live test_native_models)
@@ -2855,12 +2972,26 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
         # The tests on a real model may use the graphics card: they need the
         # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line
         # above keeps only the Qt folder - here the semicolons are escaped.
         string(REPLACE ";" "\\;" _path_escaped "${_qt_bin_dir};$ENV{PATH}")
-        set_tests_properties(OrpheusNative OrpheusLive PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
+        set_tests_properties(OrpheusNative OrpheusLive MuScriptorNative PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
     endif()
+endif()
+
+# The rotary knob (src/gui/KnobWidget): value grid, drag, wheel, keys, typing.
+# KNOB_PREVIEW_DIR set: renders a panel of knobs there as PNGs.
+add_executable(test_knob_widget
+    test_knob_widget.cpp
+    ../src/gui/KnobWidget.cpp
+)
+target_link_libraries(test_knob_widget PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
+add_test(NAME KnobWidget COMMAND test_knob_widget)
+if(WIN32)
+    get_target_property(_qt_core_loc_knob Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir_knob "${_qt_core_loc_knob}" DIRECTORY)
+    set_tests_properties(KnobWidget PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_knob};$ENV{PATH}")
 endif()

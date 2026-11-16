@@ -1,0 +1,67 @@
+#ifndef BEATTRACKER_H
+#define BEATTRACKER_H
+
+/*
+ * Experimental audio transcription (playground): beat-this (JKU Linz, MIT) -
+ * the beat and downbeat tracker MuScriptor uses - running in the editor on
+ * ONNX Runtime. The model folder holds the export made by
+ * MidiGenerators/native/tools/export_beat_this.py:
+ *   beat_frontend.onnx - 22.05 kHz audio to log-mel frames (50 per second),
+ *   beat_model.onnx    - frames to beat and downbeat logits,
+ *   beat_this.json.
+ *
+ * track() is the original's loop: the spectrogram of the whole recording, read
+ * by the model in chunks of 30 s that overlap by a few frames (the earlier
+ * chunk wins where they do), and the peaks of the logits as beat times
+ * (BeatGrid::pickPeaks). What the beats mean - tempo, bars - is BeatGrid's.
+ *
+ * Not thread-affine: TranscribeService runs it in its worker thread. Built
+ * only with ONNX Runtime (MIDIEDITOR_NATIVE_GENERATOR).
+ */
+
+#include <QString>
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+class BeatTracker {
+public:
+    BeatTracker();
+    ~BeatTracker();
+
+    static bool available();
+    /** A folder with beat_frontend.onnx, beat_model.onnx and beat_this.json? */
+    static bool isModelFolder(const QString &dir);
+
+    /** \a gpu: the model on the graphics card through CUDA - when that fails
+     *  it runs on the processor and deviceNote() says why. */
+    bool load(const QString &dir, QString *error, bool gpu = false);
+    void unload();
+    bool usesGpu() const;
+    QString deviceNote() const;
+
+    static constexpr int kSampleRate = 22050;
+
+    /** \a samples: the whole recording, 22.05 kHz mono. Beat and downbeat
+     *  times in seconds. \a keepGoing is asked after every chunk (share done,
+     *  0..1) and stops the work by returning false. */
+    bool track(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
+               const std::function<bool(double)> &keepGoing, QString *error);
+
+    // ---- pure helpers (unit-tested) ------------------------------------------
+    /** \a samples with \a pad samples mirrored at each end (the edge sample
+     *  itself not repeated), as torch.stft(center=True) pads. */
+    static std::vector<float> reflectPadded(const std::vector<float> &samples, int pad);
+    /** The chunks' logits put back together: every chunk's inner part (its
+     *  border frames dropped) at its place, an earlier chunk winning over a
+     *  later one. \a chunks[i] = the logits of BeatGrid::splitPiece()[i]. */
+    static std::vector<float> aggregate(const std::vector<std::vector<float>> &chunks, int frames, int chunk = 1500,
+                                        int border = 6);
+
+private:
+    struct Private;
+    std::unique_ptr<Private> d;
+};
+
+#endif // BEATTRACKER_H

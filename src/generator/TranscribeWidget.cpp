@@ -1,0 +1,449 @@
+#include "TranscribeWidget.h"
+
+#include "GeneratorService.h"
+#include "MuScriptorGenerator.h"
+#include "MuScriptorTokens.h"
+#include "NativeDevice.h"
+#include "NativeModels.h"
+#include "NativeModelsDialog.h"
+#include "SongBuilder.h"
+#include "TranscribeService.h"
+#include "TranscribeTools.h"
+
+#include "../AppPaths.h"
+#include "../gui/KnobWidget.h"
+#include "../gui/MainWindow.h"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDir>
+#include <QDoubleSpinBox>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMimeData>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QRadioButton>
+#include <QScrollArea>
+#include <QShowEvent>
+#include <QUrl>
+#include <QVBoxLayout>
+
+namespace {
+
+QString settingsKey(const char *name) {
+    return QStringLiteral("Generator/transcribe_") + QLatin1String(name);
+}
+
+QString firstAudioFile(const QMimeData *mime) {
+    if (!mime || !mime->hasUrls()) return QString();
+    for (const QUrl &url : mime->urls())
+        if (url.isLocalFile() && TranscribeService::isAudioFile(url.toLocalFile())) return url.toLocalFile();
+    return QString();
+}
+
+} // namespace
+
+TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
+    : QWidget(parent), _mainWindow(mainWindow) {
+    setAcceptDrops(true);
+    buildUi();
+    loadSettings();
+
+    TranscribeService *service = TranscribeService::instance();
+    // one model job at a time: both would want the same processor or graphics card
+    service->setBlocker([]() {
+        // a song build is busy between its sections too (the language model picks)
+        if (SongBuilder::instance()->isRunning())
+            return tr("A song is being built - wait for it or stop it first.");
+        return GeneratorService::instance()->isBusy()
+                   ? tr("The MidiCreator is generating - wait for it or cancel it first.") : QString();
+    });
+    GeneratorService::instance()->setBlocker([]() {
+        if (TranscribeService::instance()->isWindingDown())
+            return tr("The cancelled transcription is still finishing its last step - try again in a moment.");
+        return TranscribeService::instance()->isBusy()
+                   ? tr("A transcription is running - wait for it or cancel it in the Transcribe tab.") : QString();
+    });
+    TranscribeTools::install();   // transcribe_audio & co. for MidiPilot's agent and MCP clients
+    connect(service, &TranscribeService::started, this, [this]() { updateUi(); });
+    connect(service, &TranscribeService::statusChanged, this, [this](const QString &text) { setStatus(text); });
+    connect(service, &TranscribeService::progressChanged, this, [this](int percent) { _progress->setValue(percent); });
+    connect(service, &TranscribeService::finished, this, &TranscribeWidget::onFinished);
+    connect(service, &TranscribeService::failed, this, [this](const QString &error) {
+        setStatus(error, true);
+        _progress->setValue(0);
+        updateUi();
+    });
+    connect(service, &TranscribeService::cancelled, this, [this]() {
+        setStatus(tr("Cancelled."));
+        _progress->setValue(0);
+        updateUi();
+    });
+    connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { rebuildModels(); });
+    updateUi();
+}
+
+void TranscribeWidget::buildUi() {
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    auto *scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    outer->addWidget(scroll);
+    auto *content = new QWidget(scroll);
+    scroll->setWidget(content);
+    auto *root = new QVBoxLayout(content);
+
+    auto *intro = new QLabel(tr("<b>Experimental.</b> Turns a recording into MIDI with the MuScriptor model, "
+                                "on this PC. The result opens as a new tab, one track per instrument."),
+                             content);
+    intro->setWordWrap(true);
+    root->addWidget(intro);
+
+    auto *form = new QFormLayout();
+    auto *fileRow = new QHBoxLayout();
+    _file = new QLineEdit(content);
+    _file->setPlaceholderText(tr("An audio file - or drop one here"));
+    _file->setToolTip(tr("wav, mp3, flac, ogg, m4a ... up to %1 minutes").arg(TranscribeService::kMaxMinutes));
+    connect(_file, &QLineEdit::textChanged, this, [this]() { updateUi(); });
+    auto *browseButton = new QPushButton(tr("Browse..."), content);
+    connect(browseButton, &QPushButton::clicked, this, &TranscribeWidget::browse);
+    fileRow->addWidget(_file, 1);
+    fileRow->addWidget(browseButton);
+    form->addRow(tr("Recording:"), fileRow);
+
+    auto *modelRow = new QHBoxLayout();
+    _model = new QComboBox(content);
+    _model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _model->setMinimumContentsLength(12);
+    modelRow->addWidget(_model, 1);
+    auto *models = new QPushButton(tr("Models..."), content);
+    models->setToolTip(tr("Models that run inside the editor: add the folder of a MuScriptor export"));
+    connect(models, &QPushButton::clicked, this, [this]() {
+        NativeModelsDialog dialog(this);
+        dialog.exec();
+    });
+    modelRow->addWidget(models);
+    _gpu = NativeModelsDialog::deviceBox(content);
+    modelRow->addWidget(_gpu);
+    form->addRow(tr("Model:"), modelRow);
+
+    root->addLayout(form);
+
+    // ---- tempo and bars ----
+    auto *tempoBox = new QGroupBox(tr("Tempo and bars"), content);
+    auto *tl = new QVBoxLayout(tempoBox);
+    _detect = new QRadioButton(tr("Detect tempo, bars and time signature"), tempoBox);
+    _detect->setToolTip(tr("A beat tracker listens for the beats: the file gets the song's tempo (a tempo map when "
+                           "the band speeds up or slows down), a time signature, and bar lines on the downbeats. "
+                           "For that the music is delayed by a part of a bar, and the notes are moved onto the "
+                           "beats by the few milliseconds they lag."));
+    _detect->setChecked(true);
+    tl->addWidget(_detect);
+    auto *detectRow = new QHBoxLayout();
+    detectRow->setContentsMargins(22, 0, 0, 0);
+    _tempoMode = new QComboBox(tempoBox);
+    _tempoMode->addItem(tr("Tempo changes: automatic"), -1);
+    _tempoMode->addItem(tr("Follow the performance"), 1);
+    _tempoMode->addItem(tr("One tempo for the song"), 0);
+    _tempoMode->setToolTip(tr("Automatic writes one tempo for a steady song and a tempo map for one that drifts."));
+    _meter = new QComboBox(tempoBox);
+    _meter->addItem(tr("Time signature: detect"), 0);
+    for (int n : {2, 3, 4, 5, 6, 7}) _meter->addItem(tr("%1/4").arg(n), n);
+    _meter->setToolTip(tr("Detected from where the downbeats fall. When the bars come out wrong, give the number "
+                          "of quarter beats in a bar here and transcribe again."));
+    detectRow->addWidget(_tempoMode, 1);
+    detectRow->addWidget(_meter, 1);
+    tl->addLayout(detectRow);
+    _noBeatTracker = new QLabel(tr("No beat tracker is installed: add the folder of the beat-this export "
+                                   "(beat_frontend.onnx, beat_model.onnx, beat_this.json) with \"Models...\"."),
+                                tempoBox);
+    _noBeatTracker->setWordWrap(true);
+    tl->addWidget(_noBeatTracker);
+    _fixed = new QRadioButton(tr("The recording's own time at one tempo"), tempoBox);
+    _fixed->setToolTip(tr("Nothing is moved: a note at second 12.34 of the recording sits at second 12.34 of the "
+                          "file. The tempo only decides where the bar lines fall."));
+    tl->addWidget(_fixed);
+    // the two dials, as knobs: turn, or press Enter on one to type a value
+    auto *knobRow = new QHBoxLayout();
+    _bpm = new KnobWidget(tr("Tempo"), tempoBox);
+    _bpm->setRange(20.0, 400.0);
+    _bpm->setSingleStep(0.5);
+    _bpm->setDecimals(1);
+    _bpm->setSuffix(tr(" BPM"));
+    _bpm->setDefaultValue(120.0);
+    _bpm->setValue(120.0);
+    _snap = new KnobWidget(tr("Snap to grid"), tempoBox);
+    _snap->setRange(0, 100);
+    _snap->setSingleStep(5);
+    _snap->setSuffix(tr(" %"));
+    _snap->setSpecialValueText(tr("off"));
+    _snap->setDefaultValue(0);
+    _snap->setToolTip(tr("Moves note starts and ends towards the subdivision of the beat they sit on (eighths, "
+                         "sixteenths, triplets - measured from the notes): 100 % all the way, 50 % halfway. Tidy "
+                         "for editing and notation, less of the performance's feel.")
+                      + QLatin1Char('\n') + KnobWidget::usageHint());
+    _snap->setKnobSize(48);
+    _bpm->setKnobSize(48);
+    knobRow->addStretch(1);
+    knobRow->addWidget(_snap);
+    knobRow->addSpacing(12);
+    knobRow->addWidget(_bpm);
+    knobRow->addStretch(1);
+    tl->addLayout(knobRow);
+    connect(_detect, &QRadioButton::toggled, this, [this]() { updateUi(); });
+    root->addWidget(tempoBox);
+
+    _noModel = new QLabel(tr("No transcription model is installed. Add the folder of a MuScriptor export "
+                             "(frontend.onnx, decoder.onnx, muscriptor.json) with \"Models...\"."),
+                          content);
+    _noModel->setWordWrap(true);
+    root->addWidget(_noModel);
+
+    auto *instrumentBox = new QGroupBox(tr("Instruments"), content);
+    auto *il = new QVBoxLayout(instrumentBox);
+    _auto = new QRadioButton(tr("Let the model decide"), instrumentBox);
+    _only = new QRadioButton(tr("Only these:"), instrumentBox);
+    _only->setToolTip(tr("A hard limit: no other instrument can come out. Naming the instruments that really "
+                         "play helps a lot when the model hears everything as piano."));
+    _auto->setChecked(true);
+    il->addWidget(_auto);
+    il->addWidget(_only);
+    _instruments = new QListWidget(instrumentBox);
+    _instruments->setMinimumHeight(140);
+    for (const MuScriptorTokens::Instrument &i : MuScriptorTokens::instruments()) {
+        auto *item = new QListWidgetItem(MuScriptorTokens::instrumentLabel(i.id), _instruments);
+        item->setData(Qt::UserRole, i.id);
+        item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Unchecked);
+    }
+    il->addWidget(_instruments);
+    connect(_only, &QRadioButton::toggled, this, [this]() { updateUi(); });
+    connect(_instruments, &QListWidget::itemChanged, this, [this]() { updateUi(); });
+    root->addWidget(instrumentBox, 1);
+
+    auto *buttons = new QHBoxLayout();
+    _start = new QPushButton(tr("Transcribe"), content);
+    _start->setDefault(true);
+    connect(_start, &QPushButton::clicked, this, &TranscribeWidget::start);
+    _cancel = new QPushButton(tr("Cancel"), content);
+    connect(_cancel, &QPushButton::clicked, this, []() { TranscribeService::instance()->cancel(); });
+    _open = new QPushButton(tr("Open Again"), content);
+    _open->setToolTip(tr("Opens the last transcription as a new tab once more"));
+    connect(_open, &QPushButton::clicked, this, &TranscribeWidget::openResult);
+    buttons->addWidget(_start, 1);
+    buttons->addWidget(_cancel);
+    buttons->addWidget(_open);
+    root->addLayout(buttons);
+
+    _progress = new QProgressBar(content);
+    _progress->setRange(0, 100);
+    _progress->setTextVisible(false);
+    _progress->setMaximumHeight(8);
+    root->addWidget(_progress);
+    _status = new QLabel(content);
+    _status->setTextFormat(Qt::RichText);  // setStatus() always passes escaped HTML
+    _status->setWordWrap(true);
+    _status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    root->addWidget(_status);
+
+    auto *terms = new QLabel(tr("MuScriptor's weights are free for non-commercial use (CC BY-NC 4.0, Mirelo and "
+                                "Kyutai). Transcribe only recordings you have the rights to. The model hears "
+                                "no dynamics: every note gets the same velocity."),
+                             content);
+    terms->setWordWrap(true);
+    terms->setEnabled(false);
+    root->addWidget(terms);
+    root->addStretch(0);
+
+    rebuildModels();
+}
+
+void TranscribeWidget::rebuildModels() {
+    const QString wanted = _model->count() > 0 ? _model->currentData().toString()
+                                               : AppPaths::settings()->value(settingsKey("model")).toString();
+    _model->blockSignals(true);
+    _model->clear();
+    for (const NativeModels::Model &m : NativeModels::transcribers()) _model->addItem(m.name, m.name);
+    const int at = _model->findData(wanted);
+    if (at >= 0) _model->setCurrentIndex(at);
+    _model->blockSignals(false);
+    if (_start) updateUi();
+}
+
+void TranscribeWidget::loadSettings() {
+    auto s = AppPaths::settings();
+    _bpm->setValue(s->value(settingsKey("bpm"), 120.0).toDouble());
+    _fixed->setChecked(s->value(settingsKey("tempo")).toString() == QLatin1String("fixed"));
+    _tempoMode->setCurrentIndex(qMax(0, _tempoMode->findData(s->value(settingsKey("tempo_map"), -1).toInt())));
+    _snap->setValue(s->value(settingsKey("snap"), 0).toInt());
+    _meter->setCurrentIndex(qMax(0, _meter->findData(s->value(settingsKey("beats_per_bar"), 0).toInt())));
+    const QStringList checked = s->value(settingsKey("instruments")).toStringList();
+    for (int i = 0; i < _instruments->count(); ++i) {
+        QListWidgetItem *item = _instruments->item(i);
+        item->setCheckState(checked.contains(item->data(Qt::UserRole).toString()) ? Qt::Checked : Qt::Unchecked);
+    }
+    _only->setChecked(s->value(settingsKey("only_listed"), false).toBool());
+}
+
+void TranscribeWidget::saveSettings() {
+    auto s = AppPaths::settings();
+    s->setValue(settingsKey("bpm"), _bpm->value());
+    s->setValue(settingsKey("tempo"), _fixed->isChecked() ? QStringLiteral("fixed") : QStringLiteral("detect"));
+    s->setValue(settingsKey("tempo_map"), _tempoMode->currentData().toInt());
+    s->setValue(settingsKey("snap"), _snap->intValue());
+    s->setValue(settingsKey("beats_per_bar"), _meter->currentData().toInt());
+    s->setValue(settingsKey("instruments"), checkedInstruments());
+    s->setValue(settingsKey("only_listed"), _only->isChecked());
+    if (_model->count() > 0) s->setValue(settingsKey("model"), _model->currentData().toString());
+}
+
+QStringList TranscribeWidget::checkedInstruments() const {
+    QStringList ids;
+    for (int i = 0; i < _instruments->count(); ++i)
+        if (_instruments->item(i)->checkState() == Qt::Checked) ids << _instruments->item(i)->data(Qt::UserRole).toString();
+    return ids;
+}
+
+void TranscribeWidget::updateUi() {
+    const bool busy = TranscribeService::instance()->isBusy();
+    const bool hasModel = _model->count() > 0;
+    const bool listOk = !_only->isChecked() || !checkedInstruments().isEmpty();
+    _noModel->setVisible(!hasModel);
+    _instruments->setEnabled(_only->isChecked() && !busy);
+    _auto->setEnabled(!busy);
+    _only->setEnabled(!busy);
+    _file->setEnabled(!busy);
+    _model->setEnabled(!busy && hasModel);
+    const bool beatTracker = !NativeModels::beatTrackerFolder().isEmpty();
+    _noBeatTracker->setVisible(!beatTracker && _detect->isChecked());
+    _detect->setEnabled(!busy);
+    _fixed->setEnabled(!busy);
+    _tempoMode->setEnabled(!busy && _detect->isChecked() && beatTracker);
+    _snap->setEnabled(!busy && _detect->isChecked() && beatTracker);
+    _meter->setEnabled(!busy && _detect->isChecked() && beatTracker);
+    _bpm->setEnabled(!busy);
+    _bpm->setToolTip((_detect->isChecked() ? tr("Used only when no beat can be found.")
+                                           : tr("The tempo the notes are written at: with the song's real tempo they "
+                                                "sit near the grid."))
+                     + QLatin1Char('\n') + KnobWidget::usageHint());
+    _start->setEnabled(!busy && hasModel && listOk && !_file->text().trimmed().isEmpty());
+    _start->setToolTip(!listOk ? tr("Check at least one instrument, or let the model decide") : QString());
+    _cancel->setEnabled(busy);
+    _open->setEnabled(!busy && !TranscribeService::instance()->lastResult().midi.isEmpty());
+}
+
+void TranscribeWidget::setStatus(const QString &text, bool error) {
+    const QString html = text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"));
+    _status->setText(error ? QStringLiteral("<b>%1</b>").arg(html) : html);
+}
+
+void TranscribeWidget::setAudioFile(const QString &path) {
+    _file->setText(QDir::toNativeSeparators(path));
+}
+
+void TranscribeWidget::browse() {
+    auto s = AppPaths::settings();
+    const QString dir = s->value(settingsKey("last_dir")).toString();
+    const QString path = QFileDialog::getOpenFileName(this, tr("Choose a Recording"), dir, TranscribeService::fileFilter());
+    if (path.isEmpty()) return;
+    s->setValue(settingsKey("last_dir"), QFileInfo(path).absolutePath());
+    setAudioFile(path);
+}
+
+void TranscribeWidget::start() {
+    saveSettings();
+    TranscribeService::Request request;
+    request.audioPath = QDir::fromNativeSeparators(_file->text().trimmed());
+    request.model = _model->currentData().toString();
+    if (_only->isChecked()) request.instruments = checkedInstruments();
+    request.bpm = _bpm->value();
+    request.tempo = _fixed->isChecked() ? TranscribeService::Request::Tempo::Fixed
+                                        : TranscribeService::Request::Tempo::Detect;
+    request.tempoMap = _tempoMode->currentData().toInt();
+    request.quantize = _snap->intValue() > 0;
+    request.quantizeStrength = _snap->value() / 100.0;
+    request.beatsPerBar = _meter->currentData().toInt();
+    QString error;
+    if (!TranscribeService::instance()->start(request, &error)) setStatus(error, true);
+    updateUi();
+}
+
+void TranscribeWidget::onFinished() {
+    const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
+    QStringList names;
+    for (const TranscribeMidi::Track &t : r.tracks) names << tr("%1 (%2)").arg(t.name).arg(t.notes);
+    QString text = tr("%1 notes on %2 tracks in %3 s (%4 s of audio, %5): %6")
+                       .arg(r.notes)
+                       .arg(r.tracks.size())
+                       .arg(r.elapsedSeconds, 0, 'f', 0)
+                       .arg(r.audioSeconds, 0, 'f', 0)
+                       .arg(r.gpu ? tr("graphics card") : tr("processor"))
+                       .arg(names.join(QStringLiteral(", ")));
+    if (r.tempoDetected) {
+        const QString meter =
+            r.beatsPerBar <= 0 ? tr("no clear time signature (give one under \"Time signature\" if the bars matter)")
+            : r.meterSure      ? tr("%1/4").arg(r.beatsPerBar)
+                               : tr("%1/4 (likely: %2 % of the bars agree - set it by hand if it is wrong)")
+                                     .arg(r.beatsPerBar).arg(int(r.meterAgreement * 100.0 + 0.5));
+        text += QLatin1Char('\n')
+                + (r.steady ? tr("%1 BPM, %2.").arg(r.bpm, 0, 'f', 1).arg(meter)
+                            : tr("%1 BPM on average, %2; the tempo follows the performance (%3 changes).")
+                                  .arg(r.bpm, 0, 'f', 1).arg(meter).arg(r.tempoChanges));
+        if (r.barOffset > 0.0005)
+            text += QLatin1Char(' ') + tr("The music starts %1 s later than in the recording, so bar lines fall on "
+                                          "the downbeats.").arg(r.barOffset, 0, 'f', 2);
+        if (r.quantized)
+            text += QLatin1Char(' ') + tr("Snapped %1 % of the way to 1/%2 of a beat.")
+                                           .arg(int(r.request.quantizeStrength * 100.0 + 0.5)).arg(r.subdivision);
+        else if (r.request.quantize) text += QLatin1Char(' ') + tr("Not snapped: the notes sit on no clear subdivision.");
+    } else if (!r.tempoNote.isEmpty()) {
+        text += QLatin1Char('\n') + r.tempoNote;
+    }
+    if (r.unfinishedChunks > 0)
+        text += QLatin1Char('\n') + tr("%n passage(s) were too dense for the model to finish.", nullptr, r.unfinishedChunks);
+    if (!r.deviceNote.isEmpty()) text += QLatin1Char('\n') + r.deviceNote;
+    // everything on the piano although the model was free to choose: the list helps
+    if (r.request.instruments.isEmpty() && r.tracks.size() == 1 && !r.tracks.first().drums && r.tracks.first().program == 0)
+        text += QLatin1Char('\n') + tr("Everything came out as piano. If other instruments play, check them under "
+                                       "\"Only these\" and transcribe again.");
+    setStatus(text);
+    updateUi();
+    // a job a tool started (MidiPilot, an MCP client) is opened - or not - by that tool
+    if (r.request.source.isEmpty()) openResult();
+}
+
+void TranscribeWidget::openResult() {
+    const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
+    if (r.midi.isEmpty() || !_mainWindow) return;
+    QString error;
+    if (!_mainWindow->openGeneratedDocument(r.midi, r.title, &error)) setStatus(error, true);
+}
+
+void TranscribeWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    if (_gpu) {
+        NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
+                                                       && !NativeDevice::check().usable);  // installed meanwhile?
+    }
+}
+
+void TranscribeWidget::dragEnterEvent(QDragEnterEvent *event) {
+    if (!firstAudioFile(event->mimeData()).isEmpty()) event->acceptProposedAction();
+}
+
+void TranscribeWidget::dropEvent(QDropEvent *event) {
+    const QString path = firstAudioFile(event->mimeData());
+    if (path.isEmpty()) return;
+    setAudioFile(path);
+    event->acceptProposedAction();
+}

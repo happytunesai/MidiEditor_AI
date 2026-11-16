@@ -37,6 +37,7 @@
 #include "../src/generator/GeneratorAccount.h"
 #include "../src/generator/GeneratorService.h"
 #include "../src/generator/GeneratorTools.h"
+#include "../src/generator/TranscribeTools.h"
 #include "../src/generator/MidiComposerBackend.h"
 #include "../src/generator/MidiSnippet.h"
 #include "../src/midi/MidiChannel.h"
@@ -563,6 +564,227 @@ private slots:
         QCOMPARE(GeneratorService::pitchName(61), QStringLiteral("C#4"));
         QCOMPARE(GeneratorService::pitchName(0), QStringLiteral("C-1"));
         QCOMPARE(GeneratorService::pitchName(127), QStringLiteral("G9"));
+    }
+
+    // ---- the transcriber's tools (TranscribeTools): schemas, transcribe_audio's
+    // ---- arguments as a request, a finished job as the report a language model
+    // ---- reads, and the hook into these tools. LAST: the hook stays installed.
+
+private:
+    static QJsonObject transcribeArgs(std::initializer_list<QPair<QString, QJsonValue>> pairs) {
+        QJsonObject o;
+        for (const auto &p : pairs) o.insert(p.first, p.second);
+        return o;
+    }
+
+private slots:
+    void transcribe_schemas() {
+        const QJsonArray tools = TranscribeTools::schemas();
+        QCOMPARE(int(tools.size()), 2);
+        QStringList names;
+        for (const QJsonValue &t : tools) {
+            const QJsonObject fn = t.toObject().value(QStringLiteral("function")).toObject();
+            names << fn.value(QStringLiteral("name")).toString();
+            QVERIFY(fn.value(QStringLiteral("strict")).toBool());
+            const QJsonObject params = fn.value(QStringLiteral("parameters")).toObject();
+            QCOMPARE(params.value(QStringLiteral("additionalProperties")).toBool(true), false);
+            // strict mode: every property is required (optional ones allow null)
+            QCOMPARE(int(params.value(QStringLiteral("required")).toArray().size()),
+                     int(params.value(QStringLiteral("properties")).toObject().size()));
+        }
+        QCOMPARE(names, (QStringList{QStringLiteral("get_transcription_options"), QStringLiteral("transcribe_audio")}));
+        QVERIFY(TranscribeTools::handles(QStringLiteral("transcribe_audio")));
+        QVERIFY(TranscribeTools::isAsync(QStringLiteral("transcribe_audio")));
+        QVERIFY(!TranscribeTools::isAsync(QStringLiteral("get_transcription_options")));
+        QVERIFY(!TranscribeTools::handles(QStringLiteral("generate_midi")));
+        // the instrument names an argument may carry are the model's 35
+        const QJsonObject props = tools.at(1).toObject().value(QStringLiteral("function")).toObject()
+                                      .value(QStringLiteral("parameters")).toObject().value(QStringLiteral("properties")).toObject();
+        const QJsonArray instrumentEnum = props.value(QStringLiteral("instruments")).toObject().value(QStringLiteral("anyOf"))
+                                              .toArray().at(0).toObject().value(QStringLiteral("items")).toObject()
+                                              .value(QStringLiteral("enum")).toArray();
+        QCOMPARE(int(instrumentEnum.size()), 35);
+        QVERIFY(instrumentEnum.contains(QStringLiteral("acoustic_guitar")));
+        QVERIFY(instrumentEnum.contains(QStringLiteral("drums")));
+    }
+
+    void transcribe_requestDefaults() {
+        TranscribeService::Request r;
+        bool open = false;
+        QCOMPARE(TranscribeTools::requestFromArgs(transcribeArgs({{QStringLiteral("audioPath"), QStringLiteral("C:/music/song.mp3")}}), &r, &open),
+                 QString());
+        QCOMPARE(r.audioPath, QStringLiteral("C:/music/song.mp3"));
+        QVERIFY(r.model.isEmpty());
+        QVERIFY(r.instruments.isEmpty());
+        QCOMPARE(r.tempo, TranscribeService::Request::Tempo::Detect);
+        QCOMPARE(r.bpm, 120.0);
+        QCOMPARE(r.tempoMap, -1);
+        QCOMPARE(r.beatsPerBar, 0);
+        QVERIFY(!r.quantize);
+        QVERIFY(open);
+        // nulls are the defaults too (strict mode sends every key)
+        QCOMPARE(TranscribeTools::requestFromArgs(
+                     transcribeArgs({{QStringLiteral("audioPath"), QStringLiteral("C:/a.wav")}, {QStringLiteral("model"), QJsonValue()},
+                           {QStringLiteral("instruments"), QJsonValue()}, {QStringLiteral("tempo"), QJsonValue()},
+                           {QStringLiteral("bpm"), QJsonValue()}, {QStringLiteral("tempoChanges"), QJsonValue()},
+                           {QStringLiteral("beatsPerBar"), QJsonValue()}, {QStringLiteral("quantize"), QJsonValue()},
+                           {QStringLiteral("openAsTab"), QJsonValue()}}),
+                     &r, &open),
+                 QString());
+        QCOMPARE(r.tempo, TranscribeService::Request::Tempo::Detect);
+        QVERIFY(open);
+    }
+
+    void transcribe_requestEveryLever() {
+        TranscribeService::Request r;
+        bool open = true;
+        const QJsonObject a = transcribeArgs({{QStringLiteral("audioPath"), QStringLiteral("D:/take 3.wav")},
+                                    {QStringLiteral("model"), QStringLiteral("muscriptor-medium (native, own)")},
+                                    {QStringLiteral("instruments"), QJsonArray{QStringLiteral("Acoustic Guitar"), QStringLiteral("drums"),
+                                                                              QStringLiteral("acoustic_guitar")}},
+                                    {QStringLiteral("tempo"), QStringLiteral("fixed")},
+                                    {QStringLiteral("bpm"), 96.5},
+                                    {QStringLiteral("tempoChanges"), QStringLiteral("one")},
+                                    {QStringLiteral("beatsPerBar"), 3},
+                                    {QStringLiteral("quantize"), true},
+                                    {QStringLiteral("openAsTab"), false}});
+        QCOMPARE(TranscribeTools::requestFromArgs(a, &r, &open), QString());
+        QCOMPARE(r.model, QStringLiteral("muscriptor-medium (native, own)"));
+        // a label is understood as its name; no instrument twice; the caller's order
+        QCOMPARE(r.instruments, (QStringList{QStringLiteral("acoustic_guitar"), QStringLiteral("drums")}));
+        QCOMPARE(r.tempo, TranscribeService::Request::Tempo::Fixed);
+        QCOMPARE(r.bpm, 96.5);
+        QCOMPARE(r.tempoMap, 0);
+        QCOMPARE(r.beatsPerBar, 3);
+        QVERIFY(r.quantize);
+        QVERIFY(!open);
+        QJsonObject follow = a;
+        follow[QStringLiteral("tempoChanges")] = QStringLiteral("follow");
+        QCOMPARE(TranscribeTools::requestFromArgs(follow, &r, &open), QString());
+        QCOMPARE(r.tempoMap, 1);
+    }
+
+    void transcribe_requestRefusals_data() {
+        QTest::addColumn<QJsonObject>("arguments");
+        QTest::addColumn<QString>("mentions");
+        const QPair<QString, QJsonValue> path{QStringLiteral("audioPath"), QStringLiteral("C:/a.wav")};
+        QTest::newRow("no path") << transcribeArgs({}) << QStringLiteral("audioPath");
+        QTest::newRow("relative path") << transcribeArgs({{QStringLiteral("audioPath"), QStringLiteral("song.wav")}}) << QStringLiteral("absolute");
+        QTest::newRow("unknown instrument") << transcribeArgs({path, {QStringLiteral("instruments"), QJsonArray{QStringLiteral("drums"), QStringLiteral("kazoo")}}})
+                                            << QStringLiteral("kazoo");
+        QTest::newRow("instruments not a list") << transcribeArgs({path, {QStringLiteral("instruments"), QStringLiteral("drums")}}) << QStringLiteral("list");
+        QTest::newRow("tempo") << transcribeArgs({path, {QStringLiteral("tempo"), QStringLiteral("fast")}}) << QStringLiteral("tempo");
+        QTest::newRow("bpm low") << transcribeArgs({path, {QStringLiteral("bpm"), 5}}) << QStringLiteral("bpm");
+        QTest::newRow("bpm text") << transcribeArgs({path, {QStringLiteral("bpm"), QStringLiteral("120")}}) << QStringLiteral("bpm");
+        QTest::newRow("tempo changes") << transcribeArgs({path, {QStringLiteral("tempoChanges"), QStringLiteral("many")}}) << QStringLiteral("tempoChanges");
+        QTest::newRow("meter") << transcribeArgs({path, {QStringLiteral("beatsPerBar"), 12}}) << QStringLiteral("beatsPerBar");
+    }
+
+    void transcribe_requestRefusals() {
+        QFETCH(QJsonObject, arguments);
+        QFETCH(QString, mentions);
+        TranscribeService::Request r;
+        r.audioPath = QStringLiteral("untouched");
+        bool open = true;
+        const QString error = TranscribeTools::requestFromArgs(arguments, &r, &open);
+        QVERIFY2(error.contains(mentions), qPrintable(error));
+        QCOMPARE(r.audioPath, QStringLiteral("untouched"));   // a refused request leaves the caller's alone
+    }
+
+    void transcribe_report() {
+        TranscribeService::Result result;
+        result.midi = QByteArray("MThd");
+        result.title = QStringLiteral("Song");
+        result.notes = 120;
+        result.tracks = {{QStringLiteral("Acoustic piano"), 0, 0, false, 120}};
+        result.audioSeconds = 61.26;
+        result.elapsedSeconds = 9.04;
+        result.gpu = true;
+        result.tempoDetected = true;
+        result.bpm = 128.437;
+        result.beatsPerBar = 4;
+        result.meterSure = false;
+        result.meterAgreement = 0.898;
+        result.steady = false;
+        result.tempoChanges = 36;
+        result.barOffset = 0.94712;
+        result.onsetDelay = 0.0086;
+        result.subdivision = 2;
+        result.unfinishedChunks = 2;
+        QJsonObject r = TranscribeTools::resultJson(result);
+        QCOMPARE(r.value(QStringLiteral("success")).toBool(), true);
+        QCOMPARE(r.value(QStringLiteral("notes")).toInt(), 120);
+        QCOMPARE(r.value(QStringLiteral("device")).toString(), QStringLiteral("graphics card"));
+        QCOMPARE(r.value(QStringLiteral("audioSeconds")).toDouble(), 61.3);
+        const QJsonObject track = r.value(QStringLiteral("tracks")).toArray().at(0).toObject();
+        QCOMPARE(track.value(QStringLiteral("name")).toString(), QStringLiteral("Acoustic piano"));
+        QCOMPARE(track.value(QStringLiteral("program")).toInt(-1), 0);
+        const QJsonObject tempo = r.value(QStringLiteral("tempo")).toObject();
+        QCOMPARE(tempo.value(QStringLiteral("detected")).toBool(), true);
+        QCOMPARE(tempo.value(QStringLiteral("bpm")).toDouble(), 128.44);
+        QCOMPARE(tempo.value(QStringLiteral("timeSignature")).toString(), QStringLiteral("4/4"));
+        QCOMPARE(tempo.value(QStringLiteral("timeSignatureSure")).toBool(true), false);
+        QCOMPARE(tempo.value(QStringLiteral("barsThatAgree")).toDouble(), 0.9);
+        QCOMPARE(tempo.value(QStringLiteral("steady")).toBool(true), false);
+        QCOMPARE(tempo.value(QStringLiteral("tempoChanges")).toInt(), 36);
+        QCOMPARE(tempo.value(QStringLiteral("musicStartsLaterBySeconds")).toDouble(), 0.947);
+        QCOMPARE(tempo.value(QStringLiteral("notesMovedBackMs")).toDouble(), 8.6);
+        QCOMPARE(tempo.value(QStringLiteral("notesSitOnBeatDividedBy")).toInt(), 2);
+        // the hints: everything piano with a free choice, a meter that is only likely, dense passages
+        QString hints;
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString() + QLatin1Char('\n');
+        QVERIFY(hints.contains(QStringLiteral("piano")));
+        QVERIFY(hints.contains(QStringLiteral("beatsPerBar")));
+        QVERIFY(hints.contains(QStringLiteral("2 passage")));
+        QVERIFY(hints.contains(QStringLiteral("velocities")));
+
+        // a fixed tempo: no bars to report, and no piano hint when instruments were named
+        result.tempoDetected = false;
+        result.tempoNote = QStringLiteral("No beat was found. Written at 120.0 BPM in the recording's own time.");
+        result.request.instruments = QStringList{QStringLiteral("acoustic_piano")};
+        result.unfinishedChunks = 0;
+        r = TranscribeTools::resultJson(result);
+        QCOMPARE(r.value(QStringLiteral("tempo")).toObject().value(QStringLiteral("detected")).toBool(true), false);
+        QVERIFY(r.value(QStringLiteral("tempo")).toObject().value(QStringLiteral("note")).toString().contains(QStringLiteral("No beat")));
+        QVERIFY(!r.value(QStringLiteral("tempo")).toObject().contains(QStringLiteral("timeSignature")));
+        hints.clear();
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString() + QLatin1Char('\n');
+        QVERIFY(!hints.contains(QStringLiteral("came out as piano")));
+        QVERIFY(!hints.contains(QStringLiteral("passage")));
+    }
+
+    void transcribe_hookedIntoTheGeneratorTools() {
+        // without the hook the generator tools know nothing of the transcriber's
+        QVERIFY(!GeneratorTools::handles(QStringLiteral("transcribe_audio")));
+        const int before = int(GeneratorTools::schemas().size());
+        TranscribeTools::install();
+        QVERIFY(GeneratorTools::handles(QStringLiteral("transcribe_audio")));
+        QVERIFY(GeneratorTools::handles(QStringLiteral("get_transcription_options")));
+        QVERIFY(GeneratorTools::isAsync(QStringLiteral("transcribe_audio")));
+        QVERIFY(!GeneratorTools::isAsync(QStringLiteral("get_transcription_options")));
+        QVERIFY(GeneratorTools::handles(QStringLiteral("generate_midi")));   // its own stay
+        QCOMPARE(int(GeneratorTools::schemas().size()), before + 2);
+
+        // the synchronous one through the generator tools' door
+        const QJsonObject options =
+            GeneratorTools::execute(QStringLiteral("get_transcription_options"), QJsonObject(), nullptr, nullptr, QString());
+        QCOMPARE(options.value(QStringLiteral("success")).toBool(), true);
+        QCOMPARE(int(options.value(QStringLiteral("instruments")).toArray().size()), 35);
+        QVERIFY(options.contains(QStringLiteral("models")));
+        QVERIFY(options.contains(QStringLiteral("beatTrackerInstalled")));
+        QCOMPARE(options.value(QStringLiteral("busy")).toBool(true), false);
+
+        // the asynchronous one: a refusal arrives later, never inside the call
+        bool called = false;
+        QJsonObject got;
+        const std::function<void()> cancel = GeneratorTools::executeAsync(
+            QStringLiteral("transcribe_audio"), transcribeArgs({{QStringLiteral("audioPath"), QStringLiteral("relative.wav")}}), nullptr, nullptr,
+            QStringLiteral("MidiPilot"), [&](const QJsonObject &r) { called = true; got = r; });
+        QVERIFY(!called);
+        QTRY_VERIFY(called);
+        QCOMPARE(got.value(QStringLiteral("success")).toBool(true), false);
+        QVERIFY(got.value(QStringLiteral("error")).toString().contains(QStringLiteral("absolute")));
+        cancel();   // after the answer: nothing happens
     }
 };
 

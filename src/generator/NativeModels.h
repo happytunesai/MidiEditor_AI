@@ -14,9 +14,14 @@
  * In the model lists every installed one is "<name> (native)" or
  * "<folder> (native, own)". Nothing is bundled; nothing is downloaded unasked.
  *
- * Two families run natively: midi-composer's (NativeBackend) and the Orpheus
- * Music Transformer (orpheus.onnx, an export made for the editor - the
- * OrpheusBackend runs it instead of the Space). A folder's files tell which.
+ * Two families generate natively: midi-composer's (NativeBackend) and the
+ * Orpheus Music Transformer (orpheus.onnx, an export made for the editor - the
+ * OrpheusBackend runs it instead of the Space). A third kind transcribes
+ * recordings: MuScriptor (frontend.onnx + decoder.onnx + muscriptor.json, an
+ * export made for the editor) - it is listed in the Transcribe tab only. A
+ * fourth is its helper: the beat tracker beat-this (beat_frontend.onnx +
+ * beat_model.onnx + beat_this.json) finds tempo and bars for a transcription
+ * and is in no list at all. A folder's files tell which.
  */
 
 #include <QJsonObject>
@@ -40,7 +45,7 @@ public:
         bool hasConfig = true;  ///< config.json in the repo (fine-tunes may reuse the base's tokenizer)
         bool builtIn = true;  ///< the starting list; else found/entered by the user
     };
-    enum class Family { MidiComposer, Orpheus };
+    enum class Family { MidiComposer, Orpheus, MuScriptor, BeatThis };
     struct Model {
         QString name;         ///< as in the model lists
         QString folder;
@@ -86,12 +91,23 @@ public:
 
     /** Every usable model: downloaded catalog models, then the user's own. */
     static QList<Model> installed();
+    /** installed() without the transcription models - what composes. */
+    static QList<Model> generators();
+    /** The installed transcription models (recording -> MIDI). */
+    static QList<Model> transcribers();
+    /** The folder of the installed beat tracker (tempo and bars for a
+     *  transcription), empty when there is none. */
+    static QString beatTrackerFolder();
+    /** A model that does not compose (a transcriber or the beat tracker)? */
+    static bool isHelperName(const QString &model);
     /** True for a native model's name (also the first version's single name). */
     static bool isNativeName(const QString &model);
     /** The folder of \a model, empty when it is not installed. */
     static QString folderFor(const QString &model);
     /** A native model of the Orpheus family (installed)? */
     static bool isOrpheusName(const QString &model);
+    /** A transcription model (installed)? */
+    static bool isTranscriberName(const QString &model);
 
     static QStringList customFolders();
     /** Adds the user's own folder; returns the reason when it is not usable. */

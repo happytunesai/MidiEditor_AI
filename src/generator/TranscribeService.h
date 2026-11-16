@@ -1,0 +1,152 @@
+#ifndef TRANSCRIBESERVICE_H
+#define TRANSCRIBESERVICE_H
+
+/*
+ * Experimental audio transcription (playground): one job at a time - a
+ * recording in, a MIDI file out.
+ *
+ *   1. the audio file is decoded (Qt Multimedia: wav, mp3, flac, ogg, m4a, ...)
+ *      and mixed to one channel,
+ *   2. a worker thread resamples it to 16 kHz the way the model's own loader
+ *      does (AudioResample), loads the model and transcribes
+ *      (MuScriptorGenerator),
+ *   3. the notes become a MIDI file (TranscribeMidi) - with tempo, bars and a
+ *      time signature found by the beat tracker (BeatTracker, BeatGrid), or in
+ *      the recording's own time at one given tempo.
+ *
+ * The job runs on this PC only; nothing is uploaded. The panel names what else
+ * must not run at the same time (setBlocker: the MidiCreator's generations -
+ * both would want the same processor or graphics card).
+ */
+
+#include "TranscribeMidi.h"
+
+#include <QByteArray>
+#include <QElapsedTimer>
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QStringList>
+
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <vector>
+
+class MuScriptorGenerator;
+class QAudioBuffer;
+class QAudioDecoder;
+class QThread;
+
+class TranscribeService : public QObject {
+    Q_OBJECT
+
+public:
+    struct Request {
+        QString source;            ///< who started it: empty = the Transcribe tab; else a tool's caller
+        QString audioPath;
+        QString model;             ///< a name of NativeModels::transcribers()
+        QString modelFolder;       ///< instead of the model name: the export's folder (tests, tools)
+        QStringList instruments;   ///< MuScriptorTokens ids; empty = the model decides
+        /** Detect: tempo, bars and time signature from the beat tracker; when
+         *  there is none installed or it finds no beat, the job goes on at
+         *  \a bpm and the result says why. Fixed: \a bpm, nothing is moved. */
+        enum class Tempo { Detect, Fixed };
+        Tempo tempo = Tempo::Detect;
+        double bpm = 120.0;        ///< the tempo of Fixed (and of a failed detection)
+        int tempoMap = -1;         ///< Detect: 1 follow the beats, 0 one tempo, -1 follow them when they are not steady
+        bool quantize = false;     ///< Detect: snap the notes onto the subdivision of the beat they sit on
+        double quantizeStrength = 1.0;  ///< how far towards the grid: 1 = all the way, 0.5 = halfway
+        int beatsPerBar = 0;       ///< Detect: > 0 = this many quarters in a bar instead of the detected meter
+        QString beatFolder;        ///< instead of the installed beat tracker (tests, tools)
+    };
+
+    struct Result {
+        QByteArray midi;
+        QString title;             ///< the recording's file name without its ending
+        QList<TranscribeMidi::Track> tracks;
+        int notes = 0;
+        int tokens = 0;
+        int chunks = 0;
+        int unfinishedChunks = 0;
+        double audioSeconds = 0.0;
+        double elapsedSeconds = 0.0;
+        bool gpu = false;
+        QString deviceNote;        ///< why the graphics card was not used although asked for
+        bool tempoDetected = false;
+        double bpm = 120.0;        ///< the tempo written (the average one of a tempo map)
+        int beatsPerBar = 0;       ///< 0 = no time signature could be told
+        double meterAgreement = 0.0;  ///< share of the bars that have beatsPerBar beats (0 = given by hand or unknown)
+        bool meterSure = true;     ///< false: beatsPerBar is the most common bar length, but under nine in ten bars
+        bool steady = true;        ///< false: a tempo map follows the performance
+        int tempoChanges = 1;
+        double barOffset = 0.0;    ///< seconds the music starts later in the file than in the recording
+        double onsetDelay = 0.0;   ///< seconds the notes were moved back onto the beats
+        int subdivision = 0;       ///< steps per beat the notes sit on (0 = none found)
+        bool quantized = false;
+        QString tempoNote;         ///< why tempo and bars were not detected although asked for
+        Request request;
+    };
+
+    /** The longest recording taken (minutes). */
+    static constexpr int kMaxMinutes = 60;
+
+    static TranscribeService *instance();
+    ~TranscribeService() override;
+
+    bool isBusy() const { return _busy; }
+    /** A cancelled job's worker is still at its last step (a model that loads
+     *  cannot be interrupted): nothing else should start on the device yet. */
+    bool isWindingDown() const;
+    /** Starts a job; false with \a error when it cannot (busy, no model, no file). */
+    bool start(const Request &request, QString *error);
+    void cancel();
+    /** Asked before a start: a non-empty answer is the reason not to. */
+    void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
+    /** The last finished job (empty midi when there is none). */
+    const Result &lastResult() const { return _result; }
+
+    /** The file-dialog filter of the audio formats worth trying. */
+    static QString fileFilter();
+    /** True for a file name that looks like audio (drag and drop). */
+    static bool isAudioFile(const QString &path);
+
+    // ---- pure helper (unit-tested) ---------------------------------------------
+    /** Interleaved samples of \a sampleFormat (QAudioFormat::SampleFormat as
+     *  int: 1 = UInt8, 2 = Int16, 3 = Int32, 4 = Float) appended to \a mono as
+     *  the mean of the channels, scaled to [-1, 1]. */
+    static void appendMono(const void *data, qsizetype frames, int channels, int sampleFormat, std::vector<float> *mono);
+
+signals:
+    void started();
+    void statusChanged(const QString &text);
+    void progressChanged(int percent);
+    void finished();
+    void failed(const QString &error);
+    void cancelled();
+
+private:
+    explicit TranscribeService(QObject *parent = nullptr);
+    void onBufferReady();
+    void onDecoded();
+    void fail(const QString &error);
+    void releaseDecoder();
+    void waitForWorker();
+
+    QAudioDecoder *_decoder = nullptr;
+    std::vector<float> _mono;      ///< the recording, one channel, at _sampleRate
+    int _sampleRate = 0;
+    bool _busy = false;
+    bool _decoding = false;
+    int _generation = 0;           ///< a late result of a cancelled job is dropped
+    Request _request;
+    Result _result;
+    QElapsedTimer _timer;
+    QPointer<QThread> _worker;
+    std::shared_ptr<std::atomic<bool>> _cancel;
+    std::shared_ptr<MuScriptorGenerator> _generator;
+    std::function<QString()> _blocker;
+};
+
+#endif // TRANSCRIBESERVICE_H

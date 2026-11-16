@@ -224,6 +224,34 @@ QList<NativeModels::Model> NativeModels::installed() {
     return out;
 }
 
+QList<NativeModels::Model> NativeModels::generators() {
+    QList<Model> out;
+    for (const Model &m : installed())
+        if (m.family != Family::MuScriptor && m.family != Family::BeatThis) out << m;
+    return out;
+}
+
+QString NativeModels::beatTrackerFolder() {
+    for (const Model &m : installed())
+        if (m.family == Family::BeatThis) return m.folder;
+    return QString();
+}
+
+bool NativeModels::isHelperName(const QString &model) {
+    if (!isNativeName(model)) return false;
+    const QString folder = folderFor(model);
+    if (folder.isEmpty()) return false;
+    const Family family = familyOf(folder);
+    return family == Family::MuScriptor || family == Family::BeatThis;
+}
+
+QList<NativeModels::Model> NativeModels::transcribers() {
+    QList<Model> out;
+    for (const Model &m : installed())
+        if (m.family == Family::MuScriptor) out << m;
+    return out;
+}
+
 bool NativeModels::isNativeName(const QString &model) {
     return model.endsWith(kSuffix) || model.endsWith(kOwnSuffix) || model == QLatin1String(kLegacyName);
 }
@@ -245,6 +273,12 @@ bool NativeModels::isOrpheusName(const QString &model) {
     if (!isNativeName(model)) return false;
     const QString folder = folderFor(model);
     return !folder.isEmpty() && familyOf(folder) == Family::Orpheus;
+}
+
+bool NativeModels::isTranscriberName(const QString &model) {
+    if (!isNativeName(model)) return false;
+    const QString folder = folderFor(model);
+    return !folder.isEmpty() && familyOf(folder) == Family::MuScriptor;
 }
 
 QStringList NativeModels::customFolders() {
@@ -293,11 +327,13 @@ QString NativeModels::checkFolder(const QString &dir) {
     if (dir.trimmed().isEmpty()) return tr("No folder.");
     const QDir d(dir);
     if (!d.exists()) return tr("The folder does not exist.");
-    if (familyOf(dir) == Family::Orpheus) return QString();
+    if (familyOf(dir) != Family::MidiComposer) return QString();
     if (!QFileInfo(d.filePath(QStringLiteral("model_base.onnx"))).isFile()
         || !QFileInfo(d.filePath(QStringLiteral("model_token.onnx"))).isFile()) {
-        return tr("It needs model_base.onnx and model_token.onnx (a midi-composer ONNX export) "
-                  "or orpheus.onnx (an Orpheus export for the editor).");
+        return tr("It needs model_base.onnx and model_token.onnx (a midi-composer ONNX export), "
+                  "orpheus.onnx (an Orpheus export for the editor), frontend.onnx, decoder.onnx and "
+                  "muscriptor.json (a MuScriptor export for the editor), or beat_frontend.onnx, "
+                  "beat_model.onnx and beat_this.json (the beat tracker).");
     }
     const QString version = tokenizerVersion(dir);
     if (!version.isEmpty() && version != QLatin1String("v2")) {
@@ -307,8 +343,19 @@ QString NativeModels::checkFolder(const QString &dir) {
 }
 
 NativeModels::Family NativeModels::familyOf(const QString &dir) {
-    return QFileInfo(QDir(dir).filePath(QStringLiteral("orpheus.onnx"))).isFile() ? Family::Orpheus
-                                                                                 : Family::MidiComposer;
+    const QDir d(dir);
+    if (QFileInfo(d.filePath(QStringLiteral("orpheus.onnx"))).isFile()) return Family::Orpheus;
+    if (QFileInfo(d.filePath(QStringLiteral("muscriptor.json"))).isFile()
+        && QFileInfo(d.filePath(QStringLiteral("frontend.onnx"))).isFile()
+        && QFileInfo(d.filePath(QStringLiteral("decoder.onnx"))).isFile()) {
+        return Family::MuScriptor;
+    }
+    if (QFileInfo(d.filePath(QStringLiteral("beat_this.json"))).isFile()
+        && QFileInfo(d.filePath(QStringLiteral("beat_frontend.onnx"))).isFile()
+        && QFileInfo(d.filePath(QStringLiteral("beat_model.onnx"))).isFile()) {
+        return Family::BeatThis;
+    }
+    return Family::MidiComposer;
 }
 
 QString NativeModels::tokenizerVersion(const QString &dir) {

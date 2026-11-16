@@ -16,6 +16,7 @@
 
 #include <QWidget>
 
+class KnobWidget;
 class MainWindow;
 class QCheckBox;
 class QComboBox;
@@ -78,11 +79,9 @@ private:
     QLineEdit *_style = nullptr;
     QPlainTextEdit *_description = nullptr;
     QLineEdit *_exclude = nullptr;
-    QDoubleSpinBox *_minutes = nullptr;
-    QSlider *_weirdness = nullptr;
-    QLabel *_weirdnessValue = nullptr;
-    QSlider *_accuracy = nullptr;
-    QLabel *_accuracyValue = nullptr;
+    KnobWidget *_minutes = nullptr;
+    KnobWidget *_weirdness = nullptr;
+    KnobWidget *_accuracy = nullptr;
     QPushButton *_planButton = nullptr;
     QLabel *_planHeader = nullptr;
     QTreeWidget *_sections = nullptr;

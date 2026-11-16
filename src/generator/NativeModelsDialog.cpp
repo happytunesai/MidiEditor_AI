@@ -583,7 +583,12 @@ void NativeModelsDialog::addFolder() {
         QMessageBox::warning(this, tr("Not a usable model"), why);
         return;
     }
-    _status->setText(tr("Added - it is \"%1\" in the model lists.").arg(NativeModels::ownName(dir, {})));
+    const NativeModels::Family family = NativeModels::familyOf(dir);
+    _status->setText(family == NativeModels::Family::MuScriptor
+                         ? tr("Added - it is \"%1\" in the Transcribe tab.").arg(NativeModels::ownName(dir, {}))
+                     : family == NativeModels::Family::BeatThis
+                         ? tr("Added - the Transcribe tab uses it to find tempo and bars.")
+                         : tr("Added - it is \"%1\" in the model lists.").arg(NativeModels::ownName(dir, {})));
     refresh();
 }
 

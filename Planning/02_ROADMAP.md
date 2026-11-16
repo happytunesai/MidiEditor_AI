@@ -13948,6 +13948,260 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   channel of its own (as the Space's writer patch_enhanced_score_notes leaves it).
   Reproduced with the song's bridge (a flute line) as the prompt plus four announced
   instruments; regression test writeMidi_strayDurationKeepsTheInstrument.
+  **Branch brought up to 2.5.4 (2026-11-15):** main merged into the branch (one conflict,
+  the measure ruler's context menu: "Zoom to Fit" and "Continue from Here with
+  MidiCreator..." both stay). The GeneratorTools test links AiClient and needed the new
+  AnthropicMessages.cpp.
+  **Audio transcription - recording to MIDI (plan, 2026-11-15):** the second kind of model
+  for this playground: MuScriptor (Kyutai x Mirelo, github.com/muscriptor/muscriptor; code
+  MIT, weights CC BY-NC 4.0, gated on Hugging Face, with the condition that the user holds
+  the rights to the recording). An audio file goes in, a multi-instrument MIDI opens as a
+  new tab. Native like the generators - ONNX Runtime in the editor, no Python, no server.
+  The model: a decoder-only transformer (small 14 layers / 768, medium 24 / 1024, large
+  48 / 1536) that reads 5 s of audio as 501 log-mel frames (16 kHz, 2048-point STFT, hop
+  160, 512 HTK mel bands) through one linear layer, then a data-set row and the instrument
+  rows, and writes MT3-style tokens (10 ms time steps, 35 instrument groups + drums, note
+  on/off only - no velocities, no pitch bend). Chunks are strictly sequential: the notes
+  still sounding at a chunk's end are forced as the next chunk's opening ("prelude
+  forcing"). Tempo and bars are a second model (beat-this, MIT, 20 M parameters) plus plain
+  arithmetic; with it MuScriptor's own MIDI is moved by a part of a bar so bar lines fall
+  on downbeats.
+  A practical test outside the repo (22 songs with hand-made reference MIDIs, 69 min,
+  PyTorch on the graphics card): note F1 at +-50 ms small 0.54 / medium 0.56 / large 0.57,
+  octave ignored 0.67 / 0.68 / 0.70, drums 0.68 / 0.71 / 0.72; computing time 0.6 / 1.2 /
+  2.2 times the length of the audio. Small is nearly as good as large, so it is the
+  default. Without an instrument list large once wrote a whole orchestra piece as piano;
+  with the list it found 3.5 times the notes on the right instruments - the list belongs
+  in the panel.
+  Existing work that shortens the port: muscriptor.cpp (MIT, C++23 on ggml, checked stage
+  by stage against the reference - not linkable here, VS 2019 has no C++23, but a second
+  reference with documentation and test vectors) and community ONNX exports that use the
+  technique of the Orpheus export (GroupQueryAttention, shared cache, MatMulNBits).
+  Steps: (1) the branch on 2.5.4 - done; (2) the MuScriptor project, the test songs and
+  the benchmark next to the other model tools (MidiGenerators/muscriptor, outside the
+  repo) - done; (3) an own ONNX export, checked token by token against PyTorch, 4-bit only
+  if the 22-song benchmark holds; (4) the C++ core: audio decoding (Qt Multimedia) and
+  resampling to 16 kHz, the token decoder with the open-note tracker and prelude forcing,
+  the generator on ONNX Runtime (processor and CUDA), golden files from the Python
+  reference; (5) a "Transcribe" tab in the dock: a file or a dropped recording, model,
+  graphics card, instrument list, progress per chunk with cancel, the result as a new tab
+  with one track per instrument; (6) tempo and bars: first notes in the recording's own
+  time at a fixed tempo, then beat-this natively with the tempo map and quantising as
+  options - which becomes the default is decided by ear on real songs; (7) comfort: a
+  video link through a yt-dlp the user installs (no download code in the editor, the
+  audio only as a temporary file), a hint with an instrument list when everything came
+  out as piano, a tool for MidiPilot and MCP; (8) a review of the whole branch and the
+  open points above (Orpheus leaving the beat, re-pitch as a tool, models for other
+  users).
+  **Export (step 3, 2026-11-15):** MidiGenerators/native/tools/export_muscriptor.py builds
+  two graphs from the original model.safetensors with numpy and onnx alone (no torch):
+  frontend.onnx - 80000 samples to the conditioning prefix (reflect padding, STFT, mel
+  filter bank and Hann window from the checkpoint, log, the projection, the zeroed 501st
+  frame, the class rows) - and decoder.onnx: the prefix (empty after the first call) and
+  token ids in, the sinusoidal positions added inside, GroupQueryAttention with one
+  key/value buffer per layer shared between past and present, logits of the last position
+  out. So the editor needs no FFT and no mel code of its own. Checked against the PyTorch
+  model on a 20 s excerpt (muscriptor_dump_ref.py): prefix within 1.7e-5, every one of 329
+  greedy tokens identical, also with a float16 cache. Small: 420 MB float32; a step takes
+  24 ms on the processor (bound by memory bandwidth), the prefill of 504 positions 0.25 s,
+  the front end 46 ms. 4-bit (MatMulNBits, blocks of 32, the decoder only - a quantised
+  mel filter bank is useless): 71 MB, 11 ms per step; under teacher forcing on a minute of
+  dense music it picks the float model's token in 99.1 % of 800 steps (KL 0.007), but a
+  free-running transcription takes other turns early, so tokens cannot judge it - the
+  benchmark's notes do. A lesson for the timing of every such export: io.copy_outputs_to_cpu
+  copies all bound cache buffers on every step (78 ms instead of 24).
+  Half precision is the export that is kept (--weights-type float16: the whole transformer
+  in float16, positions added and logits computed in float32, no casts around the
+  attention): half the size - small 222 MB, medium 634 MB (large would be about 2.7 GB) -
+  every greedy token still identical to PyTorch float32 (small 329 of 329, medium 460 of
+  460), on the processor and on the graphics card, and on the card about a quarter faster
+  per token than float32 (a step there is bound by the number of graph nodes, not by the
+  arithmetic: about 15 kernels per layer). One file set serves both devices.
+  The benchmark with the export in place of the PyTorch transformer (muscriptor_onnx_bench.py:
+  the original's loading, chunking, forcing, decoding, beat grid and MIDI writer, only the
+  model swapped): 22 songs, 104 min - instruments F1 0.53 (PyTorch 0.54), octave ignored
+  0.67 (0.67), all pitched 0.55 (0.56), drums 0.67 (0.68); the same within a point, as two
+  runs that are free to take different turns should be. On the card, driven from Python,
+  the 104 min took 47 min (6.2 ms per token; PyTorch 69 min).
+  **In the editor (steps 4 and 5, 2026-11-15):** `src/generator`, all behind the same
+  switches as the generators. MuScriptorTokens = the vocabulary, the 35 instrument groups,
+  the forbidden tokens of an instrument list, the tie prologue, and events.py's
+  OpenNoteTracker with the note clean-up of the original's MIDI path (at least 10 ms, a
+  pitch of an instrument never overlapping itself). AudioResample = the original loader's
+  windowed-sinc resampler (julius' ResampleFrac: 24 zero crossings, cut at 94.5 %, one
+  kernel per output phase, edges repeated); taps that are zero are skipped. Golden files
+  from the Python code (tests/golden/muscriptor, make_muscriptor_golden.py): two real
+  transcriptions (one with a chunk that never ended), hand-made streams for every decode
+  rule (a shift before the tie token, a chunk that never closes its prologue, retriggers,
+  events past the 5 s window, the end of the audio) and six random ones - every action,
+  every forced chunk opening and every cleaned note identical; seven sample rates to
+  16 kHz within 2e-5. Five deliberate faults (the window check, the overlap trim, shift 0,
+  the filter's cut-off, the edge padding) each fail the test.
+  MuScriptorGenerator = the two graphs on ONNX Runtime (the front end always on the
+  processor, the transformer on the processor or through CUDA, the cache buffers in the
+  card's memory): 5 s chunks in order, greedy, the open notes forced as the next chunk's
+  opening, an instrument list as a hard limit, cancel between chunks and every 64 tokens.
+  On the real small model (opt-in MuScriptorNative, MUSCRIPTOR_MODEL_DIR +
+  MUSCRIPTOR_REF_AUDIO): the 109 notes of the Python reference, note for note, on the
+  processor and on the graphics card; 20 s of music in 2.0 s on the card (6 ms per token)
+  and 10.5 s on the processor (32 ms, the machine busy with a benchmark). The 4-bit model
+  writes a different, plausible transcription (159-171 notes for the same 20 s) - token
+  identity cannot be asked of it.
+  TranscribeMidi = the notes as a type-1 file: one named track per instrument in order of
+  first appearance, channels 1-9 and 11-16 (drums 10, the rest sharing 16), the notes in
+  the recording's own time at one tempo (a second = bpm / 60 quarters), note-offs first on
+  a shared tick, drum hits as 32nd notes cut where the same drum hits again, velocity 100
+  (the model hears no dynamics). TranscribeService = one job: Qt Multimedia decodes the
+  file (any format its FFmpeg plugin reads) to one channel, a worker thread resamples,
+  loads the model and transcribes, the result is the MIDI bytes with a track summary;
+  refused while the MidiCreator generates and the other way round. TranscribeWidget = the
+  fourth tab of the dock ("Transcribe"): the recording (Browse or drop), the model with
+  "Models..." and the GPU box, the tempo, "Let the model decide" or "Only these" with the
+  35 groups, Transcribe / Cancel / Open Again, progress and a summary; the result opens as
+  a new tab. A recording dropped on the main window goes there, and File > Transcribe
+  Audio... opens it. NativeModels knows a third family (a folder with frontend.onnx,
+  decoder.onnx and muscriptor.json); it is listed in the Transcribe tab only, not among
+  the composing models.
+  The whole path on real files (opt-in TranscribeService test, MUSCRIPTOR_MODEL_DIR +
+  MUSCRIPTOR_AUDIO_FILE; small, float16, graphics card): an MP3 of 164 s in 20.8 s (the
+  decoding under 2 s), a 24-bit 48 kHz WAV of 322 s in 70 s with 3917 notes on 7 tracks -
+  98.2 % of them (instrument, pitch, start within 10 ms) also in the original pipeline's
+  result for the same file (3958 notes). A lesson for tests of Qt Multimedia's decoder: it
+  hands over one buffer per turn of the event loop, so QTRY_*'s polling slows it to about
+  twice real time (78 s for that MP3) - wait in a real QEventLoop.
+  A probe for step 6: beat-this (the tempo and bar model MuScriptor uses, MIT, 20 M
+  parameters) exports with the stock torch.onnx exporter - 83 MB float32, beat and downbeat
+  logits within 1.2e-5 of PyTorch on real audio, 1.4 s per 30 s chunk on the processor. What
+  the editor would add around it: resampling to 22.05 kHz, its mel front end (1024-point
+  STFT, hop 441, 128 Slaney bands, log1p(1000 x) - again best inside the graph), 30 s chunks
+  with borders, peak picking, and the arithmetic of the original's beats.py / midi.py (tempo
+  fit, bar phase, tempo map, onset-delay correction, quantising).
+  For judging the two timings by ear: the same song with and without the original's tempo
+  detection (bench/out/vergleich_takterkennung) - with it 130 BPM, 4/4, 32 tempo events,
+  the notes moved by 0.95 s onto the bar lines and 53 % of the note starts near a sixteenth
+  line; without it a placeholder 120 BPM and 21 % (chance).
+  4-bit is NOT offered: on the 22 songs the 77 MB model loses two to four points everywhere
+  (instruments 0.51 against 0.53, octave ignored 0.64 against 0.67, drums 0.63 against
+  0.67; nine songs clearly worse, four better) - unlike the composing models, where 4-bit
+  was as good as the original. Teacher forcing (99.1 % of the float model's choices) did
+  not show it; only the notes did.
+  On an idle machine (RTX 4070 Ti SUPER; float16): small 4.4 ms per token on the card and
+  27 ms on the processor; the 322 s song end to end in 46 s on the card with small (3917
+  notes on 7 tracks) and in 76 s with medium (4174 notes on 4 tracks - more of the drums
+  and the bass, fewer stray instruments). On the processor small runs at about the speed
+  of the music.
+  An independent review of the new code (one reviewer, every claim checked against the
+  code) found no crash and no memory fault; fixed from it: a transcription could start
+  between two sections of a song build (the builder is not "busy" while the language
+  model picks) and the build then stopped - both sides now ask the other, the builder
+  before it opens its tab; a new start no longer waits on the window's thread for a
+  cancelled worker (a model that loads cannot be interrupted): it is refused with a reason
+  until that worker is done, the cancel flag is asked around the load and before every
+  chunk's first run, and closing the window cancels the job; the model is unloaded after
+  every job (it kept the card's memory next to the composing models); the decoder is
+  stopped and deleted when its job ends (it held the recording's file); a start without
+  any decoder backend is refused (it would have waited forever); a pitched note on the
+  drum "program" is a drum note as in the original (program 96, which the original also
+  turns into drums through a clash of group numbers, deliberately stays pitched); the
+  instrument list keeps the caller's order, and one that names nothing known is an error
+  instead of "anything goes"; a transcription model's name passed to the generator is
+  refused at once instead of travelling to the Space; a forced chunk opening longer than
+  the token limit, memory failures in the worker, and a graphics card that gives no
+  memory end as plain errors or the processor. Tests that could not fail were replaced
+  (the refusals now run where ONNX Runtime is linked; "no signal" and "no late result"
+  are asserted; a cancel in the middle of a run on the real model).
+  **Tempo and bars, natively (step 6, 2026-11-16):** a transcription now gets the song's
+  tempo, a time signature and bar lines on the downbeats. Two more pieces of the original
+  run in the editor: its beat tracker and its grid arithmetic.
+  The tracker: MidiGenerators/native/tools/export_beat_this.py writes beat_frontend.onnx
+  (a run of 22.05 kHz audio to log-mel frames: 1024-point Hann STFT, hop 441, magnitude
+  / sqrt(1024), torchaudio's 128 Slaney bands, log1p(1000 x) - window and filter bank taken
+  from torchaudio) and beat_model.onnx (the stock torch.onnx export, dynamic length), 83 MB
+  together; against the original on real audio the spectrogram is within 4e-4, the logits
+  within 1.3e-4, the peaks the same, for whole chunks and for a piece shorter than one.
+  BeatTracker runs them (the spectrogram a run of frames at a time, the model in the
+  original's 1500-frame chunks with 6 frames of border, the earlier chunk winning);
+  BeatGrid holds the arithmetic: beat-this' chunk layout and peak picking, and MuScriptor's
+  beats.py / midi.py - missed beats put back and extra ones dropped, the least-squares
+  tempo and whether it is a fair summary, beats per bar from the downbeats, the
+  transcription's lag against the beats and the subdivision it sits on (a circular mean
+  per candidate grid), the grid's corrections (a given tempo, meter, downbeat, doubled or
+  halved beats), the smoothed beats (a parabola through nine neighbours), the timeline
+  with as few tempo changes on bar lines as keep every beat within 25 ms, the delay of a
+  part of a bar that puts bar 1 at tick 0, and snapping to the grid. TranscribeMidi writes
+  it: tempo changes, the time signature and the original's marker of the delay in the
+  conductor track. A golden file from the Python originals (tests/golden/muscriptor/
+  beats.json, make_beat_golden.py): 8 chunk layouts, peaks of real logits and of plateaus
+  and noise, 10 grids (a real excerpt, a whole song, a missing and an extra beat, an
+  accelerando, a waltz, bars that disagree, no downbeats, too few beats), 9 onset delays
+  and 17 written files - every resolved grid, every tempo change, every bar offset and
+  every note's tick identical. Ten deliberate faults: eight fail the test, one got a new
+  case (a tempo so fast that a sixteenth grid cannot tell late from early), one is the
+  same program for every possible input.
+  On the real model (opt-in): the C++ tracker finds the original's 199 beats and 56
+  downbeats of a minute of music within a frame, in 3.8 s on the processor (2.3 s on the
+  card); a whole song (322 s) comes out with the original's 32 tempo changes and its
+  0.947 s of delay, 44-52 s in all on the card.
+  One finding changed the product: the original names a time signature only when nine in
+  ten bars agree, and resampling alone can move a song across that line (90.4 % with the
+  original's resampler, 89.8 % with the editor's, for the same recording). Measured on 13
+  recordings the strict rule named a meter for 4; the bars of 6 more agreed to 67-88 % on
+  a clear favourite. Without a meter the bar lines are not aligned at all, so the editor
+  adds a softer rule on top (BeatGrid::likelyMeter, from 60 %): the most common bar length
+  is used and reported as likely with its share, and the panel has a time signature
+  override. Feeding the tracker the full band (48 kHz to 22.05 kHz instead of the
+  original's detour over 16 kHz) was measured too and is no better.
+  The panel: "Detect tempo, bars and time signature" (tempo changes automatic / follow the
+  performance / one tempo; time signature detect or 2/4 .. 7/4; snap to grid) or "The
+  recording's own time at ... BPM"; the summary names tempo, meter, tempo changes and by
+  how much the music starts later. NativeModels knows the beat tracker as a fourth family
+  (in no list; the Transcribe tab finds it). Without one, or without a beat, the job goes
+  on at the given tempo and says why.
+  **Tools for MidiPilot and MCP (2026-11-16):** `get_transcription_options` (installed
+  models, beat tracker, device, the 35 instrument names, busy) and `transcribe_audio`
+  (asynchronous: path, model, instruments, tempo detect / fixed, bpm, tempo changes,
+  beats per bar, quantize, open as tab; the report has the tracks, tempo and bars, and
+  hints - everything piano, a meter that is only likely, passages too dense to finish).
+  They sit behind the MidiCreator's existing opt-in next to generate_midi,
+  get_generated_variant, apply_generated_variant and build_song, hooked into
+  GeneratorTools at run time (TranscribeTools::install - code that links the generator
+  tools alone needs nothing of the transcriber), and the steering guide got a section on
+  transcribing. A job a tool started is opened by the tool, not by the panel as well.
+  **Knobs (2026-11-16):** `src/gui/KnobWidget` - a rotary knob as audio software has them,
+  for the numbers of these panels: drag up or down (Shift ten times finer), wheel and arrow
+  keys one step, double-click back to the default (marked on the ring), Enter / F2 / a
+  right-click to type the value. Values lie on a grid of single steps from the minimum; the
+  wheel turns only the knob that has the focus, so a scrolling panel passes the others by.
+  It mirrors QDoubleSpinBox where they overlap (range, step, decimals, suffix, special
+  value text), tells screen readers its caption and value, and takes its accent from the
+  theme (`Appearance::accentColor()` - the style sheets' accent is not in the palette).
+  In use: MidiCreator (Length, Temperature, Top-p, Top-k, the compose tempo), Song Plan
+  (Length, Weirdness, Accuracy - the two sliders are gone) and Transcribe (Tempo, and "Snap
+  to grid" from off to 100 %, the strength of the original's quantising). Tests: the value
+  grid, drag, keys, double-click, typing, a disabled knob, the wheel and the focus; a
+  preview rendering (KNOB_PREVIEW_DIR). Seen in the editor through screenshots of the three
+  tabs (brand theme).
+  Ideas recorded, not built:
+  - More than one pass for a better transcription. Worth measuring on the 22-song set
+    before building, in this order: (1) two passes - a free one, then one limited to the
+    instruments it found (strays under a few per cent of the notes dropped): the instrument
+    list was the strongest lever seen; (2) the same recording read twice with the 5 s
+    chunks moved by half a chunk, keeping notes both runs agree on and adding the
+    confident rest - chunk borders are where notes get lost; (3) small and medium together
+    the same way; (4) the original's beam search; (5) splitting the mix into stems first
+    and transcribing each with its own instrument list - the heaviest, a third model.
+  - MidiPilot cleaning a transcription against the recording. A language model does not
+    hear note-accurately, and most providers take no audio at all - so the plan is
+    evidence first: a tool that compares the MIDI with the recording itself (pitch-class
+    energy per bar from the audio against the notes written there, as the benchmark's
+    chroma comparison did) and reports the bars that disagree, missing bass, doubled
+    lines, stray instruments; MidiPilot then decides and edits with its existing tools
+    (remove, merge, transpose, quantise), bar by bar, and the tool measures again. For
+    providers that take audio (Gemini), the passage can go along as an attachment.
+  Open: the panel clicked through in the editor, the tools through a real MCP client, comfort
+  (step 7), the branch review (step 8); where other users get a model from (the weights are
+  gated: the user's own download converted in the editor, or a hosted export - the same
+  open question as for Orpheus).
 
 ---
 
