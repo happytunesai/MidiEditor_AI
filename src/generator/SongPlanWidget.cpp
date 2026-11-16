@@ -334,6 +334,8 @@ void SongPlanWidget::buildUi() {
         connect(models, &QPushButton::clicked, this, [this]() {
             NativeModelsDialog dialog(this);
             dialog.exec();
+            // a generator that was just installed is the one to build with
+            dialog.chooseInstalled(_midiModel, {NativeModels::Family::MidiComposer, NativeModels::Family::Orpheus});
         });
         modelRow->addWidget(models);
         _gpu = NativeModelsDialog::deviceBox(buildBox);  // CPU or graphics card for the native models

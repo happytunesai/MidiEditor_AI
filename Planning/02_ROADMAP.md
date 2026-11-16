@@ -14342,8 +14342,11 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   rows first and marked as recommended, the list grouped by purpose (transcription,
   Orpheus, midi-composer) instead of one flat list; with no model installed the panel
   itself offers the download in one click ("Download MuScriptor small (210 MB)", the
-  beat tracker with it) instead of a hint to open "Models..."; and a model that was
-  just downloaded becomes the panel's choice when nothing was chosen before.
+  beat tracker with it) instead of a hint to open "Models...".
+  Built already: a model installed in the model manager (a download or an added
+  folder) is chosen in the panel that opened it - a transcription model in the
+  Transcribe tab, a generator in the MidiCreator and the Song Plan
+  (`NativeModelsDialog::chooseInstalled`).
 
 ---
 

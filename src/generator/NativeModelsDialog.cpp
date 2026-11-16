@@ -5,6 +5,7 @@
 #include "../AppPaths.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -162,6 +163,30 @@ void NativeModelsDialog::done(int result) {
         cancelDownload();
     }
     QDialog::done(result);
+}
+
+void NativeModelsDialog::noteInstalled(const QString &folder) {
+    const QString wanted = QDir::cleanPath(QDir(folder).absolutePath());
+    for (const NativeModels::Model &m : NativeModels::installed()) {
+        if (QDir::cleanPath(QDir(m.folder).absolutePath()).compare(wanted, Qt::CaseInsensitive) == 0) {
+            _installed << Installed{m.name, m.family};
+            return;
+        }
+    }
+}
+
+QString NativeModelsDialog::lastInstalled(const QList<NativeModels::Family> &families) const {
+    for (int i = int(_installed.size()) - 1; i >= 0; --i)
+        if (families.contains(_installed[i].family)) return _installed[i].name;
+    return QString();
+}
+
+bool NativeModelsDialog::chooseInstalled(QComboBox *models, const QList<NativeModels::Family> &families) const {
+    const QString name = lastInstalled(families);
+    const int at = name.isEmpty() || !models ? -1 : models->findData(name);
+    if (at < 0) return false;
+    models->setCurrentIndex(at);
+    return true;
 }
 
 bool NativeModelsDialog::downloading() const {
@@ -605,6 +630,7 @@ void NativeModelsDialog::finishDownload(const QString &failure) {
     _progress->setVisible(false);
     if (error.isEmpty()) {
         _status->setText(tr("%1 is installed.").arg(entry.name) + QLatin1Char(' ') + whereUsed(entry));
+        noteInstalled(folder);
         NativeModels::instance()->notifyChanged();
     } else {
         _status->setText(tr("Download of %1 stopped: %2").arg(entry.name, error));
@@ -651,6 +677,7 @@ void NativeModelsDialog::addFolder() {
         return;
     }
     const NativeModels::Family family = NativeModels::familyOf(dir);
+    noteInstalled(dir);
     _status->setText(family == NativeModels::Family::MuScriptor
                          ? tr("Added - it is \"%1\" in the Transcribe tab.").arg(NativeModels::ownName(dir, {}))
                      : family == NativeModels::Family::BeatThis

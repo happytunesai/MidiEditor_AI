@@ -140,6 +140,8 @@ void TranscribeWidget::buildUi() {
     connect(models, &QPushButton::clicked, this, [this]() {
         NativeModelsDialog dialog(this);
         dialog.exec();
+        // a transcription model that was just installed is the one to use
+        if (dialog.chooseInstalled(_model, {NativeModels::Family::MuScriptor})) updateUi();
     });
     modelRow->addWidget(models);
     _gpu = NativeModelsDialog::deviceBox(content);

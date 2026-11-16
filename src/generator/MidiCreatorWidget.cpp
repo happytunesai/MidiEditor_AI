@@ -122,6 +122,8 @@ void MidiCreatorWidget::buildUi() {
         connect(models, &QPushButton::clicked, this, [this]() {
             NativeModelsDialog dialog(this);
             dialog.exec();
+            // a generator that was just installed is the one to use
+            dialog.chooseInstalled(_model, {NativeModels::Family::MidiComposer, NativeModels::Family::Orpheus});
         });
         modelRow->addWidget(models);
         _gpu = NativeModelsDialog::deviceBox(content);  // CPU or graphics card for the native models

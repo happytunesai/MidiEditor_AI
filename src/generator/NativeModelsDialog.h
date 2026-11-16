@@ -22,6 +22,7 @@
 #include <QStringList>
 
 class QCheckBox;
+class QComboBox;
 class QFile;
 class QLabel;
 class QLineEdit;
@@ -39,6 +40,14 @@ public:
     ~NativeModelsDialog() override;
 
     void done(int result) override;
+
+    /** The model lists' name of the last model this dialog installed (a
+     *  download or an added folder) that belongs to one of the families, empty
+     *  when there was none - the panel that opened the dialog chooses it. */
+    QString lastInstalled(const QList<NativeModels::Family> &families) const;
+    /** Chooses lastInstalled() in a panel's model list (items carry the
+     *  model's name as their data); false when there is nothing to choose. */
+    bool chooseInstalled(QComboBox *models, const QList<NativeModels::Family> &families) const;
 
     /** The "GPU" box next to a model list (MidiCreator, Song Plan): native
      *  models on the graphics card (CUDA) or the processor. Shows the stored
@@ -104,6 +113,13 @@ private:
     QStringList _found;                  ///< compatible search results this session
     QString _selectRepo;                 ///< select this repo's row at the next refresh
     int _searchPending = 0;
+
+    struct Installed {
+        QString name;
+        NativeModels::Family family;
+    };
+    QList<Installed> _installed;  ///< what this dialog installed, in order
+    void noteInstalled(const QString &folder);
 
     NativeModels::CatalogEntry _downloading;  ///< empty id = none
     QStringList _files;           ///< repo paths still to fetch
