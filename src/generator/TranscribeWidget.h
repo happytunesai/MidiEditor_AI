@@ -66,6 +66,9 @@ private:
     KnobWidget *_snap = nullptr;
     QLabel *_noBeatTracker = nullptr;
     KnobWidget *_bpm = nullptr;
+    KnobWidget *_readings = nullptr;
+    QComboBox *_agreement = nullptr;
+    QCheckBox *_markUnsure = nullptr;
     QPushButton *_start = nullptr;
     QPushButton *_cancel = nullptr;
     QPushButton *_open = nullptr;

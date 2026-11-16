@@ -10,6 +10,9 @@
  *   2. a worker thread resamples it to 16 kHz the way the model's own loader
  *      does (AudioResample), loads the model and transcribes
  *      (MuScriptorGenerator),
+ *      - once, or several times with the 5 s chunks cut at different places
+ *      (Request::readings): the readings differ in what they miss and what
+ *      they make up, and a note most of them have is far more often right,
  *   3. the notes become a MIDI file (TranscribeMidi) - with tempo, bars and a
  *      time signature found by the beat tracker (BeatTracker, BeatGrid), or in
  *      the recording's own time at one given tempo.
@@ -22,6 +25,7 @@
 #include "TranscribeMidi.h"
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QElapsedTimer>
 #include <QList>
 #include <QObject>
@@ -60,6 +64,30 @@ public:
         double quantizeStrength = 1.0;  ///< how far towards the grid: 1 = all the way, 0.5 = halfway
         int beatsPerBar = 0;       ///< Detect: > 0 = this many quarters in a bar instead of the detected meter
         QString beatFolder;        ///< instead of the installed beat tracker (tests, tools)
+        /** 1 - kMaxReadings: how often the model reads the recording. Reading k
+         *  of n has k * 5 / n seconds of silence in front, so its chunks cut the
+         *  music elsewhere; the readings are merged (MuScriptorTokens::
+         *  mergeReadings). Each reading takes as long as a transcription. */
+        int readings = 1;
+        /** How many readings must have a note for it to stay; 0 = agreementFor(). */
+        int agreement = 0;
+        /** Several readings: a note not all of them had is written quieter. */
+        bool markUnsure = true;
+        /** No MIDI file, no tempo: only the readings, kept as evidence() - what
+         *  a document is compared with (TranscribeCheck). Ends with listened(). */
+        bool listenOnly = false;
+    };
+
+    /** The readings of the recording heard last (by a transcription or a
+     *  listenOnly job): each reading's notes at the recording's own time. */
+    struct Evidence {
+        QString audioPath;
+        qint64 size = 0;           ///< of the file, and
+        QDateTime modified;        ///< its date: another file under the same name is not this one
+        QString modelFolder;
+        QStringList instruments;   ///< the list the readings were limited to (empty = none)
+        double audioSeconds = 0.0;
+        QList<QList<MuScriptorTokens::Note>> readings;
     };
 
     struct Result {
@@ -86,11 +114,16 @@ public:
         int subdivision = 0;       ///< steps per beat the notes sit on (0 = none found)
         bool quantized = false;
         QString tempoNote;         ///< why tempo and bars were not detected although asked for
+        int readings = 1;          ///< how often the recording was read
+        int agreement = 1;         ///< readings that had to have a note
+        int drumAgreement = 1;     ///< ... a drum hit
+        QList<int> notesByVotes;   ///< several readings: [v - 1] = the notes v readings had (after the cut)
         Request request;
     };
 
     /** The longest recording taken (minutes). */
     static constexpr int kMaxMinutes = 60;
+    static constexpr int kMaxReadings = 4;
 
     static TranscribeService *instance();
     ~TranscribeService() override;
@@ -106,13 +139,29 @@ public:
     void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
     /** The last finished job (empty midi when there is none). */
     const Result &lastResult() const { return _result; }
+    const Evidence &evidence() const { return _evidence; }
+    /** evidence() is of this file as it is now, heard by this model (a name of
+     *  NativeModels::transcribers(); empty = whichever), in at least
+     *  \a readings readings? */
+    bool hasEvidenceFor(const QString &audioPath, const QString &model, int readings) const;
 
     /** The file-dialog filter of the audio formats worth trying. */
     static QString fileFilter();
     /** True for a file name that looks like audio (drag and drop). */
     static bool isAudioFile(const QString &path);
 
-    // ---- pure helper (unit-tested) ---------------------------------------------
+    // ---- pure helpers (unit-tested) --------------------------------------------
+    /** The readings that must have a note: \a wanted when it is 1..\a readings,
+     *  else what measured best on real songs - two of three or four, and with
+     *  two readings whatever either heard (asking both to agree loses more
+     *  right notes than wrong ones). */
+    static int agreementFor(int readings, int wanted);
+    /** The same for drum hits: \a wanted when it is 1..\a readings, else one -
+     *  a reading rarely makes a hit up and often misses one. */
+    static int drumAgreementFor(int readings, int wanted);
+    /** Seconds of silence in front of reading \a index of \a readings: the
+     *  chunk cuts spread evenly over the chunk length. */
+    static double readingShift(int index, int readings);
     /** Interleaved samples of \a sampleFormat (QAudioFormat::SampleFormat as
      *  int: 1 = UInt8, 2 = Int16, 3 = Int32, 4 = Float) appended to \a mono as
      *  the mean of the channels, scaled to [-1, 1]. */
@@ -123,6 +172,8 @@ signals:
     void statusChanged(const QString &text);
     void progressChanged(int percent);
     void finished();
+    /** A listenOnly job is done: evidence() is its recording's. */
+    void listened();
     void failed(const QString &error);
     void cancelled();
 
@@ -142,6 +193,7 @@ private:
     int _generation = 0;           ///< a late result of a cancelled job is dropped
     Request _request;
     Result _result;
+    Evidence _evidence;
     QElapsedTimer _timer;
     QPointer<QThread> _worker;
     std::shared_ptr<std::atomic<bool>> _cancel;

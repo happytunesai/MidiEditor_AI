@@ -2439,6 +2439,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratorTools.cpp
         ../src/generator/TranscribeTools.cpp
         ../src/generator/TranscribeService.cpp
+        ../src/generator/TranscribeCheck.cpp
+        ../src/generator/TranscribeCompare.cpp
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
         ../src/generator/BeatTracker.cpp
@@ -2807,6 +2809,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_muscriptor_tokens.cpp
         ../src/generator/MuScriptorTokens.cpp
         ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/TranscribeCompare.cpp
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
         ../src/generator/AudioResample.cpp
@@ -2903,6 +2906,20 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
             string(REPLACE ";" "\\;" _path_escaped_ts "${_qt_bin_dir_ts};$ENV{PATH}")
             set_tests_properties(TranscribeService PROPERTIES ENVIRONMENT "PATH=${_path_escaped_ts}")
         endif()
+    endif()
+
+    # test_generator_tools carries an opt-in run with a real model (a transcription
+    # checked against its own readings: TranscribeService, the MIDI writer, the
+    # MidiFile loader and TranscribeCheck in one piece) - that needs the runtime
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        if(ONNXRUNTIME_CUDA)
+            target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+        endif()
+        target_include_directories(test_generator_tools PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_generator_tools PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_generator_tools POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_generator_tools>")
     endif()
 
     # NativeDevice (the CUDA check) asks DXGI for the NVIDIA card

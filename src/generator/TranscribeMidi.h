@@ -16,7 +16,10 @@
  *                  signature, the music delayed by a part of a bar so that bar
  *                  lines fall on downbeats, optionally snapped to the grid.
  *
- * The model hears no dynamics: every note gets the same velocity.
+ * The model hears no dynamics: every note gets the same velocity - unless the
+ * notes come from several readings of the recording (Options::readings): then
+ * a note that not every reading had is written quieter, so that the unsure
+ * ones show in the velocity lane and can be picked out (velocityFor()).
  *
  * Pure (QtCore only).
  */
@@ -38,7 +41,14 @@ struct Options {
     int ticksPerQuarter = 480;
     int velocity = 100;
     QString title;  ///< the first track's name (e.g. the recording's file name)
+    /** > 1: the notes were merged from this many readings and Note::votes says
+     *  how many had each - fewer than all is written quieter. 0: one velocity. */
+    int readings = 0;
 };
+
+/** The velocity of a note \a votes readings had: Options::velocity when all of
+ *  them did (or nothing was merged), down to 40 % of it for a single reading. */
+int velocityFor(int votes, const Options &options);
 
 struct Track {
     QString name;
@@ -66,6 +76,7 @@ struct TimedNote {
     int pitch = 0;
     int on = 0;        ///< ticks
     int off = 0;       ///< as the original writes it (a drum hit: a 32nd of a beat)
+    int votes = 0;     ///< Note::votes
 };
 
 struct Timed {
@@ -83,7 +94,10 @@ Timed layoutTimed(const QList<MuScriptorTokens::Note> &notes, const BeatGrid::Gr
 
 /** The file of \a timed: the conductor track carries the tempo changes, the
  *  time signature and - when the music was delayed - a marker
- *  "muscriptor:bar_offset=<seconds>" as the original writes it. */
+ *  "muscriptor:bar_offset=<seconds>" as the original writes it; and, the
+ *  editor's own, "muscriptor:onset_delay=<seconds>" when the notes were moved
+ *  back onto the beats. A note of the recording's second s sits at
+ *  s - onset_delay + bar_offset of the file (before any snapping). */
 QByteArray writeTimed(const Timed &timed, const Options &options);
 
 } // namespace TranscribeMidi

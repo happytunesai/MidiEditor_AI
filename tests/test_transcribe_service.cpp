@@ -65,6 +65,30 @@ private slots:
         QCOMPARE(mono.size(), before);
     }
 
+    void readings() {
+        // where the chunks of reading k of n are cut: spread evenly over the 5 s
+        QCOMPARE(TranscribeService::readingShift(0, 1), 0.0);
+        QCOMPARE(TranscribeService::readingShift(0, 3), 0.0);
+        QCOMPARE(TranscribeService::readingShift(1, 2), 2.5);
+        QCOMPARE(TranscribeService::readingShift(1, 4), 1.25);
+        QCOMPARE(TranscribeService::readingShift(3, 4), 3.75);
+        QVERIFY(qAbs(TranscribeService::readingShift(2, 3) - 10.0 / 3.0) < 1e-12);
+        // how many readings must have a note: the caller's wish when it can be met, else the measured best
+        QCOMPARE(TranscribeService::agreementFor(1, 0), 1);
+        QCOMPARE(TranscribeService::agreementFor(2, 0), 1);
+        QCOMPARE(TranscribeService::agreementFor(3, 0), 2);
+        QCOMPARE(TranscribeService::agreementFor(4, 0), 2);
+        QCOMPARE(TranscribeService::agreementFor(4, 4), 4);
+        QCOMPARE(TranscribeService::agreementFor(4, 1), 1);
+        QCOMPARE(TranscribeService::agreementFor(3, 4), 2);   // more than there are readings: the default
+        QCOMPARE(TranscribeService::agreementFor(1, 3), 1);
+        QCOMPARE(TranscribeService::agreementFor(9, 0), 2);   // readings are capped at four
+        // drum hits: any reading's, unless the caller asks for more
+        for (int n = 1; n <= 4; ++n) QCOMPARE(TranscribeService::drumAgreementFor(n, 0), 1);
+        QCOMPARE(TranscribeService::drumAgreementFor(4, 3), 3);
+        QCOMPARE(TranscribeService::drumAgreementFor(2, 3), 1);
+    }
+
     void audioFiles() {
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("C:/music/Song.WAV")));
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("take 3.mp3")));
@@ -132,6 +156,9 @@ private slots:
         request.quantize = qEnvironmentVariable("MUSCRIPTOR_QUANTIZE") == QLatin1String("1");
         const QString list = qEnvironmentVariable("MUSCRIPTOR_INSTRUMENTS");
         if (!list.isEmpty()) request.instruments = list.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        // MUSCRIPTOR_READINGS (1-4) and MUSCRIPTOR_AGREEMENT: several readings, merged
+        request.readings = qMax(1, qEnvironmentVariableIntValue("MUSCRIPTOR_READINGS"));
+        request.agreement = qEnvironmentVariableIntValue("MUSCRIPTOR_AGREEMENT");
         QString error;
 
         // a cancel while it works: one signal, free again, and no late result
@@ -193,6 +220,24 @@ private slots:
             qInfo("   %s", qPrintable(r.tempoNote));
         }
         if (!request.beatFolder.isEmpty()) QVERIFY2(r.tempoDetected, qPrintable(r.tempoNote));
+        QCOMPARE(r.readings, qMin(request.readings, TranscribeService::kMaxReadings));
+        QCOMPARE(r.agreement, TranscribeService::agreementFor(r.readings, request.agreement));
+        QCOMPARE(r.drumAgreement, TranscribeService::drumAgreementFor(r.readings, request.agreement));
+        if (r.readings > 1) {
+            // every note says how many readings had it, and none has fewer than asked for
+            int counted = 0;
+            QStringList shares;
+            for (int v = 1; v <= r.readings; ++v) {
+                counted += r.notesByVotes.value(v - 1);
+                shares << QStringLiteral("%1 in %2").arg(r.notesByVotes.value(v - 1)).arg(v);
+                if (v < qMin(r.agreement, r.drumAgreement)) QCOMPARE(r.notesByVotes.value(v - 1), 0);
+            }
+            qInfo("   %d readings, at least %d had to agree: %s", r.readings, r.agreement, qPrintable(shares.join(QStringLiteral(", "))));
+            QCOMPARE(counted, r.notes);
+            QVERIFY(r.notesByVotes.value(r.readings - 1) > 0);
+        } else {
+            QVERIFY(r.notesByVotes.isEmpty());
+        }
         QVERIFY(r.notes > 0);
         QVERIFY(!r.tracks.isEmpty());
         QVERIFY(r.midi.startsWith("MThd"));
@@ -203,8 +248,9 @@ private slots:
 
         const QString dump = qEnvironmentVariable("MUSCRIPTOR_DUMP_DIR");
         if (!dump.isEmpty()) {
-            QFile f(QDir(dump).filePath(r.title + (r.tempoDetected ? QStringLiteral(".native.tempo.mid")
-                                                                    : QStringLiteral(".native.mid"))));
+            const QString readings = r.readings > 1 ? QStringLiteral(".%1of%2").arg(r.agreement).arg(r.readings) : QString();
+            QFile f(QDir(dump).filePath(r.title + readings + (r.tempoDetected ? QStringLiteral(".native.tempo.mid")
+                                                                               : QStringLiteral(".native.mid"))));
             if (f.open(QIODevice::WriteOnly)) f.write(r.midi);
         }
     }

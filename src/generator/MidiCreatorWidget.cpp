@@ -389,10 +389,11 @@ void MidiCreatorWidget::buildUi() {
     _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator and the transcriber"),
                              _connectionPanel);
     _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant, apply_generated_variant and "
-                            "build_song, and for recordings transcribe_audio and get_transcription_options, plus "
-                            "a steering guide for MidiPilot's agent mode and MCP clients. Every generation they "
-                            "start on a Space costs GPU quota; the guide tells them to ask before generating "
-                            "repeatedly. Transcribing runs on this PC only."));
+                            "build_song, and for recordings transcribe_audio, compare_with_recording and "
+                            "get_transcription_options, plus a steering guide for MidiPilot's agent mode and MCP "
+                            "clients. Every generation they start on a Space costs GPU quota; the guide tells "
+                            "them to ask before generating repeatedly. Transcribing and comparing run on this PC "
+                            "only."));
     cf->addRow(_aiTools);
     connect(_aiTools, &QCheckBox::toggled, this, [](bool on) {
         GeneratorService::instance()->setAiToolsEnabled(on);

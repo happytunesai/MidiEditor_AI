@@ -225,10 +225,45 @@ recording's length on a graphics card, about its length on the processor.
 - The time signature can come back as only "likely" or not at all: check the
   result's hints and give `beatsPerBar` when the user knows the meter.
 - `quantize` snaps the notes to the beat's subdivision - tidy, less feel.
-- What a transcription is NOT: velocities (all 100), pitch bends, lyrics, a clean
-  score. Expect wrong, missing and doubled notes; the small model misses more of
-  the bass and drums than the medium one. Treat the result as a draft to clean up
-  with the editing tools (remove stray tracks, merge doubled parts, fix octaves).
+- `readings` (1-4) is the lever for accuracy: the model reads the recording that
+  many times, each time cut into its 5 s pieces at other places. One reading misses
+  about half of the notes and makes some up; the readings differ in which. Measured
+  on real songs: a note all of three readings have is right three times in four, a
+  note only one has once in three. Three readings give clearly fewer wrong notes
+  and many more of the drum hits, four also more of the notes. Each reading costs
+  the full time - say so, and offer 3 when the user wants it accurate. `agreement` moves the line: 1 keeps whatever any reading heard (most
+  notes, most wrong ones), all readings keeps only what is nearly certain.
+- With several readings the VELOCITY of a note is a mark, not loudness: 100 = every
+  reading heard it, lower = fewer did (the result lists the values). Cleaning up a
+  transcription, look at the quieter notes first: keep one that fits the harmony,
+  the rhythm or a pattern that repeats elsewhere in the song, delete one that
+  sticks out. Set the velocities to one value afterwards if the user wants that.
+- `compare_with_recording` is how a transcription is cleaned up against its
+  recording. It lets the model read the recording several times (when enough
+  readings of the file exist from this session they are reused - right after a
+  transcription with `readings: 3` the answer comes at once) and says for the
+  document you are BOUND to how many readings have each note, and what several
+  readings heard that is not there. Work like this:
+  0. after `transcribe_audio`, bind to the new tab first (`switch_document` with
+     the `documentIndex` it returned) - otherwise you check and edit the document
+     you had before; the answer's `documentName` says which one it was;
+  1. call it without edit arguments; read the totals, the numbers per track and
+     the measures that fit worst;
+  2. if most notes are in no reading, the document does not line up with the
+     recording - settle that first (`anyOctave`, `toleranceMs`,
+     `documentLaterBySeconds`), nothing below means anything before;
+  3. remove what no reading has (`removeHeardByFewerThan: 1`) and add what the
+     readings agree on (`addHeardByAtLeast: 2` of three) - on the whole song, or
+     measure range by measure range, track by track when the user wants care;
+  4. the notes that stay unsure (the lists; the quieter ones) are yours to judge
+     with the music around them: harmony, rhythm, a repeat of the passage;
+  5. compare again and tell the user the numbers before and after.
+  It judges pitch and start only - not instruments, lengths, or whether a part is
+  musically right; and it cannot hear what the model cannot hear.
+- What a transcription is NOT: dynamics, pitch bends, lyrics, a clean score. Expect
+  wrong, missing and doubled notes; the small model misses more of the bass and
+  drums than the medium one. Treat the result as a draft to clean up with the
+  editing tools (remove stray tracks, merge doubled parts, fix octaves).
 - Only recordings the user has the rights to; the model's weights are for
   non-commercial use.
 )GUIDE")

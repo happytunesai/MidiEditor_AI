@@ -16,6 +16,8 @@
 #include <QThread>
 #include <QUrl>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <new>
@@ -207,6 +209,32 @@ void TranscribeService::onBufferReady() {
     }
 }
 
+int TranscribeService::agreementFor(int readings, int wanted) {
+    readings = qBound(1, readings, kMaxReadings);
+    if (wanted >= 1 && wanted <= readings) return wanted;
+    return readings >= 3 ? 2 : 1;
+}
+
+int TranscribeService::drumAgreementFor(int readings, int wanted) {
+    readings = qBound(1, readings, kMaxReadings);
+    return wanted >= 1 && wanted <= readings ? wanted : 1;
+}
+
+double TranscribeService::readingShift(int index, int readings) {
+    if (readings <= 1 || index <= 0) return 0.0;
+    return MuScriptorTokens::kChunkSeconds * double(index % readings) / double(readings);
+}
+
+bool TranscribeService::hasEvidenceFor(const QString &audioPath, const QString &model, int readings) const {
+    if (_evidence.readings.isEmpty() || int(_evidence.readings.size()) < readings) return false;
+    const QFileInfo file(audioPath);
+    if (!file.isFile() || QFileInfo(_evidence.audioPath) != file) return false;
+    if (file.size() != _evidence.size || file.lastModified() != _evidence.modified) return false;
+    if (model.isEmpty()) return true;
+    return NativeModels::isTranscriberName(model)
+           && QDir(NativeModels::folderFor(model)).absolutePath() == QDir(_evidence.modelFolder).absolutePath();
+}
+
 void TranscribeService::fail(const QString &error) {
     if (!_busy) return;
     _busy = false;
@@ -268,6 +296,13 @@ void TranscribeService::onDecoded() {
         };
         QString error;
         Result result;
+        Evidence evidence;
+        evidence.audioPath = request.audioPath;
+        evidence.size = QFileInfo(request.audioPath).size();
+        evidence.modified = QFileInfo(request.audioPath).lastModified();
+        evidence.modelFolder = folder;
+        evidence.instruments = request.instruments;
+        evidence.audioSeconds = audioSeconds;
         result.request = request;
         result.title = QFileInfo(request.audioPath).completeBaseName();
         result.audioSeconds = audioSeconds;
@@ -283,7 +318,7 @@ void TranscribeService::onDecoded() {
         // tempo and bars first (as the original does): the beat tracker on the same audio
         BeatGrid::Grid grid;
         bool haveGrid = false;
-        const bool detect = request.tempo == Request::Tempo::Detect;
+        const bool detect = request.tempo == Request::Tempo::Detect && !request.listenOnly;
         if (ok && detect) {
             if (!BeatTracker::isModelFolder(request.beatFolder)) {
                 result.tempoNote = tr("No beat tracker is installed (add its folder with \"Models...\") - written at "
@@ -335,27 +370,71 @@ void TranscribeService::onDecoded() {
             result.gpu = generator->usesGpu();
             result.deviceNote = generator->deviceNote();
             const QString where = result.gpu ? tr("on the graphics card") : tr("on the processor");
-            const MuScriptorGenerator::Result r = generator->transcribe(
-                samples, request.instruments,
-                [&](const MuScriptorGenerator::Progress &p) {
-                    const int percent = base + (p.chunks > 0 ? p.chunk * (100 - base) / p.chunks : 0);
-                    const QString text = tr("Transcribing %1: %2 of %3 s, %4 notes")
-                                             .arg(where)
-                                             .arg(qMin(p.chunk * 5, int(audioSeconds)))
-                                             .arg(int(audioSeconds))
-                                             .arg(p.notes);
-                    post([this, percent, text]() {
-                        emit progressChanged(percent);
-                        emit statusChanged(text);
-                    });
-                    return !cancelFlag->load();
-                },
-                &error);
-            ok = error.isEmpty();
+            // once, or several times with the chunks cut elsewhere (silence in front)
+            const int readings = qBound(1, request.readings, kMaxReadings);
+            const int need = agreementFor(readings, request.agreement);
+            const int needDrums = drumAgreementFor(readings, request.agreement);
+            MuScriptorGenerator::Result r;
+            QList<QList<MuScriptorTokens::Note>> heard;
+            for (int k = 0; ok && k < readings; ++k) {
+                const double shift = readingShift(k, readings);
+                const size_t lead = size_t(std::llround(shift * MuScriptorGenerator::kSampleRate));
+                std::vector<float> shifted;
+                if (lead > 0) {
+                    shifted.reserve(lead + samples.size());
+                    shifted.assign(lead, 0.0f);
+                    shifted.insert(shifted.end(), samples.begin(), samples.end());
+                }
+                const MuScriptorGenerator::Result one = generator->transcribe(
+                    lead > 0 ? shifted : samples, request.instruments,
+                    [&](const MuScriptorGenerator::Progress &p) {
+                        const double done = (k + (p.chunks > 0 ? double(p.chunk) / p.chunks : 0.0)) / readings;
+                        const int percent = base + int(done * (100 - base));
+                        const QString text = (readings > 1 ? tr("Reading %1 of %2 - ").arg(k + 1).arg(readings) : QString())
+                                             + tr("Transcribing %1: %2 of %3 s, %4 notes")
+                                                   .arg(where)
+                                                   .arg(qBound(0, int(p.chunk * 5 - shift), int(audioSeconds)))
+                                                   .arg(int(audioSeconds))
+                                                   .arg(p.notes);
+                        post([this, percent, text]() {
+                            emit progressChanged(percent);
+                            emit statusChanged(text);
+                        });
+                        return !cancelFlag->load();
+                    },
+                    &error);
+                ok = error.isEmpty();
+                if (!ok) break;
+                heard << (lead > 0 ? MuScriptorTokens::shiftedBack(one.notes, shift) : one.notes);
+                r.tokens += one.tokens;
+                r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
+                if (k == 0) r.chunks = one.chunks;
+            }
             if (ok) {
+                r.notes = MuScriptorTokens::mergeReadings(heard, need, 0.05, needDrums);
+                evidence.readings = heard;
+                heard.clear();
+                result.readings = readings;
+                result.agreement = need;
+                result.drumAgreement = needDrums;
+                if (readings > 1) {
+                    result.notesByVotes = QList<int>(readings, 0);
+                    for (const MuScriptorTokens::Note &n : r.notes)
+                        if (n.votes >= 1 && n.votes <= readings) ++result.notesByVotes[n.votes - 1];
+                }
+            }
+            if (ok && request.listenOnly) {
+                bool any = false;
+                for (const QList<MuScriptorTokens::Note> &one : evidence.readings) any = any || !one.isEmpty();
+                if (!any) {
+                    ok = false;
+                    error = tr("The model found no notes in this recording.");
+                }
+            } else if (ok) {
                 TranscribeMidi::Options options;
                 options.bpm = qBound(20.0, request.bpm, 400.0);
                 options.title = result.title;
+                options.readings = readings > 1 && request.markUnsure ? readings : 0;
                 result.bpm = options.bpm;
                 result.beatsPerBar = 4;
                 if (haveGrid) {
@@ -403,10 +482,17 @@ void TranscribeService::onDecoded() {
         // The model does not stay in memory (or on the graphics card) between jobs:
         // the composing models want the same room, and loading takes a few seconds.
         generator->unload();
-        post([this, ok, error, result]() {
+        post([this, ok, error, result, evidence]() {
             _busy = false;
             if (!ok) {
                 emit failed(error.isEmpty() ? tr("The transcription failed.") : error);
+                return;
+            }
+            _evidence = evidence;
+            if (result.request.listenOnly) {
+                // the last transcription stays what "Open Again" opens
+                emit progressChanged(100);
+                emit listened();
                 return;
             }
             _result = result;

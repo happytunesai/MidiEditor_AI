@@ -14181,27 +14181,84 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   grid, drag, keys, double-click, typing, a disabled knob, the wheel and the focus; a
   preview rendering (KNOB_PREVIEW_DIR). Seen in the editor through screenshots of the three
   tabs (brand theme).
-  Ideas recorded, not built:
-  - More than one pass for a better transcription. Worth measuring on the 22-song set
-    before building, in this order: (1) two passes - a free one, then one limited to the
-    instruments it found (strays under a few per cent of the notes dropped): the instrument
-    list was the strongest lever seen; (2) the same recording read twice with the 5 s
-    chunks moved by half a chunk, keeping notes both runs agree on and adding the
-    confident rest - chunk borders are where notes get lost; (3) small and medium together
-    the same way; (4) the original's beam search; (5) splitting the mix into stems first
-    and transcribing each with its own instrument list - the heaviest, a third model.
-  - MidiPilot cleaning a transcription against the recording. A language model does not
-    hear note-accurately, and most providers take no audio at all - so the plan is
-    evidence first: a tool that compares the MIDI with the recording itself (pitch-class
-    energy per bar from the audio against the notes written there, as the benchmark's
-    chroma comparison did) and reports the bars that disagree, missing bass, doubled
-    lines, stray instruments; MidiPilot then decides and edits with its existing tools
-    (remove, merge, transpose, quantise), bar by bar, and the tool measures again. For
-    providers that take audio (Gemini), the passage can go along as an attachment.
-  Open: the panel clicked through in the editor, the tools through a real MCP client, comfort
-  (step 7), the branch review (step 8); where other users get a model from (the weights are
-  gated: the user's own download converted in the editor, or a hosted export - the same
-  open question as for Orpheus).
+  **More than one reading (2026-11-16) - measured, then built.** The question was whether
+  several passes make a transcription better. Measured on the 22-song set against the
+  hand-made references (the benchmark's note F1 at 50 ms, small model; tools
+  `muscriptor_multipass.py`, `muscriptor_multipass_eval.py`,
+  `muscriptor_votes_precision.py` in MidiGenerators\native\tools, readings in
+  muscriptor\bench\out_multi):
+  - What a reading gets wrong: 59 % of its pitched notes are in the reference, 7 % are
+    there 50-200 ms off, 13 % in another octave, 21 % nowhere; of the reference's notes
+    48 % have no counterpart. Missing notes are the main problem, made-up ones the second.
+  - Where in its 5 s chunk a note starts makes no difference (precision 58-61 % in every
+    quarter second): there is no chunk-border weakness to repair. Taking from each reading
+    only the middle of its chunks gains nothing (0.529 against 0.516).
+  - But the readings differ: the same recording with 1.67 / 2.5 / 3.33 s of silence in
+    front (the chunks cut elsewhere) gives 0.515-0.538 for single readings, and of all
+    notes three readings hear, 40 % are in one reading only. How often a note is right, by
+    the readings that have it - pitched: 3 of 3 = 74 %, 2 of 3 = 59 %, 1 of 3 = 31 %;
+    drum hits: 88 % / 77 % / 56 %.
+  - Merged (instruments F1 / all pitched F1 / drums F1; one reading = 0.516 / 0.537 /
+    0.683): two readings, either = 0.550 / 0.578 / 0.741; both = 0.485 (worse - asking
+    two readings to agree loses more right notes than wrong ones); three, two of three =
+    0.559 / 0.580 / 0.656; three, all = 0.431; four, two of four = 0.575 / 0.600 / 0.714
+    (21 songs better, none worse); four, three of four = 0.540. Drums are the exception:
+    rarely made up, often missed - every hit any reading heard is best (0.767 with three
+    readings, 0.769 with four), and even that stays under the reference's count in nearly
+    every song. The medium model alone = 0.556 / 0.564 / 0.716; small and medium together,
+    either = 0.563 / 0.588 / 0.761: no better than the small one read three times, and it
+    needs both models.
+  - Not measured yet: the original's beam search, and stems first (a third model).
+  Built on that: `MuScriptorTokens::mergeReadings` (notes of different readings are one
+  note at the same pitch within 50 ms - the same instrument first, then across
+  instruments, a reading never counted twice; median start and end, the majority's
+  instrument, `Note::votes`), `shiftedBack`, and in TranscribeService `Request::readings`
+  (1-4; reading k of n has k * 5 / n s of silence in front), `agreement` (0 = the measured
+  best: either of two, two of three or four, drum hits from any) and `markUnsure`: a note
+  not every reading had is written quieter (100 down to 40), so the unsure ones show in
+  the velocity lane. The panel has a group "Accuracy": knob "Readings", "Keep: ...",
+  "Unsure notes quieter"; the summary says how many notes how many readings had.
+  `transcribe_audio` got `readings`, `agreement`, `markUnsure`. Real run (164 s, three
+  readings, with tempo detection): 1027 notes - 488 in three readings, 405 in two, 134
+  drum hits one reading heard.
+  **A document against its recording (2026-11-16): `compare_with_recording`.** The idea
+  was MidiPilot cleaning a transcription with the recording. First tried: evidence from
+  the audio without a model (a semitone spectrogram; how far a note's pitch stands out
+  while it sounds, with its octave and twelfth, its rise at the start) - it barely tells
+  a right note from a wrong one (AUC 0.56-0.58; the weakest tenth of the notes is right
+  in 54 %, the rest in 60 %; `audio_evidence_probe.py`). The readings do (74 / 59 / 31 %
+  above). So the evidence is the model's own repeated reading: TranscribeService keeps
+  the readings of the recording heard last (`Evidence`; a `listenOnly` job makes them
+  without writing a file), `TranscribeCompare` (pure) says for every note of a document
+  how many readings have that pitch starting there (each reading asked by itself; an
+  octave tolerance on request) and what the readings heard that the document lacks, and
+  `TranscribeCheck` does it for an open document: tempo map and the file's own notes of
+  how its notes were moved (the markers `muscriptor:bar_offset=` and, new,
+  `muscriptor:onset_delay=`; without them the shift that fits best), totals, numbers per
+  track, the measures that fit worst, both lists - and on request removes the notes fewer
+  than n readings have and adds what at least n heard, into the track that plays that
+  instrument, as one undo step. A document most of whose notes are in no reading is not
+  edited (a caller bound to the wrong tab). The tool for MidiPilot and MCP is
+  `compare_with_recording` (asynchronous; readings that exist are reused, so right after
+  a transcription with three readings it answers at once); the guide has the procedure:
+  bind to the transcription's tab, look, settle the alignment, remove and add, judge the
+  unsure rest by the music, compare again. A language model does not hear - it decides
+  with what the readings say and with the music around a note.
+  An independent review of this code found seven points, all fixed: the binding (above),
+  the lag marker, removed notes left in a selection, edit thresholds applied to more
+  readings than asked for, readings counted by merged cluster instead of each by itself,
+  texts that promised more reuse than there was, drum hits added 10 ms long.
+  Tests: merge, shift, velocities, the comparison and the shift estimate (pure), the check
+  on real documents (report, scope, edits and undo, selection, markers, drum hits, the
+  refusal), arguments; mutation-checked. Opt-in with a real model: a transcription opened
+  as a document and checked against its own readings (every written note in two readings
+  or a drum hit, nothing two readings agree on missing; also at 20 ms tolerance). 95/95.
+  Open: all of this clicked through in the editor (another instance of the editor was in use, so
+  the new panel group has not been seen on screen), the tools through a real MCP client
+  and through MidiPilot on a real song, a button for the comparison in the panel itself,
+  comfort (step 7), the branch review (step 8); where other users get a model from (the
+  weights are gated: the user's own download converted in the editor, or a hosted export
+  - the same open question as for Orpheus).
 
 ---
 

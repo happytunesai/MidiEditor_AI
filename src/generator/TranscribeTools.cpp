@@ -8,8 +8,11 @@
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
 
+#include "../midi/MidiFile.h"
+
 #include <QCoreApplication>
 #include <QFileInfo>
+#include <QPointer>
 #include <QSettings>
 #include <QTimer>
 
@@ -19,6 +22,7 @@ namespace {
 
 const QString kTranscribe = QStringLiteral("transcribe_audio");
 const QString kOptions = QStringLiteral("get_transcription_options");
+const QString kCompare = QStringLiteral("compare_with_recording");
 
 QJsonObject failure(const QString &error) {
     QJsonObject r;
@@ -92,19 +96,19 @@ void TranscribeTools::install() {
     extension.execute = [](const QString &toolName, const QJsonObject &args, MidiFile *, MainWindow *, const QString &) {
         return TranscribeTools::execute(toolName, args);
     };
-    extension.executeAsync = [](const QString &toolName, const QJsonObject &args, MidiFile *, MainWindow *mainWindow,
+    extension.executeAsync = [](const QString &toolName, const QJsonObject &args, MidiFile *file, MainWindow *mainWindow,
                                 const QString &actor, std::function<void(const QJsonObject &)> done) {
-        return TranscribeTools::executeAsync(toolName, args, mainWindow, actor, std::move(done));
+        return TranscribeTools::executeAsync(toolName, args, file, mainWindow, actor, std::move(done));
     };
     GeneratorTools::setExtension(extension);
 }
 
 bool TranscribeTools::handles(const QString &toolName) {
-    return toolName == kTranscribe || toolName == kOptions;
+    return toolName == kTranscribe || toolName == kOptions || toolName == kCompare;
 }
 
 bool TranscribeTools::isAsync(const QString &toolName) {
-    return toolName == kTranscribe;
+    return toolName == kTranscribe || toolName == kCompare;
 }
 
 QJsonArray TranscribeTools::schemas() {
@@ -148,17 +152,127 @@ QJsonArray TranscribeTools::schemas() {
     p["quantizeStrength"] = nullable(QJsonObject{{"type", "number"}},
                                      "quantize: how far towards the grid, 0-1 (default 1 = all the way; 0.5 keeps "
                                      "half of the performance's feel).");
+    p["readings"] = nullable(QJsonObject{{"type", "integer"}},
+                             "1-4 (default 1): how often the model reads the recording, each time with its 5 s pieces "
+                             "cut at other places. The readings miss and make up different notes; merged, three "
+                             "readings have clearly fewer wrong notes and many more of the drum hits than one, four "
+                             "also more of the notes. Each reading takes as long as one transcription - offer 3 "
+                             "when accuracy matters more than time.");
+    p["agreement"] = nullable(QJsonObject{{"type", "integer"}},
+                              "readings > 1: how many readings must have a note for it to stay (1 - readings). null "
+                              "= 2 of 3 or 4 readings, 1 of 2, and every drum hit any reading heard. Lower = more "
+                              "notes and more wrong ones, higher = fewer notes, nearly all right.");
+    p["markUnsure"] = nullable(QJsonObject{{"type", "boolean"}},
+                               "readings > 1 (default true): a note that not every reading had gets a lower velocity "
+                               "(all readings = 100, down to 40 for a single one), so unsure notes can be found by "
+                               "their velocity. false = every note 100.");
     p["openAsTab"] = nullable(QJsonObject{{"type", "boolean"}},
                               "Open the result as a new, untitled tab (default true). false = only the report.");
     tools.append(makeTool(
         kTranscribe,
         "EXPERIMENTAL audio transcription: turns a recording into MIDI with the MuScriptor model, on this PC "
         "(nothing is uploaded), one track per instrument, and opens it as a new tab. Takes about a seventh of the "
-        "recording's length on a graphics card and about its length on the processor - tell the user before a "
-        "long one. The model hears no dynamics (every note velocity 100) and no pitch bends. Only recordings the "
-        "user has the rights to. Returns the tracks with their note counts, tempo and bars, and hints.",
+        "recording's length on a graphics card and about its length on the processor, per reading - tell the user "
+        "before a long one. The model hears no dynamics and no pitch bends: velocities are 100, or with several "
+        "readings a mark of how sure a note is. Only recordings the user has the rights to. Returns the tracks "
+        "with their note counts, tempo and bars, the readings' agreement, and hints.",
         p));
+
+    QJsonObject c;
+    c["audioPath"] = nullable(QJsonObject{{"type", "string"}},
+                              "Absolute path of the recording on this PC; null = the recording that was transcribed or "
+                              "compared last in this session.");
+    c["readings"] = nullable(QJsonObject{{"type", "integer"}},
+                             "1-4 (default 3): how many readings of the recording the notes are checked against. "
+                             "When at least that many readings of this very file exist from this session (a "
+                             "transcribe_audio or an earlier comparison), they are reused and the answer comes at "
+                             "once; otherwise all of them are made, each taking as long as a transcription. One "
+                             "reading is weak evidence.");
+    c["model"] = nullable(QJsonObject{{"type", "string"}},
+                          "The transcription model that listens (get_transcription_options); null = whichever "
+                          "made the readings that exist, else the Transcribe tab's.");
+    c["fromMeasure"] = nullable(QJsonObject{{"type", "integer"}}, "First measure of the scope, 1-based; null = from the start.");
+    c["toMeasure"] = nullable(QJsonObject{{"type", "integer"}}, "Last measure of the scope (included); null = to the end.");
+    c["trackIndex"] = nullable(QJsonObject{{"type", "integer"}}, "Only this track's notes; null = every track.");
+    c["toleranceMs"] = nullable(QJsonObject{{"type", "number"}},
+                                "How far a note's start may be from where a reading heard it, 20-400 ms (default 80). "
+                                "Raise it for a quantized document.");
+    c["anyOctave"] = nullable(QJsonObject{{"type", "boolean"}},
+                              "true = a pitched note counts as heard in any octave (default false). For arrangements "
+                              "that moved parts by octaves.");
+    c["documentLaterBySeconds"] = nullable(
+        QJsonObject{{"type", "number"}},
+        "Seconds the document's music is later than the recording's. null = automatic: a transcription made here "
+        "notes its delay in the file; otherwise the shift that fits the notes best.");
+    c["listNotes"] = nullable(QJsonObject{{"type", "integer"}},
+                              "How many notes each list names at most, 0-200 (default 40; 0 = numbers only).");
+    c["removeHeardByFewerThan"] = nullable(
+        QJsonObject{{"type", "integer"}},
+        "EDITS THE DOCUMENT: removes the notes in scope that fewer than this many readings have (1 = the notes no "
+        "reading has). null = remove nothing. Look at the numbers first.");
+    c["addHeardByAtLeast"] = nullable(
+        QJsonObject{{"type", "integer"}},
+        "EDITS THE DOCUMENT: adds the notes in scope that at least this many readings heard and the document lacks, "
+        "into the track that plays their instrument (quieter when not every reading had them). null = add nothing.");
+    tools.append(makeTool(
+        kCompare,
+        "EXPERIMENTAL: checks the notes of the document THIS SESSION IS BOUND TO against a recording, to clean up a "
+        "transcription. After transcribe_audio opened a new tab, bind to it first (switch_document with the "
+        "documentIndex it returned) - the answer's documentName says which document was checked. The model "
+        "reads the recording several times (its 5 s pieces cut at other places each time); for every note of the "
+        "document the question is how many readings have a note of that pitch starting there. Returns totals, numbers "
+        "per track, the measures that fit worst, the notes no reading has and the notes several readings heard that "
+        "are missing. With removeHeardByFewerThan / addHeardByAtLeast it also edits (one undo step) - use fromMeasure/"
+        "toMeasure/trackIndex to limit that; a document most of whose notes are in no reading is not edited. The document must be on the recording's time (a transcription of it, "
+        "edited or not). Only pitch and start are compared, not instruments or lengths. Costs as transcribe_audio "
+        "does unless the readings exist.",
+        c));
     return tools;
+}
+
+QString TranscribeTools::comparisonFromArgs(const QJsonObject &args, Comparison *comparison) {
+    Comparison c;
+    c.audioPath = args.value(QStringLiteral("audioPath")).toString().trimmed();
+    if (!c.audioPath.isEmpty() && !QFileInfo(c.audioPath).isAbsolute()) return QStringLiteral("audioPath must be an absolute path.");
+    c.model = args.value(QStringLiteral("model")).toString().trimmed();
+    const auto integer = [&args](const char *name, int low, int high, int *out) {
+        const QJsonValue v = args.value(QLatin1String(name));
+        if (isNull(v)) return QString();
+        if (!v.isDouble() || v.toInt() < low || v.toInt() > high || double(v.toInt()) != v.toDouble())
+            return QStringLiteral("%1 must be a whole number from %2 to %3, or null.").arg(QLatin1String(name)).arg(low).arg(high);
+        *out = v.toInt();
+        return QString();
+    };
+    QString error = integer("readings", 1, TranscribeService::kMaxReadings, &c.readings);
+    if (error.isEmpty()) error = integer("fromMeasure", 1, 100000, &c.options.fromMeasure);
+    if (error.isEmpty()) error = integer("toMeasure", 1, 100000, &c.options.toMeasure);
+    if (error.isEmpty()) error = integer("trackIndex", 0, 10000, &c.options.trackIndex);
+    if (error.isEmpty()) error = integer("listNotes", 0, 200, &c.options.listNotes);
+    if (error.isEmpty()) error = integer("removeHeardByFewerThan", 1, TranscribeService::kMaxReadings, &c.options.removeHeardByFewerThan);
+    if (error.isEmpty()) error = integer("addHeardByAtLeast", 1, TranscribeService::kMaxReadings, &c.options.addHeardByAtLeast);
+    if (!error.isEmpty()) return error;
+    if (c.options.toMeasure > 0 && c.options.toMeasure < c.options.fromMeasure)
+        return QStringLiteral("toMeasure is before fromMeasure.");
+    if (c.options.removeHeardByFewerThan > c.readings)
+        return QStringLiteral("removeHeardByFewerThan is more than the %1 reading(s): it would remove every note.").arg(c.readings);
+    if (c.options.addHeardByAtLeast > c.readings)
+        return QStringLiteral("addHeardByAtLeast is more than the %1 reading(s): no note can have that many.").arg(c.readings);
+    const QJsonValue tolerance = args.value(QStringLiteral("toleranceMs"));
+    if (!isNull(tolerance)) {
+        if (!tolerance.isDouble() || tolerance.toDouble() < 20.0 || tolerance.toDouble() > 400.0)
+            return QStringLiteral("toleranceMs must be 20-400 or null.");
+        c.options.toleranceSeconds = tolerance.toDouble() / 1000.0;
+    }
+    c.options.anyOctave = args.value(QStringLiteral("anyOctave")).toBool(false);
+    const QJsonValue later = args.value(QStringLiteral("documentLaterBySeconds"));
+    if (!isNull(later)) {
+        if (!later.isDouble() || later.toDouble() < -600.0 || later.toDouble() > 600.0)
+            return QStringLiteral("documentLaterBySeconds must be a number of seconds or null.");
+        c.options.hasOffset = true;
+        c.options.offsetSeconds = later.toDouble();
+    }
+    *comparison = c;
+    return QString();
 }
 
 QString TranscribeTools::requestFromArgs(const QJsonObject &args, TranscribeService::Request *request, bool *openAsTab) {
@@ -211,6 +325,19 @@ QString TranscribeTools::requestFromArgs(const QJsonObject &args, TranscribeServ
             return QStringLiteral("quantizeStrength must be 0-1 or null.");
         r.quantizeStrength = strength.toDouble();
     }
+    const QJsonValue readings = args.value(QStringLiteral("readings"));
+    if (!isNull(readings)) {
+        if (!readings.isDouble() || readings.toInt() < 1 || readings.toInt() > TranscribeService::kMaxReadings)
+            return QStringLiteral("readings must be 1-%1 or null.").arg(TranscribeService::kMaxReadings);
+        r.readings = readings.toInt();
+    }
+    const QJsonValue agreement = args.value(QStringLiteral("agreement"));
+    if (!isNull(agreement)) {
+        if (!agreement.isDouble() || agreement.toInt() < 1 || agreement.toInt() > r.readings)
+            return QStringLiteral("agreement must be 1-%1 (the number of readings) or null.").arg(r.readings);
+        r.agreement = agreement.toInt();
+    }
+    r.markUnsure = isNull(args.value(QStringLiteral("markUnsure"))) || args.value(QStringLiteral("markUnsure")).toBool(true);
     *openAsTab = isNull(args.value(QStringLiteral("openAsTab"))) || args.value(QStringLiteral("openAsTab")).toBool(true);
     *request = r;
     return QString();
@@ -259,6 +386,29 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
     }
     r[QStringLiteral("tempo")] = tempo;
 
+    const bool marked = result.readings > 1 && result.request.markUnsure
+                        && qMin(result.agreement, result.drumAgreement) < result.readings;
+    if (result.readings > 1) {
+        QJsonObject readings;
+        readings[QStringLiteral("count")] = result.readings;
+        readings[QStringLiteral("keptWhenHeardByAtLeast")] = result.agreement;
+        readings[QStringLiteral("drumHitsKeptWhenHeardByAtLeast")] = result.drumAgreement;
+        QJsonObject by;
+        for (int v = result.readings; v >= 1; --v) {
+            if (result.notesByVotes.value(v - 1) <= 0) continue;
+            QJsonObject o;
+            o[QStringLiteral("notes")] = result.notesByVotes.value(v - 1);
+            if (marked) {
+                TranscribeMidi::Options options;
+                options.readings = result.readings;
+                o[QStringLiteral("velocity")] = TranscribeMidi::velocityFor(v, options);
+            }
+            by[QString::number(v)] = o;
+        }
+        readings[QStringLiteral("notesByReadingsThatHeardThem")] = by;
+        r[QStringLiteral("readings")] = readings;
+    }
+
     QJsonArray hints;
     if (result.request.instruments.isEmpty() && result.tracks.size() == 1 && !result.tracks.first().drums
         && result.tracks.first().program == 0) {
@@ -278,8 +428,18 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
                                     "at their ends.").arg(result.unfinishedChunks));
     }
     if (!result.deviceNote.isEmpty()) hints.append(result.deviceNote);
-    hints.append(QStringLiteral("All velocities are 100 (the model hears no dynamics); a transcription is a draft: "
-                                "expect wrong and missing notes, check it against the recording."));
+    if (marked) {
+        hints.append(QStringLiteral("The velocity of a note says how many readings heard it (see readings), not how "
+                                    "loud it was: the quieter ones are the unsure ones - check those first, and delete "
+                                    "them where they do not fit the music around them."));
+    } else if (result.readings <= 1) {
+        hints.append(QStringLiteral("One reading only: transcribing again with readings = 3 gives clearly fewer "
+                                    "wrong notes and many more of the drum hits, at three times the time."));
+    }
+    hints.append(QStringLiteral("%1 a transcription is a draft: expect wrong and missing notes, check it against the "
+                                "recording.").arg(marked ? QStringLiteral("The model hears no dynamics;")
+                                                         : QStringLiteral("All velocities are 100 (the model hears no "
+                                                                          "dynamics);")));
     r[QStringLiteral("hints")] = hints;
     return r;
 }
@@ -304,7 +464,7 @@ QJsonObject TranscribeTools::execute(const QString &toolName, const QJsonObject 
     return r;
 }
 
-std::function<void()> TranscribeTools::executeAsync(const QString &toolName, const QJsonObject &args,
+std::function<void()> TranscribeTools::executeAsync(const QString &toolName, const QJsonObject &args, MidiFile *file,
                                                     MainWindow *mainWindow, const QString &actor,
                                                     std::function<void(const QJsonObject &)> done) {
     // errors before the run starts are delivered on the next event-loop pass as well:
@@ -313,6 +473,69 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
         QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
         return std::function<void()>([]() {});
     };
+    if (toolName == kCompare) {
+        Comparison comparison;
+        QString error = comparisonFromArgs(args, &comparison);
+        if (!error.isEmpty()) return deliverLater(failure(error));
+        if (!file) return deliverLater(failure(QStringLiteral("No document is open.")));
+        TranscribeService *service = TranscribeService::instance();
+        if (comparison.audioPath.isEmpty()) comparison.audioPath = service->evidence().audioPath;
+        if (comparison.audioPath.isEmpty())
+            return deliverLater(failure(QStringLiteral("No recording was transcribed or compared in this session yet: "
+                                                       "give audioPath.")));
+        const QPointer<MidiFile> document(file);
+        const QPointer<MainWindow> window(mainWindow);
+        const TranscribeCheck::Options options = comparison.options;
+        const int wanted = comparison.readings;
+        const auto check = [document, window, options, wanted, actor, service](bool reused) {
+            if (!document) return failure(QStringLiteral("The document was closed meanwhile."));
+            // as many readings as were asked for, also when more exist: the edit
+            // thresholds were checked against that number
+            QJsonObject r = TranscribeCheck::run(document, service->evidence().readings.mid(0, wanted), options,
+                                                 actor.isEmpty() ? QStringLiteral("MidiPilot") : actor);
+            if (r.value(QStringLiteral("success")).toBool()) {
+                r[QStringLiteral("recording")] = QFileInfo(service->evidence().audioPath).fileName();
+                r[QStringLiteral("readingsReused")] = reused;
+                if (window) r[QStringLiteral("documentIndex")] = window->documentListIndexOf(document);
+            }
+            return r;
+        };
+        // readings of this very file exist: no model has to run
+        if (service->hasEvidenceFor(comparison.audioPath, comparison.model, comparison.readings)) return deliverLater(check(true));
+
+        TranscribeService::Request request;
+        request.audioPath = comparison.audioPath;
+        request.model = resolveModel(comparison.model, &error);
+        if (!error.isEmpty()) return deliverLater(failure(error));
+        request.readings = comparison.readings;
+        request.listenOnly = true;
+        request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;
+        auto pending = std::make_shared<bool>(true);
+        auto connections = std::make_shared<QList<QMetaObject::Connection>>();
+        auto finish = [pending, connections, done](const QJsonObject &result) {
+            if (!*pending) return;
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
+            done(result);
+        };
+        connections->append(QObject::connect(service, &TranscribeService::listened, service,
+                                             [finish, check]() { finish(check(false)); }));
+        connections->append(QObject::connect(service, &TranscribeService::failed, service,
+            [finish](const QString &why) { finish(failure(why)); }));
+        connections->append(QObject::connect(service, &TranscribeService::cancelled, service,
+            [finish]() { finish(failure(QStringLiteral("Listening to the recording was cancelled."))); }));
+        if (!service->start(request, &error)) {
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
+            return deliverLater(failure(error));
+        }
+        return [pending, connections, service]() {
+            if (!*pending) return;
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
+            service->cancel();
+        };
+    }
     if (toolName != kTranscribe) return deliverLater(failure(QStringLiteral("Unknown tool: %1").arg(toolName)));
 
     TranscribeService::Request request;
@@ -340,8 +563,10 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
                 MidiFile *doc = mainWindow->openGeneratedDocument(result.midi, result.title, &openError);
                 if (doc) {
                     r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(doc);
-                    r[QStringLiteral("note")] = QStringLiteral("The transcription is open as a new, untitled tab and is now "
-                                                               "the active document.");
+                    r[QStringLiteral("note")] = QStringLiteral(
+                        "The transcription is open as a new, untitled tab and is now the active document in the "
+                        "editor. This session is still bound to the document it had: call switch_document with "
+                        "documentIndex before reading, comparing (compare_with_recording) or editing it.");
                 } else {
                     r[QStringLiteral("openError")] = openError;
                 }

@@ -130,6 +130,7 @@ struct Note {
     int pitch = 0;
     double onset = 0.0;
     double offset = 0.0;
+    int votes = 0;    ///< mergeReadings: how many readings have the note (0 = one reading, nothing merged)
 };
 
 /** Collects the actions' notes in the order they end, as the original does.
@@ -157,6 +158,24 @@ QList<Note> cleanNotes(QList<Note> notes);
  *  (the earlier note ends where the later starts), notes left without a
  *  length go; sorted by onset. In whatever unit the times are. */
 QList<Note> trimOverlaps(QList<Note> notes);
+
+/** The notes of a reading that had \a seconds of silence put in front of the
+ *  recording (so that the chunks cut it elsewhere), back at the recording's
+ *  time; what would end before the recording starts goes. */
+QList<Note> shiftedBack(QList<Note> notes, double seconds);
+
+/** Several readings of one recording into one list. Notes of different
+ *  readings are the same note when they have the same pitch, are both drum
+ *  hits or both not, and start within \a window seconds of the earliest of
+ *  them - of the same instrument first; then notes the readings heard on
+ *  different instruments are joined as well. A note stays when at least
+ *  \a need readings have it - a drum hit when \a needDrums have (0 = the
+ *  same): drums are rarely made up and often missed, so they can be asked
+ *  less. A note starts and ends at the median of its readings and is the
+ *  instrument most of them named (the earliest reading's when they are even).
+ *  Note::votes says how many readings had it. With one reading, or none, the
+ *  notes come back as they are. */
+QList<Note> mergeReadings(const QList<QList<Note>> &readings, int need, double window = 0.05, int needDrums = 0);
 
 } // namespace MuScriptorTokens
 

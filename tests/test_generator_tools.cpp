@@ -29,6 +29,11 @@
 #include <QColor>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QEventLoop>
+#include <QFile>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTimer>
 #include <QObject>
 
 #include "../src/AppPaths.h"
@@ -37,7 +42,10 @@
 #include "../src/generator/GeneratorAccount.h"
 #include "../src/generator/GeneratorService.h"
 #include "../src/generator/GeneratorTools.h"
+#include "../src/generator/TranscribeCheck.h"
 #include "../src/generator/TranscribeTools.h"
+#include "../src/MidiEvent/TextEvent.h"
+#include "../src/tool/Selection.h"
 #include "../src/generator/MidiComposerBackend.h"
 #include "../src/generator/MidiSnippet.h"
 #include "../src/midi/MidiChannel.h"
@@ -580,7 +588,7 @@ private:
 private slots:
     void transcribe_schemas() {
         const QJsonArray tools = TranscribeTools::schemas();
-        QCOMPARE(int(tools.size()), 2);
+        QCOMPARE(int(tools.size()), 3);
         QStringList names;
         for (const QJsonValue &t : tools) {
             const QJsonObject fn = t.toObject().value(QStringLiteral("function")).toObject();
@@ -592,9 +600,12 @@ private slots:
             QCOMPARE(int(params.value(QStringLiteral("required")).toArray().size()),
                      int(params.value(QStringLiteral("properties")).toObject().size()));
         }
-        QCOMPARE(names, (QStringList{QStringLiteral("get_transcription_options"), QStringLiteral("transcribe_audio")}));
+        QCOMPARE(names, (QStringList{QStringLiteral("get_transcription_options"), QStringLiteral("transcribe_audio"),
+                                     QStringLiteral("compare_with_recording")}));
         QVERIFY(TranscribeTools::handles(QStringLiteral("transcribe_audio")));
         QVERIFY(TranscribeTools::isAsync(QStringLiteral("transcribe_audio")));
+        QVERIFY(TranscribeTools::handles(QStringLiteral("compare_with_recording")));
+        QVERIFY(TranscribeTools::isAsync(QStringLiteral("compare_with_recording")));
         QVERIFY(!TranscribeTools::isAsync(QStringLiteral("get_transcription_options")));
         QVERIFY(!TranscribeTools::handles(QStringLiteral("generate_midi")));
         // the instrument names an argument may carry are the model's 35
@@ -621,6 +632,9 @@ private slots:
         QCOMPARE(r.tempoMap, -1);
         QCOMPARE(r.beatsPerBar, 0);
         QVERIFY(!r.quantize);
+        QCOMPARE(r.readings, 1);
+        QCOMPARE(r.agreement, 0);
+        QVERIFY(r.markUnsure);
         QVERIFY(open);
         // nulls are the defaults too (strict mode sends every key)
         QCOMPARE(TranscribeTools::requestFromArgs(
@@ -628,10 +642,14 @@ private slots:
                            {QStringLiteral("instruments"), QJsonValue()}, {QStringLiteral("tempo"), QJsonValue()},
                            {QStringLiteral("bpm"), QJsonValue()}, {QStringLiteral("tempoChanges"), QJsonValue()},
                            {QStringLiteral("beatsPerBar"), QJsonValue()}, {QStringLiteral("quantize"), QJsonValue()},
-                           {QStringLiteral("openAsTab"), QJsonValue()}}),
+                           {QStringLiteral("readings"), QJsonValue()}, {QStringLiteral("agreement"), QJsonValue()},
+                           {QStringLiteral("markUnsure"), QJsonValue()}, {QStringLiteral("openAsTab"), QJsonValue()}}),
                      &r, &open),
                  QString());
         QCOMPARE(r.tempo, TranscribeService::Request::Tempo::Detect);
+        QCOMPARE(r.readings, 1);
+        QCOMPARE(r.agreement, 0);
+        QVERIFY(r.markUnsure);
         QVERIFY(open);
     }
 
@@ -647,6 +665,9 @@ private slots:
                                     {QStringLiteral("tempoChanges"), QStringLiteral("one")},
                                     {QStringLiteral("beatsPerBar"), 3},
                                     {QStringLiteral("quantize"), true},
+                                    {QStringLiteral("readings"), 4},
+                                    {QStringLiteral("agreement"), 3},
+                                    {QStringLiteral("markUnsure"), false},
                                     {QStringLiteral("openAsTab"), false}});
         QCOMPARE(TranscribeTools::requestFromArgs(a, &r, &open), QString());
         QCOMPARE(r.model, QStringLiteral("muscriptor-medium (native, own)"));
@@ -657,6 +678,9 @@ private slots:
         QCOMPARE(r.tempoMap, 0);
         QCOMPARE(r.beatsPerBar, 3);
         QVERIFY(r.quantize);
+        QCOMPARE(r.readings, 4);
+        QCOMPARE(r.agreement, 3);
+        QVERIFY(!r.markUnsure);
         QVERIFY(!open);
         QJsonObject follow = a;
         follow[QStringLiteral("tempoChanges")] = QStringLiteral("follow");
@@ -678,6 +702,15 @@ private slots:
         QTest::newRow("bpm text") << transcribeArgs({path, {QStringLiteral("bpm"), QStringLiteral("120")}}) << QStringLiteral("bpm");
         QTest::newRow("tempo changes") << transcribeArgs({path, {QStringLiteral("tempoChanges"), QStringLiteral("many")}}) << QStringLiteral("tempoChanges");
         QTest::newRow("meter") << transcribeArgs({path, {QStringLiteral("beatsPerBar"), 12}}) << QStringLiteral("beatsPerBar");
+        QTest::newRow("no reading") << transcribeArgs({path, {QStringLiteral("readings"), 0}}) << QStringLiteral("readings");
+        QTest::newRow("too many readings") << transcribeArgs({path, {QStringLiteral("readings"), 5}}) << QStringLiteral("readings");
+        QTest::newRow("readings text") << transcribeArgs({path, {QStringLiteral("readings"), QStringLiteral("3")}}) << QStringLiteral("readings");
+        // more readings asked to agree than there are (one reading unless said otherwise)
+        QTest::newRow("agreement alone") << transcribeArgs({path, {QStringLiteral("agreement"), 2}}) << QStringLiteral("agreement");
+        QTest::newRow("agreement above readings") << transcribeArgs({path, {QStringLiteral("readings"), 3}, {QStringLiteral("agreement"), 4}})
+                                                  << QStringLiteral("agreement");
+        QTest::newRow("agreement zero") << transcribeArgs({path, {QStringLiteral("readings"), 3}, {QStringLiteral("agreement"), 0}})
+                                        << QStringLiteral("agreement");
     }
 
     void transcribe_requestRefusals() {
@@ -736,7 +769,59 @@ private slots:
         QVERIFY(hints.contains(QStringLiteral("piano")));
         QVERIFY(hints.contains(QStringLiteral("beatsPerBar")));
         QVERIFY(hints.contains(QStringLiteral("2 passage")));
-        QVERIFY(hints.contains(QStringLiteral("velocities")));
+        QVERIFY(hints.contains(QStringLiteral("All velocities are 100")));
+        // one reading: nothing about readings but the advice to take more
+        QVERIFY(!r.contains(QStringLiteral("readings")));
+        QVERIFY(hints.contains(QStringLiteral("readings = 3")));
+
+        // three readings, two had to agree: who heard what, and what the velocities mean
+        result.readings = 3;
+        result.agreement = 2;
+        result.drumAgreement = 2;
+        result.notesByVotes = {0, 30, 90};
+        r = TranscribeTools::resultJson(result);
+        const QJsonObject readings = r.value(QStringLiteral("readings")).toObject();
+        QCOMPARE(readings.value(QStringLiteral("count")).toInt(), 3);
+        QCOMPARE(readings.value(QStringLiteral("keptWhenHeardByAtLeast")).toInt(), 2);
+        QCOMPARE(readings.value(QStringLiteral("drumHitsKeptWhenHeardByAtLeast")).toInt(), 2);
+        const QJsonObject by = readings.value(QStringLiteral("notesByReadingsThatHeardThem")).toObject();
+        QCOMPARE(by.keys(), (QStringList{QStringLiteral("2"), QStringLiteral("3")}));
+        QCOMPARE(by.value(QStringLiteral("3")).toObject().value(QStringLiteral("notes")).toInt(), 90);
+        QCOMPARE(by.value(QStringLiteral("3")).toObject().value(QStringLiteral("velocity")).toInt(), 100);
+        QCOMPARE(by.value(QStringLiteral("2")).toObject().value(QStringLiteral("notes")).toInt(), 30);
+        QCOMPARE(by.value(QStringLiteral("2")).toObject().value(QStringLiteral("velocity")).toInt(), 70);
+        hints.clear();
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString() + QLatin1Char('\n');
+        QVERIFY(hints.contains(QStringLiteral("how many readings heard it")));
+        QVERIFY(!hints.contains(QStringLiteral("All velocities are 100")));
+        QVERIFY(!hints.contains(QStringLiteral("readings = 3")));
+        // not marked: the counts stay, the velocities are 100 again
+        result.request.markUnsure = false;
+        r = TranscribeTools::resultJson(result);
+        QVERIFY(!r.value(QStringLiteral("readings")).toObject().value(QStringLiteral("notesByReadingsThatHeardThem")).toObject()
+                     .value(QStringLiteral("2")).toObject().contains(QStringLiteral("velocity")));
+        hints.clear();
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString() + QLatin1Char('\n');
+        QVERIFY(hints.contains(QStringLiteral("All velocities are 100")));
+        QVERIFY(!hints.contains(QStringLiteral("how many readings heard it")));
+        // every reading had to agree: nothing is unsure, nothing marked
+        result.request.markUnsure = true;
+        result.agreement = 3;
+        result.drumAgreement = 3;
+        result.notesByVotes = {0, 0, 90};
+        r = TranscribeTools::resultJson(result);
+        QVERIFY(!r.value(QStringLiteral("readings")).toObject().value(QStringLiteral("notesByReadingsThatHeardThem")).toObject()
+                     .value(QStringLiteral("3")).toObject().contains(QStringLiteral("velocity")));
+        // ... but a drum hit one reading heard is, when hits are asked less
+        result.drumAgreement = 1;
+        result.notesByVotes = {4, 0, 90};
+        r = TranscribeTools::resultJson(result);
+        QCOMPARE(r.value(QStringLiteral("readings")).toObject().value(QStringLiteral("notesByReadingsThatHeardThem")).toObject()
+                     .value(QStringLiteral("1")).toObject().value(QStringLiteral("velocity")).toInt(), 40);
+        result.readings = 1;
+        result.agreement = 1;
+        result.drumAgreement = 1;
+        result.notesByVotes.clear();
 
         // a fixed tempo: no bars to report, and no piano hint when instruments were named
         result.tempoDetected = false;
@@ -763,7 +848,9 @@ private slots:
         QVERIFY(GeneratorTools::isAsync(QStringLiteral("transcribe_audio")));
         QVERIFY(!GeneratorTools::isAsync(QStringLiteral("get_transcription_options")));
         QVERIFY(GeneratorTools::handles(QStringLiteral("generate_midi")));   // its own stay
-        QCOMPARE(int(GeneratorTools::schemas().size()), before + 2);
+        QCOMPARE(int(GeneratorTools::schemas().size()), before + 3);
+        QVERIFY(GeneratorTools::handles(QStringLiteral("compare_with_recording")));
+        QVERIFY(GeneratorTools::isAsync(QStringLiteral("compare_with_recording")));
 
         // the synchronous one through the generator tools' door
         const QJsonObject options =
@@ -785,6 +872,527 @@ private slots:
         QCOMPARE(got.value(QStringLiteral("success")).toBool(true), false);
         QVERIFY(got.value(QStringLiteral("error")).toString().contains(QStringLiteral("absolute")));
         cancel();   // after the answer: nothing happens
+
+        // compare_with_recording: no document, then a document but no recording named or heard yet
+        called = false;
+        GeneratorTools::executeAsync(QStringLiteral("compare_with_recording"), QJsonObject(), nullptr, nullptr,
+                                     QStringLiteral("MidiPilot"), [&](const QJsonObject &r) { called = true; got = r; });
+        QVERIFY(!called);
+        QTRY_VERIFY(called);
+        QVERIFY(got.value(QStringLiteral("error")).toString().contains(QStringLiteral("No document")));
+        MidiFile *song = makeSong();
+        called = false;
+        GeneratorTools::executeAsync(QStringLiteral("compare_with_recording"), QJsonObject(), song, nullptr,
+                                     QStringLiteral("MidiPilot"), [&](const QJsonObject &r) { called = true; got = r; });
+        QTRY_VERIFY(called);
+        QVERIFY(got.value(QStringLiteral("error")).toString().contains(QStringLiteral("audioPath")));
+        called = false;
+        GeneratorTools::executeAsync(QStringLiteral("compare_with_recording"),
+                                     transcribeArgs({{QStringLiteral("readings"), 9}}), song, nullptr,
+                                     QStringLiteral("MidiPilot"), [&](const QJsonObject &r) { called = true; got = r; });
+        QTRY_VERIFY(called);
+        QVERIFY(got.value(QStringLiteral("error")).toString().contains(QStringLiteral("readings")));
+        delete song;
+    }
+
+    // ---- compare_with_recording: its arguments, and the check on a real document ----
+
+    void compare_arguments() {
+        TranscribeTools::Comparison c;
+        QCOMPARE(TranscribeTools::comparisonFromArgs(QJsonObject(), &c), QString());
+        QVERIFY(c.audioPath.isEmpty());
+        QCOMPARE(c.readings, 3);
+        QCOMPARE(c.options.fromMeasure, 0);
+        QCOMPARE(c.options.toMeasure, 0);
+        QCOMPARE(c.options.trackIndex, -1);
+        QCOMPARE(c.options.toleranceSeconds, 0.08);
+        QVERIFY(!c.options.anyOctave);
+        QVERIFY(!c.options.hasOffset);
+        QCOMPARE(c.options.listNotes, 40);
+        QCOMPARE(c.options.removeHeardByFewerThan, 0);
+        QCOMPARE(c.options.addHeardByAtLeast, 0);
+
+        const QJsonObject all = transcribeArgs({{QStringLiteral("audioPath"), QStringLiteral("C:/music/song.mp3")},
+                                                {QStringLiteral("readings"), 4},
+                                                {QStringLiteral("model"), QStringLiteral("muscriptor-medium")},
+                                                {QStringLiteral("fromMeasure"), 5},
+                                                {QStringLiteral("toMeasure"), 8},
+                                                {QStringLiteral("trackIndex"), 2},
+                                                {QStringLiteral("toleranceMs"), 120},
+                                                {QStringLiteral("anyOctave"), true},
+                                                {QStringLiteral("documentLaterBySeconds"), 0.0},
+                                                {QStringLiteral("listNotes"), 0},
+                                                {QStringLiteral("removeHeardByFewerThan"), 1},
+                                                {QStringLiteral("addHeardByAtLeast"), 3}});
+        QCOMPARE(TranscribeTools::comparisonFromArgs(all, &c), QString());
+        QCOMPARE(c.audioPath, QStringLiteral("C:/music/song.mp3"));
+        QCOMPARE(c.model, QStringLiteral("muscriptor-medium"));
+        QCOMPARE(c.readings, 4);
+        QCOMPARE(c.options.fromMeasure, 5);
+        QCOMPARE(c.options.toMeasure, 8);
+        QCOMPARE(c.options.trackIndex, 2);
+        QCOMPARE(c.options.toleranceSeconds, 0.12);
+        QVERIFY(c.options.anyOctave);
+        QVERIFY(c.options.hasOffset);          // 0 given is "no shift", not "find it"
+        QCOMPARE(c.options.offsetSeconds, 0.0);
+        QCOMPARE(c.options.listNotes, 0);
+        QCOMPARE(c.options.removeHeardByFewerThan, 1);
+        QCOMPARE(c.options.addHeardByAtLeast, 3);
+
+        const auto refused = [](std::initializer_list<QPair<QString, QJsonValue>> pairs) {
+            TranscribeTools::Comparison untouched;
+            untouched.readings = 77;
+            const QString error = TranscribeTools::comparisonFromArgs(transcribeArgs(pairs), &untouched);
+            return untouched.readings == 77 ? error : QStringLiteral("(the caller's was changed)");
+        };
+        QVERIFY(refused({{QStringLiteral("audioPath"), QStringLiteral("song.mp3")}}).contains(QStringLiteral("absolute")));
+        QVERIFY(refused({{QStringLiteral("readings"), 5}}).contains(QStringLiteral("readings")));
+        QVERIFY(refused({{QStringLiteral("readings"), 2.5}}).contains(QStringLiteral("readings")));
+        QVERIFY(refused({{QStringLiteral("fromMeasure"), 0}}).contains(QStringLiteral("fromMeasure")));
+        QVERIFY(refused({{QStringLiteral("fromMeasure"), 9}, {QStringLiteral("toMeasure"), 8}}).contains(QStringLiteral("before")));
+        QVERIFY(refused({{QStringLiteral("toleranceMs"), 5}}).contains(QStringLiteral("toleranceMs")));
+        QVERIFY(refused({{QStringLiteral("listNotes"), 500}}).contains(QStringLiteral("listNotes")));
+        // more readings asked for than there are: one would remove everything, the other add nothing
+        QVERIFY(refused({{QStringLiteral("removeHeardByFewerThan"), 4}}).contains(QStringLiteral("every note")));
+        QVERIFY(refused({{QStringLiteral("readings"), 2}, {QStringLiteral("addHeardByAtLeast"), 3}}).contains(QStringLiteral("that many")));
+        QVERIFY(refused({{QStringLiteral("documentLaterBySeconds"), QStringLiteral("1")}}).contains(QStringLiteral("documentLaterBySeconds")));
+    }
+
+    /** Three readings of makeSong() as a recording would give them: everything heard by
+     *  all three, but the melody's note on beat 5 by one reading only and the one on beat
+     *  9 by none; and two notes the document lacks - a C5 at 3.25 s (two readings, piano)
+     *  and a violin G5 at 6.1 s (all three). \a earlier: the recording has it all that
+     *  many seconds sooner than the document. */
+    static QList<QList<MuScriptorTokens::Note>> readingsOf(MidiFile *f, double earlier = 0.0) {
+        QList<QList<MuScriptorTokens::Note>> readings(3);
+        const auto add = [&](int reading, int program, int pitch, double on, double length) {
+            readings[reading].append({false, program, pitch, on - earlier, on - earlier + length});
+        };
+        for (int beat = 0; beat < 16; ++beat) {
+            const double on = f->msOfTick(beat * 192) / 1000.0;
+            for (int reading = 0; reading < 3; ++reading) {
+                if (beat == 9 || (beat == 5 && reading != 1)) continue;
+                add(reading, 0, 60 + beat % 12, on + 0.01 * reading, 0.4);
+            }
+        }
+        for (int bar = 0; bar < 4; ++bar)
+            for (int reading = 0; reading < 3; ++reading) add(reading, 0, 48 + bar, f->msOfTick(bar * 768) / 1000.0, 1.9);
+        add(0, 0, 72, 3.25, 0.25);
+        add(2, 0, 72, 3.26, 0.25);
+        for (int reading = 0; reading < 3; ++reading) add(reading, 40, 79, 6.1, 0.5);
+        return readings;
+    }
+
+    void compare_reportOfADocument() {
+        MidiFile *song = makeSong();
+        QCOMPARE(song->msOfTick(192), 500);   // 120 BPM: the times below rest on it
+        const QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        const int steps = song->protocol()->stepsBack();
+        TranscribeCheck::Options options;
+        QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("success")).toBool(), true);
+        QCOMPARE(r.value(QStringLiteral("readings")).toInt(), 3);
+        QCOMPARE(r.value(QStringLiteral("documentName")).toString(), QStringLiteral("(untitled)"));
+        QCOMPARE(r.value(QStringLiteral("toleranceMs")).toDouble(), 80.0);
+        QCOMPARE(r.value(QStringLiteral("documentLaterBySeconds")).toDouble(), 0.0);
+        QCOMPARE(r.value(QStringLiteral("documentLaterFrom")).toString(), QStringLiteral("none"));
+        const QJsonObject doc = r.value(QStringLiteral("document")).toObject();
+        QCOMPARE(doc.value(QStringLiteral("notes")).toInt(), 20);
+        QCOMPARE(doc.value(QStringLiteral("heardByAllReadings")).toInt(), 18);
+        QCOMPARE(doc.value(QStringLiteral("heardByNoReading")).toInt(), 1);
+        const QJsonObject by = doc.value(QStringLiteral("byReadingsThatHaveThem")).toObject();
+        QCOMPARE(by.value(QStringLiteral("3")).toInt(), 18);
+        QCOMPARE(by.value(QStringLiteral("2")).toInt(), 0);
+        QCOMPARE(by.value(QStringLiteral("1")).toInt(), 1);
+        QCOMPARE(by.value(QStringLiteral("0")).toInt(), 1);
+        const QJsonObject missing = r.value(QStringLiteral("missing")).toObject();
+        QCOMPARE(missing.value(QStringLiteral("notes")).toInt(), 2);
+        QCOMPARE(missing.value(QStringLiteral("byReadingsThatHeardThem")).toObject().value(QStringLiteral("3")).toInt(), 1);
+        QCOMPARE(missing.value(QStringLiteral("byReadingsThatHeardThem")).toObject().value(QStringLiteral("2")).toInt(), 1);
+        // per track
+        const QJsonArray tracks = r.value(QStringLiteral("tracks")).toArray();
+        QCOMPARE(int(tracks.size()), 2);
+        QCOMPARE(tracks.at(0).toObject().value(QStringLiteral("name")).toString(), QStringLiteral("Melody"));
+        QCOMPARE(tracks.at(0).toObject().value(QStringLiteral("notes")).toInt(), 16);
+        QCOMPARE(tracks.at(0).toObject().value(QStringLiteral("heardByNoReading")).toInt(), 1);
+        QCOMPARE(tracks.at(0).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 14);
+        QCOMPARE(tracks.at(1).toObject().value(QStringLiteral("name")).toString(), QStringLiteral("Strings"));
+        QCOMPARE(tracks.at(1).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 4);
+        // the measures that fit worst: 3 (the note no reading has) and 2 / 4 (a missing note each)
+        const QJsonArray worst = r.value(QStringLiteral("measuresThatFitWorst")).toArray();
+        QCOMPARE(int(worst.size()), 3);
+        QStringList measures;
+        for (const QJsonValue &m : worst) {
+            const QJsonObject o = m.toObject();
+            measures << QStringLiteral("%1:%2/%3").arg(o.value(QStringLiteral("measure")).toInt())
+                                                  .arg(o.value(QStringLiteral("heardByNoReading")).toInt())
+                                                  .arg(o.value(QStringLiteral("missing")).toInt());
+        }
+        measures.sort();
+        QCOMPARE(measures, (QStringList{QStringLiteral("2:0/1"), QStringLiteral("3:1/0"), QStringLiteral("4:0/1")}));
+        // the notes by name
+        const QJsonArray unheard = r.value(QStringLiteral("notesNoReadingHas")).toArray();
+        QCOMPARE(int(unheard.size()), 1);
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("tick")).toInt(), 9 * 192);
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("measure")).toInt(), 3);
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("pitch")).toInt(), 69);
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("note")).toString(), QStringLiteral("A4"));
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("trackIndex")).toInt(), 1);
+        const QJsonArray lacking = r.value(QStringLiteral("notesMissing")).toArray();
+        QCOMPARE(int(lacking.size()), 2);
+        const QJsonObject violin = lacking.at(0).toObject();   // what most readings heard comes first
+        QCOMPARE(violin.value(QStringLiteral("heardBy")).toInt(), 3);
+        QCOMPARE(violin.value(QStringLiteral("note")).toString(), QStringLiteral("G5"));
+        QCOMPARE(violin.value(QStringLiteral("instrument")).toString(), QStringLiteral("violin"));
+        QVERIFY(violin.value(QStringLiteral("trackIndex")).isNull());   // no track plays a violin
+        const QJsonObject piano = lacking.at(1).toObject();
+        QCOMPARE(piano.value(QStringLiteral("heardBy")).toInt(), 2);
+        QCOMPARE(piano.value(QStringLiteral("pitch")).toInt(), 72);
+        // 3.255 s (the two readings' middle) at 120 BPM and 192 ticks a quarter, to the millisecond
+        QVERIFY(qAbs(piano.value(QStringLiteral("tick")).toInt() - 1250) <= 1);
+        QCOMPARE(piano.value(QStringLiteral("trackIndex")).toInt(), 1);  // the track with most piano notes
+        QCOMPARE(piano.value(QStringLiteral("measure")).toInt(), 2);
+        // nothing was touched
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        QCOMPARE(int(notesOn(song, 0).size()), 16);
+        QVERIFY(!r.contains(QStringLiteral("removed")));
+
+        // the scope: one measure, one track
+        options.fromMeasure = 3;
+        options.toMeasure = 3;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("notes")).toInt(), 5);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt(), 1);
+        QCOMPARE(r.value(QStringLiteral("missing")).toObject().value(QStringLiteral("notes")).toInt(), 0);
+        options.trackIndex = 2;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("notes")).toInt(), 1);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt(), 0);
+        // numbers only
+        options = TranscribeCheck::Options();
+        options.listNotes = 0;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QVERIFY(!r.contains(QStringLiteral("notesNoReadingHas")));
+        QVERIFY(!r.contains(QStringLiteral("notesMissing")));
+        // a list that is cut says how much it leaves out
+        options.listNotes = 1;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(int(r.value(QStringLiteral("notesMissing")).toArray().size()), 1);
+        QCOMPARE(r.value(QStringLiteral("notesMissingNotListed")).toInt(), 1);
+
+        // nothing to compare with, nothing to compare
+        QCOMPARE(TranscribeCheck::run(song, {}, TranscribeCheck::Options(), QString()).value(QStringLiteral("success")).toBool(true), false);
+        QCOMPARE(TranscribeCheck::run(nullptr, readings, TranscribeCheck::Options(), QString()).value(QStringLiteral("success")).toBool(true), false);
+        MidiFile empty;
+        QVERIFY(TranscribeCheck::run(&empty, readings, TranscribeCheck::Options(), QString())
+                    .value(QStringLiteral("error")).toString().contains(QStringLiteral("no notes")));
+        QCOMPARE(TranscribeCheck::noteName(60), QStringLiteral("C4"));
+        QCOMPARE(TranscribeCheck::noteName(42), QStringLiteral("F#2"));
+        delete song;
+    }
+
+    void compare_editsAreOneUndoStep() {
+        MidiFile *song = makeSong();
+        const QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        const int steps = song->protocol()->stepsBack();
+
+        // the note no reading has goes - out of a selection as well
+        NoteOnEvent *doomed = nullptr, *staying = nullptr;
+        for (NoteOnEvent *on : notesOn(song, 0)) {
+            if (on->midiTime() == 9 * 192) doomed = on;
+            if (on->midiTime() == 2 * 192) staying = on;
+        }
+        QVERIFY(doomed && staying);
+        Selection::setFile(song);
+        Selection *selection = Selection::forFile(song);
+        QVERIFY(selection);
+        selection->setSelection({doomed, staying});
+        TranscribeCheck::Options options;
+        options.removeHeardByFewerThan = 1;
+        QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 1);
+        QCOMPARE(selection->selectedEvents(), (QList<MidiEvent *>{staying}));
+        selection->setSelection({});
+        QVERIFY(!r.contains(QStringLiteral("added")));
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        QList<NoteOnEvent *> melody = notesOn(song, 0);
+        QCOMPARE(int(melody.size()), 15);
+        for (NoteOnEvent *on : melody) QVERIFY(on->midiTime() != 9 * 192);
+        QCOMPARE(int(song->channel(0)->eventMap()->size()), 30);   // its note-off went with it
+        QCOMPARE(int(notesOn(song, 3).size()), 4);
+        song->protocol()->undo(false);
+        QCOMPARE(int(notesOn(song, 0).size()), 16);
+        QCOMPARE(int(song->channel(0)->eventMap()->size()), 32);
+        // a check that edits nothing leaves the undo history alone: the removal can still be redone
+        const int forward = song->protocol()->stepsForward();
+        QVERIFY(forward >= 1);
+        TranscribeCheck::run(song, readings, TranscribeCheck::Options(), QStringLiteral("MidiPilot"));
+        QCOMPARE(song->protocol()->stepsForward(), forward);
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+
+        // stricter, and what two readings heard comes in: quieter, in the piano's track
+        options.removeHeardByFewerThan = 2;
+        options.addHeardByAtLeast = 2;
+        const int before = song->protocol()->stepsBack();
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilotMCP"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 2);
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 1);
+        QCOMPARE(r.value(QStringLiteral("notAddedNoTrackForTheirInstrument")).toInt(), 1);   // the violin
+        QCOMPARE(song->protocol()->stepsBack(), before + 1);
+        melody = notesOn(song, 0);
+        QCOMPARE(int(melody.size()), 15);   // 16 - 2 + 1
+        NoteOnEvent *added = nullptr;
+        for (NoteOnEvent *on : melody) {
+            QVERIFY(on->midiTime() != 9 * 192 && on->midiTime() != 5 * 192);
+            if (on->note() == 72 && qAbs(on->midiTime() - 1250) <= 1) added = on;
+        }
+        QVERIFY(added);
+        QCOMPARE(added->velocity(), 70);                      // two of three readings
+        QCOMPARE(added->track(), song->track(1));
+        QVERIFY(added->offEvent());
+        QVERIFY(qAbs(added->offEvent()->midiTime() - added->midiTime() - 96) <= 1);   // a quarter of a second
+        // the document now fits: nothing unheard is left and the piano note is no longer missing -
+        // the violin still is, and so is the removed note that one reading had heard
+        r = TranscribeCheck::run(song, readings, TranscribeCheck::Options(), QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt(), 0);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("byReadingsThatHaveThem")).toObject()
+                     .value(QStringLiteral("2")).toInt(), 1);
+        const QJsonObject left = r.value(QStringLiteral("missing")).toObject().value(QStringLiteral("byReadingsThatHeardThem")).toObject();
+        QCOMPARE(left.value(QStringLiteral("3")).toInt(), 1);
+        QCOMPARE(left.value(QStringLiteral("2")).toInt(), 0);
+        QCOMPARE(left.value(QStringLiteral("1")).toInt(), 1);
+        // a measure is not "bad" for a note a single reading heard: only the violin's counts
+        const QJsonArray stillWorst = r.value(QStringLiteral("measuresThatFitWorst")).toArray();
+        QCOMPARE(int(stillWorst.size()), 1);
+        QCOMPARE(stillWorst.at(0).toObject().value(QStringLiteral("measure")).toInt(), 4);
+        QCOMPARE(stillWorst.at(0).toObject().value(QStringLiteral("missing")).toInt(), 1);
+        song->protocol()->undo(false);
+        QCOMPARE(int(notesOn(song, 0).size()), 16);
+
+        Selection::forgetFile(song);
+        // the scope limits the edit: the strings' track has nothing to remove
+        options = TranscribeCheck::Options();
+        options.removeHeardByFewerThan = 3;
+        options.trackIndex = 2;
+        const int untouched = song->protocol()->stepsBack();
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 0);
+        QCOMPARE(song->protocol()->stepsBack(), untouched);   // no empty undo step
+        // more readings asked for than there are: as many as there are
+        options.trackIndex = 1;
+        options.removeHeardByFewerThan = 9;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 2);
+        delete song;
+    }
+
+    void compare_drumHits() {
+        // a kick on every beat of bar 1 on channel 10; the readings also heard one on beat 5
+        MidiFile *song = makeSong();
+        song->addTrack();
+        MidiTrack *drums = song->tracks()->last();
+        drums->setName(QStringLiteral("Drums"));
+        drums->assignChannel(9);
+        for (int beat = 0; beat < 4; ++beat) song->channel(9)->insertNote(36, beat * 192, beat * 192 + 24, 100, drums, false);
+        QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        for (int reading = 0; reading < 3; ++reading) {
+            for (int beat = 0; beat < 5; ++beat) {
+                const double at = song->msOfTick(beat * 192) / 1000.0;
+                readings[reading].append({true, MuScriptorTokens::kDrumProgram, 36, at, at + 0.01});
+            }
+            // a pitched C2 at the place of a kick is not a kick
+            readings[reading].append({false, 0, 36, 7.0, 7.2});
+        }
+        TranscribeCheck::Options options;
+        options.addHeardByAtLeast = 3;
+        const QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("notes")).toInt(), 24);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 22);
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 2);   // the kick, and the C2 into the piano's track
+        const QList<NoteOnEvent *> kicks = notesOn(song, 9);
+        QCOMPARE(int(kicks.size()), 5);
+        NoteOnEvent *added = nullptr;
+        for (NoteOnEvent *on : kicks)
+            if (on->midiTime() == 4 * 192) added = on;
+        QVERIFY(added);
+        QCOMPARE(added->track(), drums);
+        QCOMPARE(added->velocity(), 100);   // every reading had it
+        // as long as a transcription writes a hit (a 32nd), not the 10 ms a reading gives it
+        QCOMPARE(added->offEvent()->midiTime() - added->midiTime(), 24);
+        delete song;
+    }
+
+    void compare_theDocumentCanBeLater() {
+        MidiFile *song = makeSong();
+        // the recording has everything one second sooner than the document
+        const QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song, 1.0);
+        TranscribeCheck::Options options;
+        // nobody says so: the shift that fits is found
+        QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        // (to the 10 ms it is searched in: the readings' starts are up to 20 ms apart)
+        QVERIFY(qAbs(r.value(QStringLiteral("documentLaterBySeconds")).toDouble() - 1.0) < 0.011);
+        QCOMPARE(r.value(QStringLiteral("documentLaterFrom")).toString(), QStringLiteral("estimated from the notes"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 18);
+        // a missing note lands on the document's time
+        QVERIFY(qAbs(r.value(QStringLiteral("notesMissing")).toArray().at(1).toObject().value(QStringLiteral("tick")).toInt() - 1250) <= 5);
+        // said wrongly: nothing fits, and the report says what that looks like
+        options.hasOffset = true;
+        options.offsetSeconds = 0.0;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("documentLaterFrom")).toString(), QStringLiteral("argument"));
+        QVERIFY(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt() >= 16);
+        QString hints;
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString();
+        QVERIFY(hints.contains(QStringLiteral("does not line up")));
+        QVERIFY(hints.contains(QStringLiteral("switch_document")));
+        // ... and such a document is not edited, whatever was asked: this is what a caller bound
+        // to another tab than the transcription's looks like
+        options.removeHeardByFewerThan = 1;
+        options.addHeardByAtLeast = 2;
+        const int stepsBefore = song->protocol()->stepsBack();
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 0);
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 0);
+        QVERIFY(r.value(QStringLiteral("notEdited")).toString().contains(QStringLiteral("Nothing was changed")));
+        QCOMPARE(int(notesOn(song, 0).size()), 16);
+        QCOMPARE(song->protocol()->stepsBack(), stepsBefore);
+        options = TranscribeCheck::Options();
+        r = TranscribeCheck::run(song, readingsOf(song), options, QStringLiteral("MidiPilot"));
+        QVERIFY(!r.contains(QStringLiteral("notEdited")));   // nothing asked, nothing refused
+        // the file's own note of it (a transcription written with bar lines on the downbeats)
+        bool found = true;
+        QCOMPARE(TranscribeCheck::markedOffset(song, &found), 0.0);
+        QVERIFY(!found);
+        TextEvent *marker = new TextEvent(16, song->track(0));
+        marker->setType(TextEvent::MARKER);
+        marker->setText(QStringLiteral("muscriptor:bar_offset=1.0000"));
+        song->channel(16)->insertEvent(marker, 0, false);
+        QCOMPARE(TranscribeCheck::markedOffset(song, &found), 1.0);
+        QVERIFY(found);
+        options = TranscribeCheck::Options();
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("documentLaterFrom")).toString(), QStringLiteral("the file's marker"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 18);
+        // the notes were also moved back onto the beats by their lag: the file says that too,
+        // and the document is later by the one less the other
+        TextEvent *lag = new TextEvent(16, song->track(0));
+        lag->setType(TextEvent::MARKER);
+        lag->setText(QStringLiteral("muscriptor:onset_delay=0.0300"));
+        song->channel(16)->insertEvent(lag, 0, false);
+        QVERIFY(qAbs(TranscribeCheck::markedOffset(song, &found) - 0.97) < 1e-9);
+        // (a file can have the lag alone: bar lines needed no delay)
+        marker->setText(QStringLiteral("something else"));
+        found = false;
+        QVERIFY(qAbs(TranscribeCheck::markedOffset(song, &found) + 0.03) < 1e-9);
+        QVERIFY(found);
+        marker->setText(QStringLiteral("muscriptor:bar_offset=1.0300"));
+        QVERIFY(qAbs(TranscribeCheck::markedOffset(song, &found) - 1.0) < 1e-9);
+        options.toleranceSeconds = 0.025;   // tight: 30 ms off would lose every note
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("documentLaterBySeconds")).toDouble(), 1.0);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 18);
+        options = TranscribeCheck::Options();
+        // ... which an argument overrides
+        options.hasOffset = true;
+        options.offsetSeconds = 0.5;
+        r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("documentLaterBySeconds")).toDouble(), 0.5);
+        QVERIFY(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByAllReadings")).toInt() < 5);
+
+        // one reading only is said to be weak
+        r = TranscribeCheck::run(song, {readings[0]}, TranscribeCheck::Options(), QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("readings")).toInt(), 1);
+        hints.clear();
+        for (const QJsonValue &h : r.value(QStringLiteral("hints")).toArray()) hints += h.toString();
+        QVERIFY(hints.contains(QStringLiteral("One reading only")));
+        delete song;
+    }
+
+    /** Opt-in, with a real model: a recording is transcribed with three readings, the file
+     *  is opened as a document and checked against the very readings it was made from.
+     *  Every note of it must then be one that at least two readings have, and no note two
+     *  readings agree on may be missing - whatever tempo map and delay the file was written
+     *  with. Set MUSCRIPTOR_MODEL_DIR and MUSCRIPTOR_AUDIO_FILE (MUSCRIPTOR_BEAT_DIR for
+     *  tempo and bars); QTEST_FUNCTION_TIMEOUT must allow the run. */
+    void compare_aTranscriptionAgainstItsOwnReadings() {
+        const QString modelDir = qEnvironmentVariable("MUSCRIPTOR_MODEL_DIR");
+        const QString audio = qEnvironmentVariable("MUSCRIPTOR_AUDIO_FILE");
+        if (modelDir.isEmpty() || audio.isEmpty()) QSKIP("set MUSCRIPTOR_MODEL_DIR and MUSCRIPTOR_AUDIO_FILE");
+        TranscribeService *service = TranscribeService::instance();
+        TranscribeService::Request request;
+        request.audioPath = audio;
+        request.modelFolder = modelDir;
+        request.beatFolder = qEnvironmentVariable("MUSCRIPTOR_BEAT_DIR");
+        request.tempo = request.beatFolder.isEmpty() ? TranscribeService::Request::Tempo::Fixed
+                                                     : TranscribeService::Request::Tempo::Detect;
+        request.readings = 3;
+        QString error;
+        QSignalSpy failed(service, &TranscribeService::failed);
+        QVERIFY2(service->start(request, &error), qPrintable(error));
+        {
+            QEventLoop loop;
+            connect(service, &TranscribeService::finished, &loop, &QEventLoop::quit);
+            connect(service, &TranscribeService::failed, &loop, &QEventLoop::quit);
+            QTimer::singleShot(1800000, &loop, &QEventLoop::quit);
+            loop.exec();
+        }
+        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().first().toString()));
+        const TranscribeService::Result &result = service->lastResult();
+        QCOMPARE(result.readings, 3);
+        QCOMPARE(int(service->evidence().readings.size()), 3);
+        QVERIFY(service->hasEvidenceFor(audio, QString(), 3));
+        QVERIFY(service->hasEvidenceFor(audio, QString(), 2));
+        QVERIFY(!service->hasEvidenceFor(audio, QString(), 4));
+        QVERIFY(!service->hasEvidenceFor(audio + QStringLiteral(".other"), QString(), 1));
+
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("transcription.mid"));
+        {
+            QFile out(path);
+            QVERIFY(out.open(QIODevice::WriteOnly));
+            out.write(result.midi);
+        }
+        bool ok = false;
+        MidiFile *document = new MidiFile(path, &ok);
+        QVERIFY(ok);
+        TranscribeCheck::Options options;
+        options.listNotes = 5;
+        const QJsonObject r = TranscribeCheck::run(document, service->evidence().readings, options, QStringLiteral("test"));
+        QVERIFY2(r.value(QStringLiteral("success")).toBool(), qPrintable(r.value(QStringLiteral("error")).toString()));
+        const QJsonObject doc = r.value(QStringLiteral("document")).toObject();
+        const QJsonObject by = doc.value(QStringLiteral("byReadingsThatHaveThem")).toObject();
+        const QJsonObject missing = r.value(QStringLiteral("missing")).toObject().value(QStringLiteral("byReadingsThatHeardThem")).toObject();
+        qInfo("%s: %d notes written (%d in three readings, %d in two); checked: 3: %d, 2: %d, 1: %d, 0: %d; missing 3: %d, 2: %d, "
+              "1: %d; the document is %.3f s later (%s), written with %.3f s",
+              qPrintable(result.title), result.notes, result.notesByVotes.value(2), result.notesByVotes.value(1),
+              by.value(QStringLiteral("3")).toInt(), by.value(QStringLiteral("2")).toInt(), by.value(QStringLiteral("1")).toInt(),
+              by.value(QStringLiteral("0")).toInt(), missing.value(QStringLiteral("3")).toInt(),
+              missing.value(QStringLiteral("2")).toInt(), missing.value(QStringLiteral("1")).toInt(),
+              r.value(QStringLiteral("documentLaterBySeconds")).toDouble(),
+              qPrintable(r.value(QStringLiteral("documentLaterFrom")).toString()), result.barOffset);
+        QCOMPARE(doc.value(QStringLiteral("notes")).toInt(), result.notes);
+        if (result.barOffset > 0.0005 || qAbs(result.onsetDelay) > 0.0005) {
+            // later by the bar delay, less the lag the notes were moved back by
+            QCOMPARE(r.value(QStringLiteral("documentLaterFrom")).toString(), QStringLiteral("the file's marker"));
+            QVERIFY(qAbs(r.value(QStringLiteral("documentLaterBySeconds")).toDouble() - (result.barOffset - result.onsetDelay)) < 0.0011);
+        }
+        // the same with a tolerance as tight as the tool allows: the two markers must be right for that
+        TranscribeCheck::Options tight;
+        tight.toleranceSeconds = 0.02;
+        tight.listNotes = 0;
+        const QJsonObject strict = TranscribeCheck::run(document, service->evidence().readings, tight, QStringLiteral("test"));
+        const int unheardStrict = strict.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt();
+        qInfo("with 20 ms tolerance: %d of %d notes in no reading (onset delay %.1f ms)", unheardStrict, result.notes,
+              1000.0 * result.onsetDelay);
+        QVERIFY(unheardStrict * 50 <= result.notes);
+        // every written note is one two readings have - or a drum hit, which one reading is enough for
+        QCOMPARE(by.value(QStringLiteral("0")).toInt(), 0);
+        QVERIFY(qAbs(by.value(QStringLiteral("1")).toInt() - result.notesByVotes.value(0)) * 100 <= result.notes);
+        // ... and nothing two readings agree on is missing; what one reading heard alone is
+        QCOMPARE(missing.value(QStringLiteral("3")).toInt(), 0);
+        QVERIFY(missing.value(QStringLiteral("2")).toInt() * 100 <= result.notes);
+        QVERIFY(missing.value(QStringLiteral("1")).toInt() > 0);
+        delete document;
     }
 };
 

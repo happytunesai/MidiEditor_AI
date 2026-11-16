@@ -243,6 +243,7 @@ private slots:
         timed.tempoChanges = {{0, 500000}, {1920, 480000}, {3840, 510000}};
         timed.beatsPerBar = 3;
         timed.barOffset = 0.94712;
+        timed.grid.onsetDelay = 0.00861;   // the notes were moved back by their lag
         timed.notes = {{false, 24, 40, 480, 960}, {true, MuScriptorTokens::kDrumProgram, 36, 480, 495}};
         TranscribeMidi::Options options;
         options.title = QStringLiteral("Song");
@@ -253,13 +254,16 @@ private slots:
         const QByteArray conductor = smf.mid(at, int(smf.indexOf("MTrk", at)) - at);
         QVERIFY(conductor.contains(QByteArray::fromHex("ff580403021808")));              // 3/4
         QVERIFY(conductor.contains("muscriptor:bar_offset=0.9471"));
+        QVERIFY(conductor.contains("muscriptor:onset_delay=0.0086"));   // what a comparison with the recording needs
         QVERIFY(conductor.contains(QByteArray::fromHex("00ff510307a120")));              // 500000 at tick 0
         QVERIFY(conductor.contains(QByteArray::fromHex("8f00ff5103075300")));            // +1920: 480000
         QVERIFY(conductor.contains(QByteArray::fromHex("8f00ff510307c830")));            // +1920: 510000
         // without a delay there is no marker, without a meter no time signature
         timed.barOffset = 0.0;
+        timed.grid.onsetDelay = 0.0;
         timed.beatsPerBar = 0;
         const QByteArray plain = TranscribeMidi::writeTimed(timed, options);
+        QVERIFY(!plain.contains("onset_delay"));
         QVERIFY(!plain.contains("bar_offset"));
         QVERIFY(!plain.contains(QByteArray::fromHex("ff5804")));
     }

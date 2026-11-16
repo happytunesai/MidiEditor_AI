@@ -27,12 +27,14 @@
 #include <QJsonObject>
 #include <QObject>
 
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
 #include "../src/generator/AudioResample.h"
 #include "../src/generator/MuScriptorGenerator.h"
 #include "../src/generator/MuScriptorTokens.h"
+#include "../src/generator/TranscribeCompare.h"
 #include "../src/generator/TranscribeMidi.h"
 
 using namespace MuScriptorTokens;
@@ -385,6 +387,271 @@ private slots:
         QCOMPARE(wide[20].channel, 15);
         QCOMPARE(wide.last().channel, 9);
         QVERIFY(TranscribeMidi::write({}, options).startsWith("MThd"));
+    }
+
+    void unsureNotesAreQuieter() {
+        TranscribeMidi::Options options;
+        // nothing merged: one velocity, whatever a note says
+        QCOMPARE(TranscribeMidi::velocityFor(0, options), 100);
+        QCOMPARE(TranscribeMidi::velocityFor(1, options), 100);
+        options.readings = 3;
+        QCOMPARE(TranscribeMidi::velocityFor(3, options), 100);
+        QCOMPARE(TranscribeMidi::velocityFor(2, options), 70);
+        QCOMPARE(TranscribeMidi::velocityFor(1, options), 40);
+        QCOMPARE(TranscribeMidi::velocityFor(0, options), 100);   // a note that was not counted
+        QCOMPARE(TranscribeMidi::velocityFor(5, options), 100);
+        options.readings = 4;
+        QCOMPARE(TranscribeMidi::velocityFor(3, options), 80);
+        QCOMPARE(TranscribeMidi::velocityFor(2, options), 60);
+        options.readings = 2;
+        options.velocity = 90;
+        QCOMPARE(TranscribeMidi::velocityFor(1, options), 36);
+        QCOMPARE(TranscribeMidi::velocityFor(2, options), 90);
+
+        // both writers carry it into the file
+        options.readings = 3;
+        options.velocity = 100;
+        Note sure{false, 0, 60, 0.0, 0.5};
+        sure.votes = 3;
+        Note unsure{false, 0, 64, 1.0, 1.5};
+        unsure.votes = 2;
+        int division = 0, format = 0;
+        QList<QList<ParsedEvent>> tracks = parse(TranscribeMidi::write({sure, unsure}, options), &division, &format);
+        QCOMPARE(int(tracks.size()), 2);
+        QCOMPARE(tracks[1][2].status, 0x90);
+        QCOMPARE(tracks[1][2].b, 100);
+        QCOMPARE(tracks[1][4].status, 0x90);
+        QCOMPARE(tracks[1][4].a, 64);
+        QCOMPARE(tracks[1][4].b, 70);
+        const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed({sure, unsure}, nullptr, BeatGrid::Options());
+        QCOMPARE(timed.notes[0].votes, 3);
+        QCOMPARE(timed.notes[1].votes, 2);
+        tracks = parse(TranscribeMidi::writeTimed(timed, options), &division, &format);
+        QCOMPARE(tracks[1][2].b, 100);
+        QCOMPARE(tracks[1][4].b, 70);
+    }
+
+    void shiftedReadingsComeBack() {
+        // 2.5 s of silence went in front: a note at 3.0 s there is at 0.5 s of the recording
+        const QList<Note> back = shiftedBack({{false, 0, 60, 3.0, 3.5},    // plain
+                                              {false, 0, 62, 2.0, 2.4},    // all of it in the silence: gone
+                                              {false, 0, 64, 2.25, 2.75},  // begins in the silence: from 0
+                                              {true, kDrumProgram, 36, 2.5, 2.5}},  // a hit at the very start: ends at 0, gone
+                                             2.5);
+        QCOMPARE(int(back.size()), 2);
+        QCOMPARE(back[0].pitch, 60);
+        QCOMPARE(back[0].onset, 0.5);
+        QCOMPARE(back[0].offset, 1.0);
+        QCOMPARE(back[1].pitch, 64);
+        QCOMPARE(back[1].onset, 0.0);
+        QCOMPARE(back[1].offset, 0.25);
+    }
+
+    void readingsMerged() {
+        const auto note = [](int program, int pitch, double on, double off) { return Note{false, program, pitch, on, off}; };
+        const auto hit = [](int pitch, double at) { return Note{true, kDrumProgram, pitch, at, at + 0.05}; };
+
+        // one reading: as it is, nothing counted
+        const QList<Note> alone = mergeReadings({{note(0, 60, 1.0, 2.0)}}, 3);
+        QCOMPARE(int(alone.size()), 1);
+        QCOMPARE(alone[0].votes, 0);
+        QVERIFY(mergeReadings({}, 1).isEmpty());
+
+        // three readings of one note: the median start and end, three votes
+        const QList<QList<Note>> three = {{note(0, 60, 1.00, 2.00), note(0, 72, 5.0, 6.0)},
+                                          {note(0, 60, 1.04, 2.30)},
+                                          {note(0, 60, 1.01, 2.10)}};
+        for (int need : {1, 2, 3}) {
+            const QList<Note> m = mergeReadings(three, need);
+            QCOMPARE(int(m.size()), need == 1 ? 2 : 1);   // the note only one reading has stays at "1 of 3" alone
+            QCOMPARE(m[0].pitch, 60);
+            QCOMPARE(m[0].onset, 1.01);
+            QCOMPARE(m[0].offset, 2.10);
+            QCOMPARE(m[0].votes, 3);
+            if (need == 1) QCOMPARE(m[1].votes, 1);
+        }
+
+        // two readings: the middle between them
+        const QList<Note> two = mergeReadings({{note(0, 60, 1.00, 2.00)}, {note(0, 60, 1.04, 2.02)}}, 2);
+        QCOMPARE(int(two.size()), 1);
+        QCOMPARE(two[0].onset, 1.02);
+        QCOMPARE(two[0].offset, 2.01);
+
+        // further apart than the window: two notes, each heard once
+        QVERIFY(mergeReadings({{note(0, 60, 1.00, 1.5)}, {note(0, 60, 1.06, 1.5)}}, 2).isEmpty());
+        QCOMPARE(int(mergeReadings({{note(0, 60, 1.00, 1.5)}, {note(0, 60, 1.06, 1.5)}}, 1).size()), 2);
+        QCOMPARE(int(mergeReadings({{note(0, 60, 1.00, 1.5)}, {note(0, 60, 1.06, 1.5)}}, 2, 0.1).size()), 1);
+
+        // a reading counts once per note: its quick repeat is a note of its own
+        const QList<Note> repeat = mergeReadings({{note(0, 60, 1.00, 1.02), note(0, 60, 1.03, 1.5)},
+                                                  {note(0, 60, 1.01, 1.5)}}, 1);
+        QCOMPARE(int(repeat.size()), 2);
+        QCOMPARE(repeat[0].votes, 2);
+        QCOMPARE(repeat[1].votes, 1);
+        QCOMPARE(repeat[1].onset, 1.03);
+
+        // the readings disagree about the instrument: one note, the majority's instrument
+        const QList<Note> majority = mergeReadings({{note(40, 72, 1.0, 2.0)}, {note(73, 72, 1.0, 2.0)},
+                                                    {note(73, 72, 1.02, 2.0)}}, 3);
+        QCOMPARE(int(majority.size()), 1);
+        QCOMPARE(majority[0].program, 73);
+        QCOMPARE(majority[0].votes, 3);
+        // even: the earliest reading's
+        const QList<Note> even = mergeReadings({{note(73, 72, 1.0, 2.0)}, {note(40, 72, 1.0, 2.0)}}, 2);
+        QCOMPARE(int(even.size()), 1);
+        QCOMPARE(even[0].program, 73);
+
+        // two instruments in unison stay two notes when the readings agree on both
+        const QList<Note> unison = mergeReadings({{note(40, 72, 1.0, 2.0), note(73, 72, 1.0, 2.0)},
+                                                  {note(40, 72, 1.01, 2.0), note(73, 72, 1.01, 2.0)}}, 2);
+        QCOMPARE(int(unison.size()), 2);
+        QVERIFY(unison[0].program != unison[1].program);
+        QCOMPARE(unison[0].votes, 2);
+        QCOMPARE(unison[1].votes, 2);
+        // ... also when a third reading heard neither: no reading is counted twice for one note
+        const QList<Note> unisonOfTwo = mergeReadings({{note(40, 72, 1.0, 2.0), note(73, 72, 1.0, 2.0)},
+                                                       {note(40, 72, 1.01, 2.0), note(73, 72, 1.01, 2.0)},
+                                                       {note(0, 50, 9.0, 9.5)}}, 2);
+        QCOMPARE(int(unisonOfTwo.size()), 2);
+        QCOMPARE(unisonOfTwo[0].votes, 2);
+        QCOMPARE(unisonOfTwo[1].votes, 2);
+
+        // a drum and a pitched note of the same number have nothing to do with each other;
+        // other pitches neither
+        const QList<Note> kinds = mergeReadings({{hit(38, 1.0), note(0, 60, 3.0, 4.0)},
+                                                 {note(0, 38, 1.0, 1.5), note(0, 61, 3.0, 4.0)}}, 2);
+        QVERIFY(kinds.isEmpty());
+        const QList<Note> drums = mergeReadings({{hit(38, 1.0)}, {hit(38, 1.03)}}, 2);
+        QCOMPARE(int(drums.size()), 1);
+        QVERIFY(drums[0].drum);
+        QCOMPARE(drums[0].votes, 2);
+
+        // drum hits can be asked less than notes: the hit one reading heard stays, the note does not
+        const QList<QList<Note>> mixed = {{hit(36, 1.0), note(0, 60, 1.0, 2.0), hit(38, 2.0)}, {hit(38, 2.01)}, {}};
+        QCOMPARE(int(mergeReadings(mixed, 2).size()), 1);            // the snare two readings have
+        const QList<Note> split = mergeReadings(mixed, 2, 0.05, 1);
+        QCOMPARE(int(split.size()), 2);
+        QVERIFY(split[0].drum && split[0].pitch == 36 && split[0].votes == 1);
+        QVERIFY(split[1].drum && split[1].pitch == 38 && split[1].votes == 2);
+        QCOMPARE(int(mergeReadings(mixed, 1, 0.05, 2).size()), 2);   // the other way round: the note and the snare
+        QVERIFY(!mergeReadings(mixed, 1, 0.05, 2)[0].drum);
+
+        // sorted by onset, and a pitch never overlaps itself afterwards
+        const QList<Note> sorted = mergeReadings({{note(0, 60, 2.0, 3.0), note(0, 60, 1.0, 2.2)},
+                                                  {note(0, 60, 2.0, 3.0), note(0, 60, 1.0, 2.2)}}, 2);
+        QCOMPARE(int(sorted.size()), 2);
+        QCOMPARE(sorted[0].onset, 1.0);
+        QCOMPARE(sorted[0].offset, 2.0);
+        QCOMPARE(sorted[1].onset, 2.0);
+    }
+
+    void documentAgainstReadings() {
+        using TranscribeCompare::DocumentNote;
+        const auto note = [](int pitch, double on) { return Note{false, 0, pitch, on, on + 0.4}; };
+        const auto hit = [](int pitch, double at) { return Note{true, kDrumProgram, pitch, at, at + 0.05}; };
+        const QList<DocumentNote> document = {{false, 60, 1.0},    // every reading has it
+                                              {false, 62, 2.0},    // one reading has it
+                                              {false, 64, 3.0},    // none
+                                              {true, 36, 1.0}};    // a drum hit one reading has
+        const QList<QList<Note>> readings = {{note(60, 1.02), note(62, 2.05), note(67, 5.0), hit(36, 1.0)},
+                                             {note(60, 1.0), note(67, 5.01)},
+                                             {note(60, 0.98), note(62, 2.2), note(69, 7.0)}};
+        TranscribeCompare::Options options;
+        TranscribeCompare::Result r = TranscribeCompare::compare(document, readings, options);
+        QCOMPARE(r.readings, 3);
+        QCOMPARE(r.heardBy, (QList<int>{3, 1, 0, 1}));
+        // what the readings heard and the document lacks, by onset, with their votes
+        QCOMPARE(int(r.missing.size()), 3);
+        QCOMPARE(r.missing[0].pitch, 62);     // the D a reading heard 200 ms late: too far to be the document's
+        QCOMPARE(r.missing[0].votes, 1);
+        QCOMPARE(r.missing[1].pitch, 67);
+        QCOMPARE(r.missing[1].votes, 2);
+        QCOMPARE(r.missing[2].pitch, 69);
+        QCOMPARE(r.missing[2].votes, 1);
+
+        // the tolerance decides: with 250 ms the late D is the document's (two readings then)
+        options.tolerance = 0.25;
+        r = TranscribeCompare::compare(document, readings, options);
+        QCOMPARE(r.heardBy[1], 2);            // both readings that have a D near count, 150 ms apart as they are
+        QCOMPARE(int(r.missing.size()), 2);
+        options.tolerance = 0.01;
+        r = TranscribeCompare::compare(document, readings, options);
+        QCOMPARE(r.heardBy[1], 0);            // 50 ms off is too far now
+        QCOMPARE(r.heardBy[0], 1);            // ... and so are 20 ms: only the reading that has the C on the spot
+
+        // another octave counts only when asked for, and never between drums and pitches
+        const QList<DocumentNote> low = {{false, 48, 1.0}, {true, 60, 1.0}, {false, 36, 1.0}, {true, 48, 1.0}};
+        options = TranscribeCompare::Options();
+        r = TranscribeCompare::compare(low, readings, options);
+        QCOMPARE(r.heardBy, (QList<int>{0, 0, 0, 0}));
+        options.anyOctave = true;
+        r = TranscribeCompare::compare(low, readings, options);
+        QCOMPARE(r.heardBy, (QList<int>{3, 0, 3, 0}));   // C3 and C2 are the readings' C4; drum 60 and 48 are not drum 36
+        // ... and a C in the document covers the C the readings heard
+        QVERIFY(std::none_of(r.missing.begin(), r.missing.end(), [](const Note &n) { return !n.drum && n.pitch == 60; }));
+        QVERIFY(std::any_of(r.missing.begin(), r.missing.end(), [](const Note &n) { return n.drum && n.pitch == 36; }));
+
+        // two heard notes in reach of one written note: the better attested one counts,
+        // whichever comes first - and a heard note is not "there" because the document
+        // has that pitch somewhere later
+        const QList<QList<Note>> twice = {{note(60, 9.95), note(60, 10.06), note(67, 5.0)},
+                                          {note(60, 9.95), note(67, 5.0)},
+                                          {note(60, 9.96)}};
+        r = TranscribeCompare::compare({{false, 60, 10.0}, {false, 67, 9.0}}, twice, TranscribeCompare::Options());
+        QCOMPARE(r.heardBy, (QList<int>{3, 0}));
+        QCOMPARE(int(r.missing.size()), 1);
+        QCOMPARE(r.missing[0].pitch, 67);
+        QCOMPARE(r.missing[0].onset, 5.0);
+        QCOMPARE(r.missing[0].votes, 2);
+        const QList<QList<Note>> twiceLater = {{note(60, 9.94), note(60, 10.05)}, {note(60, 10.05)}, {note(60, 10.06)}};
+        r = TranscribeCompare::compare({{false, 60, 10.0}}, twiceLater, TranscribeCompare::Options());
+        QCOMPARE(r.heardBy, (QList<int>{3}));
+        // every reading is asked by itself: three starts spread over 110 ms are three readings
+        // (merged, they would be a note of one reading and a note of two)
+        const QList<QList<Note>> spread = {{note(60, 9.95)}, {note(60, 10.02)}, {note(60, 10.06)}};
+        r = TranscribeCompare::compare({{false, 60, 10.0}}, spread, TranscribeCompare::Options());
+        QCOMPARE(r.heardBy, (QList<int>{3}));
+        QVERIFY(r.missing.isEmpty());
+        // a reading counts once, however often it has the pitch nearby
+        r = TranscribeCompare::compare({{false, 60, 10.0}}, {{note(60, 9.95), note(60, 10.06)}, {}}, TranscribeCompare::Options());
+        QCOMPARE(r.heardBy, (QList<int>{1}));
+
+        // one reading: has it or has it not
+        r = TranscribeCompare::compare(document, {readings[0]}, TranscribeCompare::Options());
+        QCOMPARE(r.heardBy, (QList<int>{1, 1, 0, 1}));
+        QCOMPARE(int(r.missing.size()), 1);
+        QCOMPARE(r.missing[0].votes, 1);
+        // none: nothing to say
+        r = TranscribeCompare::compare(document, {}, TranscribeCompare::Options());
+        QCOMPARE(r.readings, 0);
+        QCOMPARE(r.heardBy, (QList<int>{0, 0, 0, 0}));
+        QVERIFY(r.missing.isEmpty());
+    }
+
+    void shiftBetweenDocumentAndReadings() {
+        using TranscribeCompare::DocumentNote;
+        QList<Note> heard;
+        QList<DocumentNote> document, late;
+        for (int i = 0; i < 40; ++i) {
+            const int pitch = 48 + (i * 7) % 24;
+            const double at = 0.37 * i + (i % 3) * 0.004;
+            heard << Note{false, 0, pitch, at, at + 0.2};
+            document << DocumentNote{false, pitch, at};
+            late << DocumentNote{false, pitch, at + 0.95};   // written with the music 0.95 s later
+        }
+        TranscribeCompare::Offset offset = TranscribeCompare::likelyOffset(document, {heard, heard});
+        QCOMPARE(offset.seconds, 0.0);
+        QCOMPARE(offset.pairs, 40);
+        QCOMPARE(offset.pairsAtZero, 40);
+        offset = TranscribeCompare::likelyOffset(late, {heard, heard});
+        QVERIFY(qAbs(offset.seconds - 0.95) < 0.011);
+        QCOMPARE(offset.pairs, 40);
+        QVERIFY(offset.pairsAtZero < 10);
+        // outside the range searched: not found there
+        offset = TranscribeCompare::likelyOffset(late, {heard}, 0.5);
+        QVERIFY(qAbs(offset.seconds - 0.95) > 0.2);
+        QVERIFY(TranscribeCompare::likelyOffset({}, {heard}).pairs == 0);
+        QVERIFY(TranscribeCompare::likelyOffset(late, {}).pairs == 0);
     }
 
     void monoMix() {

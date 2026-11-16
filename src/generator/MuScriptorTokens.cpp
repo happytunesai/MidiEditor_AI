@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace MuScriptorTokens {
 
@@ -323,6 +324,143 @@ QList<Note> trimOverlaps(QList<Note> notes) {
         return a.offset < b.offset;
     });
     return out;
+}
+
+QList<Note> shiftedBack(QList<Note> notes, double seconds) {
+    QList<Note> out;
+    out.reserve(notes.size());
+    for (Note n : notes) {
+        n.onset -= seconds;
+        n.offset -= seconds;
+        if (n.offset <= 0.0) continue;
+        if (n.onset < 0.0) n.onset = 0.0;
+        out << n;
+    }
+    return out;
+}
+
+namespace {
+
+struct Heard {
+    int reading = 0;
+    Note note;
+};
+
+struct Cluster {
+    QList<Heard> heard;
+    double first = 0.0;   ///< the earliest onset in it
+    bool has(int reading) const {
+        for (const Heard &h : heard)
+            if (h.reading == reading) return true;
+        return false;
+    }
+    bool sharesAReadingWith(const Cluster &other) const {
+        for (const Heard &h : other.heard)
+            if (has(h.reading)) return true;
+        return false;
+    }
+};
+
+double median(std::vector<double> values) {
+    std::sort(values.begin(), values.end());
+    const size_t n = values.size();
+    return n % 2 ? values[n / 2] : 0.5 * (values[n / 2 - 1] + values[n / 2]);
+}
+
+} // namespace
+
+QList<Note> mergeReadings(const QList<QList<Note>> &readings, int need, double window, int needDrums) {
+    if (readings.isEmpty()) return {};
+    if (readings.size() == 1) return readings.first();
+
+    // every note with its reading, sorted so that one pitch of one instrument is a run in onset order
+    QList<Heard> pool;
+    for (int r = 0; r < readings.size(); ++r)
+        for (const Note &n : readings[r]) pool << Heard{r, n};
+    std::stable_sort(pool.begin(), pool.end(), [](const Heard &a, const Heard &b) {
+        if (a.note.drum != b.note.drum) return a.note.drum < b.note.drum;
+        if (a.note.pitch != b.note.pitch) return a.note.pitch < b.note.pitch;
+        if (a.note.program != b.note.program) return a.note.program < b.note.program;
+        if (a.note.onset != b.note.onset) return a.note.onset < b.note.onset;
+        return a.reading < b.reading;
+    });
+
+    // 1. the same instrument: the earliest free note opens a cluster and takes, from every
+    //    other reading, its first free note within the window
+    QList<Cluster> clusters;
+    QList<bool> used(pool.size(), false);
+    for (int i = 0; i < pool.size(); ++i) {
+        if (used[i]) continue;
+        used[i] = true;
+        Cluster c;
+        c.first = pool[i].note.onset;
+        c.heard << pool[i];
+        for (int j = i + 1; j < pool.size(); ++j) {
+            const Note &o = pool[j].note;
+            if (o.drum != pool[i].note.drum || o.pitch != pool[i].note.pitch || o.program != pool[i].note.program) break;
+            if (o.onset - c.first > window) break;
+            if (used[j] || c.has(pool[j].reading)) continue;
+            used[j] = true;
+            c.heard << pool[j];
+        }
+        clusters << c;
+    }
+
+    // 2. the same pitch on different instruments: clusters that no reading is in twice
+    std::stable_sort(clusters.begin(), clusters.end(), [](const Cluster &a, const Cluster &b) {
+        const Note &x = a.heard.first().note, &y = b.heard.first().note;
+        if (x.drum != y.drum) return x.drum < y.drum;
+        if (x.pitch != y.pitch) return x.pitch < y.pitch;
+        return a.first < b.first;
+    });
+    QList<Cluster> joined;
+    QList<bool> gone(clusters.size(), false);
+    for (int i = 0; i < clusters.size(); ++i) {
+        if (gone[i]) continue;
+        Cluster c = clusters[i];
+        for (int j = i + 1; j < clusters.size() && c.heard.size() < readings.size(); ++j) {
+            const Note &o = clusters[j].heard.first().note;
+            if (o.drum != c.heard.first().note.drum || o.pitch != c.heard.first().note.pitch) break;
+            if (clusters[j].first - c.first > window) break;
+            if (gone[j] || o.drum || c.sharesAReadingWith(clusters[j])) continue;
+            gone[j] = true;
+            c.heard << clusters[j].heard;
+        }
+        joined << c;
+    }
+
+    QList<Note> out;
+    for (const Cluster &c : joined) {
+        if (c.heard.size() < (c.heard.first().note.drum && needDrums > 0 ? needDrums : need)) continue;
+        std::vector<double> onsets, offsets;
+        // the instrument most readings named; the earliest reading's when they are even
+        int program = 0, best = 0, bestReading = int(readings.size());
+        for (const Heard &h : c.heard) {
+            onsets.push_back(h.note.onset);
+            offsets.push_back(h.note.offset);
+            int count = 0, firstReading = int(readings.size());
+            for (const Heard &o : c.heard) {
+                if (o.note.program != h.note.program) continue;
+                ++count;
+                firstReading = std::min(firstReading, o.reading);
+            }
+            if (count > best || (count == best && firstReading < bestReading)) {
+                best = count;
+                bestReading = firstReading;
+                program = h.note.program;
+            }
+        }
+        Note n = c.heard.first().note;
+        n.program = program;
+        n.onset = median(onsets);
+        n.offset = median(offsets);
+        n.votes = int(c.heard.size());
+        out << n;
+    }
+    // medians of different readings can leave a pitch overlapping itself by a few milliseconds
+    for (Note &n : out)
+        if (!n.drum && n.offset - n.onset < kMinNoteSeconds) n.offset = n.onset + kMinNoteSeconds;
+    return trimOverlaps(out);
 }
 
 } // namespace MuScriptorTokens
