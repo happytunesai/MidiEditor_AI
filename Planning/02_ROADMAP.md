@@ -14220,7 +14220,23 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
     so from three readings on the scout votes along. The scout and three limited ones, two
     of four = 0.590 / 0.614 / 0.813 (21 / 0); four limited ones = 0.590 / 0.614 / 0.818,
     no better for a fifth pass.
-  - Not measured yet: the original's beam search, and stems first (a third model).
+  - Stems first (torchaudio's Hybrid Demucs splits the recording into drums / bass / other /
+    vocals, each part read by itself with its instrument named; s_* in out_multi,
+    `muscriptor_stems_eval.py`): only the drums gain. Against the limited reading of the
+    mix (0.570 / 0.592 / 0.816): the drums from the drum part = 0.840 (precision 0.872 ->
+    0.899, recall 0.787 -> 0.800), joined with the mix's drum hits (either) = 0.846.
+    Everything pitched is worse: the bass notes from the bass part = 0.452 where the mix
+    has 0.622 (better in 3 of 18 songs), the four parts alone = 0.476 / 0.472, the mix
+    without its drum part read with the found list = 0.522 / 0.545; joining a part with
+    the mix (either) adds recall and costs more precision ("other": 0.534; voice: 0.657
+    instead of 0.632 of the sung notes found, all pitched 0.592 -> 0.571). The model is at
+    home in the full mix. Not built: 0.02 to 0.03 on the drums does not pay for a third
+    model (319 MB), its export and a separation pass.
+  - How many instruments: a free reading finds 1 to 7 instruments with at least 2 % of the
+    pitched notes (median 4) where the hand-made references have 5 to 15 tracks
+    (`muscriptor_instrument_counts.py`) - the model folds what plays onto a few groups, it
+    does not invent too many. A cap ("at most N") would cut the wrong way; not built.
+  - Not measured yet: the original's beam search.
   Built on that: `MuScriptorTokens::mergeReadings` (notes of different readings are one
   note at the same pitch within 50 ms - the same instrument first, then across
   instruments, a reading never counted twice; median start and end, the majority's
