@@ -14416,6 +14416,21 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   up, with the measured numbers in mind - audio before/after on the site, the Hugging
   Face account linked from the landing page, and one end-to-end run from a recording to
   an FFXIV-ready file as a test.
+  **Recordings from video sites (decided 2026-11-17):** the editor downloads nothing from
+  them - no link field, no helper around a downloader, also not with the audio kept in
+  memory only and deleted after the transcription: what is in question is getting at the
+  file past the site's protection, not what happens to it afterwards. Step 7's "video
+  link" above is dropped. Candidate instead, not scheduled: "Record what is playing" -
+  the Transcribe tab records the sound this PC plays (Windows loopback capture, of one
+  program where Windows allows it) into the recording it then transcribes. Nothing is
+  downloaded and no protection is touched; it is a general recorder (a DAW, a stream, a
+  rehearsal on the line-in), named after no site. It takes as long as the music lasts;
+  the transcription can run along in its 5 s pieces, so the result is there shortly
+  after the last note. To find out first: the editor has a decoder for files
+  (QAudioDecoder) but no capture yet, so this is new Windows code; whether a muted
+  output still records; tempo detection and further readings need the whole recording
+  and run after it. The download's condition stays what the model's authors ask: only
+  music the user has the rights to.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those
