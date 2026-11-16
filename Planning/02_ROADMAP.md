@@ -14233,15 +14233,15 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   (`MuScriptorTokens::foundInstruments`), the others are limited to them and the notes
   come from those with two readings (the limited one alone); with three or four the
   scout votes along, last, so that a limited reading names the instrument (two of three,
-  two of four, drum hits from any); the result names the instruments found. Real run with tempo detection, three readings, 164 s of audio in 81 s on
-  the graphics card: the scout found piano and drums; 1525 notes - 835 piano (two of
-  three), 690 drum hits (511 notes in all three readings, 496 in two, 518 hits in one);
-  three free readings had given 1027.
-  "First find the instruments", "Unsure notes quieter"; the summary says what the first
-  reading found and how many notes how many readings had. `transcribe_audio` got
-  `readings`, `agreement`, `findInstruments`, `markUnsure`. Real run (164 s, three
-  readings, with tempo detection): 1027 notes - 488 in three readings, 405 in two, 134
-  drum hits one reading heard.
+  two of four, drum hits from any); the result names the instruments found. The panel
+  has a group "Accuracy": knob "Readings", "Keep: ...", "First find the instruments",
+  "Unsure notes quieter"; the summary says what the first reading found and how many
+  notes how many readings had. `transcribe_audio` got `readings`, `agreement`,
+  `findInstruments`, `markUnsure`. Real runs (164 s of audio, with tempo detection, three
+  readings): free - 1027 notes, 488 in three readings, 405 in two, 134 drum hits one
+  reading heard; with the scout, 81 s on the graphics card - it found piano and drums,
+  1525 notes: 835 piano (two of three), 690 drum hits (511 notes in all three readings,
+  496 in two, 518 hits in one).
   **A document against its recording (2026-11-16): `compare_with_recording`.** The idea
   was MidiPilot cleaning a transcription with the recording. First tried: evidence from
   the audio without a model (a semitone spectrogram; how far a note's pitch stands out
