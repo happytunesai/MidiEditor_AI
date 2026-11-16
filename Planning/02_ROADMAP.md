@@ -14301,6 +14301,21 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   comfort (step 7), the branch review (step 8); where other users get a model from (the
   weights are gated: the user's own download converted in the editor, or a hosted export
   - the same open question as for Orpheus).
+- **Where a first user gets the models (looked at 2026-11-16, nothing built):** the
+  midi-composer family downloads in the model manager without an account (public repos
+  with an ONNX export). MuScriptor/muscriptor-small and -medium are gated ("auto": a free
+  Hugging Face account, the license accepted once on the model's page, a read token;
+  CC BY-NC 4.0) and hold only config.json + model.safetensors. The beat tracker's
+  checkpoint is in MuScriptor/assets (MIT, not gated); Orpheus is Apache-2.0, not gated,
+  .pth only. The MuScriptor export can be put together from the user's own
+  model.safetensors: the decoder is already a graph file plus an external data file, and
+  74 % of its values are a tensor of the weights file as is or transposed (cast to
+  float16); the rest are the attention's q / k / v (three slices of one tensor) and
+  tables that are computed (positions, classes, the frame mask). So: ship the graph and
+  a recipe, download with the user's token from the Settings' Hugging Face profile, build
+  the data file locally - the test is a data file identical to the Python export's.
+  Hosting a finished export instead needs no account for the user but passes on gated
+  weights; for the beat tracker and Orpheus hosting is covered by their licenses.
 
 ---
 
