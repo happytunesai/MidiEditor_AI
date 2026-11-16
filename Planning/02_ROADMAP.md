@@ -14236,6 +14236,11 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
     pitched notes (median 4) where the hand-made references have 5 to 15 tracks
     (`muscriptor_instrument_counts.py`) - the model folds what plays onto a few groups, it
     does not invent too many. A cap ("at most N") would cut the wrong way; not built.
+    One reading limited to the instruments the reference's track names say (4 to 10 per
+    song; reading oref) = 0.574 / 0.598 / 0.804, 10 songs better and 7 worse than the list
+    the scout found (0.570 / 0.592 / 0.816): naming the instruments by hand is as good as
+    the scout and saves its reading, it is not better. (The references are arrangements;
+    their instruments are not always the recording's.)
   - Not measured yet: the original's beam search.
   Built on that: `MuScriptorTokens::mergeReadings` (notes of different readings are one
   note at the same pitch within 50 ms - the same instrument first, then across
