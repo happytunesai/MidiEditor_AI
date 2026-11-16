@@ -6,6 +6,7 @@
 
 #include <QCheckBox>
 #include <QDesktopServices>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -24,6 +25,7 @@
 #include <QPushButton>
 #include <QSettings>
 #include <QStorageInfo>
+#include <QTextBrowser>
 #include <QTreeWidget>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -38,7 +40,10 @@ QString sizeText(qint64 megabytes) {
 
 qint64 onnxMegabytes(const QString &folder) {
     qint64 bytes = 0;
-    for (const QFileInfo &f : QDir(folder).entryInfoList({QStringLiteral("*.onnx")}, QDir::Files)) bytes += f.size();
+    // *.data: the weights of a graph that keeps them in a file of their own (decoder.onnx.data)
+    for (const QFileInfo &f : QDir(folder).entryInfoList({QStringLiteral("*.onnx"), QStringLiteral("*.data")}, QDir::Files)) {
+        bytes += f.size();
+    }
     return bytes / (1024 * 1024);
 }
 
@@ -57,7 +62,8 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
            "nothing leaves the PC. You choose which: they come from their authors' Hugging Face pages "
            "into %1, nothing is downloaded unasked. Sizes, licenses and availability are read live from "
            "Hugging Face. Any midi-composer ONNX export works: search for more, enter a repo id, or add "
-           "a folder of your own.")
+           "a folder of your own. Orpheus, the transcription model MuScriptor and its beat tracker are "
+           "copies converted for the editor.")
             .arg(QDir::toNativeSeparators(NativeModels::modelsRoot())),
         this);
     intro->setWordWrap(true);
@@ -190,7 +196,9 @@ QString NativeModelsDialog::statusOf(const Row &row) const {
     if (!_info.contains(key)) return tr("checking...");
     const NativeModels::RepoInfo &info = _info[key];
     if (info.gated) return tr("gated - request access on its page");
-    if (!info.compatible) return tr("no ONNX export");
+    if (!NativeModels::isAvailable(row.entry, info)) {
+        return row.entry.files.isEmpty() ? tr("no ONNX export") : tr("not complete on Hugging Face");
+    }
     return row.found ? tr("found - Download adds it") : tr("available");
 }
 
@@ -239,7 +247,8 @@ void NativeModelsDialog::refresh() {
             const NativeModels::RepoInfo info = _info.value(key);
             item->setText(0, row.entry.name);
             item->setText(1, row.entry.author);
-            item->setText(2, sizeText(known && info.onnxBytes > 0 ? info.onnxBytes >> 20 : row.entry.sizeMB));
+            const qint64 bytes = NativeModels::downloadBytes(row.entry, info);
+            item->setText(2, sizeText(known && bytes > 0 ? bytes >> 20 : row.entry.sizeMB));
             item->setText(3, known ? (info.license.isEmpty() ? tr("none stated") : info.license) : row.entry.license);
             item->setToolTip(0, row.entry.description);
             if (!known && !_infoError.contains(key) && !_asking.contains(key)) fetchInfo(row.entry.repo);
@@ -384,7 +393,8 @@ void NativeModelsDialog::updateButtons() {
     const bool installed = row && NativeModels::checkFolder(row->folder).isEmpty();
     const NativeModels::RepoInfo info = row ? _info.value(row->entry.repo.toLower()) : NativeModels::RepoInfo();
     const bool downloadable = row && !row->own && !installed && !info.gated
-                              && !_infoError.contains(row->entry.repo.toLower()) && (!info.ok || info.compatible);
+                              && !_infoError.contains(row->entry.repo.toLower())
+                              && (!info.ok || NativeModels::isAvailable(row->entry, info));
     _downloadButton->setEnabled(!busy && downloadable);
     _cancelButton->setEnabled(busy);
     _deleteButton->setEnabled(!busy && row && !row->own && installed);
@@ -399,9 +409,11 @@ void NativeModelsDialog::updateButtons() {
         _details->setText(tr("Your folder: %1").arg(QDir::toNativeSeparators(row->folder)));
         return;
     }
-    QString text = row->entry.description + QLatin1Char(' ')
-                   + tr("Source: huggingface.co/%1 - in the model lists as \"%2\".")
-                         .arg(row->entry.repo, NativeModels::displayName(row->entry));
+    QString text = row->entry.description + QLatin1Char(' ') + tr("Source: huggingface.co/%1.").arg(row->entry.repo)
+                   + QLatin1Char(' ') + whereUsed(row->entry);
+    if (!row->entry.terms.isEmpty()) {
+        text += QLatin1Char(' ') + tr("Its authors' conditions of use are shown before the download.");
+    }
     if (info.ok && !info.lastModified.isEmpty()) text += QLatin1Char(' ') + tr("Updated %1.").arg(info.lastModified.left(10));
     if (installed) text += QLatin1Char(' ') + tr("Folder: %1").arg(QDir::toNativeSeparators(row->folder));
     _details->setText(text);
@@ -413,11 +425,18 @@ void NativeModelsDialog::download() {
     const NativeModels::CatalogEntry entry = row->entry;
     const NativeModels::RepoInfo info = _info.value(entry.repo.toLower());
     const QString folder = NativeModels::folderOf(entry);
+    const bool found = row->found;   // the row is gone once a dialog has run
+    if (!entry.terms.isEmpty() && !confirmTerms(entry)) {
+        _status->setText(tr("%1 was not downloaded.").arg(entry.name));
+        return;
+    }
+    if (downloading()) return;
     if (!QDir().mkpath(folder)) {
         QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
         return;
     }
-    _bytesTotal = info.ok && info.onnxBytes > 0 ? info.onnxBytes : qint64(entry.sizeMB) * 1024 * 1024;
+    const qint64 known = NativeModels::downloadBytes(entry, info);
+    _bytesTotal = known > 0 ? known : qint64(entry.sizeMB) * 1024 * 1024;
     const QStorageInfo storage(folder);
     if (storage.isValid() && _bytesTotal > 0 && storage.bytesAvailable() < _bytesTotal * 11 / 10) {
         QMessageBox::warning(this, tr("Download"),
@@ -425,12 +444,10 @@ void NativeModelsDialog::download() {
                                  .arg(sizeText(_bytesTotal * 11 / 10 >> 20), sizeText(storage.bytesAvailable() >> 20)));
         return;
     }
-    if (row->found || !entry.builtIn) NativeModels::instance()->addRepo(entry.repo);  // it stays in the list
+    if (found || !entry.builtIn) NativeModels::instance()->addRepo(entry.repo);  // it stays in the list
     _downloading = entry;
     _downloading.hasConfig = info.ok ? info.hasConfig : entry.hasConfig;
-    _files.clear();
-    if (_downloading.hasConfig) _files << QStringLiteral("config.json");
-    _files << QStringLiteral("onnx/model_token.onnx") << QStringLiteral("onnx/model_base.onnx");
+    _files = NativeModels::downloadFiles(_downloading, _downloading.hasConfig);
     _done.clear();
     _bytesBefore = 0;
     _progress->setValue(0);
@@ -438,6 +455,56 @@ void NativeModelsDialog::download() {
     _status->setText(tr("Downloading %1 from huggingface.co/%2...").arg(entry.name, entry.repo));
     refresh();
     downloadNext();
+}
+
+QString NativeModelsDialog::whereUsed(const NativeModels::CatalogEntry &entry) {
+    switch (entry.family) {
+    case NativeModels::Family::MuScriptor:
+        return tr("It is \"%1\" in the Transcribe tab.").arg(NativeModels::displayName(entry));
+    case NativeModels::Family::BeatThis:
+        return tr("The Transcribe tab uses it to find tempo and bars.");
+    default:
+        return tr("It is \"%1\" in the model lists.").arg(NativeModels::displayName(entry));
+    }
+}
+
+bool NativeModelsDialog::confirmTerms(const NativeModels::CatalogEntry &entry) {
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Conditions of use - %1").arg(entry.name));
+    dialog.resize(640, 520);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *intro = new QLabel(
+        tr("%1 is the work of %2. Its weights are licensed %3 - <b>non-commercial use only</b> - and its authors "
+           "add the conditions below. What you download is a copy converted for the editor "
+           "(<a href=\"https://huggingface.co/%4\">huggingface.co/%4</a>); the same license and conditions apply "
+           "to it. The authors' own page: <a href=\"%5\">%5</a>")
+            .arg(entry.name.toHtmlEscaped(), entry.author.toHtmlEscaped(), entry.license.toHtmlEscaped(),
+                 entry.repo.toHtmlEscaped(), entry.termsUrl.toHtmlEscaped()),
+        &dialog);
+    intro->setWordWrap(true);
+    intro->setTextFormat(Qt::RichText);
+    intro->setOpenExternalLinks(true);
+    layout->addWidget(intro);
+    auto *text = new QTextBrowser(&dialog);
+    text->setOpenLinks(false);
+    text->setPlainText(entry.terms);  // the authors' words, unchanged
+    layout->addWidget(text, 1);
+    auto *license = new QLabel(tr("The license: <a href=\"https://creativecommons.org/licenses/by-nc/4.0/\">"
+                                  "creativecommons.org/licenses/by-nc/4.0</a>"),
+                               &dialog);
+    license->setTextFormat(Qt::RichText);
+    license->setOpenExternalLinks(true);
+    layout->addWidget(license);
+    auto *accept = new QCheckBox(tr("I have read the license and these conditions and accept them."), &dialog);
+    layout->addWidget(accept);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dialog);
+    QPushButton *go = buttons->addButton(tr("Download"), QDialogButtonBox::AcceptRole);
+    go->setEnabled(false);
+    layout->addWidget(buttons);
+    connect(accept, &QCheckBox::toggled, go, &QPushButton::setEnabled);
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    return dialog.exec() == QDialog::Accepted && accept->isChecked();
 }
 
 void NativeModelsDialog::downloadNext() {
@@ -517,7 +584,7 @@ void NativeModelsDialog::finishDownload(const QString &failure) {
                 break;
             }
         }
-        if (error.isEmpty() && !entry.hasConfig) {
+        if (error.isEmpty() && entry.files.isEmpty() && !entry.hasConfig) {
             // a fine-tune without config.json uses its base's tokenizer
             QFile config(QDir(folder).filePath(QStringLiteral("config.json")));
             if (config.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -537,7 +604,7 @@ void NativeModelsDialog::finishDownload(const QString &failure) {
     _downloading = NativeModels::CatalogEntry();
     _progress->setVisible(false);
     if (error.isEmpty()) {
-        _status->setText(tr("%1 is installed - choose \"%2\" as the model.").arg(entry.name, NativeModels::displayName(entry)));
+        _status->setText(tr("%1 is installed.").arg(entry.name) + QLatin1Char(' ') + whereUsed(entry));
         NativeModels::instance()->notifyChanged();
     } else {
         _status->setText(tr("Download of %1 stopped: %2").arg(entry.name, error));

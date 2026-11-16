@@ -135,7 +135,8 @@ void TranscribeWidget::buildUi() {
     _model->setMinimumContentsLength(12);
     modelRow->addWidget(_model, 1);
     auto *models = new QPushButton(tr("Models..."), content);
-    models->setToolTip(tr("Models that run inside the editor: add the folder of a MuScriptor export"));
+    models->setToolTip(tr("Models that run inside the editor: download MuScriptor and the beat tracker, or add the "
+                          "folder of an export of your own"));
     connect(models, &QPushButton::clicked, this, [this]() {
         NativeModelsDialog dialog(this);
         dialog.exec();
@@ -172,8 +173,9 @@ void TranscribeWidget::buildUi() {
     detectRow->addWidget(_tempoMode, 1);
     detectRow->addWidget(_meter, 1);
     tl->addLayout(detectRow);
-    _noBeatTracker = new QLabel(tr("No beat tracker is installed: add the folder of the beat-this export "
-                                   "(beat_frontend.onnx, beat_model.onnx, beat_this.json) with \"Models...\"."),
+    _noBeatTracker = new QLabel(tr("No beat tracker is installed: \"Models...\" downloads \"Beat This!\" (80 MB), or "
+                                   "adds the folder of an export of your own (beat_frontend.onnx, beat_model.onnx, "
+                                   "beat_this.json)."),
                                 tempoBox);
     _noBeatTracker->setWordWrap(true);
     tl->addWidget(_noBeatTracker);
@@ -259,8 +261,9 @@ void TranscribeWidget::buildUi() {
     connect(_scout, &QCheckBox::toggled, this, [this]() { updateUi(); });
     root->addWidget(readingBox);
 
-    _noModel = new QLabel(tr("No transcription model is installed. Add the folder of a MuScriptor export "
-                             "(frontend.onnx, decoder.onnx, muscriptor.json) with \"Models...\"."),
+    _noModel = new QLabel(tr("No transcription model is installed: \"Models...\" downloads \"MuScriptor small\" "
+                             "(about 210 MB), or adds the folder of an export of your own (frontend.onnx, "
+                             "decoder.onnx, muscriptor.json)."),
                           content);
     _noModel->setWordWrap(true);
     root->addWidget(_noModel);

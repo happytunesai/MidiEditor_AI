@@ -48,6 +48,124 @@ NativeModels *NativeModels::instance() {
     return s;
 }
 
+namespace {
+
+// The statement on MuScriptor's model page (the gate of
+// huggingface.co/MuScriptor/muscriptor-small), word for word - not translated.
+const char *const kMuScriptorTerms =
+    "MuScriptor is the result of a research collaboration between Mirelo and Kyutai whose purpose is to "
+    "transcribe audio to MIDI/music sheet. It is provided primarily for research purposes under the "
+    "CC BY-NC 4.0 licence supplemented by the below specific conditions of use.\n\n"
+    "Specific conditions of use: MuScriptor and any generated content by MuScriptor are provided as is "
+    "without any warranty of any kind, including but not limited to any warranty of non-infringement. Use of "
+    "MuScriptor and its output must comply with all applicable laws and must not result in, involve, or "
+    "facilitate any illegal or unauthorized activity. Prohibited uses include, without limitation, inputting "
+    "music files and transcribing them to MIDI/music sheet without having all the necessary rights, including "
+    "intellectual property rights, under applicable laws. Accordingly, users of MuScriptor undertake and "
+    "warrant to have all the necessary rights, including intellectual property rights, in connection with "
+    "their use of MuScriptor and its output. We disclaim all liability for any non-compliant use and users of "
+    "MuScriptor shall indemnify, defend, and hold harmless Mirelo and Kyutai from and against any and all "
+    "claims, damages, losses, liabilities, and expenses (including reasonable attorneys' fees) incurred by "
+    "Mirelo and/or Kyutai arising out of or resulting from their failure to comply with the terms of the "
+    "CC BY-NC 4.0 licence and/or these specific conditions of use.";
+
+/** The exports made for the editor: converted copies of other authors' models
+ *  in the project's own repos. README.md is each repo's model page - who made
+ *  the original, what was changed, the license - and comes along. */
+QList<NativeModels::CatalogEntry> projectExports() {
+    using Family = NativeModels::Family;
+    const QString account = NativeModels::projectAccount() + QLatin1Char('/');
+    QList<NativeModels::CatalogEntry> out;
+    {
+        NativeModels::CatalogEntry e;
+        e.id = QStringLiteral("muscriptor-small");
+        e.name = QStringLiteral("MuScriptor small");
+        e.author = QStringLiteral("Kyutai x Mirelo");
+        e.repo = account + QStringLiteral("muscriptor-small-onnx");
+        e.license = QStringLiteral("CC BY-NC 4.0");
+        e.description = NativeModels::tr("Turns a recording into MIDI (the Transcribe tab). The authors' weights "
+                                         "converted for the editor - non-commercial use only.");
+        e.sizeMB = 212;
+        e.hasConfig = false;
+        e.family = Family::MuScriptor;
+        e.files = {QStringLiteral("frontend.onnx"), QStringLiteral("decoder.onnx"), QStringLiteral("decoder.onnx.data"),
+                   QStringLiteral("muscriptor.json"), QStringLiteral("README.md")};
+        e.terms = QString::fromLatin1(kMuScriptorTerms);
+        e.termsUrl = QStringLiteral("https://huggingface.co/MuScriptor/muscriptor-small");
+        out << e;
+    }
+    {
+        NativeModels::CatalogEntry e;
+        e.id = QStringLiteral("beat-this");
+        e.name = QStringLiteral("Beat This! (beat tracker)");
+        e.author = QStringLiteral("JKU Linz");
+        e.repo = account + QStringLiteral("beat-this-onnx");
+        e.license = QStringLiteral("MIT");
+        e.description = NativeModels::tr("Finds tempo, bars and time signature for a transcription. The authors' "
+                                         "model converted for the editor.");
+        e.sizeMB = 80;
+        e.hasConfig = false;
+        e.family = Family::BeatThis;
+        e.files = {QStringLiteral("beat_frontend.onnx"), QStringLiteral("beat_model.onnx"),
+                   QStringLiteral("beat_this.json"), QStringLiteral("LICENSE"), QStringLiteral("README.md")};
+        out << e;
+    }
+    const auto orpheus = [&](const QString &id, const QString &name, const QString &repo, const QString &what, int mb) {
+        NativeModels::CatalogEntry e;
+        e.id = id;
+        e.name = name;
+        e.author = QStringLiteral("Project Los Angeles");
+        e.repo = account + repo;
+        e.license = QStringLiteral("Apache-2.0");
+        e.description = what;
+        e.sizeMB = mb;
+        e.hasConfig = false;
+        e.family = Family::Orpheus;
+        e.files = {QStringLiteral("orpheus.onnx"), QStringLiteral("orpheus.json"), QStringLiteral("README.md")};
+        out << e;
+    };
+    orpheus(QStringLiteral("orpheus-medium"), QStringLiteral("Orpheus medium"), QStringLiteral("orpheus-medium-onnx"),
+            NativeModels::tr("Orpheus Music Transformer, the base model, converted for the editor (4 bit): continue, "
+                             "compose, re-pitch."),
+            411);
+    orpheus(QStringLiteral("orpheus-large-ft"), QStringLiteral("Orpheus large (quality fine-tune)"),
+            QStringLiteral("orpheus-large-ft-onnx"),
+            NativeModels::tr("Orpheus Music Transformer, the large quality fine-tune, converted for the editor "
+                             "(4 bit): more detail, slower."),
+            572);
+    return out;
+}
+
+} // namespace
+
+QString NativeModels::projectAccount() {
+    return QStringLiteral("happytunesai");
+}
+
+QStringList NativeModels::downloadFiles(const CatalogEntry &entry, bool hasConfig) {
+    if (!entry.files.isEmpty()) return entry.files;
+    QStringList files;
+    if (hasConfig) files << QStringLiteral("config.json");
+    files << QStringLiteral("onnx/model_token.onnx") << QStringLiteral("onnx/model_base.onnx");
+    return files;
+}
+
+qint64 NativeModels::downloadBytes(const CatalogEntry &entry, const RepoInfo &info) {
+    if (!info.ok) return 0;
+    if (entry.files.isEmpty()) return info.onnxBytes;
+    qint64 bytes = 0;
+    for (const QString &f : entry.files) bytes += info.files.value(f, 0);
+    return bytes;
+}
+
+bool NativeModels::isAvailable(const CatalogEntry &entry, const RepoInfo &info) {
+    if (!info.ok) return false;
+    if (entry.files.isEmpty()) return info.compatible;
+    for (const QString &f : entry.files)
+        if (!info.files.contains(f)) return false;
+    return true;
+}
+
 QList<NativeModels::CatalogEntry> NativeModels::catalog() {
     // The starting list: midi-composer's models with an ONNX export and the
     // v2 tokenizer (the Space's list without the v1 model). Sizes and
@@ -73,6 +191,7 @@ QList<NativeModels::CatalogEntry> NativeModels::catalog() {
          tr("A community model built like tv2o-medium."), 895, true},
     };
     QList<CatalogEntry> entries = builtIn;
+    entries << projectExports();
     for (const QString &repo : savedRepos()) {
         bool known = false;
         for (const CatalogEntry &e : entries) known = known || e.repo.compare(repo, Qt::CaseInsensitive) == 0;
@@ -144,6 +263,7 @@ NativeModels::RepoInfo NativeModels::parseRepoInfo(const QJsonObject &json) {
         const QJsonObject f = v.toObject();
         const QString name = f.value(QStringLiteral("rfilename")).toString();
         const qint64 size = qint64(f.value(QStringLiteral("size")).toDouble());
+        if (!name.isEmpty()) info.files.insert(name, size);
         if (name == QLatin1String("onnx/model_base.onnx")) {
             base = true;
             info.onnxBytes += size;

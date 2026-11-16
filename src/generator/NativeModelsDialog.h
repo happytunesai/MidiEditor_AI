@@ -8,6 +8,9 @@
  * or a repo id they enter (only compatible ones: both ONNX files, tokenizer
  * v2) - downloaded from the authors' repos into <data dir>/models; or a folder
  * of their own. Sizes, licenses and availability come live from the Hub API.
+ * The exports made for the editor (Orpheus, MuScriptor, the beat tracker) are
+ * in the same list; MuScriptor's conditions of use are confirmed before its
+ * download.
  */
 
 #include "NativeModels.h"
@@ -61,6 +64,12 @@ private:
     void search();
     void checkCandidate(const QString &repo, bool entered);
     void download();
+    /** The authors' conditions of use of a model that has some: shown, and
+     *  true only when the user ticked that they accept them. Asked before
+     *  every download of it; nothing is stored. */
+    bool confirmTerms(const NativeModels::CatalogEntry &entry);
+    /** Where an installed model shows up ("... in the Transcribe tab"). */
+    static QString whereUsed(const NativeModels::CatalogEntry &entry);
     void downloadNext();
     void finishDownload(const QString &error);
     void cancelDownload();

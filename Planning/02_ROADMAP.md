@@ -14316,6 +14316,21 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   the data file locally - the test is a data file identical to the Python export's.
   Hosting a finished export instead needs no account for the user but passes on gated
   weights; for the beat tracker and Orpheus hosting is covered by their licenses.
+  **Decided and built (2026-11-16):** the exports are hosted, in the project's own
+  Hugging Face account (`happytunesai`: muscriptor-small-onnx, beat-this-onnx,
+  orpheus-medium-onnx, orpheus-large-ft-onnx; each model page names the original, its
+  authors, the changes and the license). No gate on Hugging Face for MuScriptor: a gate
+  can only be accepted in a browser, with an account, and the download would then need
+  the user's token - instead the model manager shows the authors' conditions (their
+  words) with the license and asks for a tick before that download; nothing is stored,
+  it asks every time. `NativeModels::CatalogEntry` got a family, a list of files (an
+  export's own layout; empty = midi-composer's), `terms` / `termsUrl`;
+  `downloadFiles` / `downloadBytes` / `isAvailable` decide from the Hub's answer what is
+  fetched and whether it is all there; README.md (and the beat tracker's LICENSE) come
+  along into the model's folder. The Transcribe tab's and Orpheus's "no model" hints
+  point to the download. Open: the upload itself (the folders are prepared outside the
+  repository), then a real download of each in the editor - until the repos exist the
+  four rows say "not on Hugging Face anymore".
 
 ---
 

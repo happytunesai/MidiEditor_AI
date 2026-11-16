@@ -68,8 +68,8 @@ QJsonArray instrumentNames() {
 QString resolveModel(const QString &wanted, QString *error) {
     const QList<NativeModels::Model> models = NativeModels::transcribers();
     if (models.isEmpty()) {
-        *error = QStringLiteral("No transcription model is installed (Transcribe tab > Models...: add the folder of a "
-                                "MuScriptor export).");
+        *error = QStringLiteral("No transcription model is installed (Transcribe tab > Models...: download "
+                                "\"MuScriptor small\").");
         return QString();
     }
     if (!wanted.isEmpty()) {

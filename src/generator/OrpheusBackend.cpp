@@ -215,7 +215,7 @@ void OrpheusBackend::start(const MidiComposerBackend::Request &request) {
     }
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
         emit failed(tr("Re-pitching runs with a native Orpheus model only (MidiCreator > Models...: "
-                       "a folder with orpheus.onnx)."));
+                       "download one)."));
         return;
     }
     _seedUsed = -1;

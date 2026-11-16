@@ -11,6 +11,9 @@
  *  4. Names: "<name> (native)", "<folder> (native, own)", numbering, the first
  *     version's single name; the starting list is consistent.
  *  5. Families: a folder with orpheus.onnx is Orpheus (and usable).
+ *     The exports made for the editor (Orpheus, MuScriptor, the beat tracker):
+ *     their file lists, what the Hub must hold for them, and the conditions of
+ *     use MuScriptor's download asks to accept.
  *  6. NativeDevice: where the CUDA 12 / cuDNN 9 DLLs are looked for (toolkits
  *     newest first, cuDNN's install layout, PATH), version text.
  */
@@ -146,6 +149,96 @@ private slots:
         QVERIFY(NativeModels::catalogEntry(QStringLiteral("music-llama"), &e));
         QCOMPARE(e.author, QStringLiteral("asigalov61"));
     }
+    void projectExports_filesAndTerms() {
+        // the exports made for the editor: a fixed list of files each, in the project's own repos
+        NativeModels::CatalogEntry mus, beat, medium, large, composer;
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("muscriptor-small"), &mus));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("beat-this"), &beat));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("orpheus-medium"), &medium));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("orpheus-large-ft"), &large));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("tv2o-medium"), &composer));
+        QCOMPARE(mus.family, NativeModels::Family::MuScriptor);
+        QCOMPARE(beat.family, NativeModels::Family::BeatThis);
+        QCOMPARE(medium.family, NativeModels::Family::Orpheus);
+        QCOMPARE(large.family, NativeModels::Family::Orpheus);
+        QCOMPARE(composer.family, NativeModels::Family::MidiComposer);
+        for (const NativeModels::CatalogEntry &e : {mus, beat, medium, large}) {
+            QVERIFY2(e.repo.startsWith(NativeModels::projectAccount() + QLatin1Char('/')), qPrintable(e.repo));
+            QVERIFY(e.builtIn);
+            // the model page (origin, changes, license) comes along with every one of them
+            QVERIFY2(e.files.contains(QStringLiteral("README.md")), qPrintable(e.id));
+            QCOMPARE(NativeModels::downloadFiles(e, true), e.files);  // a config.json plays no part
+            QCOMPARE(NativeModels::downloadFiles(e, false), e.files);
+        }
+        // what the editor needs to see the folder as that family is in the list
+        for (const char *f : {"frontend.onnx", "decoder.onnx", "decoder.onnx.data", "muscriptor.json"})
+            QVERIFY2(mus.files.contains(QLatin1String(f)), f);
+        for (const char *f : {"beat_frontend.onnx", "beat_model.onnx", "beat_this.json", "LICENSE"})
+            QVERIFY2(beat.files.contains(QLatin1String(f)), f);
+        QVERIFY(medium.files.contains(QStringLiteral("orpheus.onnx")) && medium.files.contains(QStringLiteral("orpheus.json")));
+        QVERIFY(medium.repo != large.repo);
+
+        // only MuScriptor's authors attach conditions: their words, the license, where they state them
+        QVERIFY(mus.terms.contains(QStringLiteral("CC BY-NC 4.0")));
+        QVERIFY(mus.terms.contains(QStringLiteral("Mirelo and Kyutai")));
+        QVERIFY(mus.terms.contains(QStringLiteral("without having all the necessary rights")));
+        QVERIFY(mus.terms.contains(QStringLiteral("indemnify, defend, and hold harmless")));
+        QCOMPARE(mus.termsUrl, QStringLiteral("https://huggingface.co/MuScriptor/muscriptor-small"));
+        QCOMPARE(mus.license, QStringLiteral("CC BY-NC 4.0"));
+        for (const NativeModels::CatalogEntry &e : NativeModels::catalog())
+            QVERIFY2(e.terms.isEmpty() == (e.id != QLatin1String("muscriptor-small")), qPrintable(e.id));
+
+        // the midi-composer layout: the two graphs, config.json when the repo has one
+        QVERIFY(composer.files.isEmpty());
+        QCOMPARE(NativeModels::downloadFiles(composer, true),
+                 QStringList({QStringLiteral("config.json"), QStringLiteral("onnx/model_token.onnx"),
+                              QStringLiteral("onnx/model_base.onnx")}));
+        QCOMPARE(NativeModels::downloadFiles(composer, false),
+                 QStringList({QStringLiteral("onnx/model_token.onnx"), QStringLiteral("onnx/model_base.onnx")}));
+    }
+
+    void projectExports_whatTheHubHolds() {
+        NativeModels::CatalogEntry mus, composer;
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("muscriptor-small"), &mus));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("tv2o-medium"), &composer));
+        const NativeModels::RepoInfo full = NativeModels::parseRepoInfo(QJsonDocument::fromJson(R"({
+            "id": "happytunesai/muscriptor-small-onnx", "cardData": {"license": "cc-by-nc-4.0"},
+            "siblings": [
+                {"rfilename": ".gitattributes", "size": 1500},
+                {"rfilename": "README.md", "size": 4000},
+                {"rfilename": "frontend.onnx", "size": 6776915},
+                {"rfilename": "decoder.onnx", "size": 34592},
+                {"rfilename": "decoder.onnx.data", "size": 214695936},
+                {"rfilename": "muscriptor.json", "size": 550}
+            ]})").object());
+        QVERIFY(full.ok);
+        QVERIFY(!full.compatible);  // no midi-composer export - and it does not have to be one
+        QCOMPARE(full.files.value(QStringLiteral("decoder.onnx.data")), qint64(214695936));
+        QVERIFY(NativeModels::isAvailable(mus, full));
+        QCOMPARE(NativeModels::downloadBytes(mus, full), qint64(4000) + 6776915 + 34592 + 214695936 + 550);  // not .gitattributes
+        QVERIFY(!NativeModels::isAvailable(composer, full));
+
+        // the weights' file is missing: not offered
+        const NativeModels::RepoInfo part = NativeModels::parseRepoInfo(QJsonDocument::fromJson(R"({
+            "id": "happytunesai/muscriptor-small-onnx",
+            "siblings": [{"rfilename": "README.md", "size": 4000}, {"rfilename": "frontend.onnx", "size": 6776915},
+                         {"rfilename": "decoder.onnx", "size": 34592}, {"rfilename": "muscriptor.json", "size": 550}]})").object());
+        QVERIFY(!NativeModels::isAvailable(mus, part));
+
+        // nothing known yet (offline, not asked): no size, not available
+        QCOMPARE(NativeModels::downloadBytes(mus, NativeModels::RepoInfo()), qint64(0));
+        QVERIFY(!NativeModels::isAvailable(mus, NativeModels::RepoInfo()));
+
+        // the midi-composer layout keeps counting its two graphs only
+        const NativeModels::RepoInfo llama = NativeModels::parseRepoInfo(QJsonDocument::fromJson(R"({
+            "id": "skytnt/midi-model-tv2o-medium",
+            "siblings": [{"rfilename": "config.json", "size": 2016}, {"rfilename": "model.safetensors", "size": 467000000},
+                         {"rfilename": "onnx/model_base.onnx", "size": 800}, {"rfilename": "onnx/model_token.onnx", "size": 95}]})").object());
+        QVERIFY(NativeModels::isAvailable(composer, llama));
+        QCOMPARE(NativeModels::downloadBytes(composer, llama), qint64(895));
+        QVERIFY(!NativeModels::isAvailable(mus, llama));
+    }
+
     void family_orpheusFolder() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

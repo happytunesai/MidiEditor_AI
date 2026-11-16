@@ -675,7 +675,7 @@ bool MidiCreatorWidget::selectNativeOrpheus() {
 void MidiCreatorWidget::prepareRepitchSelection() {
     _modeRepitch->setChecked(true);
     if (!selectNativeOrpheus()) {
-        setStatus(tr("Re-pitching needs a native Orpheus model: add a folder with orpheus.onnx in "
+        setStatus(tr("Re-pitching needs a native Orpheus model: download one in "
                      "\"Models...\"."), true);
     }
     updateModeUi();
@@ -826,7 +826,7 @@ void MidiCreatorWidget::generate() {
     MidiSnippet::Result prompt;
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
         if (!NativeModels::isOrpheusName(request.model) && !selectNativeOrpheus()) {
-            setStatus(tr("Re-pitching needs a native Orpheus model: add a folder with orpheus.onnx in "
+            setStatus(tr("Re-pitching needs a native Orpheus model: download one in "
                          "\"Models...\"."), true);
             return;
         }

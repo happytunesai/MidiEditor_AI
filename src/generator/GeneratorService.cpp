@@ -489,7 +489,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     }
     if (repitchJob && !(NativeModels::isOrpheusName(request.model) && OrpheusBackend::nativeAvailable())) {
         *error = tr("Re-pitching runs with a native Orpheus model: choose one as the model (MidiCreator > "
-                    "Models... adds a folder with orpheus.onnx).");
+                    "Models... downloads one).");
         return 0;
     }
     if (repitchJob && request.repitch.isEmpty()) {

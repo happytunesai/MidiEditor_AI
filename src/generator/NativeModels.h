@@ -22,8 +22,15 @@
  * fourth is its helper: the beat tracker beat-this (beat_frontend.onnx +
  * beat_model.onnx + beat_this.json) finds tempo and bars for a transcription
  * and is in no list at all. A folder's files tell which.
+ *
+ * The exports made for the editor (Orpheus, MuScriptor, the beat tracker) are
+ * in the starting list too: converted copies in the project's own Hugging Face
+ * repos, each a fixed list of files. MuScriptor's authors attach conditions of
+ * use to their weights - the model manager shows them and asks before that
+ * download (CatalogEntry::terms).
  */
 
+#include <QHash>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -34,6 +41,7 @@ class NativeModels : public QObject {
     Q_OBJECT
 
 public:
+    enum class Family { MidiComposer, Orpheus, MuScriptor, BeatThis };
     struct CatalogEntry {
         QString id;           ///< folder name under modelsRoot()
         QString name;         ///< shown name
@@ -44,8 +52,16 @@ public:
         int sizeMB = 0;       ///< both .onnx files, as last known (0 = unknown)
         bool hasConfig = true;  ///< config.json in the repo (fine-tunes may reuse the base's tokenizer)
         bool builtIn = true;  ///< the starting list; else found/entered by the user
+        Family family = Family::MidiComposer;
+        /// An export made for the editor: exactly these files of the repo, all
+        /// into the model's folder. Empty = the midi-composer layout
+        /// (onnx/model_base.onnx, onnx/model_token.onnx).
+        QStringList files;
+        /// Conditions the weights' authors attach to their use, in their words:
+        /// shown and to be accepted before the download. Empty = none.
+        QString terms;
+        QString termsUrl;     ///< where the authors state them
     };
-    enum class Family { MidiComposer, Orpheus, MuScriptor, BeatThis };
     struct Model {
         QString name;         ///< as in the model lists
         QString folder;
@@ -60,6 +76,7 @@ public:
         bool hasConfig = false;
         bool gated = false;       ///< needs an access request on Hugging Face
         qint64 onnxBytes = 0;
+        QHash<QString, qint64> files;  ///< every file of the repo with its size
         QString license;          ///< empty = none stated
         QString lastModified;
     };
@@ -83,6 +100,15 @@ public:
     static QString modelsRoot();
     static QString folderOf(const CatalogEntry &entry);
     static QString displayName(const CatalogEntry &entry);
+    /** The Hugging Face account the editor's own exports are published under. */
+    static QString projectAccount();
+    /** The repo paths a download of an entry fetches; hasConfig = the repo has
+     *  a config.json (midi-composer layout only). */
+    static QStringList downloadFiles(const CatalogEntry &entry, bool hasConfig);
+    /** Their size as the Hub reports it; 0 when it is not known. */
+    static qint64 downloadBytes(const CatalogEntry &entry, const RepoInfo &info);
+    /** Does the repo hold what the entry needs (per the Hub's answer)? */
+    static bool isAvailable(const CatalogEntry &entry, const RepoInfo &info);
     /** Download URL of a file of \a repo. */
     static QString fileUrl(const QString &repo, const QString &path);
     /** Hub API: a repo's files with sizes, license, gated; a model search. */
