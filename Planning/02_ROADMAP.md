@@ -14398,6 +14398,24 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   unchanged. Not built: MCP progress notifications on the open request - whether a client
   extends its time limit on them is the client's choice, the status tool works with all.
   Open: a real client run through a long job with the new answers.
+  **Before the release - from an outside second opinion (2026-11-16), what is taken up:**
+  (1) model downloads get the same check the runtime has: the Hub's answer carries the
+  SHA-256 of every large file, compare it after the download (today a model file is only
+  renamed from .part, never checked); (2) a broken download continues where it stopped
+  (HTTP range) instead of starting over - the largest files are 600 MB; (3) a graphics
+  card that runs out of memory during a job says so in plain words and names the way out
+  (the processor, or closing what holds the memory) - today the runtime's own text is
+  shown; a model that does not fit at load time already falls back to the processor;
+  (4) "Free memory": the transcriber unloads its models after every job, the generators
+  keep theirs loaded for the next run - a button (Monitor tab) lets go of them, for
+  whoever goes back to a game; (5) after a transcription with several readings, one click
+  selects the unsure notes (below full velocity) so they can be heard or handed to
+  MidiPilot. Not taken up: a pause between status calls for MCP clients (get_job_status
+  waits itself, and the server's rate limit holds). For the release itself: transcription
+  with the check against the recording as the lead feature - shown as a draft to clean
+  up, with the measured numbers in mind - audio before/after on the site, the Hugging
+  Face account linked from the landing page, and one end-to-end run from a recording to
+  an FFXIV-ready file as a test.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those
