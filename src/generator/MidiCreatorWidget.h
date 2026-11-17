@@ -85,7 +85,7 @@ private:
     void showJob(int jobId);
     void openVariant(int index);
     void insertVariant(int index);
-    /** Plays variant  index on its own;  newPart: a continuation from where
+    /** Plays variant \a index on its own; \a newPart: a continuation from where
      *  the prompt ended (else with the bars it continued from). */
     void playVariant(int index, bool newPart);
     void setBusy(bool busy);

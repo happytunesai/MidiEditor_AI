@@ -84,6 +84,11 @@ struct Plan {
 /** Parses and validates a plan (code fences and text around the JSON object
  *  are tolerated). */
 Plan parse(const QString &text);
+/** A plan the language model is still writing: its text up to the last
+ *  complete object or array (e.g. the last finished section), closed and
+ *  parsed. ok once the band and one section are there; from the band on the
+ *  fields read so far (title, bpm, band ...) are filled in also when not ok. */
+Plan parsePartial(const QString &text);
 /** The plan as indented JSON (for the plan editor). */
 QString toJson(const Plan &plan);
 /** One line per section: "Intro 8 bars compose (accordion, whistle)". */

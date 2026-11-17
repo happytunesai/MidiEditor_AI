@@ -6,6 +6,9 @@
  * Suno-style surface between MidiPilot and the MidiCreator tab:
  * - a brief (style, song, exclude, length, weirdness, accuracy) the language
  *   model turns into a plan; a chat line changes the plan;
+ * - the planner's conversation, live: the request, its thinking summary (when
+ *   the provider sends one) and every section as soon as it is written - the
+ *   table fills while the plan streams in;
  * - the plan as a section table (and as editable JSON);
  * - the build with a live log: what the planner does, what the MIDI model
  *   generates and which variant was picked for which reason.
@@ -31,6 +34,8 @@ class QProgressBar;
 class QPushButton;
 class QScrollArea;
 class QSlider;
+class QTextEdit;
+class QTimer;
 class QToolButton;
 class QTreeWidget;
 
@@ -64,6 +69,18 @@ private:
     void refinePlan();
     void onPlanText();
     void showPlan();
+    /** The plan's header and section table (\a writing: one still streaming in). */
+    void showSections(const SongPlan::Plan &plan, bool writing);
+    QString sectionHow(const SongPlan::Plan &plan, const SongPlan::Section &s) const;
+    // ---- the planner's conversation ----
+    void plannerRequest(const QString &model, const QString &request, bool change);
+    void plannerWriting();
+    void plannerThinking(const QString &delta);
+    /** Lists the sections of \a plan not listed yet (a change: only what differs). */
+    void plannerAnnounce(const SongPlan::Plan &plan);
+    void plannerSay(const QString &html);
+    void plannerDone(bool ok, const QString &text);
+    void updatePlannerState();
     void build();
     void resume();
     void updateButtons();
@@ -85,6 +102,20 @@ private:
     KnobWidget *_weirdness = nullptr;
     KnobWidget *_accuracy = nullptr;
     QPushButton *_planButton = nullptr;
+    QToolButton *_plannerToggle = nullptr;
+    QWidget *_plannerPanel = nullptr;
+    QTextEdit *_planner = nullptr;      ///< the planner's conversation
+    QLabel *_plannerState = nullptr;    ///< "Thinking... 12 s", "Writing: 6 sections"
+    QTimer *_plannerClock = nullptr;
+    QTimer *_writingTimer = nullptr;    ///< the streamed text is read at most every 120 ms
+    qint64 _plannerStarted = 0;         ///< ms since epoch the request went out
+    QString _writing;                   ///< the planner's answer so far
+    SongPlan::Plan _planBefore;         ///< a change: the plan it starts from
+    bool _refining = false;
+    bool _thinkingOpen = false;
+    int _announced = 0;                 ///< sections listed in the conversation so far
+    bool _headerAnnounced = false;
+    int _changedSections = 0;
     QLabel *_planHeader = nullptr;
     QTreeWidget *_sections = nullptr;
     QLabel *_warnings = nullptr;

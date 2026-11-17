@@ -50,6 +50,20 @@ SongBuilder *SongBuilder::instance() {
 SongBuilder::SongBuilder(QObject *parent) : QObject(parent), _ai(new AiClient(this)) {
     connect(_ai, &AiClient::responseReceived, this,
             [this](const QString &content, const QJsonObject &) { onAiResponse(content); });
+    // the plan streams in (a request that cannot stream ends in responseReceived)
+    connect(_ai, &AiClient::streamFinished, this,
+            [this](const QString &content, const QJsonObject &) { onAiResponse(content); });
+    connect(_ai, &AiClient::streamDelta, this, [this](const QString &text) {
+        if (_aiTask != AiTask::Plan) return;
+        _planText += text;
+        emit planWriting(_planText);
+    });
+    connect(_ai, &AiClient::streamReasoningDelta, this, [this](const QString &text) {
+        if (_aiTask == AiTask::Plan) emit planThinking(text);
+    });
+    connect(_ai, &AiClient::retrying, this, [this](const QString &message) {
+        if (_aiTask == AiTask::Plan) emit status(message);
+    });
     connect(_ai, &AiClient::errorOccurred, this, [this](const QString &error) { onAiError(error); });
     // Cancelled elsewhere (the MidiCreator tab, an agent): the build stops
     // there - Resume generates the section again.
@@ -141,8 +155,11 @@ void SongBuilder::requestPlan(const SongPlan::Brief &brief) {
         return;
     }
     _aiTask = AiTask::Plan;
+    _planText.clear();
+    const QString message = SongPlan::plannerUserMessage(brief);
     emit status(tr("Planning the song with %1...").arg(_ai->model()));
-    _ai->sendRequest(SongPlan::plannerSystemPrompt(), QJsonArray(), SongPlan::plannerUserMessage(brief));
+    emit planRequested(_ai->model(), message, false);
+    _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(), message);
 }
 
 void SongBuilder::refinePlan(const QString &planJson, const QString &instruction) {
@@ -159,9 +176,11 @@ void SongBuilder::refinePlan(const QString &planJson, const QString &instruction
         return;
     }
     _aiTask = AiTask::Plan;
+    _planText.clear();
     emit status(tr("Changing the plan with %1...").arg(_ai->model()));
-    _ai->sendRequest(SongPlan::plannerSystemPrompt(), QJsonArray(),
-                     SongPlan::refineUserMessage(planJson, instruction));
+    emit planRequested(_ai->model(), instruction.trimmed(), true);
+    _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(),
+                              SongPlan::refineUserMessage(planJson, instruction));
 }
 
 bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,

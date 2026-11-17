@@ -279,6 +279,60 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     return p;
 }
 
+SongPlan::Plan SongPlan::parsePartial(const QString &text) {
+    const int open = text.indexOf(QLatin1Char('{'));
+    if (open < 0) {
+        return Plan();
+    }
+    // Walk the JSON as far as it goes; after every closed object or array the
+    // text so far, with the containers still open closed behind it, is valid.
+    // Only cuts after a value of the plan itself or a whole element of one of
+    // its lists (a section) count.
+    QString stack;            // '{' / '[' still open
+    bool inString = false;
+    bool escaped = false;
+    int cut = -1;
+    QString closers;
+    for (int i = open; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        if (inString) {
+            if (escaped) {
+                escaped = false;
+            } else if (c == QLatin1Char('\\')) {
+                escaped = true;
+            } else if (c == QLatin1Char('"')) {
+                inString = false;
+            }
+            continue;
+        }
+        if (c == QLatin1Char('"')) {
+            inString = true;
+        } else if (c == QLatin1Char('{') || c == QLatin1Char('[')) {
+            stack.append(c);
+        } else if (c == QLatin1Char('}') || c == QLatin1Char(']')) {
+            if (stack.isEmpty()) {
+                break;
+            }
+            stack.chop(1);
+            if (stack.size() > 2) {
+                continue; // e.g. a section's instrument list: the section itself is not done
+            }
+            cut = i + 1;
+            closers.clear();
+            for (int k = int(stack.size()) - 1; k >= 0; --k) {
+                closers.append(stack.at(k) == QLatin1Char('{') ? QLatin1Char('}') : QLatin1Char(']'));
+            }
+            if (stack.isEmpty()) {
+                break; // the whole plan
+            }
+        }
+    }
+    if (cut < 0) {
+        return Plan();
+    }
+    return parse(text.mid(open, cut - open) + closers);
+}
+
 QString SongPlan::toJson(const Plan &plan) {
     QJsonObject o;
     o[QStringLiteral("title")] = plan.title;

@@ -217,6 +217,49 @@ private slots:
         QVERIFY(d.contains("2. Verse 1 - 16 bars - continue"));
     }
 
+    void parsePartial_whileThePlanIsWritten() {
+        const QString full = QString::fromUtf8(pirate());
+        // done: the same as parse()
+        const SongPlan::Plan whole = SongPlan::parsePartial(QStringLiteral("```json\n") + full + QStringLiteral("\n```"));
+        QVERIFY(whole.ok);
+        QCOMPARE(whole.sections.size(), 4);
+        // cut inside the third section ("Chorus", in its instrument list): two sections
+        const int chorus = full.indexOf(QStringLiteral("{\"name\": \"Chorus\""));
+        QVERIFY(chorus > 0);
+        const int inList = full.indexOf(QStringLiteral("[110, 30"), chorus) + 4;
+        SongPlan::Plan two = SongPlan::parsePartial(full.left(inList));
+        QVERIFY2(two.ok, qPrintable(two.error));
+        QCOMPARE(two.title, QStringLiteral("Rum and Thunder"));
+        QCOMPARE(two.bpm, 170);
+        QCOMPARE(two.sections.size(), 2);
+        QCOMPARE(two.sections.at(1).name, QStringLiteral("Verse 1"));
+        // the third one's instrument list closed, the section not: still two
+        const int listClosed = full.indexOf(QStringLiteral("34]"), chorus) + 3;
+        QCOMPARE(SongPlan::parsePartial(full.left(listClosed)).sections.size(), 2);
+        // and once it is closed: three
+        const int sectionClosed = full.indexOf(QLatin1Char('}'), chorus) + 1;
+        QCOMPARE(SongPlan::parsePartial(full.left(sectionClosed)).sections.size(), 3);
+        // inside the first section: the band is there, no section yet
+        const int intro = full.indexOf(QStringLiteral("\"intent\": \"lonely"));
+        const SongPlan::Plan none = SongPlan::parsePartial(full.left(intro + 12));
+        QVERIFY(!none.ok);
+        QCOMPARE(none.band, QList<int>({21, 110, 30, 34}));
+        QCOMPARE(none.title, QStringLiteral("Rum and Thunder"));
+        // before the band: nothing yet
+        QVERIFY(SongPlan::parsePartial(full.left(full.indexOf(QStringLiteral("\"band\"")) + 10)).band.isEmpty());
+        QVERIFY(!SongPlan::parsePartial(QString()).ok);
+        // braces and escaped quotes inside strings do not count
+        // (no raw string here: moc stops reading the file at an escaped quote in one)
+        const QString tricky = QStringLiteral(
+            "{\"title\": \"A {curly} \\\"song\\\"\", \"bpm\": 100, \"band\": [0], \"sections\": ["
+            "{\"name\": \"Intro\", \"bars\": 4, \"intent\": \"a } and a ] here\"}, {\"name\": \"Ver");
+        const SongPlan::Plan one = SongPlan::parsePartial(tricky);
+        QVERIFY2(one.ok, qPrintable(one.error));
+        QCOMPARE(one.sections.size(), 1);
+        QCOMPARE(one.title, QStringLiteral("A {curly} \"song\""));
+        QCOMPARE(one.sections.at(0).intent, QStringLiteral("a } and a ] here"));
+    }
+
     void parse_vary() {
         const SongPlan::Plan p = SongPlan::parse(QStringLiteral(R"({"title": "T", "bpm": 150,
             "key": "Dm", "band": [21, 30, 34], "drumKit": "Power", "sections": [

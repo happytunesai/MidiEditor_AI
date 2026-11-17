@@ -14465,6 +14465,16 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   a waiting build would hold its job). The MidiCreator tab got "Play" / "Play New Part" /
   "Stop" for its variants: straight from the generated MIDI (prompt + continuation), no
   document touched. Tests for the removal; not seen on screen yet.
+  **The planner in view (built 2026-11-17):** planning ran unseen - only the table
+  appeared at the end. A switch to the MidiPilot tab was weighed and not taken: its chat
+  keeps a saved conversation of its own that goes to its model with every question, and
+  the Song Plan has a model of its own - so a "Planner" area in the Song Plan tab. Plan and change
+  requests now stream (`sendStreamingRequest`, which falls back by itself); the area
+  shows the request as sent, the thinking summary when the provider streams one, a
+  running time while the model thinks, and every section the moment it is complete -
+  `SongPlan::parsePartial` closes the half-written JSON after the last whole section
+  (tested, braces and quotes in strings included) and the table fills with it. A change
+  lists only the sections that changed, are new or were removed. Not seen on screen yet.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

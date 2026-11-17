@@ -155,6 +155,13 @@ signals:
     /** The song is about to change for the pick (a variant put in or taken
      *  back): a preview playing it stops first. */
     void songAboutToChange();
+    /** A plan request went out: to \a model, what the user asked for (the
+     *  brief as sent, or - \a change - the change in words). */
+    void planRequested(const QString &model, const QString &request, bool change);
+    /** The planner's answer so far, while it streams in (the whole text). */
+    void planWriting(const QString &textSoFar);
+    /** A piece of the planner's thinking summary, when the provider sends one. */
+    void planThinking(const QString &delta);
     void planReady(const QString &planJson);
     void planFailed(const QString &error);
     /** A build began - from the Song Plan tab, MidiPilot or an MCP client. */
@@ -204,6 +211,7 @@ private:
     AiClient *_ai = nullptr;
     enum class AiTask { None, Plan, Pick };
     AiTask _aiTask = AiTask::None;
+    QString _planText;     ///< the planner's answer so far (streaming)
 
     SongPlan::Plan _plan;
     QPointer<MidiFile> _song;

@@ -35,8 +35,13 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSlider>
+#include <QTextCharFormat>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTextEdit>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -68,8 +73,18 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     fillRecent();
 
     SongBuilder *builder = SongBuilder::instance();
+    // the planner's conversation, live
+    connect(builder, &SongBuilder::planRequested, this, &SongPlanWidget::plannerRequest);
+    connect(builder, &SongBuilder::planWriting, this, [this](const QString &text) {
+        _writing = text;
+        if (!_writingTimer->isActive()) _writingTimer->start();
+    });
+    connect(builder, &SongBuilder::planThinking, this, &SongPlanWidget::plannerThinking);
     connect(builder, &SongBuilder::planReady, this, [this](const QString &json) {
+        _writingTimer->stop();
+        plannerAnnounce(SongPlan::parse(json)); // what the stream had not shown yet
         replacePlan(json); // parsed right here, not after the debounce
+        plannerDone(true, QString());
         log(tr("Planner: plan ready - %1 sections, %2 bars.").arg(_plan.sections.size())
                 .arg(_plan.totalBars()));
         setStatus(tr("Plan ready. Check it, change it in the chat line or the JSON, then build."));
@@ -77,6 +92,9 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         updateButtons();
     });
     connect(builder, &SongBuilder::planFailed, this, [this](const QString &error) {
+        _writingTimer->stop();
+        plannerDone(false, error);
+        showPlan(); // the plan before, if the table showed a half-written one
         log(tr("Planner failed: %1").arg(error));
         setStatus(error, true);
         updateButtons();
@@ -244,6 +262,56 @@ void SongPlanWidget::buildUi() {
     bf->addRow(_planButton);
     root->addWidget(briefBox);
     connect(_planButton, &QPushButton::clicked, this, &SongPlanWidget::createPlan);
+
+    // ---- Planner: what the language model is asked and answers, live ----
+    auto *plannerRow = new QHBoxLayout();
+    _plannerToggle = new QToolButton(content);
+    _plannerToggle->setText(tr("Planner"));
+    _plannerToggle->setCheckable(true);
+    _plannerToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    _plannerToggle->setAutoRaise(true);
+    _plannerToggle->setToolTip(tr("What the language model is asked and what it answers: your request, its "
+                                  "thinking (when the provider sends a summary) and every section as soon as it "
+                                  "is written"));
+    plannerRow->addWidget(_plannerToggle);
+    plannerRow->addStretch(1);
+    auto *clearPlanner = new QToolButton(content);
+    clearPlanner->setText(tr("Clear"));
+    clearPlanner->setAutoRaise(true);
+    clearPlanner->setToolTip(tr("Empties the planner's conversation (the plan stays)"));
+    plannerRow->addWidget(clearPlanner);
+    root->addLayout(plannerRow);
+    _plannerPanel = new QWidget(content);
+    auto *pp = new QVBoxLayout(_plannerPanel);
+    pp->setContentsMargins(0, 0, 0, 0);
+    _planner = new QTextEdit(_plannerPanel);
+    _planner->setReadOnly(true);
+    _planner->setMinimumHeight(130);
+    _planner->setPlaceholderText(tr("Create plan sends your description to the language model - its answer "
+                                    "shows here while it is written."));
+    pp->addWidget(_planner);
+    _plannerState = new QLabel(_plannerPanel);
+    _plannerState->setWordWrap(true);
+    _plannerState->setVisible(false);
+    pp->addWidget(_plannerState);
+    root->addWidget(_plannerPanel);
+    connect(_plannerToggle, &QToolButton::toggled, this, [this](bool on) {
+        _plannerPanel->setVisible(on);
+        _plannerToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
+        AppPaths::settings()->setValue(key("planner_open"), on);
+    });
+    const bool plannerOpen = AppPaths::settings()->value(key("planner_open"), true).toBool();
+    _plannerToggle->setChecked(plannerOpen);
+    _plannerPanel->setVisible(plannerOpen);
+    _plannerToggle->setArrowType(plannerOpen ? Qt::DownArrow : Qt::RightArrow);
+    connect(clearPlanner, &QToolButton::clicked, _planner, &QTextEdit::clear);
+    _plannerClock = new QTimer(this);
+    _plannerClock->setInterval(1000);
+    connect(_plannerClock, &QTimer::timeout, this, &SongPlanWidget::updatePlannerState);
+    _writingTimer = new QTimer(this);
+    _writingTimer->setSingleShot(true);
+    _writingTimer->setInterval(120);
+    connect(_writingTimer, &QTimer::timeout, this, &SongPlanWidget::plannerWriting);
 
     // ---- Plan ----
     auto *planBox = new QGroupBox(tr("Plan"), content);
@@ -594,8 +662,8 @@ void SongPlanWidget::onPlanText() {
 }
 
 void SongPlanWidget::showPlan() {
-    _sections->clear();
     if (!_plan.ok) {
+        _sections->clear();
         const QString text = _planJson->toPlainText().trimmed();
         _planHeader->setText(text.isEmpty()
             ? tr("No plan yet - describe the song and click Create plan (or write the JSON).")
@@ -603,32 +671,59 @@ void SongPlanWidget::showPlan() {
         _warnings->setVisible(false);
         return;
     }
-    const int seconds = int(std::lround(_plan.seconds()));
-    _planHeader->setText(tr("<b>%1</b> - %2 BPM, %3, key %4, %5 bars, about %6:%7<br>Band: %8%9")
-                             .arg(_plan.title.toHtmlEscaped()).arg(_plan.bpm)
-                             .arg(_plan.timeSignature, _plan.key).arg(_plan.totalBars())
-                             .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'))
-                             .arg(instrumentList(_plan.band).toHtmlEscaped(),
-                                  (_plan.hasDrums() ? tr(" + drums (%1)").arg(_plan.drumKit) : QString())
-                                      + (_plan.lead >= 0 ? tr(" - lead: %1").arg(MidiFile::gmInstrumentName(_plan.lead))
-                                                         : QString())));
-    for (int i = 0; i < _plan.sections.size(); ++i) {
-        const SongPlan::Section &s = _plan.sections.at(i);
-        QString how;
-        if (s.source == SongPlan::Source::Repeat) {
-            how = s.transpose ? tr("repeat %1 (%2%3)").arg(s.repeatOf)
-                                    .arg(s.transpose > 0 ? QStringLiteral("+") : QString()).arg(s.transpose)
-                              : tr("repeat %1").arg(s.repeatOf);
-        } else if (s.source == SongPlan::Source::Continue) {
-            how = s.instruments.isEmpty()
-                ? tr("continue")
-                : tr("continue: %1%2").arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
-        } else if (s.source == SongPlan::Source::Vary) {
-            how = tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep);
-        } else {
-            how = tr("compose: %1%2").arg(instrumentList(s.instruments.isEmpty() ? _plan.band : s.instruments),
-                                          s.drums ? tr(" + drums") : QString());
-        }
+    showSections(_plan, false);
+    // "How" is the last column: a long instrument list is elided there (the
+    // tooltip has it), so the result stays in view in the narrow dock.
+    _warnings->setVisible(!_plan.warnings.isEmpty());
+    _warnings->setText(tr("Corrected: %1").arg(_plan.warnings.join(QStringLiteral("; "))));
+    int generations = 0;
+    for (const SongPlan::Section &s : _plan.sections) {
+        if (s.source != SongPlan::Source::Repeat) ++generations;
+    }
+    _buildButton->setToolTip(tr("%1 generator runs (one per compose/continue section) - repeats "
+                                "are copied.").arg(generations));
+}
+
+QString SongPlanWidget::sectionHow(const SongPlan::Plan &plan, const SongPlan::Section &s) const {
+    if (s.source == SongPlan::Source::Repeat) {
+        return s.transpose ? tr("repeat %1 (%2%3)").arg(s.repeatOf)
+                                 .arg(s.transpose > 0 ? QStringLiteral("+") : QString()).arg(s.transpose)
+                           : tr("repeat %1").arg(s.repeatOf);
+    }
+    if (s.source == SongPlan::Source::Continue) {
+        return s.instruments.isEmpty()
+            ? tr("continue")
+            : tr("continue: %1%2").arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
+    }
+    if (s.source == SongPlan::Source::Vary) {
+        return tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep);
+    }
+    return tr("compose: %1%2").arg(instrumentList(s.instruments.isEmpty() ? plan.band : s.instruments),
+                                   s.drums ? tr(" + drums") : QString());
+}
+
+void SongPlanWidget::showSections(const SongPlan::Plan &plan, bool writing) {
+    _sections->clear();
+    const QString band = instrumentList(plan.band).toHtmlEscaped()
+        + (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
+        + (plan.lead >= 0 ? tr(" - lead: %1").arg(MidiFile::gmInstrumentName(plan.lead)) : QString());
+    if (writing) {
+        _planHeader->setText(tr("<b>Writing the plan...</b> %1 - %2 BPM, %3, key %4, %5 section(s) so far"
+                                "<br>Band: %6")
+                                 .arg(plan.title.toHtmlEscaped()).arg(plan.bpm)
+                                 .arg(plan.timeSignature, plan.key).arg(plan.sections.size()).arg(band));
+        _warnings->setVisible(false);
+    } else {
+        const int seconds = int(std::lround(plan.seconds()));
+        _planHeader->setText(tr("<b>%1</b> - %2 BPM, %3, key %4, %5 bars, about %6:%7<br>Band: %8")
+                                 .arg(plan.title.toHtmlEscaped()).arg(plan.bpm)
+                                 .arg(plan.timeSignature, plan.key).arg(plan.totalBars())
+                                 .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'))
+                                 .arg(band));
+    }
+    for (int i = 0; i < plan.sections.size(); ++i) {
+        const SongPlan::Section &s = plan.sections.at(i);
+        const QString how = sectionHow(plan, s);
         auto *item = new QTreeWidgetItem(_sections);
         item->setText(0, QString::number(i + 1));
         item->setText(1, s.name);
@@ -640,16 +735,182 @@ void SongPlanWidget::showPlan() {
     for (int c = 0; c < 4; ++c) {
         _sections->resizeColumnToContents(c);
     }
-    // "How" is the last column: a long instrument list is elided there (the
-    // tooltip has it), so the result stays in view in the narrow dock.
-    _warnings->setVisible(!_plan.warnings.isEmpty());
-    _warnings->setText(tr("Corrected: %1").arg(_plan.warnings.join(QStringLiteral("; "))));
-    int generations = 0;
-    for (const SongPlan::Section &s : _plan.sections) {
-        if (s.source != SongPlan::Source::Repeat) ++generations;
+    if (writing && _sections->topLevelItemCount() > 0) {
+        _sections->scrollToItem(_sections->topLevelItem(_sections->topLevelItemCount() - 1));
     }
-    _buildButton->setToolTip(tr("%1 generator runs (one per compose/continue section) - repeats "
-                                "are copied.").arg(generations));
+}
+
+// ---- the planner's conversation ---------------------------------------------------------------
+
+void SongPlanWidget::plannerSay(const QString &html) {
+    QScrollBar *bar = _planner->verticalScrollBar();
+    const bool atEnd = bar->value() >= bar->maximum() - 4;
+    _planner->append(html);
+    if (atEnd) bar->setValue(bar->maximum());
+}
+
+void SongPlanWidget::plannerRequest(const QString &model, const QString &request, bool change) {
+    _refining = change;
+    _planBefore = _refining ? _plan : SongPlan::Plan();
+    _announced = 0;
+    _headerAnnounced = false;
+    _changedSections = 0;
+    _thinkingOpen = false;
+    _writing.clear();
+    _plannerStarted = QDateTime::currentMSecsSinceEpoch();
+    const QString muted = palette().color(QPalette::Disabled, QPalette::Text).name();
+    const QString time = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
+    if (!_planner->document()->isEmpty()) {
+        plannerSay(QStringLiteral("<hr>"));
+    }
+    plannerSay(tr("<span style=\"color:%1\">%2</span> <b>You</b> to %3:")
+                   .arg(muted, time, model.toHtmlEscaped()));
+    plannerSay(QStringLiteral("<span style=\"color:%1\">%2</span>")
+                   .arg(muted, request.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"))));
+    _plannerState->setVisible(true);
+    _plannerClock->start();
+    updatePlannerState();
+    if (_plannerToggle && !_plannerToggle->isChecked()) {
+        _plannerToggle->setChecked(true);
+    }
+    _scroll->ensureWidgetVisible(_planner);
+}
+
+void SongPlanWidget::plannerThinking(const QString &delta) {
+    if (delta.isEmpty()) {
+        return;
+    }
+    const QColor muted = palette().color(QPalette::Disabled, QPalette::Text);
+    if (!_thinkingOpen) {
+        plannerSay(tr("<i>Thinking:</i>"));
+        _thinkingOpen = true;
+    }
+    QScrollBar *bar = _planner->verticalScrollBar();
+    const bool atEnd = bar->value() >= bar->maximum() - 4;
+    QTextCursor cursor(_planner->document());
+    cursor.movePosition(QTextCursor::End);
+    QTextCharFormat format;
+    format.setForeground(muted);
+    format.setFontItalic(true);
+    cursor.insertText(delta, format);
+    if (atEnd) bar->setValue(bar->maximum());
+    updatePlannerState();
+}
+
+void SongPlanWidget::plannerWriting() {
+    const SongPlan::Plan partial = SongPlan::parsePartial(_writing);
+    if (!partial.band.isEmpty()) {
+        plannerAnnounce(partial);
+        if (!_refining && partial.ok) {
+            showSections(partial, true); // the table fills while the plan is written
+        }
+    }
+    updatePlannerState();
+}
+
+void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan) {
+    if (plan.band.isEmpty()) {
+        return;
+    }
+    _thinkingOpen = false;
+    const bool headerChanged = !_refining || plan.title != _planBefore.title || plan.bpm != _planBefore.bpm
+                               || plan.key != _planBefore.key || plan.timeSignature != _planBefore.timeSignature
+                               || plan.band != _planBefore.band || plan.drumKit != _planBefore.drumKit
+                               || plan.lead != _planBefore.lead;
+    if (!_headerAnnounced && headerChanged) {
+        _headerAnnounced = true;
+        plannerSay(tr("<b>Plan:</b> %1 - %2 BPM, %3, key %4. Band: %5%6")
+                       .arg(plan.title.toHtmlEscaped()).arg(plan.bpm).arg(plan.timeSignature, plan.key)
+                       .arg(instrumentList(plan.band).toHtmlEscaped(),
+                            (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
+                                + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
+                                                  : QString())));
+    }
+    for (int i = _announced; i < plan.sections.size(); ++i) {
+        const SongPlan::Section &s = plan.sections.at(i);
+        const QString how = sectionHow(plan, s);
+        QString mark;
+        if (_refining) {
+            const SongPlan::Section *before = nullptr;
+            for (const SongPlan::Section &b : _planBefore.sections) {
+                if (b.name.compare(s.name, Qt::CaseInsensitive) == 0) before = &b;
+            }
+            if (before && before->bars == s.bars && sectionHow(_planBefore, *before) == how
+                && before->intent == s.intent) {
+                continue; // unchanged: not repeated
+            }
+            mark = before ? tr("changed: ") : tr("new: ");
+            ++_changedSections;
+        }
+        plannerSay(tr("&nbsp;&nbsp;%1%2. <b>%3</b> - %4 bars, %5%6")
+                       .arg(mark).arg(i + 1).arg(s.name.toHtmlEscaped()).arg(s.bars)
+                       .arg(how.toHtmlEscaped(),
+                            s.intent.isEmpty() ? QString() : QStringLiteral(" - <i>%1</i>").arg(s.intent.toHtmlEscaped())));
+    }
+    _announced = qMax(_announced, int(plan.sections.size()));
+}
+
+void SongPlanWidget::plannerDone(bool ok, const QString &error) {
+    if (!SongBuilder::instance()->isPlanning()) {
+        _plannerClock->stop();
+        _plannerState->setVisible(false);
+    }
+    // the time only for an answer to a request (not for "describe the song first")
+    const qint64 ms = _plannerStarted > 0 ? QDateTime::currentMSecsSinceEpoch() - _plannerStarted : 0;
+    const QString took = ms > 0 ? tr(" (%1 s)").arg(ms / 1000) : QString();
+    if (!SongBuilder::instance()->isPlanning()) {
+        _plannerStarted = 0;
+    }
+    _thinkingOpen = false;
+    if (!ok) {
+        plannerSay(tr("<b>Failed:</b> %1%2").arg(error.toHtmlEscaped(), took));
+        return;
+    }
+    const int seconds = int(std::lround(_plan.seconds()));
+    QString text = tr("<b>Plan ready</b> - %1 sections, %2 bars, about %3:%4%5.")
+                       .arg(_plan.sections.size()).arg(_plan.totalBars())
+                       .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0')).arg(took);
+    if (_refining) {
+        QStringList removed;
+        for (const SongPlan::Section &b : _planBefore.sections) {
+            bool kept = false;
+            for (const SongPlan::Section &s : _plan.sections) {
+                if (s.name.compare(b.name, Qt::CaseInsensitive) == 0) kept = true;
+            }
+            if (!kept) removed << b.name;
+        }
+        text += QLatin1Char(' ') + (_changedSections == 0 && removed.isEmpty() && !_headerAnnounced
+                                        ? tr("Nothing changed.")
+                                        : tr("%n section(s) changed or new.", nullptr, _changedSections));
+        if (!removed.isEmpty()) {
+            text += QLatin1Char(' ') + tr("Removed: %1.").arg(removed.join(QStringLiteral(", ")).toHtmlEscaped());
+        }
+    }
+    if (!_plan.warnings.isEmpty()) {
+        text += QStringLiteral("<br>") + tr("Corrected: %1").arg(_plan.warnings.join(QStringLiteral("; ")).toHtmlEscaped());
+    }
+    plannerSay(text);
+}
+
+void SongPlanWidget::updatePlannerState() {
+    if (!SongBuilder::instance()->isPlanning()) {
+        _plannerClock->stop();
+        _plannerState->setVisible(false);
+        return;
+    }
+    const qint64 seconds = (QDateTime::currentMSecsSinceEpoch() - _plannerStarted) / 1000;
+    QString text;
+    if (_announced > 0) {
+        text = _refining ? tr("Writing the changed plan - %1 section(s) so far... %2 s").arg(_announced).arg(seconds)
+                         : tr("Writing the plan - %1 section(s) so far... %2 s").arg(_announced).arg(seconds);
+    } else if (!_writing.isEmpty()) {
+        text = tr("Writing the plan... %1 s").arg(seconds);
+    } else if (_thinkingOpen) {
+        text = tr("Thinking... %1 s").arg(seconds);
+    } else {
+        text = tr("Waiting for the language model... %1 s (it may think a while before it writes)").arg(seconds);
+    }
+    _plannerState->setText(QStringLiteral("<i>%1</i>").arg(text.toHtmlEscaped()));
 }
 
 void SongPlanWidget::build() {
