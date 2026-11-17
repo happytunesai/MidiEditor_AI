@@ -11,6 +11,7 @@
 #include "../AppPaths.h"
 #include "../ai/ModelFavorites.h"
 #include "../ai/ProviderProfileStore.h"
+#include "../gui/Appearance.h"
 #include "../gui/KnobWidget.h"
 #include "../gui/MainWindow.h"
 #include "../midi/MidiFile.h"
@@ -38,10 +39,6 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSlider>
-#include <QTextCharFormat>
-#include <QTextCursor>
-#include <QTextDocument>
-#include <QTextEdit>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -275,21 +272,26 @@ void SongPlanWidget::buildUi() {
                                   "is written"));
     plannerRow->addWidget(_plannerToggle);
     plannerRow->addStretch(1);
-    auto *clearPlanner = new QToolButton(content);
-    clearPlanner->setText(tr("Clear"));
-    clearPlanner->setAutoRaise(true);
-    clearPlanner->setToolTip(tr("Empties the planner's conversation (the plan stays)"));
-    plannerRow->addWidget(clearPlanner);
+    auto *clearButton = new QToolButton(content);
+    clearButton->setText(tr("Clear"));
+    clearButton->setAutoRaise(true);
+    clearButton->setToolTip(tr("Empties the planner's conversation (the plan stays)"));
+    plannerRow->addWidget(clearButton);
     root->addLayout(plannerRow);
     _plannerPanel = new QWidget(content);
     auto *pp = new QVBoxLayout(_plannerPanel);
     pp->setContentsMargins(0, 0, 0, 0);
-    _planner = new QTextEdit(_plannerPanel);
-    _planner->setReadOnly(true);
-    _planner->setMinimumHeight(130);
-    _planner->setPlaceholderText(tr("Create plan sends your description to the language model - its answer "
-                                    "shows here while it is written."));
-    pp->addWidget(_planner);
+    _plannerScroll = new QScrollArea(_plannerPanel);
+    _plannerScroll->setWidgetResizable(true);
+    _plannerScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    _plannerScroll->setMinimumHeight(240);
+    _plannerChat = new QWidget(_plannerScroll);
+    _plannerLayout = new QVBoxLayout(_plannerChat);
+    _plannerLayout->setContentsMargins(6, 6, 6, 6);
+    _plannerLayout->setSpacing(3);
+    _plannerLayout->addStretch(1); // the bubbles go in above it
+    _plannerScroll->setWidget(_plannerChat);
+    pp->addWidget(_plannerScroll);
     _plannerState = new QLabel(_plannerPanel);
     _plannerState->setWordWrap(true);
     _plannerState->setVisible(false);
@@ -304,7 +306,8 @@ void SongPlanWidget::buildUi() {
     _plannerToggle->setChecked(plannerOpen);
     _plannerPanel->setVisible(plannerOpen);
     _plannerToggle->setArrowType(plannerOpen ? Qt::DownArrow : Qt::RightArrow);
-    connect(clearPlanner, &QToolButton::clicked, _planner, &QTextEdit::clear);
+    connect(clearButton, &QToolButton::clicked, this, &SongPlanWidget::clearPlanner);
+    clearPlanner(); // the hint how to start
     _plannerClock = new QTimer(this);
     _plannerClock->setInterval(1000);
     connect(_plannerClock, &QTimer::timeout, this, &SongPlanWidget::updatePlannerState);
@@ -741,12 +744,92 @@ void SongPlanWidget::showSections(const SongPlan::Plan &plan, bool writing) {
 }
 
 // ---- the planner's conversation ---------------------------------------------------------------
+// Chat bubbles as in MidiPilot: the request on the right, the model's thinking and the
+// planner's answer (filled section by section while it streams) on the left, notes centred.
 
-void SongPlanWidget::plannerSay(const QString &html) {
-    QScrollBar *bar = _planner->verticalScrollBar();
-    const bool atEnd = bar->value() >= bar->maximum() - 4;
-    _planner->append(html);
-    if (atEnd) bar->setValue(bar->maximum());
+namespace {
+
+QString timeCaption(const QString &who) {
+    return QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss")) + QStringLiteral("  ")
+           + QChar(0x00B7) + QStringLiteral("  ") + who;
+}
+
+} // namespace
+
+QLabel *SongPlanWidget::plannerBubble(const QString &role, const QString &caption, const QString &html) {
+    const bool dark = Appearance::shouldUseDarkMode();
+    const bool user = role == QLatin1String("user");
+    if (!caption.isEmpty()) {
+        auto *label = new QLabel(caption, _plannerChat);
+        label->setStyleSheet(QStringLiteral("color: %1; font-size: 10px; padding: 0px 4px; background: transparent;")
+                                 .arg(dark ? QStringLiteral("#AAA") : QStringLiteral("#888")));
+        label->setAlignment(user ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
+        _plannerLayout->insertWidget(_plannerLayout->count() - 1, label);
+    }
+    auto *bubble = new QLabel(html, _plannerChat);
+    bubble->setTextFormat(Qt::RichText);
+    bubble->setWordWrap(true);
+    bubble->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    if (user) {
+        bubble->setStyleSheet(QStringLiteral("background-color: %1; color: white; border-radius: 10px; "
+                                             "padding: 8px 12px; margin-left: 28px;")
+                                  .arg(dark ? QStringLiteral("#0063B1") : QStringLiteral("#0078D4")));
+    } else if (role == QLatin1String("planner")) {
+        bubble->setStyleSheet(QStringLiteral("background-color: %1; color: %2; border-radius: 10px; "
+                                             "padding: 8px 12px; margin-right: 28px;")
+                                  .arg(dark ? QStringLiteral("#2A2A2A") : QStringLiteral("#F0F0F0"),
+                                       dark ? QStringLiteral("#DDD") : QStringLiteral("#222")));
+    } else if (role == QLatin1String("thinking")) {
+        bubble->setStyleSheet(QStringLiteral("color: %1; font-style: italic; border-left: 3px solid %2; "
+                                             "padding: 4px 10px; margin-right: 28px; background: transparent;")
+                                  .arg(dark ? QStringLiteral("#9A9A9A") : QStringLiteral("#777"),
+                                       dark ? QStringLiteral("#555") : QStringLiteral("#BBB")));
+    } else {
+        // a note between the bubbles: ready, failed, how to start
+        bubble->setStyleSheet(QStringLiteral("color: %1; font-style: italic; padding: 4px; background: transparent;")
+                                  .arg(dark ? QStringLiteral("#999") : QStringLiteral("gray")));
+        bubble->setAlignment(Qt::AlignCenter);
+    }
+    _plannerLayout->insertWidget(_plannerLayout->count() - 1, bubble);
+    plannerFollow(true);
+    return bubble;
+}
+
+void SongPlanWidget::plannerFollow(bool force) {
+    QScrollBar *bar = _plannerScroll->verticalScrollBar();
+    if (!force && bar->value() < bar->maximum() - 24) {
+        return; // read further up: stay there
+    }
+    // after the layout took the new size
+    QTimer::singleShot(40, this, [this]() {
+        QScrollBar *b = _plannerScroll->verticalScrollBar();
+        b->setValue(b->maximum());
+    });
+}
+
+void SongPlanWidget::clearPlanner() {
+    while (_plannerLayout->count() > 1) { // the trailing stretch stays
+        QLayoutItem *item = _plannerLayout->takeAt(0);
+        delete item->widget();
+        delete item;
+    }
+    _thinkingBubble = nullptr;
+    _answerBubble = nullptr;
+    _placeholder = plannerBubble(QStringLiteral("note"), QString(),
+                                 tr("Create plan sends your description to the language model - its answer "
+                                    "shows here while it is written."));
+}
+
+void SongPlanWidget::renderAnswer() {
+    if (!_answerBubble) {
+        _answerBubble = plannerBubble(QStringLiteral("planner"), timeCaption(tr("Planner")), QString());
+    }
+    QStringList parts;
+    if (!_answerHead.isEmpty()) parts << _answerHead;
+    if (!_answerLines.isEmpty()) parts << _answerLines.join(QStringLiteral("<br>"));
+    if (!_answerFoot.isEmpty()) parts << _answerFoot;
+    _answerBubble->setText(parts.join(QStringLiteral("<br><br>")));
+    plannerFollow(false);
 }
 
 void SongPlanWidget::plannerRequest(const QString &model, const QString &request, bool change) {
@@ -757,43 +840,36 @@ void SongPlanWidget::plannerRequest(const QString &model, const QString &request
     _changedSections = 0;
     _thinkingOpen = false;
     _writing.clear();
+    _thinkingText.clear();
+    _answerHead.clear();
+    _answerLines.clear();
+    _answerFoot.clear();
+    _thinkingBubble = nullptr;
+    _answerBubble = nullptr;
     _plannerStarted = QDateTime::currentMSecsSinceEpoch();
-    const QString muted = palette().color(QPalette::Disabled, QPalette::Text).name();
-    const QString time = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
-    if (!_planner->document()->isEmpty()) {
-        plannerSay(QStringLiteral("<hr>"));
-    }
-    plannerSay(tr("<span style=\"color:%1\">%2</span> <b>You</b> to %3:")
-                   .arg(muted, time, model.toHtmlEscaped()));
-    plannerSay(QStringLiteral("<span style=\"color:%1\">%2</span>")
-                   .arg(muted, request.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"))));
+    delete _placeholder.data();
+    plannerBubble(QStringLiteral("user"), timeCaption(tr("You %1 %2").arg(QChar(0x2192)).arg(model)),
+                  request.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     _plannerState->setVisible(true);
     _plannerClock->start();
     updatePlannerState();
     if (_plannerToggle && !_plannerToggle->isChecked()) {
         _plannerToggle->setChecked(true);
     }
-    _scroll->ensureWidgetVisible(_planner);
+    _scroll->ensureWidgetVisible(_plannerScroll);
 }
 
 void SongPlanWidget::plannerThinking(const QString &delta) {
     if (delta.isEmpty()) {
         return;
     }
-    const QColor muted = palette().color(QPalette::Disabled, QPalette::Text);
-    if (!_thinkingOpen) {
-        plannerSay(tr("<i>Thinking:</i>"));
+    if (!_thinkingBubble) {
+        _thinkingBubble = plannerBubble(QStringLiteral("thinking"), timeCaption(tr("Thinking")), QString());
         _thinkingOpen = true;
     }
-    QScrollBar *bar = _planner->verticalScrollBar();
-    const bool atEnd = bar->value() >= bar->maximum() - 4;
-    QTextCursor cursor(_planner->document());
-    cursor.movePosition(QTextCursor::End);
-    QTextCharFormat format;
-    format.setForeground(muted);
-    format.setFontItalic(true);
-    cursor.insertText(delta, format);
-    if (atEnd) bar->setValue(bar->maximum());
+    _thinkingText += delta;
+    _thinkingBubble->setText(_thinkingText.trimmed().toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
+    plannerFollow(false);
     updatePlannerState();
 }
 
@@ -813,18 +889,20 @@ void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan) {
         return;
     }
     _thinkingOpen = false;
+    bool changed = false;
     const bool headerChanged = !_refining || plan.title != _planBefore.title || plan.bpm != _planBefore.bpm
                                || plan.key != _planBefore.key || plan.timeSignature != _planBefore.timeSignature
                                || plan.band != _planBefore.band || plan.drumKit != _planBefore.drumKit
                                || plan.lead != _planBefore.lead;
     if (!_headerAnnounced && headerChanged) {
         _headerAnnounced = true;
-        plannerSay(tr("<b>Plan:</b> %1 - %2 BPM, %3, key %4. Band: %5%6")
-                       .arg(plan.title.toHtmlEscaped()).arg(plan.bpm).arg(plan.timeSignature, plan.key)
-                       .arg(instrumentList(plan.band).toHtmlEscaped(),
-                            (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
-                                + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
-                                                  : QString())));
+        _answerHead = tr("<b>%1</b> - %2 BPM, %3, key %4<br>Band: %5%6")
+                          .arg(plan.title.toHtmlEscaped()).arg(plan.bpm).arg(plan.timeSignature, plan.key)
+                          .arg(instrumentList(plan.band).toHtmlEscaped(),
+                               (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
+                                   + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
+                                                     : QString()));
+        changed = true;
     }
     for (int i = _announced; i < plan.sections.size(); ++i) {
         const SongPlan::Section &s = plan.sections.at(i);
@@ -842,12 +920,18 @@ void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan) {
             mark = before ? tr("changed: ") : tr("new: ");
             ++_changedSections;
         }
-        plannerSay(tr("&nbsp;&nbsp;%1%2. <b>%3</b> - %4 bars, %5%6")
-                       .arg(mark).arg(i + 1).arg(s.name.toHtmlEscaped()).arg(s.bars)
-                       .arg(how.toHtmlEscaped(),
-                            s.intent.isEmpty() ? QString() : QStringLiteral(" - <i>%1</i>").arg(s.intent.toHtmlEscaped())));
+        _answerLines << tr("%1%2. <b>%3</b> - %4 bars, %5%6")
+                            .arg(mark).arg(i + 1).arg(s.name.toHtmlEscaped()).arg(s.bars)
+                            .arg(how.toHtmlEscaped(),
+                                 s.intent.isEmpty() ? QString()
+                                                    : QStringLiteral("<br>&nbsp;&nbsp;&nbsp;&nbsp;<i>%1</i>")
+                                                          .arg(s.intent.toHtmlEscaped()));
+        changed = true;
     }
     _announced = qMax(_announced, int(plan.sections.size()));
+    if (changed) {
+        renderAnswer();
+    }
 }
 
 void SongPlanWidget::plannerDone(bool ok, const QString &error) {
@@ -863,7 +947,8 @@ void SongPlanWidget::plannerDone(bool ok, const QString &error) {
     }
     _thinkingOpen = false;
     if (!ok) {
-        plannerSay(tr("<b>Failed:</b> %1%2").arg(error.toHtmlEscaped(), took));
+        delete _placeholder.data();
+        plannerBubble(QStringLiteral("note"), QString(), tr("<b>Failed:</b> %1%2").arg(error.toHtmlEscaped(), took));
         return;
     }
     const int seconds = int(std::lround(_plan.seconds()));
@@ -889,7 +974,8 @@ void SongPlanWidget::plannerDone(bool ok, const QString &error) {
     if (!_plan.warnings.isEmpty()) {
         text += QStringLiteral("<br>") + tr("Corrected: %1").arg(_plan.warnings.join(QStringLiteral("; ")).toHtmlEscaped());
     }
-    plannerSay(text);
+    _answerFoot = text;
+    renderAnswer();
 }
 
 void SongPlanWidget::updatePlannerState() {

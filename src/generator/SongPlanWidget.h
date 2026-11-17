@@ -34,8 +34,8 @@ class QProgressBar;
 class QPushButton;
 class QScrollArea;
 class QSlider;
-class QTextEdit;
 class QTimer;
+class QVBoxLayout;
 class QToolButton;
 class QTreeWidget;
 
@@ -78,7 +78,12 @@ private:
     void plannerThinking(const QString &delta);
     /** Lists the sections of \a plan not listed yet (a change: only what differs). */
     void plannerAnnounce(const SongPlan::Plan &plan);
-    void plannerSay(const QString &html);
+    /** Adds a bubble: "user" (right), "planner", "thinking" (left) or "note" (centred). */
+    QLabel *plannerBubble(const QString &role, const QString &caption, const QString &html);
+    /** Keeps the newest in view (\a force: also when the user scrolled up). */
+    void plannerFollow(bool force);
+    void renderAnswer();
+    void clearPlanner();
     void plannerDone(bool ok, const QString &text);
     void updatePlannerState();
     void build();
@@ -104,7 +109,16 @@ private:
     QPushButton *_planButton = nullptr;
     QToolButton *_plannerToggle = nullptr;
     QWidget *_plannerPanel = nullptr;
-    QTextEdit *_planner = nullptr;      ///< the planner's conversation
+    QScrollArea *_plannerScroll = nullptr; ///< the planner's conversation, as chat bubbles
+    QWidget *_plannerChat = nullptr;
+    QVBoxLayout *_plannerLayout = nullptr;
+    QPointer<QLabel> _placeholder;         ///< how to start, while nothing was asked
+    QPointer<QLabel> _thinkingBubble;      ///< the model's thinking, while it comes
+    QPointer<QLabel> _answerBubble;        ///< the planner's answer, filled section by section
+    QString _thinkingText;
+    QString _answerHead;
+    QStringList _answerLines;
+    QString _answerFoot;
     QLabel *_plannerState = nullptr;    ///< "Thinking... 12 s", "Writing: 6 sections"
     QTimer *_plannerClock = nullptr;
     QTimer *_writingTimer = nullptr;    ///< the streamed text is read at most every 120 ms
