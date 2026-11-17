@@ -74,10 +74,10 @@ int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                       int start, int end, const QString &label, int shift = 0,
                       const QSet<int> &onlyChannels = {});
 
-/** Pitch classes of the pitched notes (not channel 9) sounding in
- *  [from, to), weighted by their duration inside the range: 12 values,
- *  empty when nothing pitched sounds there. */
-QVector<double> pitchClassProfile(MidiFile *song, int from, int to);
+/** Pitch classes of the pitched notes (not channel 9, nor \a exceptChannels)
+ *  sounding in [from, to), weighted by their duration inside the range: 12
+ *  values, empty when nothing pitched sounds there. */
+QVector<double> pitchClassProfile(MidiFile *song, int from, int to, const QSet<int> &exceptChannels = {});
 
 /** Copies the notes starting in [from, to) to \a at (same tracks and
  *  channels); pitched notes transposed by \a transpose semitones. */
@@ -106,6 +106,10 @@ QHash<int, MidiTrack *> tracksByChannel(MidiFile *file, int from, int to);
 
 /** Tick where 1-based bar \a bar starts (the document's meter). */
 int tickOfBar(MidiFile *file, int bar);
+
+/** A channel no track is assigned and no event uses: 0-15 without 9, or 9
+ *  for \a drums (when free); -1 when none is left. */
+int freeChannel(MidiFile *file, bool drums);
 
 } // namespace SongAssembly
 

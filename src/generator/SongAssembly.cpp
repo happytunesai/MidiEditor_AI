@@ -275,14 +275,14 @@ int SongAssembly::repeatSection(MidiFile *song, int from, int to, int at, int tr
     return copied;
 }
 
-QVector<double> SongAssembly::pitchClassProfile(MidiFile *song, int from, int to) {
+QVector<double> SongAssembly::pitchClassProfile(MidiFile *song, int from, int to, const QSet<int> &exceptChannels) {
     QVector<double> profile(12, 0.0);
     if (!song || to <= from) {
         return {};
     }
     bool any = false;
     for (int ch = 0; ch < 16; ++ch) {
-        if (ch == 9) {
+        if (ch == 9 || exceptChannels.contains(ch)) {
             continue;
         }
         // notes that started up to 8 bars earlier may still sound in the range
@@ -366,6 +366,25 @@ QHash<int, MidiTrack *> SongAssembly::tracksByChannel(MidiFile *file, int from, 
 
 int SongAssembly::tickOfBar(MidiFile *file, int bar) {
     return file ? file->startTickOfMeasure(qMax(1, bar)) : 0;
+}
+
+int SongAssembly::freeChannel(MidiFile *file, bool drums) {
+    if (!file) {
+        return -1;
+    }
+    auto used = [file](int ch) {
+        for (MidiTrack *t : *file->tracks()) {
+            if (t->assignedChannel() == ch) return true;
+        }
+        return !file->channel(ch)->eventMap()->isEmpty();
+    };
+    if (drums) {
+        return used(9) ? -1 : 9;
+    }
+    for (int ch = 0; ch < 16; ++ch) {
+        if (ch != 9 && !used(ch)) return ch;
+    }
+    return -1;
 }
 
 int SongAssembly::removeNotes(MidiFile *song, int from, int to, const QString &label,

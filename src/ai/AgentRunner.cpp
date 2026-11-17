@@ -1324,6 +1324,11 @@ QString AgentRunner::decorateStepLabel(const QString &label) const
 
 QString AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &args)
 {
+    if (toolName == "add_instrument_track") {
+        const QString name = args["name"].toString();
+        return name.isEmpty() ? QStringLiteral("New track")
+                              : QStringLiteral("New track \u2014 %1").arg(name);
+    }
     if (toolName == "write_passage") {
         // MidiPilot's Creator: the MIDI model writes, the user picks in the window
         const QString what = args["description"].toString();

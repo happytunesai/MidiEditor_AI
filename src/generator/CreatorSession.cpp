@@ -8,6 +8,8 @@
 
 #include "../AppPaths.h"
 #include "../MidiEvent/KeySignatureEvent.h"
+#include "../MidiEvent/TempoChangeEvent.h"
+#include "../MidiEvent/TimeSignatureEvent.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
 #include "../gui/MainWindow.h"
@@ -57,6 +59,45 @@ QSet<int> scaleAt(MidiFile *file, int tick) {
     QSet<int> scale;
     for (int step : {0, 2, 4, 5, 7, 9, 11}) scale.insert((tonic + step) % 12);
     return scale;
+}
+
+/** The tempo in force at \a tick, in beats per minute (120 without one). */
+int documentBpm(MidiFile *file, int tick) {
+    int bpm = 120;
+    QMultiMap<int, MidiEvent *> *map = file->channel(17)->eventMap();
+    for (auto it = map->constBegin(); it != map->constEnd() && it.key() <= tick; ++it) {
+        if (auto *t = dynamic_cast<TempoChangeEvent *>(it.value())) bpm = t->beatsPerQuarter();
+    }
+    return qBound(40, bpm, 240);
+}
+
+/** "3/4" etc. at \a tick, when the model knows it; else "auto". */
+QString documentMeter(MidiFile *file, int tick) {
+    TimeSignatureEvent *meter = nullptr;
+    QMultiMap<int, MidiEvent *> *map = file->channel(18)->eventMap();
+    for (auto it = map->constBegin(); it != map->constEnd() && it.key() <= tick; ++it) {
+        if (auto *t = dynamic_cast<TimeSignatureEvent *>(it.value())) meter = t;
+    }
+    if (!meter) return QStringLiteral("4/4");
+    const QString text = QStringLiteral("%1/%2").arg(meter->num()).arg(1 << qBound(0, meter->denom(), 6));
+    static const QStringList known = {"4/4", "2/4", "3/4", "6/4", "7/4", "2/2", "3/2", "4/2",
+                                      "3/8", "5/8", "6/8", "7/8", "9/8", "12/8"};
+    return known.contains(text) ? text : QStringLiteral("auto");
+}
+
+/** The key at \a tick in the model's spelling ("Am", "E\u266d"); "auto" without one. */
+QString documentKey(MidiFile *file, int tick) {
+    KeySignatureEvent *key = nullptr;
+    QMultiMap<int, MidiEvent *> *meta = file->channel(16)->eventMap();
+    for (auto it = meta->constBegin(); it != meta->constEnd() && it.key() <= tick; ++it) {
+        if (auto *k = dynamic_cast<KeySignatureEvent *>(it.value())) key = k;
+    }
+    if (!key) return QStringLiteral("auto");
+    static const char *major[] = {"B", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "Db"};
+    static const char *minor[] = {"G#m", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm", "Am", "Em", "Bm", "F#m", "C#m", "G#m",
+                                  "D#m", "Bbm"};
+    const int index = qBound(-7, key->tonality(), 7) + 7;
+    return MidiComposerBackend::normalizeKey(QString::fromLatin1(key->minor() ? minor[index] : major[index]));
 }
 
 } // namespace
@@ -151,6 +192,11 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     spec.endTick = request.startTick;
     spec.startTick = qMax(0, request.startTick - (orpheus ? 16 : 8) * ticksPerBar);
     spec.maxEvents = GeneratorService::promptBudget(model);
+    // written channels silent there (a new track): announced, so the model may play them
+    for (int ch : request.channels) {
+        if (SongAssembly::notesStartingIn(doc, spec.startTick, spec.endTick, {ch}) == 0) spec.seedChannels << ch;
+    }
+    std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
     MidiSnippet::Result prompt = GeneratorService::buildPrompt(doc, spec);
     if (prompt.ok && orpheus
             && std::all_of(prompt.channels.cbegin(), prompt.channels.cend(), [](int ch) { return ch == 9; })) {
@@ -162,15 +208,23 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     }
     int s = 0, e = 0;
     const int bar = doc->measure(request.startTick, &s, &e);
-    if (!prompt.ok) {
-        *error = tr("Nothing plays in the bars before bar %1 for the model to continue from (%2). Start where music "
-                    "is before, or compose something new in the MidiCreator tab or the Song Plan.")
-                     .arg(bar).arg(prompt.error);
-        return false;
-    }
+    // nothing audible before the range (the start of a piece): composed instead
+    const bool compose = !prompt.ok;
     QSet<int> channels = request.channels;
     if (channels.isEmpty()) {
-        channels = QSet<int>(prompt.channels.begin(), prompt.channels.end());
+        if (!compose) {
+            channels = QSet<int>(prompt.channels.begin(), prompt.channels.end());
+        } else {
+            for (int ch = 0; ch < 16; ++ch) { // what plays in the range, written anew
+                if (SongAssembly::notesStartingIn(doc, request.startTick, request.endTick, {ch}) > 0) channels << ch;
+            }
+        }
+    }
+    if (channels.isEmpty()) {
+        *error = tr("Nothing plays before or in bar %1 - name the channels to write (a new track: "
+                    "add_instrument_track first), or compose something new in the MidiCreator tab or the Song Plan.")
+                     .arg(bar);
+        return false;
     }
     const QHash<int, MidiTrack *> tracks = SongAssembly::tracksByChannel(doc, spec.startTick, request.endTick);
     QStringList missing;
@@ -186,24 +240,52 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         return false;
     }
 
-    // the model writes every channel of the prompt: the length follows all of them
     const double quartersPerBar = double(ticksPerBar) / double(qMax(1, doc->ticksPerQuarter()));
     const int bars = qMax(1, int(std::lround(double(request.endTick - request.startTick) / ticksPerBar)));
-    const int voices = int(prompt.channels.size()) + (prompt.channels.contains(9) ? 1 : 0);
     MidiComposerBackend::Request r;
-    r.mode = MidiComposerBackend::Mode::Continue;
     r.model = model;
     r.temperature = qBound(0.1, request.temperature, 1.2);
     r.topP = SongPlan::effectiveTopP(0.5);
     r.topK = SongPlan::effectiveTopK(0.5);
     r.seed = -1;
+    SongAssembly::BandLayout layout;
+    int voices = 0;
+    if (compose) {
+        // the written channels' instruments, in the document's tempo, meter and key
+        r.mode = MidiComposerBackend::Mode::Compose;
+        if (orpheus) r.model = SongBuilder::composeModelFor(model); // Orpheus only continues
+        QList<int> sorted(channels.begin(), channels.end());
+        std::sort(sorted.begin(), sorted.end());
+        for (int ch : sorted) {
+            if (ch == 9) {
+                layout.drums = true;
+                continue;
+            }
+            const int program = qMax(0, doc->channel(ch)->progAtTick(request.startTick));
+            layout.programs << program;
+            layout.channels << ch;
+            if (!r.instrumentPrograms.contains(program)) r.instrumentPrograms << program;
+        }
+        r.drumKit = layout.drums ? QStringLiteral("Standard") : QStringLiteral("None");
+        r.bpm = documentBpm(doc, request.startTick);
+        r.timeSignature = documentMeter(doc, request.startTick);
+        r.keySignature = documentKey(doc, request.startTick);
+        voices = int(layout.channels.size()) + (layout.drums ? 2 : 0);
+    } else {
+        // the model writes every channel of the prompt: the length follows all of them
+        r.mode = MidiComposerBackend::Mode::Continue;
+        voices = int(prompt.channels.size()) + (prompt.channels.contains(9) ? 1 : 0);
+    }
     r.generateEvents = qBound(128, int(std::lround(double(bars + 1) * quartersPerBar * qMax(1, voices) * 2.5)), 1024);
 
     _request = request;
     _done = std::move(done);
     _mainWindow = mainWindow;
     _document = doc;
-    _prompt = prompt;
+    _prompt = compose ? MidiSnippet::Result() : prompt;
+    _compose = compose;
+    _layout = layout;
+    _entryTicks.clear();
     _generatorRequest = r;
     _channels = channels;
     _tracks = tracks;
@@ -270,6 +352,10 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     const QSet<int> scale = scaleAt(_document, _request.startTick);
     QVector<double> around = SongAssembly::pitchClassProfile(
         _document, qMax(0, _request.startTick - 8 * _ticksPerBar), _request.startTick);
+    // what stays in the range (e.g. the vocal line a new part goes with): its
+    // harmony counts most - the model does not hear it while it writes
+    const QVector<double> staying =
+        SongAssembly::pitchClassProfile(_document, _request.startTick, _request.endTick, _channels);
     if (_musicAfter) {
         // the bars after count too: the end has to lead into them
         const QVector<double> after =
@@ -280,20 +366,36 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
             around = after;
         }
     }
+    if (staying.size() == 12) {
+        QVector<double> weighted = staying;
+        for (int i = 0; i < 12; ++i) weighted[i] = 2.0 * staying[i] + (around.size() == 12 ? around[i] : 0.0);
+        around = weighted;
+    }
     const double quartersPerBar = double(_ticksPerBar) / double(qMax(1, _document->ticksPerQuarter()));
     const int bars = qMax(1, int(std::lround(double(_request.endTick - _request.startTick) / _ticksPerBar)));
     _scores.clear();
+    _entryTicks.clear();
     for (int i = 0; i < job.variants.size(); ++i) {
-        const GeneratedSplice::Analysis a = GeneratedSplice::analyze(job.variants.at(i), &job.prompt);
+        const GeneratedSplice::Analysis a =
+            GeneratedSplice::analyze(job.variants.at(i), _compose ? nullptr : &job.prompt);
         SongPlan::ScoreInput in;
         in.ticksPerBar = int(std::lround(double(a.ticksPerQuarter) * quartersPerBar));
-        in.sectionStartTick = int(std::lround(double(_request.startTick - job.prompt.startTick)
-                                              * double(a.ticksPerQuarter) / double(qMax(1, job.prompt.ticksPerQuarter))));
         in.sectionBars = bars;
         in.scale = scale;
         in.songProfile = around;
-        in.wantedChannels = QList<int>(_channels.begin(), _channels.end());
-        in.wantDrums = _channels.contains(9);
+        if (_compose) {
+            // skip a count-in: the range begins where the music does
+            in.sectionStartTick = SongPlan::entryTick(a, in.ticksPerBar);
+            in.wantedPrograms = _layout.programs;
+            in.wantDrums = _layout.drums;
+        } else {
+            in.sectionStartTick = int(std::lround(double(_request.startTick - job.prompt.startTick)
+                                                  * double(a.ticksPerQuarter)
+                                                  / double(qMax(1, job.prompt.ticksPerQuarter))));
+            in.wantedChannels = QList<int>(_channels.begin(), _channels.end());
+            in.wantDrums = _channels.contains(9);
+        }
+        _entryTicks << (_compose ? in.sectionStartTick : 0);
         _scores << SongPlan::scoreVariant(a, in);
     }
     _waiting = true;
@@ -314,8 +416,10 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
     o.ticksPerBar = _ticksPerBar;
     o.musicAfter = _musicAfter;
     const QString what = _request.description.trimmed().isEmpty() ? tr("new bars") : _request.description.trimmed();
-    o.title = tr("<b>MidiPilot Creator: %1</b> - bars %2-%3 (%4). Listen to the variants, then use one or keep none.")
-                  .arg(what.toHtmlEscaped()).arg(firstBar()).arg(lastBar()).arg(channelText().toHtmlEscaped());
+    o.title = tr("<b>MidiPilot Creator: %1</b> - bars %2-%3 (%4)%5. Listen to the variants, then use one or keep "
+                 "none.")
+                  .arg(what.toHtmlEscaped()).arg(firstBar()).arg(lastBar()).arg(channelText().toHtmlEscaped(),
+                       _compose ? tr(", composed new (nothing plays before)") : QString());
     const int count = int(qMin(_job.variants.size(), _scores.size()));
     QList<int> order = SongPlan::candidates(_scores.mid(0, count), count);
     QList<int> rest;
@@ -438,11 +542,14 @@ int CreatorSession::placeVariant(int variant, QString *error) {
     if (!generated) {
         return -1;
     }
-    const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, _prompt, QStringLiteral("v%1").arg(variant + 1));
-    if (!plan.ok) {
-        delete generated;
-        *error = plan.error;
-        return -1;
+    GeneratedSplice::Plan plan;
+    if (!_compose) {
+        plan = GeneratedSplice::plan(generated, _prompt, QStringLiteral("v%1").arg(variant + 1));
+        if (!plan.ok) {
+            delete generated;
+            *error = plan.error;
+            return -1;
+        }
     }
     QHash<int, MidiTrack *> tracks; // a track deleted meanwhile takes nothing
     for (auto it = _tracks.constBegin(); it != _tracks.constEnd(); ++it) {
@@ -454,8 +561,12 @@ int CreatorSession::placeVariant(int variant, QString *error) {
     SongAssembly::removeNotes(doc, _request.startTick, _request.endTick, tr("%1 cleared").arg(base),
                               [file](const QList<MidiEvent *> &removed) { dropFromSelection(file, removed); },
                               _channels);
-    const int notes = SongAssembly::placeContinuation(doc, plan, _prompt, tracks, _request.startTick, _request.endTick,
-                                                      tr("%1 (v%2)").arg(base).arg(variant + 1), 0, _channels);
+    const QString label = tr("%1 (v%2)").arg(base).arg(variant + 1);
+    const int notes = _compose
+        ? SongAssembly::placeComposed(doc, generated, _layout, tracks, _request.startTick, _request.endTick, label,
+                                      _entryTicks.value(variant, 0), _channels)
+        : SongAssembly::placeContinuation(doc, plan, _prompt, tracks, _request.startTick, _request.endTick, label, 0,
+                                          _channels);
     delete generated;
     return notes;
 }
@@ -520,6 +631,7 @@ bool CreatorSession::choose(int variant, QString *error) {
         }
     }
     const int notes = _placedNotes.value(variant, 0);
+    const int steps = qMax(1, int(_previewSteps.size()));
     _previewSteps.clear();
     _previewVariant = -1;
     _waiting = false;
@@ -537,9 +649,12 @@ bool CreatorSession::choose(int variant, QString *error) {
     r[QStringLiteral("tracks")] = channelText();
     r[QStringLiteral("score")] = _scores.value(variant).total;
     r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
-    r[QStringLiteral("note")] = tr("The user listened to the variants and kept v%1 for bars %2-%3. Two undo steps "
-                                   "take it back (the variant, then the bars' old notes).")
-                                    .arg(variant + 1).arg(firstBar()).arg(lastBar());
+    r[QStringLiteral("how")] = _compose ? QStringLiteral("composed (nothing played before the bars)")
+                                        : QStringLiteral("continued the bars before");
+    r[QStringLiteral("note")] = tr("The user listened to the variants and kept v%1 for bars %2-%3. %4 undo step(s) "
+                                   "take it back. The model did not hear the other notes in those bars while it "
+                                   "wrote; the variants were ordered by how well they fit them.")
+                                    .arg(variant + 1).arg(firstBar()).arg(lastBar()).arg(steps);
     finish(r);
     return true;
 }

@@ -819,6 +819,18 @@ private slots:
         // bars to ticks (4/4, 480 per quarter)
         QCOMPARE(SongAssembly::tickOfBar(song, 1), 0);
         QCOMPARE(SongAssembly::tickOfBar(song, 3), 2 * 1920);
+        // a new track's channel: the band has 0-3 and the drums 9
+        QCOMPARE(SongAssembly::freeChannel(song, false), 4);
+        QCOMPARE(SongAssembly::freeChannel(song, true), -1);
+        // the harmony of what stays: the written channel left out
+        song->channel(0)->insertNote(60, 0, 480, 90, band.value(0), false);  // C, channel 0 (written)
+        song->channel(2)->insertNote(67, 0, 960, 90, band.value(2), false);  // G, channel 2 (stays)
+        const QVector<double> all = SongAssembly::pitchClassProfile(song, 0, 1920);
+        QCOMPARE(all[0], 480.0);
+        QCOMPARE(all[7], 960.0);
+        const QVector<double> staying = SongAssembly::pitchClassProfile(song, 0, 1920, {0});
+        QCOMPARE(staying[0], 0.0);
+        QCOMPARE(staying[7], 960.0);
     }
 
     void addMarkers_oneUndoStep() {

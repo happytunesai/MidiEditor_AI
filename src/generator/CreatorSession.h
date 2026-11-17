@@ -6,8 +6,13 @@
  * writes bars of the document the user works on, and the user picks.
  *
  * write_passage (CreatorTools) starts a session: the bars before the range are
- * the prompt (the model continues them), the model writes 8-10 variants, the
- * score orders them, and the pick window (VariantPickDialog) lets the user
+ * the prompt (the model continues them; written channels that are silent there
+ * - a new track - are announced to it); with nothing before the range the
+ * model composes it with the written channels' instruments in the document's
+ * tempo, meter and key. The model writes 8-10 variants, the score orders them
+ * (with the notes that stay in the range - e.g. a vocal line a new string part
+ * goes with - weighing most for the harmony), and the pick window
+ * (VariantPickDialog) lets the user
  * listen - every variant placed into the range exactly as it would stay: the
  * range's old notes on the written channels go out (one undo step), the
  * variant's notes come in (one undo step). Selecting another variant undoes
@@ -18,6 +23,7 @@
  */
 
 #include "GeneratorService.h"
+#include "SongAssembly.h"
 #include "SongPlan.h"
 #include "VariantPicker.h"
 
@@ -111,6 +117,9 @@ private:
     QHash<int, MidiTrack *> _tracks;  ///< where each channel's new notes go
     int _ticksPerBar = 1920;
     bool _musicAfter = false;
+    bool _compose = false;            ///< nothing before the range: composed, not continued
+    SongAssembly::BandLayout _layout; ///< compose: the written channels' instruments
+    QList<int> _entryTicks;           ///< compose: where each variant's music begins (its ticks)
     QList<NoteCopy> _originals;       ///< the range's notes before (written channels)
     GeneratorService::Job _job;
     QList<SongPlan::Score> _scores;

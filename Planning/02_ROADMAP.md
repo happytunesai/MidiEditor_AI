@@ -14496,9 +14496,20 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   Generate Again; the agent's async tool call returns the decision, MidiPilot's Stop
   cancels. Right-click: "Regenerate These Bars with MidiPilot..." (selection) and
   "Continue from Here with MidiPilot..." (timeline) open the Creator mode with a draft.
-  Not built yet (candidates after the first runs): new instruments the document does
-  not have (needs a track and notes before), composing from nothing in the document,
-  re-pitch through the Creator, hearing the bars after the range in the model itself
+  First run (same day): asked for strings to an intro's vocals, the Creator could only
+  say no - no strings track, nothing before bar 1. Added: `add_instrument_track` (an
+  empty track with name and GM program on a free channel, `SongAssembly::freeChannel`,
+  one undo step; FFXIV mode: the game's instrument name); write_passage announces
+  written channels that are silent before the range (seed channels, as the Song Plan
+  does); with nothing before the range it composes it with the written channels'
+  instruments in the document's tempo, meter and key (`placeComposed` with a layout of
+  those channels); the score weighs the harmony of the notes that STAY in the range
+  twice (`pitchClassProfile` without the written channels) - the model does not hear
+  them while it writes.
+  Not built yet (candidates after the first runs): true accompaniment - the model
+  hearing the notes that stay while it writes (constrained decoding in the native
+  models, as Re-pitch does for Orpheus), re-pitch through the Creator, hearing the bars
+  after the range in the model itself
   (only the score and "Play in Context" look at them), a user-editable Creator prompt in
   the prompt editor. Not seen on screen yet.
   **Later - a first user must not have to search:** the models a panel needs stand out

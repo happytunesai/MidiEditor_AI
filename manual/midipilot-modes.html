@@ -273,7 +273,24 @@ briefly - after <b>Keep None</b> it asks what should be different.</li>
 </ol>
 
 <p>
-A kept variant is two undo steps: the variant, and before it the removal of the bars' old notes.
+A kept variant is up to two undo steps: the variant, and before it the removal of the bars' old notes.
+</p>
+
+<h3>A part for a new instrument</h3>
+
+<p>
+Ask for an instrument the piece does not have yet - for example <i>add a powerful string part to the
+vocal notes of the intro</i>. MidiPilot first adds an empty track with that instrument on a free
+channel (in FFXIV mode named after the game's instrument), then lets the model write only that part
+for the bars; the other notes stay as they are. Where music comes before the bars, the model continues
+it with the new instrument joining; at the start of a piece it composes the part in the document's
+tempo, meter and key.
+</p>
+
+<p>
+The model does not hear the notes that stay in those bars while it writes. The variants are ordered by
+how well their harmony fits them, so the best fitting ones come first - listen to a few with
+<b>Play in Context</b>.
 </p>
 
 <h3>From the piano roll</h3>
@@ -290,14 +307,12 @@ clicked bar, and the input starts with "From bar ..., write 8 bars:"; add what s
 <ul>
 <li>The MIDI model reads no words. Descriptions like "sadder" or "more drive" reach it through what
 MidiPilot sets: the bars, the channels, and how far the model may stray from what came before.</li>
-<li>It continues the instruments that play in the bars before. An instrument the document does not
-have yet needs a track with a few notes in the bars before.</li>
 <li>It hears the music before the bars, not after them: where the piece goes on, listen to the
 transition with <b>Play in Context</b>. When the rhythm should stay and only the notes change,
 <b>Re-pitch Selection with Orpheus...</b> in the <a href="midicreator.html">MidiCreator</a> fits
 better.</li>
-<li>It needs music before the bars. Something new from scratch belongs to the MidiCreator tab
-(<b>Compose new</b>) or the <a href="song-plan.html">Song Plan</a>.</li>
+<li>A piece from scratch in an empty document belongs to the MidiCreator tab (<b>Compose new</b>) or the
+<a href="song-plan.html">Song Plan</a>.</li>
 </ul>
 
 <hr>

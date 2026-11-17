@@ -5,7 +5,11 @@
 #include "SongAssembly.h"
 
 #include "../MidiEvent/NoteOnEvent.h"
+#include "../MidiEvent/ProgChangeEvent.h"
+#include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
+#include "../midi/MidiTrack.h"
+#include "../protocol/Protocol.h"
 #include "../tool/Selection.h"
 
 #include <QCoreApplication>
@@ -15,6 +19,7 @@
 namespace {
 
 const QString kWritePassage = QStringLiteral("write_passage");
+const QString kAddTrack = QStringLiteral("add_instrument_track");
 
 QJsonObject nullable(const QJsonObject &schema, const QString &description) {
     return QJsonObject{{"anyOf", QJsonArray{schema, QJsonObject{{"type", "null"}}}}, {"description", description}};
@@ -38,7 +43,7 @@ void deliverLater(std::function<void(const QJsonObject &)> done, const QJsonObje
 } // namespace
 
 bool CreatorTools::handles(const QString &toolName) {
-    return toolName == kWritePassage;
+    return toolName == kWritePassage || toolName == kAddTrack;
 }
 
 bool CreatorTools::isAsync(const QString &toolName) {
@@ -69,14 +74,37 @@ QJsonArray CreatorTools::schemas() {
                                                    "(e.g. \"calmer accordion interlude\")."}};
     p["model"] = nullable(QJsonObject{{"type", "string"}},
                           "The MIDI model by its name in the MidiCreator tab. null = the one chosen there.");
-    return QJsonArray{makeTool(
+    QJsonObject t;
+    t["name"] = QJsonObject{{"type", "string"},
+                            {"description", "The track's name. In FFXIV mode the game's instrument name (Violin, "
+                                            "Viola, Cello, Double Bass, Flute, Oboe, Clarinet, Fife, Panpipes, "
+                                            "Trumpet, Trombone, Tuba, Horn, Saxophone, Harp, Piano, Lute, Fiddle, "
+                                            "Timpani, Bongo, Bass Drum, Snare Drum, Cymbal ...): it picks the sound "
+                                            "in the game."}};
+    t["program"] = QJsonObject{{"type", "integer"},
+                               {"description", "General MIDI program 0-127 of the instrument (40 Violin, 41 Viola, "
+                                               "42 Cello, 48 String Ensemble, 73 Flute, 56 Trumpet ...). For drums "
+                                               "the kit (0 Standard)."}};
+    t["drums"] = nullable(QJsonObject{{"type", "boolean"}},
+                          "true: a drum track on channel 10 (9). null/false: a pitched instrument on a free channel.");
+    const QJsonObject addTrack = makeTool(
+        kAddTrack,
+        "MidiPilot Creator: adds an EMPTY track with an instrument on a free channel (one undo step) - for a part "
+        "the document does not have yet, e.g. strings to a vocal line. Then call write_passage with channels: [the "
+        "returned channel] for the bars the part should play: the MIDI model writes it, the other instruments stay.",
+        t);
+    return QJsonArray{addTrack, makeTool(
         kWritePassage,
         "MidiPilot Creator: the MIDI-generation model writes bars [fromBar, fromBar+bars) of the active document, "
         "continuing the music of the bars before fromBar; what was in those bars on the written channels is replaced. "
         "The user then listens to the 8-10 variants in a pick window - each placed in the document - and keeps one or "
         "none; the call returns when they decided (kept: \"vN\" or null). Use it for \"continue from here\", "
-        "\"redo these bars\", \"write N bars after bar M\". It continues the channels that play before; it cannot "
-        "add an instrument the document does not have.",
+        "\"redo these bars\", \"write N bars after bar M\", and - with channels: [one channel] - a part for "
+        "another instrument over bars that keep their notes (a new track from add_instrument_track). With "
+        "music before fromBar the model continues it (silent written channels are announced to it); with none "
+        "it composes the bars with the written channels' instruments in the document's tempo, meter and key. It "
+        "does not hear the other notes in the bars while it writes - the variants are ordered by how well they "
+        "fit them.",
         p)};
 }
 
@@ -102,15 +130,25 @@ QString CreatorTools::guide() {
         "wilder, more surprising, more variation.\n"
         "- description: 3-8 words in the user's language for the pick window.\n"
         "- model: null unless the user names one.\n\n"
+        "## A part for a new instrument (\"add strings to the vocals\")\n"
+        "1. add_instrument_track with a fitting name and GM program (in FFXIV mode the game's instrument name - "
+        "the user message's editorState tells whether FFXIV mode is on). Skip it when the document already has "
+        "that instrument.\n"
+        "2. write_passage with channels: [its channel] and the bars the part should play. The other notes stay; "
+        "the model writes the new part only.\n"
+        "With music before fromBar the model continues it, with the new instrument announced; at the very start "
+        "(nothing before) it composes the bars with that instrument in the document's tempo, meter and key. Either "
+        "way it does NOT hear the notes that stay in those bars while it writes - the variants are ordered by how "
+        "well their harmony fits them, and the user listens in context. Say so in one sentence, so the user knows "
+        "why to listen to several.\n\n"
         "## What it cannot do - say so plainly and offer the closest thing\n"
-        "- Add an instrument the document does not have, or change instruments: it continues the channels that play "
-        "before. (The user can create a track with that instrument first, with a few notes in the bars before.)\n"
+        "- Change the instrument of existing notes (that is an edit for the Agent mode).\n"
         "- Hear what follows the range: when bars after it exist, the transition at the end may be rough; the pick "
         "window plays the range in context so the user can judge.\n"
-        "- Understand style words: \"sadder\", \"jazzier\" do not reach the model. Translate them into temperature, "
-        "length and channels, and tell the user what you set.\n"
-        "- Start from nothing: it needs music in the bars before fromBar. Something new from scratch belongs to the "
-        "MidiCreator tab (Compose new) or the Song Plan.\n\n"
+        "- Understand style words: \"sadder\", \"jazzier\", \"powerful\" do not reach the model. Translate them "
+        "into temperature, length, instrument and channels, and tell the user what you set.\n"
+        "- Write into an empty document: something new from scratch belongs to the MidiCreator tab (Compose new) "
+        "or the Song Plan.\n\n"
         "## After the call\n"
         "- kept \"vN\": one or two sentences - which variant, which bars; offer a next step (continue after it, redo "
         "part of it).\n"
@@ -118,6 +156,54 @@ QString CreatorTools::guide() {
         "- an error: explain it in plain words.\n"
         "Use get_editor_state, get_track_info or query_events only when the message does not already tell you the "
         "tracks, channels, bars or tempo you need. Keep answers short and in the user's language.");
+}
+
+QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &args, MidiFile *file,
+                                  MainWindow *mainWindow, const QString &actor) {
+    Q_UNUSED(mainWindow);
+    auto failure = [](const QString &error) { return QJsonObject{{"success", false}, {"error", error}}; };
+    if (toolName != kAddTrack) {
+        return failure(QStringLiteral("%1 runs asynchronously.").arg(toolName));
+    }
+    if (!file) {
+        return failure(QStringLiteral("No document is open."));
+    }
+    const QString name = args.value(QStringLiteral("name")).toString().trimmed().left(60);
+    const bool drums = args.value(QStringLiteral("drums")).toBool(false);
+    const QJsonValue programValue = args.value(QStringLiteral("program"));
+    const int program = programValue.isDouble() ? programValue.toInt(-1) : -1;
+    if (name.isEmpty()) {
+        return failure(QStringLiteral("The track needs a name."));
+    }
+    if (program < 0 || program > 127) {
+        return failure(QStringLiteral("program is a General MIDI program 0-127."));
+    }
+    const int channel = SongAssembly::freeChannel(file, drums);
+    if (channel < 0) {
+        return failure(drums ? QStringLiteral("The drum channel (10) is already in use - write the drums on that "
+                                              "track instead (write_passage with channels: [9]).")
+                             : QStringLiteral("No channel is free any more (15 instruments and drums are in use)."));
+    }
+    file->protocol()->startNewAction(QStringLiteral("%1 Creator: new track - %2")
+                                         .arg(actor.isEmpty() ? QStringLiteral("MidiPilot") : actor, name));
+    file->addTrack();
+    MidiTrack *track = file->tracks()->last();
+    track->setName(name);
+    track->assignChannel(channel);
+    // the instrument from the start (a program change belongs to its channel)
+    file->channel(channel)->insertEvent(new ProgChangeEvent(channel, program, track), 0);
+    file->protocol()->endAction();
+    QJsonObject r;
+    r[QStringLiteral("success")] = true;
+    r[QStringLiteral("trackIndex")] = file->numTracks() - 1;
+    r[QStringLiteral("trackName")] = name;
+    r[QStringLiteral("channel")] = channel;
+    r[QStringLiteral("program")] = program;
+    r[QStringLiteral("instrument")] = drums ? QStringLiteral("Drums") : MidiFile::gmInstrumentName(program);
+    r[QStringLiteral("next")] = QStringLiteral("The track is empty. To have the MIDI model write it, call "
+                                               "write_passage with channels: [%1] and the bars it should play.")
+                                    .arg(channel);
+    return r;
 }
 
 std::function<void()> CreatorTools::executeAsync(const QString &toolName, const QJsonObject &args, MidiFile *file,

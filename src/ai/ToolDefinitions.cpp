@@ -1334,11 +1334,14 @@ QJsonObject ToolDefinitions::executeTool(const QString &toolName,
 
 #if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
     if (CreatorTools::handles(toolName)) {
-        QJsonObject result;
-        result["success"] = false;
-        result["error"] = QStringLiteral("%1 belongs to MidiPilot's Creator mode and runs asynchronously.")
-                              .arg(toolName);
-        return result;
+        if (CreatorTools::isAsync(toolName)) {
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = QStringLiteral("%1 belongs to MidiPilot's Creator mode and runs asynchronously.")
+                                  .arg(toolName);
+            return result;
+        }
+        return CreatorTools::execute(toolName, args, file, mainWindowOf(widget), protocolActorPrefix(source));
     }
     if (GeneratorTools::handles(toolName)) {
         if (!GeneratorTools::enabled()) {
