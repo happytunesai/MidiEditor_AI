@@ -73,7 +73,7 @@ private:
     void showSections(const SongPlan::Plan &plan, bool writing);
     QString sectionHow(const SongPlan::Plan &plan, const SongPlan::Section &s) const;
     // ---- the planner's conversation ----
-    void plannerRequest(const QString &model, const QString &request, bool change);
+    void plannerRequest(const QString &model, const QString &request, bool change, const QString &source);
     void plannerWriting();
     void plannerThinking(const QString &delta);
     /** Lists the sections of \a plan not listed yet (a change: only what differs). */

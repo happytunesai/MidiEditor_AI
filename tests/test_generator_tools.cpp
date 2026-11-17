@@ -333,9 +333,11 @@ private slots:
             QVERIFY(GeneratorTools::handles(fn.value("name").toString()));
         }
         QCOMPARE(names, QStringList({"generate_midi", "get_generated_variant", "apply_generated_variant",
-                                     "build_song"}));
+                                     "plan_song", "change_song_plan", "build_song"}));
         QVERIFY(GeneratorTools::isAsync("generate_midi"));
         QVERIFY(GeneratorTools::isAsync("build_song"));
+        QVERIFY(GeneratorTools::isAsync("plan_song"));
+        QVERIFY(GeneratorTools::isAsync("change_song_plan"));
         QVERIFY(!GeneratorTools::isAsync("apply_generated_variant"));
         QVERIFY(!GeneratorTools::handles("insert_events"));
     }

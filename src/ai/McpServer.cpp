@@ -1252,7 +1252,8 @@ void McpServer::connectJobProgress() {
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     const QStringList listening{QStringLiteral("transcribe_audio"), QStringLiteral("compare_with_recording")};
     const QStringList generating{QStringLiteral("generate_midi")};
-    const QStringList building{QStringLiteral("build_song")};
+    const QStringList building{QStringLiteral("build_song"), QStringLiteral("plan_song"),
+                               QStringLiteral("change_song_plan")};
     connect(TranscribeService::instance(), &TranscribeService::statusChanged, this,
             [this, listening](const QString &text) { _jobs.setProgress(listening, text, -1); });
     connect(TranscribeService::instance(), &TranscribeService::progressChanged, this,

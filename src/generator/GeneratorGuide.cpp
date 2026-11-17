@@ -42,6 +42,10 @@ variants, so you can refine deliberately.
    instruments stay as they are) or "new_document" (any job: the variant opens
    as a new tab and becomes the active document).
 4. build_song - a WHOLE song from a plan (see "Whole songs" below).
+5. plan_song / change_song_plan - the editor's own planner (the Song Plan
+   tab's language model and rules) writes or changes such a plan from a
+   description (style, song, exclude, minutes) - the plan also shows in the
+   Song Plan tab.
 )GUIDE")
     + QStringLiteral(R"GUIDE(
 ### Lever 1 - Continue: the prompt IS the music (the strongest lever)
@@ -110,8 +114,11 @@ again from the new end.
 
 ### Whole songs: build_song
 When the user asks for a complete song ("an upbeat pirate metal song, at least
-4 minutes"), plan it yourself and call build_song ONCE with the plan as JSON
-text:
+4 minutes"), let the editor's planner write the plan (plan_song with style,
+song, exclude, minutes - it uses the Song Plan tab's language model and rules,
+and the user sees it in that tab), or plan it yourself; show the user the
+sections, then call build_song ONCE with the plan as JSON text. A plan looks
+like this:
 {"title": "...", "bpm": 170, "timeSignature": "4/4", "key": "Dm",
  "band": [21, 110, 78, 30, 34], "drumKit": "Power", "lead": 110, "model": null,
  "sections": [
@@ -147,6 +154,9 @@ text:
 - Every compose/continue section is one generator run - tell the user how many
   before you start; the call takes minutes. "weirdness" (0-1) sets the
   generator's randomness, "accuracy" (0-1) how strictly variants must match.
+  aiPicks lets the editor's language model pick each section's variant (style
+  and exclude guide it); userPicks makes the build wait for the user to listen
+  and pick in the editor - only when they ask for it and sit at the editor.
 - The song opens as a new tab: one track per band instrument, section markers,
   each section one undo step (a variation two: the bars it takes over, then the
   new part). Afterwards inspect it (get_document_overview,

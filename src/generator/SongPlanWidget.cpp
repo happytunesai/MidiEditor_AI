@@ -833,7 +833,8 @@ void SongPlanWidget::renderAnswer() {
     plannerFollow(false);
 }
 
-void SongPlanWidget::plannerRequest(const QString &model, const QString &request, bool change) {
+void SongPlanWidget::plannerRequest(const QString &model, const QString &request, bool change,
+                                    const QString &source) {
     _refining = change;
     _planBefore = _refining ? _plan : SongPlan::Plan();
     _announced = 0;
@@ -849,7 +850,9 @@ void SongPlanWidget::plannerRequest(const QString &model, const QString &request
     _answerBubble = nullptr;
     _plannerStarted = QDateTime::currentMSecsSinceEpoch();
     delete _placeholder.data();
-    plannerBubble(QStringLiteral("user"), timeCaption(tr("You %1 %2").arg(QChar(0x2192)).arg(model)),
+    // the request of an MCP client or MidiPilot shows who sent it
+    const QString who = source.isEmpty() ? tr("You") : source;
+    plannerBubble(QStringLiteral("user"), timeCaption(tr("%1 %2 %3").arg(who).arg(QChar(0x2192)).arg(model)),
                   request.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     _plannerState->setVisible(true);
     _plannerClock->start();

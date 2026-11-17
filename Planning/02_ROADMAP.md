@@ -14512,6 +14512,18 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   after the range in the model itself
   (only the score and "Play in Context" look at them), a user-editable Creator prompt in
   the prompt editor. Not seen on screen yet.
+  **The Song Plan's planner over MCP (built 2026-11-17, found in a live run with an MCP
+  client):** a client could call build_song with a plan it wrote itself, but not use the
+  editor's planner (the Song Plan tab's language model and planning rules), nor pass
+  style, exclude, the MIDI model or the user's pick to the build. New tools plan_song
+  (style, song, exclude, minutes, weirdness, accuracy) and change_song_plan (plan +
+  change in words), asynchronous over `SongBuilder::requestPlan/refinePlan`; the request
+  shows in the tab's planner view under the client's name (`planRequested` carries the
+  source), the plan lands in the table and the recent plans. build_song got style,
+  exclude, midiModel and userPicks (the build waits for the user's pick in the editor;
+  over MCP the job answers "running" meanwhile). MCP progress lines for the planner
+  tools come from the builder's status. The guide clients read points to plan_song.
+  Not seen with a client yet.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

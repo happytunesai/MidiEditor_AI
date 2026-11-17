@@ -20,6 +20,8 @@ const QString kGenerate = QStringLiteral("generate_midi");
 const QString kGetVariant = QStringLiteral("get_generated_variant");
 const QString kApply = QStringLiteral("apply_generated_variant");
 const QString kBuildSong = QStringLiteral("build_song");
+const QString kPlanSong = QStringLiteral("plan_song");
+const QString kChangePlan = QStringLiteral("change_song_plan");
 
 QJsonObject failure(const QString &error) {
     QJsonObject r;
@@ -79,11 +81,11 @@ bool GeneratorTools::enabled() {
 
 bool GeneratorTools::handles(const QString &toolName) {
     return toolName == kGenerate || toolName == kGetVariant || toolName == kApply
-        || toolName == kBuildSong || extended(toolName);
+        || toolName == kBuildSong || toolName == kPlanSong || toolName == kChangePlan || extended(toolName);
 }
 
 bool GeneratorTools::isAsync(const QString &toolName) {
-    return toolName == kGenerate || toolName == kBuildSong
+    return toolName == kGenerate || toolName == kBuildSong || toolName == kPlanSong || toolName == kChangePlan
         || (extended(toolName) && extension().isAsync && extension().isAsync(toolName));
 }
 
@@ -178,6 +180,44 @@ QJsonArray GeneratorTools::schemas() {
     }
     {
         QJsonObject p;
+        p["style"] = QJsonObject{{"type", "string"},
+                                 {"description", "Genre, instruments and feel, e.g. \"pirate metal, accordion and "
+                                                 "fiddle, fast shanty feel\" (may be empty when song is given)."}};
+        p["song"] = QJsonObject{{"type", "string"},
+                                {"description", "What happens in the song: mood, story, form wishes, e.g. \"a "
+                                                "lonely accordion intro, a big singalong chorus, a heavy breakdown "
+                                                "before the last chorus\"."}};
+        p["exclude"] = nullable(QJsonObject{{"type", "string"}},
+                                "What the song must not have (instruments, parts, moods).");
+        p["minutes"] = nullable(QJsonObject{{"type", "number"}}, "About how long, 0.5-8 (default 3).");
+        p["weirdness"] = nullable(QJsonObject{{"type", "number"}},
+                                  "0-1 (default 0.5): how unusual the plan may get (and the generator later).");
+        p["accuracy"] = nullable(QJsonObject{{"type", "number"}},
+                                 "0-1 (default 0.5): how strictly every section follows the style words.");
+        tools.append(makeTool(
+            kPlanSong,
+            "Song Plan: the editor's own planner - the language model chosen in the Song Plan tab, with the "
+            "tab's planning rules - turns a description into a song plan for build_song (title, tempo, meter, "
+            "key, band, lead, sections). The plan shows in the Song Plan tab while it is written and lands in "
+            "its recent plans. Returns the plan as JSON: show the user the sections, change them with "
+            "change_song_plan (or by hand), then call build_song with the plan. Uses the user's configured "
+            "language model; writing the plan yourself is the alternative.",
+            p));
+    }
+    {
+        QJsonObject p;
+        p["plan"] = QJsonObject{{"type", "string"}, {"description", "The current plan as JSON text."}};
+        p["change"] = QJsonObject{{"type", "string"},
+                                  {"description", "The change in words, e.g. \"longer chorus, add a breakdown "
+                                                  "after chorus 2\"."}};
+        tools.append(makeTool(
+            kChangePlan,
+            "Song Plan: the editor's planner changes a plan as asked and returns the complete new plan (only "
+            "what the change asks for differs). Shows in the Song Plan tab.",
+            p));
+    }
+    {
+        QJsonObject p;
         p["plan"] = QJsonObject{
             {"type", "string"},
             {"description", "The song plan as JSON text: {title, bpm, timeSignature, key, band "
@@ -193,6 +233,17 @@ QJsonArray GeneratorTools::schemas() {
         p["accuracy"] = nullable(QJsonObject{{"type", "number"}},
                                  "0-1 (default 0.5): how strictly variants must have the wanted "
                                  "instruments and stay in key.");
+        p["style"] = nullable(QJsonObject{{"type", "string"}},
+                              "With aiPicks: the style the language model's pick looks for.");
+        p["exclude"] = nullable(QJsonObject{{"type", "string"}},
+                                "With aiPicks: what the language model's pick avoids.");
+        p["midiModel"] = nullable(QJsonObject{{"type", "string"}},
+                                  "The MIDI model by its name in the MidiCreator tab; null = the plan's \"model\".");
+        p["userPicks"] = nullable(QJsonObject{{"type", "boolean"}},
+                                  "true: the build waits after every section until the USER has listened to the "
+                                  "variants in the editor's pick window and kept one (with aiPicks the language "
+                                  "model's pick is marked as a suggestion). Only when the user sits at the "
+                                  "editor and asked for it; the call then takes as long as they take.");
         tools.append(makeTool(
             kBuildSong,
             "MidiCreator Song Builder: builds a WHOLE song from a plan into a new "
@@ -368,6 +419,93 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         return extension().executeAsync ? extension().executeAsync(toolName, args, file, mainWindow, actor, done)
                                         : deliverLater(failure(QStringLiteral("Unknown tool: %1").arg(toolName)));
     }
+    if (toolName == kPlanSong || toolName == kChangePlan) {
+        SongBuilder *builder = SongBuilder::instance();
+        if (builder->isPlanning()) {
+            return deliverLater(failure(QStringLiteral("The planner is busy with another request - try again in "
+                                                       "a moment.")));
+        }
+        QString planJson;
+        QString change;
+        SongPlan::Brief brief;
+        if (toolName == kChangePlan) {
+            const QJsonValue planValue = args.value(QStringLiteral("plan"));
+            const SongPlan::Plan current = SongPlan::parse(
+                planValue.isObject() ? QString::fromUtf8(QJsonDocument(planValue.toObject()).toJson())
+                                     : planValue.toString());
+            if (!current.ok) {
+                return deliverLater(failure(current.error));
+            }
+            planJson = SongPlan::toJson(current);
+            change = args.value(QStringLiteral("change")).toString().trimmed();
+            if (change.isEmpty()) {
+                return deliverLater(failure(QStringLiteral("Say what should change.")));
+            }
+        } else {
+            brief.style = args.value(QStringLiteral("style")).toString();
+            brief.description = args.value(QStringLiteral("song")).toString();
+            brief.exclude = args.value(QStringLiteral("exclude")).toString();
+            const QJsonValue minutes = args.value(QStringLiteral("minutes"));
+            brief.minutes = minutes.isDouble() ? qBound(0.5, minutes.toDouble(), 8.0) : 3.0;
+            brief.weirdness = qBound(0.0, args.value(QStringLiteral("weirdness")).toDouble(0.5), 1.0);
+            brief.accuracy = qBound(0.0, args.value(QStringLiteral("accuracy")).toDouble(0.5), 1.0);
+        }
+        auto pending = std::make_shared<bool>(true);
+        auto connections = std::make_shared<QList<QMetaObject::Connection>>();
+        // never synchronously: a refusal comes back inside requestPlan()
+        auto finish = [pending, connections, done](const QJsonObject &result) {
+            if (!*pending) {
+                return;
+            }
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) {
+                QObject::disconnect(c);
+            }
+            QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
+        };
+        connections->append(QObject::connect(builder, &SongBuilder::planReady, builder,
+            [finish](const QString &json) {
+                const SongPlan::Plan plan = SongPlan::parse(json);
+                QJsonObject r;
+                r[QStringLiteral("success")] = plan.ok;
+                if (!plan.ok) {
+                    r[QStringLiteral("error")] = plan.error;
+                    finish(r);
+                    return;
+                }
+                int runs = 0;
+                for (const SongPlan::Section &s : plan.sections) {
+                    if (s.source != SongPlan::Source::Repeat) ++runs;
+                }
+                r[QStringLiteral("plan")] = QJsonDocument::fromJson(json.toUtf8()).object();
+                r[QStringLiteral("summary")] = SongPlan::describe(plan);
+                r[QStringLiteral("bars")] = plan.totalBars();
+                r[QStringLiteral("seconds")] = int(std::lround(plan.seconds()));
+                r[QStringLiteral("generatorRuns")] = runs;
+                if (!plan.warnings.isEmpty()) {
+                    r[QStringLiteral("corrected")] = QJsonArray::fromStringList(plan.warnings);
+                }
+                r[QStringLiteral("next")] = QStringLiteral(
+                    "Show the user the sections; change them with change_song_plan if asked, then call "
+                    "build_song with this plan (tell the user it takes one generator run per non-repeat section).");
+                finish(r);
+            }));
+        connections->append(QObject::connect(builder, &SongBuilder::planFailed, builder,
+            [finish](const QString &error) { finish(failure(error)); }));
+        const QString source = actor.isEmpty() ? QStringLiteral("MidiPilot") : actor;
+        if (toolName == kChangePlan) {
+            builder->refinePlan(planJson, change, source);
+        } else {
+            builder->requestPlan(brief, source);
+        }
+        return [pending, connections]() {
+            // the asker gave up: the plan still arrives in the Song Plan tab
+            *pending = false;
+            for (const QMetaObject::Connection &c : *connections) {
+                QObject::disconnect(c);
+            }
+        };
+    }
     if (toolName == kBuildSong) {
         const QJsonValue planValue = args.value(QStringLiteral("plan"));
         const QString planText = planValue.isObject()
@@ -379,8 +517,12 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         }
         SongBuilder::Options options;
         options.aiPicks = args.value(QStringLiteral("aiPicks")).toBool(false);
+        options.userPicks = args.value(QStringLiteral("userPicks")).toBool(false);
         options.weirdness = qBound(0.0, args.value(QStringLiteral("weirdness")).toDouble(0.5), 1.0);
         options.accuracy = qBound(0.0, args.value(QStringLiteral("accuracy")).toDouble(0.5), 1.0);
+        options.style = args.value(QStringLiteral("style")).toString();
+        options.exclude = args.value(QStringLiteral("exclude")).toString();
+        options.midiModel = args.value(QStringLiteral("midiModel")).toString().trimmed();
         SongBuilder *builder = SongBuilder::instance();
         auto pending = std::make_shared<bool>(true);
         auto connections = std::make_shared<QList<QMetaObject::Connection>>();

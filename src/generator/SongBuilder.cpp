@@ -140,7 +140,7 @@ bool SongBuilder::prepareLanguageModel() {
     return _ai->isConfigured() && !_ai->model().isEmpty();
 }
 
-void SongBuilder::requestPlan(const SongPlan::Brief &brief) {
+void SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &source) {
     if (_aiTask != AiTask::None) {
         emit planFailed(tr("The language model is busy with the previous request."));
         return;
@@ -158,11 +158,11 @@ void SongBuilder::requestPlan(const SongPlan::Brief &brief) {
     _planText.clear();
     const QString message = SongPlan::plannerUserMessage(brief);
     emit status(tr("Planning the song with %1...").arg(_ai->model()));
-    emit planRequested(_ai->model(), message, false);
+    emit planRequested(_ai->model(), message, false, source);
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(), message);
 }
 
-void SongBuilder::refinePlan(const QString &planJson, const QString &instruction) {
+void SongBuilder::refinePlan(const QString &planJson, const QString &instruction, const QString &source) {
     if (_aiTask != AiTask::None) {
         emit planFailed(tr("The language model is busy with the previous request."));
         return;
@@ -178,7 +178,7 @@ void SongBuilder::refinePlan(const QString &planJson, const QString &instruction
     _aiTask = AiTask::Plan;
     _planText.clear();
     emit status(tr("Changing the plan with %1...").arg(_ai->model()));
-    emit planRequested(_ai->model(), instruction.trimmed(), true);
+    emit planRequested(_ai->model(), instruction.trimmed(), true, source);
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(),
                               SongPlan::refineUserMessage(planJson, instruction));
 }

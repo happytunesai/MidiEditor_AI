@@ -73,10 +73,12 @@ public:
 
     static SongBuilder *instance();
 
-    /** Asks MidiPilot's language model for a plan: planReady() / planFailed(). */
-    void requestPlan(const SongPlan::Brief &brief);
+    /** Asks MidiPilot's language model for a plan: planReady() / planFailed().
+     *  \a source names who asks when it is not the Song Plan tab (an MCP
+     *  client, MidiPilot) - the tab's planner view shows it. */
+    void requestPlan(const SongPlan::Brief &brief, const QString &source = QString());
     /** Asks it to change \a planJson as \a instruction says. */
-    void refinePlan(const QString &planJson, const QString &instruction);
+    void refinePlan(const QString &planJson, const QString &instruction, const QString &source = QString());
     bool isPlanning() const;
     /** The language model the plan requests go to ("provider / model"). */
     QString plannerName();
@@ -132,9 +134,10 @@ signals:
     /** The song is about to change for the pick (a variant put in or taken
      *  back): a preview playing it stops first. */
     void songAboutToChange();
-    /** A plan request went out: to \a model, what the user asked for (the
-     *  brief as sent, or - \a change - the change in words). */
-    void planRequested(const QString &model, const QString &request, bool change);
+    /** A plan request went out: to \a model, what was asked for (the brief as
+     *  sent, or - \a change - the change in words), by \a source (empty = the
+     *  Song Plan tab). */
+    void planRequested(const QString &model, const QString &request, bool change, const QString &source);
     /** The planner's answer so far, while it streams in (the whole text). */
     void planWriting(const QString &textSoFar);
     /** A piece of the planner's thinking summary, when the provider sends one. */
