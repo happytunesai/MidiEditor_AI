@@ -14445,6 +14445,26 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   output still records; tempo detection and further readings need the whole recording
   and run after it. The download's condition stays what the model's authors ask: only
   music the user has the rights to.
+  **Listening before picking (built 2026-11-17, owner request):** the Song Plan picked
+  each section's variant by score or by the language model - the user had no say. Now
+  "Variant pick" offers four ways: the score, the language model, "You pick - listen
+  first" and "You pick - the language model suggests". With the last two the build waits
+  after every generated section (it has to: the next section continues from the chosen
+  one) and the non-modal "Pick a Variant" window lists the variants in the score's order
+  with score, notes placed and the score's reason, the score's favourite and the
+  suggestion marked. The selected variant is put into the song's tab for listening
+  exactly as it would be used (`SongBuilder::previewVariant`, the same placement code);
+  selecting another undoes it when its steps are still the last ones, else its notes are
+  removed as a step of their own (`SongAssembly::removeNotes` - a selection or an edit in
+  between does not get undone). "Play Section" or "Play with Lead-in" (1/2/4/8 bars or
+  from the start) play the song tab through the editor's own playback up to the section's
+  end (`VariantPreview`), optional auto-play on selection, Space toggles. "Use This
+  Variant" (Enter), "Generate Again", "Let the Score (Language Model) Pick the Rest";
+  Stop takes the previewed variant back, Resume offers the same variants again. Builds
+  from MidiPilot or MCP keep picking by score or language model (an agent cannot listen,
+  a waiting build would hold its job). The MidiCreator tab got "Play" / "Play New Part" /
+  "Stop" for its variants: straight from the generated MIDI (prompt + continuation), no
+  document touched. Tests for the removal; not seen on screen yet.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

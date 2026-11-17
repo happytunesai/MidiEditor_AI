@@ -85,6 +85,9 @@ private:
     void showJob(int jobId);
     void openVariant(int index);
     void insertVariant(int index);
+    /** Plays variant  index on its own;  newPart: a continuation from where
+     *  the prompt ended (else with the bars it continued from). */
+    void playVariant(int index, bool newPart);
     void setBusy(bool busy);
     void setStatus(const QString &text, bool error = false);
     int currentVariant() const;
@@ -135,6 +138,9 @@ private:
     QListWidget *_variantList = nullptr;
     QPushButton *_openButton = nullptr;
     QPushButton *_insertButton = nullptr;
+    QPushButton *_playButton = nullptr;
+    QPushButton *_playNewButton = nullptr;
+    QPushButton *_stopButton = nullptr;
     QToolButton *_connectionToggle = nullptr;
     QWidget *_connectionPanel = nullptr;
     QLineEdit *_url = nullptr;

@@ -11,6 +11,7 @@
 #include "../protocol/ProtocolEntry.h"
 
 #include <QMap>
+#include <functional>
 
 #include <cmath>
 
@@ -314,4 +315,49 @@ void SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &
     }
     meta->protocol(snapshot, meta);
     song->protocol()->endAction();
+}
+
+int SongAssembly::notesStartingIn(MidiFile *song, int from, int to) {
+    int count = 0;
+    if (!song || to <= from) {
+        return 0;
+    }
+    for (int ch = 0; ch < 16; ++ch) {
+        count += int(notesIn(song, ch, from, to).size());
+    }
+    return count;
+}
+
+int SongAssembly::removeNotes(MidiFile *song, int from, int to, const QString &label,
+                              const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval) {
+    if (!song || to <= from) {
+        return 0;
+    }
+    QMap<int, QList<NoteOnEvent *>> byChannel;
+    QList<MidiEvent *> all;
+    for (int ch = 0; ch < 16; ++ch) {
+        const QList<NoteOnEvent *> notes = notesIn(song, ch, from, to);
+        if (!notes.isEmpty()) {
+            byChannel.insert(ch, notes);
+            for (NoteOnEvent *on : notes) all.append(on);
+        }
+    }
+    if (all.isEmpty()) {
+        return 0;
+    }
+    song->protocol()->startNewAction(label);
+    if (beforeRemoval) {
+        beforeRemoval(all);
+    }
+    // one snapshot per channel, not one per note
+    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        MidiChannel *channel = song->channel(it.key());
+        ProtocolEntry *snapshot = channel->copy();
+        for (NoteOnEvent *on : it.value()) {
+            channel->removeEvent(on, false); // its note-off goes with it
+        }
+        channel->protocol(snapshot, channel);
+    }
+    song->protocol()->endAction();
+    return int(all.size());
 }

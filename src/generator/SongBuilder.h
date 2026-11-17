@@ -16,7 +16,10 @@
  *    markers come last.
  * 3. Per section the 8 variants are scored (SongPlan::scoreVariant) and, if
  *    asked, the language model picks one from their summaries and the
- *    section's intent.
+ *    section's intent. Or the user picks (Song Plan tab): the build waits,
+ *    each variant can be put into the song for listening (previewVariant(),
+ *    one undo step that the next one takes back), choose() keeps one - the
+ *    next section is built on it.
  * A failed section (quota, network) stops the build; resume() continues from
  * there. One build at a time; the panel and the build_song tool share the
  * instance.
@@ -30,6 +33,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
+#include <QPair>
 #include <QPointer>
 #include <QString>
 
@@ -37,6 +41,7 @@ class AiClient;
 class MainWindow;
 class MidiFile;
 class MidiTrack;
+class ProtocolStep;
 
 class SongBuilder : public QObject {
     Q_OBJECT
@@ -55,6 +60,9 @@ public:
     /** How a plan is built. */
     struct Options {
         bool aiPicks = false;      ///< the language model chooses each section's variant
+        /** The build waits at every generated section for the user's pick
+         *  (with aiPicks the language model's pick is the suggestion). */
+        bool userPicks = false;
         double weirdness = 0.5;    ///< generator randomness (temperature / top-p / top-k)
         double accuracy = 0.5;     ///< variant choice: instruments and key weigh more
         QString style;             ///< for the language model's pick
@@ -99,7 +107,54 @@ public:
     /** For the build_song tool: title, bars, seconds, document index, sections. */
     QJsonObject report(MainWindow *mainWindow) const;
 
+    // ---- the user's pick (Options::userPicks) ----
+    struct PickVariant {
+        int index = 0;            ///< 0-based (shown as v<index + 1>)
+        double score = 0.0;
+        double coverage = 0.0;    ///< share of the section's bars it fills
+        QString reason;           ///< what the score says
+    };
+    struct PickOffer {
+        int section = 0;          ///< 0-based
+        int sections = 0;
+        QString name;
+        QString how;              ///< "new material", "continues the song", ...
+        int bars = 0;
+        int firstBar = 0;         ///< 1-based bar of the song
+        int startTick = 0;
+        int endTick = 0;
+        int ticksPerBar = 0;
+        QList<PickVariant> variants; ///< the score's order: the ones that fill the section first
+        int scoreBest = 0;
+        int suggested = -1;       ///< the language model's pick, -1 = none
+        QString suggestion;       ///< its reason
+        bool languageModel = false; ///< handOver() gives the rest to the language model
+    };
+    /** A generated section waits for the user's pick. */
+    bool isWaitingForPick() const;
+    PickOffer pickOffer() const;
+    /** The variant that is in the song for listening, -1 = none. */
+    int previewedVariant() const;
+    /** Notes \a variant placed when it was put in the song, -1 = not tried. */
+    int placedNotes(int variant) const;
+    /** Puts \a variant into the song for listening, exactly as it would be
+     *  used (the one before is taken back first). Returns its notes, 0 = it
+     *  has nothing for the section's band (nothing placed), -1 = error. */
+    int previewVariant(int variant, QString *error);
+    /** Keeps \a variant for the section; the build goes on. */
+    bool choose(int variant, QString *error);
+    /** New variants for the waiting section. */
+    bool generateAgain(QString *error);
+    /** The score (or with aiPicks the language model) picks this section and
+     *  the rest - the build no longer waits. */
+    bool handOver(QString *error);
+
 signals:
+    /** A section waits for the user's pick (pickOffer()). */
+    void pickWanted();
+    /** The song is about to change for the pick (a variant put in or taken
+     *  back): a preview playing it stops first. */
+    void songAboutToChange();
     void planReady(const QString &planJson);
     void planFailed(const QString &error);
     /** A build began - from the Song Plan tab, MidiPilot or an MCP client. */
@@ -123,7 +178,21 @@ private:
     void onGenerated(const GeneratorService::Job &job);
     void askLanguageModel(const GeneratorService::Job &job, int bestByScore);
     void place(const GeneratorService::Job &job, int variant, const QString &why);
+    /** Puts \a variant into the song at the current section: its notes, -1 on error. */
+    int placeVariant(const GeneratorService::Job &job, int variant, QString *error);
+    void completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why);
     void advance(const SectionResult &result);
+    void offerPick(const GeneratorService::Job &job, int suggested, const QString &suggestion);
+    /** The variant put in for listening goes again (undo when its steps are
+     *  still the last ones, else its notes are removed as a step of its own). */
+    void takeBackPreview();
+    bool previewOnTop() const;
+    /** The previewed variant is still in the song (not undone by hand). */
+    bool previewInSong() const;
+    /** Ends waiting for a pick (stop, failure); \a keep: Resume offers it again. */
+    void endPick(bool keep);
+    /** Stops a preview (and the song's playback): no edit under a playing song. */
+    void stopPlayback();
     void finishSong();
     void fail(const QString &error);
     void onAiResponse(const QString &content);
@@ -160,8 +229,17 @@ private:
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
     QList<int> _offered;     ///< variant indexes the language model was shown (the best by score)
     QSet<int> _tried;        ///< variants of this job that had nothing to place
-    GeneratorService::Job _pendingJob; ///< waiting for the language model's pick
+    GeneratorService::Job _pendingJob; ///< waiting for the language model's or the user's pick
     int _jobId = 0;          ///< the generator job of the section being built
+
+    // the user's pick
+    bool _waitingForPick = false;
+    bool _pickOnResume = false;        ///< stopped while waiting: Resume offers the same variants
+    int _suggested = -1;               ///< the language model's pick for the waiting section
+    QString _suggestion;
+    int _previewVariant = -1;          ///< in the song for listening
+    QList<QPair<ProtocolStep *, QString>> _previewSteps; ///< its undo steps (and their labels)
+    QHash<int, int> _placedNotes;      ///< variant -> notes it placed when it was tried
 };
 
 #endif // SONGBUILDER_H

@@ -164,7 +164,13 @@ an MCP client. Picking one loads it; the plan on screen is kept in the list.</li
 <table class="info-table">
 <tr><th>Setting</th><th>What it does</th></tr>
 <tr><td><b>MIDI model</b></td><td>The model that writes the notes. <b>As in the plan</b> uses the model named in the plan, midi-composer by default. With an Orpheus model every continue and variation comes from Orpheus, while new material (compose) comes from midi-composer, which takes tempo, meter, key and instruments directly. Models ending in <b>(native)</b> run on this PC - <b>Models&hellip;</b> downloads them, see <a href="native-models.html">Models on This PC</a>.</td></tr>
-<tr><td><b>The language model picks each section's variant</b></td><td>On: for every section the language model reads a summary of the variants and picks the one that fits the plan. Off: a score picks - bars covered, instruments, drums, a melodic lead, the key - without language-model calls.</td></tr>
+<tr><td><b>Variant pick</b></td><td>Who picks each section's variant from the ones the MIDI model wrote:
+<ul>
+<li><b>The score picks</b> - bars covered, instruments, drums, a melodic lead, the key - without language-model calls.</li>
+<li><b>The language model picks</b> - it reads a summary of the variants and picks the one that fits the plan.</li>
+<li><b>You pick - listen first</b> - the build waits after every section until you have listened and chosen, see <a href="#pick">Picking the variants yourself</a>.</li>
+<li><b>You pick - the language model suggests</b> - the same, with the language model's pick marked in the list.</li>
+</ul></td></tr>
 </table>
 
 <p>
@@ -178,6 +184,45 @@ the new part), so a section can be taken back on its own.
 <b>Stop</b> ends the build after the current step. <b>Resume</b> continues with the section that was
 being built - also after a stop caused by the connection or the GPU quota.
 </p>
+
+<h3 id="pick">Picking the variants yourself</h3>
+
+<p>
+With <b>You pick</b> the build stops after every generated section and the window <b>Pick a
+Variant</b> opens. It lists the section's variants in the score's order - the ones that fill the whole
+section first - with their score and what the score says about them. The score's favourite and the
+language model's suggestion are marked in the <b>Pick</b> column.
+</p>
+
+<p>
+The selected variant is placed in the song's tab right away, exactly as it would be used: on the
+song's tracks, with the section's instruments. You see its notes in the piano roll, and the
+<b>Notes</b> column shows how many it placed. Selecting another variant takes the previous one back
+and places the new one.
+</p>
+
+<table class="info-table">
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td><b>Play Section</b></td><td>Plays the section with the selected variant on its own.</td></tr>
+<tr><td><b>Play with Lead-in</b></td><td>Plays the end of the song so far and then the section, to hear whether the transition fits. The list next to it sets where it starts: 1, 2, 4 or 8 bars before the section, or from the start of the song.</td></tr>
+<tr><td><b>Stop</b></td><td>Stops playing. <kbd>Space</kbd> plays again (as the last Play button) or stops.</td></tr>
+<tr><td><b>Use This Variant</b></td><td>Keeps the selected variant for the section. The build goes on, and the next section is built on it. <kbd>Enter</kbd> does the same.</td></tr>
+<tr><td><b>Generate Again</b></td><td>New variants for the same section.</td></tr>
+<tr><td><b>Let the Score Pick the Rest</b></td><td>The score picks this section and all that follow; the build no longer waits. With the language model's suggestions on, the language model picks them.</td></tr>
+</table>
+
+<p>
+With <b>Play a variant when it is selected</b> ticked, every variant you select starts playing at
+once - go through the list with the arrow keys to compare them.
+</p>
+
+<p>
+<b>Close</b> only hides the window: the build keeps waiting, and <b>Pick Variant&hellip;</b> in the
+Build group opens it again. <b>Stop</b> in the Song Plan tab takes the variant you were listening to
+out of the song; <b>Resume</b> offers the same variants again.
+</p>
+
+<div class="media-todo" data-media="screenshot" data-file="song-plan-pick.png">The Pick a Variant window over the song's tab: the variant list with Score, Notes, Pick (score / language model marked) and the score's reasons; the selected variant's notes visible in the piano roll behind; the Play Section / Play with Lead-in row.<span class="media-file">Save as: <code>manual/screenshots/song-plan-pick.png</code></span></div>
 
 <div class="media-todo" data-media="video" data-file="song-plan-build.webm">A clip of a build: "Build song", the new tab filling section by section with markers appearing, the Result column counting up, then playback of the finished song.<span class="media-file">Save as: <code>manual/mov/song-plan-build.webm</code> (+ <code>.gif</code>)</span></div>
 

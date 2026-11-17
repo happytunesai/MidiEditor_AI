@@ -709,6 +709,47 @@ private slots:
         QCOMPARE(notesOn(song, 9).size(), 1);
     }
 
+    void removeNotes_takesASectionBack() {
+        // the pick window's fallback: a variant put in for listening goes again
+        // even when other steps were recorded after it
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        song->channel(1)->insertNote(62, 0, 1920, 90, tracks.value(1), false);    // ends where the section starts
+        song->channel(1)->insertNote(64, 1920, 2400, 90, tracks.value(1), false); // the section
+        song->channel(9)->insertNote(36, 3000, 3030, 100, tracks.value(9), false);
+        song->channel(1)->insertNote(65, 3840, 4000, 90, tracks.value(1), false); // the next bar: stays
+        QCOMPARE(SongAssembly::notesStartingIn(song, 1920, 3840), 2);
+        const int steps = song->protocol()->stepsBack();
+        QList<MidiEvent *> seen;
+        const int removed = SongAssembly::removeNotes(song, 1920, 3840, QStringLiteral("Song: Verse (v2 taken back)"),
+                                                      [&seen](const QList<MidiEvent *> &notes) { seen = notes; });
+        QCOMPARE(removed, 2);
+        QCOMPARE(seen.size(), 2);
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        const QList<NoteOnEvent *> left = notesOn(song, 1);
+        QCOMPARE(left.size(), 2);
+        QCOMPARE(left[0]->note(), 62);
+        QCOMPARE(left[0]->offEvent()->midiTime(), 1920);
+        QCOMPARE(left[1]->note(), 65);
+        int offs = 0; // the note-off at the section's first tick belongs to the note before: it stays
+        QMultiMap<int, MidiEvent *> *map = song->channel(1)->eventMap();
+        for (auto it = map->begin(); it != map->end(); ++it) {
+            if (dynamic_cast<OffEvent *>(it.value())) ++offs;
+        }
+        QCOMPARE(offs, 2);
+        QVERIFY(notesOn(song, 9).isEmpty());
+        QCOMPARE(SongAssembly::notesStartingIn(song, 1920, 3840), 0);
+        // nothing left there: no step
+        QCOMPARE(SongAssembly::removeNotes(song, 1920, 3840, QStringLiteral("again")), 0);
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        // one undo brings them back
+        song->protocol()->undo(false);
+        QCOMPARE(notesOn(song, 1).size(), 3);
+        QCOMPARE(notesOn(song, 9).size(), 1);
+    }
+
     void addMarkers_oneUndoStep() {
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);

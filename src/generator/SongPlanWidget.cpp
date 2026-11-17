@@ -6,6 +6,7 @@
 #include "NativeDevice.h"
 #include "NativeModelsDialog.h"
 #include "SongBuilder.h"
+#include "VariantPickDialog.h"
 
 #include "../AppPaths.h"
 #include "../ai/ModelFavorites.h"
@@ -97,8 +98,15 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     connect(builder, &SongBuilder::status, this, [this](const QString &text) {
         setStatus(text);
         log(text);
+        updateButtons(); // e.g. no longer waiting for a pick
+    });
+    // the build waits for the user's pick: the pick window comes up
+    connect(builder, &SongBuilder::pickWanted, this, [this]() {
+        updateButtons();
+        showPickDialog();
     });
     connect(builder, &SongBuilder::sectionDone, this, [this](int index, const QString &text) {
+        updateButtons();
         log(text);
         if (QTreeWidgetItem *item = _sections->topLevelItem(index)) {
             const SongBuilder::SectionResult r = SongBuilder::instance()->results().value(index);
@@ -310,11 +318,29 @@ void SongPlanWidget::buildUi() {
     // ---- Build ----
     auto *buildBox = new QGroupBox(tr("Build"), content);
     auto *bl = new QVBoxLayout(buildBox);
-    _aiPicks = new QCheckBox(tr("The language model picks each section's variant"), buildBox);
-    _aiPicks->setToolTip(tr("Off: a heuristic score picks (bars covered, instruments, drums, "
-                            "melodic lead, key) - faster and without language-model calls."));
-    _aiPicks->setChecked(true);
-    bl->addWidget(_aiPicks);
+    auto *pickRow = new QHBoxLayout();
+    pickRow->addWidget(new QLabel(tr("Variant pick:"), buildBox));
+    _picker = new QComboBox(buildBox);
+    _picker->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _picker->setMinimumContentsLength(16);
+    _picker->addItem(tr("The score picks"), 0);
+    _picker->addItem(tr("The language model picks"), 1);
+    _picker->addItem(tr("You pick - listen first"), 2);
+    _picker->addItem(tr("You pick - the language model suggests"), 3);
+    _picker->setToolTip(tr("Who picks each section's variant from the ones the MIDI model wrote:\n"
+                           "- the score: a heuristic (bars covered, instruments, drums, melodic lead, key) - "
+                           "fast, no language-model calls;\n"
+                           "- the language model: from the variants' summaries and the section's intent;\n"
+                           "- you: the build waits after every section and a window lists the variants - each "
+                           "one goes into the song for listening, on its own or with the song before it. The "
+                           "next section is built on the one you use. With \"the language model suggests\" its "
+                           "pick is marked."));
+    pickRow->addWidget(_picker, 1);
+    _pickButton = new QPushButton(tr("Pick Variant..."), buildBox);
+    _pickButton->setToolTip(tr("Opens the pick window again - a section waits for your pick."));
+    pickRow->addWidget(_pickButton);
+    bl->addLayout(pickRow);
+    connect(_pickButton, &QPushButton::clicked, this, &SongPlanWidget::showPickDialog);
     auto *modelRow = new QHBoxLayout();
     modelRow->addWidget(new QLabel(tr("MIDI model:"), buildBox));
     _midiModel = new QComboBox(buildBox);
@@ -506,7 +532,10 @@ void SongPlanWidget::loadSettings() {
     _minutes->setValue(s->value(key("minutes"), 3.0).toDouble());
     _weirdness->setValue(s->value(key("weirdness"), 50).toInt());
     _accuracy->setValue(s->value(key("accuracy"), 50).toInt());
-    _aiPicks->setChecked(s->value(key("ai_picks"), true).toBool());
+    // "picker" replaced the on/off "ai_picks" (the language model or the score)
+    const int picker = s->contains(key("picker")) ? s->value(key("picker")).toInt()
+                                                  : (s->value(key("ai_picks"), true).toBool() ? 1 : 0);
+    _picker->setCurrentIndex(qMax(0, _picker->findData(picker)));
     _planJson->setPlainText(s->value(key("plan")).toString());
 }
 
@@ -518,7 +547,7 @@ void SongPlanWidget::saveSettings() {
     s->setValue(key("minutes"), _minutes->value());
     s->setValue(key("weirdness"), _weirdness->intValue());
     s->setValue(key("accuracy"), _accuracy->intValue());
-    s->setValue(key("ai_picks"), _aiPicks->isChecked());
+    s->setValue(key("picker"), _picker->currentData().toInt());
     s->setValue(key("plan"), _planJson->toPlainText());
 }
 
@@ -632,7 +661,9 @@ void SongPlanWidget::build() {
     remember(_planJson->toPlainText()); // a hand-edited plan is kept as built
     saveSettings();
     SongBuilder::Options options;
-    options.aiPicks = _aiPicks->isChecked();
+    const int picker = _picker->currentData().toInt();
+    options.aiPicks = picker == 1 || picker == 3;
+    options.userPicks = picker == 2 || picker == 3;
     options.weirdness = _weirdness->value() / 100.0;
     options.accuracy = _accuracy->value() / 100.0;
     options.style = _style->text();
@@ -643,6 +674,17 @@ void SongPlanWidget::build() {
         setStatus(error, true);
     }
     updateButtons();
+}
+
+void SongPlanWidget::showPickDialog() {
+    if (!SongBuilder::instance()->isWaitingForPick()) {
+        return;
+    }
+    if (!_pickDialog) {
+        // over the main window, not the narrow dock
+        _pickDialog = new VariantPickDialog(_mainWindow, _mainWindow ? static_cast<QWidget *>(_mainWindow) : this);
+    }
+    _pickDialog->showOffer();
 }
 
 void SongPlanWidget::resume() {
@@ -667,6 +709,8 @@ void SongPlanWidget::updateButtons() {
     _buildButton->setEnabled(!building && !planning && _plan.ok);
     _stopButton->setEnabled(building);
     _resumeButton->setEnabled(!building && builder->canResume());
+    _pickButton->setEnabled(builder->isWaitingForPick());
+    _picker->setEnabled(!building); // a running build keeps its way of picking
     if (building || planning) {
         if (planning) {
             _progress->setRange(0, 0);

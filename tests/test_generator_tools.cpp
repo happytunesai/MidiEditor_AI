@@ -79,6 +79,11 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &, const QString &,
     return nullptr;
 }
 int MainWindow::documentListIndexOf(MidiFile *) const { return -1; }
+MidiFile *MainWindow::getFile() { return nullptr; }
+void MainWindow::stop(bool, bool, bool) {}
+
+#include "../src/midi/MidiPlayer.h"
+bool MidiPlayer::isPlaying() { return false; }
 
 using MidiSnippet::RawEvent;
 using Mode = MidiComposerBackend::Mode;

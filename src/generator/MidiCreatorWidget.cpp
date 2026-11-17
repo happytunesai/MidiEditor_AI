@@ -6,6 +6,7 @@
 #include "NativeModels.h"
 #include "NativeDevice.h"
 #include "NativeModelsDialog.h"
+#include "VariantPreview.h"
 
 #include "../AppPaths.h"
 #include "../gui/KnobWidget.h"
@@ -335,7 +336,24 @@ void MidiCreatorWidget::buildUi() {
     variantButtons->addWidget(_openButton);
     variantButtons->addWidget(_insertButton);
     vl->addLayout(variantButtons);
+    // listening before deciding: straight from the variant, the documents stay untouched
+    auto *playButtons = new QHBoxLayout();
+    _playButton = new QPushButton(tr("Play"), variantBox);
+    _playButton->setToolTip(tr("Plays the variant on its own, with its own instruments - a continuation "
+                               "together with the bars it continued from"));
+    _playNewButton = new QPushButton(tr("Play New Part"), variantBox);
+    _playNewButton->setToolTip(tr("Plays a continuation from where the source ended: only what is new"));
+    _stopButton = new QPushButton(tr("Stop"), variantBox);
+    playButtons->addWidget(_playButton);
+    playButtons->addWidget(_playNewButton);
+    playButtons->addWidget(_stopButton);
+    vl->addLayout(playButtons);
     root->addWidget(variantBox);
+    connect(_playButton, &QPushButton::clicked, this, [this]() { playVariant(currentVariant(), false); });
+    connect(_playNewButton, &QPushButton::clicked, this, [this]() { playVariant(currentVariant(), true); });
+    connect(_stopButton, &QPushButton::clicked, this, []() { VariantPreview::instance()->stop(); });
+    connect(VariantPreview::instance(), &VariantPreview::playingChanged, this,
+            [this]() { setBusy(GeneratorService::instance()->isBusy()); });
     connect(_openButton, &QPushButton::clicked, this, [this]() { openVariant(currentVariant()); });
     connect(_insertButton, &QPushButton::clicked, this, [this]() { insertVariant(currentVariant()); });
     connect(_variantList, &QListWidget::itemDoubleClicked, this,
@@ -1047,6 +1065,24 @@ void MidiCreatorWidget::insertVariant(int index) {
     setStatus(text);
 }
 
+void MidiCreatorWidget::playVariant(int index, bool newPart) {
+    const GeneratorService::Job *job = GeneratorService::instance()->job(_shownJobId);
+    if (!job || index < 0 || index >= job->variants.size()) {
+        return;
+    }
+    double from = 0.0;
+    if (newPart && job->mode == MidiComposerBackend::Mode::Continue) {
+        // the variant holds the prompt first (its timing from tick 0), then the new part
+        from = double(job->prompt.endTick - job->prompt.startTick) / double(qMax(1, job->prompt.ticksPerQuarter));
+    }
+    QString error;
+    if (!VariantPreview::instance()->playBytes(_mainWindow, job->variants.at(index), from, &error)) {
+        setStatus(error, true);
+        return;
+    }
+    setStatus(newPart ? tr("v%1 plays from its new part.").arg(index + 1) : tr("v%1 plays.").arg(index + 1));
+}
+
 void MidiCreatorWidget::fillChoicesAfterJob() {
     // The tab was first shown while a job ran (no schema request then): the
     // job read the configuration itself.
@@ -1077,6 +1113,9 @@ void MidiCreatorWidget::setBusy(bool busy) {
                                       : tr("Add the variant's new notes to the source document as new "
                                            "tracks - one undo step"));
     _insertButton->setEnabled(hasVariant && (shownJobIsContinue() || repitch));
+    _playButton->setEnabled(hasVariant);
+    _playNewButton->setEnabled(hasVariant && shownJobIsContinue());
+    _stopButton->setEnabled(VariantPreview::instance()->isPlaying());
 }
 
 void MidiCreatorWidget::setStatus(const QString &text, bool error) {

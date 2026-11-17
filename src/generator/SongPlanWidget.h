@@ -14,9 +14,11 @@
 
 #include "SongPlan.h"
 
+#include <QPointer>
 #include <QWidget>
 
 class KnobWidget;
+class VariantPickDialog;
 class MainWindow;
 class QCheckBox;
 class QComboBox;
@@ -90,7 +92,10 @@ private:
     QPlainTextEdit *_planJson = nullptr;
     QLineEdit *_refine = nullptr;
     QPushButton *_refineButton = nullptr;
-    QCheckBox *_aiPicks = nullptr;
+    QComboBox *_picker = nullptr;      ///< who picks each section's variant
+    QPushButton *_pickButton = nullptr; ///< opens the pick window again while a section waits
+    QPointer<VariantPickDialog> _pickDialog;
+    void showPickDialog();
     QPushButton *_buildButton = nullptr;
     QPushButton *_stopButton = nullptr;
     QPushButton *_resumeButton = nullptr;

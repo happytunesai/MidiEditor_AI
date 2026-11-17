@@ -24,6 +24,9 @@
 #include <QSet>
 #include <QString>
 
+#include <functional>
+
+class MidiEvent;
 class MidiFile;
 class MidiTrack;
 
@@ -82,6 +85,16 @@ int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const
 
 /** Section markers (tick, name) on the first track, one undo step. */
 void addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label);
+
+/** Removes the notes (channels 0-15) that START in [from, to) - their
+ *  note-offs go with them; a note that ends at \a from stays. One undo step;
+ *  \a beforeRemoval sees the notes inside that step first (e.g. to take them
+ *  out of a selection). Returns the notes removed (0: no step recorded). */
+int removeNotes(MidiFile *song, int from, int to, const QString &label,
+                const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval = {});
+
+/** How many notes (channels 0-15) start in [from, to). */
+int notesStartingIn(MidiFile *song, int from, int to);
 
 } // namespace SongAssembly
 

@@ -189,7 +189,7 @@ Right-click the ruler (**Continue from Here with MidiCreator...**) or a selectio
 
 ### Song Plan - a whole song from a description
 
-Write what the song should be - style, story, length - and a language model from your provider profiles turns it into a plan: tempo, key, band, lead instrument and a list of sections that are composed, continued, repeated or varied. Change the plan in words or as JSON, then **Build song**: the MIDI model fills a new tab section by section.
+Write what the song should be - style, story, length - and a language model from your provider profiles turns it into a plan: tempo, key, band, lead instrument and a list of sections that are composed, continued, repeated or varied. Change the plan in words or as JSON, then **Build song**: the MIDI model fills a new tab section by section. Each section's variant is picked by a score, by the language model, or by you: the build waits, every variant goes into the song to listen to - on its own or with the bars before it - and the next section builds on the one you use.
 
 📖 **[Song Plan Documentation →](https://midieditor-ai.de/song-plan.html)**
 
