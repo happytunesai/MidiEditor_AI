@@ -693,11 +693,60 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     }
     const double instruments = wanted ? double(present) / double(wanted) : 1.0;
     const bool drumsPresent = byChannel.value(9).size() >= 8;
-    // a beat that keeps time (hats or cymbals) over kick and snare alone
+    // a beat needs its backbone (kick, snare or clap) AND something keeping time
+    // (hats or cymbals): hats alone or kick and snare alone are thin
     const GeneratedSplice::DrumParts drumParts = GeneratedSplice::drumParts(byChannel.value(9));
+    const bool hasKick = drumParts.kick >= 2;
+    const bool hasSnare = drumParts.snare >= 2;
     const bool timeKept = drumParts.hats + drumParts.cymbals >= 4;
-    const double drums = in.wantDrums ? (drumsPresent ? (timeKept ? 1.0 : 0.7) : 0.0)
-                                      : (drumsPresent ? 0.5 : 1.0);
+    const double beat = 0.4 * (hasKick ? 1.0 : 0.0) + 0.3 * (hasSnare ? 1.0 : 0.0) + 0.3 * (timeKept ? 1.0 : 0.0);
+    const double drums = in.wantDrums ? (drumsPresent ? beat : 0.0) : (drumsPresent ? 0.5 : 1.0);
+    QString drumsText = QStringLiteral("no");
+    if (drumsPresent) {
+        QStringList missing;
+        if (!hasKick) missing << QStringLiteral("no kick");
+        if (!hasSnare) missing << QStringLiteral("no snare");
+        if (!timeKept) missing << QStringLiteral("no hats/cymbals");
+        drumsText = missing.isEmpty() ? QStringLiteral("yes") : missing.join(QStringLiteral(", "));
+    }
+
+    // independent voices: an instrument doubling another (unison or octaves)
+    // adds no line of its own - and costs a performer
+    double maxDoubling = 0.0;
+    QString doublingText;
+    {
+        const int tolerance = qMax(1, a.ticksPerQuarter / 16);
+        const QList<int> channels = byChannel.keys();
+        auto name = [&a](int ch) {
+            return a.programs.contains(ch) ? MidiFile::gmInstrumentName(a.programs.value(ch))
+                                           : QStringLiteral("channel %1").arg(ch);
+        };
+        auto meanPitch = [](const QList<GeneratedSplice::NoteInfo> &notes) {
+            double sum = 0.0;
+            for (const GeneratedSplice::NoteInfo &n : notes) sum += n.pitch;
+            return notes.isEmpty() ? 0.0 : sum / double(notes.size());
+        };
+        for (int i = 0; i < channels.size(); ++i) {
+            for (int j = i + 1; j < channels.size(); ++j) {
+                const int x = channels.at(i), y = channels.at(j);
+                if (x == 9 || y == 9) continue;
+                const QList<GeneratedSplice::NoteInfo> &xs = byChannel[x];
+                const QList<GeneratedSplice::NoteInfo> &ys = byChannel[y];
+                if (xs.size() < 8 || ys.size() < 8) continue;
+                const double d = qMax(GeneratedSplice::doubling(xs, ys, tolerance),
+                                      GeneratedSplice::doubling(ys, xs, tolerance));
+                if (d > maxDoubling) {
+                    maxDoubling = d;
+                    // the upper voice doubles the lower one (an accompaniment the bass)
+                    const bool xUpper = meanPitch(xs) >= meanPitch(ys);
+                    doublingText = QStringLiteral("%1 doubles %2 %3%")
+                                       .arg(name(xUpper ? x : y), name(xUpper ? y : x))
+                                       .arg(int(std::lround(d * 100.0)));
+                }
+            }
+        }
+    }
+    const double independence = maxDoubling >= 0.5 ? 1.0 - maxDoubling : 1.0;
 
     // The lead. Requested (the plan's lead instrument): THAT voice is judged
     // as a tune - one note at a time, varied pitches, a singing register, a
@@ -809,18 +858,20 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         continuity = profileSimilarity(profile, in.songProfile);
     }
     const double wContinuity = continuity >= 0.0 ? 0.25 : 0.0;
-    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale + wContinuity;
-    s.total = (wCoverage * coverage + wInstruments * instruments + wDrums * drums
-               + wMelody * melody + wScale * scale + wContinuity * qMax(0.0, continuity)) / sum;
+    const double wIndependence = 0.15;
+    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale + wContinuity + wIndependence;
+    s.total = (wCoverage * coverage + wInstruments * instruments + wDrums * drums + wMelody * melody
+               + wScale * scale + wContinuity * qMax(0.0, continuity) + wIndependence * independence) / sum;
     s.coverage = coverage;
     s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
                    .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
-                   .arg(drumsPresent ? (timeKept ? QStringLiteral("yes") : QStringLiteral("kick/snare only"))
-                                     : QStringLiteral("no"),
-                        leadText)
+                   .arg(drumsText, leadText)
                    .arg(int(std::lround(scale * 100.0)));
     if (continuity >= 0.0) {
         s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
+    }
+    if (maxDoubling >= 0.5) {
+        s.reason += QStringLiteral(", ") + doublingText;
     }
     return s;
 }

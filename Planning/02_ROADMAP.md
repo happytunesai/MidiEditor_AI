@@ -14541,6 +14541,13 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   instead of 1 without hats or cymbals ("drums kick/snare only"). Pure metrics tested.
   Open: whether the loop penalty is enough against Orpheus copying a loop; a hats
   "drive" fill as a post-process (an outside converter does it) is not in the editor.
+  Next run (2026-11-18): the picker argued with the numbers, but drums without kick or
+  snare (hats only, a pedal hi-hat alone) still won, and so did a marimba doubling the
+  bass. Score: the drum term is now 0.4 kick + 0.3 snare/clap + 0.3 hats/cymbals (the
+  reason names what is missing), and a new independence term (weight 0.15) is 1 minus the
+  largest share one instrument doubles another in unison or octaves (from 50 %; the
+  reason names the pair, the upper voice as the doubler); the pick prompt calls both
+  flaws that rule a variant out when another avoids them. Tested.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

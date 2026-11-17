@@ -380,7 +380,8 @@ private slots:
         good.programs = {{0, 73}};
         const int melody[] = {60, 62, 64, 65, 67, 69, 71, 72};
         for (int i = 0; i < 8; ++i) good.notes << ni(i * 960, 0, melody[i], 400);
-        for (int i = 0; i < 16; ++i) good.notes << ni(i * 480, 9, 36, 30);
+        for (int i = 0; i < 16; ++i) good.notes << ni(i * 480, 9, i % 2 ? 38 : 36, 30); // kick, snare
+        for (int i = 0; i < 16; ++i) good.notes << ni(i * 480 + 240, 9, 42, 30);        // hats
 
         GeneratedSplice::Analysis drumsOnly;
         drumsOnly.ok = true;
@@ -405,6 +406,46 @@ private slots:
         const double strictGap = SongPlan::scoreVariant(good, in).total - SongPlan::scoreVariant(outOfKey, in).total;
         QVERIFY2(strictGap > looseGap, qPrintable(QStringLiteral("%1 vs %2").arg(strictGap).arg(looseGap)));
         QCOMPARE(SongPlan::scoreVariant(GeneratedSplice::Analysis(), in).total, 0.0);
+
+        // a thin beat: hats only, or kick and snare only, scores below the full one
+        in.accuracy = 0.5;
+        GeneratedSplice::Analysis hatsOnly = good, noHats = good;
+        hatsOnly.notes.erase(std::remove_if(hatsOnly.notes.begin(), hatsOnly.notes.end(),
+                                            [](const GeneratedSplice::NoteInfo &n) {
+                                                return n.channel == 9 && n.pitch != 42;
+                                            }),
+                             hatsOnly.notes.end());
+        noHats.notes.erase(std::remove_if(noHats.notes.begin(), noHats.notes.end(),
+                                          [](const GeneratedSplice::NoteInfo &n) {
+                                              return n.channel == 9 && n.pitch == 42;
+                                          }),
+                           noHats.notes.end());
+        const SongPlan::Score full = SongPlan::scoreVariant(good, in);
+        const SongPlan::Score sHats = SongPlan::scoreVariant(hatsOnly, in);
+        const SongPlan::Score sNoHats = SongPlan::scoreVariant(noHats, in);
+        QVERIFY2(sHats.total < sNoHats.total && sNoHats.total < full.total,
+                 qPrintable(QStringLiteral("%1 / %2 / %3").arg(sHats.total).arg(sNoHats.total).arg(full.total)));
+        QVERIFY2(sHats.reason.contains("no kick, no snare"), qPrintable(sHats.reason));
+        QVERIFY2(sNoHats.reason.contains("no hats/cymbals"), qPrintable(sNoHats.reason));
+        QVERIFY2(full.reason.contains("drums yes"), qPrintable(full.reason));
+
+        // an accompaniment doubling the bass in octaves costs its share
+        GeneratedSplice::Analysis band = good, doubled = good;
+        band.programs = {{0, 73}, {1, 33}, {2, 12}};   // flute, bass, marimba
+        doubled.programs = band.programs;
+        for (int i = 0; i < 16; ++i) {
+            const int bass = QList<int>{36, 41, 43, 38}.at(i % 4);
+            band.notes << ni(i * 480, 1, bass, 400);
+            band.notes << ni(i * 480 + 240, 2, QList<int>{64, 65, 67, 69, 71}.at(i % 5), 200); // its own line
+            doubled.notes << ni(i * 480, 1, bass, 400);
+            doubled.notes << ni(i * 480, 2, bass + 24, 400);                                // the bass, two octaves up
+        }
+        const SongPlan::Score sBand = SongPlan::scoreVariant(band, in);
+        const SongPlan::Score sDoubled = SongPlan::scoreVariant(doubled, in);
+        QVERIFY2(sDoubled.total < sBand.total - 0.05,
+                 qPrintable(QStringLiteral("%1 vs %2: %3").arg(sDoubled.total).arg(sBand.total).arg(sDoubled.reason)));
+        QVERIFY2(sDoubled.reason.contains("Marimba doubles"), qPrintable(sDoubled.reason));
+        QVERIFY2(!sBand.reason.contains("doubles"), qPrintable(sBand.reason));
     }
 
     void entryTick_skipsTheCountIn() {

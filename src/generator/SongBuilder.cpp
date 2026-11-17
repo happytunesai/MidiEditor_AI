@@ -37,10 +37,12 @@ QString pickSystemPrompt() {
         "that are not independent; plus a heuristic score with its reasons. Judge ONLY from these "
         "numbers - never call a line varied or melodic when it has few distinct pitches or "
         "repeats a short figure, never call voices independent when they double or move in the "
-        "same rhythm, and do not praise what a variant does not have. Prefer the variant that "
-        "covers the whole section, has the wanted instruments and drums (hats or cymbals keep "
-        "time), a lead with many distinct pitches and no short loop, and fits the section's "
-        "intent and the song's genre; respect what to avoid. Answer with JSON only: "
+        "same rhythm, and do not praise what a variant does not have. Flaws that rule a variant "
+        "out when another one avoids them: an instrument doubling another (octaveDoublings - it "
+        "adds no line and wastes a performer), drums without kick or snare, or without hats or "
+        "cymbals. Prefer the variant that covers the whole section, has the wanted instruments "
+        "and a full beat, a lead with many distinct pitches and no short loop, and fits the "
+        "section's intent and the song's genre; respect what to avoid. Answer with JSON only: "
         "{\"variant\": <number>, \"reason\": \"<at most 12 words, from the numbers>\"}");
 }
 
