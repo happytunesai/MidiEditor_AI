@@ -106,6 +106,9 @@ public:
     bool canResume() const;
     MidiFile *song() const;
     const SongPlan::Plan &plan() const;
+    /** How the current (or last) build runs - the Song Plan tab shows a build
+     *  that MidiPilot or an MCP client started with these. */
+    const Options &options() const { return _options; }
     QList<SectionResult> results() const;
     /** For the build_song tool: title, bars, seconds, document index, sections. */
     QJsonObject report(MainWindow *mainWindow) const;
@@ -138,6 +141,9 @@ signals:
      *  sent, or - \a change - the change in words), by \a source (empty = the
      *  Song Plan tab). */
     void planRequested(const QString &model, const QString &request, bool change, const QString &source);
+    /** A plan was asked for with \a brief by \a source (empty = the Song Plan
+     *  tab): the tab takes over the fields of a request from elsewhere. */
+    void planBrief(const SongPlan::Brief &brief, const QString &source);
     /** The planner's answer so far, while it streams in (the whole text). */
     void planWriting(const QString &textSoFar);
     /** A piece of the planner's thinking summary, when the provider sends one. */

@@ -78,6 +78,20 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         if (!_writingTimer->isActive()) _writingTimer->start();
     });
     connect(builder, &SongBuilder::planThinking, this, &SongPlanWidget::plannerThinking);
+    // a plan asked for by MidiPilot or an MCP client: the fields show what it asked
+    // for, so a build from here runs with the same weirdness and accuracy
+    connect(builder, &SongBuilder::planBrief, this, [this](const SongPlan::Brief &b, const QString &source) {
+        if (source.isEmpty()) {
+            return; // asked from here: the fields are what was sent
+        }
+        _style->setText(b.style);
+        _description->setPlainText(b.description);
+        _exclude->setText(b.exclude);
+        _minutes->setValue(b.minutes);
+        _weirdness->setValue(int(std::lround(b.weirdness * 100.0)));
+        _accuracy->setValue(int(std::lround(b.accuracy * 100.0)));
+        saveSettings();
+    });
     connect(builder, &SongBuilder::planReady, this, [this](const QString &json) {
         _writingTimer->stop();
         plannerAnnounce(SongPlan::parse(json)); // what the stream had not shown yet
@@ -98,9 +112,21 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         updateButtons();
     });
     // Every build shows here, also one that MidiPilot or an MCP client started.
-    connect(builder, &SongBuilder::started, this, [this](const QString &planJson, const QString &) {
+    connect(builder, &SongBuilder::started, this, [this](const QString &planJson, const QString &source) {
         if (SongPlan::toJson(_plan) != planJson) {
             replacePlan(planJson);
+            saveSettings();
+        }
+        if (source != tr("the Song Plan tab")) {
+            // a build MidiPilot or an MCP client started: its settings show here
+            const SongBuilder::Options &o = SongBuilder::instance()->options();
+            _weirdness->setValue(int(std::lround(o.weirdness * 100.0)));
+            _accuracy->setValue(int(std::lround(o.accuracy * 100.0)));
+            const int picker = o.userPicks ? (o.aiPicks ? 3 : 2) : (o.aiPicks ? 1 : 0);
+            _picker->setCurrentIndex(qMax(0, _picker->findData(picker)));
+            if (!o.midiModel.isEmpty() && _midiModel->findData(o.midiModel) >= 0) {
+                _midiModel->setCurrentIndex(_midiModel->findData(o.midiModel));
+            }
             saveSettings();
         }
         for (int i = 0; i < _sections->topLevelItemCount(); ++i) {

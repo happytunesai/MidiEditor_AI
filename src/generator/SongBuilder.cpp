@@ -159,6 +159,7 @@ void SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &sourc
     const QString message = SongPlan::plannerUserMessage(brief);
     emit status(tr("Planning the song with %1...").arg(_ai->model()));
     emit planRequested(_ai->model(), message, false, source);
+    emit planBrief(brief, source);
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(), message);
 }
 
