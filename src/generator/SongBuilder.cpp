@@ -30,11 +30,18 @@ constexpr int kVariantsForThePick = 4;
 QString pickSystemPrompt() {
     return QStringLiteral(
         "You choose one of several MIDI variants that a MIDI-generation model wrote for ONE "
-        "section of a song. Each variant is described by notes per channel, range, polyphony "
-        "and the bars it covers, plus a heuristic score with its reasons. Prefer the variant "
-        "that covers the whole section, has the wanted instruments and drums, a melodic lead "
-        "and fits the section's intent and the song's genre. Answer with JSON only: "
-        "{\"variant\": <number>, \"reason\": \"<at most 12 words>\"}");
+        "section of a song. Each variant is described by numbers: per channel the notes, range, "
+        "polyphony, distinctPitches and repeatsFigureOfNotes (the channel repeats a figure of that "
+        "many notes over and over - 1-4 is a loop or ostinato, not a melody), for the drums their "
+        "drumParts (kick, snare, hats, cymbals, toms); octaveDoublings and sameRhythm name channels "
+        "that are not independent; plus a heuristic score with its reasons. Judge ONLY from these "
+        "numbers - never call a line varied or melodic when it has few distinct pitches or "
+        "repeats a short figure, never call voices independent when they double or move in the "
+        "same rhythm, and do not praise what a variant does not have. Prefer the variant that "
+        "covers the whole section, has the wanted instruments and drums (hats or cymbals keep "
+        "time), a lead with many distinct pitches and no short loop, and fits the section's "
+        "intent and the song's genre; respect what to avoid. Answer with JSON only: "
+        "{\"variant\": <number>, \"reason\": \"<at most 12 words, from the numbers>\"}");
 }
 
 } // namespace
@@ -402,6 +409,25 @@ void SongBuilder::runSection() {
             if (ch >= 0) _sectionChannels.insert(ch);
         }
         if (s.drums && _layout.drums) {
+            _sectionChannels.insert(9);
+        }
+    }
+    if (s.source == SongPlan::Source::Vary && _varyFrom >= 0) {
+        // a variation plays the original's band: announced like a continue's, so
+        // an instrument that enters only after the bars taken over (or that the
+        // section before left out - a breakdown) still reaches the model
+        const SongPlan::Section *original = nullptr;
+        for (const SongPlan::Section &o : _plan.sections) {
+            if (o.name == s.repeatOf) original = &o;
+        }
+        const QList<int> programs = !s.instruments.isEmpty()                         ? s.instruments
+                                    : original && !original->instruments.isEmpty() ? original->instruments
+                                                                                    : _plan.band;
+        for (int program : programs) {
+            const int ch = _layout.channelForProgram(program);
+            if (ch >= 0) _sectionChannels.insert(ch);
+        }
+        if ((original ? original->drums : s.drums) && _layout.drums) {
             _sectionChannels.insert(9);
         }
     }

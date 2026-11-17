@@ -177,9 +177,46 @@ QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
         c[QStringLiteral("lowest")] = GeneratorService::pitchName(lo);
         c[QStringLiteral("highest")] = GeneratorService::pitchName(hi);
         c[QStringLiteral("maxPolyphony")] = maxPolyphony(it.value());
+        if (it.key() == 9) {
+            // which parts the drums have: a beat without hats or cymbals sounds empty
+            const GeneratedSplice::DrumParts d = GeneratedSplice::drumParts(it.value());
+            c[QStringLiteral("drumParts")] = QJsonObject{{"kick", d.kick}, {"snare", d.snare}, {"hats", d.hats},
+                                                          {"cymbals", d.cymbals}, {"toms", d.toms}};
+        } else {
+            QSet<int> pitches;
+            for (const GeneratedSplice::NoteInfo &n : it.value()) pitches.insert(n.pitch);
+            c[QStringLiteral("distinctPitches")] = int(pitches.size());
+            // a short figure repeated all the time is a loop (ostinato), not a melody
+            const int loop = GeneratedSplice::loopPeriod(GeneratedSplice::melodyLine(it.value()));
+            if (loop > 0) c[QStringLiteral("repeatsFigureOfNotes")] = loop;
+        }
         channels.append(c);
     }
     v[QStringLiteral("channels")] = channels;
+    // voices that are not independent: octave doublings and lockstep rhythms
+    const int tolerance = qMax(1, a.ticksPerQuarter / 16);
+    QJsonArray doublings, lockstep;
+    const QList<int> keys = byChannel.keys();
+    for (int i = 0; i < keys.size(); ++i) {
+        for (int j = i + 1; j < keys.size(); ++j) {
+            const QList<GeneratedSplice::NoteInfo> &x = byChannel[keys[i]];
+            const QList<GeneratedSplice::NoteInfo> &y = byChannel[keys[j]];
+            if (keys[i] == 9 || keys[j] == 9 || x.size() < 8 || y.size() < 8) continue;
+            const double d = qMax(GeneratedSplice::doubling(x, y, tolerance), GeneratedSplice::doubling(y, x, tolerance));
+            if (d >= 0.5) {
+                doublings.append(QJsonObject{{"channels", QJsonArray{keys[i], keys[j]}},
+                                             {"percent", int(std::lround(d * 100.0))}});
+                continue;
+            }
+            const double r = qMin(GeneratedSplice::sameRhythm(x, y, tolerance), GeneratedSplice::sameRhythm(y, x, tolerance));
+            if (r >= 0.8) {
+                lockstep.append(QJsonObject{{"channels", QJsonArray{keys[i], keys[j]}},
+                                            {"percent", int(std::lround(r * 100.0))}});
+            }
+        }
+    }
+    if (!doublings.isEmpty()) v[QStringLiteral("octaveDoublings")] = doublings;
+    if (!lockstep.isEmpty()) v[QStringLiteral("sameRhythm")] = lockstep;
     if (continueJob && a.promptNotesMissing > 0) {
         v[QStringLiteral("promptNotesMissing")] = a.promptNotesMissing;
     }

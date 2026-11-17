@@ -833,6 +833,42 @@ private slots:
         QCOMPARE(staying[7], 960.0);
     }
 
+    void voiceMetrics_loopsDrumsDoublings() {
+        // a 4-note harp loop, a 2-note bass, one repeated note, a real tune
+        QList<GeneratedSplice::NoteInfo> harp, bass, tune, octave, drums;
+        for (int i = 0; i < 16; ++i) {
+            harp << ni(i * 240, 0, QList<int>{60, 64, 67, 72}.at(i % 4));
+            bass << ni(i * 240, 1, i % 2 ? 43 : 36);
+            octave << ni(i * 240, 2, QList<int>{60, 64, 67, 72}.at(i % 4) + 12); // the harp an octave up
+        }
+        const QList<int> melody = {62, 64, 65, 67, 69, 67, 65, 64, 62, 60, 59, 60, 62, 64, 62, 60};
+        for (int i = 0; i < melody.size(); ++i) tune << ni(i * 240 + (i % 3) * 120, 3, melody.at(i));
+        QCOMPARE(GeneratedSplice::loopPeriod(GeneratedSplice::melodyLine(harp)), 4);
+        QCOMPARE(GeneratedSplice::loopPeriod(GeneratedSplice::melodyLine(bass)), 2);
+        QCOMPARE(GeneratedSplice::loopPeriod({50, 50, 50, 50, 50, 50}), 1);
+        QCOMPARE(GeneratedSplice::loopPeriod(GeneratedSplice::melodyLine(tune)), 0);
+        QCOMPARE(GeneratedSplice::loopPeriod({60, 62, 60}), 0); // too short to call it a loop
+        // a chord counts once (its top note)
+        QList<GeneratedSplice::NoteInfo> chords = {ni(0, 0, 60), ni(0, 0, 64), ni(480, 0, 62)};
+        QCOMPARE(GeneratedSplice::melodyLine(chords), QList<int>({64, 62}));
+        // doubling and lockstep
+        QCOMPARE(GeneratedSplice::doubling(octave, harp, 30), 1.0);
+        QCOMPARE(GeneratedSplice::doubling(tune, harp, 30) < 0.5, true);
+        QCOMPARE(GeneratedSplice::sameRhythm(bass, harp, 30), 1.0);
+        QVERIFY(GeneratedSplice::sameRhythm(tune, harp, 30) < 0.8);
+        // drum parts: kick and snare only
+        for (int i = 0; i < 8; ++i) drums << ni(i * 480, 9, i % 2 ? 38 : 36, 30);
+        GeneratedSplice::DrumParts d = GeneratedSplice::drumParts(drums);
+        QCOMPARE(d.kick, 4);
+        QCOMPARE(d.snare, 4);
+        QCOMPARE(d.hats + d.cymbals, 0);
+        drums << ni(0, 9, 42, 30) << ni(240, 9, 46, 30) << ni(480, 9, 51, 30) << ni(960, 9, 45, 30);
+        d = GeneratedSplice::drumParts(drums);
+        QCOMPARE(d.hats, 2);
+        QCOMPARE(d.cymbals, 1);
+        QCOMPARE(d.toms, 1);
+    }
+
     void addMarkers_oneUndoStep() {
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);

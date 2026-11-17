@@ -434,3 +434,79 @@ GeneratedSplice::Summary GeneratedSplice::summarize(const QByteArray &smf) {
     s.ok = true;
     return s;
 }
+
+// ---- what a voice does --------------------------------------------------------------
+
+QList<int> GeneratedSplice::melodyLine(const QList<NoteInfo> &notes) {
+    QMap<int, int> top; // onset -> highest pitch there
+    for (const NoteInfo &n : notes) {
+        auto it = top.find(n.tick);
+        if (it == top.end()) top.insert(n.tick, n.pitch);
+        else if (n.pitch > it.value()) it.value() = n.pitch;
+    }
+    return top.values();
+}
+
+int GeneratedSplice::loopPeriod(const QList<int> &line, int maxPeriod, double share) {
+    const int n = int(line.size());
+    for (int p = 1; p <= maxPeriod; ++p) {
+        if (n < 2 * p || n - p < 4) {
+            break; // too short to call it a loop
+        }
+        int same = 0;
+        for (int i = 0; i + p < n; ++i) {
+            if (line.at(i) == line.at(i + p)) ++same;
+        }
+        if (double(same) / double(n - p) >= share) {
+            return p;
+        }
+    }
+    return 0;
+}
+
+GeneratedSplice::DrumParts GeneratedSplice::drumParts(const QList<NoteInfo> &drums) {
+    DrumParts d;
+    for (const NoteInfo &n : drums) {
+        switch (n.pitch) {
+        case 35: case 36: ++d.kick; break;
+        case 37: case 38: case 39: case 40: ++d.snare; break;
+        case 42: case 44: case 46: ++d.hats; break;
+        case 49: case 51: case 52: case 53: case 55: case 57: case 59: ++d.cymbals; break;
+        case 41: case 43: case 45: case 47: case 48: case 50: ++d.toms; break;
+        default: ++d.other; break;
+        }
+    }
+    return d;
+}
+
+double GeneratedSplice::doubling(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance) {
+    if (a.isEmpty() || b.isEmpty()) return 0.0;
+    QMultiMap<int, int> bByTick; // onset -> pitch class
+    for (const NoteInfo &n : b) bByTick.insert(n.tick, n.pitch % 12);
+    int doubled = 0;
+    for (const NoteInfo &n : a) {
+        for (auto it = bByTick.lowerBound(n.tick - tolerance); it != bByTick.end() && it.key() <= n.tick + tolerance;
+             ++it) {
+            if (it.value() == n.pitch % 12) {
+                ++doubled;
+                break;
+            }
+        }
+    }
+    return double(doubled) / double(a.size());
+}
+
+double GeneratedSplice::sameRhythm(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance) {
+    if (a.isEmpty() || b.isEmpty()) return 0.0;
+    QList<int> onsets;
+    for (const NoteInfo &n : b) onsets << n.tick;
+    std::sort(onsets.begin(), onsets.end());
+    QSet<int> aOnsets;
+    for (const NoteInfo &n : a) aOnsets.insert(n.tick);
+    int shared = 0;
+    for (int t : aOnsets) {
+        const auto it = std::lower_bound(onsets.cbegin(), onsets.cend(), t - tolerance);
+        if (it != onsets.cend() && *it <= t + tolerance) ++shared;
+    }
+    return aOnsets.isEmpty() ? 0.0 : double(shared) / double(aOnsets.size());
+}

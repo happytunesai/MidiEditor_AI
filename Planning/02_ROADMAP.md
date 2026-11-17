@@ -14524,6 +14524,23 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   over MCP the job answers "running" meanwhile). MCP progress lines for the planner
   tools come from the builder's status. The guide clients read points to plan_song.
   Not seen with a client yet.
+  **Feedback from a live MCP run (2026-11-17, built the same day):** (1) a vary lost
+  the lead - the flute entered only after the two bars taken over and the section
+  before (bass only) had none, so Orpheus never heard it; a vary now announces the
+  original section's instruments (else the band) like a continue with instruments, and
+  the planner prompt says that after a section with fewer instruments the next one must
+  list the ones that come back. (2) The language-model picker praised things that were
+  not there ("varied lead" for a one-note bass, "independent harp" for a 4-note loop,
+  missed an octave doubling) - the summary had no numbers for it; variants now carry per
+  channel distinctPitches and repeatsFigureOfNotes (`GeneratedSplice::loopPeriod` on the
+  top-note line), drumParts (kick/snare/hats/cymbals/toms), and octaveDoublings /
+  sameRhythm between channels; the pick prompt says to judge from these numbers only.
+  (3) Orpheus keeps a loop it hears: the score multiplies the lead's melody by 0.6 when
+  it repeats a figure of 1-4 notes (the reason says so), so a looping first section
+  loses. (4) Generated drums with kick and snare only: the score's drum term is 0.7
+  instead of 1 without hats or cymbals ("drums kick/snare only"). Pure metrics tested.
+  Open: whether the loop penalty is enough against Orpheus copying a loop; a hats
+  "drive" fill as a post-process (an outside converter does it) is not in the editor.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

@@ -93,6 +93,32 @@ struct Analysis {
  *  summaries at any time. \a prompt null = a compose variant. Pure. */
 Analysis analyze(const QByteArray &smf, const MidiSnippet::Result *prompt);
 
+// ---- what a voice does (for the summaries and the score) - pure ----------------
+
+/** The voice's pitches in time order, one per onset (the highest of a chord). */
+QList<int> melodyLine(const QList<NoteInfo> &notes);
+/** The shortest figure the line keeps repeating: \a period p (1..\a maxPeriod)
+ *  when at least \a share of the notes equal the note p before and the line is
+ *  at least two figures long; 0 = no short loop. 1 = one repeated note. */
+int loopPeriod(const QList<int> &line, int maxPeriod = 8, double share = 0.9);
+
+struct DrumParts {
+    int kick = 0;
+    int snare = 0;     ///< snare, side stick, clap
+    int hats = 0;      ///< closed, pedal, open hi-hat
+    int cymbals = 0;   ///< crash, ride, splash, china, ride bell
+    int toms = 0;
+    int other = 0;
+};
+/** The General MIDI drum notes of channel 10 by part. */
+DrumParts drumParts(const QList<NoteInfo> &drums);
+
+/** Share (0-1) of \a a's onsets that \a b doubles: a note of \a b starting
+ *  within \a tolerance ticks at the same pitch class (unison or octaves). */
+double doubling(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance);
+/** Share (0-1) of \a a's onsets that \a b also has (within \a tolerance). */
+double sameRhythm(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance);
+
 } // namespace GeneratedSplice
 
 #endif // GENERATEDSPLICE_H

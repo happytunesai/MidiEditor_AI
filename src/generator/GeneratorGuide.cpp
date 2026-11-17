@@ -34,7 +34,12 @@ variants, so you can refine deliberately.
 ### The tools
 1. generate_midi - one run, 8 variants. Returns the jobId, the seed the Space
    used, and per variant the new notes, first/last bar and per channel the
-   note count, lowest/highest note and the maximum polyphony.
+   note count, lowest/highest note, the maximum polyphony, distinctPitches and
+   repeatsFigureOfNotes (the channel repeats a figure of that many notes all
+   the time: 1-4 is a loop/ostinato, not a melody), for the drums drumParts
+   (kick, snare, hats, cymbals, toms); octaveDoublings and sameRhythm name
+   channels that are not independent. Judge variants by these numbers, not by
+   guesses - the model continues what it hears, so a looping variant loops on.
 2. get_generated_variant - the notes of one variant (bar, tick, channel,
    pitch name, velocity, duration): check it against the user's wish first.
 3. apply_generated_variant - mode "insert" (continue jobs: the new notes become

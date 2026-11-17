@@ -459,7 +459,9 @@ How the sources work:
   this is what makes the parts belong together. Give a continue section its own
   "instruments" (and "drums") to change the band: new instruments are
   announced to the model and join, the others fall silent. Without
-  "instruments" everybody playing goes on. Use continue for nearly every new
+  "instruments" everybody playing goes on - so after a section with fewer
+  instruments (a breakdown) the next section MUST list the ones that come back,
+  the lead included, or they stay silent. Use continue for nearly every new
   part: verses, pre-choruses, choruses, breakdowns, solos, outros; a higher
   "temperature" (1.0-1.1) makes a continue section depart further.
 - repeat: copies an earlier section ("of" = its name), optionally transposed
@@ -691,7 +693,11 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     }
     const double instruments = wanted ? double(present) / double(wanted) : 1.0;
     const bool drumsPresent = byChannel.value(9).size() >= 8;
-    const double drums = in.wantDrums ? (drumsPresent ? 1.0 : 0.0) : (drumsPresent ? 0.5 : 1.0);
+    // a beat that keeps time (hats or cymbals) over kick and snare alone
+    const GeneratedSplice::DrumParts drumParts = GeneratedSplice::drumParts(byChannel.value(9));
+    const bool timeKept = drumParts.hats + drumParts.cymbals >= 4;
+    const double drums = in.wantDrums ? (drumsPresent ? (timeKept ? 1.0 : 0.7) : 0.0)
+                                      : (drumsPresent ? 0.5 : 1.0);
 
     // The lead. Requested (the plan's lead instrument): THAT voice is judged
     // as a tune - one note at a time, varied pitches, a singing register, a
@@ -745,6 +751,11 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         const double n = ln.isEmpty() ? 1.0 : double(ln.size());
         const double variety = qMin(1.0, double(pitches.size()) / 7.0);
         const double repetition = double(repeats) / n;
+        // a short figure over and over is a loop, not a tune - and the model
+        // keeps continuing what it hears, so a looping first section loops on
+        const int loop = GeneratedSplice::loopPeriod(GeneratedSplice::melodyLine(ln));
+        const double loopFactor = (loop >= 1 && loop <= 4) ? 0.6 : 1.0;
+        const QString loopText = loop >= 1 && loop <= 4 ? QStringLiteral(", loops a %1-note figure").arg(loop) : QString();
         if (leadRequested) {
             std::sort(sortedPitches.begin(), sortedPitches.end());
             const int median = sortedPitches.at(sortedPitches.size() / 2);
@@ -753,14 +764,15 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
             const double reg = qBound(0.0, double(median - 52) / 8.0, 1.0);
             const double perBar = n / double(qMax(1, in.sectionBars));
             const double density = perBar <= 10.0 ? 1.0 : qMax(0.0, 1.0 - (perBar - 10.0) / 8.0);
-            melody = 0.45 * mono + 0.25 * variety + 0.15 * reg + 0.15 * density;
+            melody = (0.45 * mono + 0.25 * variety + 0.15 * reg + 0.15 * density) * loopFactor;
             leadText = single < 0.5 ? QStringLiteral("lead plays chords")
-                                    : QStringLiteral("lead tune %1%").arg(int(std::lround(melody * 100.0)));
+                                    : QStringLiteral("lead tune %1% (%2 pitches%3)")
+                                          .arg(int(std::lround(melody * 100.0))).arg(pitches.size()).arg(loopText);
         } else {
             const double mono = 1.0 - double(overlapping) / n;
-            melody = 0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition);
-            leadText = QStringLiteral("lead %1 pitches%2").arg(pitches.size())
-                           .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString());
+            melody = (0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition)) * loopFactor;
+            leadText = QStringLiteral("lead %1 pitches%2%3").arg(pitches.size())
+                           .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString(), loopText);
         }
     }
     double scale = 1.0;
@@ -803,7 +815,9 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     s.coverage = coverage;
     s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
                    .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
-                   .arg(drumsPresent ? QStringLiteral("yes") : QStringLiteral("no"), leadText)
+                   .arg(drumsPresent ? (timeKept ? QStringLiteral("yes") : QStringLiteral("kick/snare only"))
+                                     : QStringLiteral("no"),
+                        leadText)
                    .arg(int(std::lround(scale * 100.0)));
     if (continuity >= 0.0) {
         s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
