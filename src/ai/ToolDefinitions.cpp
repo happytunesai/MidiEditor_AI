@@ -6,6 +6,7 @@
 #include "../midi/TempoMapThinner.h"
 #include "../midi/TrackImport.h"
 #if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+#include "../generator/CreatorTools.h"
 #include "../generator/GeneratorTools.h"
 #include <QCoreApplication>
 #include <QTimer>
@@ -1183,6 +1184,20 @@ QJsonArray ToolDefinitions::toolSchemas(const ToolSchemaOptions &options) {
     }
 
 #if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    if (options.creator) {
+        // MidiPilot's Creator mode: reading the editor, and write_passage -
+        // the user chose the mode, so no opt-in is asked for
+        const QStringList keep = CreatorTools::editorTools();
+        QJsonArray only;
+        for (const QJsonValue &t : tools) {
+            if (keep.contains(t.toObject().value(QStringLiteral("function")).toObject()
+                                  .value(QStringLiteral("name")).toString()))
+                only.append(t);
+        }
+        for (const QJsonValue &t : CreatorTools::schemas())
+            only.append(t);
+        return only;
+    }
     // MidiCreator: only while the user opted in -
     // a run costs their GPU quota and sends material to a remote server.
     if (GeneratorTools::enabled()) {
@@ -1318,6 +1333,13 @@ QJsonObject ToolDefinitions::executeTool(const QString &toolName,
     }
 
 #if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    if (CreatorTools::handles(toolName)) {
+        QJsonObject result;
+        result["success"] = false;
+        result["error"] = QStringLiteral("%1 belongs to MidiPilot's Creator mode and runs asynchronously.")
+                              .arg(toolName);
+        return result;
+    }
     if (GeneratorTools::handles(toolName)) {
         if (!GeneratorTools::enabled()) {
             QJsonObject result;
@@ -4078,7 +4100,7 @@ QJsonObject ToolDefinitions::execGetHelpSection(const QJsonObject &args) {
 // ---------------------------------------------------------------------------
 bool ToolDefinitions::isAsyncTool(const QString &toolName) {
 #if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
-    return GeneratorTools::enabled() && GeneratorTools::isAsync(toolName);
+    return CreatorTools::isAsync(toolName) || (GeneratorTools::enabled() && GeneratorTools::isAsync(toolName));
 #else
     Q_UNUSED(toolName);
     return false;
@@ -4097,6 +4119,10 @@ std::function<void()> ToolDefinitions::executeToolAsync(const QString &toolName,
     if (!argError.isEmpty()) {
         QTimer::singleShot(0, QCoreApplication::instance(), [done, argError]() { done(argError); });
         return []() {};
+    }
+    if (CreatorTools::handles(toolName)) {
+        return CreatorTools::executeAsync(toolName, args, file, mainWindowOf(widget), protocolActorPrefix(source),
+                                          done);
     }
     return GeneratorTools::executeAsync(toolName, args, file, mainWindowOf(widget),
                                         protocolActorPrefix(source), done);

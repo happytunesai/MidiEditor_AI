@@ -62,6 +62,11 @@ void setExtension(const Extension &extension);
  *  Empty string = fine, else the error for the caller. */
 QString requestFromArgs(const QJsonObject &args, MidiComposerBackend::Request *request,
                         GeneratorService::PromptSpec *spec);
+/** write_passage's bars (MidiPilot's Creator mode): fromBar and bars from
+ *  \a args, else the selected notes' bars (\a selectionFirstBar 0 = none
+ *  selected), else the cursor's bar and 8 bars; 1-based, 1-32 bars. */
+void passageRange(const QJsonObject &args, int selectionFirstBar, int selectionLastBar, int cursorBar,
+                  int *firstBar, int *bars);
 /** "Bb" -> "B♭", "F#m" -> "F♯m" (the Space's spelling); other input unchanged. */
 QString normalizeKey(const QString &key);
 

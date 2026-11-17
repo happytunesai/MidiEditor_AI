@@ -7,6 +7,7 @@
 #include "NativeModelsDialog.h"
 #include "SongBuilder.h"
 #include "VariantPickDialog.h"
+#include "VariantPreview.h"
 
 #include "../AppPaths.h"
 #include "../ai/ModelFavorites.h"
@@ -1029,7 +1030,20 @@ void SongPlanWidget::showPickDialog() {
     }
     if (!_pickDialog) {
         // over the main window, not the narrow dock
-        _pickDialog = new VariantPickDialog(_mainWindow, _mainWindow ? static_cast<QWidget *>(_mainWindow) : this);
+        SongBuilder *builder = SongBuilder::instance();
+        _pickDialog = new VariantPickDialog(_mainWindow, builder,
+                                            _mainWindow ? static_cast<QWidget *>(_mainWindow) : this);
+        _pickDialog->setWindowTitle(tr("Pick a Variant - Song Plan"));
+        VariantPickDialog *dialog = _pickDialog;
+        // no edit under a playing preview of the song
+        connect(builder, &SongBuilder::songAboutToChange, dialog, []() { VariantPreview::instance()->stop(); });
+        connect(builder, &SongBuilder::sectionDone, dialog, [dialog](int, const QString &text) {
+            if (dialog->isVisible()) dialog->waitForNext(text);
+        });
+        connect(builder, &SongBuilder::status, dialog, &VariantPickDialog::setStatusText);
+        connect(builder, &SongBuilder::finished, dialog, &QWidget::hide);
+        connect(builder, &SongBuilder::failed, dialog, &QWidget::hide);
+        connect(builder, &SongBuilder::stopped, dialog, &QWidget::hide);
     }
     _pickDialog->showOffer();
 }

@@ -184,6 +184,14 @@ public:
     /** \brief Shows the MidiCreator dock prepared to continue from \a tick. */
     void showMidiCreatorAtTick(int tick);
 
+    /** \brief MidiPilot in Creator mode, prepared to write the selected
+     *         notes' bars anew (the user describes how). */
+    void regenerateWithMidiPilot();
+
+    /** \brief MidiPilot in Creator mode, prepared to write bars from the bar
+     *         of \a tick on. */
+    void continueWithMidiPilotAtTick(int tick);
+
     /** \brief Shows the MidiCreator dock prepared to give the selected notes
      *         new pitches (a native Orpheus model). */
     void showMidiCreatorRepitch();

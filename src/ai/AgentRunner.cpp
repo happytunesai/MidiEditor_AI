@@ -471,6 +471,12 @@ void AgentRunner::run(const QString &systemPrompt,
     _repeatedWriteToolCalls = 0;
     _consecutiveIncompleteWrites = 0;
     _workingState = initialWorkingState(userMessage, systemPrompt);
+    if (_creatorMode) {
+        // the Creator writes through the MIDI model, not with insert_events
+        _workingState.nextStepHint = QStringLiteral(
+            "Call write_passage with the bars and channels the user means (null = the selection or the cursor); "
+            "after the user's pick answer briefly.");
+    }
 
     // Phase 46 follow-up — mid-run FFXIV-mode switching. The caller appends
     // EditorContext::ffxivContext() to `systemPrompt` exactly when the mode is
@@ -581,7 +587,8 @@ void AgentRunner::rebuildToolSchemas()
     // definition - it intercepts the call before dispatch and re-binds the
     // run (no tab activation). The MCP server keeps the default options and
     // appends its OWN switch_document with the activate-the-tab contract.
-    schemaOpts.includeDocumentSwitch = true;
+    schemaOpts.includeDocumentSwitch = !_creatorMode;
+    schemaOpts.creator = _creatorMode;
     _tools = ToolDefinitions::toolSchemas(schemaOpts);
 }
 
@@ -1317,6 +1324,17 @@ QString AgentRunner::decorateStepLabel(const QString &label) const
 
 QString AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &args)
 {
+    if (toolName == "write_passage") {
+        // MidiPilot's Creator: the MIDI model writes, the user picks in the window
+        const QString what = args["description"].toString();
+        const int from = args["fromBar"].toInt(0);
+        const int bars = args["bars"].toInt(0);
+        QString where;
+        if (from > 0 && bars > 0) where = QStringLiteral(" — bars %1-%2").arg(from).arg(from + bars - 1);
+        else if (from > 0) where = QStringLiteral(" — from bar %1").arg(from);
+        return QStringLiteral("Write%1%2 (pick a variant in the window)")
+            .arg(what.isEmpty() ? QString() : QStringLiteral(": ") + what, where);
+    }
     if (toolName == "create_track") {
         QString name = args["trackName"].toString();
         return name.isEmpty() ? QStringLiteral("Create track")

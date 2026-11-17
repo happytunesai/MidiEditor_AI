@@ -78,10 +78,11 @@
 <h1 id="midipilot-modes">MidiPilot Modes and Conversations</h1>
 
 <p>
-MidiPilot answers in one of two ways: Simple mode sends a single request, Agent mode works step by
-step and calls tools between the steps. This page covers both modes, how answers stream in while they
-are still being written, the two shortcuts that start a conversation from what is already on screen,
-and where finished conversations are kept.
+MidiPilot answers in one of three ways: Simple mode sends a single request, Agent mode works step by
+step and calls tools between the steps, and Creator mode lets a MIDI-generation model write bars that
+you describe. This page covers the modes, how answers stream in while they are still being written,
+the shortcuts that start a conversation from what is already on screen, and where finished
+conversations are kept.
 </p>
 
 <hr>
@@ -236,6 +237,68 @@ For OpenAI <code>gpt-5.5*</code>, MidiPilot applies a small set of model-specifi
 <p>
 On OpenRouter, only the schema-light tools and prompt sanitisation apply (no Responses-API knobs). On every other model, including all current OpenAI <code>gpt-5*</code>/<code>gpt-4o</code>/<code>o-series</code>, Pitch Bend and parallel tool calls remain unchanged.
 </p>
+
+<hr>
+
+<h2 id="creator-mode">Creator Mode (the MIDI Model Writes)</h2>
+
+<p>
+In Creator mode you describe bars in words and a <a href="midicreator.html">MIDI-generation model</a>
+writes them - not the language model. MidiPilot understands the request, decides where the new bars go
+and how the model runs, and the model continues the music that comes before them. You then listen to
+the variants and keep one or none.
+</p>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the mode list next to the input field (<b>Simple</b>, <b>Agent</b>,
+<b>Creator</b>). The MIDI model is the one chosen in the <a href="midicreator.html">MidiCreator</a>
+tab. The right-click entries below open MidiPilot in Creator mode directly.</p>
+</div>
+
+<h3>How It Works</h3>
+
+<ol>
+<li>Describe what you want, for example <i>bars 9-16 again, but with more drive</i>, <i>from bar 17,
+eight bars of a calm interlude</i>, or <i>only the melody of the selected bars anew</i>. Selected notes
+and the cursor tell MidiPilot which bars you mean when you do not name them.</li>
+<li>MidiPilot chooses the bars, the channels that are written and how adventurous the model is, says
+what it set, and starts the model. The <b>Pick a Variant</b> window opens and shows the progress.</li>
+<li>When the variants are there, each one you select is placed in the document right away, exactly as
+it would stay: the old notes of those bars on the written channels go out, the variant's notes come
+in. <b>Play Alone</b> plays only those bars; <b>Play in Context</b> plays bars of the piece before
+them and, where the piece goes on, after them.</li>
+<li><b>Use This Variant</b> keeps it, <b>Keep None</b> (or closing the window) leaves the bars as they
+were, <b>Generate Again</b> asks for new variants. MidiPilot hears what you decided and answers
+briefly - after <b>Keep None</b> it asks what should be different.</li>
+</ol>
+
+<p>
+A kept variant is two undo steps: the variant, and before it the removal of the bars' old notes.
+</p>
+
+<h3>From the piano roll</h3>
+
+<ul>
+<li><b>Regenerate These Bars with MidiPilot...</b> - right-click selected notes. MidiPilot opens in
+Creator mode with the bars of the selection in the input; add how they should sound and send.</li>
+<li><b>Continue from Here with MidiPilot...</b> - right-click the timeline. The cursor moves to the
+clicked bar, and the input starts with "From bar ..., write 8 bars:"; add what should come.</li>
+</ul>
+
+<h3>What to keep in mind</h3>
+
+<ul>
+<li>The MIDI model reads no words. Descriptions like "sadder" or "more drive" reach it through what
+MidiPilot sets: the bars, the channels, and how far the model may stray from what came before.</li>
+<li>It continues the instruments that play in the bars before. An instrument the document does not
+have yet needs a track with a few notes in the bars before.</li>
+<li>It hears the music before the bars, not after them: where the piece goes on, listen to the
+transition with <b>Play in Context</b>. When the rhythm should stay and only the notes change,
+<b>Re-pitch Selection with Orpheus...</b> in the <a href="midicreator.html">MidiCreator</a> fits
+better.</li>
+<li>It needs music before the bars. Something new from scratch belongs to the MidiCreator tab
+(<b>Compose new</b>) or the <a href="song-plan.html">Song Plan</a>.</li>
+</ul>
 
 <hr>
 

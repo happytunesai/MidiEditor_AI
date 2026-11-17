@@ -97,6 +97,9 @@ public:
      * next message on.
      */
     void setProfileDisallowsPitchBend(bool disallow);
+    /** MidiPilot's Creator mode for the next run(): the tool list is the
+     *  editor's reading tools plus write_passage (ToolSchemaOptions::creator). */
+    void setCreatorMode(bool creator) { _creatorMode = creator; }
 
     void cancel();
     bool isRunning() const;
@@ -290,6 +293,7 @@ private:
     // via setProfileDisallowsPitchBend() before each run() and AND-ed into
     // `_policy.allowPitchBendEvents`.
     bool _profileDisallowsPitchBend = false;
+    bool _creatorMode = false;
     // Counter of consecutive write-tool calls that produced an "incomplete
     // payload" rejection (e.g. only program_change / cc, no notes). Used by
     // `policy.boundedIncompleteWriteStop` to terminate the run with a clear

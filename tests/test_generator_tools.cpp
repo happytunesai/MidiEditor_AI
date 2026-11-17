@@ -216,6 +216,32 @@ private slots:
         QCOMPARE(GeneratorTools::normalizeKey("H"), QStringLiteral("H")); // left alone
     }
 
+    void passageRange_argsSelectionCursor() {
+        // MidiPilot's Creator mode: write_passage's bars
+        int first = 0, bars = 0;
+        // nothing given, nothing selected: the cursor's bar, 8 bars
+        GeneratorTools::passageRange(QJsonObject{{"fromBar", QJsonValue()}, {"bars", QJsonValue()}}, 0, 0, 5,
+                                     &first, &bars);
+        QCOMPARE(first, 5);
+        QCOMPARE(bars, 8);
+        // selected notes in bars 9-12: those bars
+        GeneratorTools::passageRange(QJsonObject(), 9, 12, 3, &first, &bars);
+        QCOMPARE(first, 9);
+        QCOMPARE(bars, 4);
+        // the arguments win
+        GeneratorTools::passageRange(QJsonObject{{"fromBar", 17}, {"bars", 2}}, 9, 12, 3, &first, &bars);
+        QCOMPARE(first, 17);
+        QCOMPARE(bars, 2);
+        // only the length given: from the selection's first bar
+        GeneratorTools::passageRange(QJsonObject{{"bars", 6}}, 9, 12, 3, &first, &bars);
+        QCOMPARE(first, 9);
+        QCOMPARE(bars, 6);
+        // limits: at most 32 bars, bar 1 at least (cursor before the first bar line)
+        GeneratorTools::passageRange(QJsonObject{{"bars", 500}, {"fromBar", 0}}, 0, 0, 0, &first, &bars);
+        QCOMPARE(first, 1);
+        QCOMPARE(bars, 32);
+    }
+
     void requestFromArgs_compose() {
         const QJsonObject args{{"mode", "compose"},
                                {"instruments", QJsonArray{0, 73, 0}},

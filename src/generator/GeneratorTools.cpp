@@ -209,6 +209,20 @@ QJsonArray GeneratorTools::schemas() {
     return tools;
 }
 
+void GeneratorTools::passageRange(const QJsonObject &args, int selectionFirstBar, int selectionLastBar, int cursorBar,
+                                  int *firstBar, int *bars) {
+    const bool selection = selectionFirstBar > 0 && selectionLastBar >= selectionFirstBar;
+    const QJsonValue from = args.value(QStringLiteral("fromBar"));
+    const QJsonValue count = args.value(QStringLiteral("bars"));
+    *firstBar = from.isDouble() && from.toInt() >= 1 ? from.toInt()
+                : selection                         ? selectionFirstBar
+                                                    : qMax(1, cursorBar);
+    *bars = count.isDouble() && count.toInt() >= 1 ? count.toInt()
+            : selection                           ? selectionLastBar - selectionFirstBar + 1
+                                                  : 8;
+    *bars = qBound(1, *bars, 32);
+}
+
 QString GeneratorTools::normalizeKey(const QString &key) {
     return MidiComposerBackend::normalizeKey(key);
 }

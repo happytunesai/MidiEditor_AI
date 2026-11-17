@@ -86,15 +86,26 @@ int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const
 /** Section markers (tick, name) on the first track, one undo step. */
 void addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label);
 
-/** Removes the notes (channels 0-15) that START in [from, to) - their
- *  note-offs go with them; a note that ends at \a from stays. One undo step;
- *  \a beforeRemoval sees the notes inside that step first (e.g. to take them
- *  out of a selection). Returns the notes removed (0: no step recorded). */
+/** Removes the notes (channels 0-15, or only \a onlyChannels) that START in
+ *  [from, to) - their note-offs go with them; a note that ends at \a from
+ *  stays. One undo step; \a beforeRemoval sees the notes inside that step
+ *  first (e.g. to take them out of a selection). Returns the notes removed
+ *  (0: no step recorded). */
 int removeNotes(MidiFile *song, int from, int to, const QString &label,
-                const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval = {});
+                const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval = {},
+                const QSet<int> &onlyChannels = {});
 
-/** How many notes (channels 0-15) start in [from, to). */
-int notesStartingIn(MidiFile *song, int from, int to);
+/** How many notes (channels 0-15, or only \a onlyChannels) start in [from, to). */
+int notesStartingIn(MidiFile *song, int from, int to, const QSet<int> &onlyChannels = {});
+
+/** For writing into an existing document: per channel 0-15 the track with
+ *  the most notes on it starting in [from, to), else in the whole document,
+ *  else a track assigned that channel (the first track, which holds the
+ *  song-wide data, last). Channels without any are left out. */
+QHash<int, MidiTrack *> tracksByChannel(MidiFile *file, int from, int to);
+
+/** Tick where 1-based bar \a bar starts (the document's meter). */
+int tickOfBar(MidiFile *file, int bar);
 
 } // namespace SongAssembly
 

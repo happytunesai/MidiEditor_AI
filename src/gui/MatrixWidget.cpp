@@ -2472,6 +2472,10 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             QAction *creatorAct = rulerMenu.addAction(tr("Continue from Here with MidiCreator..."));
             connect(creatorAct, &QAction::triggered, host,
                     [host, clickedTick]() { host->showMidiCreatorAtTick(clickedTick); });
+            // ... or described in words: MidiPilot's Creator mode
+            QAction *pilotAct = rulerMenu.addAction(tr("Continue from Here with MidiPilot..."));
+            connect(pilotAct, &QAction::triggered, host,
+                    [host, clickedTick]() { host->continueWithMidiPilotAtTick(clickedTick); });
 #endif
             rulerMenu.exec(event->globalPos());
         }
@@ -2529,6 +2533,9 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     // ... and new pitches for it from Orpheus on this PC (inpainting)
     QAction *repitchAct = menu.addAction(tr("Re-pitch Selection with Orpheus..."));
     connect(repitchAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorRepitch);
+    // ... or its bars written anew, described in words (MidiPilot's Creator mode)
+    QAction *regenerateAct = menu.addAction(tr("Regenerate These Bars with MidiPilot..."));
+    connect(regenerateAct, &QAction::triggered, mw, &MainWindow::regenerateWithMidiPilot);
 #endif
 
     menu.addSeparator();

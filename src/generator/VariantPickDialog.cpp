@@ -4,6 +4,7 @@
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
+#include "../midi/MidiFile.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -29,9 +30,9 @@ QString key(const char *name) {
 
 } // namespace
 
-VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, QWidget *parent)
-    : QDialog(parent), _mainWindow(mainWindow) {
-    setWindowTitle(tr("Pick a Variant - Song Plan"));
+VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *picker, QWidget *parent)
+    : QDialog(parent), _mainWindow(mainWindow), _picker(picker) {
+    setWindowTitle(tr("Pick a Variant"));
     setModal(false);
     auto *root = new QVBoxLayout(this);
 
@@ -53,33 +54,33 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, QWidget *parent)
     _list->setSelectionMode(QAbstractItemView::SingleSelection);
     _list->header()->setStretchLastSection(true);
     _list->setMinimumHeight(190);
-    _list->setToolTip(tr("The variants in the score's order (the ones that fill the section first). The selected one "
-                         "is in the song for listening, exactly as it would be used. Double-click plays it."));
+    _list->setToolTip(tr("The variants in the score's order (the ones that fill the range first). The selected one "
+                         "is in the document for listening, exactly as it would be used. Double-click plays it."));
     root->addWidget(_list, 1);
     connect(_list, &QTreeWidget::currentItemChanged, this, [this]() {
         if (!_filling) preview(true);
     });
-    connect(_list, &QTreeWidget::itemDoubleClicked, this, [this]() { play(_lastLeadIn); });
+    connect(_list, &QTreeWidget::itemDoubleClicked, this, [this]() { play(_lastInContext); });
 
     // ---- listening ----
     auto *playRow = new QHBoxLayout();
-    _playSection = new QPushButton(tr("Play Section"), this);
-    _playSection->setToolTip(tr("Plays the section with the selected variant on its own. Space plays again "
-                                "(as the last Play) or stops."));
-    _playLeadIn = new QPushButton(tr("Play with Lead-in"), this);
-    _playLeadIn->setToolTip(tr("Plays the end of the song so far and then the section - to hear whether the "
-                               "transition fits."));
-    _leadIn = new QComboBox(this);
-    _leadIn->addItem(tr("1 bar before"), 1);
-    _leadIn->addItem(tr("2 bars before"), 2);
-    _leadIn->addItem(tr("4 bars before"), 4);
-    _leadIn->addItem(tr("8 bars before"), 8);
-    _leadIn->addItem(tr("From the start"), -1);
-    _leadIn->setToolTip(tr("Where \"Play with Lead-in\" starts"));
+    _playAlone = new QPushButton(tr("Play Alone"), this);
+    _playAlone->setToolTip(tr("Plays only the range with the selected variant. Space plays again (as the last Play) "
+                              "or stops."));
+    _playContext = new QPushButton(tr("Play in Context"), this);
+    _playContext->setToolTip(tr("Plays bars of the piece before the range, the range, and - where the piece goes "
+                                "on - bars after it: to hear whether the transitions fit."));
+    _context = new QComboBox(this);
+    _context->addItem(tr("1 bar"), 1);
+    _context->addItem(tr("2 bars"), 2);
+    _context->addItem(tr("4 bars"), 4);
+    _context->addItem(tr("8 bars"), 8);
+    _context->addItem(tr("From the start"), -1);
+    _context->setToolTip(tr("How much of the piece around the range \"Play in Context\" plays"));
     _stop = new QPushButton(tr("Stop"), this);
-    playRow->addWidget(_playSection);
-    playRow->addWidget(_playLeadIn);
-    playRow->addWidget(_leadIn);
+    playRow->addWidget(_playAlone);
+    playRow->addWidget(_playContext);
+    playRow->addWidget(_context);
     playRow->addWidget(_stop);
     playRow->addStretch(1);
     root->addLayout(playRow);
@@ -95,60 +96,47 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, QWidget *parent)
     auto *buttons = new QHBoxLayout();
     _use = new QPushButton(tr("Use This Variant"), this);
     _use->setDefault(true);
-    _use->setToolTip(tr("Keeps the selected variant for this section - the next section is built on it."));
     _again = new QPushButton(tr("Generate Again"), this);
-    _again->setToolTip(tr("New variants for this section"));
+    _again->setToolTip(tr("New variants for the same range"));
     _handOver = new QPushButton(this);
+    _discard = new QPushButton(this);
     auto *close = new QPushButton(tr("Close"), this);
     close->setAutoDefault(false);
-    close->setToolTip(tr("Hides this window - the build keeps waiting. \"Pick Variant...\" in the Song Plan tab "
-                         "opens it again."));
+    close->setToolTip(tr("Hides this window - the variants keep waiting; the panel that asked opens it again."));
     buttons->addWidget(_use);
     buttons->addWidget(_again);
     buttons->addWidget(_handOver);
+    buttons->addWidget(_discard);
     buttons->addStretch(1);
     buttons->addWidget(close);
     root->addLayout(buttons);
-    for (QPushButton *b : {_playSection, _playLeadIn, _stop, _again, _handOver}) {
+    for (QPushButton *b : {_playAlone, _playContext, _stop, _again, _handOver, _discard}) {
         b->setAutoDefault(false); // Enter is "Use This Variant"
     }
 
-    connect(_playSection, &QPushButton::clicked, this, [this]() { play(false); });
-    connect(_playLeadIn, &QPushButton::clicked, this, [this]() { play(true); });
+    connect(_playAlone, &QPushButton::clicked, this, [this]() { play(false); });
+    connect(_playContext, &QPushButton::clicked, this, [this]() { play(true); });
     connect(_stop, &QPushButton::clicked, this, []() { VariantPreview::instance()->stop(); });
     connect(_use, &QPushButton::clicked, this, &VariantPickDialog::useSelected);
     connect(_again, &QPushButton::clicked, this, &VariantPickDialog::generateAgain);
     connect(_handOver, &QPushButton::clicked, this, &VariantPickDialog::handOver);
+    connect(_discard, &QPushButton::clicked, this, &VariantPickDialog::discard);
     connect(close, &QPushButton::clicked, this, &VariantPickDialog::reject);
     auto *space = new QShortcut(QKeySequence(Qt::Key_Space), this);
     connect(space, &QShortcut::activated, this, &VariantPickDialog::togglePlay);
 
     auto s = AppPaths::settings();
-    _leadIn->setCurrentIndex(qMax(0, _leadIn->findData(s->value(key("lead_in"), 4).toInt())));
+    _context->setCurrentIndex(qMax(0, _context->findData(s->value(key("lead_in"), 4).toInt())));
     _autoPlay->setChecked(s->value(key("auto_play"), true).toBool());
-    _lastLeadIn = s->value(key("last_lead_in"), true).toBool();
-    connect(_leadIn, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
-        AppPaths::settings()->setValue(key("lead_in"), _leadIn->currentData().toInt());
+    _lastInContext = s->value(key("last_lead_in"), true).toBool();
+    connect(_context, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
+        AppPaths::settings()->setValue(key("lead_in"), _context->currentData().toInt());
     });
     connect(_autoPlay, &QCheckBox::toggled, this, [](bool on) { AppPaths::settings()->setValue(key("auto_play"), on); });
     if (!restoreGeometry(s->value(key("geometry")).toByteArray())) {
         resize(760, 480);
     }
-
     connect(VariantPreview::instance(), &VariantPreview::playingChanged, this, [this](bool) { updateUi(); });
-    SongBuilder *builder = SongBuilder::instance();
-    // no edit under a playing preview of the song
-    connect(builder, &SongBuilder::songAboutToChange, this, []() { VariantPreview::instance()->stop(); });
-    connect(builder, &SongBuilder::sectionDone, this, [this](int, const QString &text) {
-        if (isVisible()) waitForNext(text);
-    });
-    connect(builder, &SongBuilder::status, this, [this](const QString &text) {
-        // between two picks: what the build does now
-        if (isVisible() && !SongBuilder::instance()->isWaitingForPick()) setStatus(text);
-    });
-    connect(builder, &SongBuilder::finished, this, [this]() { hide(); });
-    connect(builder, &SongBuilder::failed, this, [this]() { hide(); });
-    connect(builder, &SongBuilder::stopped, this, [this]() { hide(); });
     updateUi();
 }
 
@@ -162,7 +150,7 @@ void VariantPickDialog::showOffer() {
 
 void VariantPickDialog::reject() {
     VariantPreview::instance()->stop();
-    QDialog::reject(); // hides; the build keeps waiting
+    QDialog::reject(); // hides; the variants keep waiting
 }
 
 void VariantPickDialog::hideEvent(QHideEvent *event) {
@@ -171,38 +159,41 @@ void VariantPickDialog::hideEvent(QHideEvent *event) {
 }
 
 void VariantPickDialog::waitForNext(const QString &text) {
-    _offer = SongBuilder::PickOffer();
+    _offer = VariantPicker::Offer();
     _filling = true;
     _list->clear();
     _filling = false;
-    _title->setText(tr("<b>Waiting for the next section...</b>"));
+    _title->setText(tr("<b>Waiting for the next variants...</b>"));
     _suggestion->setVisible(false);
     setStatus(text);
     updateUi();
 }
 
+void VariantPickDialog::setStatusText(const QString &text) {
+    if (isVisible() && !_picker->isWaitingForPick()) {
+        setStatus(text);
+    }
+}
+
 void VariantPickDialog::fill() {
-    SongBuilder *builder = SongBuilder::instance();
-    _offer = builder->pickOffer();
+    _offer = _picker->pickOffer();
     _filling = true;
     _list->clear();
     if (_offer.variants.isEmpty()) {
         _filling = false;
-        _title->setText(tr("<b>No section waits for a pick.</b>"));
+        _title->setText(tr("<b>No variants wait for a pick.</b>"));
         _suggestion->setVisible(false);
         updateUi();
         return;
     }
-    _title->setText(tr("<b>Section %1/%2: %3</b> - %4 bars from bar %5, %6. Listen to the variants, then use one.")
-                        .arg(_offer.section + 1).arg(_offer.sections).arg(_offer.name.toHtmlEscaped())
-                        .arg(_offer.bars).arg(_offer.firstBar).arg(_offer.how.toHtmlEscaped()));
+    _title->setText(_offer.title);
     _suggestion->setVisible(_offer.suggested >= 0);
     if (_offer.suggested >= 0) {
         _suggestion->setText(tr("The language model suggests v%1: %2").arg(_offer.suggested + 1).arg(_offer.suggestion));
     }
     QTreeWidgetItem *select = nullptr;
-    const int previewed = builder->previewedVariant();
-    for (const SongBuilder::PickVariant &v : _offer.variants) {
+    const int previewed = _picker->previewedVariant();
+    for (const VariantPicker::Variant &v : _offer.variants) {
         auto *item = new QTreeWidgetItem(_list);
         item->setData(ColVariant, Qt::UserRole, v.index);
         item->setText(ColVariant, QStringLiteral("v%1").arg(v.index + 1));
@@ -232,7 +223,12 @@ void VariantPickDialog::fill() {
     }
     _list->setCurrentItem(select ? select : _list->topLevelItem(0));
     _filling = false;
-    // the first one goes into the song at once (seen in the piano roll), without playing
+    _use->setToolTip(_offer.useTip.isEmpty() ? tr("Keeps the selected variant.") : _offer.useTip);
+    _handOver->setText(_offer.handOverText);
+    _handOver->setToolTip(_offer.handOverTip);
+    _discard->setText(_offer.discardText);
+    _discard->setToolTip(_offer.discardTip);
+    // the first one goes into the document at once (seen in the piano roll), without playing
     preview(false);
 }
 
@@ -242,14 +238,14 @@ int VariantPickDialog::currentVariant() const {
 }
 
 void VariantPickDialog::updateRow(int variant) {
-    const int notes = SongBuilder::instance()->placedNotes(variant);
+    const int notes = _picker->placedNotes(variant);
     for (int i = 0; i < _list->topLevelItemCount(); ++i) {
         QTreeWidgetItem *item = _list->topLevelItem(i);
         if (item->data(ColVariant, Qt::UserRole).toInt() != variant) continue;
         item->setText(ColNotes, notes < 0 ? QStringLiteral("-") : notes == 0 ? tr("none") : QString::number(notes));
-        item->setToolTip(ColNotes, notes < 0 ? tr("Known once it was put into the song")
-                                   : notes == 0 ? tr("Nothing of it is for the section's instruments")
-                                                : tr("Notes it places in the section"));
+        item->setToolTip(ColNotes, notes < 0 ? tr("Known once it was put into the document")
+                                   : notes == 0 ? tr("Nothing of it fits the range")
+                                                : tr("Notes it places in the range"));
         const QColor muted = palette().color(QPalette::Disabled, QPalette::Text);
         for (int c = ColVariant; c <= ColReason; ++c) {
             if (notes == 0) item->setForeground(c, muted);
@@ -260,53 +256,61 @@ void VariantPickDialog::updateRow(int variant) {
 
 void VariantPickDialog::preview(bool autoPlay) {
     const int variant = currentVariant();
-    if (variant < 0 || !SongBuilder::instance()->isWaitingForPick()) {
+    if (variant < 0 || !_picker->isWaitingForPick()) {
         updateUi();
         return;
     }
     QString error;
-    const int notes = SongBuilder::instance()->previewVariant(variant, &error);
+    const int notes = _picker->previewVariant(variant, &error);
     updateRow(variant);
     if (notes < 0) {
         setStatus(error, true);
     } else if (notes == 0) {
-        setStatus(tr("v%1 has nothing for the section's instruments - pick another one.").arg(variant + 1), true);
+        setStatus(tr("v%1 has nothing that fits the range - pick another one.").arg(variant + 1), true);
     } else {
-        setStatus(tr("v%1 is in the song for listening: %2 notes. \"Use This Variant\" keeps it.")
+        setStatus(tr("v%1 is in the document for listening: %2 notes. \"Use This Variant\" keeps it.")
                       .arg(variant + 1).arg(notes));
     }
     updateUi();
     if (autoPlay && notes > 0 && _autoPlay->isChecked()) {
-        play(_lastLeadIn);
+        play(_lastInContext);
     }
 }
 
-void VariantPickDialog::play(bool leadIn) {
-    SongBuilder *builder = SongBuilder::instance();
+void VariantPickDialog::play(bool inContext) {
     const int variant = currentVariant();
-    if (variant < 0 || !builder->isWaitingForPick()) {
+    if (variant < 0 || !_picker->isWaitingForPick() || !_offer.document) {
         return;
     }
-    if (builder->previewedVariant() != variant) {
+    if (_picker->previewedVariant() != variant) {
         preview(false);
-        if (builder->previewedVariant() != variant) return; // nothing to hear
+        if (_picker->previewedVariant() != variant) return; // nothing to hear
     }
-    if (leadIn && _offer.startTick <= 0) {
-        leadIn = false; // the first section has nothing before it
+    const bool contextThere = _offer.startTick > 0 || _offer.musicAfter;
+    if (inContext && !contextThere) {
+        inContext = false; // the first section of a song: nothing around it
     }
-    _lastLeadIn = leadIn;
-    AppPaths::settings()->setValue(key("last_lead_in"), leadIn);
-    const int from = leadIn ? VariantPreview::leadInStart(_offer.startTick, _leadIn->currentData().toInt(),
-                                                          _offer.ticksPerBar)
-                            : _offer.startTick;
+    _lastInContext = inContext;
+    AppPaths::settings()->setValue(key("last_lead_in"), inContext);
+    const int bars = _context->currentData().toInt();
+    int from = _offer.startTick;
+    int to = _offer.endTick;
+    if (inContext) {
+        from = VariantPreview::leadInStart(_offer.startTick, bars, _offer.ticksPerBar);
+        if (_offer.musicAfter) {
+            // and on into what follows (from the start: two bars of it)
+            to = qMin(qMax(_offer.endTick, _offer.document->endTick()),
+                      _offer.endTick + (bars < 0 ? 2 : bars) * qMax(1, _offer.ticksPerBar));
+        }
+    }
     QString error;
-    if (!VariantPreview::instance()->playDocument(_mainWindow, builder->song(), from, _offer.endTick, &error)) {
+    if (!VariantPreview::instance()->playDocument(_mainWindow, _offer.document, from, to, &error)) {
         setStatus(error, true);
     } else {
-        setStatus(leadIn ? tr("v%1 plays with the lead-in - Space or Stop ends it.").arg(variant + 1)
-                         : tr("v%1 plays - Space or Stop ends it.").arg(variant + 1));
+        setStatus(inContext ? tr("v%1 plays in context - Space or Stop ends it.").arg(variant + 1)
+                            : tr("v%1 plays - Space or Stop ends it.").arg(variant + 1));
     }
-    // the song's tab came to the front: the arrow keys stay here (not on its notes)
+    // the document's tab came to the front: the arrow keys stay here (not on its notes)
     raise();
     activateWindow();
     _list->setFocus();
@@ -317,7 +321,7 @@ void VariantPickDialog::togglePlay() {
     if (VariantPreview::instance()->isPlaying()) {
         VariantPreview::instance()->stop();
     } else {
-        play(_lastLeadIn);
+        play(_lastInContext);
     }
 }
 
@@ -327,27 +331,37 @@ void VariantPickDialog::useSelected() {
         return;
     }
     QString error;
-    if (!SongBuilder::instance()->choose(variant, &error)) {
+    if (!_picker->choose(variant, &error)) {
         setStatus(error, true);
         updateRow(variant);
         updateUi();
     }
-    // done: sectionDone() switched the window to waiting for the next section
+    // done: the owner switches the window to waiting or hides it
 }
 
 void VariantPickDialog::generateAgain() {
     QString error;
-    if (!SongBuilder::instance()->generateAgain(&error)) {
+    if (!_picker->generateAgain(&error)) {
         setStatus(error, true);
         updateUi();
         return;
     }
-    waitForNext(tr("New variants for this section are being generated..."));
+    waitForNext(tr("New variants are being generated..."));
 }
 
 void VariantPickDialog::handOver() {
     QString error;
-    if (!SongBuilder::instance()->handOver(&error)) {
+    if (!_picker->handOver(&error)) {
+        setStatus(error, true);
+        updateUi();
+        return;
+    }
+    hide();
+}
+
+void VariantPickDialog::discard() {
+    QString error;
+    if (!_picker->discard(&error)) {
         setStatus(error, true);
         updateUi();
         return;
@@ -356,25 +370,21 @@ void VariantPickDialog::handOver() {
 }
 
 void VariantPickDialog::updateUi() {
-    SongBuilder *builder = SongBuilder::instance();
-    const bool waiting = builder->isWaitingForPick() && !_offer.variants.isEmpty();
+    const bool waiting = _picker->isWaitingForPick() && !_offer.variants.isEmpty();
     const int variant = currentVariant();
-    const bool usable = waiting && variant >= 0 && builder->placedNotes(variant) != 0;
+    const bool usable = waiting && variant >= 0 && _picker->placedNotes(variant) != 0;
+    const bool contextThere = _offer.startTick > 0 || _offer.musicAfter;
     _list->setEnabled(waiting);
-    _playSection->setEnabled(usable);
-    _playLeadIn->setEnabled(usable && _offer.startTick > 0);
-    _leadIn->setEnabled(waiting && _offer.startTick > 0);
+    _playAlone->setEnabled(usable);
+    _playContext->setEnabled(usable && contextThere);
+    _context->setEnabled(waiting && contextThere);
     _stop->setEnabled(VariantPreview::instance()->isPlaying());
     _use->setEnabled(usable);
     _again->setEnabled(waiting);
+    _handOver->setVisible(!_offer.handOverText.isEmpty());
     _handOver->setEnabled(waiting);
-    _handOver->setText(_offer.languageModel ? tr("Let the Language Model Pick the Rest")
-                                            : tr("Let the Score Pick the Rest"));
-    _handOver->setToolTip(_offer.languageModel
-                              ? tr("The language model picks this section and the remaining ones - the build no "
-                                   "longer waits.")
-                              : tr("The score picks this section and the remaining ones - the build no longer "
-                                   "waits."));
+    _discard->setVisible(!_offer.discardText.isEmpty());
+    _discard->setEnabled(waiting);
 }
 
 void VariantPickDialog::setStatus(const QString &text, bool error) {

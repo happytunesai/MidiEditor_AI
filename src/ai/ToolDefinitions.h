@@ -43,6 +43,10 @@ public:
         /// schema. Only the AgentRunner opts in - it intercepts the call
         /// before dispatch and re-binds the run (no tab activation).
         bool includeDocumentSwitch = false;
+        /// MidiPilot's Creator mode: only the editor's reading tools plus
+        /// the Creator's write_passage (CreatorTools) - the notes come from
+        /// the MIDI model, the agent steers it. Default false everywhere else.
+        bool creator = false;
     };
 
     /**

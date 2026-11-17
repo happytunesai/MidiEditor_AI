@@ -793,6 +793,34 @@ private slots:
         QCOMPARE(notesOn(song, 9).size(), 1);
     }
 
+    void creatorHelpers_tracksChannelsBars() {
+        // MidiPilot's Creator writes into an existing document
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p); // ch 0-3 + drums
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> band = SongAssembly::bandTracks(song, layout);
+        // channel 1 notes mostly on its band track, one stray on track 1 (channel 0's)
+        song->channel(1)->insertNote(62, 0, 400, 90, band.value(1), false);
+        song->channel(1)->insertNote(64, 480, 900, 90, band.value(1), false);
+        song->channel(1)->insertNote(65, 960, 1200, 90, band.value(0), false);
+        song->channel(0)->insertNote(50, 1920, 2400, 90, band.value(0), false);
+        const QHash<int, MidiTrack *> tracks = SongAssembly::tracksByChannel(song, 0, 1920);
+        QCOMPARE(tracks.value(1), band.value(1));          // the most notes
+        QCOMPARE(tracks.value(0), band.value(0));          // none in the window: where it plays later
+        QCOMPARE(tracks.value(2), band.value(2));          // nowhere: the track assigned it (not the first track)
+        QVERIFY(!tracks.contains(5));                       // nobody plays channel 5
+        // counting and removing per channel
+        QCOMPARE(SongAssembly::notesStartingIn(song, 0, 3840), 4);
+        QCOMPARE(SongAssembly::notesStartingIn(song, 0, 3840, {1}), 3);
+        const int removed = SongAssembly::removeNotes(song, 0, 3840, QStringLiteral("cleared"), {}, {1});
+        QCOMPARE(removed, 3);
+        QCOMPARE(notesOn(song, 1).size(), 0);
+        QCOMPARE(notesOn(song, 0).size(), 1); // another channel stays
+        // bars to ticks (4/4, 480 per quarter)
+        QCOMPARE(SongAssembly::tickOfBar(song, 1), 0);
+        QCOMPARE(SongAssembly::tickOfBar(song, 3), 2 * 1920);
+    }
+
     void addMarkers_oneUndoStep() {
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);

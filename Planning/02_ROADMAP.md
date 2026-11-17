@@ -14475,6 +14475,32 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   `SongPlan::parsePartial` closes the half-written JSON after the last whole section
   (tested, braces and quotes in strings included) and the table fills with it. A change
   lists only the sections that changed, are new or were removed. Not seen on screen yet.
+  **MidiPilot Creator mode (built 2026-11-17):** describing bars in words instead of
+  setting the MidiCreator's knobs, for a passage of the document worked on, with
+  listening before keeping. A third MidiPilot mode next to Simple and Agent (decided
+  over a "sequence" option in the Song Plan, which always builds into a new tab): an
+  agent run with its own prompt (`CreatorTools::guide()`) and only the editor's reading
+  tools plus `write_passage` (`ToolSchemaOptions::creator`; no opt-in - choosing the
+  mode is the user's; not offered to the Agent mode or MCP). write_passage writes bars
+  [fromBar, fromBar+bars) - defaults from the selection or the cursor
+  (`GeneratorTools::passageRange`, tested) - continuing the bars before them; what was
+  in them on the written channels is replaced. `CreatorSession` builds the prompt from
+  up to 8 bars before (16 for Orpheus), scores the variants (fills the range, written
+  channels play, in the document's key, pitch classes of the bars around it), and is a
+  `VariantPicker`: the pick window (now shared with the Song Plan through that
+  interface; "Play in Context" also plays bars after the range where the piece goes on)
+  places each variant as two undo steps (old notes out on the written channels, the
+  variant in, `SongAssembly::removeNotes` with a channel filter, `tracksByChannel`,
+  tested); a switch undoes them while they are the last steps, else the range is put
+  back from a copy of its old notes. Use / Keep None (also closing the window) /
+  Generate Again; the agent's async tool call returns the decision, MidiPilot's Stop
+  cancels. Right-click: "Regenerate These Bars with MidiPilot..." (selection) and
+  "Continue from Here with MidiPilot..." (timeline) open the Creator mode with a draft.
+  Not built yet (candidates after the first runs): new instruments the document does
+  not have (needs a track and notes before), composing from nothing in the document,
+  re-pitch through the Creator, hearing the bars after the range in the model itself
+  (only the score and "Play in Context" look at them), a user-editable Creator prompt in
+  the prompt editor. Not seen on screen yet.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

@@ -28,6 +28,7 @@
 #include "GeneratorService.h"
 #include "SongAssembly.h"
 #include "SongPlan.h"
+#include "VariantPicker.h"
 
 #include <QHash>
 #include <QJsonObject>
@@ -43,7 +44,7 @@ class MidiFile;
 class MidiTrack;
 class ProtocolStep;
 
-class SongBuilder : public QObject {
+class SongBuilder : public QObject, public VariantPicker {
     Q_OBJECT
 
 public:
@@ -107,47 +108,23 @@ public:
     /** For the build_song tool: title, bars, seconds, document index, sections. */
     QJsonObject report(MainWindow *mainWindow) const;
 
-    // ---- the user's pick (Options::userPicks) ----
-    struct PickVariant {
-        int index = 0;            ///< 0-based (shown as v<index + 1>)
-        double score = 0.0;
-        double coverage = 0.0;    ///< share of the section's bars it fills
-        QString reason;           ///< what the score says
-    };
-    struct PickOffer {
-        int section = 0;          ///< 0-based
-        int sections = 0;
-        QString name;
-        QString how;              ///< "new material", "continues the song", ...
-        int bars = 0;
-        int firstBar = 0;         ///< 1-based bar of the song
-        int startTick = 0;
-        int endTick = 0;
-        int ticksPerBar = 0;
-        QList<PickVariant> variants; ///< the score's order: the ones that fill the section first
-        int scoreBest = 0;
-        int suggested = -1;       ///< the language model's pick, -1 = none
-        QString suggestion;       ///< its reason
-        bool languageModel = false; ///< handOver() gives the rest to the language model
-    };
+    // ---- the user's pick (Options::userPicks), for the pick window ----
     /** A generated section waits for the user's pick. */
-    bool isWaitingForPick() const;
-    PickOffer pickOffer() const;
-    /** The variant that is in the song for listening, -1 = none. */
-    int previewedVariant() const;
-    /** Notes \a variant placed when it was put in the song, -1 = not tried. */
-    int placedNotes(int variant) const;
+    bool isWaitingForPick() const override;
+    /** The section's variants in the score's order (the ones that fill it first). */
+    Offer pickOffer() const override;
+    int previewedVariant() const override;
+    int placedNotes(int variant) const override;
     /** Puts \a variant into the song for listening, exactly as it would be
-     *  used (the one before is taken back first). Returns its notes, 0 = it
-     *  has nothing for the section's band (nothing placed), -1 = error. */
-    int previewVariant(int variant, QString *error);
+     *  used; 0 = it has nothing for the section's band. */
+    int previewVariant(int variant, QString *error) override;
     /** Keeps \a variant for the section; the build goes on. */
-    bool choose(int variant, QString *error);
+    bool choose(int variant, QString *error) override;
     /** New variants for the waiting section. */
-    bool generateAgain(QString *error);
+    bool generateAgain(QString *error) override;
     /** The score (or with aiPicks the language model) picks this section and
      *  the rest - the build no longer waits. */
-    bool handOver(QString *error);
+    bool handOver(QString *error) override;
 
 signals:
     /** A section waits for the user's pick (pickOffer()). */

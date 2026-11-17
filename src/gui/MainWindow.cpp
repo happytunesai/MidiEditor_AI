@@ -3900,6 +3900,56 @@ void MainWindow::showMidiCreatorAtTick(int tick) {
     _midiCreatorWidget->prepareContinueFromTick(tick);
 }
 
+void MainWindow::regenerateWithMidiPilot() {
+    if (!file || !_midiPilotDock || !_midiPilotWidget) {
+        return;
+    }
+    int first = -1, last = -1;
+    for (MidiEvent *ev : Selection::instance()->selectedEvents()) {
+        if (NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev)) {
+            first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
+            last = qMax(last, on->midiTime());
+        }
+    }
+    if (first < 0) {
+        statusBar()->showMessage(tr("Select notes of the bars to write anew first."), 6000);
+        return;
+    }
+    int s = 0, e = 0; // measure() needs real sinks for both
+    const int firstBar = file->measure(first, &s, &e);
+    const int lastBar = file->measure(last, &s, &e);
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
+    const QString bars = firstBar == lastBar ? tr("bar %1").arg(firstBar) : tr("bars %1-%2").arg(firstBar).arg(lastBar);
+    if (!_midiPilotWidget->prepareCreatorPrompt(
+            tr("Write %1 anew: ").arg(bars),
+            tr("Creator mode: say how %1 should sound - e.g. \"more drive\", \"calmer, only the melody\", "
+               "\"like before but wilder\". The MIDI model writes variants; you listen and keep one or none.")
+                .arg(bars))) {
+        statusBar()->showMessage(tr("MidiPilot is busy or has no AI provider yet."), 6000);
+    }
+}
+
+void MainWindow::continueWithMidiPilotAtTick(int tick) {
+    if (!file || !_midiPilotDock || !_midiPilotWidget) {
+        return;
+    }
+    int s = 0, e = 0;
+    const int bar = file->measure(qMax(0, tick), &s, &e);
+    file->setCursorTick(s); // "from here": the cursor's bar
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
+    if (!_midiPilotWidget->prepareCreatorPrompt(
+            tr("From bar %1, write 8 bars: ").arg(bar),
+            tr("Creator mode: say what should come from bar %1 on - e.g. \"a calm interlude\", \"4 bars, build up "
+               "to the chorus\". The MIDI model continues the music before it; you listen and keep one or none.")
+                .arg(bar))) {
+        statusBar()->showMessage(tr("MidiPilot is busy or has no AI provider yet."), 6000);
+    }
+}
+
 void MainWindow::showTranscribe(const QString &audioPath) {
     if (!_midiPilotDock || !_midiPilotTabs || !_transcribeWidget) {
         return;

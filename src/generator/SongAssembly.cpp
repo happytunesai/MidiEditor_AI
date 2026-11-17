@@ -13,6 +13,7 @@
 #include <QMap>
 #include <functional>
 
+#include <climits>
 #include <cmath>
 
 using MidiSnippet::RawEvent;
@@ -317,25 +318,66 @@ void SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &
     song->protocol()->endAction();
 }
 
-int SongAssembly::notesStartingIn(MidiFile *song, int from, int to) {
+int SongAssembly::notesStartingIn(MidiFile *song, int from, int to, const QSet<int> &onlyChannels) {
     int count = 0;
     if (!song || to <= from) {
         return 0;
     }
     for (int ch = 0; ch < 16; ++ch) {
+        if (!onlyChannels.isEmpty() && !onlyChannels.contains(ch)) continue;
         count += int(notesIn(song, ch, from, to).size());
     }
     return count;
 }
 
+QHash<int, MidiTrack *> SongAssembly::tracksByChannel(MidiFile *file, int from, int to) {
+    QHash<int, MidiTrack *> out;
+    if (!file) {
+        return out;
+    }
+    auto mostNotes = [file](int ch, int a, int b) {
+        QHash<MidiTrack *, int> count;
+        for (NoteOnEvent *on : notesIn(file, ch, a, b)) {
+            if (on->track()) ++count[on->track()];
+        }
+        MidiTrack *best = nullptr;
+        for (auto it = count.constBegin(); it != count.constEnd(); ++it) {
+            if (!best || it.value() > count.value(best)) best = it.key();
+        }
+        return best;
+    };
+    for (int ch = 0; ch < 16; ++ch) {
+        MidiTrack *best = mostNotes(ch, from, to);
+        if (!best) {
+            best = mostNotes(ch, 0, INT_MAX); // plays elsewhere in the document
+        }
+        if (!best) {
+            // a track assigned the channel - the first track (song-wide data) last
+            const QList<MidiTrack *> tracks = *file->tracks();
+            for (int i = 1; i <= tracks.size() && !best; ++i) {
+                MidiTrack *t = tracks.at(i % tracks.size());
+                if (t->assignedChannel() == ch) best = t;
+            }
+        }
+        if (best) out.insert(ch, best);
+    }
+    return out;
+}
+
+int SongAssembly::tickOfBar(MidiFile *file, int bar) {
+    return file ? file->startTickOfMeasure(qMax(1, bar)) : 0;
+}
+
 int SongAssembly::removeNotes(MidiFile *song, int from, int to, const QString &label,
-                              const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval) {
+                              const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval,
+                              const QSet<int> &onlyChannels) {
     if (!song || to <= from) {
         return 0;
     }
     QMap<int, QList<NoteOnEvent *>> byChannel;
     QList<MidiEvent *> all;
     for (int ch = 0; ch < 16; ++ch) {
+        if (!onlyChannels.isEmpty() && !onlyChannels.contains(ch)) continue;
         const QList<NoteOnEvent *> notes = notesIn(song, ch, from, to);
         if (!notes.isEmpty()) {
             byChannel.insert(ch, notes);

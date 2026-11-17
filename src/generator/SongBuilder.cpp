@@ -796,26 +796,33 @@ bool SongBuilder::isWaitingForPick() const {
     return _running && _waitingForPick;
 }
 
-SongBuilder::PickOffer SongBuilder::pickOffer() const {
-    PickOffer o;
+VariantPicker::Offer SongBuilder::pickOffer() const {
+    Offer o;
     if (!isWaitingForPick() || _index >= _plan.sections.size()) {
         return o;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    o.section = _index;
-    o.sections = int(_plan.sections.size());
-    o.name = s.name;
-    o.bars = s.bars;
-    o.how = _composing ? tr("new material")
-            : _varyFrom >= 0 ? tr("a variation of %1").arg(s.repeatOf)
-                             : tr("continues the song");
+    const QString how = _composing ? tr("new material")
+                        : _varyFrom >= 0 ? tr("a variation of %1").arg(s.repeatOf)
+                                         : tr("continues the song");
+    int firstBar = 0;
     if (_song) {
+        o.document = _song;
         o.startTick = sectionStart();
         o.endTick = sectionEnd();
         o.ticksPerBar = SongAssembly::ticksPerBar(_song, _plan);
         int from = 0, to = 0;
-        o.firstBar = _song->measure(o.startTick, &from, &to);
+        firstBar = _song->measure(o.startTick, &from, &to);
     }
+    o.title = tr("<b>Section %1/%2: %3</b> - %4 bars from bar %5, %6. Listen to the variants, then use one.")
+                  .arg(_index + 1).arg(_plan.sections.size()).arg(s.name.toHtmlEscaped())
+                  .arg(s.bars).arg(firstBar).arg(how.toHtmlEscaped());
+    o.musicAfter = false; // the song ends where the section ends
+    o.useTip = tr("Keeps the selected variant for this section - the next section is built on it.");
+    o.handOverText = _options.aiPicks ? tr("Let the Language Model Pick the Rest") : tr("Let the Score Pick the Rest");
+    o.handOverTip = _options.aiPicks
+        ? tr("The language model picks this section and the remaining ones - the build no longer waits.")
+        : tr("The score picks this section and the remaining ones - the build no longer waits.");
     // the score's order: the ones that fill the section first, then the rest
     const int count = int(qMin(_pendingJob.variants.size(), _scores.size()));
     QList<int> order = SongPlan::candidates(_scores.mid(0, count), count);
@@ -827,7 +834,7 @@ SongBuilder::PickOffer SongBuilder::pickOffer() const {
                      [this](int a, int b) { return _scores.at(a).total > _scores.at(b).total; });
     order += rest;
     for (int i : order) {
-        PickVariant v;
+        Variant v;
         v.index = i;
         v.score = _scores.at(i).total;
         v.coverage = _scores.at(i).coverage;
@@ -837,7 +844,6 @@ SongBuilder::PickOffer SongBuilder::pickOffer() const {
     o.scoreBest = order.value(0, 0);
     o.suggested = _suggested;
     o.suggestion = _suggestion;
-    o.languageModel = _options.aiPicks;
     return o;
 }
 

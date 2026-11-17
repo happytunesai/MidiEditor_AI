@@ -293,17 +293,22 @@ conversation deletes its attachments too.</li>
 <h2 id="mode-comparison">Mode Comparison</h2>
 
 <table>
-<tr><th>Feature</th><th>Simple Mode</th><th>Agent Mode</th></tr>
-<tr><td><b>API Calls</b></td><td>1 (one-shot)</td><td>Multiple (iterative loop)</td></tr>
-<tr><td><b>Tool Access</b></td><td>None</td><td>33 tools (39 with FFXIV)</td></tr>
-<tr><td><b>Self-Correction</b></td><td>No</td><td>Yes - can inspect and fix</td></tr>
-<tr><td><b>Token Limit Risk</b></td><td>High for complex tasks</td><td>Low - work is split</td></tr>
-<tr><td><b>Truncation Handling</b></td><td>Warns, suggests Agent mode</td><td>Per-step, can continue</td></tr>
-<tr><td><b>Speed</b></td><td>Fast (single round-trip)</td><td>Slower (multiple round-trips)</td></tr>
-<tr><td><b>UI Feedback</b></td><td>Streaming text or action preview</td><td>Live thoughts, assistant text, and Agent Steps panel</td></tr>
-<tr><td><b>Undo</b></td><td>Per action</td><td>Granular - one Ctrl+Z per tool call</td></tr>
-<tr><td><b>Ideal For</b></td><td>Quick edits, small changes</td><td>Complex compositions, multi-track</td></tr>
+<tr><th>Feature</th><th>Simple Mode</th><th>Agent Mode</th><th>Creator Mode</th></tr>
+<tr><td><b>Who writes the notes</b></td><td>The language model</td><td>The language model</td><td>A MIDI-generation model; the language model steers it</td></tr>
+<tr><td><b>API Calls</b></td><td>1 (one-shot)</td><td>Multiple (iterative loop)</td><td>Few: understand, write, report</td></tr>
+<tr><td><b>Tool Access</b></td><td>None</td><td>33 tools (39 with FFXIV)</td><td>Reading the editor, and writing bars through the MIDI model</td></tr>
+<tr><td><b>Self-Correction</b></td><td>No</td><td>Yes - can inspect and fix</td><td>You pick among the variants</td></tr>
+<tr><td><b>Token Limit Risk</b></td><td>High for complex tasks</td><td>Low - work is split</td><td>Low - the language model writes no notes</td></tr>
+<tr><td><b>Truncation Handling</b></td><td>Warns, suggests Agent mode</td><td>Per-step, can continue</td><td>-</td></tr>
+<tr><td><b>Speed</b></td><td>Fast (single round-trip)</td><td>Slower (multiple round-trips)</td><td>As fast as the MIDI model, then your pick</td></tr>
+<tr><td><b>UI Feedback</b></td><td>Streaming text or action preview</td><td>Live thoughts, assistant text, and Agent Steps panel</td><td>The Pick a Variant window: every variant placed and playable</td></tr>
+<tr><td><b>Undo</b></td><td>Per action</td><td>Granular - one Ctrl+Z per tool call</td><td>Two steps per kept variant</td></tr>
+<tr><td><b>Ideal For</b></td><td>Quick edits, small changes</td><td>Complex compositions, multi-track</td><td>Continuing a piece, writing bars anew</td></tr>
 </table>
+
+<p>
+See <a href="midipilot-modes.html#creator-mode">Creator Mode</a> for how it works.
+</p>
 
 <hr>
 

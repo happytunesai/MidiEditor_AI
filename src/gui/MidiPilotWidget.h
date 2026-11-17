@@ -87,6 +87,14 @@ public:
     bool isConfigured() const;
 
     /**
+     * \brief Switches to the Creator mode and puts \a draft into the input
+     *  (the right-click entries "... with MidiPilot"); \a hint goes into the
+     *  chat as a system line saying what to describe. False while a request
+     *  runs or nothing is configured.
+     */
+    bool prepareCreatorPrompt(const QString &draft, const QString &hint);
+
+    /**
      * \\brief Returns the current mode: \"simple\" or \"agent\".
      */
     QString currentMode() const;

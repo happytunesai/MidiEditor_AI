@@ -1,5 +1,6 @@
 #include "MidiPilotWidget.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/CreatorTools.h"
 #include "../generator/GeneratorGuide.h"
 #include "../generator/GeneratorService.h"
 #endif
@@ -842,10 +843,14 @@ void MidiPilotWidget::setupUi() {
     connect(historyBtn, &QPushButton::clicked, this, &MidiPilotWidget::showHistoryMenu);
     inputBtnLayout->addWidget(historyBtn);
 
-    // Mode selector (Simple / Agent)
+    // Mode selector (Simple / Agent / Creator)
     _modeCombo = new QComboBox(this);
     _modeCombo->addItem("Simple", "simple");
     _modeCombo->addItem("Agent", "agent");
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // the MIDI model writes the notes, the language model steers it, the user picks
+    _modeCombo->addItem("Creator", "creator");
+#endif
 
     // Compile-time gate for the experimental "Agent (PR)" mode (Phase 9.3).
     // Disabled by default for end-user builds — the apply-then-review UX
@@ -862,8 +867,10 @@ void MidiPilotWidget::setupUi() {
     _modeCombo->addItem("Agent (PR)", "agent_pr");
 #endif
 
-    _modeCombo->setToolTip("Simple: single-shot edits\n"
-                           "Agent: multi-step autonomous editing");
+    _modeCombo->setToolTip(tr("Simple: single-shot edits\n"
+                              "Agent: multi-step autonomous editing\n"
+                              "Creator: describe bars - the MIDI model of the MidiCreator tab writes them, you "
+                              "listen to the variants and keep one"));
     _modeCombo->setFixedHeight(28);
     auto modeSettingsPtr = AppPaths::settings();
     QSettings &modeSettings = *modeSettingsPtr;
@@ -1545,6 +1552,31 @@ void MidiPilotWidget::syncStepsPanelHeight() {
     _chatSplitter->setSizes({total - wanted, wanted});
 }
 
+bool MidiPilotWidget::prepareCreatorPrompt(const QString &draft, const QString &hint) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    const int creator = _modeCombo->findData(QStringLiteral("creator"));
+    if (creator < 0 || !isConfigured() || _client->isBusy() || (_agentRunner && _agentRunner->isRunning())) {
+        return false;
+    }
+    if (_modeCombo->currentIndex() != creator) {
+        _modeCombo->setCurrentIndex(creator); // a chat of the other mode starts anew
+    }
+    if (!hint.isEmpty()) {
+        addChatBubble(QStringLiteral("system"), hint);
+    }
+    _inputField->setPlainText(draft);
+    QTextCursor cursor = _inputField->textCursor();
+    cursor.movePosition(QTextCursor::End);
+    _inputField->setTextCursor(cursor);
+    focusInput();
+    return true;
+#else
+    Q_UNUSED(draft);
+    Q_UNUSED(hint);
+    return false;
+#endif
+}
+
 void MidiPilotWidget::abortActiveRequest() {
     // Phase 28 (editor groups): release the pinned edit target immediately on any
     // abort (user Stop, or MainWindow aborting because the origin tab is closing).
@@ -1979,7 +2011,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     // for a message that is never sent, and PR mode captures no snapshot for a
     // run that never starts. Neither currentMode() nor
     // toolsIncapableForCurrentModel() depends on anything computed further down.
-    if ((currentMode() == "agent" || currentMode() == "agent_pr") &&
+    if ((currentMode() == "agent" || currentMode() == "agent_pr" || currentMode() == "creator") &&
         _client->toolsIncapableForCurrentModel()) {
         setStatus("Model does not support tools", "red");
         addChatBubble(QStringLiteral("system"),
@@ -2092,7 +2124,8 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     _sendButton->setEnabled(false);
     setConnectionControlsEnabled(false);
 
-    if (currentMode() == "agent" || currentMode() == "agent_pr") {
+    if (currentMode() == "agent" || currentMode() == "agent_pr" || currentMode() == "creator") {
+        const bool creator = currentMode() == QLatin1String("creator");
 #ifdef MIDIEDITOR_COLLAB_ENABLED
         // PR mode: capture a snapshot of the file before the agent makes
         // any changes. After the agent finishes, we'll diff against this
@@ -2154,7 +2187,18 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         _agentDockArea->setVisible(true);
         syncStepsPanelHeight();
 
+        _agentRunner->setCreatorMode(creator);
         QString agentPrompt = EditorContext::agentSystemPrompt();
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        if (creator) {
+            // Creator mode: its own prompt and tools (reading + write_passage);
+            // the editing profile, the FFXIV editing rules and the generator
+            // guide of the Agent mode do not apply
+            agentPrompt = CreatorTools::guide();
+            _agentRunner->setProfileDisallowsPitchBend(false);
+        } else
+#endif
+        {
         // Phase 29: layer per-model prompt profile (e.g. GPT-5.5 Decisive)
         // on top. resolveForModel returns an empty profile when nothing
         // matches, in which case agentPrompt stays unchanged. We pass the
@@ -2206,6 +2250,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         if (GeneratorService::aiToolsEnabled())
             agentPrompt += QStringLiteral("\n\n") + GeneratorGuide::markdown();
 #endif
+        } // not the Creator mode
         if (!_customFileInstructions.isEmpty())
             agentPrompt += QStringLiteral("\n\n## Per-File Instructions\n") + _customFileInstructions;
 
