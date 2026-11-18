@@ -410,8 +410,16 @@ OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const S
         return c;
     }
     c.matched = al.matched;
-    const double step = double(kOutTpq) / double(qMax(1, gridPerQuarter));
-    auto snap = [gridPerQuarter](double t) { return snapMusical(t, gridPerQuarter); };
+    // the song's own grid: a song in straight sixteenths (or thirty-seconds) gets
+    // its new notes exactly on it - Orpheus' 16 ms steps and its own feel would
+    // otherwise land notes between them; a song with triplets keeps the finer snap
+    QList<int> promptOnsets;
+    for (const Note &p : original.notes) promptOnsets << int(p.tick);
+    const int songGrid = MidiSnippet::gridOf(promptOnsets, original.tpq);
+    const double step = double(kOutTpq) / double(qMax(1, songGrid > 0 ? songGrid : gridPerQuarter));
+    auto snap = [gridPerQuarter, songGrid, step](double t) {
+        return songGrid > 0 ? qint64(std::llround(std::round(t / step) * step)) : snapMusical(t, gridPerQuarter);
+    };
     const double scale = double(kOutTpq) / double(qMax(1, original.tpq));
 
     QHash<int, int> channelOfProgram;

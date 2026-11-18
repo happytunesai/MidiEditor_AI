@@ -103,7 +103,9 @@ struct Converted {
  *  aligned against it, so the join notes count as prompt and vanish. New
  *  notes go to the prompt channel with the same program (drums to 9; an
  *  instrument the prompt does not have gets a track of its own behind the
- *  prompt's). Onsets and ends snap to 1/\a gridPerQuarter of a quarter. */
+ *  prompt's). Onsets and ends snap to the prompt's grid when it keeps to
+ *  sixteenths or thirty-seconds (MidiSnippet::gridOf), else to the nearest
+ *  musical grid down to 1/\a gridPerQuarter of a quarter. */
 Converted continuation(const Song &sent, const Song &original, const QByteArray &output,
                        int gridPerQuarter = 24);
 

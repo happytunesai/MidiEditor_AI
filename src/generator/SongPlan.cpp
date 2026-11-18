@@ -774,6 +774,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         lead = -1;
     }
     double melody = 0.0;
+    int leadPitches = 0;
     QString leadText = leadRequested ? QStringLiteral("lead missing") : QStringLiteral("no lead");
     if (lead >= 0) {
         const QList<GeneratedSplice::NoteInfo> &ln = byChannel[lead];
@@ -803,7 +804,9 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         // a short figure over and over is a loop, not a tune - and the model
         // keeps continuing what it hears, so a looping first section loops on
         const int loop = GeneratedSplice::loopPeriod(GeneratedSplice::melodyLine(ln));
-        const double loopFactor = (loop >= 1 && loop <= 4) ? 0.6 : 1.0;
+        leadPitches = int(pitches.size());
+        // the first section is what the rest grows from: stricter there
+        const double loopFactor = (loop >= 1 && loop <= 4) ? (in.foundation ? 0.4 : 0.6) : 1.0;
         const QString loopText = loop >= 1 && loop <= 4 ? QStringLiteral(", loops a %1-note figure").arg(loop) : QString();
         if (leadRequested) {
             std::sort(sortedPitches.begin(), sortedPitches.end());
@@ -859,9 +862,22 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     }
     const double wContinuity = continuity >= 0.0 ? 0.25 : 0.0;
     const double wIndependence = 0.15;
-    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale + wContinuity + wIndependence;
+    // on the song's grid: notes between the steps sound sloppy and drift
+    QList<int> onsets;
+    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        for (const GeneratedSplice::NoteInfo &n : it.value()) onsets << n.tick;
+    }
+    const double offGrid = MidiSnippet::offGrid(onsets, a.ticksPerQuarter, in.gridPerQuarter);
+    const double wTiming = 0.10;
+    const double sum = wCoverage + wInstruments + wDrums + wMelody + wScale + wContinuity + wIndependence + wTiming;
     s.total = (wCoverage * coverage + wInstruments * instruments + wDrums * drums + wMelody * melody
-               + wScale * scale + wContinuity * qMax(0.0, continuity) + wIndependence * independence) / sum;
+               + wScale * scale + wContinuity * qMax(0.0, continuity) + wIndependence * independence
+               + wTiming * (1.0 - offGrid)) / sum;
+    // the first section: a lead of 4 or fewer pitches cannot carry a song
+    const bool thinFoundation = in.foundation && lead >= 0 && leadPitches <= 4;
+    if (thinFoundation) {
+        s.total *= 0.6;
+    }
     s.coverage = coverage;
     s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
                    .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
@@ -872,6 +888,12 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     }
     if (maxDoubling >= 0.5) {
         s.reason += QStringLiteral(", ") + doublingText;
+    }
+    if (offGrid >= 0.1) {
+        s.reason += QStringLiteral(", %1% off the grid").arg(int(std::lround(offGrid * 100.0)));
+    }
+    if (thinFoundation) {
+        s.reason += QStringLiteral(", first section: the lead has only %1 pitches").arg(leadPitches);
     }
     return s;
 }

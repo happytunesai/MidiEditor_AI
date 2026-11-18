@@ -14548,6 +14548,18 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   largest share one instrument doubles another in unison or octaves (from 50 %; the
   reason names the pair, the upper voice as the doubler); the pick prompt calls both
   flaws that rule a variant out when another avoids them. Tested.
+  Then (2026-11-18): Orpheus notes off the grid, and the first section judged too
+  leniently. OrpheusConvert snapped new notes to "the nearest musical grid" (sixteenths,
+  else sixteenth triplets, thirty-seconds, 1/24) - between the sixteenths of a straight
+  song. Now the prompt's grid decides (`MidiSnippet::gridOf`: sixteenths or
+  thirty-seconds when 90 % of its onsets keep to them): the new notes snap strictly to
+  it; only a song with triplets keeps the finer snap (the conversion itself already
+  used the prompt's tempo map). Variants carry offGridPercent against that grid
+  (`MidiSnippet::offGrid`), the score has a timing term (weight 0.10, "N% off the grid").
+  The first section (`ScoreInput::foundation`): a lead of 4 or fewer pitches multiplies
+  the total by 0.6 ("first section: the lead has only N pitches"), a looping lead keeps
+  0.4 of its melody value instead of 0.6, and the language-model pick is told that every
+  later section continues it. Tested; the Orpheus snap test now expects the song's grid.
   **Later - a first user must not have to search:** the models a panel needs stand out
   or are chosen for them. Planned: the model manager opens on what the calling panel
   needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those

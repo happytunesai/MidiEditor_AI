@@ -389,6 +389,9 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
             in.wantedPrograms = _layout.programs;
             in.wantDrums = _layout.drums;
         } else {
+            QList<int> promptOnsets;
+            for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
+            in.gridPerQuarter = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
             in.sectionStartTick = int(std::lround(double(_request.startTick - job.prompt.startTick)
                                                   * double(a.ticksPerQuarter)
                                                   / double(qMax(1, job.prompt.ticksPerQuarter))));

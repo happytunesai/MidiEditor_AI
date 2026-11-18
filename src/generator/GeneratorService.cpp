@@ -217,6 +217,19 @@ QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
     }
     if (!doublings.isEmpty()) v[QStringLiteral("octaveDoublings")] = doublings;
     if (!lockstep.isEmpty()) v[QStringLiteral("sameRhythm")] = lockstep;
+    // onsets off the song's grid (a continuation: the prompt's; else sixteenths or triplets)
+    if (!a.notes.isEmpty()) {
+        int grid = 0;
+        if (continueJob) {
+            QList<int> promptOnsets;
+            for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
+            grid = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
+        }
+        QList<int> onsets;
+        for (const GeneratedSplice::NoteInfo &n : a.notes) onsets << n.tick;
+        v[QStringLiteral("offGridPercent")] =
+            int(std::lround(MidiSnippet::offGrid(onsets, a.ticksPerQuarter, grid) * 100.0));
+    }
     if (continueJob && a.promptNotesMissing > 0) {
         v[QStringLiteral("promptNotesMissing")] = a.promptNotesMissing;
     }

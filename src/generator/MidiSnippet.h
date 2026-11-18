@@ -89,6 +89,16 @@ QByteArray writeSmf(int ticksPerQuarter, const QList<QList<RawEvent>> &tracks);
 /** MIDI variable-length quantity. */
 QByteArray vlq(quint32 value);
 
+// ---- the rhythmic grid (pure) ----------------------------------------------------
+
+/** The grid \a onsets keep to, in steps per quarter: 4 (sixteenths) or 8
+ *  (thirty-seconds) when at least \a share of them sit on it (within 1/48 of a
+ *  quarter); 0 = triplets or free timing. */
+int gridOf(const QList<int> &onsets, int ticksPerQuarter, double share = 0.9);
+/** Share (0-1) of \a onsets off the grid of \a gridPerQuarter steps per quarter
+ *  (0 = neither on a sixteenth nor on a sixteenth triplet), 1/48 quarter slack. */
+double offGrid(const QList<int> &onsets, int ticksPerQuarter, int gridPerQuarter);
+
 } // namespace MidiSnippet
 
 #endif // MIDISNIPPET_H

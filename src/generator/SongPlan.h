@@ -138,6 +138,12 @@ struct ScoreInput {
     QVector<double> songProfile;
     int sectionStartTick = 0;     ///< where the section starts in the variant
     int sectionBars = 8;
+    /** The song's grid in steps per quarter (MidiSnippet::gridOf of the prompt):
+     *  4 sixteenths, 8 thirty-seconds; 0 = sixteenths or sixteenth triplets. */
+    int gridPerQuarter = 0;
+    /** The first section: everything after it continues it - a lead with 4
+     *  or fewer pitches, or one looping a short figure, loses. */
+    bool foundation = false;
     QList<int> wantedChannels;    ///< continue: channels that should keep playing
     QList<int> wantedPrograms;    ///< compose: GM programs that should play
     bool wantDrums = false;

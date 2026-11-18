@@ -35,7 +35,8 @@ QString pickSystemPrompt() {
         "many notes over and over - 1-4 is a loop or ostinato, not a melody), for the drums their "
         "drumParts (kick, snare, hats, cymbals, toms); octaveDoublings and sameRhythm name channels "
         "that are not independent; plus a heuristic score with its reasons. Judge ONLY from these "
-        "numbers - never call a line varied or melodic when it has few distinct pitches or "
+        "numbers (offGridPercent: onsets between the song's grid steps - sloppy) - never call a "
+        "line varied or melodic when it has few distinct pitches or "
         "repeats a short figure, never call voices independent when they double or move in the "
         "same rhythm, and do not praise what a variant does not have. Flaws that rule a variant "
         "out when another one avoids them: an instrument doubling another (octaveDoublings - it "
@@ -537,6 +538,9 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
     _scores.clear();
     _entryTicks.clear();
     const QSet<int> scale = SongPlan::scalePitchClasses(_plan.key);
+    QList<int> promptOnsets;
+    for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
+    const int promptGrid = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
     int best = 0;
     for (int i = 0; i < job.variants.size(); ++i) {
         const GeneratedSplice::Analysis a =
@@ -547,6 +551,10 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
         in.scale = scale;
         in.accuracy = _options.accuracy;
         in.songProfile = _songProfile;
+        in.foundation = _index == 0; // everything after grows from it
+        if (!_composing) {
+            in.gridPerQuarter = promptGrid; // the song's own grid
+        }
         if (_composing) {
             // skip the count-in: the section starts where the band comes in
             in.sectionStartTick = SongPlan::entryTick(a, in.ticksPerBar);
@@ -636,6 +644,11 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
     _offered.clear();
     for (int i : SongPlan::candidates(_scores, kVariantsForThePick)) {
         if (i < summaries.size()) _offered.append(i);
+    }
+    if (_index == 0) {
+        message += tr("This is the FIRST section: every later section continues it. A lead with 4 or fewer "
+                      "distinct pitches, a lead repeating a short figure, or many notes off the grid is out "
+                      "when another variant avoids it.\n");
     }
     message += QStringLiteral("Variants (the %1 best of %2 by score):\n").arg(_offered.size()).arg(summaries.size());
     for (int i : _offered) {

@@ -16,6 +16,7 @@
 #include <QVector>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -298,4 +299,46 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     r.smf = writeSmf(r.ticksPerQuarter, tracks);
     r.ok = true;
     return r;
+}
+
+// ---- the rhythmic grid ----------------------------------------------------------
+
+namespace {
+bool onGrid(int tick, double step, double slack) {
+    const double nearest = std::round(double(tick) / step) * step;
+    return std::fabs(double(tick) - nearest) <= slack;
+}
+} // namespace
+
+int MidiSnippet::gridOf(const QList<int> &onsets, int ticksPerQuarter, double share) {
+    if (onsets.isEmpty() || ticksPerQuarter <= 0) {
+        return 0;
+    }
+    const double slack = double(ticksPerQuarter) / 48.0;
+    for (int grid : {4, 8}) {
+        const double step = double(ticksPerQuarter) / grid;
+        int on = 0;
+        for (int t : onsets) {
+            if (onGrid(t, step, slack)) ++on;
+        }
+        if (double(on) / double(onsets.size()) >= share) {
+            return grid;
+        }
+    }
+    return 0;
+}
+
+double MidiSnippet::offGrid(const QList<int> &onsets, int ticksPerQuarter, int gridPerQuarter) {
+    if (onsets.isEmpty() || ticksPerQuarter <= 0) {
+        return 0.0;
+    }
+    const double q = double(ticksPerQuarter);
+    const double slack = q / 48.0;
+    int off = 0;
+    for (int t : onsets) {
+        const bool on = gridPerQuarter > 0 ? onGrid(t, q / gridPerQuarter, slack)
+                                           : (onGrid(t, q / 4.0, slack) || onGrid(t, q / 6.0, slack));
+        if (!on) ++off;
+    }
+    return double(off) / double(onsets.size());
 }

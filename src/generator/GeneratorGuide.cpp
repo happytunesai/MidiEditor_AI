@@ -38,8 +38,10 @@ variants, so you can refine deliberately.
    repeatsFigureOfNotes (the channel repeats a figure of that many notes all
    the time: 1-4 is a loop/ostinato, not a melody), for the drums drumParts
    (kick, snare, hats, cymbals, toms); octaveDoublings and sameRhythm name
-   channels that are not independent. Judge variants by these numbers, not by
-   guesses - the model continues what it hears, so a looping variant loops on.
+   channels that are not independent; offGridPercent the onsets between the
+   song's grid steps. Judge variants by these numbers, not by guesses - the
+   model continues what it hears, so a looping variant loops on. Be strictest
+   with the first section of a song: everything after grows from it.
 2. get_generated_variant - the notes of one variant (bar, tick, channel,
    pitch name, velocity, duration): check it against the user's wish first.
 3. apply_generated_variant - mode "insert" (continue jobs: the new notes become

@@ -325,7 +325,10 @@ private slots:
             if (n.tick >= 7680) acc << n.tick;
         }
         QCOMPARE(acc, QList<qint64>({7680, 7920, 8160, 8400, 8640}));
-        QCOMPARE(notesOfChannel(r, 2).first().tick, qint64(7740));
+        // the prompt keeps to sixteenths: the thirty-second lands on the song's grid
+        // (a prompt with thirty-seconds of its own would keep it at 7740)
+        QCOMPARE(notesOfChannel(r, 2).first().tick, qint64(7800));
+        QVERIFY(notesOfChannel(r, 2).first().tick % 120 == 0);
     }
 
     void joinNotes_announcedInstrumentsEnter() {

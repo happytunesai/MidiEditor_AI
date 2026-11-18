@@ -910,6 +910,59 @@ private slots:
         QCOMPARE(d.toms, 1);
     }
 
+    void grid_offGridAndTheFirstSection() {
+        // the song's grid from its onsets (480 per quarter)
+        QList<int> straight, thirtySeconds, triplets;
+        for (int i = 0; i < 32; ++i) straight << i * 120;
+        for (int i = 0; i < 32; ++i) thirtySeconds << i * 60;
+        for (int i = 0; i < 24; ++i) triplets << i * 160;
+        QCOMPARE(MidiSnippet::gridOf(straight, 480), 4);
+        QCOMPARE(MidiSnippet::gridOf(thirtySeconds, 480), 8);
+        QCOMPARE(MidiSnippet::gridOf(triplets, 480), 0);
+        QCOMPARE(MidiSnippet::offGrid(straight, 480, 4), 0.0);
+        QList<int> sloppy = straight;
+        sloppy[1] += 40;
+        sloppy[5] += 55;
+        QCOMPARE(MidiSnippet::offGrid(sloppy, 480, 4), 2.0 / 32.0);
+        QCOMPARE(MidiSnippet::offGrid(triplets, 480, 0), 0.0); // no grid known: triplets are fine
+        QVERIFY(MidiSnippet::offGrid(triplets, 480, 4) > 0.5);  // in a sixteenth song they are not
+
+        // the score: a flute lead over 4 bars
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73};
+        in.leadProgram = 73;
+        in.gridPerQuarter = 4;
+        auto lead = [this](const QList<int> &pitches, int shiftEveryOther) {
+            GeneratedSplice::Analysis a;
+            a.ok = true;
+            a.ticksPerQuarter = 480;
+            a.programs = {{0, 73}};
+            for (int i = 0; i < pitches.size(); ++i) {
+                a.notes << ni(i * 480 + (i % 2 ? shiftEveryOther : 0), 0, pitches.at(i), 300);
+            }
+            return a;
+        };
+        const QList<int> eight = {72, 74, 76, 77, 79, 81, 83, 84, 83, 81, 79, 77, 76, 74, 72, 74};
+        const QList<int> four = {72, 76, 74, 77, 76, 72, 77, 74, 72, 74, 76, 77, 74, 72, 77, 76}; // no loop
+        const SongPlan::Score tight = SongPlan::scoreVariant(lead(eight, 0), in);
+        const SongPlan::Score loose = SongPlan::scoreVariant(lead(eight, 50), in);
+        QVERIFY2(loose.total < tight.total, qPrintable(QStringLiteral("%1 vs %2").arg(loose.total).arg(tight.total)));
+        QVERIFY2(loose.reason.contains("50% off the grid"), qPrintable(loose.reason));
+        QVERIFY2(!tight.reason.contains("off the grid"), qPrintable(tight.reason));
+        // later sections: four pitches are allowed; the first section: they lose clearly
+        const double laterGap = SongPlan::scoreVariant(lead(eight, 0), in).total
+                                - SongPlan::scoreVariant(lead(four, 0), in).total;
+        in.foundation = true;
+        const SongPlan::Score firstEight = SongPlan::scoreVariant(lead(eight, 0), in);
+        const SongPlan::Score firstFour = SongPlan::scoreVariant(lead(four, 0), in);
+        QVERIFY2(firstEight.total - firstFour.total > laterGap + 0.15,
+                 qPrintable(QStringLiteral("%1 - %2 vs %3").arg(firstEight.total).arg(firstFour.total).arg(laterGap)));
+        QVERIFY2(firstFour.reason.contains("first section: the lead has only 4 pitches"), qPrintable(firstFour.reason));
+        QVERIFY2(!firstEight.reason.contains("first section"), qPrintable(firstEight.reason));
+    }
+
     void addMarkers_oneUndoStep() {
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
