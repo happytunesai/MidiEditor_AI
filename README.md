@@ -20,7 +20,7 @@
 
 ---
 
-![MidiEditor AI](manual/screenshots/midieditor_ai_gpt55_streaming_nosound.webp)
+![MidiEditor AI - a Song Plan build: the language model plans the song, the MIDI model writes it section by section](manual/screenshots/song-plan-build.webp)
 
 ## ✨ Overview
 
@@ -33,9 +33,9 @@ Built on top of [Meowchestra/MidiEditor](https://github.com/Meowchestra/MidiEdit
 MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar, type what you want in plain English, and it builds your music - composing, editing, transforming, and analyzing MIDI events automatically.
 
 <p align="center">
-  <img src="manual/screenshots/midipilot-panel.png" alt="MidiPilot chat panel" width="320"/>
+  <img src="manual/screenshots/midipilot-panel-creator.png" alt="MidiPilot chat panel in Creator mode" width="360"/>
   <br/>
-  <i>MidiPilot chat panel with live Agent streaming</i>
+  <i>MidiPilot in Creator mode - the MIDI model wrote the bars, MidiPilot says what it set</i>
 </p>
 
 📖 **[Full MidiPilot Documentation →](https://happytunesai.github.io/MidiEditor_AI/)**
