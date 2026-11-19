@@ -599,6 +599,18 @@ def main():
     # only consumed the first three numbers and left the old trailing ".N"
     # behind, producing "v1.8.1.1.1" (the download.html release-tag href bug).
     VER = r"\d+(?:\.\d+)+"
+
+    # Hand-written passages that name a version on purpose - the What's New card
+    # of index.html describes ONE release and is rewritten by hand for each (see
+    # the release checklist) - sit between these markers and are left alone, so
+    # running this script before the next release is dated does not turn the
+    # new card's heading back into the last release's number.
+    PROTECTED = re.compile(r"(<!-- version-refs: off.*?-->.*?<!-- version-refs: on -->)", re.DOTALL)
+
+    def sub_outside(pattern, repl, text):
+        parts = PROTECTED.split(text)
+        return "".join(p if PROTECTED.fullmatch(p) else re.sub(pattern, repl, p) for p in parts)
+
     for page in ("index.html", "download.html", "docs-index.html"):
         filepath = manual_dir / page
         if not filepath.exists():
@@ -608,32 +620,32 @@ def main():
 
         # Replace version numbers in known patterns:
         # "softwareVersion": "x.y.z"   (JSON-LD)
-        content = re.sub(
+        content = sub_outside(
             rf'("softwareVersion":\s*"){VER}(")',
             rf"\g<1>{latest_version}\2",
             content,
         )
         # vX.Y.Z in display text (badges, buttons, headings)
-        content = re.sub(
+        content = sub_outside(
             rf"(v){VER}",
             rf"\g<1>{latest_version}",
             content,
         )
         # GitHub releases/download/vX.Y.Z/MidiEditorAI-vX.Y.Z-win64.zip
-        content = re.sub(
+        content = sub_outside(
             rf"(releases/download/v){VER}(/"
             rf"MidiEditorAI-v){VER}(-win64\.zip)",
             rf"\g<1>{latest_version}\g<2>{latest_version}\3",
             content,
         )
         # GitHub releases/tag/vX.Y.Z
-        content = re.sub(
+        content = sub_outside(
             rf"(releases/tag/v){VER}",
             rf"\g<1>{latest_version}",
             content,
         )
         # MidiEditorAI-vX.Y.Z-win64.zip (checksum labels etc.)
-        content = re.sub(
+        content = sub_outside(
             rf"(MidiEditorAI-v){VER}(-win64\.zip)",
             rf"\g<1>{latest_version}\2",
             content,
@@ -648,7 +660,7 @@ def main():
         #   <strong id="dl-June 4, 2026</p>   (a live bug since v1.8.1).
         date_nice = _format_date(latest_date)
         if date_nice:
-            content = re.sub(
+            content = sub_outside(
                 r'(<strong id="dl-date">).*?(</strong>)',
                 rf"\g<1>{date_nice}\2",
                 content,

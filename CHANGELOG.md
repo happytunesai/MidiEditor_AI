@@ -5,6 +5,64 @@ Releases: https://github.com/happytunesai/MidiEditor_AI/releases
 
 ---
 
+## [3.0.0] - Unreleased - MidiCreator, Song Plan & Transcribe
+
+### Summary
+* **[MidiCreator](https://midieditor-ai.de/midicreator.html)** - MIDI-generation models write the notes themselves: midi-composer and the Orpheus Music Transformer continue a passage of your music, compose inside a frame of instruments, tempo, meter and key, or give a selection new pitches on the same rhythm. Every run returns several variants to play, compare, insert or open as a tab.
+* **[Song Plan](https://midieditor-ai.de/song-plan.html)** - describe a song in words: a language model plans tempo, key, band, lead and sections - visible live in the tab - and the MIDI model builds it section by section into a new tab. A score, the language model or you pick each section's variant; you listen first, alone or in context.
+* **[Transcribe](https://midieditor-ai.de/transcribe.html)** - a recording becomes MIDI with the MuScriptor model inside the editor: tempo and bars detected, several readings that must agree, the instruments found for you, and a check of a document against the recording.
+* **[MidiPilot Creator mode](https://midieditor-ai.de/midipilot-modes.html#creator-mode)** - a third MidiPilot mode: describe bars ("again, with more drive", "a string part for the intro"), MidiPilot steers the MIDI model, and you keep one of the variants or none. Right-click selected notes or the timeline to start.
+* **[Models on this PC](https://midieditor-ai.de/native-models.html)** - download midi-composer, Orpheus, MuScriptor and the beat tracker from Hugging Face and run them inside the editor on the processor or the graphics card, nothing sent anywhere. Downloads are checked and continue where they stopped; the runtime comes on demand.
+* **[Monitor](https://midieditor-ai.de/resource-monitor.html)** - a tab with processor, memory and video memory while a model works, the model servers, video memory by process, and a button that frees the models' memory.
+* **[Generator, planner and transcription tools](https://midieditor-ai.de/midipilot-tools.html#generator-tools)** - MidiPilot's Agent mode and MCP clients can generate, plan and build songs, and transcribe; a job that takes minutes answers with its progress, and `get_job_status` reports on.
+
+<details>
+<summary>Full Changelog - MidiCreator, Song Plan & Transcribe</summary>
+
+### New Features
+* **[MidiCreator](https://midieditor-ai.de/midicreator.html)** - a tab in the MidiPilot dock for MIDI-generation models, which read no words: they are steered by the music given to them and the panel's settings.
+  * **[Continue](https://midieditor-ai.de/midicreator.html#continue)** carries on after the selected notes or the bars before the cursor, in their key, meter, tempo and instruments; a variant goes into the document as new tracks in one undo step.
+  * **[Compose new](https://midieditor-ai.de/midicreator.html#compose)** writes inside a frame of instruments, drum kit, tempo, meter and key.
+  * **[Re-pitch](https://midieditor-ai.de/midicreator.html#repitch)** gives the selected notes new pitches from Orpheus on this PC - rhythm, lengths and instruments stay.
+  * **[Variants](https://midieditor-ai.de/midicreator.html#variants)** - each run returns 8 (midi-composer) or 10 (Orpheus) variants with their notes and bars; *Play* and *Play New Part* listen to one straight from the generated MIDI, *Open as tab* and *Insert into source* use it.
+  * **[Models](https://midieditor-ai.de/midicreator.html#models)** - midi-composer (skytnt) and its fine-tunes, and the Orpheus Music Transformer (Project Los Angeles), on their Hugging Face Spaces or as *(native)* models on this PC; Orpheus works in milliseconds, its notes are placed on the song's own grid.
+  * Right-click the timeline (*Continue from Here with MidiCreator...*) or a selection (*Continue Selection with MidiCreator...*, *Re-pitch Selection with Orpheus...*).
+* **[Song Plan](https://midieditor-ai.de/song-plan.html)** - a tab between MidiPilot and MidiCreator for whole songs.
+  * **[Describing the song](https://midieditor-ai.de/song-plan.html#describe)** - style, story, what to exclude, length, weirdness and accuracy; the language model is chosen from the provider profiles of the Settings.
+  * **The planner in view** - the request, the model's thinking summary and every section as soon as it is written appear as chat bubbles while the plan streams in; the plan table fills at the same time.
+  * **[The plan](https://midieditor-ai.de/song-plan.html#plan)** - title, tempo, meter, key, band with drum kit, the lead that carries the tune, and sections that are composed, continued, repeated or varied; [changed in words](https://midieditor-ai.de/song-plan.html#change) or as JSON, kept in the recent plans.
+  * **[Building](https://midieditor-ai.de/song-plan.html#build)** - one track per instrument, a marker per section, each section one undo step; Stop and Resume.
+  * **[Picking the variants yourself](https://midieditor-ai.de/song-plan.html#pick)** - with *You pick* the build waits after every section and the *Pick a Variant* window places each variant in the song: *Play Alone*, *Play in Context* (bars before it), auto-play with the arrow keys, *Use This Variant*, *Generate Again*, *Let the Score Pick the Rest*.
+  * **The score** - bars covered, the wanted instruments, a full beat (kick, snare and hi-hats or cymbals), a lead that carries a tune and does not loop a short figure, voices that do not double each other, notes on the song's grid, the key, and how well a section fits the song so far; strictest with the first section, which everything after it grows from.
+* **[Transcribe](https://midieditor-ai.de/transcribe.html)** - audio to MIDI with the MuScriptor model (small or medium) inside the editor.
+  * **[Tempo and bars](https://midieditor-ai.de/transcribe.html#tempo)** from a beat tracker, a fixed tempo, or the recording's own time; snapping to a grid.
+  * **[Readings](https://midieditor-ai.de/transcribe.html#accuracy)** - several readings of the recording, and how many must agree on a note; notes not every reading heard are written quieter, and *Select Unsure* picks them out.
+  * **[Instruments](https://midieditor-ai.de/transcribe.html#instruments)** - named by hand, or found by the first reading.
+  * **[Checking a document against the recording](https://midieditor-ai.de/transcribe.html#compare)** - which notes the readings have, which ones several readings heard that are missing; on request MidiPilot removes and adds them in one undo step.
+* **[MidiPilot Creator mode](https://midieditor-ai.de/midipilot-modes.html#creator-mode)** - a mode next to Simple and Agent: the language model understands the request and steers the MIDI model of the MidiCreator tab; the notes come from that model. Bars are written anew or continued from the music before them; a part for a new instrument goes over bars whose notes stay (MidiPilot adds the track with the instrument first). The *Pick a Variant* window places each variant in the document, *Play in Context* also plays bars after it, *Keep None* leaves everything as it was. Right-click *Regenerate These Bars with MidiPilot...* and *Continue from Here with MidiPilot...*.
+* **[Models on this PC](https://midieditor-ai.de/native-models.html)** - a model manager for midi-composer, Orpheus, MuScriptor and the beat tracker: downloads from the Hugging Face accounts that host them (with the MuScriptor conditions confirmed in the editor), [models from your own folder](https://midieditor-ai.de/native-models.html#own-folder), [the graphics card](https://midieditor-ai.de/native-models.html#gpu) when one can run them, every file checked against its published size and checksum, downloads that continue after a broken connection, and the [runtime](https://midieditor-ai.de/native-models.html#runtime) downloaded the first time a model runs. The panel that opened the manager chooses the model that was just installed. A graphics card that runs out of memory says so and names the way out.
+* **[Monitor](https://midieditor-ai.de/resource-monitor.html)** - processor, memory, graphics card and video memory while a model works, the model servers, [video memory by process](https://midieditor-ai.de/resource-monitor.html#vram), and [Free Model Memory](https://midieditor-ai.de/resource-monitor.html#free).
+* **[Generator and transcription tools](https://midieditor-ai.de/midipilot-tools.html#generator-tools)** - with *Let MidiPilot and MCP clients use the generator and the transcriber* ticked: `generate_midi`, `get_generated_variant`, `apply_generated_variant`, `plan_song`, `change_song_plan`, `build_song`, `get_transcription_options`, `transcribe_audio` and `compare_with_recording`, plus a guide on steering models that read no text. Variant summaries carry the numbers a choice needs - distinct pitches, repeated figures, drum parts, doublings, notes off the grid.
+* **[Long jobs over MCP](https://midieditor-ai.de/midipilot-tools.html#long-jobs)** - a tool that takes minutes answers with the status *running*, its progress and a job number after 45 seconds, and `get_job_status` waits for the end and hands over the result.
+
+### Changed
+* **The MidiPilot dock** holds the tabs MidiPilot, Song Plan, MidiCreator, Transcribe and Monitor.
+* **[Links in rich text](https://midieditor-ai.de/themes.html#themes)** take the theme's accent colour.
+
+### Files Modified
+* `src/generator/` (new) - MidiCreator, Song Plan (`SongPlan`, `SongBuilder`, `SongAssembly`, `SongPlanWidget`), the pick window (`VariantPicker`, `VariantPickDialog`, `VariantPreview`), the Creator mode (`CreatorSession`, `CreatorTools`), Transcribe (`TranscribeService`, `TranscribeMidi`, `TranscribeCheck`, `TranscribeCompare`, `TranscribeWidget`, `TranscribeTools`), the native models (`NativeModels`, `NativeModelsDialog`, `NativeRuntime`, `NativeDevice`, `NativeBackend`, `NativeGenerator`, `OrpheusBackend`, `OrpheusGenerator`, `OrpheusConvert`, `OrpheusTokenizer`, `MidiTokenizer`, `MuScriptorGenerator`, `MuScriptorTokens`, `BeatTracker`, `BeatGrid`, `AudioResample`), the Monitor (`ResourceMonitorWidget`, `ResourceSampler`, `ResourceStats`), the shared service and tools (`GeneratorService`, `GeneratorTools`, `GeneratorGuide`, `GeneratorAccount`, `MidiComposerBackend`, `GradioClient`, `MidiSnippet`, `GeneratedSplice`)
+* `src/midi/TrackImport.h/.cpp` (new) - the track import engine as its own unit
+* `src/ai/McpAsyncJobs.h/.cpp` (new), `src/ai/McpServer.cpp` - long jobs and `get_job_status`
+* `src/ai/AgentRunner.h/.cpp`, `src/ai/ToolDefinitions.h/.cpp`, `src/gui/MidiPilotWidget.h/.cpp` - the Creator mode and its tools
+* `src/gui/MainWindow.h/.cpp`, `src/gui/MatrixWidget.cpp` - the dock tabs and the right-click entries
+* `CMakeLists.txt` - the generator sources, ONNX Runtime (delay-loaded, downloaded on demand)
+* `tests/` - tests for the song plan and score, the generator tools, Orpheus, the tokenizers, transcription, the native models, the MCP jobs
+* `manual/midicreator.html`, `manual/song-plan.html`, `manual/transcribe.html`, `manual/native-models.html`, `manual/resource-monitor.html` (new), `manual/midipilot-modes.html`, `manual/midipilot-tools.html`, `manual/mcp-server.html`, `manual/index.html`, `README.md`, `run_environment/help_db.json`
+
+</details>
+
+---
+
 ## [2.5.4] - 2026-11-10 - Claude in MidiPilot
 
 ### Summary
