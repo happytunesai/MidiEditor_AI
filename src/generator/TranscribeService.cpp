@@ -6,6 +6,7 @@
 #include "MuScriptorGenerator.h"
 #include "NativeDevice.h"
 #include "NativeModels.h"
+#include "OrtShared.h"
 
 #include <QAudioBuffer>
 #include <QAudioDecoder>
@@ -13,6 +14,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QMediaFormat>
 #include <QThread>
 #include <QUrl>
 
@@ -24,7 +26,12 @@
 
 namespace {
 
+// what is audio by its name - not all of it is read by every installation (readableEndings())
 const char *const kAudioEndings[] = {"wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff", "aif"};
+
+// A file's own figure for its length may be an estimate (an MP3 without a length
+// header): only a recording that says it is clearly over the limit is refused unread.
+constexpr qint64 kLengthMarginSeconds = 60;
 
 } // namespace
 
@@ -38,6 +45,7 @@ TranscribeService::TranscribeService(QObject *parent)
 
 TranscribeService::~TranscribeService() {
     if (_cancel) _cancel->store(true);
+    if (_stop) _stop->request();
     waitForWorker();
 }
 
@@ -45,9 +53,43 @@ void TranscribeService::waitForWorker() {
     if (_worker) _worker->wait();
 }
 
+QStringList TranscribeService::endingsFor(const QList<int> &decodableFormats) {
+    const auto names = [&decodableFormats](QMediaFormat::FileFormat format) {
+        return decodableFormats.contains(int(format));
+    };
+    // A backend with decoders of its own (FFmpeg) names WAV. The one that only hands a
+    // file to the codecs of Windows names neither WAV nor Ogg - and reads no Ogg, no
+    // Opus and no AIFF unless the user installed codecs for them.
+    const bool ownDecoders = names(QMediaFormat::Wave);
+    // uncompressed audio: every backend reads it, whether it names it or not
+    QStringList endings{QStringLiteral("wav")};
+    // (a backend with its own decoders lists the formats it can also write, and reads
+    // MP3 without being able to write it)
+    if (names(QMediaFormat::MP3) || ownDecoders) endings << QStringLiteral("mp3");
+    if (names(QMediaFormat::FLAC)) endings << QStringLiteral("flac");
+    if (names(QMediaFormat::Ogg)) endings << QStringLiteral("ogg") << QStringLiteral("oga") << QStringLiteral("opus");
+    if (names(QMediaFormat::Mpeg4Audio) || names(QMediaFormat::MPEG4)) endings << QStringLiteral("m4a");
+    if (names(QMediaFormat::AAC)) endings << QStringLiteral("aac");
+    if (names(QMediaFormat::WMA)) endings << QStringLiteral("wma");
+    // AIFF has no entry in Qt's list of formats: it comes with a backend's own decoders
+    if (ownDecoders) endings << QStringLiteral("aiff") << QStringLiteral("aif");
+    return endings;
+}
+
+QStringList TranscribeService::readableEndings() {
+    // asked once: the question brings Qt Multimedia's backend into the process
+    static const QStringList endings = []() {
+        QList<int> formats;
+        const QList<QMediaFormat::FileFormat> decodable = QMediaFormat().supportedFileFormats(QMediaFormat::Decode);
+        for (QMediaFormat::FileFormat format : decodable) formats << int(format);
+        return endingsFor(formats);
+    }();
+    return endings;
+}
+
 QString TranscribeService::fileFilter() {
     QStringList patterns;
-    for (const char *e : kAudioEndings) patterns << QStringLiteral("*.") + QLatin1String(e);
+    for (const QString &ending : readableEndings()) patterns << QStringLiteral("*.") + ending;
     return tr("Audio files (%1);;All files (*)").arg(patterns.join(QLatin1Char(' ')));
 }
 
@@ -56,6 +98,48 @@ bool TranscribeService::isAudioFile(const QString &path) {
     for (const char *e : kAudioEndings)
         if (ending == QLatin1String(e)) return true;
     return false;
+}
+
+bool TranscribeService::isReadableAudioFile(const QString &path) {
+    return readableEndings().contains(QFileInfo(path).suffix().toLower());
+}
+
+QString TranscribeService::unreadableReason(const QString &path) {
+    if (isReadableAudioFile(path)) return QString();
+    const QString ending = QFileInfo(path).suffix().toLower();
+    const QString formats = readableEndings().join(QStringLiteral(", "));
+    return ending.isEmpty() ? tr("The file's name does not say which audio format it is - this installation reads %1.")
+                                  .arg(formats)
+                            : tr(".%1 is not an audio format this installation reads - it reads %2.").arg(ending, formats);
+}
+
+QString TranscribeService::toolPathError(const QString &path) {
+    // Looked at as text, before anything asks the file system: a path on another machine
+    // (\\server\share, //server/share) makes Windows log on there with the user's
+    // account, and a device path (\\?\, \\.\) reaches past what a file path may name.
+    // The caller is a language model, and what it was told to open may come from a
+    // document or a server rather than from the user.
+    const auto slash = [](QChar c) { return c == QLatin1Char('\\') || c == QLatin1Char('/'); };
+    if (path.size() >= 2 && slash(path.at(0)) && slash(path.at(1)))
+        return QStringLiteral("audioPath must be a file on a drive of this PC: network and device paths "
+                              "(\\\\server\\share, \\\\?\\...) are not taken.");
+    if (!QFileInfo(path).isAbsolute()) return QStringLiteral("audioPath must be an absolute path.");
+    if (!isAudioFile(path))
+        return QStringLiteral("audioPath must be an audio file (wav, mp3, flac ... - get_transcription_options "
+                              "lists the formats this installation reads).");
+    return QString();
+}
+
+bool TranscribeService::isTooLong(qint64 milliseconds) {
+    return milliseconds / 1000 > qint64(kMaxMinutes) * 60 + kLengthMarginSeconds;
+}
+
+size_t TranscribeService::samplesToReserve(qint64 milliseconds, int sampleRate) {
+    if (milliseconds <= 0 || sampleRate <= 0) return 0;
+    // the part of a second the figure leaves out and a second more: the last buffer may
+    // run a little over
+    const qint64 seconds = qMin(milliseconds / 1000, qint64(kMaxMinutes) * 60 + kLengthMarginSeconds) + 2;
+    return size_t(seconds) * size_t(sampleRate);
 }
 
 void TranscribeService::appendMono(const void *data, qsizetype frames, int channels, int sampleFormat,
@@ -147,8 +231,11 @@ bool TranscribeService::start(const Request &request, QString *error) {
     _request.modelFolder = modelFolder;
     _mono.clear();
     _sampleRate = 0;
+    _durationMs = 0;
+    _readShown = -1;
     _timer.start();
     _cancel = std::make_shared<std::atomic<bool>>(false);
+    _stop = std::make_shared<OrtShared::Interrupt>();
 
     releaseDecoder();
     _decoder = new QAudioDecoder(this);
@@ -161,10 +248,16 @@ bool TranscribeService::start(const Request &request, QString *error) {
         return false;
     }
     connect(_decoder, &QAudioDecoder::bufferReady, this, &TranscribeService::onBufferReady);
+    connect(_decoder, &QAudioDecoder::durationChanged, this, &TranscribeService::onDurationKnown);
     connect(_decoder, &QAudioDecoder::finished, this, &TranscribeService::onDecoded);
     connect(_decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error), this,
             [this](QAudioDecoder::Error) {
-                if (_decoding) fail(tr("The audio file could not be read: %1").arg(_decoder->errorString()));
+                if (!_decoding) return;
+                QString text = tr("The audio file could not be read: %1").arg(_decoder->errorString());
+                // a format this installation has no decoder for: say which ones it has
+                const QString reason = unreadableReason(_request.audioPath);
+                if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
+                fail(text);
             });
     _decoder->setSource(QUrl::fromLocalFile(file.absoluteFilePath()));
     emit started();
@@ -188,6 +281,26 @@ bool TranscribeService::isWindingDown() const {
     return !_busy && _worker && _worker->isRunning();
 }
 
+void TranscribeService::onDurationKnown(qint64 milliseconds) {
+    if (!_decoding || milliseconds <= 0) return;
+    _durationMs = milliseconds;
+    // a recording that is too long is refused now - not after an hour of it was decoded
+    if (isTooLong(milliseconds)) {
+        fail(tr("The recording is longer than %1 minutes.").arg(kMaxMinutes));
+        return;
+    }
+    // Room for all of it at once: a buffer that grows as the samples come is copied
+    // again and again, and for a moment the old and the new one both exist. Without
+    // the room (or with a figure that is wrong) it grows as before.
+    const size_t wanted = samplesToReserve(_durationMs, _sampleRate);
+    if (wanted > _mono.capacity()) {
+        try {
+            _mono.reserve(wanted);
+        } catch (const std::bad_alloc &) {
+        }
+    }
+}
+
 void TranscribeService::onBufferReady() {
     if (!_decoding || !_decoder) return;
     try {
@@ -195,7 +308,13 @@ void TranscribeService::onBufferReady() {
             const QAudioBuffer buffer = _decoder->read();
             if (!buffer.isValid()) continue;
             const QAudioFormat format = buffer.format();
-            if (_sampleRate == 0) _sampleRate = format.sampleRate();
+            if (_sampleRate == 0) {
+                _sampleRate = format.sampleRate();
+                // the sample rate was the missing half of the room to make (and a decoder
+                // may know the length without having said so)
+                onDurationKnown(_durationMs > 0 ? _durationMs : _decoder->duration());
+                if (!_decoding || !_decoder) return;   // refused as too long
+            }
             if (format.sampleRate() != _sampleRate) continue;
             appendMono(buffer.constData<void>(), buffer.frameCount(), format.channelCount(),
                        int(format.sampleFormat()), &_mono);
@@ -206,6 +325,20 @@ void TranscribeService::onBufferReady() {
     }
     if (_sampleRate > 0 && _mono.size() / size_t(_sampleRate) > size_t(kMaxMinutes) * 60) {
         fail(tr("The recording is longer than %1 minutes.").arg(kMaxMinutes));
+        return;
+    }
+    // how far the reading is, in steps that do not flood the status line
+    if (_sampleRate > 0 && _durationMs > 0) {
+        const qint64 readMs = qint64(_mono.size()) * 1000 / _sampleRate;
+        const int percent = int(qBound(qint64(0), qint64(readMs * 100 / _durationMs), qint64(99))) / 5 * 5;
+        if (percent != _readShown) {
+            _readShown = percent;
+            if (percent > 0) {
+                // (both at once: a file name may hold a "%2" of its own)
+                emit statusChanged(tr("Reading %1... %2 %")
+                                       .arg(QFileInfo(_request.audioPath).fileName(), QString::number(percent)));
+            }
+        }
     }
 }
 
@@ -245,6 +378,41 @@ double TranscribeService::readingShift(int index, int readings) {
     return MuScriptorTokens::kChunkSeconds * double(index % readings) / double(readings);
 }
 
+BeatGrid::Options TranscribeService::gridOptionsFor(const Request &request) {
+    BeatGrid::Options options;
+    options.tempoMap = request.tempoMap;
+    options.quantize = request.quantize;
+    options.strength = qBound(0.0, request.quantizeStrength, 1.0);
+    if (request.beatsPerBar > 0) options.beatsPerBar = request.beatsPerBar;
+    // the grid halves and doubles by powers of two; one step either way is what a tracker
+    // gets wrong
+    if (request.beatScale == 0.5 || request.beatScale == 2.0) options.beatScale = request.beatScale;
+    options.barShift = qBound(-BeatGrid::kMaxBarShift, request.barShift, BeatGrid::kMaxBarShift);
+    return options;
+}
+
+QString TranscribeService::barShiftSummary(const std::vector<BeatGrid::BarShift> &shifts) {
+    if (shifts.empty()) return QString();
+    // a tracker that lost the bars altogether would fill the panel: the first ones by
+    // name, the rest as a number
+    constexpr int kListed = 20;
+    QStringList bars;
+    for (const BeatGrid::BarShift &shift : shifts) {
+        if (bars.size() >= kListed) break;
+        const int seconds = int(shift.seconds + 0.5);
+        bars << tr("bar %1 (at %2:%3) in %4/4")
+                    .arg(shift.bar)
+                    .arg(seconds / 60)
+                    .arg(seconds % 60, 2, 10, QLatin1Char('0'))
+                    .arg(shift.beats);
+    }
+    QString list = bars.join(QStringLiteral(", "));
+    const int more = int(shifts.size()) - int(bars.size());
+    if (more > 0) list += QLatin1Char(' ') + tr("and %n more", nullptr, more);
+    return tr("%n bar(s) got another length, because the downbeats moved to another beat of the bar there and the "
+              "bar lines follow them: %1.", nullptr, int(shifts.size())).arg(list);
+}
+
 bool TranscribeService::hasEvidenceFor(const QString &audioPath, const QString &model, int readings) const {
     if (_evidence.readings.isEmpty() || int(_evidence.readings.size()) < readings) return false;
     const QFileInfo file(audioPath);
@@ -261,6 +429,7 @@ void TranscribeService::fail(const QString &error) {
     _decoding = false;
     ++_generation;
     if (_cancel) _cancel->store(true);
+    if (_stop) _stop->request();
     releaseDecoder();
     _mono.clear();
     _mono.shrink_to_fit();
@@ -273,6 +442,8 @@ void TranscribeService::cancel() {
     _decoding = false;
     ++_generation;  // a late result is dropped
     if (_cancel) _cancel->store(true);
+    // ends the model run that is in flight; nothing here waits for the worker
+    if (_stop) _stop->request();
     releaseDecoder();
     _mono.clear();
     _mono.shrink_to_fit();
@@ -285,7 +456,10 @@ void TranscribeService::onDecoded() {
     releaseDecoder();
     if (_mono.empty() || _sampleRate <= 0) {
         _busy = false;
-        emit failed(tr("The file holds no audio that could be read."));
+        QString text = tr("The file holds no audio that could be read.");
+        const QString reason = unreadableReason(_request.audioPath);
+        if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
+        emit failed(text);
         return;
     }
 
@@ -299,16 +473,17 @@ void TranscribeService::onDecoded() {
     auto audio = std::make_shared<std::vector<float>>(std::move(_mono));
     _mono.clear();
     const std::shared_ptr<std::atomic<bool>> cancelFlag = _cancel;
+    const std::shared_ptr<OrtShared::Interrupt> stop = _stop;
     const std::shared_ptr<MuScriptorGenerator> generator = _generator;
     const double audioSeconds = double(audio->size()) / sampleRate;
-    emit statusChanged(tr("Preparing %1 of audio...").arg(tr("%1:%2 min")
-                                                           .arg(int(audioSeconds) / 60)
-                                                           .arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0'))));
+    const QString audioLength =
+        tr("%1:%2 min").arg(int(audioSeconds) / 60).arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0'));
+    emit statusChanged(tr("Preparing %1 of audio...").arg(audioLength));
 
     // The destructor waits for the worker, so `this` outlives it; results come
     // back to this thread through queued calls (dropped when stale).
-    QThread *worker = QThread::create([this, generation, request, folder, gpu, sampleRate, audio, cancelFlag, generator,
-                                       audioSeconds]() {
+    QThread *worker = QThread::create([this, generation, request, folder, gpu, sampleRate, audio, cancelFlag, stop,
+                                       generator, audioSeconds, audioLength]() {
         const auto post = [this, generation](std::function<void()> f) {
             QMetaObject::invokeMethod(this, [this, generation, f]() {
                 if (generation == _generation) f();
@@ -329,8 +504,21 @@ void TranscribeService::onDecoded() {
 
         bool ok = false;
         try {
-        std::vector<float> samples = AudioResample::resample(*audio, sampleRate, MuScriptorGenerator::kSampleRate,
-                                                             [&](double) { return !cancelFlag->load(); });
+        // to the model's sample rate - a recording that has it already is taken as it is
+        int shown = 0;   // the share of this step the status last named (percent)
+        std::vector<float> samples =
+            sampleRate == MuScriptorGenerator::kSampleRate
+                ? std::move(*audio)
+                : AudioResample::resample(*audio, sampleRate, MuScriptorGenerator::kSampleRate, [&](double done) {
+                      // an hour of audio takes its seconds: say how far it is, a tenth at a time
+                      const int percent = qBound(0, int(done * 100.0), 99) / 10 * 10;
+                      if (percent != shown) {
+                          shown = percent;
+                          const QString text = tr("Preparing %1 of audio... %2 %").arg(audioLength).arg(percent);
+                          post([this, text]() { emit statusChanged(text); });
+                      }
+                      return !cancelFlag->load();
+                  });
         audio->clear();
         audio->shrink_to_fit();
         ok = !samples.empty() && !cancelFlag->load();
@@ -350,6 +538,7 @@ void TranscribeService::onDecoded() {
                 });
                 QString why;
                 BeatTracker tracker;
+                tracker.setInterrupt(stop);   // a cancel ends the chunk the model is reading
                 std::vector<double> beats, downbeats;
                 bool found = false;
                 const std::vector<float> forBeats = AudioResample::resample(
@@ -384,6 +573,9 @@ void TranscribeService::onDecoded() {
 
         if (ok) {
             post([this]() { emit statusChanged(tr("Loading the model...")); });
+            // the job's stop request: asked between the steps of loading, and it ends a
+            // run of the model that is in flight
+            generator->setInterrupt(stop);
             ok = generator->load(folder, &error, gpu) && !cancelFlag->load();
         }
         if (ok) {
@@ -402,15 +594,11 @@ void TranscribeService::onDecoded() {
             QList<QList<MuScriptorTokens::Note>> heard;
             for (int k = 0; ok && k < readings; ++k) {
                 const double shift = readingShift(k, readings);
+                // the silence in front is the transcriber's to add: a copy of the recording
+                // with it would be made for every reading
                 const size_t lead = size_t(std::llround(shift * MuScriptorGenerator::kSampleRate));
-                std::vector<float> shifted;
-                if (lead > 0) {
-                    shifted.reserve(lead + samples.size());
-                    shifted.assign(lead, 0.0f);
-                    shifted.insert(shifted.end(), samples.begin(), samples.end());
-                }
                 const MuScriptorGenerator::Result one = generator->transcribe(
-                    lead > 0 ? shifted : samples, instruments,
+                    samples, instruments,
                     [&](const MuScriptorGenerator::Progress &p) {
                         const double done = (k + (p.chunks > 0 ? double(p.chunk) / p.chunks : 0.0)) / readings;
                         const int percent = base + int(done * (100 - base));
@@ -426,7 +614,7 @@ void TranscribeService::onDecoded() {
                         });
                         return !cancelFlag->load();
                     },
-                    &error);
+                    &error, lead);
                 ok = error.isEmpty();
                 if (!ok) break;
                 const QList<MuScriptorTokens::Note> notes =
@@ -488,12 +676,8 @@ void TranscribeService::onDecoded() {
                 result.bpm = options.bpm;
                 result.beatsPerBar = 4;
                 if (haveGrid) {
-                    BeatGrid::Options gridOptions;
-                    gridOptions.tempoMap = request.tempoMap;
-                    gridOptions.quantize = request.quantize;
-                    gridOptions.strength = qBound(0.0, request.quantizeStrength, 1.0);
+                    const BeatGrid::Options gridOptions = gridOptionsFor(request);
                     if (request.beatsPerBar > 0) {
-                        gridOptions.beatsPerBar = request.beatsPerBar;
                         result.meterAgreement = 0.0;
                         result.meterSure = true;
                     }
@@ -505,6 +689,7 @@ void TranscribeService::onDecoded() {
                     result.steady = timed.grid.steady;
                     result.tempoChanges = int(timed.tempoChanges.size());
                     result.barOffset = timed.barOffset;
+                    result.barShifts = timed.barShifts;
                     result.onsetDelay = timed.grid.onsetDelay;
                     result.subdivision = timed.grid.subdivision;
                     result.quantized = request.quantize && timed.grid.subdivision > 0;
@@ -532,6 +717,7 @@ void TranscribeService::onDecoded() {
         // The model does not stay in memory (or on the graphics card) between jobs:
         // the composing models want the same room, and loading takes a few seconds.
         generator->unload();
+        generator->setInterrupt(nullptr);   // the next job brings its own
         post([this, ok, error, result, evidence]() {
             _busy = false;
             if (!ok) {

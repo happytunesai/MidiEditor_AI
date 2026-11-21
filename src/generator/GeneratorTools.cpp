@@ -3,13 +3,19 @@
 #include "SongBuilder.h"
 #include "SongPlan.h"
 
+#include "../MidiEvent/NoteOnEvent.h"
 #include "../gui/MainWindow.h"
+#include "../midi/MidiFile.h"
+#include "../midi/MidiTrack.h"
+#include "../tool/Selection.h"
 
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <QSet>
 #include <QTimer>
 
+#include <algorithm>
 #include <climits>
 #include <cmath>
 #include <memory>
@@ -89,6 +95,76 @@ bool GeneratorTools::isAsync(const QString &toolName) {
         || (extended(toolName) && extension().isAsync && extension().isAsync(toolName));
 }
 
+bool GeneratorTools::isCreatorTool(const QString &toolName) {
+    return toolName == QLatin1String("write_passage") || toolName == QLatin1String("add_instrument_track");
+}
+
+QString GeneratorTools::accessRefusal(const QString &toolName, ToolCaller caller) {
+    if (isCreatorTool(toolName)) {
+        switch (caller) {
+        case ToolCaller::Creator:
+            return QString();
+        case ToolCaller::Mcp:
+            return QStringLiteral("%1 belongs to MidiPilot's Creator mode and is not offered to MCP clients.")
+                .arg(toolName);
+        case ToolCaller::Agent:
+            break;
+        }
+        return QStringLiteral("%1 belongs to MidiPilot's Creator mode and is not available in Agent mode.")
+            .arg(toolName);
+    }
+    if (handles(toolName)) {
+        if (caller == ToolCaller::Creator) {
+            return QStringLiteral("%1 is not part of Creator mode - there the MIDI model is run with "
+                                  "write_passage.").arg(toolName);
+        }
+        if (!enabled()) {
+            return QStringLiteral("The MidiCreator tools are switched off (MidiCreator tab > Connection).");
+        }
+    }
+    return QString();
+}
+
+QString GeneratorTools::guideToolName() {
+    return QStringLiteral("get_midicreator_guide");
+}
+
+QString GeneratorTools::primer() {
+    return QStringLiteral(
+        "## MidiCreator tools (MIDI generator and transcriber)\n"
+        "You also have tools that run a MIDI-generation model and a transcriber: generate_midi, "
+        "get_generated_variant, apply_generated_variant, plan_song, change_song_plan, build_song and - where "
+        "listed - get_transcription_options, transcribe_audio, compare_with_recording.\n"
+        "- In these flows the MIDI model writes every note. You plan, steer and pick. Never write a motif, a "
+        "melody or missing notes yourself to feed or finish a generation: an idea comes from generate_midi "
+        "(mode compose) or from notes the user played or selected, which the model continues.\n"
+        "- The model reads no words - it is steered by the music it continues and by a few settings. Before "
+        "your first generator or transcription call of a task, call get_midicreator_guide with the topic that "
+        "fits (generate, songs, models, transcribe) and follow it.\n"
+        "- A run takes seconds to minutes and can spend the user's GPU quota: say what you are about to try, "
+        "make at most 2 generate_midi calls per request unless the user asks for more, and one build_song call "
+        "per song.\n"
+        "- A result that opened a new tab (apply_generated_variant with new_document, build_song, "
+        "transcribe_audio) leaves this run on the document it had: call switch_document with the result's "
+        "documentIndex before you read or edit the new tab.\n");
+}
+
+QString GeneratorTools::bindingNote(int documentIndex) {
+    return QStringLiteral("The new tab is document %1 and it is the active tab, but you are still bound to the "
+                          "document you had: your reads and edits go there until you move. MidiPilot: call "
+                          "switch_document with index %1. MCP: call get_editor_state - it binds the session to "
+                          "the active tab.").arg(documentIndex);
+}
+
+QString GeneratorTools::otherDocumentNote(int documentIndex) {
+    const QString where = documentIndex >= 0 ? QStringLiteral("document %1").arg(documentIndex)
+                                             : QStringLiteral("another document (list_documents shows them)");
+    return QStringLiteral("The notes went into %1 - the one the job was started on, not the document you are "
+                          "bound to. To read or edit them there: MidiPilot calls switch_document with that "
+                          "index; an MCP client calls switch_document with it and then get_editor_state.")
+        .arg(where);
+}
+
 QJsonArray GeneratorTools::schemas() {
     QJsonArray tools;
     {
@@ -146,7 +222,8 @@ QJsonArray GeneratorTools::schemas() {
             "MidiCreator: generate 8 variants with a MIDI-generation model (not a "
             "language model - it has NO text input). Steer it with the music you give it "
             "(mode continue) or the frame (mode compose), following the MidiCreator guide "
-            "(MCP: resource midi://midicreator-guide). Takes about 6-30 s and spends the "
+            "(MidiPilot: get_midicreator_guide; MCP: resource midi://midicreator-guide). Takes "
+            "about 6-30 s and spends the "
             "user's GPU quota - inspect the variants before running it again. Returns jobId, "
             "seed and a summary per variant; nothing is changed in the document.",
             p));
@@ -170,8 +247,10 @@ QJsonArray GeneratorTools::schemas() {
         p["mode"] = QJsonObject{
             {"type", "string"}, {"enum", QJsonArray{"insert", "new_document"}},
             {"description", "insert (continue jobs): the new notes become new tracks of the prompt's "
-                            "document on the prompt's channels, ONE undo step, instruments unchanged. "
-                            "new_document: the variant opens as a new tab (the active document)."}};
+                            "document on the prompt's channels, ONE undo step, instruments unchanged - "
+                            "the result names that document when it is not the one you are bound to. "
+                            "new_document: the variant opens as a new tab; you stay bound to the "
+                            "document you had until you move there (the result says how)."}};
         tools.append(makeTool(
             kApply,
             "MidiCreator: use a generated variant - insert it into the document the "
@@ -251,7 +330,9 @@ QJsonArray GeneratorTools::schemas() {
             "repeat = copy an earlier section, vary = an earlier section's first bars developed "
             "anew). Takes several minutes and one generator run per compose/continue/vary "
             "section of the user's GPU quota - plan first, tell the user the "
-            "number of runs, then call it once. Returns the sections with their bars and picks.",
+            "number of runs, then call it once. Returns the sections with their bars and picks, "
+            "and the new tab's documentIndex: you stay bound to the document you had until you "
+            "move there (the result says how).",
             p));
     }
     if (extension().schemas) {
@@ -272,6 +353,49 @@ void GeneratorTools::passageRange(const QJsonObject &args, int selectionFirstBar
             : selection                           ? selectionLastBar - selectionFirstBar + 1
                                                   : 8;
     *bars = qBound(1, *bars, 32);
+}
+
+QJsonObject GeneratorTools::selectionSummary(MidiFile *file) {
+    Selection *selection = file ? Selection::forFile(file) : nullptr;
+    if (!selection) {
+        return QJsonObject();
+    }
+    int notes = 0, first = -1, last = -1;
+    QSet<int> channels;
+    QSet<int> tracks;
+    for (MidiEvent *event : selection->selectedEvents()) {
+        auto *on = dynamic_cast<NoteOnEvent *>(event);
+        if (!on) {
+            continue;
+        }
+        ++notes;
+        first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
+        last = qMax(last, on->midiTime());
+        channels.insert(on->channel());
+        if (on->track()) {
+            tracks.insert(on->track()->number());
+        }
+    }
+    if (notes == 0) {
+        return QJsonObject();
+    }
+    auto sorted = [](const QSet<int> &values) {
+        QList<int> list(values.begin(), values.end());
+        std::sort(list.begin(), list.end());
+        QJsonArray array;
+        for (int value : list) {
+            array.append(value);
+        }
+        return array;
+    };
+    int s = 0, e = 0;
+    QJsonObject summary;
+    summary[QStringLiteral("notes")] = notes;
+    summary[QStringLiteral("firstBar")] = file->measure(first, &s, &e);
+    summary[QStringLiteral("lastBar")] = file->measure(last, &s, &e);
+    summary[QStringLiteral("channels")] = sorted(channels);
+    summary[QStringLiteral("tracks")] = sorted(tracks);
+    return summary;
 }
 
 QString GeneratorTools::normalizeKey(const QString &key) {
@@ -392,10 +516,34 @@ QJsonObject GeneratorTools::execute(const QString &toolName, const QJsonObject &
     if (toolName == kApply) {
         const QString mode = args.value(QStringLiteral("mode")).toString();
         if (mode == QLatin1String("insert")) {
-            return service->insertVariant(jobId, variant - 1, actor);
+            // A job writes into the document it was started on - whichever
+            // document the caller is bound to by now. Jobs are shared (the
+            // MidiCreator tab, MidiPilot, MCP clients), so the answer names
+            // the document: without it an agent bound to another tab looks
+            // for the new tracks in the wrong one.
+            MidiFile *origin = nullptr;
+            if (const GeneratorService::Job *job = service->job(jobId)) {
+                origin = job->origin;
+            }
+            QJsonObject r = service->insertVariant(jobId, variant - 1, actor);
+            if (r.value(QStringLiteral("success")).toBool() && origin) {
+                const int index = mainWindow ? mainWindow->documentListIndexOf(origin) : -1;
+                if (index >= 0) {
+                    r[QStringLiteral("documentIndex")] = index;
+                }
+                if (origin != file) {
+                    r[QStringLiteral("otherDocument")] = true;
+                    r[QStringLiteral("next")] = otherDocumentNote(index);
+                }
+            }
+            return r;
         }
         if (mode == QLatin1String("new_document")) {
-            return service->openVariant(jobId, variant - 1, mainWindow);
+            QJsonObject r = service->openVariant(jobId, variant - 1, mainWindow);
+            if (r.value(QStringLiteral("success")).toBool()) {
+                r[QStringLiteral("next")] = bindingNote(r.value(QStringLiteral("documentIndex")).toInt(-1));
+            }
+            return r;
         }
         return failure(QStringLiteral("mode must be \"insert\" or \"new_document\"."));
     }
@@ -537,9 +685,19 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             done(result);
         };
         const QStringList warnings = plan.warnings;
+        // The song is a new tab; the caller is still bound to the document it
+        // had. Said in every outcome that left a song open - an agent told to
+        // "inspect and refine" otherwise does both in its old document.
+        auto withBinding = [](QJsonObject r) {
+            const QJsonValue index = r.value(QStringLiteral("documentIndex"));
+            if (index.isDouble() && index.toInt(-1) >= 0) {
+                r[QStringLiteral("next")] = bindingNote(index.toInt());
+            }
+            return r;
+        };
         connections->append(QObject::connect(builder, &SongBuilder::finished, builder,
-            [builder, mainWindow, warnings, finish](const QString &summary) {
-                QJsonObject r = builder->report(mainWindow);
+            [builder, mainWindow, warnings, finish, withBinding](const QString &summary) {
+                QJsonObject r = withBinding(builder->report(mainWindow));
                 r[QStringLiteral("success")] = true;
                 r[QStringLiteral("summary")] = summary;
                 if (!warnings.isEmpty()) {
@@ -548,8 +706,8 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::failed, builder,
-            [builder, mainWindow, finish](const QString &error) {
-                QJsonObject r = builder->report(mainWindow);
+            [builder, mainWindow, finish, withBinding](const QString &error) {
+                QJsonObject r = withBinding(builder->report(mainWindow));
                 r[QStringLiteral("success")] = false;
                 r[QStringLiteral("error")] = error;
                 r[QStringLiteral("note")] = QStringLiteral(
@@ -557,8 +715,8 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::stopped, builder,
-            [builder, mainWindow, finish]() {
-                QJsonObject r = builder->report(mainWindow);
+            [builder, mainWindow, finish, withBinding]() {
+                QJsonObject r = withBinding(builder->report(mainWindow));
                 r[QStringLiteral("success")] = false;
                 r[QStringLiteral("error")] = QStringLiteral("The build was stopped.");
                 finish(r);

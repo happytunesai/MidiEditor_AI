@@ -13663,7 +13663,8 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   already uses): the profile marked "Share this token with the MidiCreator" (a checkbox
   under the profile row, shown only for such profiles - the explicit choice when several
   qualify). Only the ticked profile gives its token (over https only); nothing ticked =
-  anonymous. The tab's Connection section shows which one is used. Only hosts that serve
+  anonymous. The Creator tools (write_passage, add_instrument_track) are a deliberate
+  exception to the agent/MCP tool parity: they exist only inside a Creator run. The tab's Connection section shows which one is used. Only hosts that serve
   the generator can share (OpenRouter and the other LLM routers carry no MIDI-generation
   models); a later backend on another host would join through canShare().
   **Red thread + own language model (same day):** a first full song through MidiPilot

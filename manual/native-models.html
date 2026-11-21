@@ -128,7 +128,8 @@ model manager asks whether to fetch it, and continues with the model afterwards.
 <p>
 The runtime is stored in the editor's data folder and stays there when the editor is updated. Every
 downloaded file is checked against its checksum before the editor uses it, and a broken-off download
-continues where it stopped, as with the models. After adding graphics card
+continues where it stopped, as with the models. ONNX Runtime's license and third-party notices are
+downloaded with the runtime and placed next to it. After adding graphics card
 support to a runtime that is already in use, restart the editor.
 </p>
 
@@ -163,7 +164,9 @@ appearing in a list.
 <h2 id="download">Downloading and removing</h2>
 
 <ol>
-<li>Select a model. The line under the list describes it and names its source.</li>
+<li>Select a model. The line under the list describes it and names its source. While its status says
+<b>checking...</b>, the manager reads the model's files, sizes and checksums from Hugging Face;
+<b>Download</b> becomes available as soon as they are there.</li>
 <li>Click <b>Download</b>. The progress bar and the status line show how far it is;
 <b>Cancel download</b> stops it and removes the unfinished files.</li>
 <li>When the status says <b>installed</b>, close the window. The panel that opened it selects the
@@ -173,14 +176,16 @@ model you just installed.</li>
 <p>
 When the connection breaks off, the download tries again by itself a few times and continues where it
 stopped. If it still ends, what arrived stays: the model shows as <b>partly downloaded</b>, and the
-next <b>Download</b> continues from there instead of starting over. <b>Cancel download</b> removes the
-unfinished files.
+next <b>Download</b> continues from there instead of starting over. Closing the window during a
+download stops it the same way: what arrived stays, and the next <b>Download</b> continues from there.
+<b>Cancel download</b> removes the unfinished files. A download that continues only needs free disk
+space for what is still missing.
 </p>
 
 <p>
 Before a model is used, every file is checked against the size and the checksum its page on Hugging
-Face publishes. A file that does not match is removed and downloaded again on the next try - a broken
-download never ends up as a model that fails later.
+Face publishes. A file that does not match is removed and downloaded again on the next try, while the
+files that passed the check stay - a broken download never ends up as a model that fails later.
 </p>
 
 <table class="info-table">

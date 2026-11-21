@@ -9,7 +9,10 @@
  * track with an instrument on a free channel, for a part the document does
  * not have yet (write_passage then writes it). Only the Creator mode offers it (not
  * the Agent mode, not MCP clients); it needs no opt-in: choosing the mode is
- * the user's.
+ * the user's. That is enforced where a call is dispatched, not by the list
+ * that was sent: GeneratorTools::accessRefusal() lets these two tools through
+ * for a Creator run only, and ToolDefinitions checks every call against the
+ * caller's own list.
  */
 
 #include <QJsonArray>
@@ -27,8 +30,6 @@ namespace CreatorTools {
 bool handles(const QString &toolName);
 bool isAsync(const QString &toolName);
 QJsonArray schemas();
-/** The editor tools the Creator mode keeps (reading only). */
-QStringList editorTools();
 /** The Creator mode's system prompt. */
 QString guide();
 

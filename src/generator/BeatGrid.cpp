@@ -19,6 +19,15 @@ constexpr double kMaxOnsetDelay = 0.04;
 constexpr int kSmoothingWindow = 9;
 constexpr double kPi = 3.14159265358979323846;
 
+// the editor's own: following the downbeats
+// this many downbeats in a row, whole bars apart, on another beat of the bar: the
+// bars have moved. Fewer would follow a slip of the tracker: where it loses the beat
+// for a few bars, three downbeats in a row can agree by chance.
+constexpr size_t kSettledDownbeats = 4;
+// of a beat: a downbeat further than this from the nearest beat sits between two
+// beats and names neither
+constexpr double kDownbeatOnBeat = 0.3;
+
 /** Python's float %: the result has the divisor's sign. */
 double pyMod(double a, double b) {
     double r = std::fmod(a, b);
@@ -148,18 +157,125 @@ int measureSubdivision(const std::vector<double> &onsets, Grid grid) {
     return measured.found ? measured.subdivision : 0;
 }
 
+/** The least-squares line through the beats over their index. */
+void lineThrough(const std::vector<double> &beats, double *slope, double *intercept) {
+    const size_t n = beats.size();
+    double meanIndex = double(n - 1) / 2.0, meanBeat = 0.0;
+    for (double b : beats) meanBeat += b;
+    meanBeat /= double(n);
+    double num = 0.0, den = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        num += (double(i) - meanIndex) * (beats[i] - meanBeat);
+        den += (double(i) - meanIndex) * (double(i) - meanIndex);
+    }
+    *slope = num / den;
+    *intercept = meanBeat - *slope * meanIndex;
+}
+
+/** The beats the \a downbeats sit on, each moved by \a shift beats: the bar
+ *  lines to follow, increasing. A downbeat between two beats names neither. */
+std::vector<double> downbeatsOnBeats(const std::vector<double> &beats, const std::vector<double> &downbeats, int shift) {
+    std::vector<double> out;
+    const int count = int(beats.size());
+    if (count < 2) return out;
+    int last = -1;
+    for (double d : downbeats) {
+        const int i = nearest(beats, d);
+        const double gap = i + 1 < count ? beats[size_t(i + 1)] - beats[size_t(i)] : beats[size_t(i)] - beats[size_t(i - 1)];
+        if (std::fabs(d - beats[size_t(i)]) > kDownbeatOnBeat * gap) continue;
+        const int moved = i + shift;
+        if (moved < 0 || moved >= count || moved <= last) continue;
+        last = moved;
+        out.push_back(beats[size_t(moved)]);
+    }
+    return out;
+}
+
+struct OddBar {
+    int start = 0;   ///< in beats from the first bar line on a downbeat
+    int beats = 0;
+};
+
+/** The downbeats from \a first on: kSettledDownbeats of them, whole bars apart? */
+bool settled(const std::vector<int> &downbeats, size_t first, int bar) {
+    if (first + kSettledDownbeats > downbeats.size()) return false;
+    for (size_t k = 1; k < kSettledDownbeats; ++k) {
+        const int apart = downbeats[first + k] - downbeats[first + k - 1];
+        if (apart <= 0 || apart % bar != 0) return false;
+    }
+    return true;
+}
+
+/** The bars of another length that keep bar lines on the downbeats.
+ *  \a downbeats: whole beats after a bar line that sits on a downbeat (beat 0),
+ *  increasing; the bars before it have \a bar beats. A single downbeat off the
+ *  bar lines is a slip of the tracker and changes nothing; where
+ *  kSettledDownbeats in a row agree on another beat of the bar, the bar before
+ *  them ends there. */
+std::vector<OddBar> oddBars(const std::vector<int> &downbeats, int bar) {
+    std::vector<OddBar> odd;
+    if (bar <= 0) return odd;
+    int origin = 0;   // a bar line of the bars that hold so far
+    size_t i = 0;
+    while (i < downbeats.size()) {
+        const int off = downbeats[i] > origin ? (downbeats[i] - origin) % bar : 0;
+        if (off == 0 || !settled(downbeats, i, bar)) {
+            ++i;
+            continue;
+        }
+        const int line = downbeats[i] - off;   // the last bar line before the downbeat
+        // one beat too many goes into the bar before: a bar of a single beat reads worse
+        if (off == 1 && line - bar >= origin) odd.push_back({line - bar, bar + 1});
+        else odd.push_back({line, off});
+        origin = downbeats[i];
+        i += kSettledDownbeats;
+    }
+    return odd;
+}
+
+/** Is \a position (beats from the same bar line as \a odd) a bar line? */
+bool isBarLine(double position, const std::vector<OddBar> &odd, int bar) {
+    double from = 0.0;   // a bar line of the bars of \a bar beats the position sits in
+    for (const OddBar &o : odd) {
+        if (position < double(o.start)) break;
+        if (position < double(o.start + o.beats)) return position == double(o.start);
+        from = double(o.start + o.beats);
+    }
+    return pyMod(position - from, double(bar)) == 0.0;
+}
+
+/** The meters and the report of \a odd in \a timeline, whose beat \a first is
+ *  the bar line the odd bars are counted from. */
+void setBars(Timeline *timeline, const std::vector<OddBar> &odd, int first, int bar) {
+    timeline->meters = {{0, bar}};
+    timeline->barShifts.clear();
+    int number = 1;   // of the bar that starts at `at`
+    int at = 0;
+    for (const OddBar &o : odd) {
+        const int start = o.start + first;
+        if (start < at) continue;   // before the file starts: it has no place in it
+        number += (start - at) / bar;
+        if (timeline->meters.back().first == start) timeline->meters.back().second = o.beats;
+        else timeline->meters.push_back({start, o.beats});
+        timeline->meters.push_back({start + o.beats, bar});
+        timeline->barShifts.push_back(
+            {number, o.beats, timeline->secondsAt(double(start)) - timeline->secondsAt(0.0)});
+        ++number;
+        at = start + o.beats;
+    }
+    // a change to the length the bars have already says nothing
+    std::vector<std::pair<int, int>> changes;
+    for (const std::pair<int, int> &m : timeline->meters)
+        if (changes.empty() || changes.back().second != m.second) changes.push_back(m);
+    timeline->meters = changes;
+}
+
 } // namespace
 
 double Grid::barOffset(double minShift) const {
-    double step, offset;
-    if (beatsPerBar <= 0) {
-        // no meter to align to: only the headroom, in whole beats
-        step = 60.0 / bpm;
-        offset = 0.0;
-    } else {
-        step = beatsPerBar * 60.0 / bpm;
-        offset = pyMod(step - pyMod(firstDownbeat, step), step);
-    }
+    // no meter: bars of one beat, so that the beat lines sit on the beats
+    const double step = (beatsPerBar > 0 ? beatsPerBar : 1) * 60.0 / bpm;
+    double offset = pyMod(step - pyMod(firstDownbeat, step), step);
     if (offset < minShift) offset += step * std::ceil((minShift - offset) / step);
     return offset;
 }
@@ -252,16 +368,8 @@ void fitTempo(const std::vector<double> &beats, double *bpm, double *residual) {
     *bpm = 120.0;
     *residual = 0.0;
     if (n < 2) return;
-    double meanIndex = double(n - 1) / 2.0, meanBeat = 0.0;
-    for (double b : beats) meanBeat += b;
-    meanBeat /= double(n);
-    double num = 0.0, den = 0.0;
-    for (size_t i = 0; i < n; ++i) {
-        num += (double(i) - meanIndex) * (beats[i] - meanBeat);
-        den += (double(i) - meanIndex) * (double(i) - meanIndex);
-    }
-    const double slope = num / den;
-    const double intercept = meanBeat - slope * meanIndex;
+    double slope, intercept;
+    lineThrough(beats, &slope, &intercept);
     double sum = 0.0, sumSq = 0.0;
     for (size_t i = 0; i < n; ++i) {
         const double r = beats[i] - (intercept + slope * double(i));
@@ -316,6 +424,7 @@ bool detect(const std::vector<double> &beatsIn, const std::vector<double> &downb
     g.beatsPerBar = inferBeatsPerBar(beats, downbeats);
     g.firstDownbeat = downbeats.empty() ? beats[0] : downbeats[0];
     g.beats = beats;
+    g.downbeats = downbeats;
     *grid = g;
     return true;
 }
@@ -389,6 +498,11 @@ Grid resolve(const Grid *detected, const Options &options, const std::vector<dou
     const double scale = options.beatScale;
     const int beatsPerBar = options.beatsPerBar > 0 ? options.beatsPerBar : scaledMeter(grid.beatsPerBar, scale);
     const double firstDownbeat = options.hasFirstDownbeat ? options.firstDownbeat : grid.firstDownbeat;
+    // without a meter there are no bars to move
+    const int shift = beatsPerBar > 0 ? options.barShift : 0;
+    // the bar lines follow the tracked downbeats - unless a bar line or a tempo was given
+    // by hand: the downbeats were tracked for neither
+    const bool followDownbeats = beatsPerBar > 0 && !options.hasFirstDownbeat && !(options.bpm > 0.0);
 
     if (follow) {
         const std::vector<double> beats = rescaledBeats(smoothedBeats(grid.beats), scale, firstDownbeat);
@@ -397,16 +511,42 @@ Grid resolve(const Grid *detected, const Options &options, const std::vector<dou
         grid.bpm = bpm;
         grid.beatsPerBar = beatsPerBar;
         // bar lines go on beats: on the tracked beat nearest the one asked for
-        grid.firstDownbeat = beats[size_t(nearest(beats, firstDownbeat))];
+        const int count = int(beats.size());
+        int first = nearest(beats, firstDownbeat) + shift;
+        if (shift != 0) {
+            // moved out of the tracked beats: the same beat of a bar inside them
+            while (first < 0) first += beatsPerBar;
+            while (first >= count) first -= beatsPerBar;
+            first = std::max(0, first);
+        }
+        grid.firstDownbeat = beats[size_t(first)];
+        grid.downbeats = followDownbeats ? downbeatsOnBeats(beats, grid.downbeats, shift) : std::vector<double>();
         grid.beats = beats;
         if (scale != 1.0) grid.subdivision = 0;
         grid.steady = false;
     } else {
         const double bpm = options.bpm > 0.0 ? options.bpm : grid.bpm * scale;
         const bool retimed = std::fabs(bpm - grid.bpm) > 1e-9 * std::max(std::fabs(bpm), std::fabs(grid.bpm));
+        double first = firstDownbeat;
+        if (!options.hasFirstDownbeat && grid.steady && grid.beats.size() >= 2) {
+            // One tempo is the line through all the beats (that it fits them is what
+            // "steady" says), so the grid takes its place from that line too: a single
+            // tracked beat - a pickup taken for the first beat - would put every beat
+            // line of the piece off by as much as that one beat is.
+            double slope, intercept;
+            lineThrough(grid.beats, &slope, &intercept);
+            const double fitted = intercept + slope * double(nearest(grid.beats, firstDownbeat));
+            // Beats that sit on the line exactly: the tracked time stays. The line's
+            // rounding noise would only be able to put the downbeat a hair behind a bar
+            // line - and the music a whole bar later for it.
+            if (std::fabs(fitted - firstDownbeat) > 1e-9) first = fitted;
+        }
+        const double moved = double(shift) * 60.0 / bpm;
         grid.bpm = bpm;
         grid.beatsPerBar = beatsPerBar;
-        grid.firstDownbeat = firstDownbeat;
+        grid.firstDownbeat = first + moved;
+        if (!followDownbeats) grid.downbeats.clear();
+        for (double &d : grid.downbeats) d += moved;
         if (retimed) {   // both belong to the detected tempo and say nothing about another
             grid.beats.clear();
             grid.subdivision = 0;
@@ -441,7 +581,9 @@ double Timeline::secondsAt(double beats) const {
 }
 
 Timeline Timeline::shifted(double beats) const {
-    Timeline t = *this;
+    Timeline t;
+    t.times = times;
+    t.positions = positions;
     for (double &p : t.positions) p += beats;
     return t;
 }
@@ -463,11 +605,20 @@ std::vector<std::pair<int, int>> Timeline::tempoChanges(int ticksPerBeat) const 
 }
 
 Timeline Timeline::simplified(double tolerance, int bar) const {
+    return simplified(tolerance, [bar](double position) { return pyMod(position, double(bar)) == 0.0; });
+}
+
+Timeline Timeline::simplified(double tolerance, const std::function<bool(double)> &barLine) const {
     const int last = int(times.size()) - 1;
-    if (last < 1) return *this;
+    Timeline t;
+    if (last < 1) {
+        t.times = times;
+        t.positions = positions;
+        return t;
+    }
     std::vector<int> candidates;   // tempo changes go on bar lines, or at the end
     for (int i = 1; i < last; ++i)
-        if (pyMod(positions[size_t(i)], double(bar)) == 0.0) candidates.push_back(i);
+        if (barLine(positions[size_t(i)])) candidates.push_back(i);
     candidates.push_back(last);
 
     const auto fits = [&](int a, int b) {
@@ -485,7 +636,6 @@ Timeline Timeline::simplified(double tolerance, int bar) const {
         // extend the stretch until the next bar line would bend it too far
         if (b == last || !fits(kept.back(), candidates[i + 1])) kept.push_back(b);
     }
-    Timeline t;
     for (int i : kept) {
         t.times.push_back(times[size_t(i)]);
         t.positions.push_back(positions[size_t(i)]);
@@ -500,6 +650,18 @@ Timeline timelineFor(const Grid &grid, double earliest) {
         const double start = -grid.barOffset(-earliest);
         t.times = {start, start + period};
         t.positions = {0.0, 1.0};
+        if (grid.beatsPerBar > 0) {
+            // the downbeats in whole beats after the bar line on the first one
+            std::vector<int> after;
+            for (double d : grid.downbeats) {
+                const double beat = (d - grid.firstDownbeat) / period;
+                const double whole = pyRound(beat);
+                if (std::fabs(beat - whole) > kDownbeatOnBeat) continue;   // between two beats
+                if (whole > 0.0 && (after.empty() || int(whole) > after.back())) after.push_back(int(whole));
+            }
+            setBars(&t, oddBars(after, grid.beatsPerBar), int(pyRound((grid.firstDownbeat - start) / period)),
+                    grid.beatsPerBar);
+        }
         return t;
     }
     // positions with the downbeat at 0, then whole bars added to fit `earliest`
@@ -507,8 +669,23 @@ Timeline timelineFor(const Grid &grid, double earliest) {
     t.times = grid.beats;
     for (size_t i = 0; i < grid.beats.size(); ++i) t.positions.push_back(double(int(i) - downbeat));
     const int bar = grid.beatsPerBar > 0 ? grid.beatsPerBar : 1;
-    t = t.simplified(kTempoMapTolerance, bar);
-    return t.shifted(double(bar) * std::ceil(-t.beatsAt(earliest) / double(bar)));
+    std::vector<OddBar> odd;
+    if (grid.beatsPerBar > 0) {
+        std::vector<int> after;
+        for (double d : grid.downbeats) {
+            const int beat = nearest(grid.beats, d) - downbeat;
+            if (beat > 0 && (after.empty() || beat > after.back())) after.push_back(beat);
+        }
+        odd = oddBars(after, bar);
+    }
+    // tempo changes go on the bar lines as they are written
+    t = odd.empty() ? t.simplified(kTempoMapTolerance, bar)
+                    : t.simplified(kTempoMapTolerance,
+                                   [&odd, bar](double position) { return isBarLine(position, odd, bar); });
+    const double shift = double(bar) * std::ceil(-t.beatsAt(earliest) / double(bar));
+    t = t.shifted(shift);
+    if (grid.beatsPerBar > 0) setBars(&t, odd, int(shift), bar);
+    return t;
 }
 
 } // namespace BeatGrid

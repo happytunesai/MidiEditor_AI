@@ -75,8 +75,21 @@ std::vector<float> resample(const std::vector<float> &input, int oldRate, int ne
         const float *w = kernel.taps.data();
         double acc = 0.0;
         if (start >= 0 && start + taps <= n) {
+            // Four sums side by side: one sum alone makes every tap wait for the addition
+            // before it (the compiler may not reorder a floating-point sum), and a kernel
+            // has 150 to 600 taps. The products are the same; only the order they are
+            // added in differs, far below a float's last digit.
             const float *p = x + start;
-            for (std::ptrdiff_t k = 0; k < taps; ++k) acc += double(p[k]) * double(w[k]);
+            double a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+            std::ptrdiff_t k = 0;
+            for (; k + 4 <= taps; k += 4) {
+                a0 += double(p[k]) * double(w[k]);
+                a1 += double(p[k + 1]) * double(w[k + 1]);
+                a2 += double(p[k + 2]) * double(w[k + 2]);
+                a3 += double(p[k + 3]) * double(w[k + 3]);
+            }
+            for (; k < taps; ++k) a0 += double(p[k]) * double(w[k]);
+            acc = (a0 + a1) + (a2 + a3);
         } else {
             for (std::ptrdiff_t k = 0; k < taps; ++k) {
                 const std::ptrdiff_t at = std::min(std::max<std::ptrdiff_t>(start + k, 0), n - 1);

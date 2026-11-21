@@ -112,9 +112,11 @@ beat tracker for tempo and bars: <b>Models&hellip;</b> on the tab downloads both
 <h2 id="recording">The recording and the model</h2>
 
 <p>
-<b>Recording</b> takes an audio file - wav, mp3, flac, ogg, m4a and other common formats, up to 60
-minutes long. <b>Model</b> lists the installed transcription models; a model that was just downloaded
-is selected. The <b>GPU</b> box runs the model on the graphics card instead of the processor, which is
+<b>Recording</b> takes an audio file of up to 60 minutes. It reads the formats this installation has
+audio decoders for - wav, mp3, flac, m4a and more: the tool tip of the field and the file dialog list
+them, and a dropped file in another format is answered with that list. A recording that says it is
+longer than the limit is turned down before it is read. <b>Model</b> lists the installed
+transcription models; a model that was just downloaded is selected. The <b>GPU</b> box runs the model on the graphics card instead of the processor, which is
 several times faster.
 </p>
 
@@ -134,13 +136,27 @@ on the downbeats. So that the first downbeat falls on a bar line, the music star
 later than in the recording - the summary says by how much.
 </p>
 
+<p>
+The bar lines follow the downbeats through the whole song. Where the downbeats move to another beat
+of the bar - a bar with an extra beat or a short bar in the music - that one bar is written with
+another length, with a time signature change for it, and the bar lines after it sit on the downbeats
+again. The summary names every such bar with its number and its time in the file.
+</p>
+
 <table class="info-table">
 <tr><th>Setting</th><th>What it does</th></tr>
 <tr><td><b>Tempo changes: automatic</b></td><td>One tempo for a steady song, a tempo map for one that drifts</td></tr>
 <tr><td><b>Follow the performance</b></td><td>Always a tempo map: the tempo follows the band as it speeds up and slows down</td></tr>
 <tr><td><b>One tempo for the song</b></td><td>Always a single tempo</td></tr>
-<tr><td><b>Time signature</b></td><td><b>detect</b> reads it from where the downbeats fall. When the bars come out wrong, set the number of quarter beats in a bar and transcribe again.</td></tr>
+<tr><td><b>Time signature</b></td><td><b>detect</b> reads it from where the downbeats fall. When the bars come out with the wrong length, set the number of quarter beats in a bar and transcribe again.</td></tr>
+<tr><td><b>Beat</b></td><td><b>as tracked</b> takes the beats as the beat tracker counted them. <b>half as fast</b> takes every other tracked beat as the beat, for a song that was counted at twice its tempo; <b>twice as fast</b> puts a beat between every two, for a song that was counted at half its tempo. The notes stay where they are - the tempo, the beat lines and the bars change.</td></tr>
+<tr><td><b>Bar lines</b></td><td><b>on the downbeats</b> puts the bar lines where the beat tracker hears the downbeats. When every bar starts on the wrong beat, move the bar lines one to three beats later or earlier and transcribe again.</td></tr>
 </table>
+
+<p>
+<b>Beat</b> and <b>Bar lines</b> correct what the beat tracker heard in one recording. They return to
+<b>as tracked</b> and <b>on the downbeats</b> when another recording is chosen.
+</p>
 
 <h3 id="tempo-fixed">The recording's own time at one tempo</h3>
 
@@ -213,8 +229,8 @@ string ensemble, flutes, voice and drums. Each group that plays becomes one trac
 <p>
 The transcription opens as a new untitled tab. The status area sums it up: the number of notes and
 tracks, how long it took and on which device, the tempo and time signature that were found, how far
-the music was moved for the bar lines, what the first reading found, and how many notes how many
-readings had.
+the music was moved for the bar lines, the bars that got another length, what the first reading found,
+and how many notes how many readings had.
 </p>
 
 <p>

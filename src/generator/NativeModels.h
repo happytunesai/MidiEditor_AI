@@ -30,12 +30,15 @@
  * download (CatalogEntry::terms).
  */
 
+#include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
+
+#include <atomic>
 
 class NativeModels : public QObject {
     Q_OBJECT
@@ -117,7 +120,11 @@ public:
     static QString hubModelUrl(const QString &repo);
     static QString hubSearchUrl(const QString &text);
 
-    /** Every usable model: downloaded catalog models, then the user's own. */
+    /** Every usable model: downloaded catalog models, then the user's own.
+     *  The folders are looked at once for a burst of questions (this list and
+     *  every lookup by name below): the answer is kept until notifyChanged()
+     *  and for a moment at most, so a folder removed outside the editor is
+     *  still noticed. */
     static QList<Model> installed();
     /** installed() without the transcription models - what composes. */
     static QList<Model> generators();
@@ -174,12 +181,39 @@ public:
      *  says about each (sizes, hashes; nothing when \a info is not known). */
     static QList<DownloadFile> downloadPlan(const CatalogEntry &entry, const RepoInfo &info, bool hasConfig,
                                             const QString &folder);
+    /** A size or a hash of the file is known: its download can be checked. */
+    static bool isCheckable(const DownloadFile &file);
+    /** May the entry be downloaded, by the Hub's answer: the answer is there,
+     *  the repo is open and holds every file, and each file can be checked
+     *  afterwards? Without the answer nothing is fetched - a download nothing
+     *  is known about could not be told from a broken one. */
+    static bool canDownload(const CatalogEntry &entry, const RepoInfo &info);
+    /** The bytes a download of \a plan still has to fetch: what is in the
+     *  files' .part already does not have to fit on the disk once more. */
+    static qint64 remainingBytes(const QList<DownloadFile> &plan);
     /** Where the download of a file continues, from its .part: -1 = the part
      *  is already complete, 0 = from the start, n = after the first n bytes. */
     static qint64 resumeOffset(qint64 partBytes, qint64 expectedBytes);
+    /** What becomes of the body of an answer to a file request. */
+    enum class BodyAction {
+        Append,   ///< the bytes asked for: they go to the end of the part
+        Restart,  ///< the whole file although the rest was asked for: the part starts over
+        Drop      ///< not the file (an error page, another range): nothing of it is written
+    };
+    /** Decides that from the answer's status and Content-Range header.
+     *  \a offset is where the request asked to continue (0 = from the start),
+     *  \a expectedBytes the file's size when it is known (else 0). Only a 200
+     *  and a 206 for exactly the range asked for carry bytes of the file. */
+    static BodyAction bodyAction(int httpStatus, qint64 offset, const QByteArray &contentRange, qint64 expectedBytes);
+    /** Reads "bytes <first>-<last>/<total>" (the total may be "*", then -1);
+     *  false for anything else. */
+    static bool parseContentRange(const QByteArray &header, qint64 *first, qint64 *total);
     /** Empty when the file at \a path is what \a file says - its size, then
-     *  its SHA-256 or blob id; else why not. */
-    static QString checkDownloaded(const QString &path, const DownloadFile &file);
+     *  its SHA-256 or blob id; else why not. The file is read in pieces: when
+     *  \a cancel becomes true in between, the check is given up (with a
+     *  non-empty text that says so). */
+    static QString checkDownloaded(const QString &path, const DownloadFile &file,
+                                   const std::atomic_bool *cancel = nullptr);
     /** git's (and the Hub's) blob id of a file's content: SHA-1 of
      *  "blob <size>\0" followed by the content, lower-case hex. */
     static QByteArray gitBlobSha1(const QByteArray &content);

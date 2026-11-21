@@ -21,10 +21,25 @@
  *
  * Checked against golden files made with the Python originals
  * (tests/golden/muscriptor/beats.json). Pure (QtCore only).
+ *
+ * The editor's own, on purpose unlike the originals (the expectations of the
+ * golden cases this changes are in tests/golden/muscriptor/beats_editor.json):
+ *
+ *   - the bar lines follow the tracked downbeats through the whole piece, not
+ *     only the first one: where several downbeats in a row settle on another
+ *     beat of the bar, one bar of another length brings the bar lines back
+ *     onto them (Timeline::meters, Timeline::barShifts);
+ *   - without a meter the beat lines of one tempo still sit on the tracked
+ *     beats (bars of one beat);
+ *   - one tempo for a steady piece takes its place from the line through all
+ *     the beats, not from the one tracked beat the first downbeat sits on;
+ *   - Options::barShift moves every bar line by whole beats;
+ *   - a meter is also named when six in ten bars agree (kLikelyMeterAgreement).
  */
 
 #include <QString>
 
+#include <functional>
 #include <utility>
 #include <vector>
 
@@ -35,12 +50,17 @@ struct Grid {
     int beatsPerBar = 0;          ///< 0 = the meter is not known: no time signature
     double firstDownbeat = 0.0;   ///< a bar line, in seconds of the recording
     std::vector<double> beats;    ///< the tracked beats; empty for a grid given by hand
+    /** The tracked downbeats, in seconds of the recording; of a resolved grid
+     *  the bar lines to follow. Empty: every bar is counted from firstDownbeat. */
+    std::vector<double> downbeats;
     bool hasOnsetDelay = false;   ///< onsetDelay has been measured (or set to 0)
     double onsetDelay = 0.0;      ///< seconds the transcribed onsets are late against the beats
     int subdivision = 0;          ///< steps per beat the onsets sit on; 0 = none found
     bool steady = true;           ///< the beats fit one tempo
 
-    /** Seconds to delay every note so bar lines land on downbeats, at least \a minShift. */
+    /** Seconds to delay every note so bar lines land on downbeats, at least
+     *  \a minShift. Without a meter a bar is one beat: the beat lines land on
+     *  the beats. */
     double barOffset(double minShift = 0.0) const;
 };
 
@@ -110,6 +130,10 @@ struct Options {
     double firstDownbeat = 0.0;   ///< a bar line in seconds, when hasFirstDownbeat
     int tempoMap = -1;            ///< 1 follow the beats, 0 one tempo, -1 follow them when they are not steady
     double beatScale = 1.0;       ///< 2: the tracker counted half notes; 0.5: eighths (a power of two)
+    /** Every bar line this many beats later (negative: earlier) than the
+     *  tracked downbeats - for bars that start on the wrong beat. Nothing
+     *  without a meter. */
+    int barShift = 0;
     bool quantize = false;        ///< snap note starts and ends onto the subdivision
     int subdivision = 0;          ///< > 0: steps per beat to snap to instead of the measured one
     double strength = 1.0;        ///< how far towards the grid (1 = all the way)
@@ -119,9 +143,23 @@ struct Options {
  *  with the corrections of \a options. Not idempotent. */
 Grid resolve(const Grid *detected, const Options &options, const std::vector<double> &onsets);
 
+/** One bar of another length, written where the downbeats moved to another
+ *  beat of the bar: it brings the bar lines back onto them. (Not
+ *  Options::barShift, which moves every bar line of the piece.) */
+struct BarShift {
+    int bar = 0;           ///< the bar's number in the file, from 1
+    int beats = 0;         ///< its length
+    double seconds = 0.0;  ///< where it starts, in seconds from the start of the file
+};
+
 struct Timeline {
     std::vector<double> times;      ///< seconds of the recording, increasing
     std::vector<double> positions;  ///< beats from the start of the file at those times
+    /** (beat from the start of the file, beats in a bar) from where on the bars
+     *  have that length, the first at beat 0. Filled by timelineFor() for a
+     *  grid with a meter; shifted() and simplified() do not carry them. */
+    std::vector<std::pair<int, int>> meters;
+    std::vector<BarShift> barShifts;   ///< the bars of another length among them, in order
 
     double beatsAt(double seconds) const;
     double secondsAt(double beats) const;
@@ -130,14 +168,20 @@ struct Timeline {
     std::vector<std::pair<int, int>> tempoChanges(int ticksPerBeat) const;
     /** With as few tempo changes (on bar lines) as keep every beat within \a tolerance seconds. */
     Timeline simplified(double tolerance, int bar) const;
+    /** The same with the bar lines wherever \a barLine says a position is one. */
+    Timeline simplified(double tolerance, const std::function<bool(double)> &barLine) const;
 };
 
 /** The timeline \a grid is written with: bar 1 at tick 0, the music delayed by
- *  whole bars until \a earliest (seconds) is not before it. */
+ *  whole bars until \a earliest (seconds) is not before it. With a meter and
+ *  Grid::downbeats the bar lines follow the downbeats (Timeline::barShifts). */
 Timeline timelineFor(const Grid &grid, double earliest);
 
 constexpr int kMinBeats = 8;
 constexpr double kTempoMapTolerance = 0.025;
+/** The furthest Options::barShift is worth: every beat of a bar of up to seven
+ *  beats is at most this many beats before or after a bar line. */
+constexpr int kMaxBarShift = 3;
 
 } // namespace BeatGrid
 

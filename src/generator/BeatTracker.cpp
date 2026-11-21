@@ -48,6 +48,21 @@ std::vector<float> BeatTracker::reflectPadded(const std::vector<float> &samples,
     return out;
 }
 
+std::vector<float> BeatTracker::mirroredWindow(const std::vector<float> &samples, std::ptrdiff_t first,
+                                               std::ptrdiff_t count) {
+    const std::ptrdiff_t n = std::ptrdiff_t(samples.size());
+    std::vector<float> out(size_t(std::max<std::ptrdiff_t>(0, count)), 0.0f);
+    if (n == 0) return out;
+    for (std::ptrdiff_t i = 0; i < count; ++i) {
+        std::ptrdiff_t at = first + i;
+        if (at < 0) at = -at;                        // the edge sample is the mirror, not repeated
+        else if (at >= n) at = 2 * (n - 1) - at;
+        // (further out than the recording is long there is nothing to mirror: its edge)
+        out[size_t(i)] = samples[size_t(std::min(std::max<std::ptrdiff_t>(at, 0), n - 1))];
+    }
+    return out;
+}
+
 std::vector<float> BeatTracker::aggregate(const std::vector<std::vector<float>> &chunks, int frames, int chunk,
                                           int border) {
     std::vector<float> piece(size_t(std::max(0, frames)), -1000.0f);
@@ -252,21 +267,35 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
         const Ort::RunOptions &runOptions = stop->options();
         Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
         const int hop = d->hop, nFft = d->nFft, mels = d->mels;
-        const std::vector<float> padded = reflectPadded(samples, nFft / 2);
+        const std::ptrdiff_t pad = nFft / 2;
+        const std::ptrdiff_t total = std::ptrdiff_t(samples.size());
         const int frames = int(samples.size() / size_t(hop)) + 1;
 
         // the spectrogram of the whole recording, a run of frames at a time: frame t
-        // reads samples t*hop .. t*hop + nFft - 1 of the padded signal
+        // reads samples t*hop - pad .. t*hop - pad + nFft - 1, and what lies before the
+        // recording's start or after its end is its mirror image (reflectPadded()). Only
+        // the first and the last run reach that far: they get a copy of their own with
+        // the mirrored samples, every other run reads the recording in place - a padded
+        // copy of all of it would be another 88 KB for every second of audio.
         std::vector<float> spect(size_t(frames) * size_t(mels));
         const char *frontIn[1] = {"audio"};
         const char *frontOut[1] = {"spect"};
         const int run = 3000;
+        std::vector<float> edge;
         for (int a = 0; a < frames; a += run) {
             const int b = std::min(frames, a + run);
             const int64_t count = int64_t(b - a - 1) * hop + nFft;
             const int64_t shape[2] = {1, count};
-            Ort::Value in = Ort::Value::CreateTensor<float>(
-                cpu, const_cast<float *>(padded.data()) + size_t(a) * size_t(hop), size_t(count), shape, 2);
+            const std::ptrdiff_t first = std::ptrdiff_t(a) * hop - pad;
+            const float *window = nullptr;
+            if (first >= 0 && first + std::ptrdiff_t(count) <= total) {
+                window = samples.data() + first;
+            } else {
+                edge = mirroredWindow(samples, first, std::ptrdiff_t(count));
+                window = edge.data();
+            }
+            Ort::Value in =
+                Ort::Value::CreateTensor<float>(cpu, const_cast<float *>(window), size_t(count), shape, 2);
             std::vector<Ort::Value> out = d->frontend->Run(runOptions, frontIn, &in, 1, frontOut, 1);
             const auto got = out[0].GetTensorTypeAndShapeInfo().GetShape();
             if (got.size() != 3 || got[1] != b - a || got[2] != mels) {

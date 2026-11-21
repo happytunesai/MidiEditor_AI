@@ -33,6 +33,9 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <atomic>
+#include <memory>
+
 namespace {
 
 QString sizeText(qint64 megabytes) {
@@ -53,6 +56,12 @@ qint64 onnxMegabytes(const QString &folder) {
 constexpr int kMaxCandidates = 30;  // search results checked per search
 
 } // namespace
+
+struct NativeModelsDialog::CheckState {
+    std::atomic_bool cancel{false};          ///< set by the dialog: stop at the next piece
+    QList<NativeModels::DownloadFile> bad;   ///< the files that are not what they should be
+    QStringList reasons;                     ///< why, one per bad file
+};
 
 NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle(tr("Native models"));
@@ -165,17 +174,21 @@ NativeModelsDialog::~NativeModelsDialog() {
         disconnect(_reply, nullptr, this, nullptr);
         _reply->abort();
     }
-    // what arrived stays as .part: the next Download continues there (a cancel removes it)
+    // what arrived stays as .part: the next Download continues there (Cancel download removes it)
     if (_file) _file->close();
-    if (_checker) _checker->wait();   // it reports to this dialog
+    // a running check is told to stop and left alone: its thread holds nothing of this window,
+    // so nothing here waits for a large file to be read to its end
+    if (_check) _check->cancel.store(true);
 }
 
 void NativeModelsDialog::done(int result) {
     if (downloading()) {
-        if (QMessageBox::question(this, tr("Download running"), tr("Stop the download?")) != QMessageBox::Yes) {
+        if (QMessageBox::question(this, tr("Download running"),
+                                  tr("Stop the download? What has arrived stays - the next Download continues there."))
+            != QMessageBox::Yes) {
             return;
         }
-        cancelDownload();
+        endDownload(true);   // closing is not Cancel download: nothing that arrived is thrown away
     }
     QDialog::done(result);
 }
@@ -238,6 +251,7 @@ QString NativeModelsDialog::statusOf(const Row &row) const {
     if (!NativeModels::isAvailable(row.entry, info)) {
         return row.entry.files.isEmpty() ? tr("no ONNX export") : tr("not complete on Hugging Face");
     }
+    if (!NativeModels::canDownload(row.entry, info)) return tr("Hugging Face names no size for its files");
     if (!QDir(row.folder).entryList({QStringLiteral("*.part")}, QDir::Files).isEmpty()) {
         return tr("partly downloaded - Download continues");
     }
@@ -328,7 +342,11 @@ void NativeModelsDialog::fetchInfo(const QString &repo) {
         } else if (reply->error() != QNetworkReply::NoError) {
             _infoError.insert(key, tr("offline? (%1)").arg(reply->errorString()));
         } else {
-            _info.insert(key, NativeModels::parseRepoInfo(QJsonDocument::fromJson(reply->readAll()).object()));
+            const NativeModels::RepoInfo info =
+                NativeModels::parseRepoInfo(QJsonDocument::fromJson(reply->readAll()).object());
+            // an answer that cannot be read is no answer: it must not pass for a repo nothing is known about
+            if (info.ok) _info.insert(key, info);
+            else _infoError.insert(key, tr("no readable answer from Hugging Face"));
         }
         refresh();
     });
@@ -482,18 +500,6 @@ void NativeModelsDialog::downloadRuntime(NativeRuntime::Kind kind) {
         QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
         return;
     }
-    const QStorageInfo storage(folder);
-    if (storage.isValid() && storage.bytesAvailable() < package.bytes() * 11 / 10) {
-        QMessageBox::warning(this, tr("Download"),
-                             tr("Not enough disk space: %1 needed, %2 free.")
-                                 .arg(sizeText(package.bytes() * 11 / 10 >> 20), sizeText(storage.bytesAvailable() >> 20)));
-        return;
-    }
-    _runtime = package;
-    _downloading = NativeModels::CatalogEntry();
-    _downloading.id = QStringLiteral("onnxruntime");
-    _downloading.name = kind == NativeRuntime::Kind::Gpu ? tr("ONNX Runtime with graphics card support")
-                                                         : tr("ONNX Runtime");
     QList<NativeModels::DownloadFile> plan;
     for (const NativeRuntime::File &f : package.files) {
         NativeModels::DownloadFile d;
@@ -503,18 +509,36 @@ void NativeModelsDialog::downloadRuntime(NativeRuntime::Kind kind) {
         d.sha256 = f.sha256;   // executable code: only the very file the editor was built to expect
         plan << d;
     }
-    beginFiles(plan, package.bytes(), tr("Downloading %1...").arg(_downloading.name));
+    if (!enoughSpace(folder, plan)) return;
+    _runtime = package;
+    _downloading = NativeModels::CatalogEntry();
+    _downloading.id = QStringLiteral("onnxruntime");
+    _downloading.name = kind == NativeRuntime::Kind::Gpu ? tr("ONNX Runtime with graphics card support")
+                                                         : tr("ONNX Runtime");
+    beginFiles(plan, tr("Downloading %1...").arg(_downloading.name));
 }
 
-void NativeModelsDialog::beginFiles(const QList<NativeModels::DownloadFile> &plan, qint64 totalBytes,
-                                    const QString &status) {
+bool NativeModelsDialog::enoughSpace(const QString &folder, const QList<NativeModels::DownloadFile> &plan) {
+    // only what is still to come has to fit: what the files' parts hold is on the disk already
+    const qint64 needed = NativeModels::remainingBytes(plan) * 11 / 10;
+    const QStorageInfo storage(folder);
+    if (!storage.isValid() || storage.bytesAvailable() >= needed) return true;
+    QMessageBox::warning(this, tr("Download"),
+                         tr("Not enough disk space: %1 needed, %2 free.")
+                             .arg(sizeText(qMax<qint64>(1, needed >> 20)), sizeText(storage.bytesAvailable() >> 20)));
+    return false;
+}
+
+void NativeModelsDialog::beginFiles(const QList<NativeModels::DownloadFile> &plan, const QString &status) {
     ++_serial;
     _queue = plan;
     _fetched.clear();
     _bytesBefore = 0;
-    _bytesTotal = totalBytes;
+    _bytesTotal = 0;
+    for (const NativeModels::DownloadFile &f : plan) _bytesTotal += f.bytes;
     _retries = 0;
     _userCancelled = false;
+    _keepOnStop = false;
     _progress->setRange(0, 1000);
     _progress->setValue(0);
     _progress->setVisible(true);
@@ -529,9 +553,10 @@ void NativeModelsDialog::updateButtons() {
     const bool busy = downloading();
     const bool installed = row && NativeModels::checkFolder(row->folder).isEmpty();
     const NativeModels::RepoInfo info = row ? _info.value(row->entry.repo.toLower()) : NativeModels::RepoInfo();
-    const bool downloadable = row && !row->own && !installed && !info.gated
-                              && !_infoError.contains(row->entry.repo.toLower())
-                              && (!info.ok || NativeModels::isAvailable(row->entry, info));
+    // only with the Hub's answer: it names the sizes and hashes the downloaded files are held to,
+    // so a row that is still being asked about cannot be downloaded yet
+    const bool downloadable = row && !row->own && !installed && !_infoError.contains(row->entry.repo.toLower())
+                              && NativeModels::canDownload(row->entry, info);
     _downloadButton->setEnabled(!busy && downloadable);
     _cancelButton->setEnabled(busy);
     _deleteButton->setEnabled(!busy && row && !row->own && installed);
@@ -560,8 +585,8 @@ void NativeModelsDialog::download() {
     const Row *row = currentRow();
     if (!row || row->own || downloading()) return;
     const NativeModels::CatalogEntry entry = row->entry;
-    const NativeModels::RepoInfo info = _info.value(entry.repo.toLower());
     const bool found = row->found;   // the row is gone once a dialog has run
+    if (!NativeModels::canDownload(entry, _info.value(entry.repo.toLower()))) return;   // the button is off then
     if (!entry.terms.isEmpty() && !confirmTerms(entry)) {
         _status->setText(tr("%1 was not downloaded.").arg(entry.name));
         return;
@@ -579,37 +604,36 @@ void NativeModelsDialog::download() {
         if (answer == QMessageBox::Cancel || downloading()) return;
         if (answer == QMessageBox::Yes) {
             _afterRuntime = entry;
-            _afterRuntimeInfo = info;
             _afterRuntimeFound = found;
             downloadRuntime(NativeRuntime::Kind::Cpu);
             if (!downloading()) _afterRuntime = NativeModels::CatalogEntry();  // it did not start
             return;
         }
     }
-    startDownload(entry, info, found);
+    startDownload(entry, found);
 }
 
-void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, const NativeModels::RepoInfo &info,
-                                       bool found) {
+void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, bool found) {
+    // What the Hub says now, not what it said when Download was clicked: the questions in between
+    // and the runtime's download take their time. Without its answer nothing is fetched - the
+    // answer names the sizes and hashes every file is held to.
+    const NativeModels::RepoInfo info = _info.value(entry.repo.toLower());
+    if (!NativeModels::canDownload(entry, info)) {
+        _status->setText(tr("%1 was not downloaded: Hugging Face does not offer its files right now.").arg(entry.name));
+        return;
+    }
     const QString folder = NativeModels::folderOf(entry);
     if (!QDir().mkpath(folder)) {
         QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
         return;
     }
-    const qint64 known = NativeModels::downloadBytes(entry, info);
-    _bytesTotal = known > 0 ? known : qint64(entry.sizeMB) * 1024 * 1024;
-    const QStorageInfo storage(folder);
-    if (storage.isValid() && _bytesTotal > 0 && storage.bytesAvailable() < _bytesTotal * 11 / 10) {
-        QMessageBox::warning(this, tr("Download"),
-                             tr("Not enough disk space: %1 needed, %2 free.")
-                                 .arg(sizeText(_bytesTotal * 11 / 10 >> 20), sizeText(storage.bytesAvailable() >> 20)));
-        return;
-    }
+    NativeModels::CatalogEntry model = entry;
+    model.hasConfig = info.hasConfig;
+    const QList<NativeModels::DownloadFile> plan = NativeModels::downloadPlan(model, info, model.hasConfig, folder);
+    if (!enoughSpace(folder, plan)) return;
     if (found || !entry.builtIn) NativeModels::instance()->addRepo(entry.repo);  // it stays in the list
-    _downloading = entry;
-    _downloading.hasConfig = info.ok ? info.hasConfig : entry.hasConfig;
-    beginFiles(NativeModels::downloadPlan(_downloading, info, _downloading.hasConfig, folder), _bytesTotal,
-               tr("Downloading %1 from huggingface.co/%2...").arg(entry.name, entry.repo));
+    _downloading = model;
+    beginFiles(plan, tr("Downloading %1 from huggingface.co/%2...").arg(entry.name, entry.repo));
 }
 
 QString NativeModelsDialog::whereUsed(const NativeModels::CatalogEntry &entry) {
@@ -689,7 +713,8 @@ void NativeModelsDialog::downloadNext() {
         return;
     }
     _fileOffset = offset;
-    _rangeChecked = false;
+    _answerChecked = false;
+    _bodyAction = NativeModels::BodyAction::Drop;
     _writeFailed = false;
     QNetworkRequest request{QUrl(f.url)};
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -700,43 +725,35 @@ void NativeModelsDialog::downloadNext() {
     QNetworkReply *reply = _network->get(request);
     _reply = reply;
     const int serial = _serial;
-    connect(reply, &QNetworkReply::readyRead, this, [this, reply]() {
-        if (!_file) return;
-        if (!_rangeChecked) {
-            _rangeChecked = true;
-            // a server that ignores the range sends the whole file: start the part over
-            if (_fileOffset > 0 && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200) {
-                _file->resize(0);
-                _fileOffset = 0;
-            }
-        }
-        const QByteArray data = reply->readAll();
-        if (_file->write(data) != data.size()) {
+    const qint64 expected = f.bytes;
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply, expected]() {
+        if (!_file || reply != _reply.data()) return;
+        if (!takeBody(reply, expected)) {
             _writeFailed = true;
             reply->abort();
         }
     });
-    connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 received, qint64) {
+    connect(reply, &QNetworkReply::downloadProgress, this, [this, reply](qint64 received, qint64) {
+        // only the file's own bytes are progress, not those of an error page
+        if (reply != _reply.data() || !_answerChecked || _bodyAction != NativeModels::BodyAction::Append) return;
         const qint64 now = _bytesBefore + _fileOffset + received;
         _progress->setValue(int(qMin<qint64>(1000, now * 1000 / qMax<qint64>(1, _bytesTotal))));
         _status->setText(tr("Downloading %1: %2 of %3").arg(_downloading.name, sizeText(now >> 20), sizeText(_bytesTotal >> 20)));
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, part, serial]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, part, expected, serial]() {
         reply->deleteLater();
         if (serial != _serial) return;
         _reply = nullptr;
         if (_file) {
-            if (reply->bytesAvailable() > 0) {
-                const QByteArray rest = reply->readAll();
-                if (_file->write(rest) != rest.size()) _writeFailed = true;
-            }
+            // the rest of the answer - and the look at an answer that brought no bytes at all
+            if (!_writeFailed && !takeBody(reply, expected)) _writeFailed = true;
             if (!_file->flush()) _writeFailed = true;
             _file->close();
             delete _file;
             _file = nullptr;
         }
         if (_userCancelled) {
-            finishDownload(tr("cancelled"));
+            finishDownload(_keepOnStop ? tr("the window was closed") : tr("cancelled"), _keepOnStop);
             return;
         }
         if (_writeFailed) {
@@ -744,11 +761,17 @@ void NativeModelsDialog::downloadNext() {
             return;
         }
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status == 416 && _retries < kMaxRetries) {
-            // the part does not fit the file on the server (it changed): from the start
-            ++_retries;
+        if (status == 416
+            || (reply->error() == QNetworkReply::NoError && _bodyAction != NativeModels::BodyAction::Append)) {
+            // the part does not fit the file on the server (it changed there), or the answer was not
+            // the range asked for: the part is of no use, the file starts over
             QFile::remove(part);
-            downloadNext();
+            if (_retries < kMaxRetries) {
+                ++_retries;
+                downloadNext();
+                return;
+            }
+            finishDownload(tr("the server did not send the file"), true);
             return;
         }
         if (reply->error() != QNetworkReply::NoError) {
@@ -771,32 +794,72 @@ void NativeModelsDialog::downloadNext() {
     });
 }
 
+bool NativeModelsDialog::takeBody(QNetworkReply *reply, qint64 expectedBytes) {
+    if (!_answerChecked) {
+        // Only a 200 and a 206 for the range asked for are the file. The page of a 404 or a 503
+        // written into the part would be continued after on the next try, and the file could
+        // never become right.
+        _answerChecked = true;
+        _bodyAction = NativeModels::bodyAction(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(),
+                                               _fileOffset, reply->rawHeader("Content-Range"), expectedBytes);
+        if (_bodyAction == NativeModels::BodyAction::Restart) {
+            // a server that ignores the range sends the whole file: the part starts over
+            if (!_file->resize(0)) return false;
+            _fileOffset = 0;
+            _bodyAction = NativeModels::BodyAction::Append;
+        }
+    }
+    // an aborted answer is closed and has nothing left to read
+    const QByteArray data = reply->isOpen() && reply->bytesAvailable() > 0 ? reply->readAll() : QByteArray();
+    if (_bodyAction != NativeModels::BodyAction::Append) return true;   // read and thrown away
+    return _file->write(data) == data.size();
+}
+
 void NativeModelsDialog::checkDownload() {
-    // reading a few hundred MB once more takes seconds: not on the window's thread
+    // Reading a few hundred MB once more takes seconds: not on the window's thread. The thread
+    // gets its own list of what to check and a flag that stops it between two pieces of a file -
+    // nothing of the window, which may be closed while it reads.
     const QList<NativeModels::DownloadFile> files = _fetched;
     const int serial = _serial;
     _status->setText(tr("Checking %1...").arg(_downloading.name));
     _progress->setRange(0, 0);  // busy
-    QThread *checker = QThread::create([this, files, serial]() {
-        QString bad;
+    const std::shared_ptr<CheckState> state = std::make_shared<CheckState>();
+    _check = state;
+    QThread *checker = QThread::create([state, files]() {
+        // every file, not only up to the first bad one: the good ones are to be kept
         for (const NativeModels::DownloadFile &f : files) {
-            bad = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f);
-            if (!bad.isEmpty()) break;
-        }
-        QMetaObject::invokeMethod(this, [this, bad, serial]() {
-            if (serial != _serial || !downloading()) return;
-            if (_userCancelled) {
-                finishDownload(tr("cancelled"));
-            } else if (!bad.isEmpty()) {
-                // a part that is not the file must not stay for a continuation
-                finishDownload(tr("the download is not the expected file (%1) - Download fetches it again").arg(bad));
-            } else {
-                finishDownload(QString());
+            const QString why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
+            if (state->cancel.load()) return;
+            if (!why.isEmpty()) {
+                state->bad << f;
+                state->reasons << why;
             }
-        }, Qt::QueuedConnection);
+        }
+    });
+    // finished() is sent from the thread after its last look at the files and arrives here on the
+    // window's thread - or nowhere, when the window is gone
+    connect(checker, &QThread::finished, this, [this, state, serial]() {
+        if (_check != state) return;   // given up meanwhile
+        _check.reset();
+        if (serial != _serial || !downloading()) return;
+        if (_userCancelled) {
+            finishDownload(_keepOnStop ? tr("the window was closed") : tr("cancelled"), _keepOnStop);
+            return;
+        }
+        if (state->bad.isEmpty()) {
+            finishDownload(QString());
+            return;
+        }
+        // Only a part that is not the file goes - it must not be continued. The files that passed
+        // stay, so the next Download fetches the bad ones alone.
+        for (const NativeModels::DownloadFile &f : state->bad) QFile::remove(f.target + QStringLiteral(".part"));
+        // a model's file may be newer on the Hub than its description here: ask again before the next try
+        if (!_runtime.isValid()) _info.remove(_downloading.repo.toLower());
+        finishDownload(tr("not the expected file (%1) - it was removed, the checked files stay")
+                           .arg(state->reasons.join(QStringLiteral(", "))),
+                       true);
     });
     connect(checker, &QThread::finished, checker, &QObject::deleteLater);
-    _checker = checker;
     checker->start(QThread::LowPriority);
 }
 
@@ -806,15 +869,19 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
     const QList<NativeModels::DownloadFile> fetched = _fetched;
     QString error = failure;
     const QString folder = downloadFolder();
+    bool renamed = false;
     if (error.isEmpty()) {
         // complete and checked: the .part files become the model
         for (const NativeModels::DownloadFile &f : fetched) {
             const QString part = f.target + QStringLiteral(".part");
             QFile::remove(f.target);
             if (!QFile::rename(part, f.target)) {
+                // the parts that are still there are checked files: they stay for the next try
                 error = tr("could not rename %1").arg(QDir::toNativeSeparators(part));
+                keepParts = true;
                 break;
             }
+            renamed = true;
         }
         if (error.isEmpty() && !runtime.isValid() && entry.files.isEmpty() && !entry.hasConfig) {
             // a fine-tune without config.json uses its base's tokenizer
@@ -825,11 +892,13 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
                 config.write(QJsonDocument(QJsonObject{{QStringLiteral("tokenizer"), tokenizer}}).toJson());
             }
         }
-        keepParts = false;
     }
-    if (!error.isEmpty() && !keepParts) {
+    if (!error.isEmpty()) {
         QDir dir(folder);
-        for (const QString &part : dir.entryList({QStringLiteral("*.part")}, QDir::Files)) dir.remove(part);
+        for (const QString &part : dir.entryList({QStringLiteral("*.part")}, QDir::Files)) {
+            // a part nothing arrived for is nothing to continue from
+            if (!keepParts || QFileInfo(dir.filePath(part)).size() == 0) dir.remove(part);
+        }
         if (dir.exists() && dir.isEmpty()) QDir().rmdir(folder);
     }
     ++_serial;
@@ -838,13 +907,17 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
     _downloading = NativeModels::CatalogEntry();
     _runtime = NativeRuntime::Package();
     _userCancelled = false;
+    _keepOnStop = false;
     _retries = 0;
     _progress->setRange(0, 1000);
     _progress->setVisible(false);
     const QString stopped = keepParts ? tr("Download of %1 stopped: %2. Download continues where it stopped.")
                                       : tr("Download of %1 stopped: %2");
+    // some files are in place although the download did not end well: whoever lists models looks again
+    if (!error.isEmpty() && renamed) NativeModels::instance()->notifyChanged();
     if (runtime.isValid()) {
         const NativeModels::CatalogEntry next = _afterRuntime;
+        const bool nextFound = _afterRuntimeFound;
         _afterRuntime = NativeModels::CatalogEntry();
         if (!error.isEmpty()) {
             _status->setText(stopped.arg(entry.name, error));
@@ -855,13 +928,15 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
         _status->setText(tr("%1 is installed.").arg(entry.name));
         NativeModels::instance()->notifyChanged();
         refresh();
-        if (!next.id.isEmpty()) startDownload(next, _afterRuntimeInfo, _afterRuntimeFound);
+        if (!next.id.isEmpty()) startDownload(next, nextFound);
         return;
     }
     if (error.isEmpty()) {
         _status->setText(tr("%1 is installed.").arg(entry.name) + QLatin1Char(' ') + whereUsed(entry));
-        noteInstalled(folder);
+        // first the word that the list changed: noteInstalled() looks the model up in the list of
+        // installed ones, which is only read from the disk again after it
         NativeModels::instance()->notifyChanged();
+        noteInstalled(folder);
     } else {
         _status->setText(stopped.arg(entry.name, error));
     }
@@ -869,14 +944,27 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
 }
 
 void NativeModelsDialog::cancelDownload() {
+    endDownload(false);
+}
+
+void NativeModelsDialog::endDownload(bool keepParts) {
     if (!downloading()) return;
     _userCancelled = true;
+    _keepOnStop = keepParts;
     if (_reply) {
         _reply->abort();  // finished() ends it
-    } else if (!_checker) {
-        finishDownload(tr("cancelled"));  // waiting to try again
+        return;
     }
-    // a running check ends it when it reports
+    if (_check) {
+        _check->cancel.store(true);   // the check stops at its next piece
+        if (!keepParts) {
+            // its thread may still hold a part open: the download ends when it reports, a moment later
+            _status->setText(tr("Stopping..."));
+            return;
+        }
+        _check.reset();   // nothing is removed: no need to wait for it
+    }
+    finishDownload(keepParts ? tr("the window was closed") : tr("cancelled"), keepParts);
 }
 
 void NativeModelsDialog::deleteModel() {

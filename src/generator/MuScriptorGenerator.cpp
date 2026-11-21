@@ -65,6 +65,19 @@ int MuScriptorGenerator::chunkCount(qint64 samples, int chunkSamples) {
     return int((samples + chunkSamples - 1) / chunkSamples);
 }
 
+void MuScriptorGenerator::fillChunk(const std::vector<float> &samples, size_t leadSilence, int index,
+                                    std::vector<float> *chunk) {
+    std::fill(chunk->begin(), chunk->end(), 0.0f);
+    if (index < 0) return;
+    // positions count in the recording with its silence in front
+    const size_t from = size_t(index) * chunk->size();
+    const size_t begin = std::max(from, leadSilence);
+    const size_t end = std::min(from + chunk->size(), leadSilence + samples.size());
+    if (begin >= end) return;
+    std::copy_n(samples.begin() + std::ptrdiff_t(begin - leadSilence), end - begin,
+                chunk->begin() + std::ptrdiff_t(begin - from));
+}
+
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 namespace {
@@ -399,14 +412,16 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
 MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<float> &samples,
                                                             const QStringList &instrumentsIn,
                                                             const std::function<bool(const Progress &)> &progress,
-                                                            QString *error) {
+                                                            QString *error, size_t leadSilence) {
     Result result;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->decoder) {
         *error = QStringLiteral("No model loaded.");
         return result;
     }
-    const int chunks = chunkCount(qint64(samples.size()), d->chunkSamples);
+    // silence in front of nothing is still no recording
+    const int chunks =
+        samples.empty() ? 0 : chunkCount(qint64(leadSilence) + qint64(samples.size()), d->chunkSamples);
     if (chunks == 0) {
         *error = QStringLiteral("The recording is empty.");
         return result;
@@ -481,11 +496,9 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             // asked before every chunk's first run too: a cancel is noticed at once
             if (cancelled({i, chunks, assembler.count(), result.tokens}, true)) return Result();
 
-            // the front end: this chunk's audio (a short last one padded with silence)
-            const size_t from = size_t(i) * size_t(d->chunkSamples);
-            const size_t have = std::min(size_t(d->chunkSamples), samples.size() - from);
-            std::copy_n(samples.begin() + std::ptrdiff_t(from), have, chunk.begin());
-            std::fill(chunk.begin() + std::ptrdiff_t(have), chunk.end(), 0.0f);
+            // the front end: this chunk's audio (silence where a shifted reading starts
+            // before the recording, and where a short last chunk ends after it)
+            fillChunk(samples, leadSilence, i, &chunk);
             const int64_t audioShape[2] = {1, d->chunkSamples};
             const int64_t rowsShape[2] = {1, int64_t(rows.size())};
             Ort::Value frontIn[2] = {
@@ -541,6 +554,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
     Q_UNUSED(samples);
     Q_UNUSED(instrumentsIn);
     Q_UNUSED(progress);
+    Q_UNUSED(leadSilence);
     *error = kNoRuntime;
     return result;
 #endif

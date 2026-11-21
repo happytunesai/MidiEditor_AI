@@ -28,6 +28,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -86,9 +87,14 @@ public:
      *  \a progress is called before and after every chunk, before the chunk's
      *  first run of the transformer and several times a second while it
      *  writes (by the clock, so a cancel is noticed as soon on a slow device
-     *  as on a fast one), and returns false to cancel. */
+     *  as on a fast one), and returns false to cancel.
+     *  \a leadSilence: the recording is read as if this many samples of
+     *  silence stood in front of it, so its chunks are cut elsewhere - the
+     *  notes' times count from the start of that silence. (Asked for here
+     *  instead of with a longer copy of \a samples: a reading of an hour of
+     *  audio would copy 230 MB for it.) */
     Result transcribe(const std::vector<float> &samples, const QStringList &instruments,
-                      const std::function<bool(const Progress &)> &progress, QString *error);
+                      const std::function<bool(const Progress &)> &progress, QString *error, size_t leadSilence = 0);
 
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** The rows of the class table for a chunk: the data-set row, then one per
@@ -99,6 +105,10 @@ public:
     static int pick(const float *logits, int vocab, const std::vector<char> &forbidden);
     /** How many 5 s chunks \a samples make. */
     static int chunkCount(qint64 samples, int chunkSamples);
+    /** \a chunk (its size is a chunk's length) filled with chunk \a index of
+     *  \a samples behind \a leadSilence samples of silence; whatever lies
+     *  before the recording's start or after its end is silence. */
+    static void fillChunk(const std::vector<float> &samples, size_t leadSilence, int index, std::vector<float> *chunk);
 
 private:
     struct Private;

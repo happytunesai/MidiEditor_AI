@@ -4,7 +4,10 @@
  * Audio transcription: the job service.
  *
  * Always: the sample conversion of every decoder format to one channel, the
- * audio file check, the refusals of start() (no model, no file, a blocker).
+ * audio file check, the formats an installation reads (from what its Qt
+ * Multimedia backend names), the paths a tool may give, the refusal of a
+ * recording that says it is too long, the refusals of start() (no model, no
+ * file, a blocker).
  *
  * Only with a real model and a real recording (both SKIP otherwise):
  *   MUSCRIPTOR_MODEL_DIR   a folder with a MuScriptor export
@@ -22,11 +25,13 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
+#include <QMediaFormat>
 #include <QObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include <initializer_list>
 #include <vector>
 
 #include "../src/generator/TranscribeService.h"
@@ -87,6 +92,64 @@ private slots:
         for (int n = 1; n <= 4; ++n) QCOMPARE(TranscribeService::drumAgreementFor(n, 0), 1);
         QCOMPARE(TranscribeService::drumAgreementFor(4, 3), 3);
         QCOMPARE(TranscribeService::drumAgreementFor(2, 3), 1);
+    }
+
+    void gridOptionsOfARequest() {
+        // what a request asks of the beat grid; nothing asked = the grid as tracked
+        TranscribeService::Request request;
+        BeatGrid::Options options = TranscribeService::gridOptionsFor(request);
+        QCOMPARE(options.tempoMap, -1);
+        QCOMPARE(options.beatsPerBar, 0);
+        QCOMPARE(options.beatScale, 1.0);
+        QCOMPARE(options.barShift, 0);
+        QVERIFY(!options.quantize);
+        QVERIFY(!options.hasFirstDownbeat);
+        QCOMPARE(options.bpm, 0.0);   // the request's bpm is the tempo of "fixed", not a correction of the grid
+        // every lever of the tab and of transcribe_audio reaches the grid
+        request.tempoMap = 0;
+        request.quantize = true;
+        request.quantizeStrength = 1.7;
+        request.beatsPerBar = 3;
+        request.beatScale = 0.5;
+        request.barShift = -2;
+        options = TranscribeService::gridOptionsFor(request);
+        QCOMPARE(options.tempoMap, 0);
+        QVERIFY(options.quantize);
+        QCOMPARE(options.strength, 1.0);
+        QCOMPARE(options.beatsPerBar, 3);
+        QCOMPARE(options.beatScale, 0.5);
+        QCOMPARE(options.barShift, -2);
+        request.beatScale = 2.0;
+        QCOMPARE(TranscribeService::gridOptionsFor(request).beatScale, 2.0);
+        // only half and double; a bar shift stays within what a bar can need
+        for (double scale : {0.0, 0.25, 3.0, -2.0}) {
+            request.beatScale = scale;
+            QCOMPARE(TranscribeService::gridOptionsFor(request).beatScale, 1.0);
+        }
+        request.barShift = 99;
+        QCOMPARE(TranscribeService::gridOptionsFor(request).barShift, BeatGrid::kMaxBarShift);
+        request.barShift = -99;
+        QCOMPARE(TranscribeService::gridOptionsFor(request).barShift, -BeatGrid::kMaxBarShift);
+    }
+
+    void barShiftsInWords() {
+        // the bars the grid gave another length, as the summary names them
+        QVERIFY(TranscribeService::barShiftSummary({}).isEmpty());
+        const std::vector<BeatGrid::BarShift> two{{92, 5, 169.14}, {143, 2, 264.83}};
+        const QString text = TranscribeService::barShiftSummary(two);
+        QVERIFY2(text.startsWith(QStringLiteral("2 bar")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("bar 92 (at 2:49) in 5/4")), qPrintable(text));
+        QVERIFY2(text.contains(QStringLiteral("bar 143 (at 4:25) in 2/4")), qPrintable(text));
+        QVERIFY(text.contains(QStringLiteral("downbeats")));
+        // many: the first twenty by name, the rest as a number - every one is counted
+        std::vector<BeatGrid::BarShift> many;
+        for (int i = 0; i < 25; ++i) many.push_back({4 * i + 1, 3, 8.0 * i});
+        const QString longText = TranscribeService::barShiftSummary(many);
+        QVERIFY2(longText.startsWith(QStringLiteral("25 bar")), qPrintable(longText));
+        QVERIFY(longText.contains(QStringLiteral("bar 1 (at 0:00) in 3/4")));
+        QVERIFY(longText.contains(QStringLiteral("bar 77 (at 2:32) in 3/4")));   // the twentieth
+        QVERIFY(!longText.contains(QStringLiteral("bar 81 ")));
+        QVERIFY(longText.contains(QStringLiteral("and 5 more")));
     }
 
     void votingReadings_theScoutCannotBringBackWhatItLeftOut() {
@@ -178,12 +241,120 @@ private slots:
     }
 
     void audioFiles() {
+        // what is a recording by its name - whether or not this installation reads it
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("C:/music/Song.WAV")));
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("take 3.mp3")));
         QVERIFY(TranscribeService::isAudioFile(QStringLiteral("a.flac")));
+        QVERIFY(TranscribeService::isAudioFile(QStringLiteral("a.opus")));
         QVERIFY(!TranscribeService::isAudioFile(QStringLiteral("song.mid")));
         QVERIFY(!TranscribeService::isAudioFile(QStringLiteral("wav")));
-        QVERIFY(TranscribeService::fileFilter().contains(QStringLiteral("*.mp3")));
+    }
+
+    void formatsOfTheInstallation() {
+        const auto formats = [](std::initializer_list<QMediaFormat::FileFormat> list) {
+            QList<int> out;
+            for (QMediaFormat::FileFormat f : list) out << int(f);
+            return out;
+        };
+        const QStringList oggAndAiff{QStringLiteral("ogg"), QStringLiteral("oga"), QStringLiteral("opus"),
+                                     QStringLiteral("aiff"), QStringLiteral("aif")};
+        // no backend at all (or one without a single codec): uncompressed audio only
+        QCOMPARE(TranscribeService::endingsFor(QList<int>()), (QStringList{QStringLiteral("wav")}));
+        // the backend that hands files to the codecs of Windows: what it names, and WAV,
+        // which it reads without naming it - but no Ogg, no Opus and no AIFF
+        const QStringList windows = TranscribeService::endingsFor(
+            formats({QMediaFormat::MPEG4, QMediaFormat::Matroska, QMediaFormat::WebM, QMediaFormat::QuickTime,
+                     QMediaFormat::AAC, QMediaFormat::MP3, QMediaFormat::FLAC, QMediaFormat::Mpeg4Audio,
+                     QMediaFormat::WMA, QMediaFormat::WMV}));
+        QCOMPARE(windows, (QStringList{QStringLiteral("wav"), QStringLiteral("mp3"), QStringLiteral("flac"),
+                                       QStringLiteral("m4a"), QStringLiteral("aac"), QStringLiteral("wma")}));
+        for (const QString &ending : oggAndAiff) QVERIFY2(!windows.contains(ending), qPrintable(ending));
+        // ... and only the codecs that are there: without one for FLAC, no FLAC
+        QCOMPARE(TranscribeService::endingsFor(formats({QMediaFormat::MP3, QMediaFormat::Mpeg4Audio})),
+                 (QStringList{QStringLiteral("wav"), QStringLiteral("mp3"), QStringLiteral("m4a")}));
+        // a backend with decoders of its own names WAV and Ogg; it lists what it can also
+        // write, so MP3 may be missing from its list although it reads it, and AIFF has
+        // no entry to be listed with
+        const QStringList own = TranscribeService::endingsFor(
+            formats({QMediaFormat::Wave, QMediaFormat::Ogg, QMediaFormat::FLAC, QMediaFormat::AAC, QMediaFormat::MPEG4,
+                     QMediaFormat::Mpeg4Audio, QMediaFormat::WMA, QMediaFormat::WMV, QMediaFormat::Matroska}));
+        for (const char *ending : {"wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff", "aif"})
+            QVERIFY2(own.contains(QLatin1String(ending)), ending);
+        QCOMPARE(int(own.size()), 11);
+
+        // this installation, whatever its backend is: WAV at least, the file dialog offers
+        // what it reads and nothing else, and every ending it reads is a recording by its name
+        const QStringList here = TranscribeService::readableEndings();
+        QVERIFY(here.contains(QStringLiteral("wav")));
+        const QString filter = TranscribeService::fileFilter();
+        QVERIFY(filter.contains(QStringLiteral("All files (*)")));
+        for (const QString &ending : here) {
+            QVERIFY2(filter.contains(QStringLiteral("*.") + ending), qPrintable(ending));
+            QVERIFY(TranscribeService::isAudioFile(QStringLiteral("a.") + ending));
+            QVERIFY(TranscribeService::isReadableAudioFile(QStringLiteral("C:/music/Take 1.") + ending.toUpper()));
+        }
+        for (const QString &ending : oggAndAiff)
+            QCOMPARE(filter.contains(QStringLiteral("*.") + ending + QLatin1Char(' '))
+                         || filter.contains(QStringLiteral("*.") + ending + QLatin1Char(')')),
+                     here.contains(ending));
+        // a file it reads has nothing against it; any other is answered with the formats that work
+        QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.wav")).isEmpty());
+        for (const QString &path : {QStringLiteral("C:/music/song.xyz"), QStringLiteral("C:/music/song")}) {
+            QVERIFY(!TranscribeService::isReadableAudioFile(path));
+            const QString reason = TranscribeService::unreadableReason(path);
+            QVERIFY2(reason.contains(here.join(QStringLiteral(", "))), qPrintable(reason));
+        }
+        QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.xyz")).contains(QStringLiteral(".xyz")));
+    }
+
+    void pathsOfATool() {
+        // what a tool's caller may name: an audio file by an absolute path on a drive of this PC
+        QVERIFY(TranscribeService::toolPathError(QStringLiteral("C:/music/song.mp3")).isEmpty());
+        QVERIFY(TranscribeService::toolPathError(QStringLiteral("D:\\takes\\take 3.WAV")).isEmpty());
+        // another machine or a device: refused by the look of the path, and said so
+        for (const QString &path :
+             {QStringLiteral("\\\\server\\share\\a.wav"), QStringLiteral("//server/share/a.wav"),
+              QStringLiteral("\\\\?\\C:\\music\\a.wav"), QStringLiteral("\\\\.\\C:\\music\\a.wav"),
+              QStringLiteral("\\\\?\\UNC\\server\\share\\a.wav"), QStringLiteral("/\\server/share/a.wav"),
+              QStringLiteral("\\/server\\share\\a.wav"), QStringLiteral("//./pipe/a.wav")}) {
+            const QString error = TranscribeService::toolPathError(path);
+            QVERIFY2(error.contains(QStringLiteral("network")), qPrintable(path + QStringLiteral(": ") + error));
+            QVERIFY(!error.contains(QStringLiteral("absolute")));
+        }
+        // a relative path, and a file that is no recording
+        QVERIFY(TranscribeService::toolPathError(QStringLiteral("song.wav")).contains(QStringLiteral("absolute")));
+        QVERIFY(TranscribeService::toolPathError(QStringLiteral("music/song.wav")).contains(QStringLiteral("absolute")));
+        for (const QString &path : {QStringLiteral("C:/Users/me/notes.txt"), QStringLiteral("C:/Windows/system.ini"),
+                                    QStringLiteral("C:/music/song.mid"), QStringLiteral("C:/music/song")}) {
+            const QString error = TranscribeService::toolPathError(path);
+            QVERIFY2(error.contains(QStringLiteral("audio file")), qPrintable(path + QStringLiteral(": ") + error));
+        }
+    }
+
+    void longRecordings() {
+        // a file that says it is longer than the limit is refused before it is decoded -
+        // with a minute to spare, as a file may only estimate its length
+        const qint64 minute = 60 * 1000;
+        const qint64 limit = TranscribeService::kMaxMinutes * minute;
+        QVERIFY(!TranscribeService::isTooLong(0));
+        QVERIFY(!TranscribeService::isTooLong(-1));               // not known
+        QVERIFY(!TranscribeService::isTooLong(4 * minute));
+        QVERIFY(!TranscribeService::isTooLong(limit));
+        QVERIFY(!TranscribeService::isTooLong(limit + minute));
+        QVERIFY(TranscribeService::isTooLong(limit + minute + 1000));
+        QVERIFY(TranscribeService::isTooLong(2 * limit));
+        // the room made for a recording at once: its length and a little more ...
+        QCOMPARE(TranscribeService::samplesToReserve(10 * 1000, 44100), size_t(12) * 44100);
+        QCOMPARE(TranscribeService::samplesToReserve(10 * 1000 + 999, 48000), size_t(12) * 48000);
+        // ... nothing when the length or the sample rate is not known ...
+        QCOMPARE(TranscribeService::samplesToReserve(0, 44100), size_t(0));
+        QCOMPARE(TranscribeService::samplesToReserve(-1, 44100), size_t(0));
+        QCOMPARE(TranscribeService::samplesToReserve(10 * 1000, 0), size_t(0));
+        // ... and never more than the longest recording taken, whatever a file claims
+        const size_t most = TranscribeService::samplesToReserve(limit + minute, 96000);
+        QCOMPARE(TranscribeService::samplesToReserve(50 * limit, 96000), most);
+        QVERIFY(most >= size_t(TranscribeService::kMaxMinutes) * 60 * 96000);
+        QVERIFY(TranscribeService::samplesToReserve(limit, 96000) < most);
     }
 
     void startRefusals() {

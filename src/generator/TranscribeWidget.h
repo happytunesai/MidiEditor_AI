@@ -30,9 +30,11 @@ class TranscribeWidget : public QWidget {
 public:
     explicit TranscribeWidget(MainWindow *mainWindow, QWidget *parent = nullptr);
 
-    /** Puts \a path into the file field (a dropped or chosen recording). */
+    /** Puts \a path into the file field (a dropped recording) - unless it is
+     *  in a format this installation does not read: then the status says so
+     *  and names the formats that work. */
     void setAudioFile(const QString &path);
-    /** The file dialog, then setAudioFile(). */
+    /** The file dialog; what is chosen there goes into the file field. */
     void browse();
 
 protected:
@@ -65,6 +67,8 @@ private:
     QRadioButton *_fixed = nullptr;
     QComboBox *_tempoMode = nullptr;
     QComboBox *_meter = nullptr;
+    QComboBox *_beatScale = nullptr;   ///< the tracked beat as it is, at half or at twice the tempo
+    QComboBox *_barShift = nullptr;    ///< the bar lines moved by whole beats
     KnobWidget *_snap = nullptr;
     QLabel *_noBeatTracker = nullptr;
     KnobWidget *_bpm = nullptr;

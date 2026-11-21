@@ -15,6 +15,9 @@
  *                  tempo or a tempo map that follows the beats, a time
  *                  signature, the music delayed by a part of a bar so that bar
  *                  lines fall on downbeats, optionally snapped to the grid.
+ *                  The editor's own: where the downbeats move to another beat
+ *                  of the bar, one bar of another length (a time signature
+ *                  change there and back) keeps the bar lines on them.
  *
  * The model hears no dynamics: every note gets the same velocity - unless the
  * notes come from several readings of the recording (Options::readings): then
@@ -83,6 +86,12 @@ struct Timed {
     BeatGrid::Grid grid;                              ///< the grid that was written
     std::vector<std::pair<int, int>> tempoChanges;    ///< (tick, microseconds per quarter)
     int beatsPerBar = 0;                              ///< 0 = no time signature
+    /** (tick, beats in a bar) from where on the bars have another length than
+     *  before; empty = beatsPerBar throughout. An entry at tick 0 stands for
+     *  beatsPerBar there. */
+    std::vector<std::pair<int, int>> meterChanges;
+    /** The bars of another length that keep the bar lines on the downbeats. */
+    std::vector<BeatGrid::BarShift> barShifts;
     double barOffset = 0.0;   ///< seconds the music starts later in the file than in the recording
     QList<TimedNote> notes;
 };
@@ -93,7 +102,7 @@ Timed layoutTimed(const QList<MuScriptorTokens::Note> &notes, const BeatGrid::Gr
                   const BeatGrid::Options &gridOptions, int ticksPerQuarter = 480);
 
 /** The file of \a timed: the conductor track carries the tempo changes, the
- *  time signature and - when the music was delayed - a marker
+ *  time signature (and its changes) and - when the music was delayed - a marker
  *  "muscriptor:bar_offset=<seconds>" as the original writes it; and, the
  *  editor's own, "muscriptor:onset_delay=<seconds>" when the notes were moved
  *  back onto the beats. A note of the recording's second s sits at

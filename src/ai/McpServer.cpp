@@ -704,6 +704,35 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         return jobStatusCall(args, session);
     }
 
+    // Only a tool of the current tools/list runs. Answering tools/list is an
+    // offer; a client can send any name it knows, and every tool exists in
+    // the executor whatever the settings say. Before this check a call to
+    // write_passage or generate_midi started a generation - bars uploaded,
+    // quota spent, the pick window opened in front of the user - although
+    // the box that lets AI clients use the generator was not ticked.
+    // The list is the live one, the same derivation tools/list answers with:
+    // it follows the FFXIV mode and the generator opt-in, and the server says
+    // so with notifications/tools/list_changed.
+    {
+        const QJsonObject refusal = AgentToolPolicyUtil::unlistedToolRefusal(
+            toolName, AgentToolPolicyUtil::toolNames(convertToolSchemas()), ToolCaller::Mcp);
+        if (!refusal.isEmpty()) {
+            const QString error = refusal.value(QStringLiteral("error")).toString();
+            session.toolCallCount++; // counts against the rate limit like a call that ran
+            emit toolCalled(session.id, session.clientName, toolName, false, error);
+            QJsonObject result;
+            QJsonArray content;
+            QJsonObject textContent;
+            textContent["type"] = QString("text");
+            textContent["text"] = QString::fromUtf8(
+                QJsonDocument(refusal).toJson(QJsonDocument::Compact));
+            content.append(textContent);
+            result["content"] = content;
+            result["isError"] = true;
+            return result;
+        }
+    }
+
     if (!_file) {
         QJsonObject result;
         QJsonArray content;
@@ -779,7 +808,7 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
                 // Argument checks, the main-window lookup (floating-dock
                 // aware) and the shutdown refusal all happen in there.
                 toolResult = ToolDefinitions::executeTool(toolName, args, nullptr,
-                                                          _widget, source);
+                                                          _widget, source, ToolCaller::Mcp);
                 return;
             }
             // MCP-ARGS-001: these two never reach executeTool's argument
@@ -895,7 +924,7 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
 
     // An asynchronous tool (a network run that takes seconds) must not block
     // the event loop: answer on the request's connection when it is done.
-    if (ToolDefinitions::isAsyncTool(toolName) && _currentReply.socket) {
+    if (ToolDefinitions::isAsyncTool(toolName, ToolCaller::Mcp) && _currentReply.socket) {
         const ReplyContext reply = _currentReply;
         const QString sessionId = session.id;
         const QString clientName = session.clientName;
@@ -910,7 +939,7 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         const int jobId = _jobs.start(sessionId, toolName, QDateTime::currentMSecsSinceEpoch());
         waitForJob(jobId, reply, McpAsyncJobs::kDefaultWaitSeconds, false, clientName);
         ToolDefinitions::executeToolAsync(
-            toolName, args, targetFile, _widget, source,
+            toolName, args, targetFile, _widget, source, ToolCaller::Mcp,
             [self, jobId, sessionId, clientName, toolName](const QJsonObject &toolResult) {
                 if (!self) {
                     return;
@@ -933,12 +962,14 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
 
     if (QThread::currentThread() == QCoreApplication::instance()->thread()) {
         // Already on main thread
-        toolResult = ToolDefinitions::executeTool(toolName, args, targetFile, _widget, source);
+        toolResult = ToolDefinitions::executeTool(toolName, args, targetFile, _widget, source,
+                                                  ToolCaller::Mcp);
         executed = true;
     } else {
         // Cross-thread invocation
         QMetaObject::invokeMethod(this, [&]() {
-            toolResult = ToolDefinitions::executeTool(toolName, args, targetFile, _widget, source);
+            toolResult = ToolDefinitions::executeTool(toolName, args, targetFile, _widget, source,
+                                                      ToolCaller::Mcp);
             executed = true;
         }, Qt::BlockingQueuedConnection);
     }
@@ -1362,7 +1393,17 @@ QJsonObject McpServer::jobStatusCall(const QJsonObject &args, Session &session) 
 }
 
 QJsonArray McpServer::convertToolSchemas() {
-    QJsonArray openAiTools = ToolDefinitions::toolSchemas();
+    // The MCP caller's list - the same one a tools/call is checked against
+    // (handleToolsCall, and again in the executor), so what is offered and
+    // what runs cannot drift apart.
+    // One deliberate gap in "MCP clients get the agent's tools": the tools of
+    // MidiPilot's Creator mode (write_passage, add_instrument_track) are not
+    // in it, with the generator opt-in or without. They end in a pick window
+    // that belongs to a chat the user is having at the editor; an MCP client
+    // generates with generate_midi / apply_generated_variant behind the
+    // opt-in. Likewise the agent's get_midicreator_guide: MCP clients read
+    // that text as the resource midi://midicreator-guide.
+    QJsonArray openAiTools = ToolDefinitions::toolSchemasFor(ToolCaller::Mcp);
     QJsonArray mcpTools;
     bool longRunning = false;   // a tool that can outlast one call is offered
 
@@ -1373,7 +1414,8 @@ QJsonArray McpServer::convertToolSchemas() {
         QJsonObject mcpTool;
         mcpTool["name"] = func["name"];
         mcpTool["description"] = func["description"];
-        longRunning = longRunning || ToolDefinitions::isAsyncTool(func["name"].toString());
+        longRunning = longRunning
+                      || ToolDefinitions::isAsyncTool(func["name"].toString(), ToolCaller::Mcp);
 
         // inputSchema = the parameters object (already JSON Schema)
         QJsonObject inputSchema = func["parameters"].toObject();

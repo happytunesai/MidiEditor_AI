@@ -5,17 +5,33 @@
 
 #include <QStringList>
 
-QString GeneratorGuide::markdown() {
-    // Raw-string chunks: MSVC limits a single string literal's length.
+// The guide in parts. MCP clients read all of it as one resource (markdown());
+// MidiPilot's agent reads one topic at a time (section()), because a system
+// prompt goes out with every step of every run and the whole text is several
+// thousand tokens. Raw-string chunks: MSVC limits a single string literal's
+// length.
+namespace {
+
+// What the generator is, the rule on who writes notes, cost - up to the last
+// line every reader needs.
+QString introAndCost() {
     return QStringLiteral(R"GUIDE(
 ## MidiCreator - steering the MIDI generator
 
 MidiCreator runs a MIDI-generation model (skytnt/midi-composer on a Hugging Face
 Space). It composes the notes itself - but it has NO text input: words like
 "sad", "chorus" or "metal" mean nothing to it. You steer it with the levers
-below, judge the results with your own analysis, and finish them with the
-editor tools. Same settings + same seed + same prompt give the same 8
+below, judge the results with your own analysis, and arrange them with the
+editing tools. Same settings + same seed + same prompt give the same 8
 variants, so you can refine deliberately.
+
+The rule for everything here: the MIDI model writes every note. You plan,
+steer and pick. Never write a motif, a melody or missing notes yourself
+(insert_events, replace_events) to feed a generation or to finish one - an idea
+comes from the model (mode compose) or from notes the user played or selected,
+and a part that should sound different is generated again. The editing tools
+arrange what the model wrote: move, copy, transpose, delete, rename, bring
+tracks into another document.
 
 ### Cost and etiquette
 - Every generate_midi call takes about 6-30 s and spends the user's daily GPU
@@ -24,13 +40,23 @@ variants, so you can refine deliberately.
 - Never loop generations on your own: at most 2 calls per user request unless
   the user asks for more. Say what you are about to try.
 - One generation runs at a time (the MidiCreator tab may be running one).
-- MCP clients: a long job (a transcription, a comparison, a song build) can
+)GUIDE");
+}
+
+// Only an MCP client can be told "running" and has get_job_status: MidiPilot's
+// agent waits for a tool inside its run and does not get this bullet.
+QString longJobsOverMcp() {
+    return QStringLiteral(R"GUIDE(- MCP clients: a long job (a transcription, a comparison, a song build) can
   outlast one tool call. The tool then answers with status "running", a jobId and the progress -
   that is not an error and the job goes on. Do not start it again: call
   get_job_status (it waits for the end up to waitSeconds) until the status is
   "done"; its answer then holds the tool's result. The same after a tool call
   timed out on your side. Tell the user the progress while you wait.
+)GUIDE");
+}
 
+QString toolsAndLevers() {
+    return QStringLiteral(R"GUIDE(
 ### The tools
 1. generate_midi - one run, 8 variants. Returns the jobId, the seed the Space
    used, and per variant the new notes, first/last bar and per channel the
@@ -46,13 +72,25 @@ variants, so you can refine deliberately.
    pitch name, velocity, duration): check it against the user's wish first.
 3. apply_generated_variant - mode "insert" (continue jobs: the new notes become
    new tracks "<track> - gen vN" on the prompt's channels, ONE undo step, the
-   instruments stay as they are) or "new_document" (any job: the variant opens
-   as a new tab and becomes the active document).
-4. build_song - a WHOLE song from a plan (see "Whole songs" below).
+   instruments stay as they are; they go into the document the job was started
+   on - the result's documentIndex, and the result says so when that is not
+   the document you are bound to) or "new_document" (any job: the variant opens
+   as a new tab; see "A result in a new tab").
+4. build_song - a WHOLE song from a plan (see "Whole songs: build_song" -
+   for MidiPilot the guide's topic "songs").
 5. plan_song / change_song_plan - the editor's own planner (the Song Plan
    tab's language model and rules) writes or changes such a plan from a
    description (style, song, exclude, minutes) - the plan also shows in the
    Song Plan tab.
+
+### A result in a new tab
+apply_generated_variant "new_document", build_song and transcribe_audio open
+their result as a new tab and return its documentIndex. That tab is the active
+one in the editor, but you are still bound to the document you had: your reads
+and edits go there until you move. MidiPilot: call switch_document with the
+documentIndex. MCP clients: call get_editor_state - it binds the session to
+the active tab (switch_document only activates a tab). get_document_overview
+with the documentIndex reads the new tab without moving.
 )GUIDE")
     + QStringLiteral(R"GUIDE(
 ### Lever 1 - Continue: the prompt IS the music (the strongest lever)
@@ -67,8 +105,11 @@ instruments, rhythm and density.
   about 480 events (whole bars), so a busy arrangement fits fewer bars.
 - The continuation starts after the prompt's last note, normally on the next
   bar line: to fill bars 17-24, prompt with the bars before bar 17.
-- Developing an idea: write a 2-4 bar motif yourself (insert_events on its own
-  track), then continue it (promptSource "range", trackIndexes = that track).
+- Developing an idea: the idea is the model's or the user's, never yours. Let
+  the model compose a short one (mode "compose", length 64-128, the instruments
+  it should have), open the variant that fits as a new document and continue
+  it there - or continue a motif the user played or selected (promptSource
+  "selection", or "range" with trackIndexes = its track).
 
 ### Lever 2 - Compose: the frame
 - instruments: General MIDI program numbers 0-127 (0 piano, 24 nylon guitar,
@@ -111,14 +152,19 @@ again from the new end.
 - New piece from a description: translate the description into instruments,
   drumKit, bpm, timeSignature, key, model and temperature -> generate_midi(mode
   "compose") -> apply "new_document" for the best variant -> to continue it,
-  bind to that document first (switch_document), then continue in 8-bar steps.
+  move to that document first (MidiPilot: switch_document with the
+  documentIndex; MCP: get_editor_state), then continue in 8-bar steps.
 - Variation of a part: same prompt, another seed - or a lower temperature for
   a tighter variation.
 - FFXIV: the model writes polyphonic, multi-instrument music. Prefer prompts
   and instrument sets with one voice per track (at most 8 tracks), then follow
   the FFXIV rules: fit the ranges (C3-C6), one voice per track, run the FFXIV
   tools (validation, channel fixer).
+)GUIDE");
+}
 
+QString wholeSongs() {
+    return QStringLiteral(R"GUIDE(
 ### Whole songs: build_song
 When the user asks for a complete song ("an upbeat pirate metal song, at least
 4 minutes"), let the editor's planner write the plan (plan_song with style,
@@ -164,11 +210,18 @@ like this:
   aiPicks lets the editor's language model pick each section's variant (style
   and exclude guide it); userPicks makes the build wait for the user to listen
   and pick in the editor - only when they ask for it and sit at the editor.
-- The song opens as a new tab: one track per band instrument, section markers,
-  each section one undo step (a variation two: the bars it takes over, then the
-  new part). Afterwards inspect it (get_document_overview,
-  query_events) and refine with the editor tools.
+- The song opens as a new tab (the result's documentIndex): one track per band
+  instrument, section markers, each section one undo step (a variation two: the
+  bars it takes over, then the new part). You are still bound to the document
+  you had - move to the song first (MidiPilot: switch_document with that index;
+  MCP: get_editor_state), then inspect it (get_document_overview, query_events)
+  and arrange it with the editing tools. A part that should sound different is
+  generated again (generate_midi, mode continue), not rewritten by you.
+)GUIDE");
+}
 
+QString limitNotes() {
+    return QStringLiteral(R"GUIDE(
 ### Limits
 - No text conditioning, and no regenerating bars in the middle: it only
   continues forward from the end of the prompt.
@@ -180,8 +233,11 @@ like this:
   MidiPilot AI (base URL https://router.huggingface.co/v1) with "Share this
   token with the MidiCreator" ticked gives them their own account's quota.
   Without a ticked profile the runs are anonymous.
-)GUIDE")
-    + QStringLiteral(R"GUIDE(
+)GUIDE");
+}
+
+QString modelNotes() {
+    return QStringLiteral(R"GUIDE(
 ### Two models: midi-composer and Orpheus
 - model "Orpheus Large Fine-Tuned Model" (best quality), "Orpheus Large Base
   Model" or "Orpheus Medium Base Model" (faster) selects the Orpheus Music
@@ -222,7 +278,39 @@ like this:
 - Everything else (compose, continue, insert, build_song) works the same; in a
   build_song plan put the exact name in "model".
 )GUIDE")
-           + installedNative() + transcription();
+           + GeneratorGuide::installedNative();
+}
+
+const QString kTopicGenerate = QStringLiteral("generate");
+const QString kTopicSongs = QStringLiteral("songs");
+const QString kTopicModels = QStringLiteral("models");
+const QString kTopicTranscribe = QStringLiteral("transcribe");
+
+} // namespace
+
+QString GeneratorGuide::markdown() {
+    return introAndCost() + longJobsOverMcp() + toolsAndLevers() + wholeSongs() + limitNotes() + modelNotes()
+           + transcription();
+}
+
+QStringList GeneratorGuide::topics() {
+    return {kTopicGenerate, kTopicSongs, kTopicModels, kTopicTranscribe};
+}
+
+QString GeneratorGuide::section(const QString &topic) {
+    if (topic == kTopicGenerate) {
+        return introAndCost() + toolsAndLevers() + limitNotes();
+    }
+    if (topic == kTopicSongs) {
+        return wholeSongs();
+    }
+    if (topic == kTopicModels) {
+        return modelNotes();
+    }
+    if (topic == kTopicTranscribe) {
+        return transcription();
+    }
+    return QString();
 }
 
 QString GeneratorGuide::transcription() {
@@ -248,6 +336,12 @@ recording's length on a graphics card, about its length on the processor.
   the MIDI must stay in sync with the audio file.
 - The time signature can come back as only "likely" or not at all: check the
   result's hints and give `beatsPerBar` when the user knows the meter.
+- The tracked tempo is twice or half the song's: `tempoScale` "half" or "double".
+  The bars start on the wrong beat: `barShift` (-3..3 beats). The result lists
+  `tempo.barsWithAnotherLength` (bars the grid made longer or shorter to stay on
+  the downbeats) - tell the user about them.
+- `get_transcription_options` returns `audioFormats`, the file types this
+  installation can read. Network paths are refused: the file must be on this PC.
 - `quantize` snaps the notes to the beat's subdivision - tidy, less feel.
 - `readings` (1-4) is the lever for accuracy: the model reads the recording that
   many times, each time cut into its 5 s pieces at other places. One reading misses
@@ -274,9 +368,11 @@ recording's length on a graphics card, about its length on the processor.
   transcription with `readings: 3` the answer comes at once) and says for the
   document you are BOUND to how many readings have each note, and what several
   readings heard that is not there. Work like this:
-  0. after `transcribe_audio`, bind to the new tab first (`switch_document` with
-     the `documentIndex` it returned) - otherwise you check and edit the document
-     you had before; the answer's `documentName` says which one it was;
+  0. after `transcribe_audio`, move to the new tab first - MidiPilot:
+     `switch_document` with the `documentIndex` it returned; MCP clients:
+     `get_editor_state`, which binds the session to the active tab - otherwise
+     you check and edit the document you had before; the answer's `documentName`
+     says which one it was;
   1. call it without edit arguments; read the totals, the numbers per track and
      the measures that fit worst;
   2. if most notes are in no reading, the document does not line up with the

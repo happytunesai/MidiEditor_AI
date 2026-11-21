@@ -140,6 +140,100 @@ private slots:
         QVERIFY(s.contains(QStringLiteral("positive-rejection")));
         QVERIFY(s.contains(QStringLiteral("sequential-tools")));
     }
+
+    // ---- the dispatch gate: only an offered tool runs ----------------
+
+    // Both list formats give their names: what an agent run sends to a
+    // provider ({function: {name}}) and what the MCP server answers to
+    // tools/list ({name}).
+    void toolNames_readsBothListFormats() {
+        const QJsonArray openAi{
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("function")},
+                        {QStringLiteral("function"),
+                         QJsonObject{{QStringLiteral("name"), QStringLiteral("get_editor_state")}}}},
+            QJsonObject{{QStringLiteral("type"), QStringLiteral("function")},
+                        {QStringLiteral("function"),
+                         QJsonObject{{QStringLiteral("name"), QStringLiteral("insert_events")}}}}};
+        QCOMPARE(AgentToolPolicyUtil::toolNames(openAi),
+                 QStringList({QStringLiteral("get_editor_state"), QStringLiteral("insert_events")}));
+
+        const QJsonArray mcp{
+            QJsonObject{{QStringLiteral("name"), QStringLiteral("get_editor_state")},
+                        {QStringLiteral("inputSchema"), QJsonObject{}}},
+            QJsonObject{{QStringLiteral("name"), QStringLiteral("switch_document")}},
+            QJsonObject{{QStringLiteral("description"), QStringLiteral("nameless entry")}}};
+        QCOMPARE(AgentToolPolicyUtil::toolNames(mcp),
+                 QStringList({QStringLiteral("get_editor_state"), QStringLiteral("switch_document")}));
+        QVERIFY(AgentToolPolicyUtil::toolNames(QJsonArray{}).isEmpty());
+    }
+
+    void unlistedToolRefusal_letsAnOfferedToolThrough() {
+        const QStringList offered{QStringLiteral("get_editor_state"), QStringLiteral("write_passage")};
+        for (ToolCaller caller : {ToolCaller::Agent, ToolCaller::Creator, ToolCaller::Mcp}) {
+            QVERIFY(AgentToolPolicyUtil::unlistedToolRefusal(QStringLiteral("write_passage"),
+                                                             offered, caller).isEmpty());
+        }
+    }
+
+    // Each caller is refused in its own words: a Creator run is pointed at
+    // the MIDI model's tool, an MCP client at tools/list - and none of them
+    // gets a success or a silent pass.
+    void unlistedToolRefusal_refusesPerCaller() {
+        // what an MCP session is offered while the generator opt-in is off:
+        // no generator tool, and never a Creator tool
+        const QJsonArray mcpList{
+            QJsonObject{{QStringLiteral("name"), QStringLiteral("get_editor_state")}},
+            QJsonObject{{QStringLiteral("name"), QStringLiteral("insert_events")}},
+            QJsonObject{{QStringLiteral("name"), QStringLiteral("switch_document")}}};
+        const QStringList mcpNames = AgentToolPolicyUtil::toolNames(mcpList);
+        for (const QString &tool : {QStringLiteral("write_passage"),
+                                    QStringLiteral("add_instrument_track"),
+                                    QStringLiteral("generate_midi"), QStringLiteral("build_song")}) {
+            const QJsonObject r = AgentToolPolicyUtil::unlistedToolRefusal(tool, mcpNames,
+                                                                           ToolCaller::Mcp);
+            QCOMPARE(r.value(QStringLiteral("success")).toBool(true), false);
+            QVERIFY(r.value(QStringLiteral("notOffered")).toBool());
+            const QString error = r.value(QStringLiteral("error")).toString();
+            QVERIFY2(error.contains(QStringLiteral("Tool '") + tool + QStringLiteral("'")),
+                     qPrintable(error));
+            QVERIFY2(error.contains(QStringLiteral("not offered to this session")), qPrintable(error));
+            QVERIFY2(error.contains(QStringLiteral("tools/list")), qPrintable(error));
+        }
+
+        // a Creator run that returns an editing tool
+        const QStringList creatorNames{QStringLiteral("get_editor_state"), QStringLiteral("write_passage"),
+                                       QStringLiteral("add_instrument_track")};
+        QJsonObject r = AgentToolPolicyUtil::unlistedToolRefusal(QStringLiteral("insert_events"),
+                                                                 creatorNames, ToolCaller::Creator);
+        QCOMPARE(r.value(QStringLiteral("success")).toBool(true), false);
+        QString error = r.value(QStringLiteral("error")).toString();
+        QVERIFY2(error.contains(QStringLiteral("not available in Creator mode")), qPrintable(error));
+        QVERIFY2(error.contains(QStringLiteral("write_passage")), qPrintable(error));
+        // it names no tool that is outside the Creator's list - but for the refused one
+        QString rest = error;
+        rest.remove(QStringLiteral("'insert_events'"));
+        for (const QString &foreign : {QStringLiteral("insert_events"), QStringLiteral("replace_events"),
+                                       QStringLiteral("switch_document"),
+                                       QStringLiteral("generate_midi")}) {
+            QVERIFY2(!rest.contains(foreign), qPrintable(error));
+        }
+
+        // an Agent run that returns a tool of another mode
+        r = AgentToolPolicyUtil::unlistedToolRefusal(QStringLiteral("write_passage"),
+                                                     QStringList{QStringLiteral("insert_events")},
+                                                     ToolCaller::Agent);
+        error = r.value(QStringLiteral("error")).toString();
+        QVERIFY2(error.contains(QStringLiteral("not in this run's tool list")), qPrintable(error));
+        QVERIFY(r.value(QStringLiteral("notOffered")).toBool());
+
+        // nothing offered at all: nothing runs
+        QVERIFY(!AgentToolPolicyUtil::unlistedToolRefusal(QStringLiteral("get_editor_state"),
+                                                          QStringList(), ToolCaller::Agent).isEmpty());
+        // the name is input and is quoted as it came, placeholders included
+        r = AgentToolPolicyUtil::unlistedToolRefusal(QStringLiteral("tool%1"), QStringList(),
+                                                     ToolCaller::Mcp);
+        QVERIFY(r.value(QStringLiteral("error")).toString().contains(QStringLiteral("'tool%1'")));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestAgentToolPolicy)

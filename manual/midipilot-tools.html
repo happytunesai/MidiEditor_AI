@@ -91,6 +91,13 @@ at the MCP server that hands the same set to external AI clients.
 In Agent mode, the AI has access to <b>39 tools</b> (32 core + <code>switch_document</code> + 6 FFXIV-specific) for inspecting and modifying MIDI files and for creating, opening, saving and closing documents. The 32 core tools are the same ones exposed over the <a href="mcp-server.html">MCP server</a>; <code>switch_document</code> is the one tool each side defines for itself, because it behaves differently there (see its row below):
 </p>
 
+<p>
+The list that goes with a request is also what the AI may run: a call to a tool that is not in the
+current list - an FFXIV tool while FFXIV mode is off, a generator tool while its box is not ticked, a
+tool of another MidiPilot mode - is refused with an answer that says so, and the AI goes on with the
+tools it has.
+</p>
+
 <table>
 <tr><th>Tool</th><th>Description</th></tr>
 <tr><td><code>get_editor_state</code></td><td>Read file info, tracks, tempo, time signature, cursor position, and the selected-event count</td></tr>
@@ -137,12 +144,19 @@ In Agent mode, the AI has access to <b>39 tools</b> (32 core + <code>switch_docu
 <h3 id="generator-tools">Generator and transcription tools</h3>
 
 <p>
-Seven more tools hand the <a href="midicreator.html">MidiCreator</a> models and the
+Nine more tools hand the <a href="midicreator.html">MidiCreator</a> models and the
 <a href="transcribe.html">transcriber</a> to the AI. They appear for MidiPilot's Agent mode and for MCP
 clients when the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> on the
-MidiCreator tab (group <b>Connection</b>) is ticked. Together with them the AI gets a guide on how to
-steer the models - what a prompt is for a model that reads no text, which knob does what, and to ask
-before it generates repeatedly.
+MidiCreator tab (group <b>Connection</b>) is ticked. In these jobs the MIDI model writes the notes;
+the AI plans, sets the knobs, judges the variants and picks.
+</p>
+
+<p>
+Together with the tools the AI gets a guide on how to steer the models - what a prompt is for a model
+that reads no text, which knob does what, and to ask before it generates repeatedly. MidiPilot carries
+the short rules with every request and reads the part of the guide a task needs with a tool of its
+own, <code>get_midicreator_guide</code> (generating, whole songs, the models, transcribing). MCP
+clients read the whole guide as the resource <code>midi://midicreator-guide</code>.
 </p>
 
 <table>
@@ -162,6 +176,14 @@ before it generates repeatedly.
 A generation on a Hugging Face Space uses the GPU quota of the account set in the
 <a href="midicreator.html#connection">Connection</a> group; models on this PC and all transcription
 tools run locally.
+</p>
+
+<p>
+A variant opened as a new document, a built song and a transcription each open in a new tab, and the
+tool's answer names that tab. The AI keeps working on the document it had until it moves there:
+MidiPilot with <code>switch_document</code>, which the chat announces, an MCP client with
+<code>get_editor_state</code>. A continuation is inserted into the document its generation was
+started on, and the answer says so when the AI is working on another one.
 </p>
 
 <h4 id="long-jobs">Jobs that take longer than one tool call</h4>

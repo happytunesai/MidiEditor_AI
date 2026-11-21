@@ -5,8 +5,9 @@
  * Audio transcription: one job at a time - a
  * recording in, a MIDI file out.
  *
- *   1. the audio file is decoded (Qt Multimedia: wav, mp3, flac, ogg, m4a, ...)
- *      and mixed to one channel,
+ *   1. the audio file is decoded (Qt Multimedia: wav, mp3, flac, m4a, ... -
+ *      what the installation's backend reads, readableEndings()) and mixed to
+ *      one channel,
  *   2. a worker thread resamples it to 16 kHz the way the model's own loader
  *      does (AudioResample), loads the model and transcribes
  *      (MuScriptorGenerator),
@@ -43,6 +44,10 @@ class QAudioBuffer;
 class QAudioDecoder;
 class QThread;
 
+namespace OrtShared {
+class Interrupt;
+}
+
 class TranscribeService : public QObject {
     Q_OBJECT
 
@@ -63,6 +68,14 @@ public:
         bool quantize = false;     ///< Detect: snap the notes onto the subdivision of the beat they sit on
         double quantizeStrength = 1.0;  ///< how far towards the grid: 1 = all the way, 0.5 = halfway
         int beatsPerBar = 0;       ///< Detect: > 0 = this many quarters in a bar instead of the detected meter
+        /** Detect: 0.5 = the tracker counted twice as fast as the music is felt
+         *  (every other beat is the beat), 2 = half as fast (a beat between
+         *  every two); anything else = the beats as tracked. */
+        double beatScale = 1.0;
+        /** Detect: every bar line this many beats later (negative: earlier)
+         *  than the tracked downbeats, -BeatGrid::kMaxBarShift to
+         *  kMaxBarShift - for bars that start on the wrong beat. */
+        int barShift = 0;
         QString beatFolder;        ///< instead of the installed beat tracker (tests, tools)
         /** 1 - kMaxReadings: how often the model reads the recording. Reading k
          *  of n has k * 5 / n seconds of silence in front, so its chunks cut the
@@ -118,6 +131,9 @@ public:
         bool steady = true;        ///< false: a tempo map follows the performance
         int tempoChanges = 1;
         double barOffset = 0.0;    ///< seconds the music starts later in the file than in the recording
+        /** The bars written with another length, where the tracked downbeats
+         *  moved to another beat of the bar: the bar lines follow them. */
+        std::vector<BeatGrid::BarShift> barShifts;
         double onsetDelay = 0.0;   ///< seconds the notes were moved back onto the beats
         int subdivision = 0;       ///< steps per beat the notes sit on (0 = none found)
         bool quantized = false;
@@ -162,10 +178,26 @@ public:
      *  \a readings readings? */
     bool hasEvidenceFor(const QString &audioPath, const QString &model, int readings) const;
 
-    /** The file-dialog filter of the audio formats worth trying. */
+    /** The endings of the audio files this installation reads. Which formats
+     *  Qt Multimedia decodes depends on the backend it runs with - its own
+     *  decoders, or only the codecs of the operating system - and that is a
+     *  matter of the installation, not of the build: asked from Qt once. */
+    static QStringList readableEndings();
+    /** The file-dialog filter of readableEndings(). */
     static QString fileFilter();
-    /** True for a file name that looks like audio (drag and drop). */
+    /** True for a file name that looks like audio, whether or not this
+     *  installation reads the format (a recording is not a document). */
     static bool isAudioFile(const QString &path);
+    /** True for a file name with one of readableEndings(). */
+    static bool isReadableAudioFile(const QString &path);
+    /** Empty for a file isReadableAudioFile() takes; else the sentence that
+     *  says so and names the formats that work. */
+    static QString unreadableReason(const QString &path);
+    /** A path a tool's caller gave: empty when it may be looked at, else the
+     *  error for the caller. Refused - before anything touches the file
+     *  system - are paths on another machine and device paths, relative paths
+     *  and files that are no audio by their ending. */
+    static QString toolPathError(const QString &path);
 
     // ---- pure helpers (unit-tested) --------------------------------------------
     /** The readings that must have a note: \a wanted when it is 1..\a readings,
@@ -188,10 +220,28 @@ public:
     /** Seconds of silence in front of reading \a index of \a readings: the
      *  chunk cuts spread evenly over the chunk length. */
     static double readingShift(int index, int readings);
+    /** What \a request asks of the beat grid: the tempo map, snapping, a given
+     *  meter, half or double the tracked tempo, the bar lines moved. */
+    static BeatGrid::Options gridOptionsFor(const Request &request);
+    /** Result::barShifts in words, for a summary: which bars got another
+     *  length and why. Empty when there are none. */
+    static QString barShiftSummary(const std::vector<BeatGrid::BarShift> &shifts);
     /** Interleaved samples of \a sampleFormat (QAudioFormat::SampleFormat as
      *  int: 1 = UInt8, 2 = Int16, 3 = Int32, 4 = Float) appended to \a mono as
      *  the mean of the channels, scaled to [-1, 1]. */
     static void appendMono(const void *data, qsizetype frames, int channels, int sampleFormat, std::vector<float> *mono);
+    /** readableEndings() for a backend that names \a decodableFormats
+     *  (QMediaFormat::FileFormat as int) as what it decodes. */
+    static QStringList endingsFor(const QList<int> &decodableFormats);
+    /** A file that says it lasts \a milliseconds is refused before it is
+     *  decoded? Only when it is clearly over kMaxMinutes: a file may only
+     *  estimate its length, and the samples that were decoded stay the exact
+     *  count. */
+    static bool isTooLong(qint64 milliseconds);
+    /** The samples to make room for when a file of \a sampleRate says it lasts
+     *  \a milliseconds (0 when either is not known) - never more than the
+     *  longest recording taken. */
+    static size_t samplesToReserve(qint64 milliseconds, int sampleRate);
 
 signals:
     void started();
@@ -206,6 +256,7 @@ signals:
 private:
     explicit TranscribeService(QObject *parent = nullptr);
     void onBufferReady();
+    void onDurationKnown(qint64 milliseconds);
     void onDecoded();
     void fail(const QString &error);
     void releaseDecoder();
@@ -214,6 +265,8 @@ private:
     QAudioDecoder *_decoder = nullptr;
     std::vector<float> _mono;      ///< the recording, one channel, at _sampleRate
     int _sampleRate = 0;
+    qint64 _durationMs = 0;        ///< what the file says it lasts (0 = not known)
+    int _readShown = -1;           ///< the share of the file read that the status last named (percent)
     bool _busy = false;
     bool _decoding = false;
     int _generation = 0;           ///< a late result of a cancelled job is dropped
@@ -224,6 +277,9 @@ private:
     QElapsedTimer _timer;
     QPointer<QThread> _worker;
     std::shared_ptr<std::atomic<bool>> _cancel;
+    /** The job's stop request: the transcriber and the beat tracker have it,
+     *  so a cancel ends a model run that is in flight. */
+    std::shared_ptr<OrtShared::Interrupt> _stop;
     std::shared_ptr<MuScriptorGenerator> _generator;
     std::function<QString()> _blocker;
 };

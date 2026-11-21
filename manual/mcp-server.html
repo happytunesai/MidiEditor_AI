@@ -323,7 +323,9 @@ FFXIV mode was switched.
 
 <p>
 A tool call that names a parameter the tool does not have is refused with an error that lists the
-tool's parameters, and nothing is changed.
+tool's parameters, and nothing is changed. The server runs the tools of its current
+<code>tools/list</code>: a call that names any other tool is answered with an error that points the
+client to <code>tools/list</code>, and nothing is started.
 </p>
 
 <p>
@@ -437,7 +439,15 @@ transcriber</b> on the <a href="midicreator.html#ai-tools">MidiCreator</a> tab i
 <code>compare_with_recording</code>. They let a client generate music with the MIDI-generation models,
 have the editor's planner write a song plan and build the whole song from it, transcribe a recording
 into MIDI, and check a document against its recording. The table in the
-<a href="midipilot-tools.html#generator-tools">AI Tools Reference</a> describes each one.
+<a href="midipilot-tools.html#generator-tools">AI Tools Reference</a> describes each one, and the
+resource <code>midi://midicreator-guide</code> tells a client how to steer the models. The server
+announces the nine tools coming and going with <code>notifications/tools/list_changed</code>.
+</p>
+
+<p>
+A result that opens a new tab - a variant opened as a new document, a built song, a transcription -
+names the tab's index. The new tab is the active one; call <code>get_editor_state</code> to bind the
+session to it before reading or editing it.
 </p>
 
 <p>
@@ -464,6 +474,7 @@ so state and edits stay in step even if you switch tabs in the editor meanwhile.
     <tr><td><code>midi://tracks</code></td><td>Track list with names, channels, and event counts</td></tr>
     <tr><td><code>midi://config</code></td><td>FFXIV mode status, file path, ticks per beat, current tempo</td></tr>
     <tr><td><code>midi://ffxiv-guide</code></td><td>The FFXIV arrangement guide: hard constraints (8 tracks, monophonic, C3-C6, exact instrument names), drums, guitar variant switches, register and density guidance, and the order of work - the same knowledge the built-in MidiPilot agent gets. AI clients should read this before arranging for FFXIV</td></tr>
+    <tr><td><code>midi://midicreator-guide</code></td><td>The guide to the generator and transcription tools: how a model that reads no text is steered (the music it continues, the frame it composes in, randomness, seed), recipes, whole songs, the models, cost and limits, and how a transcription is cleaned up against its recording. Listed while the generator and transcription tools are offered. AI clients should read this before generating or transcribing</td></tr>
 </table>
 
 <hr>

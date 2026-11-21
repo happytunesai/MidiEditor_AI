@@ -21,6 +21,7 @@
 
 #include <QString>
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -64,6 +65,12 @@ public:
     /** \a samples with \a pad samples mirrored at each end (the edge sample
      *  itself not repeated), as torch.stft(center=True) pads. */
     static std::vector<float> reflectPadded(const std::vector<float> &samples, int pad);
+    /** \a count samples from position \a first of \a samples (it may be
+     *  negative), with the positions before the start and after the end
+     *  mirrored as reflectPadded() mirrors them: the part of the padded
+     *  signal one run of frames reads, without the padded copy of it all. */
+    static std::vector<float> mirroredWindow(const std::vector<float> &samples, std::ptrdiff_t first,
+                                             std::ptrdiff_t count);
     /** The chunks' logits put back together: every chunk's inner part (its
      *  border frames dropped) at its place, an earlier chunk winning over a
      *  later one. \a chunks[i] = the logits of BeatGrid::splitPiece()[i]. */

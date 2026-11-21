@@ -192,8 +192,27 @@ QString AgentRunner::taskTypeName(TaskType taskType)
     case TaskType::Edit: return QStringLiteral("edit");
     case TaskType::Analysis: return QStringLiteral("analysis");
     case TaskType::Repair: return QStringLiteral("repair");
+    case TaskType::Creator: return QStringLiteral("creator");
     }
     return QStringLiteral("edit");
+}
+
+AgentRunner::AgentWorkingState AgentRunner::creatorWorkingState(const QString &userMessage)
+{
+    AgentWorkingState state;
+    state.goal = compactText(userMessage, 260);
+    state.taskType = TaskType::Creator;
+    // Only tools of the Creator's own list are named here, and nothing about
+    // FFXIV limits: the MIDI model writes a normal MIDI passage either way,
+    // and the tools that sentence points to are not part of this mode.
+    state.activeConstraints = QStringLiteral(
+        "Creator mode: the MIDI model writes every note. Never write notes "
+        "yourself - not in a tool call and not in your answer. Bars change "
+        "only through write_passage, and the user picks the variant.");
+    state.nextStepHint = QStringLiteral(
+        "Call write_passage with the bars and channels the user means (null = "
+        "the selection or the cursor); after the user's pick answer briefly.");
+    return state;
 }
 
 AgentRunner::AgentWorkingState AgentRunner::initialWorkingState(const QString &userMessage,
@@ -366,6 +385,59 @@ void AgentRunner::updateWorkingStateFromToolResult(AgentWorkingState &state,
     } else if (toolName == QStringLiteral("close_document")) {
         appendFact(state, QStringLiteral("Closed document #%1 - later indexes moved down")
                               .arg(result.value(QStringLiteral("closedIndex")).toInt(-1)));
+    } else if (toolName == QStringLiteral("write_passage")) {
+        // The Creator's one writing step ends with the user's decision. Without
+        // a branch of its own the state kept saying "Call write_passage ..."
+        // after it - an invitation to generate a second time unasked (quota,
+        // another pick window), most of all after "Keep None".
+        const QString bars = QStringLiteral("bars %1-%2")
+                                 .arg(result.value(QStringLiteral("firstBar")).toInt(0))
+                                 .arg(result.value(QStringLiteral("lastBar")).toInt(0));
+        const QString kept = result.value(QStringLiteral("kept")).toString();
+        if (!kept.isEmpty()) {
+            appendFact(state, QStringLiteral("write_passage: the user kept %1 for %2").arg(kept, bars));
+            state.nextStepHint = QStringLiteral(
+                "Answer briefly: which variant was kept and for which bars, and offer a "
+                "next step. Do not call write_passage again unless the user asks for more.");
+        } else {
+            appendFact(state, QStringLiteral("write_passage: the user kept none of the variants - %1 "
+                                             "are as they were").arg(bars));
+            state.nextStepHint = QStringLiteral(
+                "Ask briefly what should be different. Do not call write_passage again "
+                "before the user has answered.");
+        }
+    } else if (toolName == QStringLiteral("add_instrument_track")) {
+        const int channel = result.value(QStringLiteral("channel")).toInt(-1);
+        // Name concatenated, never .arg()-substituted (model input).
+        appendFact(state, QStringLiteral("Added the empty track %1 on channel %2: ")
+                              .arg(result.value(QStringLiteral("trackIndex")).toInt(-1))
+                              .arg(channel)
+                              + result.value(QStringLiteral("trackName")).toString());
+        state.nextStepHint = QStringLiteral(
+            "Call write_passage with channels: [%1] and the bars the new part should play.")
+            .arg(channel);
+    } else if (toolName == QStringLiteral("apply_generated_variant")
+               || toolName == QStringLiteral("build_song")
+               || toolName == QStringLiteral("transcribe_audio")) {
+        // A generator result that lives in another tab than the one this run
+        // is bound to: the run does not follow it by itself, and a model that
+        // is told "the song is open" reads and edits its old document.
+        const QJsonValue index = result.value(QStringLiteral("documentIndex"));
+        if (result.value(QStringLiteral("otherDocument")).toBool(false)) {
+            appendFact(state, QStringLiteral("%1 wrote into document #%2, not the document this run "
+                                             "is bound to")
+                                  .arg(toolName).arg(index.toInt(-1)));
+            state.nextStepHint = QStringLiteral(
+                "To read or edit the inserted notes, call switch_document with that index first.");
+        } else if (index.isDouble() && index.toInt(-1) >= 0
+                   && args.value(QStringLiteral("mode")).toString() != QStringLiteral("insert")) {
+            appendFact(state, QStringLiteral("%1 opened document #%2 in a new tab (the run is still "
+                                             "bound to its previous document)")
+                                  .arg(toolName).arg(index.toInt()));
+            state.nextStepHint = QStringLiteral(
+                "Before reading or editing the new document, call switch_document with index %1.")
+                .arg(index.toInt());
+        }
     } else if (toolName == QStringLiteral("switch_document")) {
         if (!result.value(QStringLiteral("alreadyBound")).toBool(false)) {
             // Title concatenated, never .arg()-substituted (file-name input).
@@ -470,13 +542,12 @@ void AgentRunner::run(const QString &systemPrompt,
     _lastWriteToolSignature.clear();
     _repeatedWriteToolCalls = 0;
     _consecutiveIncompleteWrites = 0;
-    _workingState = initialWorkingState(userMessage, systemPrompt);
-    if (_creatorMode) {
-        // the Creator writes through the MIDI model, not with insert_events
-        _workingState.nextStepHint = QStringLiteral(
-            "Call write_passage with the bars and channels the user means (null = the selection or the cursor); "
-            "after the user's pick answer briefly.");
-    }
+    // The Creator writes through the MIDI model, not with insert_events: its
+    // state is its own from the first step (creatorWorkingState() says why),
+    // and the model policy below must not write an editing run's note-object
+    // constraints over it.
+    _workingState = _creatorMode ? creatorWorkingState(userMessage)
+                                 : initialWorkingState(userMessage, systemPrompt);
 
     // Phase 46 follow-up — mid-run FFXIV-mode switching. The caller appends
     // EditorContext::ffxivContext() to `systemPrompt` exactly when the mode is
@@ -521,10 +592,12 @@ void AgentRunner::run(const QString &systemPrompt,
              AgentToolPolicyUtil::describe(_policy),
              _profileDisallowsPitchBend ? QStringLiteral("1") : QStringLiteral("0"));
 
-    if (_policy.sanitizeRejectionGuidance) {
+    if (_policy.sanitizeRejectionGuidance && !_creatorMode) {
         // Phase 31: scrub the default working state so that the very first
         // request to gpt-5.5* contains no `pitch_bend` token, which would
         // otherwise re-anchor the model on the broken behaviour.
+        // Not for a Creator run: its state has no such token, and this text
+        // orders note objects - what that mode forbids.
         _workingState.activeConstraints = QStringLiteral(
             "Composition writes require at least one note object with explicit "
             "pitch, velocity, duration, and tick. After a rejected write, "
@@ -589,7 +662,13 @@ void AgentRunner::rebuildToolSchemas()
     // appends its OWN switch_document with the activate-the-tab contract.
     schemaOpts.includeDocumentSwitch = !_creatorMode;
     schemaOpts.creator = _creatorMode;
+    // The agent's reader for the generator guide (offered only while the
+    // generator tools are); the system prompt has just the primer.
+    schemaOpts.includeGeneratorGuide = !_creatorMode;
     _tools = ToolDefinitions::toolSchemas(schemaOpts);
+    // What continueToolBatch() checks every call against: sending a list is
+    // an offer, and only this makes it the run's permission.
+    _toolNames = AgentToolPolicyUtil::toolNames(_tools);
 }
 
 void AgentRunner::applyFfxivModeChange(bool enabled)
@@ -832,7 +911,7 @@ void AgentRunner::onApiError(const QString &error)
         // Inject a corrective hint as a synthetic user message so the
         // assistant sees concrete feedback in its context. We keep it
         // short to avoid bloating prompt tokens.
-        QString hint = hintForRetry(kind, error);
+        QString hint = hintForRetry(kind, error, _creatorMode);
         // Claude gets the state appended by sendNextRequest() and keeps it -
         // repeating it inside the hint would store it twice.
         if (!hint.isEmpty() && !AiClient::isAnthropicProvider(_client->provider()))
@@ -917,8 +996,37 @@ AgentRunner::RetryKind AgentRunner::classifyError(const QString &error)
     return RetryKind::None;
 }
 
-QString AgentRunner::hintForRetry(RetryKind kind, const QString &rawError)
+QString AgentRunner::hintForRetry(RetryKind kind, const QString &rawError, bool creatorMode)
 {
+    if (creatorMode) {
+        // A Creator run has no event-writing tool: the hints below, which
+        // teach how to split insert_events calls, would name one to it.
+        switch (kind) {
+        case RetryKind::Malformed:
+            return QStringLiteral(
+                "Your previous tool call was rejected as malformed by the API "
+                "(error: %1). Please retry: emit a single well-formed function "
+                "call with valid JSON arguments, null for every optional value "
+                "you do not set, and plain numbers for bars and channels.")
+                .arg(rawError.left(200));
+        case RetryKind::MaxTokens:
+        case RetryKind::ToolCallCutOff:
+            return QStringLiteral(
+                "Your previous response was cut off before it ended. Retry with "
+                "one short tool call: write_passage takes a few numbers and a "
+                "description of 3-8 words - the MIDI model writes the notes, "
+                "you never list any.");
+        case RetryKind::Empty:
+            return QStringLiteral(
+                "Your previous response contained no text and no tool call. "
+                "Please retry - emit one tool call to make progress, or a final "
+                "text answer if the work is complete.");
+        case RetryKind::Network:
+        case RetryKind::None:
+            return QString();
+        }
+        return QString();
+    }
     switch (kind) {
     case RetryKind::Malformed:
         return QStringLiteral(
@@ -1021,9 +1129,18 @@ void AgentRunner::continueToolBatch()
         _currentStep++;
         emit stepStarted(_currentStep, decorateStepLabel(buildStepLabel(toolName, args)));
 
-        QJsonObject result;
-        const bool isWriteTool = toolName == QStringLiteral("insert_events")
-                              || toolName == QStringLiteral("replace_events");
+        // The gate comes first: only a tool of this run's own list runs. The
+        // list sent with the request is an offer the model need not keep to -
+        // a name can come from an earlier turn, from training or from a hint -
+        // and before this check a Creator run that returned insert_events had
+        // the language model write notes, and switch_document re-bound a run
+        // that was never given it. A refused call still gets its tool result,
+        // so the conversation stays well-formed and the model can go on.
+        QJsonObject result =
+            AgentToolPolicyUtil::unlistedToolRefusal(toolName, _toolNames, caller());
+        const bool isWriteTool = result.isEmpty()
+                              && (toolName == QStringLiteral("insert_events")
+                                  || toolName == QStringLiteral("replace_events"));
         if (isWriteTool) {
             // WHY: the signature must name the document the write lands on.
             // switch_document re-binds _file mid-run, so the same payload
@@ -1112,15 +1229,17 @@ void AgentRunner::continueToolBatch()
         // An asynchronous tool (a network run that takes seconds) pauses the
         // batch here - the event loop keeps running - and its completion
         // resumes it with the result (startAsyncToolCall).
-        if (result.isEmpty() && ToolDefinitions::isAsyncTool(toolName)) {
+        if (result.isEmpty() && ToolDefinitions::isAsyncTool(toolName, caller())) {
             startAsyncToolCall(toolCallId, toolName, args);
             return;
         }
 
-        // Execute the tool unless the duplicate-call guard produced a
-        // corrective tool result above.
+        // Execute the tool unless the gate or the duplicate-call guard
+        // produced a tool result above. The executor is told who is calling
+        // and checks the call against that caller's list once more.
         if (result.isEmpty())
-            result = ToolDefinitions::executeTool(toolName, args, _file, _widget);
+            result = ToolDefinitions::executeTool(toolName, args, _file, _widget,
+                                                  QString(), caller());
 
         // v2.5.0: a save continues the bound tab on the written file (Save
         // As semantics), which renames it - keep the "[in ...]" step suffix
@@ -1143,6 +1262,11 @@ void AgentRunner::continueToolBatch()
             && result.value(QStringLiteral("success")).toBool(false)) {
             _pendingFfxivMode =
                 result.value(QStringLiteral("ffxivMode")).toBool() ? 1 : 0;
+            // The tool list itself follows at once (it is no message, so it
+            // may change mid-batch): a batch that switches the mode on and
+            // then calls an FFXIV tool keeps working under the gate above,
+            // and one that switches it off loses those tools right away.
+            rebuildToolSchemas();
         }
 
         // Phase 31: bounded-failure stop for gpt-5.5*. Count consecutive
@@ -1196,7 +1320,7 @@ void AgentRunner::startAsyncToolCall(const QString &toolCallId, const QString &t
     const quint64 generation = _runGeneration;
     QPointer<AgentRunner> self(this);
     _cancelAsyncTool = ToolDefinitions::executeToolAsync(
-        toolName, args, _file, _widget, QString(),
+        toolName, args, _file, _widget, QString(), caller(),
         [self, generation, toolCallId, toolName, args](const QJsonObject &result) {
             // A run that ended meanwhile (cancel, error, a new run) drops it;
             // cleanup() also cancels the tool, so this is the belt to it.
@@ -1218,7 +1342,7 @@ bool AgentRunner::finishToolCall(const QString &toolCallId, const QString &toolN
 {
     logAgentToolResult(_currentStep, toolName, result);
     updateWorkingStateFromToolResult(_workingState, toolName, args, result);
-    if (_policy.sanitizeRejectionGuidance) {
+    if (_policy.sanitizeRejectionGuidance && !_creatorMode) {
         // Phase 31: scrub `pitch_bend` mentions from the per-result state
         // hints so they never reach the gpt-5.5* prompt.
         if (_workingState.nextStepHint.contains(QStringLiteral("pitch_bend"))) {
@@ -1419,6 +1543,10 @@ QString AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &
     }
     if (toolName == "get_help_section") {
         return QStringLiteral("Read manual — %1").arg(args["page"].toString());
+    }
+    if (toolName == "get_midicreator_guide") {
+        // Topic concatenated, never .arg()-substituted (model input).
+        return QStringLiteral("Read MidiCreator guide — ") + args["topic"].toString().left(40);
     }
     if (toolName == "transpose_events") {
         const int semis = args["semitones"].toInt(0);

@@ -1,8 +1,8 @@
 #include "MidiPilotWidget.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 #include "../generator/CreatorTools.h"
-#include "../generator/GeneratorGuide.h"
 #include "../generator/GeneratorService.h"
+#include "../generator/GeneratorTools.h"
 #endif
 
 #include "../AppPaths.h"
@@ -2056,7 +2056,20 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     QJsonObject editorState;
     QJsonArray selectedEvents;
     QJsonObject surroundingEvents;
-    if (_file) {
+    // Creator mode: the agent only chooses bars, channels and a temperature -
+    // the MIDI model reads the notes itself, and write_passage takes the
+    // selection and the cursor from the document. Every selected and
+    // surrounding event in the message was thousands of tokens per turn that
+    // nothing used, sent again with each step and each later turn; a summary
+    // of the selection says all the agent decides by.
+    QJsonObject selectionSummary;
+    const bool creatorContext = currentMode() == QLatin1String("creator");
+    if (_file && creatorContext) {
+        editorState = EditorContext::captureState(_file, _mainWindow->matrixWidget());
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        selectionSummary = GeneratorTools::selectionSummary(_file);
+#endif
+    } else if (_file) {
         editorState = EditorContext::captureState(_file, _mainWindow->matrixWidget());
         QList<MidiEvent *> sel = Selection::instance()->selectedEvents();
         if (!sel.isEmpty()) {
@@ -2089,6 +2102,8 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         userPayload["editorState"] = editorState;
     if (!selectedEvents.isEmpty())
         userPayload["selectedEvents"] = selectedEvents;
+    if (!selectionSummary.isEmpty())
+        userPayload["selection"] = selectionSummary;
     if (!surroundingEvents.isEmpty())
         userPayload["surroundingEvents"] = surroundingEvents;
     // Phase 52: the attached files by name, in part order - image parts carry
@@ -2244,11 +2259,16 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
             agentPrompt += EditorContext::ffxivContext(hasDrums, hasGuitar);
         }
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-        // MidiCreator: the generator tools are in the schema while
-        // the user lets AI clients use them - the steering guide goes along
-        // (MCP clients read the same text as midi://midicreator-guide).
+        // MidiCreator: the generator tools are in the schema while the user
+        // lets AI clients use them. Only a short primer goes into the system
+        // prompt - that prompt is sent with every step of every run, and the
+        // whole guide in it cost several thousand tokens per step whatever
+        // the request was. The agent reads the part it needs with
+        // get_midicreator_guide (MCP clients: midi://midicreator-guide).
+        // The primer is constant text at the end of the prompt, so the part
+        // before it stays the same prefix for a provider's prompt cache.
         if (GeneratorService::aiToolsEnabled())
-            agentPrompt += QStringLiteral("\n\n") + GeneratorGuide::markdown();
+            agentPrompt += QStringLiteral("\n\n") + GeneratorTools::primer();
 #endif
         } // not the Creator mode
         if (!_customFileInstructions.isEmpty())
@@ -3514,6 +3534,25 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
         stepEntry[QStringLiteral("document")] = title;
         if (!_runOriginFile->path().isEmpty())
             stepEntry[QStringLiteral("documentPath")] = _runOriginFile->path();
+    }
+    // One step can land outside the run's bind without a switch: a generator
+    // insert goes into the document its job was started on (jobs are shared
+    // with the MidiCreator tab and other clients), and the result says so.
+    // That tab holds this step's undo entry - mark the step with it and count
+    // the document among the run's, so the run-end summary names it too.
+    if (_isAgentRunning && success && toolName == QStringLiteral("apply_generated_variant")
+        && result.value(QStringLiteral("otherDocument")).toBool(false)) {
+        MidiFile *written = documentFileByListIndex(
+            result.value(QStringLiteral("documentIndex")).toInt(-1));
+        if (written) {
+            stepEntry[QStringLiteral("document")] = documentTitleForFile(written);
+            if (!written->path().isEmpty())
+                stepEntry[QStringLiteral("documentPath")] = written->path();
+            else
+                stepEntry.remove(QStringLiteral("documentPath"));
+            if (!_runDocs.contains(written))
+                _runDocs.append(written);
+        }
     }
     _turnSteps.append(stepEntry);
 

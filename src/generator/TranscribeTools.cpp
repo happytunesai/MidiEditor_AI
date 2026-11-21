@@ -123,7 +123,9 @@ QJsonArray TranscribeTools::schemas() {
     QJsonObject p;
     p["audioPath"] = QJsonObject{
         {"type", "string"},
-        {"description", "Absolute path of the recording on this PC (wav, mp3, flac, ogg, m4a ...), at most 60 minutes."}};
+        {"description", "Absolute path of the recording on a drive of this PC (no network path): an audio file of at "
+                        "most 60 minutes - wav, mp3, flac, m4a ...; get_transcription_options lists the formats this "
+                        "installation reads."}};
     p["model"] = nullable(QJsonObject{{"type", "string"}},
                           "A transcription model by its exact name (get_transcription_options); null = the one "
                           "chosen in the Transcribe tab. The small model is fast, the medium one finds more of the "
@@ -146,6 +148,14 @@ QJsonArray TranscribeTools::schemas() {
     p["beatsPerBar"] = nullable(QJsonObject{{"type", "integer"}},
                                 "detect: quarter beats in a bar (2-7) when the detected time signature is wrong; "
                                 "null = detect it.");
+    p["tempoScale"] = nullable(QJsonObject{{"type", "string"}, {"enum", QJsonArray{"tracked", "half", "double"}}},
+                               "detect: tracked (default) = the beats as the tracker counted them. half = it counted "
+                               "twice as fast as the music is felt (the result's bpm is twice the song's): every "
+                               "other beat is the beat. double = it counted half as fast: a beat between every two. "
+                               "The notes stay where they are; tempo, beat lines and bars change.");
+    p["barShift"] = nullable(QJsonObject{{"type", "integer"}},
+                             "detect: moves every bar line by whole beats, -3 to 3 (positive = later), when the bars "
+                             "start on the wrong beat; null = on the tracked downbeats.");
     p["quantize"] = nullable(QJsonObject{{"type", "boolean"}},
                              "detect: snap note starts and ends onto the subdivision of the beat they sit on "
                              "(default false - the performance's timing is kept).");
@@ -187,8 +197,8 @@ QJsonArray TranscribeTools::schemas() {
 
     QJsonObject c;
     c["audioPath"] = nullable(QJsonObject{{"type", "string"}},
-                              "Absolute path of the recording on this PC; null = the recording that was transcribed or "
-                              "compared last in this session.");
+                              "Absolute path of the recording on a drive of this PC (no network path); null = the "
+                              "recording that was transcribed or compared last in this session.");
     c["readings"] = nullable(QJsonObject{{"type", "integer"}},
                              "1-4 (default 3): how many readings of the recording the notes are checked against. "
                              "When at least that many readings of this very file exist from this session (a "
@@ -224,8 +234,10 @@ QJsonArray TranscribeTools::schemas() {
     tools.append(makeTool(
         kCompare,
         "Checks the notes of the document THIS SESSION IS BOUND TO against a recording, to clean up a "
-        "transcription. After transcribe_audio opened a new tab, bind to it first (switch_document with the "
-        "documentIndex it returned) - the answer's documentName says which document was checked. The model "
+        "transcription. After transcribe_audio opened a new tab, bind to it first - MidiPilot's agent: "
+        "switch_document with the documentIndex it returned; an MCP client: get_editor_state (the new tab is the one "
+        "in front; switch_document alone does not bind an MCP session). The answer's documentName and documentIndex "
+        "say which document was checked. The model "
         "reads the recording several times (its 5 s pieces cut at other places each time); for every note of the "
         "document the question is how many readings have a note of that pitch starting there. Returns totals, numbers "
         "per track, the measures that fit worst, the notes no reading has and the notes several readings heard that "
@@ -240,7 +252,11 @@ QJsonArray TranscribeTools::schemas() {
 QString TranscribeTools::comparisonFromArgs(const QJsonObject &args, Comparison *comparison) {
     Comparison c;
     c.audioPath = args.value(QStringLiteral("audioPath")).toString().trimmed();
-    if (!c.audioPath.isEmpty() && !QFileInfo(c.audioPath).isAbsolute()) return QStringLiteral("audioPath must be an absolute path.");
+    if (!c.audioPath.isEmpty()) {
+        // the path's shape, before anything looks at the file system
+        const QString refused = TranscribeService::toolPathError(c.audioPath);
+        if (!refused.isEmpty()) return refused;
+    }
     c.model = args.value(QStringLiteral("model")).toString().trimmed();
     const auto integer = [&args](const char *name, int low, int high, int *out) {
         const QJsonValue v = args.value(QLatin1String(name));
@@ -286,7 +302,9 @@ QString TranscribeTools::requestFromArgs(const QJsonObject &args, TranscribeServ
     TranscribeService::Request r;
     r.audioPath = args.value(QStringLiteral("audioPath")).toString().trimmed();
     if (r.audioPath.isEmpty()) return QStringLiteral("audioPath is required (an absolute path on this PC).");
-    if (!QFileInfo(r.audioPath).isAbsolute()) return QStringLiteral("audioPath must be an absolute path.");
+    // the path's shape, before anything looks at the file system
+    const QString refused = TranscribeService::toolPathError(r.audioPath);
+    if (!refused.isEmpty()) return refused;
     r.model = args.value(QStringLiteral("model")).toString().trimmed();
 
     const QJsonValue list = args.value(QStringLiteral("instruments"));
@@ -324,6 +342,17 @@ QString TranscribeTools::requestFromArgs(const QJsonObject &args, TranscribeServ
     if (!isNull(bars)) {
         if (!bars.isDouble() || bars.toInt() < 2 || bars.toInt() > 7) return QStringLiteral("beatsPerBar must be 2-7 or null.");
         r.beatsPerBar = bars.toInt();
+    }
+    const QString scale = args.value(QStringLiteral("tempoScale")).toString();
+    if (scale == QLatin1String("half")) r.beatScale = 0.5;
+    else if (scale == QLatin1String("double")) r.beatScale = 2.0;
+    else if (!scale.isEmpty() && scale != QLatin1String("tracked"))
+        return QStringLiteral("tempoScale must be \"tracked\", \"half\" or \"double\".");
+    const QJsonValue shift = args.value(QStringLiteral("barShift"));
+    if (!isNull(shift)) {
+        if (!shift.isDouble() || double(shift.toInt()) != shift.toDouble() || qAbs(shift.toInt()) > BeatGrid::kMaxBarShift)
+            return QStringLiteral("barShift must be a whole number from -%1 to %1, or null.").arg(BeatGrid::kMaxBarShift);
+        r.barShift = shift.toInt();
     }
     r.quantize = args.value(QStringLiteral("quantize")).toBool(false);
     const QJsonValue strength = args.value(QStringLiteral("quantizeStrength"));
@@ -387,6 +416,22 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
         tempo[QStringLiteral("steady")] = result.steady;
         tempo[QStringLiteral("tempoChanges")] = result.tempoChanges;
         tempo[QStringLiteral("musicStartsLaterBySeconds")] = qRound(result.barOffset * 1000.0) / 1000.0;
+        if (result.request.beatScale == 0.5) tempo[QStringLiteral("tempoScale")] = QStringLiteral("half");
+        else if (result.request.beatScale == 2.0) tempo[QStringLiteral("tempoScale")] = QStringLiteral("double");
+        if (result.beatsPerBar > 0 && result.request.barShift != 0)
+            tempo[QStringLiteral("barLinesMovedByBeats")] = result.request.barShift;
+        if (!result.barShifts.empty()) {
+            // every bar the grid gave another length to keep the bar lines on the downbeats
+            QJsonArray bars;
+            for (const BeatGrid::BarShift &shift : result.barShifts) {
+                QJsonObject o;
+                o[QStringLiteral("bar")] = shift.bar;
+                o[QStringLiteral("beats")] = shift.beats;
+                o[QStringLiteral("atSeconds")] = qRound(shift.seconds * 10.0) / 10.0;
+                bars.append(o);
+            }
+            tempo[QStringLiteral("barsWithAnotherLength")] = bars;
+        }
         tempo[QStringLiteral("notesMovedBackMs")] = qRound(result.onsetDelay * 10000.0) / 10.0;
         if (result.subdivision > 0) tempo[QStringLiteral("notesSitOnBeatDividedBy")] = result.subdivision;
         tempo[QStringLiteral("quantized")] = result.quantized;
@@ -431,12 +476,19 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
                                     "again with `instruments` naming them."));
     }
     if (result.tempoDetected && result.beatsPerBar > 0 && !result.meterSure) {
-        hints.append(QStringLiteral("The time signature is only likely (see barsThatAgree). If the bars are wrong, "
-                                    "transcribe again with beatsPerBar."));
+        hints.append(QStringLiteral("The time signature is only likely (see barsThatAgree). If the bars have the "
+                                    "wrong length, transcribe again with beatsPerBar; if they start on the wrong "
+                                    "beat, with barShift."));
     }
     if (result.tempoDetected && result.beatsPerBar == 0) {
-        hints.append(QStringLiteral("No time signature could be told: bar lines are not aligned to downbeats. Give "
-                                    "beatsPerBar if the bars matter."));
+        hints.append(QStringLiteral("No time signature could be told: the beat lines sit on the beats, but there are "
+                                    "no bars to put on downbeats. Give beatsPerBar if the bars matter."));
+    }
+    if (result.tempoDetected && !result.barShifts.empty()) {
+        hints.append(QStringLiteral("%1 bar(s) got another length (tempo.barsWithAnotherLength): the tracked downbeats "
+                                    "moved to another beat of the bar there, and the bar lines follow them. Tell the "
+                                    "user which bars - such a bar is in the music, or it is where the tracker lost "
+                                    "the beat for a moment.").arg(int(result.barShifts.size())));
     }
     if (result.unfinishedChunks > 0) {
         hints.append(QStringLiteral("%1 passage(s) of 5 s were too dense for the model to finish - notes are missing "
@@ -475,6 +527,10 @@ QJsonObject TranscribeTools::execute(const QString &toolName, const QJsonObject 
     r[QStringLiteral("device")] = NativeDevice::preferred() == NativeDevice::Device::Cuda
                                       ? QStringLiteral("graphics card") : QStringLiteral("processor");
     r[QStringLiteral("instruments")] = instrumentNames();
+    // what Qt Multimedia decodes in this installation: other audio files are refused
+    QJsonArray formats;
+    for (const QString &ending : TranscribeService::readableEndings()) formats.append(ending);
+    r[QStringLiteral("audioFormats")] = formats;
     r[QStringLiteral("busy")] = TranscribeService::instance()->isBusy();
     r[QStringLiteral("maxMinutes")] = TranscribeService::kMaxMinutes;
     return r;
@@ -495,7 +551,13 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
         if (!error.isEmpty()) return deliverLater(failure(error));
         if (!file) return deliverLater(failure(QStringLiteral("No document is open.")));
         TranscribeService *service = TranscribeService::instance();
-        if (comparison.audioPath.isEmpty()) comparison.audioPath = service->evidence().audioPath;
+        if (comparison.audioPath.isEmpty()) {
+            comparison.audioPath = service->evidence().audioPath;
+        } else {
+            // a path the caller gave: only a format this installation reads
+            const QString unreadable = TranscribeService::unreadableReason(comparison.audioPath);
+            if (!unreadable.isEmpty()) return deliverLater(failure(unreadable));
+        }
         if (comparison.audioPath.isEmpty())
             return deliverLater(failure(QStringLiteral("No recording was transcribed or compared in this session yet: "
                                                        "give audioPath.")));
@@ -557,6 +619,8 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
     TranscribeService::Request request;
     bool openAsTab = true;
     QString error = requestFromArgs(args, &request, &openAsTab);
+    // an audio file by its name is not yet one this installation has a decoder for
+    if (error.isEmpty()) error = TranscribeService::unreadableReason(request.audioPath);
     if (error.isEmpty()) request.model = resolveModel(request.model, &error);
     if (!error.isEmpty()) return deliverLater(failure(error));
     request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;   // the tab does not open this job's result
@@ -579,11 +643,17 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
                 MidiFile *doc = mainWindow->openGeneratedDocument(result.midi, result.title, &openError);
                 if (doc) {
                     service->setResultDocument(doc);   // the tab's "Select Unsure" works on it
-                    r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(doc);
+                    const int index = mainWindow->documentListIndexOf(doc);
+                    r[QStringLiteral("documentIndex")] = index;
+                    // Opening the tab binds nobody to it, and the two kinds of caller bind
+                    // differently: an agent run with switch_document, an MCP session only
+                    // with get_editor_state (its switch_document just brings a tab to the front).
                     r[QStringLiteral("note")] = QStringLiteral(
-                        "The transcription is open as a new, untitled tab and is now the active document in the "
-                        "editor. This session is still bound to the document it had: call switch_document with "
-                        "documentIndex before reading, comparing (compare_with_recording) or editing it.");
+                        "The transcription is open as a new, untitled tab (documentIndex %1), the tab in front in "
+                        "the editor. This session still works on the document it had before. Before reading, "
+                        "comparing (compare_with_recording) or editing the transcription - MidiPilot's agent: call "
+                        "switch_document with documentIndex %1; an MCP client: call get_editor_state, which binds "
+                        "the session to the tab in front.").arg(index);
                 } else {
                     r[QStringLiteral("openError")] = openError;
                 }

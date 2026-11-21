@@ -426,7 +426,8 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
     }
     if (!linesUp || (inScope >= 20 && byReadings[0] * 10 > inScope * 6)) {
         hints.append(QStringLiteral("Most notes are in no reading. Is this the right document (documentName)? After "
-                                    "transcribe_audio the new tab must be bound first (switch_document). Otherwise the "
+                                    "transcribe_audio the new tab must be bound first (MidiPilot: switch_document; MCP: "
+                                    "get_editor_state). Otherwise the "
                                     "document does not line up with this recording (another tempo, a shift, or an "
                                     "arrangement in other octaves): try anyOctave, a larger toleranceMs or "
                                     "documentLaterBySeconds before trusting this."));

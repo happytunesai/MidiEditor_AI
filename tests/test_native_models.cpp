@@ -23,14 +23,26 @@
  *  8. Downloads: the hashes the Hub gives, the plan of a download, where a
  *     broken-off download continues, the check of a finished file, which
  *     errors are tried again, and the message when memory runs out.
+ *  9. Downloads, what keeps a file right: nothing is fetched without the
+ *     Hub's answer, which answers to a file request carry bytes of the file
+ *     (never an error's page), the disk space a continued download still
+ *     needs, and a check that can be given up in the middle of a large file.
+ * 10. The installed models are read from the disk once for a burst of
+ *     questions and again when the list changed.
  */
 
 #include <QtTest/QtTest>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonDocument>
 #include <QObject>
 #include <QTemporaryDir>
 
+#include <atomic>
+
+#include "../src/AppPaths.h"
 #include "../src/generator/NativeDevice.h"
 #include "../src/generator/NativeModels.h"
 #include "../src/generator/NativeRuntime.h"
@@ -46,6 +58,17 @@ private:
     }
 
 private slots:
+    // The repos and folders a user added live in the settings: a throwaway scope, so the lists
+    // below are the starting list plus what a test adds - never what this PC has saved.
+    void initTestCase() {
+        AppPaths::setSettingsScopeForTests(QStringLiteral("MidiEditorTest"), QStringLiteral("test_native_models"));
+        AppPaths::settings()->clear();
+    }
+    void cleanupTestCase() {
+        AppPaths::settings()->clear();
+        AppPaths::setSettingsScopeForTests(QString(), QString());
+    }
+
     void checkFolder_needsBothFilesAndTokenizerV2() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -434,11 +457,192 @@ private slots:
         QCOMPARE(NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small), QString());
         touch(small.target + QStringLiteral(".part"), "hello!");
         QVERIFY(!NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small).isEmpty());
-        // nothing known about a file: there only has to be one
+        // nothing known about a file: there only has to be one - which is why such a file is
+        // not downloaded in the first place
         NativeModels::DownloadFile unknown;
         unknown.target = dir.filePath(QStringLiteral("x"));
         touch(unknown.target + QStringLiteral(".part"), "anything");
         QCOMPARE(NativeModels::checkDownloaded(unknown.target + QStringLiteral(".part"), unknown), QString());
+        QVERIFY(!NativeModels::isCheckable(unknown));
+    }
+
+    void download_onlyWithTheHubsAnswer() {
+        NativeModels::CatalogEntry mus, composer;
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("muscriptor-small"), &mus));
+        QVERIFY(NativeModels::catalogEntry(QStringLiteral("tv2o-medium"), &composer));
+        // no answer yet (the row still says "checking..."), or one that could not be read:
+        // nothing is known that the files could be held to
+        QVERIFY(!NativeModels::canDownload(mus, NativeModels::RepoInfo()));
+        QVERIFY(!NativeModels::canDownload(composer, NativeModels::RepoInfo()));
+
+        NativeModels::RepoInfo info;
+        info.ok = true;
+        info.repo = mus.repo;
+        qint64 size = 100;
+        for (const QString &f : mus.files) info.files.insert(f, size++);
+        QVERIFY(NativeModels::canDownload(mus, info));
+        for (const NativeModels::DownloadFile &f : NativeModels::downloadPlan(mus, info, false, QStringLiteral("C:/m")))
+            QVERIFY2(NativeModels::isCheckable(f), qPrintable(f.target));
+        NativeModels::RepoInfo gated = info;   // needs an access request first
+        gated.gated = true;
+        QVERIFY(!NativeModels::canDownload(mus, gated));
+        NativeModels::RepoInfo incomplete = info;   // a file is not there
+        incomplete.files.remove(QStringLiteral("decoder.onnx.data"));
+        QVERIFY(!NativeModels::canDownload(mus, incomplete));
+        // one file the Hub names neither a size nor a hash for: its download could not be checked
+        NativeModels::RepoInfo sizeless = info;
+        sizeless.files.insert(QStringLiteral("README.md"), qint64(0));
+        QVERIFY(!NativeModels::canDownload(mus, sizeless));
+        sizeless.blobIds.insert(QStringLiteral("README.md"), QByteArray("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"));
+        QVERIFY(NativeModels::canDownload(mus, sizeless));   // an empty file, known by its blob id
+
+        // the midi-composer layout: both graphs, and config.json when the repo has one
+        NativeModels::RepoInfo llama;
+        llama.ok = true;
+        llama.compatible = true;
+        llama.files.insert(QStringLiteral("onnx/model_base.onnx"), qint64(800));
+        llama.files.insert(QStringLiteral("onnx/model_token.onnx"), qint64(95));
+        QVERIFY(NativeModels::canDownload(composer, llama));
+        llama.hasConfig = true;   // said to be there, nothing known about it
+        QVERIFY(!NativeModels::canDownload(composer, llama));
+        llama.files.insert(QStringLiteral("config.json"), qint64(2016));
+        QVERIFY(NativeModels::canDownload(composer, llama));
+        llama.compatible = false;
+        QVERIFY(!NativeModels::canDownload(composer, llama));
+
+        NativeModels::DownloadFile f;
+        QVERIFY(!NativeModels::isCheckable(f));
+        f.bytes = 1;
+        QVERIFY(NativeModels::isCheckable(f));
+        f = NativeModels::DownloadFile();
+        f.sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+        QVERIFY(NativeModels::isCheckable(f));
+        f = NativeModels::DownloadFile();
+        f.gitSha1 = "ce013625030ba8dba906f756967f9e9ca394464a";
+        QVERIFY(NativeModels::isCheckable(f));
+    }
+
+    void download_whatBecomesOfAnAnswer() {
+        using Action = NativeModels::BodyAction;
+        // the header that says which bytes a partial answer carries
+        qint64 first = -1, total = -1;
+        QVERIFY(NativeModels::parseContentRange("bytes 400-999/1000", &first, &total));
+        QCOMPARE(first, qint64(400));
+        QCOMPARE(total, qint64(1000));
+        QVERIFY(NativeModels::parseContentRange(" Bytes 0-0/1 ", &first, &total));
+        QCOMPARE(first, qint64(0));
+        QCOMPARE(total, qint64(1));
+        QVERIFY(NativeModels::parseContentRange("bytes 400-999/*", &first, &total));   // total not named
+        QCOMPARE(first, qint64(400));
+        QCOMPARE(total, qint64(-1));
+        QVERIFY(NativeModels::parseContentRange("bytes 5-9/10", nullptr, nullptr));
+        for (const char *bad : {"", "bytes", "bytes */1000", "bytes 400-999", "bytes 999-400/1000", "bytes 400-999/900",
+                                "bytes 400-999/999", "bytes x-999/1000", "bytes 400-y/1000", "bytes -5-9/10",
+                                "items 0-5/6", "400-999/1000"}) {
+            QVERIFY2(!NativeModels::parseContentRange(bad, &first, &total), bad);
+        }
+
+        // asked from the start: the whole file
+        QCOMPARE(NativeModels::bodyAction(200, 0, QByteArray(), 1000), Action::Append);
+        // asked for the rest: exactly that range continues the part
+        QCOMPARE(NativeModels::bodyAction(206, 400, "bytes 400-999/1000", 1000), Action::Append);
+        QCOMPARE(NativeModels::bodyAction(206, 400, "bytes 400-999/*", 1000), Action::Append);
+        QCOMPARE(NativeModels::bodyAction(206, 400, "bytes 400-899/900", 0), Action::Append);   // size not known
+        // a server that ignores the range sends everything: the part starts over
+        QCOMPARE(NativeModels::bodyAction(200, 400, QByteArray(), 1000), Action::Restart);
+        // another range, none named, the range of a file of another size: not what continues the part
+        QCOMPARE(NativeModels::bodyAction(206, 400, "bytes 0-999/1000", 1000), Action::Drop);
+        QCOMPARE(NativeModels::bodyAction(206, 400, "bytes 500-999/1000", 1000), Action::Drop);
+        QCOMPARE(NativeModels::bodyAction(206, 400, QByteArray(), 1000), Action::Drop);
+        QCOMPARE(NativeModels::bodyAction(206, 400, "bytes 400-899/900", 1000), Action::Drop);
+        // the page of an error is never the file - from the start as little as in a continuation
+        for (int status : {0, 204, 301, 302, 400, 401, 403, 404, 408, 416, 429, 500, 502, 503}) {
+            QVERIFY2(NativeModels::bodyAction(status, 0, QByteArray(), 1000) == Action::Drop,
+                     qPrintable(QString::number(status)));
+            QVERIFY2(NativeModels::bodyAction(status, 400, "bytes 400-999/1000", 1000) == Action::Drop,
+                     qPrintable(QString::number(status)));
+        }
+    }
+
+    void download_spaceForWhatIsStillToCome() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QList<NativeModels::DownloadFile> plan;
+        const auto add = [&](const QString &name, qint64 bytes) {
+            NativeModels::DownloadFile f;
+            f.target = dir.filePath(name);
+            f.bytes = bytes;
+            plan << f;
+        };
+        add(QStringLiteral("a.onnx"), 1000);
+        add(QStringLiteral("b.onnx"), 500);
+        add(QStringLiteral("c.json"), 300);
+        add(QStringLiteral("d.md"), 200);
+        QCOMPARE(NativeModels::remainingBytes(plan), qint64(2000));   // nothing there yet: all of it
+        touch(dir.filePath(QStringLiteral("a.onnx.part")), QByteArray(400, 'x'));   // broke off: the rest
+        touch(dir.filePath(QStringLiteral("c.json.part")), QByteArray(300, 'x'));   // complete
+        touch(dir.filePath(QStringLiteral("d.md.part")), QByteArray(250, 'x'));     // too long: starts over in its place
+        QCOMPARE(NativeModels::remainingBytes(plan), qint64(600 + 500));
+        QCOMPARE(NativeModels::remainingBytes(QList<NativeModels::DownloadFile>()), qint64(0));
+    }
+
+    void download_checkCanBeGivenUp() {
+        // a large file is read in pieces, and the check stops between two of them when asked to
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QByteArray content(3 * 1024 * 1024 + 123, 'm');
+        content[1500000] = 'x';
+        NativeModels::DownloadFile big;
+        big.target = dir.filePath(QStringLiteral("model.onnx"));
+        big.bytes = content.size();
+        big.sha256 = QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex();
+        const QString part = big.target + QStringLiteral(".part");
+        touch(part, content);
+        QCOMPARE(NativeModels::checkDownloaded(part, big), QString());   // the pieces add up to the file's hash
+        std::atomic_bool cancel{false};
+        QCOMPARE(NativeModels::checkDownloaded(part, big, &cancel), QString());
+        cancel.store(true);
+        const QString stopped = NativeModels::checkDownloaded(part, big, &cancel);
+        QVERIFY(stopped.contains(QStringLiteral("stopped")));   // neither fine nor "not the file"
+        QVERIFY(!stopped.contains(QStringLiteral("not the published file")));
+        // a blob id over several pieces
+        NativeModels::DownloadFile blob;
+        blob.target = big.target;
+        blob.gitSha1 = NativeModels::gitBlobSha1(content);
+        QCOMPARE(NativeModels::checkDownloaded(part, blob), QString());
+        content[7] = 'y';   // the same size, another content
+        touch(part, content);
+        QVERIFY(NativeModels::checkDownloaded(part, big).contains(QStringLiteral("not the published file")));
+        QVERIFY(NativeModels::checkDownloaded(part, blob).contains(QStringLiteral("not the published file")));
+    }
+
+    void installed_oneLookServesABurst() {
+        // every question by a model's name asks for the installed models: the folders are read
+        // once for a burst of questions, and again when the list changed
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        touch(dir.filePath(QStringLiteral("orpheus.onnx")));
+        QCOMPARE(NativeModels::instance()->addCustomFolder(dir.path()), QString());
+        QElapsedTimer burst;
+        burst.start();
+        QString name;
+        for (const NativeModels::Model &m : NativeModels::installed())
+            if (QDir(m.folder) == QDir(dir.path())) name = m.name;
+        QVERIFY(NativeModels::isNativeName(name));
+        QVERIFY(NativeModels::isOrpheusName(name));
+        QVERIFY(!NativeModels::isTranscriberName(name));
+        QVERIFY(!NativeModels::isHelperName(name));
+        QVERIFY(QDir(NativeModels::folderFor(name)) == QDir(dir.path()));
+        // the model's file goes away behind the editor's back: within the burst the answer is
+        // still the first look's - nothing was read again
+        QVERIFY(QFile::remove(dir.filePath(QStringLiteral("orpheus.onnx"))));
+        const bool remembered = NativeModels::isOrpheusName(name);
+        if (burst.elapsed() < 1500) QVERIFY(remembered);   // a stalled run has outlived the burst
+        // the word that the list changed makes the next question look again
+        NativeModels::instance()->notifyChanged();
+        QVERIFY(!NativeModels::isOrpheusName(name));
+        QVERIFY(NativeModels::folderFor(name).isEmpty());
+        NativeModels::instance()->removeCustomFolder(dir.path());
     }
 
     void download_whatIsTriedAgain() {

@@ -43,17 +43,12 @@ void deliverLater(std::function<void(const QJsonObject &)> done, const QJsonObje
 } // namespace
 
 bool CreatorTools::handles(const QString &toolName) {
-    return toolName == kWritePassage || toolName == kAddTrack;
+    // one list of the Creator's names: the access rule reads the same one
+    return GeneratorTools::isCreatorTool(toolName);
 }
 
 bool CreatorTools::isAsync(const QString &toolName) {
     return toolName == kWritePassage;
-}
-
-QStringList CreatorTools::editorTools() {
-    return {QStringLiteral("get_editor_state"), QStringLiteral("get_track_info"), QStringLiteral("query_events"),
-            QStringLiteral("get_selection"),    QStringLiteral("get_timing_map"), QStringLiteral("get_document_overview"),
-            QStringLiteral("search_help"),      QStringLiteral("get_help_section")};
 }
 
 QJsonArray CreatorTools::schemas() {
@@ -120,8 +115,8 @@ QString CreatorTools::guide() {
         "- The user listens to the variants in a pick window (each one placed in the document, on its own or with the "
         "bars around it) and keeps one or none. The call returns only when they decided.\n"
         "- \"redo / regenerate / again\" with selected notes: leave fromBar and bars null - they default to the "
-        "selection's bars. The user message's editorState and selectedEvents say what is selected and where the "
-        "cursor is.\n"
+        "selection's bars. The user message's editorState says where the cursor is, and its selection - when "
+        "notes are selected - how many, in which bars, on which channels and tracks.\n"
         "- \"continue / from here / after bar N\": fromBar = the cursor's bar (null) or N+1; bars as asked, else 8.\n"
         "- channels: only when the user names instruments or tracks (\"only the melody\", \"just the bass\"): their "
         "channels (get_track_info shows which track plays which channel). Otherwise null: every instrument that plays "

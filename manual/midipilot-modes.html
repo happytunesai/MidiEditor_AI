@@ -276,6 +276,13 @@ briefly - after <b>Keep None</b> it asks what should be different.</li>
 A kept variant is up to two undo steps: the variant, and before it the removal of the bars' old notes.
 </p>
 
+<p>
+In this mode the language model has the tools that read the document and the two that put the MIDI
+model to work - writing a passage and adding an instrument track - so every note in the bars comes
+from the MIDI model. With your request it receives the editor state (tracks, channels, tempo, the
+cursor) and a summary of your selection: how many notes, in which bars, on which channels and tracks.
+</p>
+
 <div class="screenshot-single">
 <a href="screenshots/midipilot-creator-pick.png" class="lightbox-link"><img src="screenshots/midipilot-creator-pick.png" class="lightbox-thumb" alt="MidiPilot in Creator mode: the request for a calm harp and cello interlude, MidiPilot's note on the bars and settings, and the Pick a Variant window with ten variants ordered by score" loading="lazy"></a>
 <p class="caption">MidiPilot says what it set, the variants wait in the pick window, and the best fitting one is already in the document.</p>

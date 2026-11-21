@@ -49,11 +49,19 @@ QString settingsKey(const char *name) {
     return QStringLiteral("Generator/transcribe_") + QLatin1String(name);
 }
 
+/** The recording among dropped files: the first one this installation reads,
+ *  else the first that is audio by its name (it is answered with the formats
+ *  that work, setAudioFile()). */
 QString firstAudioFile(const QMimeData *mime) {
     if (!mime || !mime->hasUrls()) return QString();
-    for (const QUrl &url : mime->urls())
-        if (url.isLocalFile() && TranscribeService::isAudioFile(url.toLocalFile())) return url.toLocalFile();
-    return QString();
+    QString other;
+    for (const QUrl &url : mime->urls()) {
+        if (!url.isLocalFile()) continue;
+        const QString path = url.toLocalFile();
+        if (TranscribeService::isReadableAudioFile(path)) return path;
+        if (other.isEmpty() && TranscribeService::isAudioFile(path)) other = path;
+    }
+    return other;
 }
 
 } // namespace
@@ -70,6 +78,8 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
         // a song build is busy between its sections too (the language model picks)
         if (SongBuilder::instance()->isRunning())
             return tr("A song is being built - wait for it or stop it first.");
+        if (GeneratorService::instance()->isWindingDown())
+            return tr("The cancelled generation is still stopping - try again in a moment.");
         return GeneratorService::instance()->isBusy()
                    ? tr("The MidiCreator is generating - wait for it or cancel it first.") : QString();
     });
@@ -126,8 +136,14 @@ void TranscribeWidget::buildUi() {
     auto *fileRow = new QHBoxLayout();
     _file = new QLineEdit(content);
     _file->setPlaceholderText(tr("An audio file - or drop one here"));
-    _file->setToolTip(tr("wav, mp3, flac, ogg, m4a ... up to %1 minutes").arg(TranscribeService::kMaxMinutes));
-    connect(_file, &QLineEdit::textChanged, this, [this]() { updateUi(); });
+    // (its tool tip names the formats this installation reads: showEvent())
+    connect(_file, &QLineEdit::textChanged, this, [this]() {
+        // the two corrections of the beat tracker belong to the recording they were set
+        // for: another one starts with the beats and the bars as tracked
+        if (_beatScale) _beatScale->setCurrentIndex(0);
+        if (_barShift) _barShift->setCurrentIndex(0);
+        updateUi();
+    });
     auto *browseButton = new QPushButton(tr("Browse..."), content);
     connect(browseButton, &QPushButton::clicked, this, &TranscribeWidget::browse);
     fileRow->addWidget(_file, 1);
@@ -162,7 +178,9 @@ void TranscribeWidget::buildUi() {
     _detect->setToolTip(tr("A beat tracker listens for the beats: the file gets the song's tempo (a tempo map when "
                            "the band speeds up or slows down), a time signature, and bar lines on the downbeats. "
                            "For that the music is delayed by a part of a bar, and the notes are moved onto the "
-                           "beats by the few milliseconds they lag."));
+                           "beats by the few milliseconds they lag. Where the downbeats move to another beat of "
+                           "the bar later in the song, one bar gets another length so that the bar lines stay on "
+                           "them - the summary names these bars."));
     _detect->setChecked(true);
     tl->addWidget(_detect);
     auto *detectRow = new QHBoxLayout();
@@ -175,11 +193,34 @@ void TranscribeWidget::buildUi() {
     _meter = new QComboBox(tempoBox);
     _meter->addItem(tr("Time signature: detect"), 0);
     for (int n : {2, 3, 4, 5, 6, 7}) _meter->addItem(tr("%1/4").arg(n), n);
-    _meter->setToolTip(tr("Detected from where the downbeats fall. When the bars come out wrong, give the number "
-                          "of quarter beats in a bar here and transcribe again."));
+    _meter->setToolTip(tr("Detected from where the downbeats fall. When the bars come out with the wrong length, "
+                          "give the number of quarter beats in a bar here and transcribe again."));
     detectRow->addWidget(_tempoMode, 1);
     detectRow->addWidget(_meter, 1);
     tl->addLayout(detectRow);
+    // what a beat tracker gets wrong in a recording: the beat at half or twice the tempo
+    // the music is felt in, and the beat of the bar it takes for the first
+    auto *correctRow = new QHBoxLayout();
+    correctRow->setContentsMargins(22, 0, 0, 0);
+    _beatScale = new QComboBox(tempoBox);
+    _beatScale->addItem(tr("Beat: as tracked"), 1.0);
+    _beatScale->addItem(tr("Beat: half as fast"), 0.5);
+    _beatScale->addItem(tr("Beat: twice as fast"), 2.0);
+    _beatScale->setToolTip(tr("A beat tracker can count a song at twice or at half the tempo it is felt in. \"Half "
+                              "as fast\" takes every other tracked beat as the beat, \"twice as fast\" puts a beat "
+                              "between every two. The notes stay where they are: the tempo, the beat lines and the "
+                              "bars change. Set it when the tempo in the summary is twice or half the song's, and "
+                              "transcribe again."));
+    _barShift = new QComboBox(tempoBox);
+    _barShift->addItem(tr("Bar lines: on the downbeats"), 0);
+    for (int n = 1; n <= BeatGrid::kMaxBarShift; ++n) _barShift->addItem(tr("Bar lines: %n beat(s) later", nullptr, n), n);
+    for (int n = 1; n <= BeatGrid::kMaxBarShift; ++n) _barShift->addItem(tr("Bar lines: %n beat(s) earlier", nullptr, n), -n);
+    _barShift->setToolTip(tr("The bar lines go where the beat tracker hears the downbeats, through the whole song. "
+                             "When every bar starts on the wrong beat, move the bar lines by whole beats here and "
+                             "transcribe again."));
+    correctRow->addWidget(_beatScale, 1);
+    correctRow->addWidget(_barShift, 1);
+    tl->addLayout(correctRow);
     _noBeatTracker = new QLabel(tr("No beat tracker is installed: \"Models...\" downloads \"Beat This!\" (80 MB), or "
                                    "adds the folder of an export of your own (beat_frontend.onnx, beat_model.onnx, "
                                    "beat_this.json)."),
@@ -379,6 +420,8 @@ void TranscribeWidget::saveSettings() {
     s->setValue(settingsKey("tempo_map"), _tempoMode->currentData().toInt());
     s->setValue(settingsKey("snap"), _snap->intValue());
     s->setValue(settingsKey("beats_per_bar"), _meter->currentData().toInt());
+    // not the beat at half or twice the tempo and not the moved bar lines: they correct
+    // what the tracker heard in one recording and would silently bend the next one
     s->setValue(settingsKey("instruments"), checkedInstruments());
     s->setValue(settingsKey("only_listed"), _only->isChecked());
     s->setValue(settingsKey("readings"), _readings->intValue());
@@ -412,6 +455,8 @@ void TranscribeWidget::updateUi() {
     _tempoMode->setEnabled(!busy && _detect->isChecked() && beatTracker);
     _snap->setEnabled(!busy && _detect->isChecked() && beatTracker);
     _meter->setEnabled(!busy && _detect->isChecked() && beatTracker);
+    _beatScale->setEnabled(!busy && _detect->isChecked() && beatTracker);
+    _barShift->setEnabled(!busy && _detect->isChecked() && beatTracker);
     _bpm->setEnabled(!busy);
     _readings->setEnabled(!busy);
     _scout->setEnabled(!busy && _readings->intValue() > 1 && _auto->isChecked());
@@ -443,6 +488,14 @@ void TranscribeWidget::setStatus(const QString &text, bool error) {
 }
 
 void TranscribeWidget::setAudioFile(const QString &path) {
+    // A recording that was dropped (here or on the editor window): one in a format this
+    // installation has no decoder for is not taken, and the reason names the formats
+    // that work. (Browse... and a typed path stay free to try any file.)
+    const QString reason = TranscribeService::unreadableReason(path);
+    if (!reason.isEmpty()) {
+        setStatus(reason, true);
+        return;
+    }
     _file->setText(QDir::toNativeSeparators(path));
 }
 
@@ -452,7 +505,8 @@ void TranscribeWidget::browse() {
     const QString path = QFileDialog::getOpenFileName(this, tr("Choose a Recording"), dir, TranscribeService::fileFilter());
     if (path.isEmpty()) return;
     s->setValue(settingsKey("last_dir"), QFileInfo(path).absolutePath());
-    setAudioFile(path);
+    // chosen by hand - under "All files" too: the decoder gets to try it
+    _file->setText(QDir::toNativeSeparators(path));
 }
 
 void TranscribeWidget::start() {
@@ -468,6 +522,8 @@ void TranscribeWidget::start() {
     request.quantize = _snap->intValue() > 0;
     request.quantizeStrength = _snap->value() / 100.0;
     request.beatsPerBar = _meter->currentData().toInt();
+    request.beatScale = _beatScale->currentData().toDouble();
+    request.barShift = _barShift->currentData().toInt();
     request.readings = _readings->intValue();
     request.agreement = _agreement->currentData().toInt();
     request.markUnsure = _markUnsure->isChecked();
@@ -498,9 +554,25 @@ void TranscribeWidget::onFinished() {
                 + (r.steady ? tr("%1 BPM, %2.").arg(r.bpm, 0, 'f', 1).arg(meter)
                             : tr("%1 BPM on average, %2; the tempo follows the performance (%3 changes).")
                                   .arg(r.bpm, 0, 'f', 1).arg(meter).arg(r.tempoChanges));
+        if (r.request.beatScale == 0.5)
+            text += QLatin1Char(' ') + tr("Every other tracked beat is counted as a beat (half as fast).");
+        else if (r.request.beatScale == 2.0)
+            text += QLatin1Char(' ') + tr("A beat is counted between every two tracked beats (twice as fast).");
         if (r.barOffset > 0.0005)
-            text += QLatin1Char(' ') + tr("The music starts %1 s later than in the recording, so bar lines fall on "
-                                          "the downbeats.").arg(r.barOffset, 0, 'f', 2);
+            text += QLatin1Char(' ')
+                    + (r.beatsPerBar > 0 ? tr("The music starts %1 s later than in the recording, so bar lines fall "
+                                              "on the downbeats.")
+                                         : tr("The music starts %1 s later than in the recording, so beat lines "
+                                              "fall on the beats."))
+                          .arg(r.barOffset, 0, 'f', 2);
+        if (r.beatsPerBar > 0 && r.request.barShift > 0)
+            text += QLatin1Char(' ') + tr("The bar lines are set %n beat(s) later than the tracked downbeats.", nullptr,
+                                          r.request.barShift);
+        else if (r.beatsPerBar > 0 && r.request.barShift < 0)
+            text += QLatin1Char(' ') + tr("The bar lines are set %n beat(s) earlier than the tracked downbeats.", nullptr,
+                                          -r.request.barShift);
+        // every bar the grid gave another length, so that it does not come as a surprise in the score
+        if (!r.barShifts.empty()) text += QLatin1Char('\n') + TranscribeService::barShiftSummary(r.barShifts);
         if (r.quantized)
             text += QLatin1Char(' ') + tr("Snapped %1 % of the way to 1/%2 of a beat.")
                                            .arg(int(r.request.quantizeStrength * 100.0 + 0.5)).arg(r.subdivision);
@@ -591,6 +663,14 @@ void TranscribeWidget::selectUnsure() {
 
 void TranscribeWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
+    if (_file && _file->toolTip().isEmpty()) {
+        // The formats this installation has decoders for, not a fixed list - asked when
+        // the tab is first looked at: the question loads Qt Multimedia's backend, which
+        // the editor's start should not wait for.
+        _file->setToolTip(tr("%1 - up to %2 minutes")
+                              .arg(TranscribeService::readableEndings().join(QStringLiteral(", ")))
+                              .arg(TranscribeService::kMaxMinutes));
+    }
     if (_gpu) {
         NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
                                                        && !NativeDevice::check().usable);  // installed meanwhile?

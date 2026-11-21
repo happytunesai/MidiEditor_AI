@@ -926,8 +926,11 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
     r[QStringLiteral("success")] = true;
     r[QStringLiteral("title")] = title;
     r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(doc);
+    // "The active tab" and no more: which document a tool caller works on is
+    // its own binding, and it does not follow the tab. The tool layer adds
+    // how each caller moves to the new document (GeneratorTools::bindingNote).
     r[QStringLiteral("note")] = QStringLiteral(
-        "The variant is open as a new, untitled tab and is now the active document. Use the "
+        "The variant is open as a new, untitled tab - the active tab in the editor. Use the "
         "cross-tab tools (import_tracks_from_document) to bring parts into another document.");
     return r;
 }

@@ -54,6 +54,20 @@ struct Message {
     int velocity = 0;
 };
 
+/** A tempo or a time signature of the conductor track. */
+struct ConductorChange {
+    int tick = 0;
+    bool meter = false;
+    int value = 0;   ///< beats in a bar, or microseconds per quarter
+};
+
+QByteArray timeSignature(int beatsPerBar) {
+    QByteArray meter;
+    meter.append(char(qBound(1, beatsPerBar, 255)));
+    meter.append(QByteArray::fromHex("021808"));   // quarters, the usual clock values
+    return meter;
+}
+
 QList<Track> layoutOf(const QList<TimedNote> &notes) {
     QList<Track> tracks;
     QMap<int, int> indexOf;  // track key -> index
@@ -77,9 +91,11 @@ QList<Track> layoutOf(const QList<TimedNote> &notes) {
 }
 
 /** The file of notes in ticks; drum hits are written as 32nd notes, cut where
- *  the same drum hits again. */
+ *  the same drum hits again. \a meters: (tick, beats in a bar), the first at
+ *  tick 0; empty = no time signature. */
 QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair<int, int>> &tempoChanges,
-                      int beatsPerBar, const QStringList &markers, const Options &options) {
+                      const std::vector<std::pair<int, int>> &meters, const QStringList &markers,
+                      const Options &options) {
     const QList<Track> tracks = layoutOf(notes);
     QMap<int, int> indexOf;
     for (const TimedNote &n : notes)
@@ -93,19 +109,31 @@ QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair
 
     QByteArray conductor;
     if (!options.title.isEmpty()) appendMeta(conductor, 0, 0x03, options.title.toUtf8());
-    if (beatsPerBar > 0) {
-        QByteArray meter;
-        meter.append(char(qBound(1, beatsPerBar, 255)));
-        meter.append(QByteArray::fromHex("021808"));   // quarters, the usual clock values
-        appendMeta(conductor, 0, 0x58, meter);
+    // the time signature the file starts with comes before the markers, as the original
+    // writes it; the later ones go between the tempo changes, at their ticks
+    std::vector<ConductorChange> changes;
+    for (const auto &meter : meters) {
+        if (meter.first <= 0 && changes.empty()) appendMeta(conductor, 0, 0x58, timeSignature(meter.second));
+        else changes.push_back({meter.first, true, meter.second});
     }
     for (const QString &marker : markers) appendMeta(conductor, 0, 0x06, marker.toUtf8());
+    for (const auto &change : tempoChanges) changes.push_back({change.first, false, change.second});
+    // a bar's new length before its tempo on a shared tick
+    std::stable_sort(changes.begin(), changes.end(), [](const ConductorChange &a, const ConductorChange &b) {
+        if (a.tick != b.tick) return a.tick < b.tick;
+        return a.meter && !b.meter;
+    });
     int tick = 0;
-    for (const auto &change : tempoChanges) {
-        QByteArray tempo;
-        appendBE(tempo, quint32(qBound(1, change.second, 0xFFFFFF)), 3);
-        appendMeta(conductor, quint32(std::max(0, change.first - tick)), 0x51, tempo);
-        tick = std::max(tick, change.first);
+    for (const ConductorChange &change : changes) {
+        const quint32 delta = quint32(std::max(0, change.tick - tick));
+        if (change.meter) {
+            appendMeta(conductor, delta, 0x58, timeSignature(change.value));
+        } else {
+            QByteArray tempo;
+            appendBE(tempo, quint32(qBound(1, change.value, 0xFFFFFF)), 3);
+            appendMeta(conductor, delta, 0x51, tempo);
+        }
+        tick = std::max(tick, change.tick);
     }
     appendChunk(file, conductor);
 
@@ -203,7 +231,7 @@ QList<Track> layout(const QList<Note> &notes) {
 
 QByteArray write(const QList<Note> &notes, const Options &options) {
     const int tempo = int(std::nearbyint(60000000.0 / std::max(1.0, options.bpm)));
-    return writeTicks(fixedTicks(notes, options), {{0, tempo}}, 4, QStringList(), options);
+    return writeTicks(fixedTicks(notes, options), {{0, tempo}}, {{0, 4}}, QStringList(), options);
 }
 
 Timed layoutTimed(const QList<Note> &notesIn, const BeatGrid::Grid *detected, const BeatGrid::Options &gridOptions,
@@ -237,6 +265,12 @@ Timed layoutTimed(const QList<Note> &notesIn, const BeatGrid::Grid *detected, co
 
     timed.tempoChanges = timeline.tempoChanges(ticksPerQuarter);
     timed.beatsPerBar = grid.beatsPerBar;
+    // the bars of another length that keep the bar lines on the downbeats (bar lines
+    // sit on whole beats: the ticks are exact)
+    for (const std::pair<int, int> &meter : timeline.meters)
+        if (meter.first > 0 || meter.second != grid.beatsPerBar)
+            timed.meterChanges.push_back({meter.first * ticksPerQuarter, meter.second});
+    timed.barShifts = timeline.barShifts;
     // where the recording's 0 s plays in the file
     timed.barOffset = -timeline.secondsAt(0.0);
     if (timed.barOffset == 0.0) timed.barOffset = 0.0;   // no negative zero
@@ -254,7 +288,16 @@ QByteArray writeTimed(const Timed &timed, const Options &options) {
     if (timed.barOffset != 0.0) markers << QStringLiteral("muscriptor:bar_offset=%1").arg(timed.barOffset, 0, 'f', 4);
     if (timed.grid.onsetDelay != 0.0)
         markers << QStringLiteral("muscriptor:onset_delay=%1").arg(timed.grid.onsetDelay, 0, 'f', 4);
-    return writeTicks(timed.notes, timed.tempoChanges, timed.beatsPerBar, markers, options);
+    std::vector<std::pair<int, int>> meters;
+    if (timed.beatsPerBar > 0) {
+        meters.push_back({0, timed.beatsPerBar});
+        for (const std::pair<int, int> &change : timed.meterChanges) {
+            if (change.second <= 0) continue;
+            if (change.first <= 0) meters.front().second = change.second;   // the very first bar is the odd one
+            else meters.push_back(change);
+        }
+    }
+    return writeTicks(timed.notes, timed.tempoChanges, meters, markers, options);
 }
 
 } // namespace TranscribeMidi

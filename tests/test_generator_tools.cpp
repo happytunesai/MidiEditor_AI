@@ -19,7 +19,11 @@
  *     the actor in its label; the refusals (compose job, unknown job/variant,
  *     closed document, no main window).
  *  8. GeneratorAccount: the token comes from the Settings' provider profiles
- *     (shared profile > MidiPilot's active HF connection > first HF profile).
+ *     (only the profile ticked there gives its token; none ticked = anonymous).
+ *  9. accessRefusal(): who may reach which tool - the generator's only with
+ *     the opt-in, the Creator's only in a Creator run, MCP clients never.
+ * 10. The agent's primer, the notes for a result in another tab, and the
+ *     selection summary a Creator message carries instead of the notes.
  *
  * Harness: the REAL MidiFile/MidiChannel/MidiTrack/Protocol/MidiEvent stack;
  * GUI periphery ODR-shimmed (Appearance, EventWidget, two MainWindow methods).
@@ -28,6 +32,7 @@
 #include <QtTest/QtTest>
 #include <QColor>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
 #include <QEventLoop>
 #include <QFile>
@@ -244,6 +249,38 @@ private slots:
         QCOMPARE(bars, 32);
     }
 
+    // What a Creator message carries about the selection instead of every
+    // selected and surrounding event: the agent only decides bars and
+    // channels, the MIDI model reads the notes itself.
+    void selectionSummary_barsChannelsTracksNotNotes() {
+        MidiFile *song = makeSong(); // ch 0: a note per beat of bars 1-4; ch 3: one note per bar
+        Selection::setFile(song);
+        Selection *selection = Selection::forFile(song);
+        selection->setSelection({});
+        QVERIFY(GeneratorTools::selectionSummary(song).isEmpty()); // nothing selected: nothing said
+        QVERIFY(GeneratorTools::selectionSummary(nullptr).isEmpty());
+
+        // the melody of bars 2-3 and the strings' note of bar 3
+        QList<MidiEvent *> picked;
+        const QList<NoteOnEvent *> melody = notesOn(song, 0);
+        for (int beat = 4; beat < 12; ++beat) picked << melody.at(beat);
+        picked << notesOn(song, 3).at(2);
+        selection->setSelection(picked);
+        const QJsonObject summary = GeneratorTools::selectionSummary(song);
+        QCOMPARE(summary.value("notes").toInt(), 9);
+        QCOMPARE(summary.value("firstBar").toInt(), 2);
+        QCOMPARE(summary.value("lastBar").toInt(), 3);
+        QCOMPARE(summary.value("channels").toArray(), QJsonArray({0, 3}));
+        QCOMPARE(summary.value("tracks").toArray(), QJsonArray({1, 2}));
+        // a handful of numbers, whatever the size of the selection - no event list
+        QCOMPARE(summary.size(), 5);
+        QVERIFY(QJsonDocument(summary).toJson(QJsonDocument::Compact).size() < 120);
+
+        selection->setSelection({});
+        Selection::forgetFile(song);
+        delete song;
+    }
+
     void requestFromArgs_compose() {
         const QJsonObject args{{"mode", "compose"},
                                {"instruments", QJsonArray{0, 73, 0}},
@@ -342,6 +379,161 @@ private slots:
         QVERIFY(GeneratorTools::isAsync("change_song_plan"));
         QVERIFY(!GeneratorTools::isAsync("apply_generated_variant"));
         QVERIFY(!GeneratorTools::handles("insert_events"));
+    }
+
+    // Who may reach which tool - decided where a call is dispatched, not by
+    // the list that was sent. The generator's tools need the opt-in (a run
+    // can upload bars and spend quota); the Creator's two tools belong to a
+    // Creator run alone, and the opt-in does not open them to an MCP client
+    // or an Agent run.
+    void access_optInAndCallers() {
+        auto s = AppPaths::settings();
+        const QStringList generator{QStringLiteral("generate_midi"), QStringLiteral("get_generated_variant"),
+                                    QStringLiteral("apply_generated_variant"), QStringLiteral("plan_song"),
+                                    QStringLiteral("change_song_plan"), QStringLiteral("build_song")};
+        const QStringList creator{QStringLiteral("write_passage"), QStringLiteral("add_instrument_track")};
+        for (const QString &tool : creator) {
+            QVERIFY(GeneratorTools::isCreatorTool(tool));
+            QVERIFY(!GeneratorTools::handles(tool));
+        }
+        QVERIFY(!GeneratorTools::isCreatorTool(QStringLiteral("generate_midi")));
+
+        // the opt-in is off (as installed): nothing of the generator for an
+        // Agent run or an MCP client ...
+        s->remove(QStringLiteral("Generator/ai_tools"));
+        QVERIFY(!GeneratorTools::enabled());
+        for (const QString &tool : generator) {
+            for (ToolCaller caller : {ToolCaller::Agent, ToolCaller::Mcp}) {
+                const QString refusal = GeneratorTools::accessRefusal(tool, caller);
+                QVERIFY2(refusal.contains(QStringLiteral("switched off")), qPrintable(tool + ": " + refusal));
+            }
+        }
+        // ... and the Creator's tools only for a Creator run, which needs no opt-in
+        for (const QString &tool : creator) {
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Mcp)
+                         .contains(QStringLiteral("not offered to MCP clients")), qPrintable(tool));
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Agent)
+                         .contains(QStringLiteral("Creator mode")), qPrintable(tool));
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Creator).isEmpty(), qPrintable(tool));
+        }
+
+        // the opt-in is on: the generator's tools open for Agent and MCP -
+        // the Creator's stay closed to both, and a Creator run gets none of
+        // the generator's
+        s->setValue(QStringLiteral("Generator/ai_tools"), true);
+        QVERIFY(GeneratorTools::enabled());
+        for (const QString &tool : generator) {
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Agent).isEmpty(), qPrintable(tool));
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Mcp).isEmpty(), qPrintable(tool));
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Creator)
+                         .contains(QStringLiteral("not part of Creator mode")), qPrintable(tool));
+        }
+        for (const QString &tool : creator) {
+            QVERIFY2(!GeneratorTools::accessRefusal(tool, ToolCaller::Mcp).isEmpty(), qPrintable(tool));
+            QVERIFY2(!GeneratorTools::accessRefusal(tool, ToolCaller::Agent).isEmpty(), qPrintable(tool));
+            QVERIFY2(GeneratorTools::accessRefusal(tool, ToolCaller::Creator).isEmpty(), qPrintable(tool));
+        }
+        // a tool that is neither's is not this rule's business
+        QVERIFY(GeneratorTools::accessRefusal(QStringLiteral("insert_events"), ToolCaller::Mcp).isEmpty());
+        s->remove(QStringLiteral("Generator/ai_tools"));
+    }
+
+    // What an Agent run's system prompt carries instead of the whole guide:
+    // short, constant, with the rule on who writes notes, the way to the
+    // guide, and what a new tab means - and nothing only an MCP client has.
+    void primer_isShortAndSaysTheRules() {
+        const QString primer = GeneratorTools::primer();
+        QVERIFY2(primer.size() < 1800, qPrintable(QString::number(primer.size())));
+        QCOMPARE(GeneratorTools::primer(), primer); // constant: a stable end of a cached prompt
+        QVERIFY(primer.contains(QStringLiteral("the MIDI model writes every note")));
+        QVERIFY(primer.contains(QStringLiteral("Never write a motif")));
+        QVERIFY(primer.contains(GeneratorTools::guideToolName()));
+        QCOMPARE(GeneratorTools::guideToolName(), QStringLiteral("get_midicreator_guide"));
+        QVERIFY(primer.contains(QStringLiteral("switch_document")));
+        QVERIFY(primer.contains(QStringLiteral("at most 2 generate_midi calls")));
+        for (const QString &tool : {QStringLiteral("generate_midi"), QStringLiteral("build_song"),
+                                    QStringLiteral("transcribe_audio")}) {
+            QVERIFY2(primer.contains(tool), qPrintable(tool));
+        }
+        // it does not tell the language model how to write notes, and names
+        // neither the Creator's tools nor the MCP-only job status tool
+        for (const QString &foreign : {QStringLiteral("insert_events"), QStringLiteral("write_passage"),
+                                       QStringLiteral("get_job_status")}) {
+            QVERIFY2(!primer.contains(foreign), qPrintable(foreign));
+        }
+        // the guide reader is no generator tool: MCP clients, whose list is
+        // schemas(), read the guide as a resource
+        QVERIFY(!GeneratorTools::handles(GeneratorTools::guideToolName()));
+    }
+
+    // A result in another tab says how each kind of caller gets there:
+    // switch_document re-binds a MidiPilot run, but only activates a tab for
+    // an MCP session - that one binds with get_editor_state.
+    void bindingNotes_nameTheWayForBothCallers() {
+        const QString opened = GeneratorTools::bindingNote(3);
+        QVERIFY2(opened.contains(QStringLiteral("document 3")), qPrintable(opened));
+        QVERIFY2(opened.contains(QStringLiteral("still bound")), qPrintable(opened));
+        QVERIFY2(opened.contains(QStringLiteral("MidiPilot: call switch_document with index 3")),
+                 qPrintable(opened));
+        QVERIFY2(opened.contains(QStringLiteral("MCP: call get_editor_state")), qPrintable(opened));
+        const QString elsewhere = GeneratorTools::otherDocumentNote(2);
+        QVERIFY2(elsewhere.contains(QStringLiteral("document 2")), qPrintable(elsewhere));
+        QVERIFY2(elsewhere.contains(QStringLiteral("switch_document")), qPrintable(elsewhere));
+        QVERIFY2(elsewhere.contains(QStringLiteral("get_editor_state")), qPrintable(elsewhere));
+    }
+
+    // An insert goes into the document the job was started on, whichever
+    // document the caller is bound to - and the answer says so, or the caller
+    // looks for the new tracks in its own document.
+    void applyInsert_saysWhenItWroteIntoAnotherDocument() {
+        MidiFile *origin = new MidiFile(); // 192 tpq, 4/4
+        MidiFile *bound = new MidiFile();  // the document the caller works on
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 1536;
+        prompt.endTick = 1920;
+        prompt.channels = {3};
+        prompt.trackNames = {{3, QStringLiteral("Strings")}};
+        prompt.notes = {{0, 3, 60}, {192, 3, 64}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{0, 2, note(0, 60, true)}, {400, 1, note(0, 60, false)},
+                       {480, 2, note(0, 64, true)}, {900, 1, note(0, 64, false)},
+                       {960, 2, note(0, 67, true)}, {1400, 1, note(0, 67, false)},
+                       {1440, 2, note(0, 72, true)}, {1900, 1, note(0, 72, false)}});
+        GeneratorService::Job job;
+        job.mode = Mode::Continue;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.variants = {MidiSnippet::writeSmf(480, tracks)};
+        const int id = GeneratorService::instance()->addJobForTests(job);
+        const QJsonObject args{{"jobId", id}, {"variant", 1}, {"mode", "insert"}};
+
+        // bound to another document: the notes still land in the job's own
+        const int boundTracks = bound->numTracks();
+        QJsonObject r = GeneratorTools::execute(QStringLiteral("apply_generated_variant"), args, bound, nullptr,
+                                                QStringLiteral("MidiPilot"));
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(notesOn(origin, 3).size(), 2);
+        QVERIFY(notesOn(bound, 3).isEmpty());
+        QCOMPARE(bound->numTracks(), boundTracks);
+        QCOMPARE(r.value("otherDocument").toBool(), true);
+        const QString next = r.value("next").toString();
+        QVERIFY2(next.contains(QStringLiteral("not the document you are bound to")), qPrintable(next));
+        QVERIFY2(next.contains(QStringLiteral("switch_document")), qPrintable(next));
+        QVERIFY2(next.contains(QStringLiteral("get_editor_state")), qPrintable(next));
+        origin->protocol()->undo(false); // one step, in the document that was written
+        QVERIFY(notesOn(origin, 3).isEmpty());
+
+        // bound to the job's document: nothing to move to, nothing said
+        r = GeneratorTools::execute(QStringLiteral("apply_generated_variant"), args, origin, nullptr,
+                                    QStringLiteral("MidiPilot"));
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QVERIFY(!r.contains("otherDocument"));
+        QVERIFY(!r.contains("next"));
+        delete bound;
+        delete origin;
     }
 
     void resolveRequest_mapsProgramsAndRejectsUnknowns() {
@@ -930,6 +1122,18 @@ private slots:
         QCOMPARE(int(GeneratorTools::schemas().size()), before + 3);
         QVERIFY(GeneratorTools::handles(QStringLiteral("compare_with_recording")));
         QVERIFY(GeneratorTools::isAsync(QStringLiteral("compare_with_recording")));
+
+        // the hooked-in tools stand behind the same opt-in as the generator's own
+        AppPaths::settings()->remove(QStringLiteral("Generator/ai_tools"));
+        for (const QString &tool : {QStringLiteral("transcribe_audio"),
+                                    QStringLiteral("get_transcription_options"),
+                                    QStringLiteral("compare_with_recording")}) {
+            QVERIFY2(!GeneratorTools::accessRefusal(tool, ToolCaller::Mcp).isEmpty(), qPrintable(tool));
+            QVERIFY2(!GeneratorTools::accessRefusal(tool, ToolCaller::Agent).isEmpty(), qPrintable(tool));
+        }
+        AppPaths::settings()->setValue(QStringLiteral("Generator/ai_tools"), true);
+        QVERIFY(GeneratorTools::accessRefusal(QStringLiteral("transcribe_audio"), ToolCaller::Mcp).isEmpty());
+        AppPaths::settings()->remove(QStringLiteral("Generator/ai_tools"));
 
         // the synchronous one through the generator tools' door
         const QJsonObject options =

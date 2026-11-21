@@ -21,6 +21,13 @@
  *  6. The file itself: tempo changes, time signature and marker in the
  *     conductor track.
  *  7. The tracker's pure helpers: reflect padding, putting chunks together.
+ *  8. The editor's own, where it differs from the originals on purpose
+ *     (tests/golden/muscriptor/beats_editor.json names the golden cases this
+ *     changes and why): beat lines on the tracked beats without a meter, one
+ *     tempo from the line through all the beats, bar lines that follow the
+ *     downbeats through the piece (bars of another length, their time
+ *     signatures in the file), bar lines moved by whole beats, the beat at half
+ *     and at twice the tracked tempo.
  */
 
 #include <QtTest/QtTest>
@@ -47,6 +54,63 @@ class TestBeatGrid : public QObject {
 
 private:
     QJsonObject _golden;
+    QJsonObject _editor;   ///< beats_editor.json: where the editor differs from the originals on purpose
+
+    using Meters = std::vector<std::pair<int, int>>;
+
+    /** The case \a name of \a section in \a file (empty when there is none). */
+    static QJsonObject caseOf(const QJsonObject &file, const char *section, const QString &name) {
+        for (const QJsonValue &c : file.value(QLatin1String(section)).toArray())
+            if (c.toObject().value(QStringLiteral("name")).toString() == name) return c.toObject();
+        return QJsonObject();
+    }
+
+    /** The grid of the golden case \a name of "grids", with its downbeats. */
+    BeatGrid::Grid detectedGrid(const QString &name) const {
+        const QJsonObject item = caseOf(_golden, "grids", name);
+        BeatGrid::Grid grid;
+        QString error;
+        BeatGrid::detect(doubles(item.value(QStringLiteral("beats"))), doubles(item.value(QStringLiteral("downbeats"))),
+                         &grid, &error);
+        return grid;
+    }
+
+    /** Is \a beat a bar line of \a meters ((beat, beats in a bar), the first at 0)? */
+    static bool isBarLine(int beat, const Meters &meters) {
+        for (size_t k = meters.size(); k-- > 0;)
+            if (beat >= meters[k].first) return (beat - meters[k].first) % meters[k].second == 0;
+        return false;
+    }
+
+    /** How many of \a downbeats (seconds) sit on a bar line of \a timeline. */
+    static int onBarLines(const std::vector<double> &downbeats, const BeatGrid::Timeline &timeline) {
+        int on = 0;
+        for (double d : downbeats) {
+            const double position = timeline.beatsAt(d);
+            const double beat = std::nearbyint(position);
+            if (std::fabs(position - beat) < 0.3 && isBarLine(int(beat), timeline.meters)) ++on;
+        }
+        return on;
+    }
+
+    /** The file's second of \a tick under \a tempo ((tick, microseconds per beat) changes). */
+    static double secondsOfTick(int tick, const std::vector<std::pair<int, int>> &tempo, int ticksPerBeat = 480) {
+        double seconds = 0.0;
+        for (size_t i = 0; i < tempo.size(); ++i) {
+            const bool last = i + 1 == tempo.size();
+            const int end = last ? tick : std::min(tick, tempo[i + 1].first);
+            if (end > tempo[i].first) seconds += double(end - tempo[i].first) * tempo[i].second / 1e6 / ticksPerBeat;
+            if (!last && tick <= tempo[i + 1].first) break;
+        }
+        return seconds;
+    }
+
+    /** The timeline layoutTimed() lays \a notes on for \a written (its resolved grid). */
+    static BeatGrid::Timeline timelineOf(const BeatGrid::Grid &written, const QList<Note> &notes) {
+        double earliest = -written.onsetDelay;
+        for (const Note &n : notes) earliest = std::min(earliest, n.onset - written.onsetDelay);
+        return BeatGrid::timelineFor(written, earliest);
+    }
 
     static std::vector<double> doubles(const QJsonValue &v) {
         std::vector<double> out;
@@ -103,6 +167,13 @@ private slots:
         QVERIFY2(f.open(QIODevice::ReadOnly), "tests/golden/muscriptor/beats.json is missing");
         _golden = QJsonDocument::fromJson(f.readAll()).object();
         QVERIFY(!_golden.isEmpty());
+        QFile own(QStringLiteral(MUSCRIPTOR_GOLDEN_DIR) + QStringLiteral("/beats_editor.json"));
+        QVERIFY2(own.open(QIODevice::ReadOnly), "tests/golden/muscriptor/beats_editor.json is missing");
+        _editor = QJsonDocument::fromJson(own.readAll()).object();
+        QVERIFY(!_editor.isEmpty());
+        // every case it names exists in the originals' file
+        for (const QJsonValue &c : _editor.value(QStringLiteral("midi")).toArray())
+            QVERIFY(!caseOf(_golden, "midi", c.toObject().value(QStringLiteral("name")).toString()).isEmpty());
     }
 
     void chunkLayout() {
@@ -208,7 +279,12 @@ private slots:
         options.strength = o.value(QStringLiteral("strength")).toDouble(1.0);
 
         const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed(notes, hasGrid ? &detected : nullptr, options);
-        compareGrid(timed.grid, item.value(QStringLiteral("resolved")).toObject());
+        // where the editor differs from the original on purpose: its own expectations
+        const QJsonObject own = caseOf(_editor, "midi", item.value(QStringLiteral("name")).toString());
+        QJsonObject resolved = item.value(QStringLiteral("resolved")).toObject();
+        if (own.contains(QStringLiteral("first_downbeat")))
+            resolved[QStringLiteral("first_downbeat")] = own.value(QStringLiteral("first_downbeat"));
+        compareGrid(timed.grid, resolved);
 
         const QJsonArray wantTempo = item.value(QStringLiteral("tempo_changes")).toArray();
         QCOMPARE(int(timed.tempoChanges.size()), int(wantTempo.size()));
@@ -217,8 +293,34 @@ private slots:
             QCOMPARE(timed.tempoChanges[i].second, wantTempo.at(int(i)).toArray().at(1).toInt());
         }
         QCOMPARE(timed.beatsPerBar, item.value(QStringLiteral("beats_per_bar")).toInt(0));
-        if (item.value(QStringLiteral("bar_offset")).isNull()) QCOMPARE(timed.barOffset, 0.0);
-        else QVERIFY(std::fabs(timed.barOffset - item.value(QStringLiteral("bar_offset")).toDouble()) < 6e-5);
+        // the golden grids carry no downbeats: every bar is counted from the first one
+        QVERIFY(timed.meterChanges.empty());
+        QVERIFY(timed.barShifts.empty());
+        const QJsonValue wantOffset = own.contains(QStringLiteral("bar_offset")) ? own.value(QStringLiteral("bar_offset"))
+                                                                                : item.value(QStringLiteral("bar_offset"));
+        if (wantOffset.isNull()) QCOMPARE(timed.barOffset, 0.0);
+        else
+            QVERIFY2(std::fabs(timed.barOffset - wantOffset.toDouble()) < 6e-5,
+                     qPrintable(QStringLiteral("bar offset %1").arg(timed.barOffset, 0, 'f', 6)));
+
+        if (!own.isEmpty()) {
+            // The editor's cases are all of one tempo: the grid is moved as a whole, so a
+            // beat sits on a beat line and every note at its time in the recording, later
+            // by the bar offset (a tick of rounding between the two ways to get there).
+            QVERIFY(timed.grid.steady);
+            const double perSecond = timed.grid.bpm / 60.0 * 480.0;
+            const double line = (timed.grid.firstDownbeat + timed.barOffset) * timed.grid.bpm / 60.0;
+            QVERIFY2(std::fabs(line - std::nearbyint(line)) < 1e-6, qPrintable(QStringLiteral("beat %1").arg(line, 0, 'f', 6)));
+            QCOMPARE(int(timed.notes.size()), int(notes.size()));
+            const double later = timed.barOffset - timed.grid.onsetDelay;
+            for (int i = 0; i < int(notes.size()); ++i) {   // not snapped: in the notes' order
+                const double on = (notes[i].onset + later) * perSecond;
+                const double off = notes[i].drum ? on + 480.0 / 32.0 : (notes[i].offset + later) * perSecond;
+                QVERIFY(qAbs(timed.notes[i].on - int(std::nearbyint(on))) <= 1);
+                QVERIFY(qAbs(timed.notes[i].off - int(std::nearbyint(off))) <= 1);
+            }
+            return;
+        }
 
         using Row = std::tuple<int, int, int, int, int>;
         std::vector<Row> have, want;
@@ -274,6 +376,27 @@ private slots:
         QCOMPARE(padded == (std::vector<float>{3.0f, 2.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 4.0f, 3.0f}), true);
         QCOMPARE(BeatTracker::reflectPadded({1.0f, 2.0f}, 2).size(), size_t(2));   // too short to mirror
 
+        // What one run of frames reads of the padded signal, without the padded copy of
+        // the whole recording: the same samples, wherever the window lies.
+        std::vector<float> recording;
+        for (int i = 0; i < 40; ++i) recording.push_back(float(i * i % 17) + 0.5f * float(i));
+        const int pad = 6;
+        const std::vector<float> whole = BeatTracker::reflectPadded(recording, pad);
+        QCOMPARE(int(whole.size()), 52);
+        for (int first : {0, 3, 6, 10, 30, 40}) {       // positions in the padded signal
+            for (int count : {1, 5, 12}) {
+                if (first + count > int(whole.size())) continue;
+                const std::vector<float> part = BeatTracker::mirroredWindow(recording, first - pad, count);
+                QCOMPARE(part == std::vector<float>(whole.begin() + first, whole.begin() + first + count), true);
+            }
+        }
+        QCOMPARE(BeatTracker::mirroredWindow(recording, -pad, int(whole.size())) == whole, true);
+        // a window that reaches further than there is anything to mirror stays inside the recording
+        const std::vector<float> beyond = BeatTracker::mirroredWindow({1.0f, 2.0f}, -5, 12);
+        QCOMPARE(int(beyond.size()), 12);
+        for (float v : beyond) QVERIFY(v == 1.0f || v == 2.0f);
+        QCOMPARE(BeatTracker::mirroredWindow({}, -2, 4) == std::vector<float>(4, 0.0f), true);
+
         // two chunks of 20 frames with a border of 2 over a piece of 30 frames: the inner
         // parts at their places, the earlier chunk winning where they overlap
         const std::vector<BeatGrid::Chunk> plan = BeatGrid::splitPiece(30, 20, 2);
@@ -324,9 +447,343 @@ private slots:
         QVERIFY(close(g.barOffset(1.6), 3.5));   // whole bars more until the headroom fits
         g.firstDownbeat = 4.0;
         QVERIFY(close(g.barOffset(), 0.0));
-        g.beatsPerBar = 0;       // no meter: only the headroom, in beats
+        g.beatsPerBar = 0;       // no meter: bars of one beat - a beat line on the beat, then the headroom
         QVERIFY(close(g.barOffset(), 0.0));
         QVERIFY(close(g.barOffset(0.6), 1.0));
+        g.firstDownbeat = 0.6;   // a beat 0.1 s after a beat line counted from second 0
+        QVERIFY(close(g.barOffset(), 0.4));
+        QVERIFY(close(g.barOffset(0.6), 0.9));
+    }
+
+    void beatLinesWithoutAMeter() {
+        // A steady 120 BPM whose beats start at 0.6 s, no downbeats (so no meter), notes on
+        // the eighths 5 ms late. The file's beat lines must sit on the tracked beats:
+        // counted from second 0 instead they would be 0.2 beat off every note, and
+        // snapping would move each note onto a line that is not its beat.
+        std::vector<double> beats;
+        for (int k = 0; k < 40; ++k) beats.push_back(0.6 + 0.5 * k);
+        BeatGrid::Grid grid;
+        QString error;
+        QVERIFY(BeatGrid::detect(beats, {}, &grid, &error));
+        QCOMPARE(grid.beatsPerBar, 0);
+        QVERIFY(grid.steady);
+        QList<Note> notes;
+        for (int j = 0; j < 78; ++j) {
+            const double onset = 0.6 + 0.25 * j + 0.005;
+            notes.append({false, 0, 48 + j % 24, onset, onset + 0.2});
+        }
+        for (bool snap : {false, true}) {
+            BeatGrid::Options options;
+            options.quantize = snap;
+            const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed(notes, &grid, options);
+            QCOMPARE(timed.beatsPerBar, 0);
+            QVERIFY(std::fabs(timed.grid.onsetDelay - 0.005) < 1e-4);
+            if (snap) QVERIFY(timed.grid.subdivision > 0);
+            // the beat at 0.6 s is the file's third beat line (1.0 s)
+            QVERIFY2(std::fabs(timed.barOffset - 0.4) < 1e-6,
+                     qPrintable(QStringLiteral("bar offset %1").arg(timed.barOffset, 0, 'f', 6)));
+            // snapped or not, every note stays on its eighth: 1.0 s + a quarter of a second each
+            std::vector<int> starts;
+            for (const TranscribeMidi::TimedNote &n : timed.notes) starts.push_back(n.on);
+            std::sort(starts.begin(), starts.end());
+            QCOMPARE(int(starts.size()), 78);
+            for (int j = 0; j < 78; ++j) QVERIFY(qAbs(starts[size_t(j)] - (960 + 240 * j)) <= 1);
+        }
+    }
+
+    void oneTempoSitsOnTheFittedBeats() {
+        // The tracker took a pickup for the first beat and the first downbeat, 100 ms
+        // before the real beat (which regularizedBeats then drops as an extra one). One
+        // tempo is the line through all the beats: its beat lines are the piece's, not
+        // 100 ms early throughout for that one beat.
+        std::vector<double> beats{0.90}, downbeats{0.90};
+        for (int k = 0; k < 60; ++k) beats.push_back(1.0 + 0.5 * k);
+        for (int k = 0; k < 14; ++k) downbeats.push_back(3.0 + 2.0 * k);
+        BeatGrid::Grid grid;
+        QString error;
+        QVERIFY(BeatGrid::detect(beats, downbeats, &grid, &error));
+        QVERIFY(grid.steady);
+        QCOMPARE(grid.beatsPerBar, 4);
+        QVERIFY(close(grid.firstDownbeat, 0.90));
+        const BeatGrid::Grid written = BeatGrid::resolve(&grid, BeatGrid::Options(), {});
+        QVERIFY(written.steady);
+        QVERIFY2(written.firstDownbeat > 0.98 && written.firstDownbeat < 1.0,
+                 qPrintable(QStringLiteral("first downbeat %1").arg(written.firstDownbeat, 0, 'f', 6)));
+        const double period = 60.0 / written.bpm;
+        for (int k = 0; k < 60; ++k) {
+            const double lines = (1.0 + 0.5 * k - written.firstDownbeat) / period;
+            QVERIFY(std::fabs(lines - std::nearbyint(lines)) * period < 0.02);
+        }
+        // the real downbeats (3 s, 5 s, ...) on bar lines of the timeline, no bar of another length
+        const BeatGrid::Timeline timeline = BeatGrid::timelineFor(written, 0.0);
+        QVERIFY(timeline.meters == (Meters{{0, 4}}));
+        QVERIFY(timeline.barShifts.empty());
+        QCOMPARE(onBarLines(std::vector<double>(downbeats.begin() + 1, downbeats.end()), timeline), 14);
+        // a bar line given by hand is taken as it is
+        BeatGrid::Options byHand;
+        byHand.hasFirstDownbeat = true;
+        byHand.firstDownbeat = 0.90;
+        QVERIFY(close(BeatGrid::resolve(&grid, byHand, {}).firstDownbeat, 0.90));
+        // beats that sit on one line exactly keep the tracked time to the last bit
+        const BeatGrid::Grid waltz = detectedGrid(QStringLiteral("waltz"));
+        QVERIFY(waltz.steady);
+        QVERIFY(BeatGrid::resolve(&waltz, BeatGrid::Options(), {}).firstDownbeat == waltz.firstDownbeat);
+    }
+
+    void barLinesFollowTheDownbeats_data() {
+        QTest::addColumn<int>("tempoMap");
+        QTest::newRow("tempo map") << 1;
+        QTest::newRow("one tempo") << 0;
+    }
+
+    void barLinesFollowTheDownbeats() {
+        QFETCH(int, tempoMap);
+        // 120 BPM from 0.3 s on; the downbeats are given as beat numbers
+        std::vector<double> beats;
+        for (int k = 0; k < 120; ++k) beats.push_back(0.3 + 0.5 * k);
+        const auto gridWith = [&beats](const std::vector<int> &downbeatsAt) {
+            std::vector<double> downbeats;
+            for (int i : downbeatsAt) downbeats.push_back(beats[size_t(i)]);
+            BeatGrid::Grid grid;
+            QString error;
+            BeatGrid::detect(beats, downbeats, &grid, &error);
+            grid.beatsPerBar = 4;   // most bars have four beats: what the softer rule names
+            return grid;
+        };
+        BeatGrid::Options options;
+        options.tempoMap = tempoMap;
+        const auto timelineWith = [&](const std::vector<int> &downbeatsAt) {
+            const BeatGrid::Grid grid = gridWith(downbeatsAt);
+            return BeatGrid::timelineFor(BeatGrid::resolve(&grid, options, {}), 0.0);
+        };
+
+        // Four-beat bars, then the downbeats one beat later (beat 41 instead of 40), a stray
+        // one (63), and later two beats on (79 instead of 81). The file starts one bar
+        // before the first downbeat (beat 4 of the file).
+        const std::vector<int> moving{0,  4,  8,  12, 16, 20, 24, 28, 32, 36, 41, 45, 49, 53,
+                                      57, 61, 63, 65, 69, 73, 77, 79, 83, 87, 91, 95, 99};
+        const BeatGrid::Grid grid = gridWith(moving);
+        QCOMPARE(int(grid.downbeats.size()), int(moving.size()));
+        const BeatGrid::Grid written = BeatGrid::resolve(&grid, options, {});
+        QCOMPARE(written.steady, tempoMap == 0);
+        const BeatGrid::Timeline timeline = BeatGrid::timelineFor(written, 0.0);
+        // one bar of five beats and one of two bring the bar lines back onto the downbeats
+        QVERIFY(timeline.meters == (Meters{{0, 4}, {40, 5}, {45, 4}, {81, 2}, {83, 4}}));
+        QCOMPARE(int(timeline.barShifts.size()), 2);
+        QCOMPARE(timeline.barShifts[0].bar, 11);
+        QCOMPARE(timeline.barShifts[0].beats, 5);
+        QVERIFY(std::fabs(timeline.barShifts[0].seconds - 20.0) < 1e-6);   // 40 beats into the file
+        QCOMPARE(timeline.barShifts[1].bar, 21);
+        QCOMPARE(timeline.barShifts[1].beats, 2);
+        QVERIFY(std::fabs(timeline.barShifts[1].seconds - 40.5) < 1e-6);
+        // every downbeat but the stray one is a bar line now; counted from the first
+        // downbeat alone only the first ten are
+        QCOMPARE(onBarLines(grid.downbeats, timeline), int(moving.size()) - 1);
+        BeatGrid::Grid firstOnly = written;
+        firstOnly.downbeats.clear();
+        const BeatGrid::Timeline plain = BeatGrid::timelineFor(firstOnly, 0.0);
+        QVERIFY(plain.meters == (Meters{{0, 4}}));
+        QVERIFY(plain.barShifts.empty());
+        QCOMPARE(onBarLines(grid.downbeats, plain), 10);
+        // the beats themselves stay where they are: only the bars are counted anew
+        for (double beat : beats) QVERIFY(std::fabs(timeline.beatsAt(beat) - plain.beatsAt(beat)) < 1e-6);
+
+        // what is written: the time signature changes at their ticks, and they are in the file
+        const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed({}, &grid, options);
+        QCOMPARE(timed.beatsPerBar, 4);
+        QVERIFY(timed.meterChanges == (Meters{{40 * 480, 5}, {45 * 480, 4}, {81 * 480, 2}, {83 * 480, 4}}));
+        QCOMPARE(int(timed.barShifts.size()), 2);
+        const QByteArray smf = TranscribeMidi::writeTimed(timed, TranscribeMidi::Options());
+        QCOMPARE(int(smf.count(QByteArray::fromHex("ff5804"))), 5);
+        QVERIFY(smf.contains(QByteArray::fromHex("00ff580404021808")));              // 4/4 at tick 0
+        QVERIFY(smf.contains(QByteArray::fromHex("ff580405021808")));
+        QVERIFY(smf.contains(QByteArray::fromHex("ff580402021808")));
+
+        // a single downbeat off the bar lines is a slip of the tracker ...
+        const BeatGrid::Timeline stray = timelineWith({0, 4, 8, 12, 16, 20, 24, 26, 28, 32, 36, 40, 44, 48});
+        QVERIFY(stray.meters == (Meters{{0, 4}}));
+        QVERIFY(stray.barShifts.empty());
+        // ... and so are three in a row that come back
+        const BeatGrid::Timeline three = timelineWith({0, 4, 8, 12, 16, 20, 24, 26, 30, 34, 36, 40, 44, 48, 52});
+        QVERIFY(three.meters == (Meters{{0, 4}}));
+        QVERIFY(three.barShifts.empty());
+        // downbeats a beat early from beat 19 on: the bar before them has three beats
+        const BeatGrid::Timeline early = timelineWith({0, 4, 8, 12, 16, 19, 23, 27, 31, 35});
+        QVERIFY(early.meters == (Meters{{0, 4}, {20, 3}, {23, 4}}));
+        QCOMPARE(int(early.barShifts.size()), 1);
+        QCOMPARE(early.barShifts[0].bar, 6);
+        QCOMPARE(early.barShifts[0].beats, 3);
+
+        // a bar line or a tempo given by hand: the downbeats were tracked for neither
+        BeatGrid::Options byHand = options;
+        byHand.hasFirstDownbeat = true;
+        byHand.firstDownbeat = 0.3;
+        QVERIFY(BeatGrid::resolve(&grid, byHand, {}).downbeats.empty());
+        BeatGrid::Options ownTempo = options;
+        ownTempo.bpm = 100.0;
+        QVERIFY(BeatGrid::resolve(&grid, ownTempo, {}).downbeats.empty());
+    }
+
+    void barLinesFollowTheDownbeatsOfASong() {
+        // the real recording of the golden file, with the downbeats the tracker gave
+        const QJsonObject want = _editor.value(QStringLiteral("downbeats")).toArray().at(0).toObject();
+        const QJsonObject tracked = caseOf(_golden, "grids", want.value(QStringLiteral("grid")).toString());
+        const QJsonObject item = caseOf(_golden, "midi", want.value(QStringLiteral("name")).toString());
+        QVERIFY(!tracked.isEmpty() && !item.isEmpty());
+        QList<Note> notes;
+        for (const QJsonValue &n : item.value(QStringLiteral("notes")).toArray()) {
+            const QJsonArray w = n.toArray();
+            notes.append({w.at(0).toInt() != 0, w.at(1).toInt(), w.at(2).toInt(), w.at(3).toDouble(), w.at(4).toDouble()});
+        }
+        const std::vector<double> downbeats = doubles(tracked.value(QStringLiteral("downbeats")));
+        const BeatGrid::Grid grid = detectedGrid(want.value(QStringLiteral("grid")).toString());
+        QCOMPARE(grid.beatsPerBar, 4);
+        QCOMPARE(int(grid.downbeats.size()), int(downbeats.size()));
+
+        const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed(notes, &grid, BeatGrid::Options());
+        QVERIFY(!timed.grid.steady);
+        QCOMPARE(timed.beatsPerBar, 4);
+        Meters wantMeters;
+        for (const QJsonValue &m : want.value(QStringLiteral("meter_changes")).toArray())
+            wantMeters.push_back({m.toArray().at(0).toInt() * 480, m.toArray().at(1).toInt()});
+        QVERIFY(!wantMeters.empty());
+        QVERIFY(timed.meterChanges == wantMeters);
+        const QJsonArray wantShifts = want.value(QStringLiteral("bar_shifts")).toArray();
+        QCOMPARE(int(timed.barShifts.size()), int(wantShifts.size()));
+        for (size_t i = 0; i < timed.barShifts.size(); ++i) {
+            const QJsonArray w = wantShifts.at(int(i)).toArray();
+            QCOMPARE(timed.barShifts[i].bar, w.at(0).toInt());
+            QCOMPARE(timed.barShifts[i].beats, w.at(1).toInt());
+            QVERIFY(std::fabs(timed.barShifts[i].seconds - w.at(2).toDouble()) < 0.05);
+        }
+        QCOMPARE(int(timed.tempoChanges.size()), want.value(QStringLiteral("tempo_changes")).toInt());
+        QVERIFY(std::fabs(timed.barOffset - want.value(QStringLiteral("bar_offset")).toDouble()) < 6e-5);
+
+        // the tracked downbeats on the written bar lines: nearly all of them now (the rest
+        // are where the tracker lost the beat), half of them counted from the first alone
+        // (a downbeat or two sit at the edge of what this count takes for "on a beat")
+        const BeatGrid::Timeline timeline = timelineOf(timed.grid, notes);
+        const int on = onBarLines(downbeats, timeline);
+        QVERIFY2(qAbs(on - want.value(QStringLiteral("downbeats_on_bar_lines")).toInt()) <= 3,
+                 qPrintable(QStringLiteral("%1 of %2 downbeats on a bar line").arg(on).arg(int(downbeats.size()))));
+        BeatGrid::Grid firstOnly = timed.grid;
+        firstOnly.downbeats.clear();
+        const int before = onBarLines(downbeats, timelineOf(firstOnly, notes));
+        QVERIFY2(qAbs(before - want.value(QStringLiteral("downbeats_on_bar_lines_original")).toInt()) <= 3,
+                 qPrintable(QStringLiteral("%1 of %2 downbeats on a bar line counted from the first").arg(before).arg(int(downbeats.size()))));
+
+        // the bars are counted anew, the notes are not moved: each plays at its time in
+        // the recording, later by the bar offset
+        const double later = timed.barOffset - timed.grid.onsetDelay;
+        QCOMPARE(int(timed.notes.size()), int(notes.size()));
+        for (int i = 0; i < int(notes.size()); ++i)
+            QVERIFY(std::fabs(secondsOfTick(timed.notes[i].on, timed.tempoChanges) - (notes[i].onset + later)) < 0.005);
+    }
+
+    void barShiftMovesEveryBarLine() {
+        // a waltz at 150 BPM (a beat = 0.4 s), the first downbeat at 0.6 s
+        const BeatGrid::Grid grid = detectedGrid(QStringLiteral("waltz"));
+        QCOMPARE(grid.beatsPerBar, 3);
+        QVERIFY(close(grid.firstDownbeat, 0.6));
+        struct Row {
+            int shift;
+            double firstDownbeat;
+            double barOffset;
+        };
+        // a bar line on 0.6 s: 0.6 s later it is the file's second; one beat later: 0.2 s; ...
+        const Row rows[] = {{0, 0.6, 0.6}, {1, 1.0, 0.2}, {-1, 0.2, 1.0}, {2, 1.4, 1.0}, {3, 1.8, 0.6}};
+        for (int tempoMap : {0, 1}) {
+            for (const Row &row : rows) {
+                BeatGrid::Options options;
+                options.tempoMap = tempoMap;
+                options.barShift = row.shift;
+                const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed({}, &grid, options);
+                QCOMPARE(timed.beatsPerBar, 3);
+                QVERIFY2(close(timed.grid.firstDownbeat, row.firstDownbeat),
+                         qPrintable(QStringLiteral("shift %1: first downbeat %2").arg(row.shift).arg(timed.grid.firstDownbeat, 0, 'f', 6)));
+                QVERIFY2(std::fabs(timed.barOffset - row.barOffset) < 1e-6,
+                         qPrintable(QStringLiteral("shift %1: bar offset %2").arg(row.shift).arg(timed.barOffset, 0, 'f', 6)));
+                // every downbeat moved alike: the bars keep their length
+                QVERIFY(timed.meterChanges.empty());
+                QVERIFY(timed.barShifts.empty());
+            }
+        }
+        // without a meter there are no bars to move
+        const BeatGrid::Grid noMeter = detectedGrid(QStringLiteral("no_downbeats"));
+        QCOMPARE(noMeter.beatsPerBar, 0);
+        BeatGrid::Options moved;
+        moved.barShift = 2;
+        QCOMPARE(TranscribeMidi::layoutTimed({}, &noMeter, moved).barOffset,
+                 TranscribeMidi::layoutTimed({}, &noMeter, BeatGrid::Options()).barOffset);
+    }
+
+    void halfAndDoubleTempoKeepTheBarsOnTheDownbeats() {
+        // The tracker counted a song at twice or at half the tempo it is felt in - what
+        // "Beat: half as fast / twice as fast" corrects. 120 BPM as tracked from 0.3 s on,
+        // a downbeat on every fourth beat.
+        std::vector<double> beats, downbeats;
+        for (int k = 0; k < 120; ++k) beats.push_back(0.3 + 0.5 * k);
+        for (int k = 0; k < 120; k += 4) downbeats.push_back(beats[size_t(k)]);
+        BeatGrid::Grid grid;
+        QString error;
+        QVERIFY(BeatGrid::detect(beats, downbeats, &grid, &error));
+        QCOMPARE(grid.beatsPerBar, 4);
+        struct Row {
+            double scale;
+            double bpm;
+            int beatsPerBar;
+            double linesPerTrackedBeat;
+        };
+        // every other tracked beat is a beat: 60 BPM in bars of two; a beat between every
+        // two: 240 BPM in bars of eight
+        const Row rows[] = {{0.5, 60.0, 2, 0.5}, {2.0, 240.0, 8, 2.0}};
+        for (int tempoMap : {0, 1}) {
+            for (const Row &row : rows) {
+                BeatGrid::Options options;
+                options.tempoMap = tempoMap;
+                options.beatScale = row.scale;
+                const BeatGrid::Grid written = BeatGrid::resolve(&grid, options, {});
+                QVERIFY2(std::fabs(written.bpm - row.bpm) < 1e-6,
+                         qPrintable(QStringLiteral("scale %1: %2 BPM").arg(row.scale).arg(written.bpm, 0, 'f', 6)));
+                QCOMPARE(written.beatsPerBar, row.beatsPerBar);
+                QCOMPARE(written.steady, tempoMap == 0);
+                const BeatGrid::Timeline timeline = BeatGrid::timelineFor(written, 0.0);
+                // the bars keep one length and every tracked downbeat is still a bar line:
+                // counting the beats anew must not look like downbeats that moved
+                QVERIFY(timeline.meters == (Meters{{0, row.beatsPerBar}}));
+                QVERIFY(timeline.barShifts.empty());
+                QCOMPARE(onBarLines(downbeats, timeline), int(downbeats.size()));
+                // the music stays where it is: a tracked beat is half a beat or two beats now
+                const double first = timeline.beatsAt(beats[0]);
+                for (size_t k = 0; k < beats.size(); ++k)
+                    QVERIFY(std::fabs(timeline.beatsAt(beats[k]) - (first + row.linesPerTrackedBeat * double(k))) < 1e-6);
+            }
+        }
+    }
+
+    void fileWithBarsOfAnotherLength() {
+        // the conductor track: the time signature the file starts with, then tempo and
+        // time signature changes in the order of their ticks
+        TranscribeMidi::Timed timed;
+        timed.tempoChanges = {{0, 500000}, {3840, 480000}};
+        timed.beatsPerBar = 4;
+        timed.meterChanges = {{1920, 5}, {4320, 4}};
+        const QByteArray smf = TranscribeMidi::writeTimed(timed, TranscribeMidi::Options());
+        const int at = int(smf.indexOf("MTrk")) + 8;
+        const QByteArray conductor = smf.mid(at);
+        QVERIFY(conductor.startsWith(QByteArray::fromHex("00ff580404021808")));          // 4/4 at tick 0
+        QVERIFY(conductor.contains(QByteArray::fromHex("00ff510307a120")));              // 500000 at tick 0
+        QVERIFY(conductor.contains(QByteArray::fromHex("8f00ff580405021808")));          // +1920: 5/4
+        QVERIFY(conductor.contains(QByteArray::fromHex("8f00ff5103075300")));            // +1920: 480000
+        QVERIFY(conductor.contains(QByteArray::fromHex("8360ff580404021808")));          // +480: 4/4 again
+        // an odd bar right at the start is the file's first time signature
+        timed.meterChanges = {{0, 1}, {480, 4}};
+        const QByteArray pickup = TranscribeMidi::writeTimed(timed, TranscribeMidi::Options());
+        QVERIFY(pickup.mid(int(pickup.indexOf("MTrk")) + 8).startsWith(QByteArray::fromHex("00ff580401021808")));
+        QCOMPARE(int(pickup.count(QByteArray::fromHex("ff5804"))), 2);
+        // without a meter there is no time signature at all
+        timed.beatsPerBar = 0;
+        QVERIFY(!TranscribeMidi::writeTimed(timed, TranscribeMidi::Options()).contains(QByteArray::fromHex("ff5804")));
     }
 };
 

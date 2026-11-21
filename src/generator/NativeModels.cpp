@@ -5,11 +5,14 @@
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSettings>
@@ -37,6 +40,62 @@ bool samePath(const QString &a, const QString &b) {
 #else
     return clean(a) == clean(b);
 #endif
+}
+
+// The installed models are asked for in bursts - every model question of a run
+// start, each item of a model list - and one answer costs dozens of file checks
+// and a config.json per model: one look at the folders serves the burst. It is
+// forgotten when the editor changes the list (notifyChanged) and after a
+// moment, so a folder that was deleted or unplugged outside the editor is
+// still noticed.
+struct InstalledCache {
+    QMutex mutex;   // model questions also come from worker threads
+    QList<NativeModels::Model> models;
+    QElapsedTimer age;
+    bool valid = false;
+};
+
+InstalledCache &installedCache() {
+    static InstalledCache cache;
+    return cache;
+}
+
+constexpr qint64 kInstalledCacheMs = 2000;
+
+void forgetInstalled() {
+    InstalledCache &cache = installedCache();
+    const QMutexLocker lock(&cache.mutex);
+    cache.valid = false;
+}
+
+/** The installed model a name of the model lists stands for, null when none. */
+const NativeModels::Model *modelNamed(const QList<NativeModels::Model> &models, const QString &name) {
+    if (name == QLatin1String(NativeModels::kLegacyName)) {
+        // the first version's single native model: the first installed midi-composer one
+        for (const NativeModels::Model &m : models)
+            if (m.family == NativeModels::Family::MidiComposer) return &m;
+        return nullptr;
+    }
+    for (const NativeModels::Model &m : models)
+        if (m.name == name) return &m;
+    return nullptr;
+}
+
+QByteArray gitBlobHeader(qint64 size) {
+    return QByteArrayLiteral("blob ") + QByteArray::number(size) + QByteArray(1, '\0');
+}
+
+/** Feeds a file to a hash in pieces, so that the check of a large file can be
+ *  given up in between; false when it cannot be read or was given up. */
+bool hashFile(QFile &file, QCryptographicHash &hash, const std::atomic_bool *cancel) {
+    QByteArray buffer(1 << 20, Qt::Uninitialized);
+    for (;;) {
+        if (cancel && cancel->load()) return false;
+        const qint64 n = file.read(buffer.data(), buffer.size());
+        if (n < 0) return false;
+        if (n == 0) return true;
+        hash.addData(QByteArrayView(buffer.constData(), qsizetype(n)));
+    }
 }
 
 } // namespace
@@ -325,6 +384,66 @@ QList<NativeModels::DownloadFile> NativeModels::downloadPlan(const CatalogEntry 
     return plan;
 }
 
+bool NativeModels::isCheckable(const DownloadFile &file) {
+    return file.bytes > 0 || !file.sha256.isEmpty() || !file.gitSha1.isEmpty();
+}
+
+bool NativeModels::canDownload(const CatalogEntry &entry, const RepoInfo &info) {
+    if (!info.ok || info.gated || !isAvailable(entry, info)) return false;
+    for (const DownloadFile &f : downloadPlan(entry, info, info.hasConfig, QString()))
+        if (!isCheckable(f)) return false;
+    return true;
+}
+
+qint64 NativeModels::remainingBytes(const QList<DownloadFile> &plan) {
+    qint64 bytes = 0;
+    for (const DownloadFile &f : plan) {
+        const QFileInfo part(f.target + QStringLiteral(".part"));
+        const qint64 have = part.isFile() ? part.size() : 0;
+        // a part longer than the file starts over: its space is free again first
+        bytes += qMax<qint64>(0, f.bytes - have);
+    }
+    return bytes;
+}
+
+bool NativeModels::parseContentRange(const QByteArray &header, qint64 *first, qint64 *total) {
+    const QByteArray text = header.trimmed();
+    if (!text.toLower().startsWith("bytes")) return false;
+    const QByteArray spec = text.mid(5).trimmed();
+    const qsizetype dash = spec.indexOf('-');
+    const qsizetype slash = spec.indexOf('/');
+    if (dash <= 0 || slash < dash) return false;   // "*/<total>" names no range
+    bool okFirst = false, okLast = false;
+    const qint64 from = spec.left(dash).trimmed().toLongLong(&okFirst);
+    const qint64 to = spec.mid(dash + 1, slash - dash - 1).trimmed().toLongLong(&okLast);
+    if (!okFirst || !okLast || from < 0 || to < from) return false;
+    const QByteArray size = spec.mid(slash + 1).trimmed();
+    qint64 all = -1;
+    if (size != "*") {
+        bool okSize = false;
+        all = size.toLongLong(&okSize);
+        if (!okSize || all <= to) return false;
+    }
+    if (first) *first = from;
+    if (total) *total = all;
+    return true;
+}
+
+NativeModels::BodyAction NativeModels::bodyAction(int httpStatus, qint64 offset, const QByteArray &contentRange,
+                                                  qint64 expectedBytes) {
+    // the whole file: right from the start, and what a server sends that ignores the range
+    if (httpStatus == 200) return offset > 0 ? BodyAction::Restart : BodyAction::Append;
+    // anything else but a part of the file is an error page or nothing at all - written into the
+    // part it would be continued after, and the file could never become right
+    if (httpStatus != 206) return BodyAction::Drop;
+    qint64 first = -1, total = -1;
+    if (!parseContentRange(contentRange, &first, &total)) return BodyAction::Drop;
+    if (first != qMax<qint64>(0, offset)) return BodyAction::Drop;
+    // another size than the Hub named: the file changed, the part belongs to the old one
+    if (expectedBytes > 0 && total > 0 && total != expectedBytes) return BodyAction::Drop;
+    return BodyAction::Append;
+}
+
 qint64 NativeModels::resumeOffset(qint64 partBytes, qint64 expectedBytes) {
     if (partBytes <= 0) return 0;
     if (expectedBytes > 0 && partBytes == expectedBytes) return -1;
@@ -334,27 +453,30 @@ qint64 NativeModels::resumeOffset(qint64 partBytes, qint64 expectedBytes) {
 
 QByteArray NativeModels::gitBlobSha1(const QByteArray &content) {
     QCryptographicHash hash(QCryptographicHash::Sha1);
-    hash.addData(QByteArrayLiteral("blob ") + QByteArray::number(content.size()) + QByteArray(1, '\0'));
+    hash.addData(gitBlobHeader(content.size()));
     hash.addData(content);
     return hash.result().toHex();
 }
 
-QString NativeModels::checkDownloaded(const QString &path, const DownloadFile &file) {
+QString NativeModels::checkDownloaded(const QString &path, const DownloadFile &file, const std::atomic_bool *cancel) {
     const QFileInfo info(path);
     const QString name = QFileInfo(file.target).fileName();
     if (!info.isFile()) return QStringLiteral("%1 is missing").arg(name);
     if (file.bytes > 0 && info.size() != file.bytes) {
         return QStringLiteral("%1 has %2 bytes instead of %3").arg(name).arg(info.size()).arg(file.bytes);
     }
-    if (!file.sha256.isEmpty()) {
-        QFile f(path);
-        QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (!f.open(QIODevice::ReadOnly) || !hash.addData(&f)) return QStringLiteral("%1 cannot be read").arg(name);
-        if (hash.result().toHex() != file.sha256) return QStringLiteral("%1 is not the published file").arg(name);
-    } else if (!file.gitSha1.isEmpty()) {
-        QFile f(path);
-        if (!f.open(QIODevice::ReadOnly)) return QStringLiteral("%1 cannot be read").arg(name);
-        if (gitBlobSha1(f.readAll()) != file.gitSha1) return QStringLiteral("%1 is not the published file").arg(name);
+    if (file.sha256.isEmpty() && file.gitSha1.isEmpty()) return QString();
+    const bool lfs = !file.sha256.isEmpty();
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return QStringLiteral("%1 cannot be read").arg(name);
+    QCryptographicHash hash(lfs ? QCryptographicHash::Sha256 : QCryptographicHash::Sha1);
+    if (!lfs) hash.addData(gitBlobHeader(f.size()));
+    if (!hashFile(f, hash, cancel)) {
+        return cancel && cancel->load() ? QStringLiteral("the check of %1 was stopped").arg(name)
+                                        : QStringLiteral("%1 cannot be read").arg(name);
+    }
+    if (hash.result().toHex() != (lfs ? file.sha256 : file.gitSha1)) {
+        return QStringLiteral("%1 is not the published file").arg(name);
     }
     return QString();
 }
@@ -399,6 +521,9 @@ QString NativeModels::fileUrl(const QString &repo, const QString &path) {
 }
 
 QList<NativeModels::Model> NativeModels::installed() {
+    InstalledCache &cache = installedCache();
+    const QMutexLocker lock(&cache.mutex);
+    if (cache.valid && cache.age.elapsed() < kInstalledCacheMs) return cache.models;
     QList<Model> out;
     QStringList taken;
     for (const CatalogEntry &e : catalog()) {
@@ -415,6 +540,9 @@ QList<NativeModels::Model> NativeModels::installed() {
         out << Model{ownName(dir, taken), clean(dir), QString(), familyOf(dir)};
         taken << out.last().name;
     }
+    cache.models = out;
+    cache.valid = true;
+    cache.age.start();
     return out;
 }
 
@@ -433,10 +561,9 @@ QString NativeModels::beatTrackerFolder() {
 
 bool NativeModels::isHelperName(const QString &model) {
     if (!isNativeName(model)) return false;
-    const QString folder = folderFor(model);
-    if (folder.isEmpty()) return false;
-    const Family family = familyOf(folder);
-    return family == Family::MuScriptor || family == Family::BeatThis;
+    const QList<Model> models = installed();
+    const Model *m = modelNamed(models, model);
+    return m && (m->family == Family::MuScriptor || m->family == Family::BeatThis);
 }
 
 QList<NativeModels::Model> NativeModels::transcribers() {
@@ -452,27 +579,22 @@ bool NativeModels::isNativeName(const QString &model) {
 
 QString NativeModels::folderFor(const QString &model) {
     const QList<Model> models = installed();
-    if (model == QLatin1String(kLegacyName)) {
-        // the first version's single native model: the first installed midi-composer one
-        for (const Model &m : models)
-            if (m.family == Family::MidiComposer) return m.folder;
-        return QString();
-    }
-    for (const Model &m : models)
-        if (m.name == model) return m.folder;
-    return QString();
+    const Model *m = modelNamed(models, model);
+    return m ? m->folder : QString();
 }
 
 bool NativeModels::isOrpheusName(const QString &model) {
     if (!isNativeName(model)) return false;
-    const QString folder = folderFor(model);
-    return !folder.isEmpty() && familyOf(folder) == Family::Orpheus;
+    const QList<Model> models = installed();
+    const Model *m = modelNamed(models, model);
+    return m && m->family == Family::Orpheus;
 }
 
 bool NativeModels::isTranscriberName(const QString &model) {
     if (!isNativeName(model)) return false;
-    const QString folder = folderFor(model);
-    return !folder.isEmpty() && familyOf(folder) == Family::MuScriptor;
+    const QList<Model> models = installed();
+    const Model *m = modelNamed(models, model);
+    return m && m->family == Family::MuScriptor;
 }
 
 QStringList NativeModels::customFolders() {
@@ -509,11 +631,13 @@ void NativeModels::migrateLegacySetting() {
     if (!known && QFileInfo(legacy).isDir()) {
         folders << QDir::toNativeSeparators(clean(legacy));
         s->setValue(kOwnFoldersKey, folders);
+        forgetInstalled();
     }
     s->remove(kLegacyKey);
 }
 
 void NativeModels::notifyChanged() {
+    forgetInstalled();   // before anyone who hears of the change asks for the list
     emit changed();
 }
 

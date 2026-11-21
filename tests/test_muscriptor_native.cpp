@@ -3,7 +3,8 @@
  *
  * Audio transcription: the native MuScriptor
  * generator on a REAL model against the Python reference of the same model.
- * Every test SKIPs unless both are set:
+ * (Without a model: what it refuses, and how it cuts a recording into chunks.)
+ * Every test on a model SKIPs unless both are set:
  *   MUSCRIPTOR_MODEL_DIR  a folder with frontend.onnx, decoder.onnx,
  *                         muscriptor.json (a float32 export of the small model)
  *   MUSCRIPTOR_REF_AUDIO  ref_small.f32 - the 16 kHz excerpt of
@@ -92,6 +93,36 @@ private:
     }
 
 private slots:
+    // ---- always: the chunks of a reading with silence in front -------------------
+    void chunksOfAReadingWithSilenceInFront() {
+        // A reading whose chunks are cut elsewhere has silence in front. The transcriber
+        // is told how much instead of being given a longer copy of the recording: its
+        // chunks must be the very chunks of such a copy.
+        std::vector<float> recording(23);
+        for (size_t i = 0; i < recording.size(); ++i) recording[i] = float(i + 1);
+        const int size = 8;   // samples in a chunk
+        for (size_t lead : {size_t(0), size_t(3), size_t(8), size_t(13), size_t(40)}) {
+            std::vector<float> copy(lead, 0.0f);
+            copy.insert(copy.end(), recording.begin(), recording.end());
+            const int chunks = MuScriptorGenerator::chunkCount(qint64(copy.size()), size);
+            QCOMPARE(chunks, int((lead + recording.size() + size - 1) / size));
+            for (int index = 0; index <= chunks; ++index) {   // one past the end too: silence
+                std::vector<float> want(size, 0.0f);
+                for (int k = 0; k < size; ++k) {
+                    const size_t at = size_t(index) * size + size_t(k);
+                    if (at < copy.size()) want[size_t(k)] = copy[at];
+                }
+                std::vector<float> chunk(size, 7.0f);   // whatever the chunk before left in it
+                MuScriptorGenerator::fillChunk(recording, lead, index, &chunk);
+                QVERIFY2(chunk == want, qPrintable(QStringLiteral("lead %1, chunk %2").arg(lead).arg(index)));
+            }
+        }
+        // nothing to read: silence
+        std::vector<float> chunk(size, 7.0f);
+        MuScriptorGenerator::fillChunk({}, 5, 0, &chunk);
+        QVERIFY(chunk == std::vector<float>(size, 0.0f));
+    }
+
     // ---- always: what load() and transcribe() refuse ---------------------------
     void refusals() {
         if (!MuScriptorGenerator::available()) QSKIP("built without ONNX Runtime");

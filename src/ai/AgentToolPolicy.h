@@ -1,7 +1,24 @@
 #ifndef AGENTTOOLPOLICY_H
 #define AGENTTOOLPOLICY_H
 
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QString>
+#include <QStringList>
+
+/**
+ * \enum ToolCaller
+ *
+ * \brief Who asks for a tool call. The tool list sent with a request (or
+ *        answered to tools/list) is only an offer - a model or a client can
+ *        send any name back - so every dispatcher passes its identity along
+ *        and the call is checked against what THAT caller is offered.
+ */
+enum class ToolCaller {
+    Agent,   ///< MidiPilot's Agent mode
+    Creator, ///< MidiPilot's Creator mode: the reading tools and the Creator's own
+    Mcp      ///< a client of the MCP server
+};
 
 /**
  * \struct AgentToolPolicy
@@ -79,6 +96,74 @@ AgentToolPolicy buildPolicyFor(const QString &model,
 /// Compact human-readable summary of which flags are active. Used in the
 /// `[POLICY]` log line emitted at the start of each agent run.
 QString describe(const AgentToolPolicy &policy);
+
+// The two helpers below are inline on purpose: the tool executor uses them
+// too, and its schema-test build links no other project source.
+
+/**
+ * \brief The tool names of a tool list - the OpenAI function format
+ *        ({function: {name}}) or the MCP format of tools/list ({name}).
+ */
+inline QStringList toolNames(const QJsonArray &tools)
+{
+    QStringList names;
+    for (const QJsonValue &value : tools) {
+        const QJsonObject tool = value.toObject();
+        QString name = tool.value(QStringLiteral("function")).toObject()
+                           .value(QStringLiteral("name")).toString();
+        if (name.isEmpty())
+            name = tool.value(QStringLiteral("name")).toString();
+        if (!name.isEmpty())
+            names << name;
+    }
+    return names;
+}
+
+/**
+ * \brief The dispatch gate: empty when \a toolName is one of the \a offered
+ *        names, else the tool result that refuses the call.
+ *
+ * Which schemas were sent decides nothing by itself - a model can return a
+ * name from an earlier turn, from its training or from a retry hint, and an
+ * MCP client can call any name it knows. Without this check such a call ran:
+ * a Creator run could write notes with insert_events, and a client could
+ * start a generation although the user had not allowed it.
+ */
+inline QJsonObject unlistedToolRefusal(const QString &toolName,
+                                       const QStringList &offered,
+                                       ToolCaller caller)
+{
+    if (offered.contains(toolName))
+        return QJsonObject();
+
+    // The name is concatenated, never .arg()-substituted: it is input.
+    QString error = QStringLiteral("Tool '") + toolName + QStringLiteral("' ");
+    switch (caller) {
+    case ToolCaller::Creator:
+        error += QStringLiteral(
+            "is not available in Creator mode and was not run. In this mode the "
+            "MIDI model writes the notes: use write_passage (after "
+            "add_instrument_track for a part the document does not have yet) "
+            "or one of the reading tools you were given.");
+        break;
+    case ToolCaller::Mcp:
+        error += QStringLiteral(
+            "is not offered to this session and was not run. Call tools/list "
+            "for the tools that are available now - the list follows the "
+            "editor's settings.");
+        break;
+    case ToolCaller::Agent:
+        error += QStringLiteral(
+            "is not in this run's tool list and was not run. Use only the "
+            "tools you were given.");
+        break;
+    }
+    QJsonObject result;
+    result[QStringLiteral("success")] = false;
+    result[QStringLiteral("notOffered")] = true;
+    result[QStringLiteral("error")] = error;
+    return result;
+}
 
 } // namespace AgentToolPolicyUtil
 

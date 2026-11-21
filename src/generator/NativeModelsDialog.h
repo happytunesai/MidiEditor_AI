@@ -25,6 +25,8 @@
 #include <QSet>
 #include <QStringList>
 
+#include <memory>
+
 class QCheckBox;
 class QComboBox;
 class QFile;
@@ -34,7 +36,6 @@ class QNetworkAccessManager;
 class QNetworkReply;
 class QProgressBar;
 class QPushButton;
-class QThread;
 class QTreeWidget;
 
 class NativeModelsDialog : public QDialog {
@@ -75,8 +76,11 @@ private:
     void search();
     void checkCandidate(const QString &repo, bool entered);
     void download();
-    /** Starts fetching a model's files (after the questions download() asks). */
-    void startDownload(const NativeModels::CatalogEntry &entry, const NativeModels::RepoInfo &info, bool found);
+    /** Starts fetching a model's files (after the questions download() asks),
+     *  by what the Hub says about them at that moment. */
+    void startDownload(const NativeModels::CatalogEntry &entry, bool found);
+    /** Is there room for what \a plan still has to fetch? Says so when not. */
+    bool enoughSpace(const QString &folder, const QList<NativeModels::DownloadFile> &plan);
     /** The runtime row: what is installed, and what can be downloaded. */
     void updateRuntimeRow();
     /** Fetches the runtime's processor or graphics card package. */
@@ -90,15 +94,26 @@ private:
     /** Where an installed model shows up ("... in the Transcribe tab"). */
     static QString whereUsed(const NativeModels::CatalogEntry &entry);
     void downloadNext();
-    /** Every file is there: checks them (size, hash) in a worker thread. */
+    /** Takes what the answer to the current file's request has brought so
+     *  far: the file's own bytes go into the part, anything else (an error
+     *  page, another range) is read and thrown away. \a expectedBytes is the
+     *  file's size when it is known. False when the part could not be
+     *  written. */
+    bool takeBody(QNetworkReply *reply, qint64 expectedBytes);
+    /** Every file is there: checks them (size, hash) in a worker thread. A
+     *  file that fails loses its part; the files that pass keep theirs. */
     void checkDownload();
     /** The end of a download. \a keepParts: a download that broke off keeps
      *  what arrived, so the next Download continues there. */
     void finishDownload(const QString &error, bool keepParts = false);
     /** Fetches the files of \a plan into place (the shared part of a model's
      *  and the runtime's download). */
-    void beginFiles(const QList<NativeModels::DownloadFile> &plan, qint64 totalBytes, const QString &status);
+    void beginFiles(const QList<NativeModels::DownloadFile> &plan, const QString &status);
+    /** The Cancel button: ends the download and removes what arrived. */
     void cancelDownload();
+    /** Ends the running download on the user's word; \a keepParts as in
+     *  finishDownload() (closing the window keeps, Cancel removes). */
+    void endDownload(bool keepParts);
     void deleteModel();
     void addFolder();
     void removeFromList();
@@ -144,19 +159,23 @@ private:
     NativeModels::CatalogEntry _downloading;  ///< empty id = none
     NativeRuntime::Package _runtime;          ///< valid while the runtime is what is being downloaded
     NativeModels::CatalogEntry _afterRuntime; ///< the model to fetch once the runtime is there
-    NativeModels::RepoInfo _afterRuntimeInfo;
     bool _afterRuntimeFound = false;
     QList<NativeModels::DownloadFile> _queue;    ///< still to fetch; the first one is being fetched
     QList<NativeModels::DownloadFile> _fetched;  ///< complete .part files of this download
     QPointer<QNetworkReply> _reply;
-    QPointer<QThread> _checker;   ///< the check of a complete download
+    /// What the check of a complete download shares with its thread. The
+    /// thread knows nothing else of the dialog, which may close meanwhile.
+    struct CheckState;
+    std::shared_ptr<CheckState> _check;  ///< set while a check runs
     QFile *_file = nullptr;
     qint64 _bytesBefore = 0;      ///< bytes of the files before the current one
     qint64 _fileOffset = 0;       ///< bytes of the current file that were there before this request
     qint64 _bytesTotal = 0;
     bool _writeFailed = false;
-    bool _rangeChecked = false;   ///< the answer to a continued request was looked at
+    bool _answerChecked = false;  ///< the answer to the current request was looked at
+    NativeModels::BodyAction _bodyAction = NativeModels::BodyAction::Drop;  ///< what becomes of its body
     bool _userCancelled = false;
+    bool _keepOnStop = false;     ///< the user's stop keeps what arrived (closing the window)
     int _retries = 0;             ///< attempts at the current file after a dropped connection
     int _serial = 0;              ///< one per download: late callbacks of an earlier one are ignored
     static constexpr int kMaxRetries = 4;

@@ -28,7 +28,9 @@ class AgentRunner : public QObject {
     Q_OBJECT
 
 public:
-    enum class TaskType { Composition, Edit, Analysis, Repair };
+    /// Creator is not a result of classifyTask(): a run in MidiPilot's
+    /// Creator mode has it whatever the words of the request are.
+    enum class TaskType { Composition, Edit, Analysis, Repair, Creator };
 
     struct AgentWorkingState {
         QString goal;
@@ -46,6 +48,17 @@ public:
     static QString taskTypeName(TaskType taskType);
     static AgentWorkingState initialWorkingState(const QString &userMessage,
                                                  const QString &systemPrompt = QString());
+    /**
+     * \brief The working state a Creator run starts with.
+     *
+     * Its own state, not initialWorkingState() with a hint on top: that one
+     * classifies by words that the Creator's own prompt contains, so every
+     * Creator run counted as a composition and - for the models with the
+     * note-anchoring policy - was told every step to write note objects,
+     * while the mode's one rule is that the MIDI model writes them. It names
+     * only tools a Creator run has.
+     */
+    static AgentWorkingState creatorWorkingState(const QString &userMessage);
     static void updateWorkingStateFromToolResult(AgentWorkingState &state,
                                                  const QString &toolName,
                                                  const QJsonObject &args,
@@ -98,8 +111,14 @@ public:
      */
     void setProfileDisallowsPitchBend(bool disallow);
     /** MidiPilot's Creator mode for the next run(): the tool list is the
-     *  editor's reading tools plus write_passage (ToolSchemaOptions::creator). */
-    void setCreatorMode(bool creator) { _creatorMode = creator; }
+     *  editor's reading tools plus write_passage (ToolSchemaOptions::creator),
+     *  and the run is ToolCaller::Creator to the tool executor. Set before
+     *  run(), like the profile flag above; ignored while a run is going. */
+    void setCreatorMode(bool creator)
+    {
+        if (!_running)
+            _creatorMode = creator;
+    }
 
     void cancel();
     bool isRunning() const;
@@ -247,9 +266,19 @@ public:
     // be unit-tested directly (tests/test_agent_runner_state.cpp).
     enum class RetryKind { None, Malformed, MaxTokens, Empty, Network, ToolCallCutOff };
     static RetryKind classifyError(const QString &error);
-    static QString hintForRetry(RetryKind kind, const QString &rawError);
+    /// \a creatorMode: the hint for a Creator run. The general hints teach how
+    /// to split an insert_events call - a tool that run does not have, and
+    /// naming it there invites the model to write notes itself.
+    static QString hintForRetry(RetryKind kind, const QString &rawError,
+                                bool creatorMode = false);
 
 private:
+    /// Who this run is to the tool executor (see ToolCaller).
+    ToolCaller caller() const
+    {
+        return _creatorMode ? ToolCaller::Creator : ToolCaller::Agent;
+    }
+
     AiClient *_client;
     MidiFile *_file;
     MidiPilotWidget *_widget;
@@ -268,6 +297,9 @@ private:
 
     QJsonArray _messages;
     QJsonArray _tools;
+    /// The names in \c _tools - what a tool call of this run is checked
+    /// against before anything runs (rebuildToolSchemas() keeps both in step).
+    QStringList _toolNames;
     AgentWorkingState _workingState;
 
     int _maxSteps;
