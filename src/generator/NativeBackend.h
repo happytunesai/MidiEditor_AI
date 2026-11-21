@@ -23,6 +23,9 @@
 
 class NativeGenerator;
 class QThread;
+namespace OrtShared {
+class Lane;
+}
 
 class NativeBackend : public QObject {
     Q_OBJECT
@@ -42,10 +45,17 @@ public:
     ~NativeBackend() override;
 
     /** Starts one generation (8 variants) with the model request.model names.
-     *  Emits finished() or failed(). */
+     *  Emits finished() or failed(). Never waits: while a cancelled run is
+     *  still in its last step, the new one follows it on the worker thread. */
     void start(const MidiComposerBackend::Request &request);
+    /** Ends the run: a step in the model stops at once, and nothing of it is
+     *  reported. Only a model that is being loaded finishes loading first -
+     *  isStopping() until then. */
     void cancel();
     bool isRunning() const;
+    /** A cancelled run is still on the worker thread (loading its model, or in
+     *  its last step) - the processor or the graphics card is not free yet. */
+    bool isStopping() const;
     /** Lets go of the loaded model and its memory (the graphics card's too);
      *  the next run loads it again. A run in progress keeps its own model
      *  until it ends. */
@@ -58,13 +68,13 @@ signals:
     void progressChanged(int percent);
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
     void failed(const QString &error);
+    /** A cancelled run has left the worker thread and none followed it:
+     *  isStopping() is false again. */
+    void stoppingFinished();
 
 private:
-    void waitForWorker();
-
     std::shared_ptr<NativeGenerator> _generator;
-    QPointer<QThread> _worker;
-    std::shared_ptr<std::atomic<bool>> _cancel;
+    std::unique_ptr<OrtShared::Lane> _lane;  ///< the worker thread: one run at a time, never waited for
     int _generation = 0;
     bool _running = false;
     QElapsedTimer _timer;

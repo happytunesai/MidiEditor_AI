@@ -159,6 +159,7 @@ struct ResourceSampler::Private {
     QString gpuName;
     qint64 vramTotal = 0;
     qint64 sharedTotal = 0;
+    ResourceStats::EngineCache engineNames;
 
     bool haveSystemTimes = false;
     quint64 lastIdle = 0;
@@ -314,12 +315,7 @@ void ResourceSampler::sample(const QStringList &ids, const QList<int> &ports) {
                 }
             }
         }
-        for (const auto &item : readCounter(d->engines)) {
-            ResourceStats::EngineValue value;
-            value.instance = ResourceStats::parseEngine(item.first);
-            value.percent = item.second;
-            if (value.instance.ok) engines << value;
-        }
+        engines = d->engineNames.values(readCounter(d->engines));
         for (const auto &item : readCounter(d->processDedicated)) {
             const ResourceStats::MemoryInstance m = ResourceStats::parseMemory(item.first);
             if (m.ok && m.pid != 0 && m.adapter == adapter) processVram[m.pid] += qint64(item.second);

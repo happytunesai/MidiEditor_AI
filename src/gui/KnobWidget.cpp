@@ -290,7 +290,71 @@ void KnobWidget::wheelEvent(QWheelEvent *event) {
     event->accept();
 }
 
+bool KnobWidget::claimsKey(const QKeyEvent *event) const {
+    // the keys of keyPressEvent(); a chord with Ctrl, Alt or Meta is left to the
+    // window, as Qt's own editors leave it
+    if (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return false;
+    switch (event->key()) {
+    case Qt::Key_Up:
+    case Qt::Key_Right:
+    case Qt::Key_Plus:
+    case Qt::Key_Down:
+    case Qt::Key_Left:
+    case Qt::Key_Minus:
+    case Qt::Key_PageUp:
+    case Qt::Key_PageDown:
+    case Qt::Key_Home:
+    case Qt::Key_End:
+    case Qt::Key_Delete:
+    case Qt::Key_Backspace:
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+    case Qt::Key_F2:
+        return true;
+    case Qt::Key_Escape:
+        return _edit != nullptr;   // only a typed value is dropped with it
+    default:
+        return false;
+    }
+}
+
+bool KnobWidget::event(QEvent *event) {
+    // A shortcut of the window on a key wins over the widget that has the focus,
+    // unless that widget claims the key first. Without the claim an arrow, Delete
+    // or F2 meant for the knob would run the window's action on that key and
+    // never get here. The value field passes on what it does not claim itself,
+    // so its Escape and Enter are covered as well.
+    if (event->type() == QEvent::ShortcutOverride && claimsKey(static_cast<QKeyEvent *>(event))) {
+        event->accept();
+        return true;
+    }
+    return QWidget::event(event);
+}
+
+bool KnobWidget::eventFilter(QObject *watched, QEvent *event) {
+    // The value field reports the end of editing on Enter but leaves the key
+    // itself unhandled, so it would travel on to the knob and open a new field
+    // right after the old one closed. The key is taken here instead.
+    if (_edit && watched == _edit && event->type() == QEvent::KeyPress) {
+        const int key = static_cast<QKeyEvent *>(event)->key();
+        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
+            endEdit(true);
+            event->accept();
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void KnobWidget::keyPressEvent(QKeyEvent *event) {
+    // While a value is typed the keys are the field's. One it leaves unhandled (an
+    // arrow, a Page key) arrives here and must not turn the knob behind the field;
+    // it is taken, so that a scrolling panel around the knob does not move either.
+    // Escape goes on: it drops the typed value.
+    if (_edit && event->key() != Qt::Key_Escape) {
+        event->accept();
+        return;
+    }
     switch (event->key()) {
     case Qt::Key_Up:
     case Qt::Key_Right:
@@ -345,6 +409,7 @@ void KnobWidget::contextMenuEvent(QContextMenuEvent *event) {
 void KnobWidget::beginEdit() {
     if (_edit || !isEnabled()) return;
     _edit = new QLineEdit(this);
+    _edit->installEventFilter(this);
     _edit->setAlignment(Qt::AlignHCenter);
     _edit->setFrame(false);
     _edit->setText(QLocale().toString(_value, 'f', _decimals));

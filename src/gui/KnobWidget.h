@@ -9,6 +9,10 @@
  *   double-click       back to the default value (its place is marked on the ring)
  *   Enter, F2 or a right-click   type the value
  *
+ * These keys are the knob's while it (or its value field) has the focus: a
+ * shortcut of the window on the same key does not run then. A chord with Ctrl,
+ * Alt or Meta stays the window's.
+ *
  * The ring shows where the value sits in its range, the value itself is written
  * under the knob and the caption under that. Values lie on a grid of single
  * steps from the minimum, so what is shown is what is stored. Colours come from
@@ -85,6 +89,8 @@ signals:
     void valueChanged(double value);
 
 protected:
+    bool event(QEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
@@ -103,6 +109,7 @@ private:
     void beginEdit();
     void endEdit(bool accept);
     void updateAccessible();
+    bool claimsKey(const QKeyEvent *event) const;
     QRectF knobRect() const;
 
     double _min = 0.0;

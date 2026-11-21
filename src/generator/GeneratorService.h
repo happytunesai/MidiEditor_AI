@@ -99,6 +99,10 @@ public:
     void setAiToolsEnabled(bool enabled);
 
     bool isBusy() const;
+    /** A cancelled run on this PC is still on its worker thread (a model that is
+     *  being loaded cannot be stopped): the processor or the graphics card is
+     *  not free yet. */
+    bool isWindingDown() const;
     int runningJobId() const;
     const Job *job(int id) const;
     const Job *latestJob() const;

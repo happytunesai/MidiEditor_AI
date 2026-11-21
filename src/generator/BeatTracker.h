@@ -25,6 +25,10 @@
 #include <memory>
 #include <vector>
 
+namespace OrtShared {
+class Interrupt;
+}
+
 class BeatTracker {
 public:
     BeatTracker();
@@ -33,6 +37,13 @@ public:
     static bool available();
     /** A folder with beat_frontend.onnx, beat_model.onnx and beat_this.json? */
     static bool isModelFolder(const QString &dir);
+
+    /** The stop request of the job that uses the tracker (set before load(),
+     *  from the thread that calls it): load() and track() ask it between
+     *  their steps and end with "Cancelled.", and it ends a model run in
+     *  flight - a chunk is 30 s of audio. Without one, track()'s
+     *  \a keepGoing alone stops the work. */
+    void setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop);
 
     /** \a gpu: the model on the graphics card through CUDA - when that fails
      *  it runs on the processor and deviceNote() says why. */

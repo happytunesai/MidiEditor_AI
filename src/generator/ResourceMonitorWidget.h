@@ -10,7 +10,8 @@
  * Orpheus, MidiPilot's connection, Ollama): running or not, process, CPU,
  * RAM, VRAM, GPU, and the models Ollama keeps loaded; and the processes that
  * hold the most video memory. Samples once a second in a worker thread, only
- * while the dock is open.
+ * while the tab is on screen: the dock open, this tab the current one, the
+ * window not minimized.
  */
 
 #include "ResourceSampler.h"
@@ -37,8 +38,13 @@ public:
     explicit ResourceMonitorWidget(QWidget *parent = nullptr);
     ~ResourceMonitorWidget() override;
 
-    /** Samples while \a active (MainWindow: while the MidiPilot dock is open). */
+    /** The host's half of the condition (MainWindow: the MidiPilot dock is
+     *  open). Sampling runs while it holds and this tab is the one shown. */
     void setActive(bool active);
+
+protected:
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
 
 private:
     struct Endpoint {
@@ -55,6 +61,9 @@ private:
     };
 
     void buildUi();
+    void updateSampling();
+    bool windowMinimized() const;
+    void clearHistory();
     void reloadEndpoints();
     void requestSample();
     void onSample(const ResourceSample &sample);
@@ -66,9 +75,12 @@ private:
     QThread *_thread = nullptr;
     ResourceSampler *_sampler = nullptr;
     QTimer *_timer = nullptr;
-    bool _active = false;
+    bool _hostActive = false;   ///< setActive(): the dock is open
+    bool _shown = false;        ///< between a show and a hide event
+    bool _active = false;       ///< both: the timer runs
     bool _waiting = false;
     QElapsedTimer _waitClock;
+    QElapsedTimer _pauseClock;  ///< valid while no samples are taken
     int _ticks = 0;
     qint64 _vramScale = 0;  ///< graph scale when the GPU's total memory is unknown
 

@@ -2,6 +2,7 @@
 
 #include "GeneratedSplice.h"
 #include "GeneratorAccount.h"
+#include "GradioClient.h"
 #include "NativeModels.h"
 
 #include "../AppPaths.h"
@@ -358,13 +359,17 @@ void GeneratorService::reloadSettings() {
     }
     auto s = AppPaths::settings();
     const QString url = s->value(QStringLiteral("Generator/space_url")).toString().trimmed();
+    // rootFromUserInput(): a Space address typed without "https://" must not
+    // become a plain http root.
     _backend->setRootUrl(url.isEmpty() ? QUrl(QString::fromLatin1(MidiComposerBackend::kDefaultUrl))
-                                       : QUrl::fromUserInput(url));
-    _backend->setToken(GeneratorAccount::token()); // from the Settings, like every key
+                                       : GradioClient::rootFromUserInput(url));
+    // From the Settings, like every key - and only from the profile that is
+    // marked as shared with the MidiCreator (empty = anonymous runs).
+    _backend->setToken(GeneratorAccount::token());
     _orpheus->setToken(GeneratorAccount::token());
     const QString orpheusUrl = s->value(QStringLiteral("Generator/orpheus_url")).toString().trimmed();
     _orpheus->setRootUrl(orpheusUrl.isEmpty() ? QUrl(QString::fromLatin1(OrpheusBackend::kUrl))
-                                              : QUrl::fromUserInput(orpheusUrl));
+                                              : GradioClient::rootFromUserInput(orpheusUrl));
 }
 
 bool GeneratorService::aiToolsEnabled() {
@@ -381,6 +386,10 @@ void GeneratorService::setAiToolsEnabled(bool enabled) {
 
 bool GeneratorService::isBusy() const {
     return _runningId != 0;
+}
+
+bool GeneratorService::isWindingDown() const {
+    return _native->isStopping() || _orpheus->isStopping();
 }
 
 int GeneratorService::runningJobId() const {
@@ -533,6 +542,15 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     const QString blocked = _blocker ? _blocker() : QString();
     if (!blocked.isEmpty()) {
         *error = blocked;
+        return 0;
+    }
+    // A cancelled run on this PC may still be loading its model. Its own backend
+    // lets the next run follow it without anyone waiting; a run of the other
+    // backend would load a second model next to it.
+    const bool nativeOrpheus = NativeModels::isNativeName(request.model) && NativeModels::isOrpheusName(request.model);
+    if ((nativeOrpheus && _native->isStopping())
+        || (NativeBackend::isNativeModel(request.model) && _orpheus->isStopping())) {
+        *error = tr("The cancelled generation is still stopping - try again in a moment.");
         return 0;
     }
     if (NativeModels::isHelperName(request.model)) {

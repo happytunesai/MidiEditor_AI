@@ -102,6 +102,81 @@ private slots:
         QVERIFY(type.isEmpty());
     }
 
+    void gpuUtilization_sameEngineNumberOnTwoAdapters() {
+        // without an adapter every card counts, each engine for itself:
+        // engine 0 of one card and engine 0 of the other are not one engine
+        const QList<EngineValue> values{
+            engine(10, 0xC8F9, 0, QStringLiteral("3D"), 60.0),
+            engine(11, 0xC8F9, 0, QStringLiteral("3D"), 5.0),
+            engine(40, 0x1111, 0, QStringLiteral("Cuda"), 70.0),
+        };
+        QString type;
+        QCOMPARE(gpuUtilization(values, QString(), {}, &type), 70.0);
+        QCOMPARE(type, QStringLiteral("Cuda"));
+        QCOMPARE(gpuUtilization(values, QString(), {10, 11}, &type), 65.0);
+        QCOMPARE(type, QStringLiteral("3D"));
+    }
+
+    void engineCache_parsesANameOnlyOnce() {
+        const QString model = QStringLiteral("pid_30_luid_0x00000000_0x0000C8F9_phys_0_eng_3_engtype_Compute_0");
+        const QString desktop = QStringLiteral("pid_10_luid_0x00000000_0x0000C8F9_phys_0_eng_0_engtype_3D");
+        const QString total = QStringLiteral("_Total");  // not an engine instance
+
+        EngineCache cache;
+        QList<EngineValue> values = cache.values({{model, 55.0}, {desktop, 12.0}, {total, 67.0}});
+        QCOMPARE(values.size(), 2);  // "_Total" is left out
+        QCOMPARE(values.at(0).instance.pid, quint32(30));
+        QCOMPARE(values.at(0).instance.adapter, adapterKey(0, 0xC8F9));
+        QCOMPARE(values.at(0).instance.engine, 3);
+        QCOMPARE(values.at(0).instance.type, QStringLiteral("Compute_0"));
+        QCOMPARE(values.at(0).percent, 55.0);
+        QCOMPARE(values.at(1).instance.pid, quint32(10));
+        QCOMPARE(values.at(1).percent, 12.0);
+        QCOMPARE(cache.parsed(), qint64(3));
+        QCOMPARE(cache.size(), 3);
+
+        // the next samples: the same names, new values - nothing is parsed again
+        for (int i = 0; i < 5; ++i) {
+            values = cache.values({{model, 80.0 + i}, {desktop, 3.0}, {total, 83.0}});
+            QCOMPARE(values.size(), 2);
+            QCOMPARE(values.at(0).instance.type, QStringLiteral("Compute_0"));
+            QCOMPARE(values.at(0).percent, 80.0 + i);
+        }
+        QCOMPARE(cache.parsed(), qint64(3));
+
+        // the same result as without the cache
+        QCOMPARE(gpuUtilization(values, adapterKey(0, 0xC8F9)), 84.0);
+        QCOMPARE(gpuUtilization(values, adapterKey(0, 0xC8F9), {10}), 3.0);
+    }
+
+    void engineCache_forgetsInstancesThatAreGone() {
+        const QString model = QStringLiteral("pid_30_luid_0x00000000_0x0000C8F9_phys_0_eng_3_engtype_Compute_0");
+        const QString desktop = QStringLiteral("pid_10_luid_0x00000000_0x0000C8F9_phys_0_eng_0_engtype_3D");
+        const QString other = QStringLiteral("pid_77_luid_0x00000000_0x0000C8F9_phys_0_eng_5_engtype_Copy");
+
+        EngineCache cache;
+        cache.values({{model, 1.0}, {desktop, 2.0}});
+        QCOMPARE(cache.size(), 2);
+
+        // the model's process ended, another one started
+        QList<EngineValue> values = cache.values({{desktop, 2.0}, {other, 4.0}});
+        QCOMPARE(values.size(), 2);
+        QCOMPARE(values.at(1).instance.pid, quint32(77));
+        QCOMPARE(cache.size(), 2);
+        QCOMPARE(cache.parsed(), qint64(3));
+
+        // a name that comes back is read again, with the same result
+        values = cache.values({{model, 9.0}});
+        QCOMPARE(values.size(), 1);
+        QCOMPARE(values.at(0).instance.pid, quint32(30));
+        QCOMPARE(values.at(0).instance.engine, 3);
+        QCOMPARE(cache.size(), 1);
+        QCOMPARE(cache.parsed(), qint64(4));
+
+        QVERIFY(cache.values({}).isEmpty());
+        QCOMPARE(cache.size(), 0);
+    }
+
     void localPort_onlyServersOnThisMachine() {
         QCOMPARE(localPort(QUrl(QStringLiteral("http://127.0.0.1:7861"))), 7861);
         QCOMPARE(localPort(QUrl(QStringLiteral("http://localhost:11434/v1"))), 11434);

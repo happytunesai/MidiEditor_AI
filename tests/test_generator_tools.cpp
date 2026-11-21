@@ -150,9 +150,9 @@ private slots:
     }
 
     // The generator's token comes from the Settings (provider profiles), never
-    // from a field of its own: only a huggingface.co profile can share it, an
-    // explicit choice wins, then MidiPilot's active HF connection, then the
-    // first HF profile; a vanished choice falls back.
+    // from a field of its own: only a huggingface.co profile can share it, and
+    // only the one ticked in the Settings gives its token. Nothing ticked, a
+    // profile that cannot share or a vanished choice = anonymous.
     void account_tokenFromTheSettings() {
         auto s = AppPaths::settings();
         s->clear();
@@ -178,25 +178,27 @@ private slots:
         QVERIFY(ProviderProfileStore::save(profile("hf b", "custom", "https://router.huggingface.co/v1"),
                                            QStringLiteral("hf_bbb")));
         QCOMPARE(GeneratorAccount::candidateProfiles(), QStringList({"hf a", "hf b"}));
-        QCOMPARE(GeneratorAccount::token(&source), QStringLiteral("hf_aaa")); // the first
-        QVERIFY(source.contains("hf a"));
+        // profiles alone share nothing: only the ticked one gives its token
+        source = QStringLiteral("x");
+        QVERIFY(GeneratorAccount::token(&source).isEmpty());
+        QCOMPARE(source, QStringLiteral("x"));
 
-        // MidiPilot's active connection on the router beats "the first profile"
+        // MidiPilot's active connection on the router is not taken either
         s->setValue(QStringLiteral("AI/provider"), QStringLiteral("custom"));
         s->setValue(QStringLiteral("AI/api_base_url"), QStringLiteral("https://router.huggingface.co/v1"));
         s->setValue(QStringLiteral("AI/api_key"), QStringLiteral("hf_active"));
-        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_active"));
+        QVERIFY(GeneratorAccount::token().isEmpty());
 
-        // ... and the profile shared in the Settings beats both
+        // the profile shared in the Settings gives its token
         GeneratorAccount::setSharedProfile(QStringLiteral("hf b"));
         QCOMPARE(GeneratorAccount::token(&source), QStringLiteral("hf_bbb"));
         QVERIFY(source.contains("hf b"));
-        // a profile that cannot share is not taken, a deleted one falls back
+        // a profile that cannot share is not taken, a deleted one leaves the runs anonymous
         GeneratorAccount::setSharedProfile(QStringLiteral("OpenRouter"));
-        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_active"));
+        QVERIFY(GeneratorAccount::token().isEmpty());
         GeneratorAccount::setSharedProfile(QStringLiteral("hf b"));
         QVERIFY(ProviderProfileStore::remove(QStringLiteral("hf b")));
-        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_active"));
+        QVERIFY(GeneratorAccount::token().isEmpty());
         GeneratorAccount::setSharedProfile(QString());
         QVERIFY(GeneratorAccount::sharedProfile().isEmpty());
         s->clear();

@@ -126,9 +126,17 @@ jobs:
       - name: "\U0001F3B5 Download FluidSynth"
         shell: pwsh
         run: |
+          # The archive is pinned: its DLLs (libfluidsynth-3.dll, SDL3.dll,
+          # sndfile.dll) go into the release zip as they are, and a release
+          # asset can be replaced under the same name. The hash is the SHA-256
+          # GitHub shows for the asset on the release page. A new version
+          # needs its own hash.
           $v = "v2.5.2"
+          $sha256 = "0edc3b084d7ea0c9ad5706022ef37cf09b941bb2d4384814189e9b7fde8c194c"
           $url = "https://github.com/FluidSynth/fluidsynth/releases/download/$v/fluidsynth-$v-win10-x64-cpp11.zip"
           Invoke-WebRequest $url -OutFile fs.zip
+          $actual = (Get-FileHash fs.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $sha256) { throw "FluidSynth: the download is not the pinned archive (SHA-256 $actual)" }
           Expand-Archive fs.zip -DestinationPath fluidsynth
           Remove-Item fs.zip
           "- [x] **Dependencies** - Qt 6.5, MSVC 2019 x64, FluidSynth $v" >> $env:GITHUB_STEP_SUMMARY
@@ -140,12 +148,24 @@ jobs:
           # Runtime (the models that run on the user's PC) but does not ship it:
           # the DLL is delay-loaded and the model manager downloads the runtime
           # when it is wanted (MIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF below). The
-          # version here must be one src/generator/NativeRuntime.cpp lists.
+          # version here must be one src/generator/NativeRuntime.cpp lists with
+          # its hosted files: the configure step stops when it is not, because
+          # a build without the DLLs has no other way to a runtime.
+          #
+          # The package is pinned. Its headers and import library go into the
+          # released exe, so a download that is not the published package
+          # stops the build. The hash is the SHA-512 nuget.org publishes for
+          # this version ("packageHash" in the package's catalog entry, there
+          # in base64, here in hex). A new version needs its own hash.
           $v = "1.24.4"
+          $sha512 = "f5dd415dfcafcb3a7461f10a08f0337ea22c1ba8f8af81316daabf7496075add181aecb0de3cabebebdb9f5da3afbe507480aaf34b76e1189409088ccc5c2eac"
           Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$v" -OutFile ort.zip
+          $actual = (Get-FileHash ort.zip -Algorithm SHA512).Hash.ToLowerInvariant()
+          if ($actual -ne $sha512) { throw "ONNX Runtime SDK: the download is not the pinned package (SHA-512 $actual)" }
           Expand-Archive ort.zip -DestinationPath "onnxruntime\ort-cpu-$v"
           Remove-Item ort.zip
           if (-not (Test-Path "onnxruntime\ort-cpu-$v\runtimes\win-x64\native\onnxruntime.lib")) { throw "ONNX Runtime SDK: onnxruntime.lib not found" }
+          if (-not (Test-Path "onnxruntime\ort-cpu-$v\build\native\include\onnxruntime_cxx_api.h")) { throw "ONNX Runtime SDK: onnxruntime_cxx_api.h not found" }
           "- [x] **ONNX Runtime SDK** - $v (headers + import library, runtime not bundled)" >> $env:GITHUB_STEP_SUMMARY
 
       - name: "\U0001F4C2 Unpack libsidplayfp"
@@ -166,9 +186,14 @@ jobs:
         shell: pwsh
         run: |
           $fsDir = "$env:GITHUB_WORKSPACE\fluidsynth\fluidsynth-v2.5.2-win10-x64-cpp11"
-          & cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release "-DFLUIDSYNTH_DIR=$fsDir" -DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF
+          # Both options are passed on purpose, whatever their defaults are:
+          # MidiCreator, Song Plan and Transcribe belong to every release
+          # (GENERATOR=ON), and a release never carries ONNX Runtime's DLLs
+          # next to the exe (BUNDLE=OFF) - a runtime there is loaded without
+          # the checksum test a downloaded one gets.
+          & cmake -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release "-DFLUIDSYNTH_DIR=$fsDir" -DMIDIEDITOR_EXPERIMENTAL_GENERATOR=ON -DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          "- [x] **Configure** - CMake Release, NMake Makefiles" >> $env:GITHUB_STEP_SUMMARY
+          "- [x] **Configure** - CMake Release, NMake Makefiles, MidiCreator on, ONNX Runtime not bundled" >> $env:GITHUB_STEP_SUMMARY
 
       # ── Build ──────────────────────────────────────────
 
@@ -219,6 +244,9 @@ jobs:
           if (Test-Path LICENSE)      { Copy-Item LICENSE      build\bin\ }
           if (Test-Path README.md)    { Copy-Item README.md    build\bin\ }
           if (Test-Path CHANGELOG.md) { Copy-Item CHANGELOG.md build\bin\ }
+          # The package must not carry a runtime: the editor loads one from its
+          # own folder as it is, without the checksum test.
+          if (Test-Path build\bin\onnxruntime*.dll) { throw "ONNX Runtime DLLs in the package - the release must not bundle them" }
           "- [x] **Package** - Qt deployed, runtime assets + docs bundled" >> $env:GITHUB_STEP_SUMMARY
 
       - name: "\u2B06\uFE0F Upload artifact"
@@ -268,8 +296,8 @@ jobs:
         run: brew bundle
         
       - name: "\u2699\uFE0F CMake Configure"
-        run: cmake -S . -B build-mac
-        
+        run: cmake -S . -B build-mac -DMIDIEDITOR_EXPERIMENTAL_GENERATOR=ON
+
       - name: "\U0001F528 CMake Build"
         run: |
           cmake --build build-mac -j8

@@ -2731,7 +2731,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     target_compile_definitions(test_orpheus_live PRIVATE
         MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
-    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+    if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
         if(ONNXRUNTIME_CUDA)
             target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
@@ -2799,7 +2799,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     target_include_directories(test_orpheus_native PRIVATE ../src/generator)
     target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
-    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+    if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
         if(ONNXRUNTIME_CUDA)
             target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
@@ -2838,6 +2838,55 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     endif()
     target_link_libraries(test_native_models PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME NativeModels COMMAND test_native_models)
+
+    # The runtime for models on this PC, what ties a build to the files hosted
+    # for it: the version the editor is built against is hosted (a failure, not
+    # a skip, when it is not), each package carries Microsoft's license texts,
+    # and a runtime without them still counts.
+    add_executable(test_native_runtime
+        test_native_runtime.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+    )
+    target_include_directories(test_native_runtime PRIVATE ../src/generator ../src)
+    target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+    # the unpacked packages the editor is built with, when they are there: the texts a download must equal
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/LICENSE" AND EXISTS "${ONNXRUNTIME_ROOT}/ThirdPartyNotices.txt")
+        target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_CPU_PACKAGE="${ONNXRUNTIME_ROOT}")
+        get_filename_component(_ort_notice_name "${ONNXRUNTIME_ROOT}" NAME)
+        string(REPLACE "ort-cpu-" "ort-gpu-" _ort_notice_gpu "${_ort_notice_name}")
+        set(_ort_notice_gpu_dir "${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_notice_gpu}")
+        if(NOT _ort_notice_gpu STREQUAL _ort_notice_name AND EXISTS "${_ort_notice_gpu_dir}/LICENSE"
+           AND EXISTS "${_ort_notice_gpu_dir}/ThirdPartyNotices.txt")
+            target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_GPU_PACKAGE="${_ort_notice_gpu_dir}")
+        endif()
+    endif()
+    target_link_libraries(test_native_runtime PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME NativeRuntime COMMAND test_native_runtime)
+
+    # NativeDevice's pure part: the load order of the CUDA DLLs, which folders
+    # count as a source of them, how PATH is extended.
+    add_executable(test_native_device
+        test_native_device.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+    )
+    target_include_directories(test_native_device PRIVATE ../src/generator ../src)
+    target_compile_definitions(test_native_device PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+    target_link_libraries(test_native_device PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME NativeDevice COMMAND test_native_device)
+
+    # What the models on this PC share (OrtShared): a backend's worker lane - a run
+    # that follows a cancelled one without the caller waiting, the winding-down
+    # state, the bounded wait at the end - and a job's stop request. No ONNX Runtime.
+    add_executable(test_ort_shared
+        test_ort_shared.cpp
+    )
+    target_include_directories(test_ort_shared PRIVATE ../src/generator)
+    target_link_libraries(test_ort_shared PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME OrtShared COMMAND test_ort_shared)
 
     # Audio transcription: MuScriptor's token side (vocabulary, instrument
     # groups, tokens -> notes, the forced chunk start) and the audio resampler
@@ -2892,7 +2941,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_compile_definitions(test_muscriptor_native PRIVATE
         MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
     target_link_libraries(test_muscriptor_native PRIVATE Qt6::Core Qt6::Test)
-    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+    if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
         if(ONNXRUNTIME_CUDA)
             target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
@@ -2929,7 +2978,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         if(WIN32)
             target_link_libraries(test_transcribe_service PRIVATE dxgi)
         endif()
-        if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        if(MIDIEDITOR_HAVE_ORT)
             target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
             if(ONNXRUNTIME_CUDA)
                 target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
@@ -2952,7 +3001,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # test_generator_tools carries an opt-in run with a real model (a transcription
     # checked against its own readings: TranscribeService, the MIDI writer, the
     # MidiFile loader and TranscribeCheck in one piece) - that needs the runtime
-    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+    if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
         if(ONNXRUNTIME_CUDA)
             target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
@@ -2965,7 +3014,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
 
     # NativeDevice (the CUDA check) asks DXGI for the NVIDIA card
     if(WIN32)
-        foreach(_t test_generator_tools test_orpheus test_orpheus_live test_native_models)
+        foreach(_t test_generator_tools test_orpheus test_orpheus_live test_native_models test_native_device)
             target_link_libraries(${_t} PRIVATE dxgi)
         endforeach()
     endif()
@@ -3030,7 +3079,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
         # The tests on a real model may use the graphics card: they need the
         # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line

@@ -213,12 +213,12 @@ Drop an audio file (wav, mp3, flac, ogg, m4a ...) onto the editor or the Transcr
 
 | Model | Used for | By | License | Source |
 |-------|----------|----|---------|--------|
-| **midi-composer** (tv2o-medium, J-pop and Touhou fine-tunes, Music-Llama, ...) | MidiCreator, Song Plan | SkyTNT, asigalov61, breadlicker45 | Apache-2.0 (as stated on each page) | The authors' own Hugging Face repositories |
+| **midi-composer** (tv2o-medium, J-pop and Touhou fine-tunes, Music-Llama, ...) | MidiCreator, Song Plan | SkyTNT, asigalov61, breadlicker45 | Apache-2.0 for the models by SkyTNT and asigalov61; **no license is stated** for breadlicker45's bread-tv2o-medium | The authors' own Hugging Face repositories |
 | **Orpheus Music Transformer** (medium, large quality fine-tune) | MidiCreator, Song Plan, Re-pitch | Project Los Angeles / Tegridy Code | Apache-2.0 | [orpheus-medium-onnx](https://huggingface.co/happytunesai/orpheus-medium-onnx), [orpheus-large-ft-onnx](https://huggingface.co/happytunesai/orpheus-large-ft-onnx) |
 | **MuScriptor** (small, medium) | Transcribe | Kyutai and Mirelo | CC BY-NC 4.0 - **non-commercial use only**, with the authors' conditions of use | [muscriptor-small-onnx](https://huggingface.co/happytunesai/muscriptor-small-onnx), [muscriptor-medium-onnx](https://huggingface.co/happytunesai/muscriptor-medium-onnx) |
 | **Beat This!** (beat tracker) | Transcribe: tempo and bars | Institute of Computational Perception, JKU Linz | MIT | [beat-this-onnx](https://huggingface.co/happytunesai/beat-this-onnx) |
 
-Orpheus, MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly. The project hosts copies converted to ONNX at **[huggingface.co/happytunesai](https://huggingface.co/happytunesai)** - the weights are the originals', nothing was retrained, and every model page names the original, its authors, what was changed and the license. Before a MuScriptor download the editor shows the authors' conditions of use and asks you to accept them.
+Orpheus, MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly. The project hosts copies converted to ONNX at **[huggingface.co/happytunesai](https://huggingface.co/happytunesai)** - the weights are the originals', nothing was retrained, and every model page names the original, its authors, what was changed and the license. Before a MuScriptor download the editor shows the authors' conditions of use and asks you to accept them. The model manager's **License** column shows what each model's page states at that moment; a model without a stated license grants no rights beyond what its author allows, so check its page before you use what it writes.
 
 On an NVIDIA graphics card (CUDA Toolkit 12.x and cuDNN 9) the **GPU** box runs the models there instead of on the processor, and the **Monitor** tab shows what they use.
 
@@ -718,7 +718,7 @@ https://github.com/user-attachments/assets/789ad60b-69d1-46aa-acce-4970f6e2acf2
 - **Visual Studio 2019/2022** (MSVC Build Tools)
 - **Qt 6.5.3** (with Multimedia module)
 - **CMake 3.20+**
-- *Optional:* **ONNX Runtime** for the models that run inside the editor (native MidiCreator models, Transcribe) - the NuGet package `Microsoft.ML.OnnxRuntime` unpacked to `onnxruntime/ort-cpu-<version>` (or `-DONNXRUNTIME_ROOT=...`); the GPU package `Microsoft.ML.OnnxRuntime.Gpu.Windows` next to it as `onnxruntime/ort-gpu-<version>` adds the graphics card. Without it the editor builds as before and offers no native models. The DLL is delay-loaded; `-DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF` leaves it out of the bin folder, as the release builds do, and the model manager then downloads it on demand.
+- *Optional:* **ONNX Runtime** for the models that run inside the editor (native MidiCreator models, Transcribe) - the NuGet package `Microsoft.ML.OnnxRuntime` unpacked to `onnxruntime/ort-cpu-<version>` (or `-DONNXRUNTIME_ROOT=...`; the version is read from the package, `-DONNXRUNTIME_VERSION=x.y.z` names it when it cannot be); the GPU package `Microsoft.ML.OnnxRuntime.Gpu.Windows` next to it as `onnxruntime/ort-gpu-<version>` adds the graphics card. Without it the editor builds as before and offers no native models. The DLL is delay-loaded; `-DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF` leaves it out of the bin folder, as the release builds do, and the model manager then downloads it on demand - which works for the ONNX Runtime versions the project hosts (the list in `src/generator/NativeRuntime.cpp`); configuring with `OFF` against another version stops with an error.
 
 ### Build
 
@@ -861,7 +861,7 @@ MidiEditor AI is built on the shoulders of these projects:
 | **MuScriptor** | Kyutai and Mirelo | [huggingface.co/MuScriptor](https://huggingface.co/MuScriptor) |
 | **Beat This!** | Institute of Computational Perception, JKU Linz | [github.com/CPJKU/beat_this](https://github.com/CPJKU/beat_this) |
 
-The models run on ONNX Runtime by Microsoft. The idea of bringing music-generation models into the editor came from [issue #16](https://github.com/happytunesai/MidiEditor_AI/issues/16).
+The models run on [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft (MIT license). The editor downloads it on demand, together with its license and third-party notices, which are placed next to it (`LICENSE.txt`, `ThirdPartyNotices.txt`). The idea of bringing music-generation models into the editor came from [issue #16](https://github.com/happytunesai/MidiEditor_AI/issues/16).
 
 **Third-party resources:**
 - 3D icons by Double-J Design

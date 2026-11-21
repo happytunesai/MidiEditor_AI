@@ -27,6 +27,10 @@
 #include <memory>
 #include <vector>
 
+namespace OrtShared {
+class Interrupt;
+}
+
 class OrpheusGenerator {
 public:
     OrpheusGenerator();
@@ -35,6 +39,13 @@ public:
     static bool available();
     /** A folder with orpheus.onnx? */
     static bool isModelFolder(const QString &dir);
+
+    /** The stop request of the job that uses the generator next (its thread
+     *  sets it before load()): load(), generate() and infill() ask it between
+     *  their steps - before the cache is made and before the prompt is read,
+     *  too - and end with "Cancelled."; it also ends a model run in flight.
+     *  Without one nothing but \a progress stops a run. */
+    void setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop);
 
     /** Loads the model (a second or two); a no-op when \a dir is loaded on the
      *  same device. \a gpu: on the graphics card through CUDA (NativeDevice

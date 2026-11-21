@@ -11,7 +11,9 @@
  * engine the sum over all processes, the busiest engine wins.
  */
 
+#include <QHash>
 #include <QList>
+#include <QPair>
 #include <QSet>
 #include <QString>
 #include <QUrl>
@@ -44,6 +46,27 @@ struct EngineValue {
     EngineInstance instance;
     double percent = 0.0;
 };
+
+/** The parsed "GPU Engine" instance names, kept from one sample to the next.
+ *  There is one instance per process and engine - easily more than a
+ *  thousand - and a name says the same for as long as it exists, so each one
+ *  is parsed only when it first shows up. */
+class EngineCache {
+public:
+    /** One sample's counter values (instance name, percent) as engine values;
+     *  names that are not "GPU Engine" instances are left out. Names missing
+     *  from \a items are forgotten: their process has ended. */
+    QList<EngineValue> values(const QList<QPair<QString, double>> &items);
+    /** How many names are remembered. */
+    int size() const { return int(_known.size()); }
+    /** How many names had to be parsed so far. */
+    qint64 parsed() const { return _parsed; }
+
+private:
+    QHash<QString, EngineInstance> _known;
+    qint64 _parsed = 0;
+};
+
 /** The utilisation of \a adapter in percent: per engine the sum over the
  *  processes (capped at 100), the busiest engine wins. \a pids limits it to
  *  these processes (empty = all). \a busiestType gets that engine's type. */

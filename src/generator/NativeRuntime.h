@@ -16,6 +16,10 @@
  * of the editor keeps them. The files are the unchanged ones of Microsoft's
  * packages (MIT license), hosted with the project's releases; every file is
  * checked against the SHA-256 the editor was built with before it is loaded.
+ * Each package brings Microsoft's license and third-party notices along
+ * (LICENSE.txt, ThirdPartyNotices.txt), so a copy of the binaries carries
+ * them. They are texts, not code: a runtime that lacks them (installed before
+ * they were part of the download) is as usable as one that has them.
  *
  * A build that has the DLL next to the exe (a developer's build, a test)
  * uses that one and needs no download.
@@ -35,6 +39,7 @@ struct File {
     QString name;       ///< its name on disk
     qint64 bytes = 0;
     QByteArray sha256;  ///< lower-case hex
+    bool notice = false;  ///< a license text of the package: fetched with it, not needed to run
 };
 
 struct Package {
@@ -106,11 +111,14 @@ Kind kindIn(const QString &folder);
  *  package wins over a processor-only runtime next to the exe), each group in
  *  the candidates' order. */
 QStringList runtimeFolders(const QStringList &candidates);
-/** Empty when \a folder holds every file of \a package with the right size
- *  and SHA-256; else which file is missing or different. */
+/** Empty when \a folder holds every file of \a package that is needed to run
+ *  with the right size and SHA-256; else which file is missing or different.
+ *  The license texts (File::notice) are not looked at: they are checked when
+ *  they are downloaded, and one that is missing or edited later must not take
+ *  the runtime away. */
 QString verify(const Package &package, const QString &folder);
-/** The quick form of verify(): every file there with the right size (an
- *  unfinished download is not a runtime). */
+/** The quick form of verify(): every file that is needed to run is there with
+ *  the right size (an unfinished download is not a runtime). */
 bool isComplete(const Package &package, const QString &folder);
 /** SHA-256 of a file as lower-case hex, empty when it cannot be read. */
 QByteArray sha256Of(const QString &path);

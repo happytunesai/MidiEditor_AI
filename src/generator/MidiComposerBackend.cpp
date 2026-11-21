@@ -122,8 +122,10 @@ MidiComposerBackend::Schema MidiComposerBackend::parseSchema(const QJsonObject &
     for (int i = 0; i < kRunInputCount; ++i) {
         const QString type = inputs[i].value(QStringLiteral("type")).toString();
         if (type != QLatin1String(kRunInputTypes[i])) {
+            // The type name is the server's text: a short piece of it is enough.
             s.error = tr("The Space's generate function has changed (input %1 is a %2, "
-                         "expected a %3).").arg(i).arg(type, QLatin1String(kRunInputTypes[i]));
+                         "expected a %3).")
+                          .arg(i).arg(type.simplified().left(40), QLatin1String(kRunInputTypes[i]));
             return s;
         }
     }
@@ -257,8 +259,15 @@ QString MidiComposerBackend::normalizeKey(const QString &key) {
 }
 
 QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
+    // The names come from the server's /config: an error text carries a
+    // bounded piece of the list, never all of an oversized one.
     auto listed = [](const QStringList &values) {
-        return values.join(QStringLiteral(", "));
+        QString text = values.join(QStringLiteral(", ")).simplified();
+        if (text.size() > 500) {
+            text.truncate(500);
+            text += QStringLiteral("...");
+        }
+        return text;
     };
     if (!r.model.isEmpty() && !s.models.contains(r.model)) {
         return tr("Unknown model \"%1\". Models: %2.").arg(r.model, listed(s.models));

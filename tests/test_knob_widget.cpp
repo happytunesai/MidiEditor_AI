@@ -2,17 +2,24 @@
  * test_knob_widget
  *
  * The rotary knob (src/gui/KnobWidget): its value grid, how a drag, the wheel,
- * the keys, a double-click and typing change the value, and what it shows.
+ * the keys, a double-click and typing change the value, and what it shows; and
+ * that its keys stay its own in a window that has shortcuts on them.
  *
  * KNOB_PREVIEW_DIR set: a panel of knobs in a dark and a light palette is
  * rendered there as knobs_dark.png / knobs_light.png (for looking at).
  */
 
 #include <QtTest/QtTest>
+#include <QAction>
 #include <QApplication>
 #include <QDir>
 #include <QHBoxLayout>
+#include <QHash>
+#include <QKeyEvent>
+#include <QKeySequence>
 #include <QLineEdit>
+#include <QList>
+#include <QMainWindow>
 #include <QObject>
 #include <QSignalSpy>
 #include <QStyleFactory>
@@ -114,12 +121,31 @@ private slots:
         edit->setText(QStringLiteral("57"));
         QTest::keyClick(edit, Qt::Key_Return);
         QCOMPARE(knob.intValue(), 57);
+        // the Enter that takes the number closes the field: it does not travel on to
+        // the knob and open a new one
+        QTRY_VERIFY(!knob.findChild<QLineEdit *>());
         QTest::keyClick(&knob, Qt::Key_F2);
         edit = knob.findChild<QLineEdit *>();
         QVERIFY(edit);
+        // a key the field leaves over (an arrow, a Page key) does not turn the knob
+        // behind it
+        QTest::keyClick(edit, Qt::Key_PageUp);
+        QTest::keyClick(edit, Qt::Key_Up);
+        QCOMPARE(knob.intValue(), 57);
+        QVERIFY(knob.findChild<QLineEdit *>() == edit);
         edit->setText(QStringLiteral("3"));
         QTest::keyClick(edit, Qt::Key_Escape);
         QCOMPARE(knob.intValue(), 57);
+        QTRY_VERIFY(!knob.findChild<QLineEdit *>());
+        // the keypad's Enter takes a number as well
+        QTest::keyClick(&knob, Qt::Key_Enter);
+        edit = knob.findChild<QLineEdit *>();
+        QVERIFY(edit);
+        edit->setText(QStringLiteral("61"));
+        QTest::keyClick(edit, Qt::Key_Enter, Qt::KeypadModifier);
+        QCOMPARE(knob.intValue(), 61);
+        QTRY_VERIFY(!knob.findChild<QLineEdit *>());
+        knob.setValue(57);
 
         // a disabled knob stays where it is
         knob.setEnabled(false);
@@ -156,6 +182,164 @@ private slots:
         QCOMPARE(b->intValue(), 10);
         QVERIFY(wheel(a, -240));
         QCOMPARE(a->intValue(), 9);
+    }
+
+    void claimedKeys() {
+        // what the knob answers when it is asked whether a key is its own, before a
+        // shortcut on that key may run: its keys, no chord of the window, and Escape
+        // only while a value is being typed
+        KnobWidget knob(QStringLiteral("Length"), nullptr);
+        knob.setRange(0, 100);
+        knob.resize(knob.sizeHint());
+        knob.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&knob));
+        const auto claims = [](QWidget *target, int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {
+            QKeyEvent ask(QEvent::ShortcutOverride, key, modifiers);
+            ask.ignore();
+            QApplication::sendEvent(target, &ask);
+            return ask.isAccepted();
+        };
+        for (const Qt::Key key : {Qt::Key_Up, Qt::Key_Down, Qt::Key_Left, Qt::Key_Right, Qt::Key_Plus, Qt::Key_Minus,
+                                  Qt::Key_PageUp, Qt::Key_PageDown, Qt::Key_Home, Qt::Key_End, Qt::Key_Delete,
+                                  Qt::Key_Backspace, Qt::Key_Return, Qt::Key_Enter, Qt::Key_F2}) {
+            QVERIFY2(claims(&knob, key), qPrintable(QKeySequence(key).toString()));
+        }
+        QVERIFY(claims(&knob, Qt::Key_Up, Qt::ShiftModifier));
+        QVERIFY(claims(&knob, Qt::Key_Plus, Qt::KeypadModifier));
+        for (const Qt::Key key : {Qt::Key_Escape, Qt::Key_Space, Qt::Key_Tab, Qt::Key_A, Qt::Key_F3}) {
+            QVERIFY2(!claims(&knob, key), qPrintable(QKeySequence(key).toString()));
+        }
+        QVERIFY(!claims(&knob, Qt::Key_Up, Qt::ControlModifier));
+        QVERIFY(!claims(&knob, Qt::Key_Left, Qt::AltModifier));
+        QVERIFY(!claims(&knob, Qt::Key_Backspace, Qt::ControlModifier | Qt::ShiftModifier));
+
+        // while a value is typed: Escape drops it, and the field hands on what it does
+        // not take itself
+        QTest::keyClick(&knob, Qt::Key_F2);
+        auto *edit = knob.findChild<QLineEdit *>();
+        QVERIFY(edit);
+        QVERIFY(claims(&knob, Qt::Key_Escape));
+        QVERIFY(claims(edit, Qt::Key_Escape));
+        QVERIFY(claims(edit, Qt::Key_Return));
+        QVERIFY(claims(edit, Qt::Key_Up));
+        QVERIFY(claims(edit, Qt::Key_F2));
+        QTest::keyClick(edit, Qt::Key_Escape);
+        QVERIFY(!claims(&knob, Qt::Key_Escape));
+    }
+
+    void windowShortcutsLeaveTheKnobItsKeys() {
+        // an editor window has shortcuts on the very keys a knob is turned with
+        // (arrows, Delete, F2, Escape). They run while something else has the focus
+        // and stay silent while the knob or its value field has it.
+        QMainWindow window;
+        auto *centre = new QWidget(&window);
+        auto *layout = new QHBoxLayout(centre);
+        auto *knob = new KnobWidget(QStringLiteral("Length"), centre);
+        knob->setRange(0, 100);
+        knob->setDefaultValue(50);
+        knob->setValue(50);
+        auto *other = new QWidget(centre);
+        other->setFocusPolicy(Qt::StrongFocus);
+        other->setMinimumSize(40, 40);
+        layout->addWidget(knob);
+        layout->addWidget(other);
+        window.setCentralWidget(centre);
+
+        const QList<Qt::Key> keys = {Qt::Key_Up, Qt::Key_Down, Qt::Key_Left, Qt::Key_Right, Qt::Key_Plus, Qt::Key_Minus,
+                                     Qt::Key_PageUp, Qt::Key_PageDown, Qt::Key_Home, Qt::Key_End, Qt::Key_Delete,
+                                     Qt::Key_Backspace, Qt::Key_Return, Qt::Key_Enter, Qt::Key_F2, Qt::Key_Escape};
+        QHash<int, int> fired;
+        for (const Qt::Key key : keys) {
+            auto *action = new QAction(&window);
+            action->setShortcut(QKeySequence(key));
+            connect(action, &QAction::triggered, &window, [&fired, key]() { ++fired[int(key)]; });
+            window.addAction(action);
+        }
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+
+        // a key goes to whatever has the focus, as a pressed key does; true when the
+        // window's action on it did not run
+        const auto silent = [&fired](Qt::Key key) {
+            QWidget *focus = QApplication::focusWidget();
+            if (!focus) return false;
+            const int before = fired.value(int(key));
+            QTest::keyClick(focus, key);
+            return fired.value(int(key)) == before;
+        };
+
+        // the focus elsewhere: every one of them runs
+        other->setFocus();
+        QTRY_VERIFY(other->hasFocus());
+        for (const Qt::Key key : keys) {
+            QVERIFY2(!silent(key), qPrintable(QKeySequence(key).toString()));
+            QVERIFY2(fired.value(int(key)) == 1, qPrintable(QKeySequence(key).toString()));
+        }
+
+        // the focus on the knob: the keys turn it, no action runs
+        knob->setFocus();
+        QTRY_VERIFY(knob->hasFocus());
+        QVERIFY(silent(Qt::Key_Up));
+        QCOMPARE(knob->intValue(), 51);
+        QVERIFY(silent(Qt::Key_Down));
+        QCOMPARE(knob->intValue(), 50);
+        QVERIFY(silent(Qt::Key_Right));
+        QCOMPARE(knob->intValue(), 51);
+        QVERIFY(silent(Qt::Key_Left));
+        QCOMPARE(knob->intValue(), 50);
+        QVERIFY(silent(Qt::Key_Plus));
+        QCOMPARE(knob->intValue(), 51);
+        QVERIFY(silent(Qt::Key_Minus));
+        QCOMPARE(knob->intValue(), 50);
+        QVERIFY(silent(Qt::Key_PageUp));
+        QCOMPARE(knob->intValue(), 60);
+        QVERIFY(silent(Qt::Key_PageDown));
+        QCOMPARE(knob->intValue(), 50);
+        QVERIFY(silent(Qt::Key_End));
+        QCOMPARE(knob->intValue(), 100);
+        QVERIFY(silent(Qt::Key_Home));
+        QCOMPARE(knob->intValue(), 0);
+        QVERIFY(silent(Qt::Key_Delete));
+        QCOMPARE(knob->intValue(), 50);
+        knob->setValue(7);
+        QVERIFY(silent(Qt::Key_Backspace));
+        QCOMPARE(knob->intValue(), 50);
+
+        // Escape is the knob's only while a value is typed: here it is the window's
+        QVERIFY(!silent(Qt::Key_Escape));
+        QTRY_VERIFY(knob->hasFocus());
+
+        // F2 and Enter open the value field; Escape there drops the typed value
+        for (const Qt::Key open : {Qt::Key_F2, Qt::Key_Enter}) {
+            QVERIFY(silent(open));
+            auto *edit = knob->findChild<QLineEdit *>();
+            QVERIFY(edit);
+            QTRY_VERIFY(edit->hasFocus());
+            edit->setText(QStringLiteral("3"));
+            QVERIFY(silent(Qt::Key_Escape));
+            QCOMPARE(knob->intValue(), 50);
+            QTRY_VERIFY(knob->hasFocus());
+            QTRY_VERIFY(!knob->findChild<QLineEdit *>());   // the closed field is gone
+        }
+
+        // Return opens it as well; in the field an arrow and F2 are still not the
+        // window's, and Return takes the number
+        QVERIFY(silent(Qt::Key_Return));
+        auto *edit = knob->findChild<QLineEdit *>();
+        QVERIFY(edit);
+        QTRY_VERIFY(edit->hasFocus());
+        QVERIFY(silent(Qt::Key_Up));
+        QVERIFY(silent(Qt::Key_PageDown));
+        QCOMPARE(knob->intValue(), 50);   // and they do not turn the knob behind the field
+        QVERIFY(silent(Qt::Key_F2));
+        QTRY_VERIFY(edit->hasFocus());
+        edit->setText(QStringLiteral("64"));
+        QVERIFY(silent(Qt::Key_Return));
+        QCOMPARE(knob->intValue(), 64);
+        // the field is closed by that Return and the knob has the focus again
+        QTRY_VERIFY(knob->hasFocus());
+        QTRY_VERIFY(!knob->findChild<QLineEdit *>());
     }
 
     void preview() {

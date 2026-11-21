@@ -13575,7 +13575,9 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   the intended UX; UI reference only.
   **Experiment started 2026-10-13** on the LOCAL branch `experimental/midicreator` (not
   pushed). CMake option `MIDIEDITOR_EXPERIMENTAL_GENERATOR` (sources in `src/generator`),
-  ON on that branch only - any merge must flip the default to OFF. First backend:
+  default ON. The rule of the experiment (ON on that branch only, OFF on any merge) is
+  withdrawn: the work ships as 3.0, so the default stays ON on `main` and CI passes
+  `-DMIDIEDITOR_EXPERIMENTAL_GENERATOR=ON` explicitly (see "Towards a release"). First backend:
   skytnt/midi-composer (beat-based output, richer controls, same model as a possible
   offline ONNX path). Probe findings (raw HTTP, before any C++):
   - The Space (Gradio 5.9.1, ZeroGPU A10G) keeps per-session State (prompt mode, the
@@ -13660,7 +13662,7 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   token of a provider profile on a huggingface.co host (the HF router profile MidiPilot
   already uses): the profile marked "Share this token with the MidiCreator" (a checkbox
   under the profile row, shown only for such profiles - the explicit choice when several
-  qualify), else MidiPilot's active HF connection, else the first HF profile; none =
+  qualify). Only the ticked profile gives its token (over https only); nothing ticked =
   anonymous. The tab's Connection section shows which one is used. Only hosts that serve
   the generator can share (OpenRouter and the other LLM routers carry no MIDI-generation
   models); a later backend on another host would join through canShare().

@@ -170,8 +170,9 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         QString text = tr("Build stopped: %1").arg(error);
         if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
             text += GeneratorAccount::token().isEmpty()
-                ? tr("\nAdd a Hugging Face profile in Settings > MidiPilot AI (base URL "
-                     "https://router.huggingface.co/v1) for your own GPU quota, then Resume.")
+                ? tr("\nFor your own GPU quota add a Hugging Face profile in Settings > MidiPilot AI "
+                     "(base URL https://router.huggingface.co/v1) and tick \"Share this token with "
+                     "the MidiCreator\" on it, then Resume.")
                 : tr("\nThe GPU quota of your Hugging Face account is used up for now - Resume "
                      "later.");
         }

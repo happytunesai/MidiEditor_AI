@@ -267,13 +267,20 @@ The <b>Connection</b> group says where the Space models run:
 
 <ul>
 <li><b>Server URL</b> and <b>Orpheus URL</b> - by default the public Hugging Face Spaces. A local copy of
-a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>.</li>
+a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A
+Hugging Face address is always used over <code>https</code>, also when it is typed without
+<code>https://</code>. A server on another computer needs an <code>https</code> address; plain
+<code>http</code> is for a server on this PC. The generated files are fetched from the server you
+entered and from nowhere else.</li>
 <li><b>Account</b> - runs on a Space use the GPU quota of a Hugging Face account. Without a token they
-count against the small anonymous quota. With a Hugging Face provider profile in
-<b>Settings &rarr; MidiPilot AI</b> (base URL <code>https://router.huggingface.co/v1</code>) the token
-of that profile is used and the runs count against your own account. With several such profiles, the
-one marked <b>Share this token with the MidiCreator</b> is taken. The token is sent to Hugging Face
-hosts only.</li>
+count against the small anonymous quota. To use your own account, save a Hugging Face provider profile
+in <b>Settings &rarr; MidiPilot AI</b> (base URL <code>https://router.huggingface.co/v1</code>) and tick
+<b>Share this token with the MidiCreator</b> on it. The runs then carry that profile's token and count
+against your own account. Sharing is your choice per profile: only the ticked profile gives its token
+to the MidiCreator, and with no profile ticked the runs are anonymous. The token travels over
+<code>https</code> only, to the Hugging Face Space entered above and to huggingface.co - never to
+another server. A Space is a program of its author, so a read-only token is the recommended choice for
+the shared profile.</li>
 </ul>
 
 <p>

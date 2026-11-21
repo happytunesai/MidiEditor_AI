@@ -29,6 +29,13 @@ const QString kCuda = QStringLiteral("onnxruntime_providers_cuda.dll");
 // Microsoft.ML.OnnxRuntime.Gpu.Windows, runtimes/win-x64/native), per version
 // the editor can be built against. The hash is what makes a download safe to
 // load: a file that differs is not used.
+// Each package's license and third-party notices (the files LICENSE and
+// ThirdPartyNotices.txt at the top of the package) are hosted and installed
+// with it: the binaries are passed on under the MIT license, which asks for
+// its text to go with every copy.
+// The build reads this table: CMakeLists.txt stops a build without the DLLs
+// next to the exe when the ONNX Runtime version it is built against has no
+// row starting {"<version>", Kind::Cpu, here - keep that form.
 struct Hosted {
     const char *version;
     Kind kind;
@@ -36,18 +43,27 @@ struct Hosted {
     const char *name;
     qint64 bytes;
     const char *sha256;
+    bool notice = false;   // a license text: fetched with the package, not needed to run
 };
 const Hosted kHosted[] = {
     {"1.24.4", Kind::Cpu, "cpu-onnxruntime.dll", "onnxruntime.dll", 14203464,
      "b95efb2113b603bbbf3f191061c5516a871ed546893c820e4f3b7b6c358dbf2a"},
     {"1.24.4", Kind::Cpu, "cpu-onnxruntime_providers_shared.dll", "onnxruntime_providers_shared.dll", 22088,
      "f2540b89707b47895c2a732bfd04e34a695c580d22301ef44c0f01f09b001673"},
+    {"1.24.4", Kind::Cpu, "cpu-LICENSE.txt", "LICENSE.txt", 1094,
+     "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674", true},
+    {"1.24.4", Kind::Cpu, "cpu-ThirdPartyNotices.txt", "ThirdPartyNotices.txt", 331175,
+     "fb0af774b4d7cffc5b9d046f2aaeade2f37df2f80abf8033c95dfffcc77a8866", true},
     {"1.24.4", Kind::Gpu, "gpu-onnxruntime.dll", "onnxruntime.dll", 14430752,
      "3b46571d12a9567791a42a2b2967a79c4e2e957aacdba09a2ddb4fb391707baa"},
     {"1.24.4", Kind::Gpu, "gpu-onnxruntime_providers_shared.dll", "onnxruntime_providers_shared.dll", 22040,
      "1bcbad19d14bc8395c1422c752e9e4cdd79e316e2582cdcd767bb8f500cdae99"},
     {"1.24.4", Kind::Gpu, "gpu-onnxruntime_providers_cuda.dll", "onnxruntime_providers_cuda.dll", 275606552,
      "ce1c698cae708fd4ed9ab36eddf256213df40779d0806d20f32132c5d422da72"},
+    {"1.24.4", Kind::Gpu, "gpu-LICENSE.txt", "LICENSE.txt", 1094,
+     "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674", true},
+    {"1.24.4", Kind::Gpu, "gpu-ThirdPartyNotices.txt", "ThirdPartyNotices.txt", 331175,
+     "fb0af774b4d7cffc5b9d046f2aaeade2f37df2f80abf8033c95dfffcc77a8866", true},
 };
 
 QMutex gMutex;
@@ -85,7 +101,8 @@ Package package(Kind kind) {
     const QString v = version();
     for (const Hosted &h : kHosted) {
         if (h.kind != kind || v != QLatin1String(h.version)) continue;
-        p.files << File{QString::fromLatin1(h.asset), QString::fromLatin1(h.name), h.bytes, QByteArray(h.sha256)};
+        p.files << File{QString::fromLatin1(h.asset), QString::fromLatin1(h.name), h.bytes, QByteArray(h.sha256),
+                        h.notice};
     }
     if (!p.files.isEmpty()) {
         p.kind = kind;
@@ -150,6 +167,7 @@ bool isComplete(const Package &package, const QString &folder) {
     if (!package.isValid()) return false;
     const QDir d(folder);
     for (const File &f : package.files) {
+        if (f.notice) continue;   // a runtime without its license texts still runs
         const QFileInfo info(d.filePath(f.name));
         if (!info.isFile() || info.size() != f.bytes) return false;
     }
@@ -174,6 +192,8 @@ QString verify(const Package &package, const QString &folder) {
     if (!package.isValid()) return QStringLiteral("no package");
     const QDir d(folder);
     for (const File &f : package.files) {
+        // only what is loaded decides: a text that is missing or was edited is no reason to refuse the runtime
+        if (f.notice) continue;
         const QFileInfo info(d.filePath(f.name));
         if (!info.isFile()) return QStringLiteral("%1 is missing").arg(f.name);
         if (info.size() != f.bytes) return QStringLiteral("%1 has the wrong size").arg(f.name);

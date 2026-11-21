@@ -1,6 +1,7 @@
 #include "NativeGenerator.h"
 
 #include "NativeRuntime.h"
+#include "OrtShared.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -72,8 +73,6 @@ std::vector<Ort::Value> nulls(size_t n) {
 } // namespace
 
 struct NativeGenerator::Private {
-    // made at the first load(): the runtime's DLL is only in the process from then on
-    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> base;
     std::unique_ptr<Ort::Session> token;
     Io baseIo, tokenIo;
@@ -82,6 +81,8 @@ struct NativeGenerator::Private {
     bool wantedGpu = false;
     bool cuda = false;      // the sessions run on the graphics card
     int embedding = 1024;
+    // never null: a generator nobody gave one to has its own, which is never asked to stop
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
 #else
@@ -89,6 +90,7 @@ struct NativeGenerator::Private {
 struct NativeGenerator::Private {
     QString folder;
     QString deviceNote;
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
 #endif
@@ -96,6 +98,10 @@ struct NativeGenerator::Private {
 NativeGenerator::NativeGenerator() : d(new Private) {}
 
 NativeGenerator::~NativeGenerator() = default;
+
+void NativeGenerator::setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop) {
+    d->stop = stop ? std::move(stop) : std::make_shared<OrtShared::Interrupt>();
+}
 
 bool NativeGenerator::available() {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
@@ -127,14 +133,18 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
         *error = QStringLiteral("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
         return false;
     }
+    // Making a session cannot be stopped, and the first use of the runtime checks
+    // its files before: a cancel is asked for before each of them.
+    const auto cancelled = [this, error]() {
+        if (!d->stop->requested()) return false;
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
+    if (cancelled()) return false;
     // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
-    if (!NativeRuntime::ensureLoaded(error)) return false;
-    try {
-        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "MidiCreator");
-    } catch (const Ort::Exception &e) {
-        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
-        return false;
-    }
+    Ort::Env *env = OrtShared::env(error);
+    if (!env) return false;
+    if (cancelled()) return false;
     try {
         Ort::SessionOptions options;
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
@@ -155,17 +165,21 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
                 OrtCUDAProviderOptions cudaOptions;
                 cudaOptions.device_id = 0;
                 gpuOptions.AppendExecutionProvider_CUDA(cudaOptions);
-                base = std::make_unique<Ort::Session>(*d->env, path("model_base.onnx").c_str(), gpuOptions);
-                token = std::make_unique<Ort::Session>(*d->env, path("model_token.onnx").c_str(), gpuOptions);
-                cuda = true;
+                base = std::make_unique<Ort::Session>(*env, path("model_base.onnx").c_str(), gpuOptions);
+                if (!d->stop->requested()) {
+                    token = std::make_unique<Ort::Session>(*env, path("model_token.onnx").c_str(), gpuOptions);
+                    cuda = true;
+                }
             } catch (const std::exception &e) {
                 d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
                                     .arg(QString::fromLocal8Bit(e.what()));
             }
         }
+        if (cancelled()) return false;
         if (!cuda) {
-            base = std::make_unique<Ort::Session>(*d->env, path("model_base.onnx").c_str(), options);
-            token = std::make_unique<Ort::Session>(*d->env, path("model_token.onnx").c_str(), options);
+            base = std::make_unique<Ort::Session>(*env, path("model_base.onnx").c_str(), options);
+            if (cancelled()) return false;
+            token = std::make_unique<Ort::Session>(*env, path("model_token.onnx").c_str(), options);
         }
         Io baseIo = ioOf(*base), tokenIo = ioOf(*token);
         if (baseIo.input("x") < 0 || baseIo.output("hidden") < 0 || tokenIo.input("x") < 0
@@ -206,7 +220,14 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         *error = QStringLiteral("The prompt is empty.");
         return {};
     }
+    const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
+    if (stop->requested()) {  // cancelled while the model was loading
+        *error = QStringLiteral("Cancelled.");
+        return {};
+    }
     try {
+        // every run of the two models takes these: a stop request ends the one in flight
+        const Ort::RunOptions &runOptions = stop->options();
         const int B = qMax(1, s.batch), S = kRowSize, V = kVocab, E = d->embedding;
         const Io &bio = d->baseIo, &tio = d->tokenIo;
         const int bx = bio.input("x"), bHidden = bio.output("hidden");
@@ -257,7 +278,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                 if (int(i) == bx) in.push_back(Ort::Value::CreateTensor<int64_t>(cpu, x.data(), x.size(), xShape, 3));
                 else in.push_back(std::move(bpast[i]));
             }
-            std::vector<Ort::Value> out = d->base->Run(Ort::RunOptions{nullptr}, bio.inC.data(), in.data(), in.size(),
+            std::vector<Ort::Value> out = d->base->Run(runOptions, bio.inC.data(), in.data(), in.size(),
                                                        bio.outC.data(), bio.outC.size());
             const float *hid = out[size_t(bHidden)].GetTensorData<float>();
             std::vector<float> hiddenLast(size_t(B) * E);
@@ -275,6 +296,10 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
             std::vector<Type> type(size_t(B), Type::Note);
             std::vector<int64_t> last(size_t(B), 0);
             for (int i = 0; i < S; ++i) {
+                if (stop->requested()) {
+                    *error = QStringLiteral("Cancelled.");
+                    return {};
+                }
                 const int64_t hShape[3] = {B, i == 0 ? 1 : 0, E};
                 const int64_t xs[2] = {B, i == 0 ? 0 : 1};
                 std::vector<Ort::Value> tin;
@@ -289,7 +314,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                         tin.push_back(std::move(tpast[k]));
                     }
                 }
-                std::vector<Ort::Value> tout = d->token->Run(Ort::RunOptions{nullptr}, tio.inC.data(), tin.data(),
+                std::vector<Ort::Value> tout = d->token->Run(runOptions, tio.inC.data(), tin.data(),
                                                              tin.size(), tio.outC.data(), tio.outC.size());
                 tpast = nulls(tio.in.size());
                 for (size_t k = 0; k < tio.in.size(); ++k)
@@ -366,7 +391,10 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
             if (std::all_of(end.begin(), end.end(), [](bool e) { return e; })) break;
         }
     } catch (const std::exception &e) {
-        *error = NativeRuntime::runError(QStringLiteral("Generation"), QString::fromLocal8Bit(e.what()), d->cuda);
+        // a run that was ended by the stop request fails with the runtime's own words for it
+        *error = stop->requested() ? QStringLiteral("Cancelled.")
+                                   : NativeRuntime::runError(QStringLiteral("Generation"),
+                                                             QString::fromLocal8Bit(e.what()), d->cuda);
         return {};
     }
     return generated;

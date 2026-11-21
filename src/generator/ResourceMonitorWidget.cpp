@@ -29,6 +29,7 @@ namespace {
 
 constexpr int kHistory = 120;       // samples = seconds on screen
 constexpr int kIntervalMs = 1000;
+constexpr int kGapMs = 5000;        // a longer pause starts the graphs anew
 constexpr int kReloadTicks = 5;     // re-read the server URLs from the settings
 constexpr int kOllamaTicks = 3;
 
@@ -87,6 +88,13 @@ public:
     void setAvailable(bool available) {
         if (_available == available) return;
         _available = available;
+        update();
+    }
+
+    void clear() {
+        _total.clear();
+        _models.clear();
+        _hasModels = false;
         update();
     }
 
@@ -277,18 +285,39 @@ void ResourceMonitorWidget::buildUi() {
 #ifndef Q_OS_WIN
     _status->setText(tr("Resource monitoring is only available on Windows for now."));
 #else
-    _status->setText(tr("Starts when the MidiPilot dock is open."));
+    _status->setText(tr("Starts when this tab is shown."));
 #endif
 }
 
 void ResourceMonitorWidget::setActive(bool active) {
-    if (active) updateRelease();   // also where nothing is sampled
+    _hostActive = active;
+    updateSampling();
+}
+
+// A page of the dock's tab widget is shown and hidden with its tab, with the
+// dock, and - by the window system - with a minimized window.
+void ResourceMonitorWidget::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    _shown = true;
+    updateRelease();   // also where nothing is sampled
+    updateSampling();
+}
+
+void ResourceMonitorWidget::hideEvent(QHideEvent *event) {
+    QWidget::hideEvent(event);
+    _shown = false;
+    updateSampling();
+}
+
+void ResourceMonitorWidget::updateSampling() {
 #ifdef Q_OS_WIN
+    const bool active = _hostActive && _shown;
     if (_active == active) return;
     _active = active;
     if (!active) {
         _timer->stop();
-        _status->setText(tr("Paused while the MidiPilot dock is closed."));
+        if (!_pauseClock.isValid()) _pauseClock.start();
+        _status->setText(tr("Paused while this tab is not shown."));
         return;
     }
     if (!_thread) {
@@ -300,12 +329,26 @@ void ResourceMonitorWidget::setActive(bool active) {
         _thread->start(QThread::LowPriority);
     }
     _ticks = 0;
-    _status->setText(tr("Updated every second - the graphs show the last two minutes."));
+    _status->setText(tr("Updated every second while this tab is shown - the graphs show the last "
+                        "two minutes."));
     requestSample();
     _timer->start();
-#else
-    Q_UNUSED(active);
 #endif
+}
+
+// A floating dock is a window of its own and gets no hide event when the main
+// window is minimized, so every window above this widget is asked.
+bool ResourceMonitorWidget::windowMinimized() const {
+    for (const QWidget *w = this; w; w = w->parentWidget()) {
+        if (w->isWindow() && w->isMinimized()) return true;
+    }
+    return false;
+}
+
+void ResourceMonitorWidget::clearHistory() {
+    for (UsageGraph *graph : {_cpu, _memory, _gpu, _vram, _shared}) {
+        graph->clear();
+    }
 }
 
 void ResourceMonitorWidget::reloadEndpoints() {
@@ -400,6 +443,16 @@ void ResourceMonitorWidget::reloadEndpoints() {
 
 void ResourceMonitorWidget::requestSample() {
     if (!_sampler) return;
+    if (windowMinimized()) {
+        if (!_pauseClock.isValid()) _pauseClock.start();
+        return;
+    }
+    if (_pauseClock.isValid()) {
+        // The graphs have no time axis of their own: samples from before a
+        // pause would stand right next to the new ones as if nothing lay between.
+        if (_pauseClock.elapsed() > kGapMs) clearHistory();
+        _pauseClock.invalidate();
+    }
     if (_waiting && _waitClock.elapsed() < 5000) return;  // the last one is still running
     if (_endpoints.isEmpty() || _ticks % kReloadTicks == 0) {
         reloadEndpoints();

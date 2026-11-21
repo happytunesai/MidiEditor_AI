@@ -5,6 +5,7 @@
 #include "NativeModels.h"
 #include "OrpheusGenerator.h"
 #include "OrpheusTokenizer.h"
+#include "OrtShared.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -61,13 +62,18 @@ int maximumOf(const QJsonObject &component, int fallback) {
 } // namespace
 
 OrpheusBackend::OrpheusBackend(QObject *parent)
-    : QObject(parent), _client(new GradioClient(this)), _native(std::make_shared<OrpheusGenerator>()) {
+    : QObject(parent), _client(new GradioClient(this)), _native(std::make_shared<OrpheusGenerator>()),
+      _lane(std::make_unique<OrtShared::Lane>(this)) {
     _client->setRootUrl(QUrl(QString::fromLatin1(kUrl)));
+    _lane->onStopped([this]() { emit stoppingFinished(); });
 }
 
 OrpheusBackend::~OrpheusBackend() {
     cancel();
-    waitForWorker();
+    // Quitting must not hang on a model that is still being loaded: a short
+    // wait for a run that ends when asked, and a longer one is left to itself
+    // (it holds its own model and reports to nobody).
+    _lane->shutdown(OrtShared::kShutdownWaitMs);
 }
 
 void OrpheusBackend::releaseModel() {
@@ -76,12 +82,13 @@ void OrpheusBackend::releaseModel() {
 }
 
 bool OrpheusBackend::holdsModel() const {
-    if (_worker && _worker->isRunning()) return true;
+    // a run on the worker thread writes to its generator: it is not looked at meanwhile
+    if (_lane->isActive()) return true;
     return !_native->loadedFolder().isEmpty();
 }
 
-void OrpheusBackend::waitForWorker() {
-    if (_worker) _worker->wait();
+bool OrpheusBackend::isStopping() const {
+    return _lane->isStopping();
 }
 
 bool OrpheusBackend::nativeAvailable() {
@@ -420,17 +427,17 @@ void OrpheusBackend::fail(const QString &error) {
 }
 
 void OrpheusBackend::cancel() {
-    if (_cancel) _cancel->store(true);
     if (!_running) {
         return;
     }
     _running = false;
     ++_generation;  // a late native result is dropped
     _client->cancel();
+    // on this PC the run in the model ends at once; one that waits behind another never starts
+    _lane->cancel();
 }
 
 void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
-    waitForWorker();  // a cancelled run finishing its last step
     if (!OrpheusGenerator::available()) {
         emit failed(tr("This build has no ONNX Runtime - native models are not available."));
         return;
@@ -478,27 +485,41 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _seedUsed = qint64(seed);
 
     const int generation = ++_generation;
-    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
-    _cancel = cancelFlag;
+    auto stop = std::make_shared<OrtShared::Interrupt>();
     const QString folder = QDir(modelFolder).absolutePath();
     emit progressChanged(0);
     const bool gpu = onGpu;
     const QString composing = gpu ? tr("Orpheus is composing on the graphics card (%1 variants)...").arg(kVariants)
                                   : tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants);
-    emit statusChanged(_native->loadedFolder() == folder ? composing : tr("Loading the Orpheus model..."));
+    const QString loading = tr("Loading the Orpheus model...");
+    // A run before this one may still be on the worker thread (a cancelled one
+    // loading its model): this one follows it there. Nothing waits here, and
+    // the generator that run writes to is not looked at.
+    const bool follows = _lane->isActive();
+    emit statusChanged(follows ? tr("Waiting for the previous run to stop...")
+                               : _native->loadedFolder() == folder ? composing : loading);
 
-    // The destructor waits for the worker, so `this` outlives it; results come
-    // back through queued calls (dropped when stale).
+    // The run may outlive this object (the editor quitting while a model
+    // loads): it touches nothing of it, and what it reports comes back to this
+    // thread through the lane - dropped when this is gone, ignored when stale.
     std::shared_ptr<OrpheusGenerator> generator = _native;
-    QThread *worker = QThread::create([this, generator, folder, input, settings, generation, cancelFlag, gpu,
-                                       composing]() {
+    _lane->start(stop, [this, generator, stop, folder, input, settings, generation, gpu, composing, loading,
+                        follows](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> raw;
+        generator->setInterrupt(stop);
+        if (follows) {
+            // the status this run could not know while it waited
+            const QString text = generator->loadedFolder() == folder ? composing : loading;
+            post([this, generation, text]() {
+                if (generation == _generation) emit statusChanged(text);
+            });
+        }
         if (generator->load(folder, &error, gpu)) {
             const QString note = generator->deviceNote();
-            QMetaObject::invokeMethod(this, [this, generation, composing, note]() {
+            post([this, generation, composing, note]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? composing : note);
-            }, Qt::QueuedConnection);
+            });
             // load_midi(), the Space's prompt cut and its preview
             QVector<int> prime = OrpheusTokenizer::tokenize(input).tokens;
             if (prime.size() > OrpheusTokenizer::kMaxPrime) prime.resize(OrpheusTokenizer::kMaxPrime);
@@ -508,16 +529,17 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 const int percent = done * 100 / qMax(1, total);
                 if (percent != lastPercent) {
                     lastPercent = percent;
-                    QMetaObject::invokeMethod(this, [this, generation, percent]() {
+                    post([this, generation, percent]() {
                         if (generation == _generation) emit progressChanged(percent);
-                    }, Qt::QueuedConnection);
+                    });
                 }
-                return !cancelFlag->load();
+                return !stop->requested();
             }, &error);
             for (const QVector<int> &tokens : variants)
                 raw << OrpheusTokenizer::writeMidi(preview + OrpheusTokenizer::sanitize(tokens));
         }
-        QMetaObject::invokeMethod(this, [this, generation, raw, error]() {
+        generator->setInterrupt(nullptr);  // the next user of the generator brings its own
+        post([this, generation, raw, error]() {
             if (generation != _generation) return;
             if (raw.isEmpty()) {
                 _running = false;
@@ -525,11 +547,8 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 return;
             }
             convertAndFinish(raw);
-        }, Qt::QueuedConnection);
+        });
     });
-    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-    _worker = worker;
-    worker->start(QThread::LowPriority);
 }
 
 QList<QList<int>> OrpheusBackend::lastPitches() const {
@@ -539,26 +558,36 @@ QList<QList<int>> OrpheusBackend::lastPitches() const {
 void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, const QString &folder,
                                   const OrpheusGenerator::Settings &settings) {
     const int generation = ++_generation;
-    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
-    _cancel = cancelFlag;
+    auto stop = std::make_shared<OrtShared::Interrupt>();
     emit progressChanged(0);
     const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
     const QString choosing = gpu ? tr("Orpheus is choosing new pitches on the graphics card...")
                                  : tr("Orpheus is choosing new pitches on this PC...");
-    emit statusChanged(_native->loadedFolder() == folder ? choosing : tr("Loading the Orpheus model..."));
+    const QString loading = tr("Loading the Orpheus model...");
+    // as in startNative(): a run still on the worker thread is followed, not waited for
+    const bool follows = _lane->isActive();
+    emit statusChanged(follows ? tr("Waiting for the previous run to stop...")
+                               : _native->loadedFolder() == folder ? choosing : loading);
     std::shared_ptr<OrpheusGenerator> generator = _native;
     const QByteArray smf = request.promptSmf;
     const QList<MidiComposerBackend::NoteRef> notes = request.repitch;
-    QThread *worker = QThread::create([this, generator, folder, smf, notes, settings, generation, cancelFlag, gpu,
-                                       choosing]() {
+    _lane->start(stop, [this, generator, stop, folder, smf, notes, settings, generation, gpu, choosing, loading,
+                        follows](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> raw;
         QList<QList<int>> pitches;
+        generator->setInterrupt(stop);
+        if (follows) {
+            const QString text = generator->loadedFolder() == folder ? choosing : loading;
+            post([this, generation, text]() {
+                if (generation == _generation) emit statusChanged(text);
+            });
+        }
         if (generator->load(folder, &error, gpu)) {
             const QString note = generator->deviceNote();
-            QMetaObject::invokeMethod(this, [this, generation, choosing, note]() {
+            post([this, generation, choosing, note]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : note);
-            }, Qt::QueuedConnection);
+            });
             const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes, settings.window);
             if (plan.masked.isEmpty()) {
                 error = tr("None of the chosen notes reached the model (muted, or outside the prompt).");
@@ -569,11 +598,11 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
                     const int percent = done * 100 / qMax(1, total);
                     if (percent != lastPercent) {
                         lastPercent = percent;
-                        QMetaObject::invokeMethod(this, [this, generation, percent]() {
+                        post([this, generation, percent]() {
                             if (generation == _generation) emit progressChanged(percent);
-                        }, Qt::QueuedConnection);
+                        });
                     }
-                    return !cancelFlag->load();
+                    return !stop->requested();
                 }, &error);
                 for (const QVector<int> &row : rows) {
                     QList<int> p;
@@ -585,7 +614,8 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
                 }
             }
         }
-        QMetaObject::invokeMethod(this, [this, generation, raw, pitches, error]() {
+        generator->setInterrupt(nullptr);  // the next user of the generator brings its own
+        post([this, generation, raw, pitches, error]() {
             if (generation != _generation) return;
             _running = false;
             if (raw.isEmpty()) {
@@ -595,11 +625,8 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
             _lastPitches = pitches;
             emit progressChanged(100);
             emit finished(raw, _timer.elapsed(), _seedUsed);
-        }, Qt::QueuedConnection);
+        });
     });
-    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-    _worker = worker;
-    worker->start(QThread::LowPriority);
 }
 
 OrpheusBackend::RepitchPlan OrpheusBackend::repitchPlan(const OrpheusTokenizer::Tokenized &t,

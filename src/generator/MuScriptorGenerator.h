@@ -32,6 +32,10 @@
 #include <memory>
 #include <vector>
 
+namespace OrtShared {
+class Interrupt;
+}
+
 class MuScriptorGenerator {
 public:
     MuScriptorGenerator();
@@ -40,6 +44,13 @@ public:
     static bool available();
     /** A folder with frontend.onnx, decoder.onnx and muscriptor.json? */
     static bool isModelFolder(const QString &dir);
+
+    /** The stop request of the job that uses the generator next (set before
+     *  load(), from the thread that calls it): load() and transcribe() ask it
+     *  between their steps and on every token and end with "Cancelled.", and
+     *  it ends a model run in flight. Without one, transcribe()'s \a progress
+     *  alone stops a run. */
+    void setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop);
 
     /** Loads the model; a no-op when \a dir is loaded on the same device.
      *  \a gpu: the transformer on the graphics card through CUDA - when that
@@ -72,8 +83,10 @@ public:
      *  MuScriptorTokens::instruments() - empty lets the model decide; a list
      *  is a hard limit (no other instrument can come out; names the model
      *  does not know are left out, a list of only such names is an error).
-     *  \a progress is called before and after every chunk and now and then
-     *  inside one, and returns false to cancel. */
+     *  \a progress is called before and after every chunk, before the chunk's
+     *  first run of the transformer and several times a second while it
+     *  writes (by the clock, so a cancel is noticed as soon on a slow device
+     *  as on a fast one), and returns false to cancel. */
     Result transcribe(const std::vector<float> &samples, const QStringList &instruments,
                       const std::function<bool(const Progress &)> &progress, QString *error);
 

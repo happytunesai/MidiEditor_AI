@@ -1,6 +1,7 @@
 #include "MuScriptorGenerator.h"
 
 #include "NativeRuntime.h"
+#include "OrtShared.h"
 
 #include <QDir>
 #include <QFile>
@@ -9,6 +10,7 @@
 #include <QJsonObject>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -65,11 +67,20 @@ int MuScriptorGenerator::chunkCount(qint64 samples, int chunkSamples) {
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
+namespace {
+
+// How often the caller is asked while a chunk is written. By the clock, not by
+// tokens: a token takes several times as long on the processor as on the
+// graphics card, and a cancel must not take that much longer to be noticed.
+constexpr std::chrono::milliseconds kAskEvery{100};
+
+} // namespace
+
 struct MuScriptorGenerator::Private {
-    // made at the first load(): the runtime's DLL is only in the process from then on
-    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> frontend;
     std::unique_ptr<Ort::Session> decoder;
+    // never null: a generator nobody gave one to has its own, which is never asked to stop
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
     QString folder;
     QString deviceNote;
     QString size;
@@ -171,7 +182,8 @@ struct MuScriptorGenerator::Private {
         const int64_t lgShape[2] = {1, vocab};
         Ort::Value lgValue = Ort::Value::CreateTensor<float>(cpu, logits, size_t(vocab), lgShape, 2);
         io.BindOutput("logits", lgValue);
-        decoder->Run(Ort::RunOptions{nullptr}, io);
+        // the job's options: a stop request ends the run in flight (a chunk's first run takes longest)
+        decoder->Run(stop->options(), io);
     }
 };
 
@@ -181,6 +193,7 @@ struct MuScriptorGenerator::Private {
     QString folder;
     QString deviceNote;
     QString size;
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
 #endif
@@ -189,6 +202,10 @@ MuScriptorGenerator::MuScriptorGenerator() : d(new Private) {}
 
 MuScriptorGenerator::~MuScriptorGenerator() {
     unload();
+}
+
+void MuScriptorGenerator::setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop) {
+    d->stop = stop ? std::move(stop) : std::make_shared<OrtShared::Interrupt>();
 }
 
 bool MuScriptorGenerator::available() {
@@ -243,14 +260,18 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
                                 "muscriptor.json).").arg(dir);
         return false;
     }
+    // Making a session cannot be stopped, and the first use of the runtime checks
+    // its files before: a cancel is asked for before each of them.
+    const auto cancelled = [this, error]() {
+        if (!d->stop->requested()) return false;
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
+    if (cancelled()) return false;
     // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
-    if (!NativeRuntime::ensureLoaded(error)) return false;
-    try {
-        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "MuScriptor");
-    } catch (const Ort::Exception &e) {
-        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
-        return false;
-    }
+    Ort::Env *env = OrtShared::env(error);
+    if (!env) return false;
+    if (cancelled()) return false;
     QFile configFile(configPath(folder));
     const QJsonObject cfg = configFile.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(configFile.readAll()).object()
                                                                  : QJsonObject();
@@ -286,16 +307,18 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         const std::string dec = decoderPath(folder).toStdString();
 #endif
         // the front end stays on the processor: one short run per chunk
-        auto frontend = std::make_unique<Ort::Session>(*d->env, front.c_str(), cpuOptions);
+        auto frontend = std::make_unique<Ort::Session>(*env, front.c_str(), cpuOptions);
+        if (cancelled()) return false;
         std::unique_ptr<Ort::Session> decoder;
         try {
-            decoder = std::make_unique<Ort::Session>(*d->env, dec.c_str(), options);
+            decoder = std::make_unique<Ort::Session>(*env, dec.c_str(), options);
         } catch (const std::exception &e) {
             if (!cuda) throw;
             d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
                                 .arg(QString::fromLocal8Bit(e.what()));
             cuda = false;
-            decoder = std::make_unique<Ort::Session>(*d->env, dec.c_str(), cpuOptions);
+            if (cancelled()) return false;
+            decoder = std::make_unique<Ort::Session>(*env, dec.c_str(), cpuOptions);
         }
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;
@@ -334,7 +357,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
                                     .arg(QString::fromLocal8Bit(e.what()));
                 d->gpuAllocator.reset();
                 cuda = false;
-                decoder = std::make_unique<Ort::Session>(*d->env, dec.c_str(), cpuOptions);
+                decoder = std::make_unique<Ort::Session>(*env, dec.c_str(), cpuOptions);
             }
         }
         d->cuda = cuda;
@@ -415,7 +438,24 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
         return result;
     }
 
+    const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
+    // One way out for every cancel: the caller's answer to a question, or the
+    // job's stop request (asked on every token - it costs nothing).
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point asked = Clock::now();
+    const auto cancelled = [&](const Progress &p, bool ask) {
+        bool yes = stop->requested();
+        if (!yes && ask && progress) {
+            asked = Clock::now();
+            yes = !progress(p);
+        }
+        if (!yes) return false;
+        d->cache.clear();
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
     try {
+        if (cancelled({0, chunks, 0, 0}, false)) return Result();  // cancelled while the model was loading
         if (!d->allocate(error)) return result;
         Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
         std::vector<float> chunk(static_cast<size_t>(d->chunkSamples));
@@ -439,11 +479,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             }
             for (int t : prompt) tracker.feed(t, &actions);
             // asked before every chunk's first run too: a cancel is noticed at once
-            if (progress && !progress({i, chunks, assembler.count(), result.tokens})) {
-                d->cache.clear();
-                *error = QStringLiteral("Cancelled.");
-                return Result();
-            }
+            if (cancelled({i, chunks, assembler.count(), result.tokens}, true)) return Result();
 
             // the front end: this chunk's audio (a short last one padded with silence)
             const size_t from = size_t(i) * size_t(d->chunkSamples);
@@ -456,8 +492,10 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
                 Ort::Value::CreateTensor<float>(cpu, chunk.data(), chunk.size(), audioShape, 2),
                 Ort::Value::CreateTensor<int64_t>(cpu, reinterpret_cast<int64_t *>(rows.data()), rows.size(), rowsShape, 2)};
             std::vector<Ort::Value> prefix =
-                d->frontend->Run(Ort::RunOptions{nullptr}, frontInputs, frontIn, 2, frontOutputs, 1);
+                d->frontend->Run(stop->options(), frontInputs, frontIn, 2, frontOutputs, 1);
             const float *prefixData = prefix[0].GetTensorData<float>();
+            // and before the chunk's longest run (the transformer reads the whole prefix)
+            if (cancelled({i, chunks, assembler.count(), result.tokens}, true)) return Result();
 
             std::vector<int64_t> ids{int64_t(d->bos)};
             for (int t : prompt) ids.push_back(t);
@@ -474,23 +512,15 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
                 }
                 tracker.feed(tok, &actions);
                 if (step + 1 == budget) break;
-                if ((step & 63) == 63 && progress
-                    && !progress({i, chunks, assembler.count(), result.tokens})) {
-                    d->cache.clear();
-                    *error = QStringLiteral("Cancelled.");
+                if (cancelled({i, chunks, assembler.count(), result.tokens}, Clock::now() - asked >= kAskEvery))
                     return Result();
-                }
                 ids.assign(1, int64_t(tok));
                 d->run(nullptr, 0, ids, length, logits.data());
                 ++length;
             }
             if (!ended) ++result.unfinishedChunks;
             assembler.take(actions);
-            if (progress && !progress({i + 1, chunks, assembler.count(), result.tokens})) {
-                d->cache.clear();
-                *error = QStringLiteral("Cancelled.");
-                return Result();
-            }
+            if (cancelled({i + 1, chunks, assembler.count(), result.tokens}, true)) return Result();
         }
         QList<Action> tail;
         tracker.finish(&tail);
@@ -500,7 +530,10 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
         result.chunks = chunks;
     } catch (const std::exception &e) {
         d->cache.clear();
-        *error = NativeRuntime::runError(QStringLiteral("Transcription"), QString::fromLocal8Bit(e.what()), d->cuda);
+        // a run that was ended by the stop request fails with the runtime's own words for it
+        *error = stop->requested() ? QStringLiteral("Cancelled.")
+                                   : NativeRuntime::runError(QStringLiteral("Transcription"),
+                                                             QString::fromLocal8Bit(e.what()), d->cuda);
         return Result();
     }
     return result;

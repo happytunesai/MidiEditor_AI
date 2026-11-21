@@ -60,6 +60,9 @@
 class GradioClient;
 class OrpheusGenerator;
 class QThread;
+namespace OrtShared {
+class Lane;
+}
 
 class OrpheusBackend : public QObject {
     Q_OBJECT
@@ -90,10 +93,19 @@ public:
 
     const Schema &schema() const;
     void loadSchema(std::function<void(bool ok, const QString &error)> done);
-    /** Starts one generation (10 variants). Emits finished() or failed(). */
+    /** Starts one generation (10 variants). Emits finished() or failed().
+     *  Never waits: while a cancelled run on this PC is still in its last
+     *  step, a new one follows it on the worker thread. */
     void start(const MidiComposerBackend::Request &request);
+    /** Ends the run. On this PC a step in the model stops at once, and
+     *  nothing of it is reported; only a model that is being loaded finishes
+     *  loading first - isStopping() until then. */
     void cancel();
     bool isRunning() const;
+    /** A cancelled run on this PC is still on the worker thread (loading its
+     *  model, or in its last step) - the processor or the graphics card is
+     *  not free yet. */
+    bool isStopping() const;
     /** Lets go of the loaded model and its memory (the graphics card's too);
      *  the next run loads it again. A run in progress keeps its own model
      *  until it ends. */
@@ -146,6 +158,9 @@ signals:
     /** \a seed is -1 from the Space (it takes none), the seed used on this PC. */
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
     void failed(const QString &error);
+    /** A cancelled run on this PC has left the worker thread and none
+     *  followed it: isStopping() is false again. */
+    void stoppingFinished();
 
 private:
     /** The prompt file for a request (compose: the seed; continue: the prompt
@@ -155,7 +170,6 @@ private:
     void startNative(const MidiComposerBackend::Request &request);
     void startInpaint(const MidiComposerBackend::Request &request, const QString &folder,
                       const OrpheusGenerator::Settings &settings);
-    void waitForWorker();
     void generate(const MidiComposerBackend::Request &request, const QString &promptPath);
     void onQueueMessage(const QJsonObject &msg);
     void downloadNext(QList<QUrl> urls, QList<QByteArray> raw);
@@ -174,8 +188,7 @@ private:
 
     // native runs
     std::shared_ptr<OrpheusGenerator> _native;
-    QPointer<QThread> _worker;
-    std::shared_ptr<std::atomic<bool>> _cancel;
+    std::unique_ptr<OrtShared::Lane> _lane;  ///< the worker thread: one run at a time, never waited for
     int _generation = 0;
     qint64 _seedUsed = -1;            ///< reported with the result (-1 = the Space's run)
     QList<QList<int>> _lastPitches;   ///< inpainting: per variant, per chosen note

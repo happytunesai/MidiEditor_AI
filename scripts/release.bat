@@ -44,10 +44,25 @@ if %ERRORLEVEL% neq 0 (
 )
 
 REM --- CMake Configure ---
+REM A release carries no ONNX Runtime next to the exe (MIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF):
+REM the editor loads a runtime from its own folder as it is, without the checksum
+REM test a downloaded one gets, and the graphics card build alone is about 290 MB.
+REM With OFF the configure step also stops when the ONNX Runtime version the editor
+REM is built against has no hosted download.
+REM MidiCreator, Song Plan and Transcribe belong to every release
+REM (MIDIEDITOR_EXPERIMENTAL_GENERATOR=ON): an existing build\ keeps the value it
+REM was configured with, so the option is passed and not left to the cache.
+REM build\ is the developer's build folder too, and there the runtime next to the
+REM exe is wanted: both settings are remembered here and put back after the build.
+set ORT_BUNDLE_BEFORE=ON
+set GENERATOR_BEFORE=ON
+if exist "build\CMakeCache.txt" for /f "tokens=2 delims==" %%b in ('findstr /B /C:"MIDIEDITOR_BUNDLE_ONNXRUNTIME:BOOL=" "build\CMakeCache.txt"') do set ORT_BUNDLE_BEFORE=%%b
+if exist "build\CMakeCache.txt" for /f "tokens=2 delims==" %%b in ('findstr /B /C:"MIDIEDITOR_EXPERIMENTAL_GENERATOR:BOOL=" "build\CMakeCache.txt"') do set GENERATOR_BEFORE=%%b
 echo [2/6] CMake Configure...
-%CMAKE_EXE% -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%QT_DIR% -DFLUIDSYNTH_DIR=%FLUIDSYNTH_DIR%
+%CMAKE_EXE% -S . -B build -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=%QT_DIR% -DFLUIDSYNTH_DIR=%FLUIDSYNTH_DIR% -DMIDIEDITOR_EXPERIMENTAL_GENERATOR=ON -DMIDIEDITOR_BUNDLE_ONNXRUNTIME=OFF
 if %ERRORLEVEL% neq 0 (
     echo ERROR: CMake configuration failed!
+    call :restore_build_settings
     popd
     pause
     exit /b 1
@@ -56,7 +71,9 @@ if %ERRORLEVEL% neq 0 (
 REM --- CMake Build ---
 echo [3/6] Building Release...
 %CMAKE_EXE% --build build --config Release
-if %ERRORLEVEL% neq 0 (
+set BUILD_RESULT=%ERRORLEVEL%
+call :restore_build_settings
+if %BUILD_RESULT% neq 0 (
     echo ERROR: Build failed!
     popd
     pause
@@ -75,8 +92,35 @@ echo [5/6] Preparing release directory...
 if exist "%RELEASE_DIR%" rmdir /s /q "%RELEASE_DIR%"
 mkdir "%RELEASE_DIR%"
 
-REM Copy build output
-xcopy /s /e /y "build\bin\*" "%RELEASE_DIR%\" >nul
+REM Copy build output. The editor keeps its data next to the exe, so a build folder
+REM that was used holds more than the build: the ONNX Runtime DLLs a developer's
+REM build copies there (they stay after a configure with OFF), what the model
+REM manager downloaded (models\, runtime\), the SoundFonts (soundfonts\, downloaded
+REM ones included, some of them not free to pass on), the logs (the MidiPilot log
+REM holds prompts and answers), the user's own system prompts and, after a start in
+REM portable mode, the settings with the API keys (config\, portable.txt). None of
+REM it belongs into a release - the editor fetches runtime, models and SoundFonts
+REM on demand.
+robocopy "build\bin" "%RELEASE_DIR%" /E /XF "onnxruntime*.dll" "*.log" "*.log.*" "*.log_*" "system_prompts.json" "portable.txt" /XD "%CD%\build\bin\models" "%CD%\build\bin\runtime" "%CD%\build\bin\soundfonts" "%CD%\build\bin\config" /NFL /NDL /NJH /NJS /NP >nul
+REM robocopy: 0-7 are its ways of saying it worked, 8 and above are failures
+if %ERRORLEVEL% geq 8 (
+    echo ERROR: Copying the build output failed.
+    popd
+    pause
+    exit /b 1
+)
+if exist "%RELEASE_DIR%\onnxruntime*.dll" (
+    echo ERROR: ONNX Runtime DLLs in the release folder - a release must not bundle them.
+    popd
+    pause
+    exit /b 1
+)
+if exist "%RELEASE_DIR%\config" (
+    echo ERROR: Portable settings in the release folder - a release must not carry them.
+    popd
+    pause
+    exit /b 1
+)
 
 REM Copy runtime assets
 if exist "run_environment\metronome" xcopy /s /e /y "run_environment\metronome" "%RELEASE_DIR%\metronome\" >nul
@@ -85,7 +129,7 @@ if exist "run_environment\midieditor.ico" copy /y "run_environment\midieditor.ic
 if exist "run_environment\mozart_turkish_march.mid" copy /y "run_environment\mozart_turkish_march.mid" "%RELEASE_DIR%\" >nul
 if exist "run_environment\updater.bat" copy /y "run_environment\updater.bat" "%RELEASE_DIR%\" >nul
 
-REM Copy top-level docs + license. xcopy above already brought the FluidSynth
+REM Copy top-level docs + license. The copy above already brought the FluidSynth
 REM DLLs (libfluidsynth-3.dll / SDL3.dll / sndfile.dll) from build\bin\ via
 REM CMake's POST_BUILD copy hook, so they land in the ZIP automatically.
 REM LICENSE is mandatory for GPL-3 redistribution.
@@ -113,3 +157,14 @@ echo ============================================
 echo.
 popd
 pause
+exit /b 0
+
+REM Puts build\ back to the settings it had before this script, so the next
+REM developer build keeps refreshing the runtime next to the exe and a build
+REM folder configured without the generator stays one. Changes the configuration
+REM only - nothing is rebuilt or copied here.
+:restore_build_settings
+if /i "%ORT_BUNDLE_BEFORE%"=="OFF" if /i "%GENERATOR_BEFORE%"=="ON" exit /b 0
+%CMAKE_EXE% -S . -B build -DMIDIEDITOR_BUNDLE_ONNXRUNTIME=%ORT_BUNDLE_BEFORE% -DMIDIEDITOR_EXPERIMENTAL_GENERATOR=%GENERATOR_BEFORE% >nul 2>&1
+if %ERRORLEVEL% neq 0 echo WARNING: build\ keeps the release settings - configure it once with -DMIDIEDITOR_BUNDLE_ONNXRUNTIME=%ORT_BUNDLE_BEFORE% -DMIDIEDITOR_EXPERIMENTAL_GENERATOR=%GENERATOR_BEFORE%.
+exit /b 0

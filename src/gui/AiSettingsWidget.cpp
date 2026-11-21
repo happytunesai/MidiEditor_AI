@@ -106,15 +106,20 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     // MidiCreator: its models run on Hugging
     // Face too, so a Hugging Face profile can share its token with it - one
-    // key in the Settings for both, and an explicit choice when several
-    // profiles qualify. Shown only for a profile on such a host.
+    // key in the Settings for both. The box is the only way a token reaches
+    // the Spaces: they are other authors' programs, so nothing is shared
+    // without this choice. Shown only for a profile on such a host.
     _shareWithCreator = new QCheckBox(tr("Share this token with the MidiCreator"), this);
     _shareWithCreator->setToolTip(
-        tr("The MidiCreator's generator runs on Hugging Face as well: with this\n"
-           "profile's token its runs count against your account's GPU quota\n"
-           "instead of the small anonymous one. Without a choice the MidiCreator\n"
-           "takes MidiPilot's active Hugging Face connection or the first\n"
-           "Hugging Face profile. Stored right away."));
+        tr("The MidiCreator's Space models run on Hugging Face as well. With this\n"
+           "box ticked, this profile's token is sent over https to the Hugging\n"
+           "Face Spaces set in the MidiCreator's Connection group and to\n"
+           "huggingface.co (never to another server), and the runs count against\n"
+           "your account's GPU quota instead of the small anonymous one.\n"
+           "A Space is another author's program: a read-only token is enough\n"
+           "for it and the recommended choice.\n"
+           "Without a ticked profile no token is sent and the runs are\n"
+           "anonymous. Stored right away."));
     _shareWithCreator->setVisible(false);
     layout->addWidget(_shareWithCreator, row, 1, 1, 2);
     row++;

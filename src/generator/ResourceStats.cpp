@@ -21,6 +21,12 @@ QString adapterFrom(const QString &high, const QString &low) {
     return okHigh && okLow ? adapterKey(h, l) : QString();
 }
 
+// What all processes together put on one engine of one adapter.
+struct EngineLoad {
+    double load = 0.0;
+    QString type;
+};
+
 } // namespace
 
 EngineInstance parseEngine(const QString &instance) {
@@ -59,27 +65,54 @@ QString adapterKey(quint32 highPart, quint32 lowPart) {
         .arg(lowPart, 8, 16, QLatin1Char('0'));
 }
 
+QList<EngineValue> EngineCache::values(const QList<QPair<QString, double>> &items) {
+    QList<EngineValue> out;
+    out.reserve(items.size());
+    QHash<QString, EngineInstance> seen;
+    seen.reserve(items.size());
+    for (const auto &item : items) {
+        EngineValue value;
+        const auto known = _known.constFind(item.first);
+        if (known != _known.constEnd()) {
+            value.instance = known.value();
+        } else {
+            const auto again = seen.constFind(item.first);
+            if (again != seen.constEnd()) {
+                value.instance = again.value();
+            } else {
+                value.instance = parseEngine(item.first);
+                ++_parsed;
+            }
+        }
+        // names that do not parse are remembered too, they come back every sample
+        seen.insert(item.first, value.instance);
+        value.percent = item.second;
+        if (value.instance.ok) out << value;
+    }
+    _known = seen;  // drops the instances that are gone
+    return out;
+}
+
 double gpuUtilization(const QList<EngineValue> &values, const QString &adapter,
                       const QSet<quint32> &pids, QString *busiestType) {
     // An engine is shared by all processes: its load is their sum.
-    QHash<QString, double> load;
-    QHash<QString, QString> typeOf;
+    QHash<QPair<QString, int>, EngineLoad> engines;
     for (const EngineValue &v : values) {
         if (!v.instance.ok || (!adapter.isEmpty() && v.instance.adapter != adapter)
             || (!pids.isEmpty() && !pids.contains(v.instance.pid))) {
             continue;
         }
-        const QString engine = v.instance.adapter + QLatin1Char('#') + QString::number(v.instance.engine);
-        load[engine] += std::max(0.0, v.percent);
-        typeOf.insert(engine, v.instance.type);
+        EngineLoad &engine = engines[qMakePair(v.instance.adapter, v.instance.engine)];
+        engine.load += std::max(0.0, v.percent);
+        engine.type = v.instance.type;
     }
     double best = 0.0;
     QString type;
-    for (auto it = load.constBegin(); it != load.constEnd(); ++it) {
-        const double value = std::min(100.0, it.value());
+    for (auto it = engines.constBegin(); it != engines.constEnd(); ++it) {
+        const double value = std::min(100.0, it.value().load);
         if (value > best) {
             best = value;
-            type = typeOf.value(it.key());
+            type = it.value().type;
         }
     }
     if (busiestType) *busiestType = type;

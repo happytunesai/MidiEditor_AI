@@ -1,6 +1,7 @@
 #include "OrpheusGenerator.h"
 
 #include "NativeRuntime.h"
+#include "OrtShared.h"
 
 #include "OrpheusTokenizer.h"
 
@@ -104,9 +105,9 @@ QVector<int> OrpheusGenerator::windowed(const QVector<int> &prime, int window) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 struct OrpheusGenerator::Private {
-    // made at the first load(): the runtime's DLL is only in the process from then on
-    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> session;
+    // never null: a generator nobody gave one to has its own, which is never asked to stop
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
     QString folder;
     QString deviceNote;     // why the graphics card is not used although asked for
     bool wantedGpu = false; // what load() was asked for (a fallback keeps it)
@@ -201,7 +202,8 @@ struct OrpheusGenerator::Private {
         const int64_t lgShape[2] = {rows, vocab};
         Ort::Value lgValue = Ort::Value::CreateTensor<float>(cpu, logits, size_t(rows) * size_t(vocab), lgShape, 2);
         io.BindOutput("logits", lgValue);
-        session->Run(Ort::RunOptions{nullptr}, io);
+        // the job's options: a stop request ends the run in flight (a prefill can take seconds)
+        session->Run(stop->options(), io);
     }
 
     /** Row 0's first \a len positions into every other row. */
@@ -239,6 +241,7 @@ struct OrpheusGenerator::Private {
 struct OrpheusGenerator::Private {
     QString folder;
     QString deviceNote;
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
 #endif
@@ -246,6 +249,10 @@ struct OrpheusGenerator::Private {
 OrpheusGenerator::OrpheusGenerator() : d(new Private) {}
 
 OrpheusGenerator::~OrpheusGenerator() = default;
+
+void OrpheusGenerator::setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop) {
+    d->stop = stop ? std::move(stop) : std::make_shared<OrtShared::Interrupt>();
+}
 
 bool OrpheusGenerator::available() {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
@@ -283,18 +290,24 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
         *error = QStringLiteral("No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
         return false;
     }
+    // Making a session cannot be stopped, and the first use of the runtime checks
+    // its files before: a cancel is asked for before each of them (the model
+    // that is loaded stays as it is then).
+    const auto cancelled = [this, error]() {
+        if (!d->stop->requested()) return false;
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
+    if (cancelled()) return false;
     // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
-    if (!NativeRuntime::ensureLoaded(error)) return false;
-    try {
-        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "Orpheus");
-    } catch (const Ort::Exception &e) {
-        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
-        return false;
-    }
+    Ort::Env *env = OrtShared::env(error);
+    if (!env) return false;
+    if (cancelled()) return false;
     d->deviceNote.clear();
     d->cache.clear();
     d->gpuAllocator.reset();
     d->session.reset();
+    d->folder.clear();  // nothing is loaded until the new session stands (a cancel or an error ends here)
     try {
         Ort::SessionOptions options;
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
@@ -317,16 +330,17 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
 #endif
         std::unique_ptr<Ort::Session> session;
         try {
-            session = std::make_unique<Ort::Session>(*d->env, path.c_str(), options);
+            session = std::make_unique<Ort::Session>(*env, path.c_str(), options);
         } catch (const std::exception &e) {
             if (!cuda) throw;
             // e.g. a CUDA DLL that does not load: the processor instead
             d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
                                 .arg(QString::fromLocal8Bit(e.what()));
             cuda = false;
+            if (cancelled()) return false;
             Ort::SessionOptions cpuOptions;
             cpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session>(*d->env, path.c_str(), cpuOptions);
+            session = std::make_unique<Ort::Session>(*env, path.c_str(), cpuOptions);
         }
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;
@@ -393,10 +407,22 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     const int B = qMax(1, s.batch), V = d->vocab;
     const int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
     QVector<QVector<int>> out(B);
+    const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
+    // Asked before each long step, not only once tokens come: the cache of ten
+    // variants and reading the prompt take seconds on their own.
+    const auto cancelled = [this, &stop, error]() {
+        if (!stop->requested()) return false;
+        d->cache.clear();
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
     try {
+        if (cancelled()) return {};
         if (!d->allocate(B, int(prime.size()) + T + 1, error)) return {};
+        if (cancelled()) return {};
         std::vector<float> logits(size_t(B) * size_t(V));
         d->prefill(prime, logits);
+        if (cancelled()) return {};
         std::mt19937_64 rng(s.seed);
         std::uniform_real_distribution<double> uni(0.0, 1.0);
         std::vector<bool> done(size_t(B), false);
@@ -413,7 +439,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
                 if (tok == kEos) done[size_t(r)] = true;
                 else out[r] << tok;
             }
-            if (progress && !progress(step + 1, T)) {
+            if (stop->requested() || (progress && !progress(step + 1, T))) {
                 *error = QStringLiteral("Cancelled.");
                 d->cache.clear();
                 return {};
@@ -424,7 +450,10 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         d->cache.clear();  // the cache of ten variants is large: give it back
     } catch (const std::exception &e) {
         d->cache.clear();
-        *error = NativeRuntime::runError(QStringLiteral("Generation"), QString::fromLocal8Bit(e.what()), d->cuda);
+        // a run that was ended by the stop request fails with the runtime's own words for it
+        *error = stop->requested() ? QStringLiteral("Cancelled.")
+                                   : NativeRuntime::runError(QStringLiteral("Generation"),
+                                                             QString::fromLocal8Bit(e.what()), d->cuda);
         return {};
     }
     return out;
@@ -458,10 +487,21 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         return {};
     }
     QVector<QVector<int>> seqs(B, tokens);
+    const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
+    // asked before each long step, as in generate()
+    const auto cancelled = [this, &stop, error]() {
+        if (!stop->requested()) return false;
+        d->cache.clear();
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
     try {
+        if (cancelled()) return {};
         if (!d->allocate(B, end + 1, error)) return {};
+        if (cancelled()) return {};
         std::vector<float> logits(size_t(B) * size_t(V));
         d->prefill(tokens.mid(0, first), logits);
+        if (cancelled()) return {};
         std::mt19937_64 rng(s.seed);
         std::uniform_real_distribution<double> uni(0.0, 1.0);
         std::vector<int64_t> column(static_cast<size_t>(B));
@@ -482,7 +522,7 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
                                           allowed);
                 }
             }
-            if (progress && !progress(pos - first + 1, end - first)) {
+            if (stop->requested() || (progress && !progress(pos - first + 1, end - first))) {
                 *error = QStringLiteral("Cancelled.");
                 d->cache.clear();
                 return {};
@@ -494,7 +534,9 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         d->cache.clear();
     } catch (const std::exception &e) {
         d->cache.clear();
-        *error = NativeRuntime::runError(QStringLiteral("Re-pitching"), QString::fromLocal8Bit(e.what()), d->cuda);
+        *error = stop->requested() ? QStringLiteral("Cancelled.")
+                                   : NativeRuntime::runError(QStringLiteral("Re-pitching"),
+                                                             QString::fromLocal8Bit(e.what()), d->cuda);
         return {};
     }
     return seqs;

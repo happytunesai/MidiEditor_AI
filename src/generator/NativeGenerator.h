@@ -22,6 +22,10 @@
 #include <functional>
 #include <memory>
 
+namespace OrtShared {
+class Interrupt;
+}
+
 class NativeGenerator {
 public:
     NativeGenerator();
@@ -31,6 +35,12 @@ public:
     static bool available();
     /** A folder with model_base.onnx and model_token.onnx? */
     static bool isModelFolder(const QString &dir);
+
+    /** The stop request of the job that uses the generator next (its thread
+     *  sets it before load()): load() and generate() ask it between their
+     *  steps and end with "Cancelled.", and it ends a model run in flight.
+     *  Without one nothing but generate()'s \a progress stops a run. */
+    void setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop);
 
     /** Loads the two models (about a second); a no-op when \a dir is loaded on
      *  the same device. \a gpu: through CUDA (NativeDevice checked it); when

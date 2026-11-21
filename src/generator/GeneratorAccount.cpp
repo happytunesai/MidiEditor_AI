@@ -58,27 +58,16 @@ QStringList GeneratorAccount::candidateProfiles() {
 }
 
 QString GeneratorAccount::token(QString *source) {
+    // Only the profile the user marked. A key that was entered for MidiPilot
+    // is never handed to the Space servers on its own: without the mark the
+    // runs are anonymous, whatever other Hugging Face connections exist.
     const QString shared = sharedProfile();
-    if (!shared.isEmpty()) {
-        const QString key = profileToken(shared);
-        if (!key.isEmpty()) {
-            if (source) *source = tr("profile \"%1\", shared").arg(shared);
-            return key;
-        }
+    if (shared.isEmpty()) {
+        return QString();
     }
-    auto s = AppPaths::settings();
-    if (s->value(QStringLiteral("AI/provider")).toString() == QLatin1String("custom")
-        && canShare(s->value(QStringLiteral("AI/api_base_url")).toString())) {
-        const QString key = s->value(QStringLiteral("AI/api_key")).toString().trimmed();
-        if (key.startsWith(QLatin1String("hf_"))) {
-            if (source) *source = tr("MidiPilot's active connection");
-            return key;
-        }
+    const QString key = profileToken(shared);
+    if (!key.isEmpty() && source) {
+        *source = tr("profile \"%1\", shared").arg(shared);
     }
-    const QStringList candidates = candidateProfiles();
-    if (!candidates.isEmpty()) {
-        if (source) *source = tr("profile \"%1\"").arg(candidates.first());
-        return profileToken(candidates.first());
-    }
-    return QString();
+    return key;
 }

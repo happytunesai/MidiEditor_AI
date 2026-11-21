@@ -16,6 +16,7 @@
 #include <QVersionNumber>
 
 #include <algorithm>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -66,6 +67,30 @@ QString nvidiaGpu() {
     factory->Release();
     return name;
 }
+
+// The process's PATH as Windows holds it. The C runtime's 8-bit copy has every
+// character outside the ANSI code page replaced, and writing that copy back
+// breaks those entries for the loader and for every program started from here.
+QString processPath() {
+    DWORD size = GetEnvironmentVariableW(L"PATH", nullptr, 0); // with the terminator
+    while (size > 0) {
+        std::vector<wchar_t> buffer(size);
+        const DWORD n = GetEnvironmentVariableW(L"PATH", buffer.data(), size);
+        if (n == 0) break;
+        if (n < size) return QString::fromWCharArray(buffer.data(), qsizetype(n));
+        size = n; // it grew in between: n is the size needed now
+    }
+    return QString();
+}
+
+// Loads the DLL at an absolute path. What it imports is looked for next to it,
+// next to the exe and in the system folder only - not in the current directory
+// and not on PATH, so nothing of the same name from elsewhere can slip in.
+HMODULE loadFrom(const QString &file) {
+    const QString native = QDir::toNativeSeparators(file);
+    return LoadLibraryExW(reinterpret_cast<LPCWSTR>(native.utf16()), nullptr,
+                          LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+}
 #endif
 
 CudaStatus runCheck() {
@@ -89,9 +114,13 @@ CudaStatus runCheck() {
     const QString cudnnRoot = QStringLiteral("C:/Program Files/NVIDIA/CUDNN");
     const QStringList folders = candidateFolders(exeDir, env, cudnnRoot);
     QStringList used;
+    QList<QPair<QString, QString>> found; // the DLL's name, where it is - in requiredDlls()' order
     for (const QString &dll : requiredDlls()) {
         QString at;
         for (const QString &f : folders) {
+            // a relative PATH entry is the current directory under another name:
+            // nothing is taken from wherever the editor happened to be started
+            if (!isFullPath(f)) continue;
             if (QFileInfo::exists(QDir(f).filePath(dll))) {
                 at = QDir::toNativeSeparators(QDir::cleanPath(f));
                 break;
@@ -100,26 +129,45 @@ CudaStatus runCheck() {
         if (at.isEmpty()) {
             s.missing << (dll.startsWith(QLatin1String("cudnn")) ? tr("cuDNN 9 for CUDA 12 (%1)").arg(dll)
                                                                  : tr("CUDA 12 runtime (%1)").arg(dll));
-        } else if (!used.contains(at, Qt::CaseInsensitive)) {
-            used << at;
+        } else {
+            found.append({dll, QDir(at).filePath(dll)});
+            if (!used.contains(at, Qt::CaseInsensitive)) used << at;
         }
     }
     s.folders = used;
     if (!used.isEmpty()) {
-        // ONNX Runtime loads the CUDA DLLs by name: put their folders first on PATH
-        QStringList path = QString::fromLocal8Bit(qgetenv("PATH")).split(QLatin1Char(';'), Qt::SkipEmptyParts);
-        QStringList front;
-        for (const QString &f : used) {
-            bool present = false;
-            for (const QString &p : path) present = present || QDir::cleanPath(p).compare(QDir::cleanPath(f), Qt::CaseInsensitive) == 0;
-            if (!present) front << f;
+        // CUDA and cuDNN load more of their own libraries by bare name while a
+        // model runs (cuDNN's engines, the CUDA compiler): PATH is where Windows
+        // looks for those, so the folders go first on it - also when they are
+        // on it already further back. Another entry in front of them could hold
+        // libraries of the same names (a second cuDNN install), and the DLLs
+        // loaded below would then run with another install's parts.
+        const QString path = processPath();
+        const QString extended = pathWithFolders(path, used);
+        if (extended != path) SetEnvironmentVariableW(L"PATH", reinterpret_cast<LPCWSTR>(extended.utf16()));
+    }
+    HMODULE cudart = nullptr;
+    if (s.missing.isEmpty()) {
+        // ONNX Runtime's CUDA provider imports these DLLs by name, and an import
+        // by name binds to a module of that name already in the process. Loading
+        // each one from the folder it was found in - what it needs before it -
+        // makes the checked files the ones that run, whatever else is on PATH.
+        for (const auto &dll : found) {
+            const HMODULE handle = loadFrom(dll.second);
+            if (!handle) {
+                const DWORD code = GetLastError();
+                s.missing << (dll.first.startsWith(QLatin1String("cudnn"))
+                                  ? tr("cuDNN 9 for CUDA 12 (%1 does not load - Windows error %2)")
+                                  : tr("CUDA 12 runtime (%1 does not load - Windows error %2)"))
+                                 .arg(dll.first)
+                                 .arg(code);
+                break;
+            }
+            if (dll.first.compare(QLatin1String("cudart64_12.dll"), Qt::CaseInsensitive) == 0) cudart = handle;
         }
-        if (!front.isEmpty()) qputenv("PATH", (front + path).join(QLatin1Char(';')).toLocal8Bit());
     }
     if (s.missing.isEmpty()) {
         // the real test: does the CUDA runtime see a device?
-        HMODULE cudart = LoadLibraryW(reinterpret_cast<LPCWSTR>(QDir(used.value(0)).filePath(QStringLiteral("cudart64_12.dll")).utf16()));
-        if (!cudart) cudart = LoadLibraryW(L"cudart64_12.dll");
         using IntFn = int(__cdecl *)(int *);
         IntFn count = cudart ? reinterpret_cast<IntFn>(GetProcAddress(cudart, "cudaGetDeviceCount")) : nullptr;
         IntFn driver = cudart ? reinterpret_cast<IntFn>(GetProcAddress(cudart, "cudaDriverGetVersion")) : nullptr;
@@ -182,8 +230,46 @@ QString installHint() {
 }
 
 QStringList requiredDlls() {
-    return {QStringLiteral("cudart64_12.dll"), QStringLiteral("cublas64_12.dll"), QStringLiteral("cublasLt64_12.dll"),
+    // the order they are loaded in: cuBLAS imports cuBLASLt, so cuBLASLt comes first
+    return {QStringLiteral("cudart64_12.dll"), QStringLiteral("cublasLt64_12.dll"), QStringLiteral("cublas64_12.dll"),
             QStringLiteral("cufft64_11.dll"), QStringLiteral("cudnn64_9.dll")};
+}
+
+bool isFullPath(const QString &folder) {
+    // QDir::isAbsolutePath() is not the test: it also accepts "C:folder" and
+    // "\folder", which Windows completes from the current directory
+    const auto separator = [&folder](qsizetype i) {
+        return folder.at(i) == QLatin1Char('/') || folder.at(i) == QLatin1Char('\\');
+    };
+    if (folder.size() < 3) return false;
+    if (separator(0)) return separator(1); // a share
+    return folder.at(0).isLetter() && folder.at(1) == QLatin1Char(':') && separator(2);
+}
+
+QString pathWithFolders(const QString &path, const QStringList &folders) {
+    const auto same = [](const QString &a, const QString &b) {
+        return QDir::cleanPath(a).compare(QDir::cleanPath(b), Qt::CaseInsensitive) == 0;
+    };
+    QStringList front; // each folder once
+    for (const QString &folder : folders) {
+        if (folder.isEmpty()) continue;
+        bool listed = false;
+        for (const QString &f : front) listed = listed || same(f, folder);
+        if (!listed) front << folder;
+    }
+    if (front.isEmpty()) return path;
+    // Being on PATH somewhere is not enough: a library loaded by name comes
+    // from the first entry that has it, and an entry further up may hold one
+    // of the same name. Only when the folders lead PATH already, in this
+    // order, is there nothing to do - so a repeated check adds nothing.
+    const QStringList entries = path.split(QLatin1Char(';'));
+    bool leading = entries.size() >= front.size();
+    for (qsizetype i = 0; leading && i < front.size(); ++i) leading = same(entries.at(i), front.at(i));
+    if (leading) return path;
+    // what is on PATH already stays as it is, character for character (a
+    // folder that is on it further back simply appears twice)
+    const QString added = front.join(QLatin1Char(';'));
+    return path.isEmpty() ? added : added + QLatin1Char(';') + path;
 }
 
 QStringList candidateFolders(const QString &exeDir, const QList<QPair<QString, QString>> &env,

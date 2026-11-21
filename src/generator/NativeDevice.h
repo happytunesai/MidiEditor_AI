@@ -15,7 +15,14 @@
  *   (NativeRuntime), or the DLLs next to the exe in a developer's build.
  * check() looks for all of it - the toolkit's own folders (CUDA_PATH_V12_*),
  * cuDNN's install folder, PATH - and asks the CUDA runtime whether a device
- * answers. The folders it found go to PATH, so ONNX Runtime finds the DLLs.
+ * answers. What it found is what runs: the DLLs are loaded from exactly the
+ * folders they were found in (by full path, so the provider's imports by name
+ * bind to them), and those folders lead PATH - in front of every other entry,
+ * also when they were on it further back - for the libraries CUDA and cuDNN
+ * load later by name on their own: a library those folders hold is taken from
+ * them, whatever else PATH lists. The check takes nothing from the current
+ * directory (main() takes it out of the DLL search, relative PATH entries are
+ * not looked in).
  * The choice (Generator/native_device) falls back to the processor whenever
  * CUDA is not usable.
  */
@@ -52,8 +59,17 @@ QString name(Device device);
 QString installHint();
 
 // ---- pure helpers (unit-tested) -------------------------------------------
-/** The DLLs ONNX Runtime's CUDA provider loads. */
+/** The DLLs ONNX Runtime's CUDA provider loads, in the order to load them
+ *  (a DLL comes after the ones it imports). */
 QStringList requiredDlls();
+/** Whether \a folder names one place whatever the current directory is: a
+ *  drive with a root ("C:\x") or a share ("\\server\x") - not "x", ".",
+ *  "C:x" or "\x". */
+bool isFullPath(const QString &folder);
+/** \a path (a PATH value, ';' between entries) with \a folders in front, each
+ *  once, in their order - unchanged when they lead it already. What is on
+ *  \a path is kept as it is, also an entry that names one of the folders. */
+QString pathWithFolders(const QString &path, const QStringList &folders);
 /** Folders to look in, best first: the exe's, every CUDA_PATH_V12_* (newest
  *  first), CUDA_PATH when it is a 12.x toolkit, cuDNN 9's install folders
  *  for CUDA 12 under \a cudnnRoot (bin\12.x, newest first), then \a path. */

@@ -399,12 +399,13 @@ void MidiCreatorWidget::buildUi() {
     });
     _account = new QLabel(_connectionPanel);
     _account->setWordWrap(true);
-    _account->setToolTip(tr("The Hugging Face token comes from the Settings (MidiPilot AI): a "
+    _account->setToolTip(tr("The Hugging Face token comes from the Settings (MidiPilot AI): the "
                             "provider profile with the base URL https://router.huggingface.co/v1 "
-                            "- the one marked \"Share this token with the MidiCreator\", else "
-                            "MidiPilot's active connection or the first such profile. With it "
+                            "on which \"Share this token with the MidiCreator\" is ticked. With it "
                             "the runs count against your account's GPU quota instead of the "
-                            "small anonymous one; it is only sent to Hugging Face hosts."));
+                            "small anonymous one; it is sent over https only, to the Spaces set "
+                            "here and to huggingface.co. Without a ticked profile the runs are "
+                            "anonymous."));
     cf->addRow(tr("Account:"), _account);
     _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator and the transcriber"),
                              _connectionPanel);
@@ -505,16 +506,12 @@ void MidiCreatorWidget::applyConnection() {
 void MidiCreatorWidget::updateAccount() {
     QString source;
     if (GeneratorAccount::token(&source).isEmpty()) {
-        _account->setText(tr("anonymous - for your own GPU quota add a Hugging Face profile in "
-                             "Settings > MidiPilot AI (base URL https://router.huggingface.co/v1)"));
+        _account->setText(tr("anonymous - for your own GPU quota tick \"Share this token with the "
+                             "MidiCreator\" on a Hugging Face profile in Settings > MidiPilot AI "
+                             "(base URL https://router.huggingface.co/v1)"));
         return;
     }
-    QString text = tr("Hugging Face token from the Settings (%1)").arg(source);
-    if (GeneratorAccount::sharedProfile().isEmpty() && GeneratorAccount::candidateProfiles().size() > 1) {
-        text += tr(" - several profiles qualify: pick one in Settings > MidiPilot AI with \"Share "
-                   "this token with the MidiCreator\"");
-    }
-    _account->setText(text);
+    _account->setText(tr("Hugging Face token from the Settings (%1)").arg(source));
 }
 
 void MidiCreatorWidget::showEvent(QShowEvent *event) {

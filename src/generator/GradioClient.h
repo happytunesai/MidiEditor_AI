@@ -12,6 +12,9 @@
  *                                             process_generating, process_completed,
  *                                             heartbeat, close_stream
  *   GET  FileData.url                         generated files
+ * What a server answers is untrusted: a file address is fetched only when
+ * acceptsFileUrl() says so, bodies and the stream buffer have a size limit,
+ * and server text in an error is shortened and marked (serverText()).
  * The simpler /call/<api> route binds every call to a throwaway session of
  * its own, so per-session State (midi-composer keeps the prompt mode and the
  * generated sequences there) would not survive from one call to the next.
@@ -47,8 +50,8 @@ public:
     /** Root of the Gradio app, e.g. https://skytnt-midi-composer.hf.space */
     void setRootUrl(const QUrl &root);
     QUrl rootUrl() const;
-    /** Optional Hugging Face token. Sent ONLY to *.hf.space and huggingface.co
-     *  hosts, never to a custom server. */
+    /** Optional Hugging Face token. Sent ONLY over https to the configured
+     *  Space and huggingface.co (sendsTokenTo()), never to a custom server. */
     void setToken(const QString &token);
     /** API prefix from /config ("/gradio_api" since Gradio 5). */
     void setApiPrefix(const QString &prefix);
@@ -60,7 +63,9 @@ public:
     using MessageCallback = std::function<void(const QJsonObject &msg)>;
     using PredictCallback = std::function<void(bool ok, const QJsonArray &data, const QString &error)>;
 
-    /** GET <root>/config - the app's components and event handlers. */
+    /** GET <root>/config - the app's components and event handlers. Fails
+     *  right away for a root whose files could not be fetched later
+     *  (acceptsFileUrl()), before a run spends GPU time. */
     void fetchConfig(JsonCallback done);
     /** GET https://huggingface.co/api/spaces/<spaceId> - runtime.stage etc. */
     void fetchSpaceInfo(const QString &spaceId, JsonCallback done);
@@ -71,7 +76,8 @@ public:
      *  of this event (estimation, process_starts, process_generating, ...). */
     void predict(int fnIndex, const QJsonArray &data, const QString &sessionHash,
                  MessageCallback onMessage, PredictCallback done);
-    /** Downloads one generated file. */
+    /** Downloads one generated file. An address acceptsFileUrl() refuses is
+     *  not requested at all: \a done gets the reason. */
     void download(const QUrl &url, BytesCallback done);
     /** Aborts every request in flight; their callbacks are not called. */
     void cancel();
@@ -86,6 +92,13 @@ public:
      *  joined by \n. Events without data (comments, heartbeats as ": ...")
      *  are dropped. An incomplete trailing event stays in \a buffer. */
     static QList<QByteArray> takeSseData(QByteArray &buffer);
+    /** True when \a buffer holds the end of an event (a blank line, \n or
+     *  \r\n), so that takeSseData() has something to take. \a searched is
+     *  the caller's memory between two pieces of the stream: the count of
+     *  leading bytes already known to hold no end. It is set to the buffer's
+     *  size when no end was found and to 0 when one was (the caller then
+     *  takes the events out, so the buffer starts anew). */
+    static bool hasEventEnd(const QByteArray &buffer, qsizetype &searched);
     /** Server path of the first uploaded file, or empty + \a error. */
     static QString parseUploadResponse(const QByteArray &body, QString *error);
 
@@ -99,21 +112,44 @@ public:
      *  (success or error), close_stream/unexpected_error/server_stopped end
      *  the call with an error; everything else does not finish it. */
     static Completion interpretMessage(const QJsonObject &msg, const QString &eventId);
-    /** api_prefix of a /config answer ("/gradio_api" when missing). */
+    /** api_prefix of a /config answer; "/gradio_api" when it is missing or
+     *  not a path (it must start with "/" - anything else could move the
+     *  requests to another host). */
     static QString apiPrefixOf(const QJsonObject &config);
     /** fn_index of the event handler whose api_name is \a apiName, or -1. */
     static int fnIndexOf(const QJsonObject &config, const QString &apiName);
     /** The component objects of handler \a fnIndex's inputs, in input order
      *  (a missing component id yields an empty object). */
     static QList<QJsonObject> inputComponentsOf(const QJsonObject &config, int fnIndex);
-    /** Download URL of a FileData value: its "url", else <root><prefix>/file=<path>. */
+    /** Download URL of a FileData value: its "url", else <root><prefix>/file=<path>.
+     *  The "url" is the server's word - download() checks it with
+     *  acceptsFileUrl() before anything is requested. */
     static QUrl fileUrl(const QJsonValue &fileData, const QUrl &root, const QString &prefix);
-    /** True for hosts the HF token may be sent to. */
+    /** True when a generated file may be fetched from \a url: over https, or
+     *  over http when \a root is a server on this computer, and only from
+     *  \a root's own host. Every other scheme (file, qrc, data, ...) and every
+     *  other host is refused - a server must not make the editor open local
+     *  files, network shares or machines in the local network. */
+    static bool acceptsFileUrl(const QUrl &url, const QUrl &root);
+    /** True for a server on this computer: localhost, 127.0.0.0/8, ::1. */
+    static bool isLoopbackHost(const QUrl &url);
+    /** The root URL for what the user typed into a server field. A Hugging
+     *  Face host always gets https - also "name.hf.space" without a scheme,
+     *  which would otherwise become plain http. */
+    static QUrl rootFromUserInput(const QString &text);
+    /** True for Hugging Face hosts (*.hf.space, huggingface.co). */
     static bool isHuggingFaceHost(const QUrl &url);
-    /** True when a request to \a url carries the token: the configured
-     *  Space (\a root on a Hugging Face host) or huggingface.co itself - never
-     *  another host a server's answer points to. */
+    /** True when a request to \a url carries the token: only over https, and
+     *  only to the configured Space (\a root, an https Hugging Face host) or
+     *  huggingface.co itself - never another host a server's answer points to. */
     static bool sendsTokenTo(const QUrl &url, const QUrl &root);
+    /** \a text from a server for an error message: one line, at most 500
+     *  characters, without control or invisible characters, marked as the
+     *  server's words ('Server text: "..."' - a quotation mark inside becomes
+     *  an apostrophe). Empty for empty text. Errors reach the status line and
+     *  the results of the AI tools, so a server must not get unlimited or
+     *  unmarked text in there. */
+    static QString serverText(const QString &text);
     /** \a root as a string without trailing slashes (the base for paths). */
     static QString baseOf(const QUrl &root);
 

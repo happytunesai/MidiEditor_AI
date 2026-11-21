@@ -1,6 +1,7 @@
 #include "BeatTracker.h"
 
 #include "NativeRuntime.h"
+#include "OrtShared.h"
 
 #include "BeatGrid.h"
 
@@ -66,10 +67,10 @@ std::vector<float> BeatTracker::aggregate(const std::vector<std::vector<float>> 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 struct BeatTracker::Private {
-    // made at the first load(): the runtime's DLL is only in the process from then on
-    std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> frontend;
     std::unique_ptr<Ort::Session> model;
+    // never null: a tracker nobody gave one to has its own, which is never asked to stop
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
     QString folder;
     QString deviceNote;
     bool wantedGpu = false;
@@ -87,6 +88,7 @@ struct BeatTracker::Private {
 struct BeatTracker::Private {
     QString folder;
     QString deviceNote;
+    std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
 #endif
@@ -95,6 +97,10 @@ BeatTracker::BeatTracker() : d(new Private) {}
 
 BeatTracker::~BeatTracker() {
     unload();
+}
+
+void BeatTracker::setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop) {
+    d->stop = stop ? std::move(stop) : std::make_shared<OrtShared::Interrupt>();
 }
 
 bool BeatTracker::available() {
@@ -139,14 +145,18 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
                                 "beat_this.json).").arg(dir);
         return false;
     }
+    // Making a session cannot be stopped, and the first use of the runtime checks
+    // its files before: a cancel is asked for before each of them.
+    const auto cancelled = [this, error]() {
+        if (!d->stop->requested()) return false;
+        *error = QStringLiteral("Cancelled.");
+        return true;
+    };
+    if (cancelled()) return false;
     // the runtime is fetched on demand (NativeRuntime): without it there is nothing to load with
-    if (!NativeRuntime::ensureLoaded(error)) return false;
-    try {
-        if (!d->env) d->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "BeatThis");
-    } catch (const Ort::Exception &e) {
-        *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
-        return false;
-    }
+    Ort::Env *env = OrtShared::env(error);
+    if (!env) return false;
+    if (cancelled()) return false;
     QFile configFile(configPath(folder));
     const QJsonObject cfg = configFile.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(configFile.readAll()).object()
                                                                  : QJsonObject();
@@ -181,16 +191,18 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
         const std::string front = frontendPath(folder).toStdString();
         const std::string net = modelPath(folder).toStdString();
 #endif
-        auto frontend = std::make_unique<Ort::Session>(*d->env, front.c_str(), cpuOptions);
+        auto frontend = std::make_unique<Ort::Session>(*env, front.c_str(), cpuOptions);
+        if (cancelled()) return false;
         std::unique_ptr<Ort::Session> model;
         try {
-            model = std::make_unique<Ort::Session>(*d->env, net.c_str(), options);
+            model = std::make_unique<Ort::Session>(*env, net.c_str(), options);
         } catch (const std::exception &e) {
             if (!cuda) throw;
             d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
                                 .arg(QString::fromLocal8Bit(e.what()));
             cuda = false;
-            model = std::make_unique<Ort::Session>(*d->env, net.c_str(), cpuOptions);
+            if (cancelled()) return false;
+            model = std::make_unique<Ort::Session>(*env, net.c_str(), cpuOptions);
         }
         d->cuda = cuda;
         d->wantedGpu = gpu;
@@ -230,7 +242,14 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
         *error = QStringLiteral("The recording is too short to tell a tempo.");
         return false;
     }
+    const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
+    if (stop->requested()) {  // cancelled while the tracker was loading
+        *error = QStringLiteral("Cancelled.");
+        return false;
+    }
     try {
+        // every run of the two models takes these: a stop request ends the one in flight
+        const Ort::RunOptions &runOptions = stop->options();
         Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
         const int hop = d->hop, nFft = d->nFft, mels = d->mels;
         const std::vector<float> padded = reflectPadded(samples, nFft / 2);
@@ -248,7 +267,7 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
             const int64_t shape[2] = {1, count};
             Ort::Value in = Ort::Value::CreateTensor<float>(
                 cpu, const_cast<float *>(padded.data()) + size_t(a) * size_t(hop), size_t(count), shape, 2);
-            std::vector<Ort::Value> out = d->frontend->Run(Ort::RunOptions{nullptr}, frontIn, &in, 1, frontOut, 1);
+            std::vector<Ort::Value> out = d->frontend->Run(runOptions, frontIn, &in, 1, frontOut, 1);
             const auto got = out[0].GetTensorTypeAndShapeInfo().GetShape();
             if (got.size() != 3 || got[1] != b - a || got[2] != mels) {
                 *error = QStringLiteral("The beat tracker's front end returned an unexpected shape.");
@@ -256,7 +275,7 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
             }
             std::memcpy(spect.data() + size_t(a) * size_t(mels), out[0].GetTensorData<float>(),
                         size_t(b - a) * size_t(mels) * sizeof(float));
-            if (keepGoing && !keepGoing(0.1 * double(b) / double(frames))) {
+            if (stop->requested() || (keepGoing && !keepGoing(0.1 * double(b) / double(frames)))) {
                 *error = QStringLiteral("Cancelled.");
                 return false;
             }
@@ -275,12 +294,12 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
                         size_t(c.to - c.from) * size_t(mels) * sizeof(float));
             const int64_t shape[3] = {1, length, mels};
             Ort::Value in = Ort::Value::CreateTensor<float>(cpu, piece.data(), piece.size(), shape, 3);
-            std::vector<Ort::Value> out = d->model->Run(Ort::RunOptions{nullptr}, modelIn, &in, 1, modelOut, 2);
+            std::vector<Ort::Value> out = d->model->Run(runOptions, modelIn, &in, 1, modelOut, 2);
             const float *b = out[0].GetTensorData<float>();
             const float *dn = out[1].GetTensorData<float>();
             beatChunks.emplace_back(b, b + length);
             downChunks.emplace_back(dn, dn + length);
-            if (keepGoing && !keepGoing(0.1 + 0.9 * double(i + 1) / double(plan.size()))) {
+            if (stop->requested() || (keepGoing && !keepGoing(0.1 + 0.9 * double(i + 1) / double(plan.size())))) {
                 *error = QStringLiteral("Cancelled.");
                 return false;
             }
@@ -289,7 +308,10 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
                             aggregate(downChunks, frames, d->chunk, d->border), d->fps, beats, downbeats);
         return true;
     } catch (const std::exception &e) {
-        *error = NativeRuntime::runError(QStringLiteral("Tempo detection"), QString::fromLocal8Bit(e.what()), d->cuda);
+        // a run that was ended by the stop request fails with the runtime's own words for it
+        *error = stop->requested() ? QStringLiteral("Cancelled.")
+                                   : NativeRuntime::runError(QStringLiteral("Tempo detection"),
+                                                             QString::fromLocal8Bit(e.what()), d->cuda);
         return false;
     }
 #else

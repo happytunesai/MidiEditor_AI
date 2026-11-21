@@ -4,6 +4,7 @@
 #include "NativeDevice.h"
 #include "NativeGenerator.h"
 #include "NativeModels.h"
+#include "OrtShared.h"
 
 #include <QDir>
 #include <QHash>
@@ -38,15 +39,25 @@ int NativeBackend::drumKitProgram(const QString &name) {
 }
 
 NativeBackend::NativeBackend(QObject *parent)
-    : QObject(parent), _generator(std::make_shared<NativeGenerator>()) {}
+    : QObject(parent), _generator(std::make_shared<NativeGenerator>()),
+      _lane(std::make_unique<OrtShared::Lane>(this)) {
+    _lane->onStopped([this]() { emit stoppingFinished(); });
+}
 
 NativeBackend::~NativeBackend() {
     cancel();
-    waitForWorker();
+    // Quitting must not hang on a model that is still being loaded: a short
+    // wait for a run that ends when asked, and a longer one is left to itself
+    // (it holds its own model and reports to nobody).
+    _lane->shutdown(OrtShared::kShutdownWaitMs);
 }
 
 bool NativeBackend::isRunning() const {
     return _running;
+}
+
+bool NativeBackend::isStopping() const {
+    return _lane->isStopping();
 }
 
 void NativeBackend::releaseModel() {
@@ -55,19 +66,17 @@ void NativeBackend::releaseModel() {
 }
 
 bool NativeBackend::holdsModel() const {
-    if (_worker && _worker->isRunning()) return true;
+    // a run on the worker thread writes to its generator: it is not looked at meanwhile
+    if (_lane->isActive()) return true;
     return !_generator->loadedFolder().isEmpty();
 }
 
-void NativeBackend::waitForWorker() {
-    if (_worker) _worker->wait();
-}
-
 void NativeBackend::cancel() {
-    if (_cancel) _cancel->store(true);
     if (!_running) return;
     _running = false;
     ++_generation;  // a late result is dropped
+    // the run in the model ends at once; one that waits behind another never starts
+    _lane->cancel();
 }
 
 void NativeBackend::start(const MidiComposerBackend::Request &request) {
@@ -75,7 +84,6 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
         emit failed(tr("A generation is already running."));
         return;
     }
-    waitForWorker();  // a cancelled run finishing its last step
     if (!NativeGenerator::available()) {
         emit failed(tr("This build has no ONNX Runtime - the native generator is not available."));
         return;
@@ -125,44 +133,59 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
 
     _running = true;
     const int generation = ++_generation;
-    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
-    _cancel = cancelFlag;
+    auto stop = std::make_shared<OrtShared::Interrupt>();
     _timer.start();
     const QString folder = QDir(modelFolder).absolutePath();
     const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
     const QString generating = gpu ? tr("Generating on the graphics card (%1 variants)...").arg(kVariants)
                                    : tr("Generating on this PC (%1 variants)...").arg(kVariants);
-    emit statusChanged(_generator->loadedFolder() == folder ? generating : tr("Loading the model..."));
+    const QString loading = tr("Loading the model...");
+    // A run before this one may still be on the worker thread (a cancelled one
+    // loading its model): this one follows it there. Nothing waits here, and
+    // the generator that run writes to is not looked at.
+    const bool follows = _lane->isActive();
+    emit statusChanged(follows ? tr("Waiting for the previous run to stop...")
+                               : _generator->loadedFolder() == folder ? generating : loading);
     emit progressChanged(0);
 
-    // The destructor waits for the worker, so `this` outlives it; results go
-    // back to this thread through queued calls (dropped when stale).
+    // The run may outlive this object (the editor quitting while a model
+    // loads): it touches nothing of it, and what it reports comes back to this
+    // thread through the lane - dropped when this is gone, ignored when stale.
     std::shared_ptr<NativeGenerator> generator = _generator;
-    QThread *worker = QThread::create([this, generator, folder, prompt, settings, generation, cancelFlag, seed, gpu,
-                                       generating]() {
+    _lane->start(stop, [this, generator, stop, folder, prompt, settings, generation, seed, gpu, generating, loading,
+                        follows](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> variants;
+        generator->setInterrupt(stop);
+        if (follows) {
+            // the status this run could not know while it waited
+            const QString text = generator->loadedFolder() == folder ? generating : loading;
+            post([this, generation, text]() {
+                if (generation == _generation) emit statusChanged(text);
+            });
+        }
         if (generator->load(folder, &error, gpu)) {
             const QString note = generator->deviceNote();
-            QMetaObject::invokeMethod(this, [this, generation, generating, note]() {
+            post([this, generation, generating, note]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? generating : note);
-            }, Qt::QueuedConnection);
+            });
             int lastPercent = -1;
             const QVector<Rows> rows = generator->generate(prompt, settings, [&](int done) {
                 const int percent = done * 100 / qMax(1, settings.events);
                 if (percent != lastPercent) {
                     lastPercent = percent;
-                    QMetaObject::invokeMethod(this, [this, generation, percent]() {
+                    post([this, generation, percent]() {
                         if (generation == _generation) emit progressChanged(percent);
-                    }, Qt::QueuedConnection);
+                    });
                 }
-                return !cancelFlag->load();
+                return !stop->requested();
             }, &error);
             for (const Rows &generated : rows) {
                 variants << writeScore(detokenize(prompt + generated));
             }
         }
-        QMetaObject::invokeMethod(this, [this, generation, variants, error, seed]() {
+        generator->setInterrupt(nullptr);  // the next user of the generator brings its own
+        post([this, generation, variants, error, seed]() {
             if (generation != _generation) return;
             _running = false;
             if (variants.isEmpty()) {
@@ -170,9 +193,6 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
             } else {
                 emit finished(variants, _timer.elapsed(), qint64(seed));
             }
-        }, Qt::QueuedConnection);
+        });
     });
-    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
-    _worker = worker;
-    worker->start(QThread::LowPriority);
 }

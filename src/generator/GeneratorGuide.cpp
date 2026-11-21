@@ -177,8 +177,9 @@ like this:
   another document with import_tracks_from_document.
 - The Space can be asleep (the first run is slower) or out of quota (the error
   says so) - tell the user; a Hugging Face provider profile in Settings >
-  MidiPilot AI (base URL https://router.huggingface.co/v1) shares its token
-  with the generator and gives them their own account's quota.
+  MidiPilot AI (base URL https://router.huggingface.co/v1) with "Share this
+  token with the MidiCreator" ticked gives them their own account's quota.
+  Without a ticked profile the runs are anonymous.
 )GUIDE")
     + QStringLiteral(R"GUIDE(
 ### Two models: midi-composer and Orpheus
