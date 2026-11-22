@@ -84,6 +84,9 @@ public:
     static void takeBackAll(MidiFile *file = nullptr);
     /** A variant placed for listening is in \a file (nullptr = in any document). */
     static bool anyInDocument(const MidiFile *file);
+    /** A variant is in \a file and is all that changed it since it was last
+     *  unmodified: there is nothing to back up or to ask about. */
+    static bool onlyChangeIn(const MidiFile *file);
     /** Called after a placement or a take-back changed \a file (its notes or
      *  its modified state). One listener; an empty function removes it. */
     static void setChangeNotifier(std::function<void(MidiFile *file)> notifier);
@@ -101,6 +104,7 @@ private:
     };
 
     bool stepOnTop() const;
+    bool isOnlyChange() const;
     void clearRecord();
 
     std::function<void()> _beforeEdit;

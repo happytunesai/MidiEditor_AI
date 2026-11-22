@@ -719,7 +719,10 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         if (!refusal.isEmpty()) {
             const QString error = refusal.value(QStringLiteral("error")).toString();
             session.toolCallCount++; // counts against the rate limit like a call that ran
-            emit toolCalled(session.id, session.clientName, toolName, false, error);
+            // the name was never offered, so it is the client's raw text: the status bar
+            // and the log get it capped and without control characters
+            emit toolCalled(session.id, session.clientName,
+                            AgentToolPolicyUtil::safeToolName(toolName), false, error);
             QJsonObject result;
             QJsonArray content;
             QJsonObject textContent;

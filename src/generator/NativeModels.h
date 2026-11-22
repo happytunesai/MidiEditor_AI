@@ -176,6 +176,7 @@ public:
         qint64 bytes = 0;    ///< 0 = not known
         QByteArray sha256;   ///< lower-case hex, empty = not known
         QByteArray gitSha1;  ///< the Hub's blob id of a small file, empty = not known
+        bool optional = false;  ///< not needed to run (a license text): one that fails is left out
     };
     /** The files of an entry's download into \a folder, with what the Hub
      *  says about each (sizes, hashes; nothing when \a info is not known). */

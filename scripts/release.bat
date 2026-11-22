@@ -80,6 +80,20 @@ if %BUILD_RESULT% neq 0 (
     exit /b 1
 )
 
+REM --- Check the hosted runtime downloads ---
+REM A release brings no ONNX Runtime: the model manager downloads the version the
+REM exe is built against from the project's releases. Every file of that version
+REM in kHosted (src\generator\NativeRuntime.cpp) has to answer there, or the
+REM download would only fail on a user's PC. Uses curl.exe (Windows 10 and later).
+echo Checking the hosted ONNX Runtime downloads...
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\check_runtime_assets.ps1"
+if %ERRORLEVEL% neq 0 (
+    echo ERROR: Not every hosted ONNX Runtime file answers - publish all files of kHosted for this version first.
+    popd
+    pause
+    exit /b 1
+)
+
 REM --- Deploy Qt ---
 echo [4/6] Deploying Qt libraries...
 %QT_DIR%\bin\windeployqt.exe build\bin\MidiEditorAI.exe --release --compiler-runtime --no-translations --no-system-d3d-compiler --no-opengl-sw

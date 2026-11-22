@@ -120,6 +120,41 @@ inline QStringList toolNames(const QJsonArray &tools)
 }
 
 /**
+ * \brief A tool name that came from a model or a client, fit to be quoted in
+ *        a text: at most about 80 characters, control and format characters
+ *        (line breaks, bidi overrides, lone surrogates) replaced by '?'.
+ *
+ * A name that was not offered is arbitrary input: verbatim it could fill the
+ * tool result and the status bar, or move a log line and hide text.
+ */
+inline QString safeToolName(const QString &toolName)
+{
+    constexpr qsizetype kMaxChars = 80;
+    const qsizetype size = toolName.size();
+    qsizetype end = qMin(size, kMaxChars);
+    if (end < size && toolName.at(end - 1).isHighSurrogate())
+        --end; // never cut a character in half
+    QString out;
+    out.reserve(end + 3);
+    for (qsizetype i = 0; i < end; ++i) {
+        const QChar ch = toolName.at(i);
+        if (ch.isHighSurrogate() && i + 1 < end && toolName.at(i + 1).isLowSurrogate()) {
+            out += ch;
+            out += toolName.at(++i);
+            continue;
+        }
+        const QChar::Category category = ch.category();
+        const bool unsafe = ch.isSurrogate() || category == QChar::Other_Control
+                            || category == QChar::Other_Format || category == QChar::Separator_Line
+                            || category == QChar::Separator_Paragraph;
+        out += unsafe ? QChar(u'?') : ch;
+    }
+    if (end < size)
+        out += QStringLiteral("...");
+    return out;
+}
+
+/**
  * \brief The dispatch gate: empty when \a toolName is one of the \a offered
  *        names, else the tool result that refuses the call.
  *
@@ -136,8 +171,9 @@ inline QJsonObject unlistedToolRefusal(const QString &toolName,
     if (offered.contains(toolName))
         return QJsonObject();
 
-    // The name is concatenated, never .arg()-substituted: it is input.
-    QString error = QStringLiteral("Tool '") + toolName + QStringLiteral("' ");
+    // The name is concatenated, never .arg()-substituted: it is input - and
+    // capped and cleaned first, as it is quoted back to the caller.
+    QString error = QStringLiteral("Tool '") + safeToolName(toolName) + QStringLiteral("' ");
     switch (caller) {
     case ToolCaller::Creator:
         error += QStringLiteral(

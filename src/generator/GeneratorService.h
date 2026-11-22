@@ -209,6 +209,9 @@ public:
     /** A variant is placed for listening in \a file right now (nullptr = in
      *  any document). */
     bool hasTentativePreview(const MidiFile *file) const;
+    /** The variants placed for listening are all that changed \a file since it
+     *  was last unmodified (nothing else to back up). */
+    bool tentativePreviewIsOnlyChange(const MidiFile *file) const;
     /** Tests only: adopts a finished job (no network) and returns its id. */
     int addJobForTests(Job job);
 

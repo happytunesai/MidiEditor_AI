@@ -332,8 +332,9 @@ private slots:
     }
 
     void longRecordings() {
-        // a file that says it is longer than the limit is refused before it is decoded -
-        // with a minute to spare, as a file may only estimate its length
+        // a file that says it is longer than the limit is refused before it is decoded only
+        // when it claims more than twice the limit: a file may only estimate its length (a VBR
+        // MP3 without a header), and the count of the decoded samples decides the rest
         const qint64 minute = 60 * 1000;
         const qint64 limit = TranscribeService::kMaxMinutes * minute;
         QVERIFY(!TranscribeService::isTooLong(0));
@@ -341,8 +342,10 @@ private slots:
         QVERIFY(!TranscribeService::isTooLong(4 * minute));
         QVERIFY(!TranscribeService::isTooLong(limit));
         QVERIFY(!TranscribeService::isTooLong(limit + minute));
-        QVERIFY(TranscribeService::isTooLong(limit + minute + 1000));
-        QVERIFY(TranscribeService::isTooLong(2 * limit));
+        QVERIFY(!TranscribeService::isTooLong(limit + limit / 2));   // an estimate far off is read
+        QVERIFY(!TranscribeService::isTooLong(2 * limit));
+        QVERIFY(TranscribeService::isTooLong(2 * limit + 1000));
+        QVERIFY(TranscribeService::isTooLong(5 * limit));
         // the room made for a recording at once: its length and a little more ...
         QCOMPARE(TranscribeService::samplesToReserve(10 * 1000, 44100), size_t(12) * 44100);
         QCOMPARE(TranscribeService::samplesToReserve(10 * 1000 + 999, 48000), size_t(12) * 48000);
@@ -350,11 +353,13 @@ private slots:
         QCOMPARE(TranscribeService::samplesToReserve(0, 44100), size_t(0));
         QCOMPARE(TranscribeService::samplesToReserve(-1, 44100), size_t(0));
         QCOMPARE(TranscribeService::samplesToReserve(10 * 1000, 0), size_t(0));
-        // ... and never more than the longest recording taken, whatever a file claims
-        const size_t most = TranscribeService::samplesToReserve(limit + minute, 96000);
+        // ... and never more than ten minutes of it, whatever a file claims: a longer
+        // recording grows the buffer as it is read
+        const size_t most = size_t(10) * 60 * 96000;
+        QCOMPARE(TranscribeService::samplesToReserve(10 * minute, 96000), most);
+        QCOMPARE(TranscribeService::samplesToReserve(limit, 96000), most);
         QCOMPARE(TranscribeService::samplesToReserve(50 * limit, 96000), most);
-        QVERIFY(most >= size_t(TranscribeService::kMaxMinutes) * 60 * 96000);
-        QVERIFY(TranscribeService::samplesToReserve(limit, 96000) < most);
+        QVERIFY(TranscribeService::samplesToReserve(9 * minute, 96000) < most);
     }
 
     void startRefusals() {

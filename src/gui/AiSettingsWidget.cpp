@@ -1773,6 +1773,16 @@ void AiSettingsWidget::onSaveProviderProfile()
         // remove() clears the OLD name's scoped favourites and model list; the
         // new name took its own copy over a few lines above, so nothing the
         // user can see is lost.
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // The MidiCreator's token mark names a profile: left on the old name,
+        // the runs would turn anonymous, and a profile created later under
+        // that name would be shared without its box ever being ticked. The
+        // new profile is the same endpoint (matchesEndpoint above), so the
+        // mark moves with it.
+        if (ProviderProfileStore::normalizeName(GeneratorAccount::sharedProfile())
+            == ProviderProfileStore::normalizeName(editing))
+            GeneratorAccount::setSharedProfile(name);
+#endif
     }
 
     populateProviderProfiles(name);
@@ -1811,7 +1821,8 @@ void AiSettingsWidget::onDeleteProviderProfile()
     }
     ProviderProfileStore::remove(name);
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    if (GeneratorAccount::sharedProfile() == name)
+    if (ProviderProfileStore::normalizeName(GeneratorAccount::sharedProfile())
+        == ProviderProfileStore::normalizeName(name))
         GeneratorAccount::setSharedProfile(QString());
 #endif
     // The selection cannot point at a profile that is gone. It degrades to the

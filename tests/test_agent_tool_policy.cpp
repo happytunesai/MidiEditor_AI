@@ -234,6 +234,29 @@ private slots:
                                                      ToolCaller::Mcp);
         QVERIFY(r.value(QStringLiteral("error")).toString().contains(QStringLiteral("'tool%1'")));
     }
+
+    // A refused name is quoted capped and without control characters: it is
+    // arbitrary input and ends up in the tool result and the status bar.
+    void safeToolName_capsAndCleans() {
+        QCOMPARE(AgentToolPolicyUtil::safeToolName(QStringLiteral("get_editor_state")),
+                 QStringLiteral("get_editor_state"));
+        QCOMPARE(AgentToolPolicyUtil::safeToolName(QStringLiteral("a\nb\rc\td")),
+                 QStringLiteral("a?b?c?d"));
+        // a bidi override (U+202E) and a lone surrogate are replaced, a full pair is kept
+        const QString tricky = QStringLiteral("x") + QChar(0x202E) + QStringLiteral("y")
+                               + QChar(0xD800) + QStringLiteral("z") + QChar(0xD83C) + QChar(0xDFB5);
+        QCOMPARE(AgentToolPolicyUtil::safeToolName(tricky),
+                 QStringLiteral("x?y?z") + QChar(0xD83C) + QChar(0xDFB5));
+        const QString longName(500, QLatin1Char('n'));
+        const QString capped = AgentToolPolicyUtil::safeToolName(longName);
+        QCOMPARE(capped, QString(80, QLatin1Char('n')) + QStringLiteral("..."));
+        // the refusal quotes the cleaned form
+        const QJsonObject r = AgentToolPolicyUtil::unlistedToolRefusal(
+            longName + QStringLiteral("\n"), QStringList(), ToolCaller::Mcp);
+        const QString error = r.value(QStringLiteral("error")).toString();
+        QVERIFY(error.contains(QStringLiteral("'") + capped + QStringLiteral("'")));
+        QVERIFY(!error.contains(QLatin1Char('\n')));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestAgentToolPolicy)

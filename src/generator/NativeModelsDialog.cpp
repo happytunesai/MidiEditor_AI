@@ -59,6 +59,7 @@ constexpr int kMaxCandidates = 30;  // search results checked per search
 
 struct NativeModelsDialog::CheckState {
     std::atomic_bool cancel{false};          ///< set by the dialog: stop at the next piece
+    std::atomic_bool removeParts{false};     ///< with cancel: the thread removes the parts it was given
     QList<NativeModels::DownloadFile> bad;   ///< the files that are not what they should be
     QStringList reasons;                     ///< why, one per bad file
 };
@@ -182,7 +183,14 @@ NativeModelsDialog::~NativeModelsDialog() {
 }
 
 void NativeModelsDialog::done(int result) {
-    if (downloading()) {
+    if (downloading() && _userCancelled && !_keepOnStop) {
+        // Cancel download is already under way (its check is stopping): closing completes that
+        // cancel instead of turning it into a keep. The check thread removes the parts it may still
+        // hold open; the window removes the rest.
+        if (_check) _check->removeParts.store(true);
+        if (_file) _file->close();   // an open part could not be removed
+        finishDownload(tr("cancelled"), false);
+    } else if (downloading()) {
         if (QMessageBox::question(this, tr("Download running"),
                                   tr("Stop the download? What has arrived stays - the next Download continues there."))
             != QMessageBox::Yes) {
@@ -507,6 +515,8 @@ void NativeModelsDialog::downloadRuntime(NativeRuntime::Kind kind) {
         d.target = QDir(folder).filePath(f.name);
         d.bytes = f.bytes;
         d.sha256 = f.sha256;   // executable code: only the very file the editor was built to expect
+        // a license text that cannot be fetched must not keep the runtime from being installed
+        d.optional = f.notice;
         plan << d;
     }
     if (!enoughSpace(folder, plan)) return;
@@ -533,6 +543,7 @@ void NativeModelsDialog::beginFiles(const QList<NativeModels::DownloadFile> &pla
     ++_serial;
     _queue = plan;
     _fetched.clear();
+    _leftOut.clear();
     _bytesBefore = 0;
     _bytesTotal = 0;
     for (const NativeModels::DownloadFile &f : plan) _bytesTotal += f.bytes;
@@ -771,6 +782,7 @@ void NativeModelsDialog::downloadNext() {
                 downloadNext();
                 return;
             }
+            if (dropOptional(tr("the server did not send the file"))) return;
             finishDownload(tr("the server did not send the file"), true);
             return;
         }
@@ -784,6 +796,7 @@ void NativeModelsDialog::downloadNext() {
                 });
                 return;
             }
+            if (dropOptional(reply->errorString())) return;
             finishDownload(reply->errorString(), true);
             return;
         }
@@ -815,6 +828,21 @@ bool NativeModelsDialog::takeBody(QNetworkReply *reply, qint64 expectedBytes) {
     return _file->write(data) == data.size();
 }
 
+bool NativeModelsDialog::dropOptional(const QString &why) {
+    if (_queue.isEmpty() || !_queue.first().optional) return false;
+    // A file that is not needed to run (a license text) is left out rather than failing the whole
+    // download: a moved or missing text on the server must not keep anyone from the runtime.
+    const NativeModels::DownloadFile f = _queue.takeFirst();
+    QFile::remove(f.target + QStringLiteral(".part"));
+    const QString name = QFileInfo(f.target).fileName();
+    _leftOut << name;
+    _bytesTotal = qMax<qint64>(0, _bytesTotal - f.bytes);
+    _retries = 0;
+    _status->setText(tr("%1 was left out: %2").arg(name, why));
+    downloadNext();
+    return true;
+}
+
 void NativeModelsDialog::checkDownload() {
     // Reading a few hundred MB once more takes seconds: not on the window's thread. The thread
     // gets its own list of what to check and a flag that stops it between two pieces of a file -
@@ -829,7 +857,14 @@ void NativeModelsDialog::checkDownload() {
         // every file, not only up to the first bad one: the good ones are to be kept
         for (const NativeModels::DownloadFile &f : files) {
             const QString why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
-            if (state->cancel.load()) return;
+            if (state->cancel.load()) {
+                // A Cancel download whose window closed before this thread reported: nobody is left
+                // to remove what arrived, and only here is no part held open any more.
+                if (state->removeParts.load()) {
+                    for (const NativeModels::DownloadFile &p : files) QFile::remove(p.target + QStringLiteral(".part"));
+                }
+                return;
+            }
             if (!why.isEmpty()) {
                 state->bad << f;
                 state->reasons << why;
@@ -846,7 +881,23 @@ void NativeModelsDialog::checkDownload() {
             finishDownload(_keepOnStop ? tr("the window was closed") : tr("cancelled"), _keepOnStop);
             return;
         }
-        if (state->bad.isEmpty()) {
+        // an optional file (a license text) that is not the expected one is left out: the rest installs
+        QStringList reasons;
+        bool required = false;
+        for (int i = 0; i < state->bad.size(); ++i) {
+            const NativeModels::DownloadFile &f = state->bad[i];
+            if (!f.optional) {
+                required = true;
+                reasons << state->reasons.value(i);
+                continue;
+            }
+            QFile::remove(f.target + QStringLiteral(".part"));
+            _leftOut << QFileInfo(f.target).fileName();
+            for (int k = int(_fetched.size()) - 1; k >= 0; --k) {
+                if (_fetched[k].target == f.target) _fetched.removeAt(k);
+            }
+        }
+        if (!required) {
             finishDownload(QString());
             return;
         }
@@ -856,7 +907,7 @@ void NativeModelsDialog::checkDownload() {
         // a model's file may be newer on the Hub than its description here: ask again before the next try
         if (!_runtime.isValid()) _info.remove(_downloading.repo.toLower());
         finishDownload(tr("not the expected file (%1) - it was removed, the checked files stay")
-                           .arg(state->reasons.join(QStringLiteral(", "))),
+                           .arg(reasons.join(QStringLiteral(", "))),
                        true);
     });
     connect(checker, &QThread::finished, checker, &QObject::deleteLater);
@@ -867,6 +918,7 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
     const NativeModels::CatalogEntry entry = _downloading;
     const NativeRuntime::Package runtime = _runtime;
     const QList<NativeModels::DownloadFile> fetched = _fetched;
+    const QStringList leftOut = _leftOut;
     QString error = failure;
     const QString folder = downloadFolder();
     bool renamed = false;
@@ -904,6 +956,7 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
     ++_serial;
     _queue.clear();
     _fetched.clear();
+    _leftOut.clear();
     _downloading = NativeModels::CatalogEntry();
     _runtime = NativeRuntime::Package();
     _userCancelled = false;
@@ -925,7 +978,12 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
             return;
         }
         NativeDevice::check(true);   // the graphics card may be usable now
-        _status->setText(tr("%1 is installed.").arg(entry.name));
+        QString installedText = tr("%1 is installed.").arg(entry.name);
+        if (!leftOut.isEmpty()) {
+            installedText += QLatin1Char(' ')
+                             + tr("Not downloaded (not needed to run): %1.").arg(leftOut.join(QStringLiteral(", ")));
+        }
+        _status->setText(installedText);
         NativeModels::instance()->notifyChanged();
         refresh();
         if (!next.id.isEmpty()) startDownload(next, nextFound);

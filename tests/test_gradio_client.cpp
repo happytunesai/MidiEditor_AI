@@ -364,7 +364,7 @@ private slots:
             "qrc:/v1.mid",
             "data:audio/midi;base64,TVRoZA==",
             "ftp://skytnt-midi-composer.hf.space/v1.mid",
-            "http://skytnt-midi-composer.hf.space/gradio_api/file=/tmp/a.mid",
+            "http://other-space.hf.space/gradio_api/file=/tmp/a.mid",
             "https://other-space.hf.space/gradio_api/file=/tmp/a.mid",
             "https://skytnt-midi-composer.hf.space.attacker.example/a.mid",
             "https://skytnt-midi-composer.hf.space@attacker.example/a.mid",
@@ -376,6 +376,23 @@ private slots:
         for (const char *text : refused) {
             QVERIFY2(!GradioClient::acceptsFileUrl(QUrl(QString::fromLatin1(text)), space), text);
         }
+
+        // http on exactly the https root's host (a server behind a TLS proxy) is fetched
+        // over https - never the other way round, and no other host or scheme
+        const QUrl plainOwn("http://skytnt-midi-composer.hf.space/gradio_api/file=/tmp/a.mid");
+        QVERIFY(GradioClient::acceptsFileUrl(plainOwn, space));
+        QCOMPARE(GradioClient::secureFileUrl(plainOwn, space),
+                 QUrl("https://skytnt-midi-composer.hf.space/gradio_api/file=/tmp/a.mid"));
+        QCOMPARE(GradioClient::secureFileUrl(QUrl("http://gradio.example.com:80/file=a.mid"),
+                                             QUrl("https://gradio.example.com:8443")),
+                 QUrl("https://gradio.example.com:8443/file=a.mid"));
+        const QUrl otherHost("http://other-space.hf.space/file=a.mid");
+        QCOMPARE(GradioClient::secureFileUrl(otherHost, space), otherHost);
+        const QUrl plainRoot("http://127.0.0.1:7860");
+        const QUrl secureOwn("https://skytnt-midi-composer.hf.space/file=a.mid");
+        QCOMPARE(GradioClient::secureFileUrl(secureOwn, plainRoot), secureOwn);   // no downgrade
+        QCOMPARE(GradioClient::secureFileUrl(QUrl("http://127.0.0.1:7860/file=a.mid"), plainRoot),
+                 QUrl("http://127.0.0.1:7860/file=a.mid"));                    // an http root stays http
 
         // a server on this computer: http is fine, under either of its names
         const QUrl local("http://127.0.0.1:7860");

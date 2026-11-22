@@ -127,10 +127,16 @@ public:
     static QUrl fileUrl(const QJsonValue &fileData, const QUrl &root, const QString &prefix);
     /** True when a generated file may be fetched from \a url: over https, or
      *  over http when \a root is a server on this computer, and only from
-     *  \a root's own host. Every other scheme (file, qrc, data, ...) and every
+     *  \a root's own host (an http address on an https root's host is judged in
+     *  its https form, secureFileUrl()). Every other scheme (file, qrc, data, ...) and every
      *  other host is refused - a server must not make the editor open local
      *  files, network shares or machines in the local network. */
     static bool acceptsFileUrl(const QUrl &url, const QUrl &root);
+    /** \a url as it is fetched: an http address on exactly the host of an
+     *  https \a root becomes https (a server behind a TLS proxy may name its
+     *  files with http). Never the other way round; every other address is
+     *  returned unchanged. acceptsFileUrl() judges the upgraded address. */
+    static QUrl secureFileUrl(const QUrl &url, const QUrl &root);
     /** True for a server on this computer: localhost, 127.0.0.0/8, ::1. */
     static bool isLoopbackHost(const QUrl &url);
     /** The root URL for what the user typed into a server field. A Hugging

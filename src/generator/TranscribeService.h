@@ -234,13 +234,13 @@ public:
      *  (QMediaFormat::FileFormat as int) as what it decodes. */
     static QStringList endingsFor(const QList<int> &decodableFormats);
     /** A file that says it lasts \a milliseconds is refused before it is
-     *  decoded? Only when it is clearly over kMaxMinutes: a file may only
-     *  estimate its length, and the samples that were decoded stay the exact
-     *  count. */
+     *  decoded? Only when it claims more than twice kMaxMinutes: a file may
+     *  only estimate its length, and the samples that were decoded stay the
+     *  exact count. */
     static bool isTooLong(qint64 milliseconds);
     /** The samples to make room for when a file of \a sampleRate says it lasts
-     *  \a milliseconds (0 when either is not known) - never more than the
-     *  longest recording taken. */
+     *  \a milliseconds (0 when either is not known) - never more than ten
+     *  minutes of it; a longer recording grows the buffer as it is read. */
     static size_t samplesToReserve(qint64 milliseconds, int sampleRate);
 
 signals:

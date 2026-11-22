@@ -29,9 +29,14 @@ namespace {
 // what is audio by its name - not all of it is read by every installation (readableEndings())
 const char *const kAudioEndings[] = {"wav", "mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wma", "aiff", "aif"};
 
-// A file's own figure for its length may be an estimate (an MP3 without a length
-// header): only a recording that says it is clearly over the limit is refused unread.
-constexpr qint64 kLengthMarginSeconds = 60;
+// A file's own figure for its length may be a poor estimate (a VBR MP3 without a length
+// header can claim far more than it holds): only a claim of more than twice the limit is
+// refused unread. The count of the decoded samples stays the decisive check.
+constexpr int kClaimFactor = 2;
+
+// The room made up front is capped: a claim that is far too long must not set aside
+// memory for audio that never comes. Beyond this the buffer grows as the samples arrive.
+constexpr qint64 kMaxReserveSeconds = 10 * 60;
 
 } // namespace
 
@@ -131,14 +136,14 @@ QString TranscribeService::toolPathError(const QString &path) {
 }
 
 bool TranscribeService::isTooLong(qint64 milliseconds) {
-    return milliseconds / 1000 > qint64(kMaxMinutes) * 60 + kLengthMarginSeconds;
+    return milliseconds / 1000 > qint64(kClaimFactor) * kMaxMinutes * 60;
 }
 
 size_t TranscribeService::samplesToReserve(qint64 milliseconds, int sampleRate) {
     if (milliseconds <= 0 || sampleRate <= 0) return 0;
     // the part of a second the figure leaves out and a second more: the last buffer may
     // run a little over
-    const qint64 seconds = qMin(milliseconds / 1000, qint64(kMaxMinutes) * 60 + kLengthMarginSeconds) + 2;
+    const qint64 seconds = qMin(milliseconds / 1000 + 2, kMaxReserveSeconds);
     return size_t(seconds) * size_t(sampleRate);
 }
 
@@ -284,14 +289,14 @@ bool TranscribeService::isWindingDown() const {
 void TranscribeService::onDurationKnown(qint64 milliseconds) {
     if (!_decoding || milliseconds <= 0) return;
     _durationMs = milliseconds;
-    // a recording that is too long is refused now - not after an hour of it was decoded
+    // a recording that is clearly too long is refused now - not after an hour of it was decoded
     if (isTooLong(milliseconds)) {
         fail(tr("The recording is longer than %1 minutes.").arg(kMaxMinutes));
         return;
     }
-    // Room for all of it at once: a buffer that grows as the samples come is copied
-    // again and again, and for a moment the old and the new one both exist. Without
-    // the room (or with a figure that is wrong) it grows as before.
+    // Room up front (up to ten minutes): a buffer that grows as the samples come is copied
+    // again and again, and for a moment the old and the new one both exist. Beyond the
+    // room (or with a figure that is wrong) it grows as before.
     const size_t wanted = samplesToReserve(_durationMs, _sampleRate);
     if (wanted > _mono.capacity()) {
         try {
@@ -475,6 +480,15 @@ void TranscribeService::onDecoded() {
     const std::shared_ptr<std::atomic<bool>> cancelFlag = _cancel;
     const std::shared_ptr<OrtShared::Interrupt> stop = _stop;
     const std::shared_ptr<MuScriptorGenerator> generator = _generator;
+    // The room made from the file's own length figure may be more than arrived: these samples
+    // live for the whole transcription, so they keep only what they hold. Without the memory
+    // for the copy they stay as they are.
+    if (audio->capacity() > audio->size()) {
+        try {
+            audio->shrink_to_fit();
+        } catch (const std::bad_alloc &) {
+        }
+    }
     const double audioSeconds = double(audio->size()) / sampleRate;
     const QString audioLength =
         tr("%1:%2 min").arg(int(audioSeconds) / 60).arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0'));

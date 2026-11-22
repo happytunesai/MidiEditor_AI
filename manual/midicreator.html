@@ -290,8 +290,9 @@ The <b>Connection</b> group says where the Space models run:
 a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A
 Hugging Face address is always used over <code>https</code>, also when it is typed without
 <code>https://</code>. A server on another computer needs an <code>https</code> address; plain
-<code>http</code> is for a server on this PC. The generated files are fetched from the server you
-entered and from nowhere else.</li>
+<code>http</code> is for a server on this PC. A server on another machine in your local network is
+refused over plain <code>http</code> as well - give it an <code>https</code> address. The generated
+files are fetched from the server you entered and from nowhere else.</li>
 <li><b>Account</b> - runs on a Space use the GPU quota of a Hugging Face account. Without a token they
 count against the small anonymous quota. To use your own account, save a Hugging Face provider profile
 in <b>Settings &rarr; MidiPilot AI</b> (base URL <code>https://router.huggingface.co/v1</code>) and tick

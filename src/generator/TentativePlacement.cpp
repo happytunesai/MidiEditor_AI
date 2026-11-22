@@ -362,10 +362,14 @@ bool TentativePlacement::takeBack() {
             // there with everything that was recorded on top of it (undone
             // before it, in front of it in the list); what was recorded before
             // it stays redoable.
+            // The front of the redo list was recorded last: the first step with
+            // the label is this placement's, an older one with the same label (a
+            // section of the same name kept earlier) stays redoable.
             int waiting = -1;
             for (int i = 0; i < protocol->stepsForward(); ++i) {
                 if (protocol->redoStep(i)->description() == _label) {
                     waiting = i;
+                    break;
                 }
             }
             asBefore = unmarked && protocol->stepsBack() == _depth - 1;
@@ -417,6 +421,22 @@ void TentativePlacement::takeBackAll(MidiFile *file) {
             placement->takeBack();
         }
     }
+}
+
+bool TentativePlacement::isOnlyChange() const {
+    // unmodified before, nothing recorded or marked since, the step where it was put
+    return isPlaced() && _savedBefore && _file->changeMarks() == _marks
+           && _file->protocol()->stepsBack() == _depth;
+}
+
+bool TentativePlacement::onlyChangeIn(const MidiFile *file) {
+    bool any = false;
+    for (TentativePlacement *placement : registry()) {
+        if (!placement->isPlaced() || placement->_file.data() != file || !placement->isInDocument()) continue;
+        if (!placement->isOnlyChange()) return false;
+        any = true;
+    }
+    return any;
 }
 
 bool TentativePlacement::anyInDocument(const MidiFile *file) {

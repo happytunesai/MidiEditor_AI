@@ -1136,6 +1136,10 @@ bool GeneratorService::hasTentativePreview(const MidiFile *file) const {
     return TentativePlacement::anyInDocument(file);
 }
 
+bool GeneratorService::tentativePreviewIsOnlyChange(const MidiFile *file) const {
+    return TentativePlacement::onlyChangeIn(file);
+}
+
 QString GeneratorService::pitchName(int pitch) {
     static const char *const kNames[] = {"C", "C#", "D", "D#", "E", "F",
                                          "F#", "G", "G#", "A", "A#", "B"};

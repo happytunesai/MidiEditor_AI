@@ -162,6 +162,8 @@ private:
     bool _afterRuntimeFound = false;
     QList<NativeModels::DownloadFile> _queue;    ///< still to fetch; the first one is being fetched
     QList<NativeModels::DownloadFile> _fetched;  ///< complete .part files of this download
+    QStringList _leftOut;                        ///< optional files of this download that failed
+    bool dropOptional(const QString &why);
     QPointer<QNetworkReply> _reply;
     /// What the check of a complete download shares with its thread. The
     /// thread knows nothing else of the dialog, which may close meanwhile.

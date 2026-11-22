@@ -407,7 +407,8 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
         }, Qt::QueuedConnection);
         return;
     }
-    QNetworkRequest request = makeRequest(url);
+    // what acceptsFileUrl() judged: an http address on the https root's host goes over https
+    QNetworkRequest request = makeRequest(secureFileUrl(url, _root));
     // ... and a redirect must not lead where the address itself may not point.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::SameOriginRedirectPolicy);
@@ -625,7 +626,27 @@ bool GradioClient::isLoopbackHost(const QUrl &url) {
     return address.setAddress(host) && address.isLoopback();
 }
 
-bool GradioClient::acceptsFileUrl(const QUrl &url, const QUrl &root) {
+QUrl GradioClient::secureFileUrl(const QUrl &url, const QUrl &root) {
+    if (url.scheme() != QLatin1String("http") || root.scheme() != QLatin1String("https")) {
+        return url;
+    }
+    if (url.host().isEmpty() || url.host().toLower() != root.host().toLower()) {
+        return url;
+    }
+    // The server answers over https; a proxy in front of it may still make it name its
+    // files with http. The file is fetched over https from the same host - plain http
+    // would put the token and the file on the wire in clear text.
+    QUrl upgraded = url;
+    upgraded.setScheme(QStringLiteral("https"));
+    // the default http port belongs to the proxy's http side: the file is where the root is
+    if (url.port(80) == 80) {
+        upgraded.setPort(root.port());
+    }
+    return upgraded;
+}
+
+bool GradioClient::acceptsFileUrl(const QUrl &address, const QUrl &root) {
+    const QUrl url = secureFileUrl(address, root);
     if (!url.isValid() || url.host().isEmpty()) {
         return false;
     }

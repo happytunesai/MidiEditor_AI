@@ -5022,6 +5022,8 @@ QJsonObject MainWindow::aiCloseDocument(int index, const QString &source) {
     // Title and path concatenated, never .arg()-substituted (file-name input).
     const QString title = documentTabTitle(f);
     const QString path = f->path();
+    // a variant placed for listening is no unsaved change of the user's
+    takeBackListeningVariants(f);
     if (!f->saved()) {
         r["error"] = QStringLiteral("'") + title + QStringLiteral("' has unsaved changes and "
             "was not closed. Save it first with save_document, or ask the user - the AI "
@@ -9674,8 +9676,10 @@ bool MainWindow::writeAutoSaveBackup(MidiFile *f) {
     if (!f->save(backupPath, false, QHash<QString, int>(), /*markSaved=*/false)) {
         return false;
     }
-    // CRITICAL: backup save must NOT mark the file as saved
-    f->setSaved(false);
+    // CRITICAL: backup save must NOT mark the file as saved. Only when save()
+    // changed it: setSaved(false) counts as an edit for a variant placed for
+    // listening, and a backup is none.
+    if (f->saved()) f->setSaved(false);
     // WHY: no Protocol::addEmptyAction() marker here - it pushed a step
     // with zero items onto the undo stack, so the first Ctrl+Z after an
     // auto-save silently did nothing. The status bar already reports it.
@@ -9706,6 +9710,15 @@ void MainWindow::performAutoSave() {
     bool tookBack = false;
     auto backupDoc = [this, &savedAny, &putOff, &tookBack](MidiFile *f) {
         if (!f) return;
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // Nothing but the variant changed the document: there is nothing to
+        // back up, and taking the variant out under the listener is not needed.
+        if (GeneratorService::instance()->tentativePreviewIsOnlyChange(f)) {
+            _backupOwed.remove(f);
+            return;
+        }
+#endif
+        bool tookOut = false;
         if (hasListeningVariant(f)) {
             // A variant that is only placed for listening must not get into
             // the backup: after a crash it would come back as ordinary notes
@@ -9726,9 +9739,12 @@ void MainWindow::performAutoSave() {
             // report must not write the same backup a second time.)
             _backupOwed.remove(f);
             takeBackListeningVariants(f);
-            tookBack = true;
+            tookOut = true;
         }
-        if (writeAutoSaveBackup(f)) savedAny = true;
+        if (writeAutoSaveBackup(f)) {
+            savedAny = true;
+            if (tookOut) tookBack = true;
+        }
     };
 
     if (_documentManager) {
