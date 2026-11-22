@@ -121,7 +121,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
                 if (!channels.contains(c)) settings.disabledChannels << c;
         }
     }
-    settings.events = qBound(1, request.generateEvents, 2048);
+    settings.events = qBound(1, request.generateEvents, int(kMaxGenerateEvents));
     settings.batch = kVariants;
     settings.temperature = float(qBound(0.1, request.temperature, 2.0));
     settings.topP = float(qBound(0.01, request.topP, 1.0));

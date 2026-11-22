@@ -13,6 +13,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <future>
 #include <string>
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
@@ -472,13 +473,32 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
     try {
         if (cancelled({0, chunks, 0, 0}, false)) return Result();  // cancelled while the model was loading
         if (!d->allocate(error)) return result;
-        Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
-        std::vector<float> chunk(static_cast<size_t>(d->chunkSamples));
         std::vector<float> logits(static_cast<size_t>(d->vocab));
         OpenNoteTracker tracker;
         NoteAssembler assembler;
-        const char *frontInputs[2] = {"audio", "cond_rows"};
-        const char *frontOutputs[1] = {"prefix"};
+        // The front end: a chunk's audio (silence where a shifted reading starts
+        // before the recording, and where a short last chunk ends after it) to the
+        // prefix the transformer reads first. Nothing the transformer writes goes
+        // into it, so it may run before its chunk's turn, in a thread of its own.
+        const auto frontEnd = [&](int index) {
+            Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+            std::vector<float> chunk(static_cast<size_t>(d->chunkSamples));
+            fillChunk(samples, leadSilence, index, &chunk);
+            const char *frontInputs[2] = {"audio", "cond_rows"};
+            const char *frontOutputs[1] = {"prefix"};
+            const int64_t audioShape[2] = {1, d->chunkSamples};
+            const int64_t rowsShape[2] = {1, int64_t(rows.size())};
+            Ort::Value frontIn[2] = {
+                Ort::Value::CreateTensor<float>(cpu, chunk.data(), chunk.size(), audioShape, 2),
+                Ort::Value::CreateTensor<int64_t>(cpu, reinterpret_cast<int64_t *>(rows.data()), rows.size(), rowsShape, 2)};
+            // the job's options here too: a stop request ends this run like the transformer's
+            return d->frontend->Run(stop->options(), frontInputs, frontIn, 2, frontOutputs, 1);
+        };
+        // The next chunk's prefix, being made while the graphics card writes this
+        // chunk (the processor has nothing else to do then). One chunk ahead only:
+        // a prefix is about 2 MB. Declared last - whatever way the loop is left, the
+        // thread has ended before anything it reads is gone.
+        std::future<std::vector<Ort::Value>> ahead;
 
         for (int i = 0; i < chunks; ++i) {
             const double seek = i * kChunkSeconds;
@@ -496,16 +516,18 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             // asked before every chunk's first run too: a cancel is noticed at once
             if (cancelled({i, chunks, assembler.count(), result.tokens}, true)) return Result();
 
-            // the front end: this chunk's audio (silence where a shifted reading starts
-            // before the recording, and where a short last chunk ends after it)
-            fillChunk(samples, leadSilence, i, &chunk);
-            const int64_t audioShape[2] = {1, d->chunkSamples};
-            const int64_t rowsShape[2] = {1, int64_t(rows.size())};
-            Ort::Value frontIn[2] = {
-                Ort::Value::CreateTensor<float>(cpu, chunk.data(), chunk.size(), audioShape, 2),
-                Ort::Value::CreateTensor<int64_t>(cpu, reinterpret_cast<int64_t *>(rows.data()), rows.size(), rowsShape, 2)};
-            std::vector<Ort::Value> prefix =
-                d->frontend->Run(stop->options(), frontInputs, frontIn, 2, frontOutputs, 1);
+            // this chunk's prefix: made ahead, or now (get() hands on what the front end threw)
+            std::vector<Ort::Value> prefix;
+            if (ahead.valid()) prefix = ahead.get();
+            else prefix = frontEnd(i);
+            // On the processor the transformer needs every core itself: nothing is made ahead there.
+            if (d->cuda && i + 1 < chunks) {
+                try {
+                    ahead = std::async(std::launch::async, [&frontEnd, i]() { return frontEnd(i + 1); });
+                } catch (const std::system_error &) {
+                    // no thread to be had: the next chunk makes its prefix when its turn comes
+                }
+            }
             const float *prefixData = prefix[0].GetTensorData<float>();
             // and before the chunk's longest run (the transformer reads the whole prefix)
             if (cancelled({i, chunks, assembler.count(), result.tokens}, true)) return Result();

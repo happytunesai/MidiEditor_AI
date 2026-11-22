@@ -200,6 +200,27 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
     return placed;
 }
 
+QSet<int> SongAssembly::composedChannels(const GeneratedSplice::Analysis &variant, const BandLayout &layout,
+                                         const QSet<int> &onlyChannels) {
+    // the same decision as placeComposed(), on the analysis instead of the file
+    auto placed = [&onlyChannels](int target) {
+        return target >= 0 && (onlyChannels.isEmpty() || onlyChannels.contains(target));
+    };
+    QSet<int> out;
+    if (layout.drums && placed(9)) {
+        out.insert(9);
+    }
+    for (const GeneratedSplice::NoteInfo &n : variant.notes) {
+        if (n.channel == 9 || out.contains(n.channel)) {
+            continue;
+        }
+        if (placed(layout.channelForProgram(variant.programs.value(n.channel, 0)))) {
+            out.insert(n.channel);
+        }
+    }
+    return out;
+}
+
 int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                                     const MidiSnippet::Result &prompt,
                                     const QHash<int, MidiTrack *> &tracks, int start, int end,

@@ -117,8 +117,26 @@ double effectiveTemperature(double sectionTemperature, double weirdness);
 double effectiveTopP(double weirdness);
 int effectiveTopK(double weirdness);
 
-/** Events a section should generate (bars x voices x density, 128-1024). */
-int defaultLength(const Plan &plan, const Section &section);
+/** Events a section should generate (bars x voices x density), from 128 to
+ *  \a maxEvents - what one run of the model writes at most on its backend and
+ *  device (GeneratorService::runBudget). A continuation writes the voices of
+ *  its PROMPT, not the plan's band: \a promptVoices (continuedVoices()) when
+ *  the prompt is known, 0 = the whole band. */
+int defaultLength(const Plan &plan, const Section &section, int promptVoices = 0, int maxEvents = 1024);
+
+/** Events to ask for so that \a bars bars of \a voices voices (drums count as
+ *  two) get written: the measured density with some slack and one bar more (a
+ *  count-in, a late start), from 128 to \a maxEvents. */
+int eventsFor(int bars, double quartersPerBar, int voices, int maxEvents = 1024);
+/** The voices a continuation writes: every channel of the prompt (announced
+ *  ones are among them), the drums as two. At least two: the density was
+ *  measured on full bands, and one instrument alone that plays chords or
+ *  sixteenths writes about twice as much. */
+int continuedVoices(const QList<int> &promptChannels);
+/** Whole bars that one run of \a maxEvents events fills for \a voices voices,
+ *  at the measured density without slack; at least 1. A range longer than
+ *  that ends in silence, whatever is asked for. */
+int barsFor(int maxEvents, double quartersPerBar, int voices);
 
 /** Key signature of a key in the Space's spelling: sharps (>0) / flats (<0)
  *  and minor. False for "auto" and unknown keys. */
@@ -147,6 +165,13 @@ struct ScoreInput {
     QList<int> wantedChannels;    ///< continue: channels that should keep playing
     QList<int> wantedPrograms;    ///< compose: GM programs that should play
     bool wantDrums = false;
+    /** The channels that are placed, numbered like the analysis' notes (a
+     *  continuation: document channels; a composition: the variant's own -
+     *  SongAssembly::composedChannels). With \a placedOnly every other channel
+     *  of the variant is thrown away by the placement and is left out of every
+     *  term; without it all channels are placed. */
+    bool placedOnly = false;
+    QSet<int> placedChannels;
     QSet<int> scale;              ///< pitch classes; empty = no check
     double accuracy = 0.5;        ///< weight of instruments and key against the rest
 };
@@ -154,12 +179,19 @@ struct ScoreInput {
 struct Score {
     double total = 0.0;           ///< 0..1
     double coverage = 0.0;        ///< share of the section's bars it fills, 0..1
+    int coveredBars = 0;          ///< the bars a placed note sounds in
+    int emptyTailBars = 0;        ///< bars at the section's end after its last note
     QString reason;
+    /** The numbers behind the score: the placed channels in the section's
+     *  window. The summaries for a language model's pick are made from them. */
+    GeneratedSplice::Metrics metrics;
 };
 
-/** Heuristic quality of one variant for a section: bars covered (by pitched
+/** Heuristic quality of one variant for a section, judged on what is placed
+ *  of it (the section's window, the placed channels): bars covered (by pitched
  *  notes; drums only when nothing else plays), wanted instruments present,
- *  drums as wanted, a melodic lead voice, scale fit. */
+ *  drums as wanted (left out when no drums are wanted and channel 9 is not
+ *  placed), a melodic lead voice, scale fit. */
 Score scoreVariant(const GeneratedSplice::Analysis &analysis, const ScoreInput &input);
 
 /** The variants to choose from, best score first, at most \a max: when some

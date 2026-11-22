@@ -21,6 +21,12 @@
 #define NOMINMAX
 #endif
 #include <onnxruntime_cxx_api.h>
+#ifdef Q_OS_WIN
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>  // the CUDA runtime that is in the process (cardCopy)
+#endif
 #endif
 
 using namespace OrpheusTokenizer;
@@ -103,6 +109,38 @@ QVector<int> OrpheusGenerator::windowed(const QVector<int> &prime, int window) {
 }
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
+
+namespace {
+
+// The CUDA runtime's copy from one place in the graphics card's memory to
+// another (cudaMemcpy2D) and its wait for everything that is queued on the card
+// (cudaDeviceSynchronize). ONNX Runtime has no such copy, and without one the
+// prompt has to be read for every variant on the card.
+struct CardCopy {
+    using Copy = int (*)(void *to, size_t toPitch, const void *from, size_t fromPitch, size_t width, size_t height,
+                         int kind);
+    using Wait = int (*)();
+    Copy copy = nullptr;
+    Wait wait = nullptr;
+    explicit operator bool() const { return copy && wait; }
+};
+
+// Empty when the runtime is not there to be asked: the prompt is read for every
+// variant then, as without the copy.
+CardCopy cardCopy() {
+    CardCopy fn;
+#ifdef Q_OS_WIN
+    // The library ONNX Runtime's CUDA provider works with (it is linked to this
+    // name), looked up among those in the process only: nothing is loaded here.
+    if (const HMODULE cudart = GetModuleHandleW(L"cudart64_12.dll")) {
+        fn.copy = reinterpret_cast<CardCopy::Copy>(GetProcAddress(cudart, "cudaMemcpy2D"));
+        fn.wait = reinterpret_cast<CardCopy::Wait>(GetProcAddress(cudart, "cudaDeviceSynchronize"));
+    }
+#endif
+    return fn;
+}
+
+} // namespace
 
 struct OrpheusGenerator::Private {
     std::unique_ptr<Ort::Session> session;
@@ -218,21 +256,50 @@ struct OrpheusGenerator::Private {
         }
     }
 
-    /** Runs \a prefix and gives every row its cache and logits: on the processor
-     *  once (row 0, then copied), on the graphics card for all rows at once. */
-    void prefill(const QVector<int> &prefix, std::vector<float> &logits) {
-        if (cuda) {
-            std::vector<int64_t> ids;
-            ids.reserve(size_t(batch) * size_t(prefix.size()));
-            for (int r = 0; r < batch; ++r) ids.insert(ids.end(), prefix.begin(), prefix.end());
-            run(ids, batch, int(prefix.size()), 0, logits.data());
-            return;
+    /** broadcastRow0() in the graphics card's memory. False when the card's
+     *  runtime refuses a copy: the rows are as good as untouched then, and the
+     *  caller prefills them all. */
+    bool broadcastRow0OnCard(const CardCopy &fn, int len) {
+        constexpr int kDeviceToDevice = 3;  // cudaMemcpyDeviceToDevice
+        const size_t span = size_t(len) * size_t(headSize) * element();
+        const size_t headBytes = size_t(maxLen) * size_t(headSize) * element();
+        // row 0 has to be written: ONNX Runtime waits for its run itself, this makes sure of it
+        if (fn.wait() != 0) return false;
+        bool ok = true;
+        for (auto &buf : cache) {
+            // per row a matrix: one line per head, of which the first len positions are copied
+            for (int r = 1; r < batch && ok; ++r)
+                ok = fn.copy(buf->data + size_t(r) * rowBytes(), headBytes, buf->data, headBytes, span, size_t(heads),
+                             kDeviceToDevice) == 0;
         }
-        std::vector<int64_t> ids(prefix.begin(), prefix.end());
-        run(ids, 1, int(ids.size()), 0, logits.data());
-        broadcastRow0(int(ids.size()));
-        for (int r = 1; r < batch; ++r)
-            std::copy_n(logits.begin(), vocab, logits.begin() + std::ptrdiff_t(r) * vocab);
+        // A copy within the card is only queued when the call returns, and not in
+        // the queue the model's runs wait for: the next run comes after it is done.
+        const bool done = fn.wait() == 0;
+        return ok && done;
+    }
+
+    /** Runs \a prefix and gives every row its cache and logits. Row 0 reads it
+     *  and the others get copies - on the processor, and on the graphics card
+     *  when its runtime offers the copy. \a everyRow (and a card without the
+     *  copy): all rows read it themselves, in one run. */
+    void prefill(const QVector<int> &prefix, std::vector<float> &logits, bool everyRow) {
+        const CardCopy onCard = cuda && !everyRow ? cardCopy() : CardCopy();
+        if (!everyRow && (!cuda || onCard)) {
+            std::vector<int64_t> ids(prefix.begin(), prefix.end());
+            run(ids, 1, int(ids.size()), 0, logits.data());
+            bool copied = true;
+            if (!cuda) broadcastRow0(int(ids.size()));
+            else if (batch > 1) copied = broadcastRow0OnCard(onCard, int(ids.size()));
+            if (copied) {
+                for (int r = 1; r < batch; ++r)
+                    std::copy_n(logits.begin(), vocab, logits.begin() + std::ptrdiff_t(r) * vocab);
+                return;
+            }
+        }
+        std::vector<int64_t> ids;
+        ids.reserve(size_t(batch) * size_t(prefix.size()));
+        for (int r = 0; r < batch; ++r) ids.insert(ids.end(), prefix.begin(), prefix.end());
+        run(ids, batch, int(prefix.size()), 0, logits.data());
     }
 };
 
@@ -421,7 +488,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         if (!d->allocate(B, int(prime.size()) + T + 1, error)) return {};
         if (cancelled()) return {};
         std::vector<float> logits(size_t(B) * size_t(V));
-        d->prefill(prime, logits);
+        d->prefill(prime, logits, s.reference);
         if (cancelled()) return {};
         std::mt19937_64 rng(s.seed);
         std::uniform_real_distribution<double> uni(0.0, 1.0);
@@ -500,7 +567,7 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         if (!d->allocate(B, end + 1, error)) return {};
         if (cancelled()) return {};
         std::vector<float> logits(size_t(B) * size_t(V));
-        d->prefill(tokens.mid(0, first), logits);
+        d->prefill(tokens.mid(0, first), logits, s.reference);
         if (cancelled()) return {};
         std::mt19937_64 rng(s.seed);
         std::uniform_real_distribution<double> uni(0.0, 1.0);
@@ -528,6 +595,13 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
                 return {};
             }
             if (pos + 1 == end) break;
+            // One token per run, the known ones too, although logits are only needed
+            // in front of a masked token. A stretch of known tokens in one run would
+            // save runs, but not give the same pitches: after a cache the model
+            // takes several tokens for one row at a time only, and its kernels
+            // round a stretch differently from single tokens (logits apart by up
+            // to 0.1 with 4-bit weights, 0.002 with float32 ones - enough to turn
+            // a draw).
             for (int r = 0; r < B; ++r) column[size_t(r)] = seqs[r][pos];
             d->run(column, B, 1, pos, logits.data());
         }

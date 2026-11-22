@@ -31,6 +31,7 @@ struct Io {
     std::vector<std::string> in, out;
     std::vector<const char *> inC, outC;
     std::vector<int> pastFrom;                    // per input, -1 = no cache input
+    std::vector<char> cacheOut;                   // per output: an input takes it next time
     std::vector<std::vector<int64_t>> inShape;    // dims as declared (-1 = dynamic)
     int input(const char *name) const {
         for (size_t i = 0; i < in.size(); ++i)
@@ -58,6 +59,9 @@ Io ioOf(Ort::Session &s) {
         if (n.rfind(past, 0) == 0) from = io.output(("present" + n.substr(past.size())).c_str());
         io.pastFrom.push_back(from);
     }
+    io.cacheOut.assign(io.out.size(), 0);
+    for (int from : io.pastFrom)
+        if (from >= 0) io.cacheOut[size_t(from)] = 1;
     for (auto &n : io.in) io.inC.push_back(n.c_str());
     for (auto &n : io.out) io.outC.push_back(n.c_str());
     return io;
@@ -68,6 +72,43 @@ std::vector<Ort::Value> nulls(size_t n) {
     v.reserve(n);
     for (size_t i = 0; i < n; ++i) v.emplace_back(nullptr);
     return v;
+}
+
+// One run of a model; the outputs in the order of io.out. Without \a card a
+// plain run: every output comes back in main memory. On the graphics card that
+// would copy the whole cache down after every step and up again for the next
+// one, so with \a card the cache outputs are bound to the card's memory and go
+// into the next run as they are (app_onnx.py's io_binding); only what the loop
+// reads - the hidden states, the logits - comes to main memory.
+std::vector<Ort::Value> runModel(Ort::Session &session, const Io &io, std::vector<Ort::Value> &in,
+                                 const Ort::MemoryInfo &cpu, const Ort::MemoryInfo *card,
+                                 const Ort::RunOptions &options) {
+    if (!card) {
+        return session.Run(options, io.inC.data(), in.data(), in.size(), io.outC.data(), io.outC.size());
+    }
+    Ort::IoBinding binding(session);
+    // an input in main memory is copied to the card here, one from the card is taken as it is
+    for (size_t i = 0; i < in.size(); ++i) binding.BindInput(io.inC[i], in[i]);
+    for (size_t o = 0; o < io.out.size(); ++o) binding.BindOutput(io.outC[o], io.cacheOut[o] ? *card : cpu);
+    binding.SynchronizeInputs();
+    session.Run(options, binding);
+    binding.SynchronizeOutputs();
+    return binding.GetOutputValues();
+}
+
+// \a one - a float tensor for one variant, [1, ...] - for \a batch variants:
+// [batch, ...], every row a copy.
+Ort::Value repeated(const Ort::Value &one, int batch) {
+    const Ort::TensorTypeAndShapeInfo info = one.GetTensorTypeAndShapeInfo();
+    std::vector<int64_t> shape = info.GetShape();
+    const size_t count = info.GetElementCount();
+    shape[0] = batch;
+    Ort::AllocatorWithDefaultOptions allocator;
+    Ort::Value all = Ort::Value::CreateTensor<float>(allocator, shape.data(), shape.size());
+    const float *from = one.GetTensorData<float>();
+    float *to = all.GetTensorMutableData<float>();
+    for (int b = 0; b < batch; ++b) std::copy_n(from, count, to + size_t(b) * count);
+    return all;
 }
 
 } // namespace
@@ -119,6 +160,14 @@ bool NativeGenerator::isModelFolder(const QString &dir) {
 
 QString NativeGenerator::loadedFolder() const {
     return d->folder;
+}
+
+bool NativeGenerator::usesGpu() const {
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    return d->base && d->cuda;
+#else
+    return false;
+#endif
 }
 
 QString NativeGenerator::deviceNote() const {
@@ -233,14 +282,18 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         const int bx = bio.input("x"), bHidden = bio.output("hidden");
         const int tHidden = tio.input("hidden"), tx = tio.input("x"), ty = tio.output("y");
         Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        // on the graphics card the caches stay there (runModel); s.reference: the plain runs
+        Ort::MemoryInfo cardMemory(nullptr);
+        if (d->cuda && !s.reference) cardMemory = Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault);
+        const Ort::MemoryInfo *card = d->cuda && !s.reference ? &cardMemory : nullptr;
         static float noFloat = 0.0f;
         static int64_t noInt = 0;
-        auto emptyPast = [&](const Io &io) {
+        auto emptyPast = [&](const Io &io, int batch) {
             std::vector<Ort::Value> past = nulls(io.in.size());
             for (size_t i = 0; i < io.in.size(); ++i) {
                 if (io.pastFrom[i] < 0) continue;
                 std::vector<int64_t> shape = io.inShape[i];
-                shape[0] = B;
+                shape[0] = batch;
                 shape[2] = 0;
                 past[i] = Ort::Value::CreateTensor<float>(cpu, &noFloat, 0, shape.data(), shape.size());
             }
@@ -259,7 +312,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         std::sort(eventIds.begin(), eventIds.end());
 
         std::vector<Rows> seqs(size_t(B), prompt);
-        std::vector<Ort::Value> bpast = emptyPast(bio);
+        std::vector<Ort::Value> bpast;
         size_t pastLen = 0;
         std::mt19937 rng(s.seed);
         std::uniform_real_distribution<float> uni(0.0f, 1.0f);
@@ -268,28 +321,45 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         for (int step = 0; step < s.events; ++step) {
             const size_t cur = size_t(seqs[0].size());
             const size_t rows = cur - pastLen;
-            std::vector<int64_t> x(size_t(B) * rows * S);
-            for (int b = 0; b < B; ++b)
+            // Every variant starts from the same prompt, and equal rows get the same
+            // answer from the model: the prompt is read once, and its cache and last
+            // hidden state are copied for the others. That takes main memory (the
+            // copies are made there), so this one run is a plain one on the card too.
+            // The same answer to the last bit, with one exception: ONNX Runtime's
+            // 4-bit MatMul takes a matrix's rows in blocks of 128 and has a kernel of
+            // its own for a block of a single row, which rounds differently. Where
+            // one of the two ways ends in such a block (a prompt of one row among
+            // them, where nothing would be saved anyway), every variant reads the
+            // prompt itself.
+            const bool loneRow = rows % 128 == 1 || (size_t(B) * rows) % 128 == 1;
+            const bool shared = step == 0 && B > 1 && !loneRow && !s.reference;
+            const int xB = shared ? 1 : B;
+            if (step == 0) bpast = emptyPast(bio, xB);
+            std::vector<int64_t> x(size_t(xB) * rows * S);
+            for (int b = 0; b < xB; ++b)
                 for (size_t r = 0; r < rows; ++r)
                     for (int c = 0; c < S; ++c) x[(b * rows + r) * S + c] = seqs[b][int(pastLen + r)][c];
-            const int64_t xShape[3] = {B, int64_t(rows), S};
+            const int64_t xShape[3] = {xB, int64_t(rows), S};
             std::vector<Ort::Value> in;
             for (size_t i = 0; i < bio.in.size(); ++i) {
                 if (int(i) == bx) in.push_back(Ort::Value::CreateTensor<int64_t>(cpu, x.data(), x.size(), xShape, 3));
                 else in.push_back(std::move(bpast[i]));
             }
-            std::vector<Ort::Value> out = d->base->Run(runOptions, bio.inC.data(), in.data(), in.size(),
-                                                       bio.outC.data(), bio.outC.size());
+            std::vector<Ort::Value> out = runModel(*d->base, bio, in, cpu, shared ? nullptr : card, runOptions);
             const float *hid = out[size_t(bHidden)].GetTensorData<float>();
             std::vector<float> hiddenLast(size_t(B) * E);
             for (int b = 0; b < B; ++b)
-                std::copy_n(hid + (size_t(b) * rows + rows - 1) * E, E, hiddenLast.begin() + size_t(b) * E);
+                std::copy_n(hid + (size_t(shared ? 0 : b) * rows + rows - 1) * E, E, hiddenLast.begin() + size_t(b) * E);
             bpast = nulls(bio.in.size());
-            for (size_t i = 0; i < bio.in.size(); ++i)
-                if (bio.pastFrom[i] >= 0) bpast[i] = std::move(out[size_t(bio.pastFrom[i])]);
+            for (size_t i = 0; i < bio.in.size(); ++i) {
+                if (bio.pastFrom[i] < 0) continue;
+                Ort::Value &present = out[size_t(bio.pastFrom[i])];
+                if (shared) bpast[i] = repeated(present, B);
+                else bpast[i] = std::move(present);
+            }
 
             // the event's tokens, one at a time
-            std::vector<Ort::Value> tpast = emptyPast(tio);
+            std::vector<Ort::Value> tpast = emptyPast(tio, B);
             std::vector<Row> next(static_cast<size_t>(B));
             for (Row &r : next) r.fill(kPad);
             std::vector<bool> end(size_t(B), false);
@@ -314,8 +384,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                         tin.push_back(std::move(tpast[k]));
                     }
                 }
-                std::vector<Ort::Value> tout = d->token->Run(runOptions, tio.inC.data(), tin.data(),
-                                                             tin.size(), tio.outC.data(), tio.outC.size());
+                std::vector<Ort::Value> tout = runModel(*d->token, tio, tin, cpu, card, runOptions);
                 tpast = nulls(tio.in.size());
                 for (size_t k = 0; k < tio.in.size(); ++k)
                     if (tio.pastFrom[k] >= 0) tpast[k] = std::move(tout[size_t(tio.pastFrom[k])]);

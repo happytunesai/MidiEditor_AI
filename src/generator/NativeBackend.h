@@ -40,6 +40,9 @@ public:
     static bool available();
     /** Drum kit name (the Space's list) -> its program, -1 for "None"/unknown. */
     static int drumKitProgram(const QString &name);
+    /** Events one run writes at most - twice the Space's slider (no quota
+     *  here). Budgets are planned against it (GeneratorService::runBudget). */
+    static constexpr int kMaxGenerateEvents = 2048;
 
     explicit NativeBackend(QObject *parent = nullptr);
     ~NativeBackend() override;

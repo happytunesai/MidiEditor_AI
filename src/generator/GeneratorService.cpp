@@ -34,6 +34,7 @@ namespace {
 
 constexpr int kKeptJobs = 6;
 constexpr int kPromptEventBudget = 480; // below the Space's 512 for tokenizer slack
+constexpr int kRepitchEventBudget = 2000; // a re-pitch prompt: the context and the selection's bars
 
 // Loads \a bytes from memory: no temporary file whose name another editor
 // window could use at the same moment, and none for a virus scanner to open
@@ -60,30 +61,45 @@ QJsonObject failure(const QString &error) {
 // whose document was closed - count bars in the variant's own meter.
 struct TickMapper {
     const GeneratorService::Job &job;
-    const GeneratedSplice::Analysis &a;
+    int variantTpq = 480;      // the variant's resolution and first meter
+    int meterNumerator = 4;
+    int meterDenominator = 4;
 
     bool onDocument() const {
         return job.mode == MidiComposerBackend::Mode::Continue && job.origin;
     }
     int documentTick(int tick) const {
-        return GeneratedSplice::targetTick(tick, a.ticksPerQuarter, job.origin->ticksPerQuarter(),
+        return GeneratedSplice::targetTick(tick, variantTpq, job.origin->ticksPerQuarter(),
                                            job.prompt.startTick);
     }
     int tick(int generatedTick) const {
         return onDocument() ? documentTick(generatedTick) : generatedTick;
     }
     int ticksPerQuarter() const {
-        return onDocument() ? job.origin->ticksPerQuarter() : a.ticksPerQuarter;
+        return onDocument() ? job.origin->ticksPerQuarter() : variantTpq;
     }
     int bar(int generatedTick) const {
         if (onDocument()) {
             int s = 0, e = 0;
             return job.origin->measure(documentTick(generatedTick), &s, &e);
         }
-        const int perBar = qMax(1, a.ticksPerQuarter * 4 * a.meterNumerator / qMax(1, a.meterDenominator));
+        const int perBar = qMax(1, variantTpq * 4 * meterNumerator / qMax(1, meterDenominator));
         return generatedTick / perBar + 1;
     }
 };
+
+// The notes of the origin's selection that can get a new pitch.
+QList<NoteOnEvent *> selectedNotes(MidiFile *file) {
+    QList<NoteOnEvent *> chosen;
+    Selection *sel = file ? Selection::forFile(file) : nullptr;
+    for (MidiEvent *ev : sel ? sel->selectedEvents() : QList<MidiEvent *>()) {
+        NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
+        if (on && on->offEvent() && on->channel() >= 0 && on->channel() <= 15) {
+            chosen << on;
+        }
+    }
+    return chosen;
+}
 
 int maxPolyphony(const QList<GeneratedSplice::NoteInfo> &notes) {
     QList<QPair<int, int>> edges; // (tick, +1/-1), ends before starts at one tick
@@ -113,39 +129,47 @@ QJsonObject repitchSummary(const GeneratorService::Job &job, int index) {
         ++reached;
         if (pitches[i] != job.request.repitch[i].pitch) ++changed;
     }
+    // "notes" are the ones in the prompt; "selected" says how many were chosen
+    // (more, when bars were dropped from the prompt's front to fit the model)
     v[QStringLiteral("notes")] = int(job.request.repitch.size());
+    if (job.repitchSelected > job.request.repitch.size()) {
+        v[QStringLiteral("selected")] = job.repitchSelected;
+    }
     v[QStringLiteral("reached")] = reached;
     v[QStringLiteral("changedPitches")] = changed;
     return v;
 }
 
-QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
+// A whole variant: every (new) note of it, as "insert" and "open" place it.
+QJsonObject wholeVariantSummary(const GeneratorService::Job &job, int index) {
     if (job.mode == MidiComposerBackend::Mode::Inpaint) {
         return repitchSummary(job, index);
     }
     const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
     const GeneratedSplice::Analysis a =
         GeneratedSplice::analyze(job.variants.at(index), continueJob ? &job.prompt : nullptr);
-    QJsonObject v;
-    v[QStringLiteral("variant")] = index + 1;
     if (!a.ok) {
+        QJsonObject v;
+        v[QStringLiteral("variant")] = index + 1;
         v[QStringLiteral("error")] = QStringLiteral("unreadable");
         return v;
     }
-    const TickMapper map{job, a};
-    v[continueJob ? QStringLiteral("newNotes") : QStringLiteral("notes")] = int(a.notes.size());
-    if (!a.notes.isEmpty()) {
-        int last = 0;
-        for (const GeneratedSplice::NoteInfo &n : a.notes) {
-            last = qMax(last, n.tick);
-        }
-        v[QStringLiteral("firstBar")] = map.bar(a.notes.first().tick);
-        v[QStringLiteral("lastBar")] = map.bar(last);
+    return GeneratorService::variantSummary(job, index, GeneratedSplice::metrics(a));
+}
+
+} // namespace
+
+QJsonObject GeneratorService::variantSummary(const Job &job, int index, const GeneratedSplice::Metrics &m) {
+    const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
+    QJsonObject v;
+    v[QStringLiteral("variant")] = index + 1;
+    const TickMapper map{job, m.ticksPerQuarter, m.meterNumerator, m.meterDenominator};
+    v[continueJob ? QStringLiteral("newNotes") : QStringLiteral("notes")] = m.notes;
+    if (m.notes > 0) {
+        v[QStringLiteral("firstBar")] = map.bar(m.firstTick);
+        v[QStringLiteral("lastBar")] = map.bar(m.lastTick);
     }
-    QMap<int, QList<GeneratedSplice::NoteInfo>> byChannel;
-    for (const GeneratedSplice::NoteInfo &n : a.notes) {
-        byChannel[n.channel].append(n);
-    }
+    const QMap<int, QList<GeneratedSplice::NoteInfo>> &byChannel = m.voices;
     QJsonArray channels;
     for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
         int lo = 127, hi = 0;
@@ -161,7 +185,7 @@ QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
         } else if (it.key() == 9) {
             name = QStringLiteral("Drums");
         } else {
-            name = MidiFile::gmInstrumentName(a.programs.value(it.key(), 0));
+            name = MidiFile::gmInstrumentName(m.programs.value(it.key(), 0));
         }
         if (!name.isEmpty()) {
             c[continueJob ? QStringLiteral("track") : QStringLiteral("instrument")] = name;
@@ -186,32 +210,21 @@ QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
         channels.append(c);
     }
     v[QStringLiteral("channels")] = channels;
-    // voices that are not independent: octave doublings and lockstep rhythms
-    const int tolerance = qMax(1, a.ticksPerQuarter / 16);
-    QJsonArray doublings, lockstep;
-    const QList<int> keys = byChannel.keys();
-    for (int i = 0; i < keys.size(); ++i) {
-        for (int j = i + 1; j < keys.size(); ++j) {
-            const QList<GeneratedSplice::NoteInfo> &x = byChannel[keys[i]];
-            const QList<GeneratedSplice::NoteInfo> &y = byChannel[keys[j]];
-            if (keys[i] == 9 || keys[j] == 9 || x.size() < 8 || y.size() < 8) continue;
-            const double d = qMax(GeneratedSplice::doubling(x, y, tolerance), GeneratedSplice::doubling(y, x, tolerance));
-            if (d >= 0.5) {
-                doublings.append(QJsonObject{{"channels", QJsonArray{keys[i], keys[j]}},
-                                             {"percent", int(std::lround(d * 100.0))}});
-                continue;
-            }
-            const double r = qMin(GeneratedSplice::sameRhythm(x, y, tolerance), GeneratedSplice::sameRhythm(y, x, tolerance));
-            if (r >= 0.8) {
-                lockstep.append(QJsonObject{{"channels", QJsonArray{keys[i], keys[j]}},
-                                            {"percent", int(std::lround(r * 100.0))}});
-            }
+    // voices that are not independent: a line doubled in unison or octaves,
+    // and lockstep rhythms - the pairs the variant score counts, not a
+    // second computation of them
+    auto pairs = [](const QList<GeneratedSplice::VoicePair> &list) {
+        QJsonArray out;
+        for (const GeneratedSplice::VoicePair &p : list) {
+            out.append(QJsonObject{{"channels", QJsonArray{qMin(p.upper, p.lower), qMax(p.upper, p.lower)}},
+                                   {"percent", int(std::lround(p.share * 100.0))}});
         }
-    }
-    if (!doublings.isEmpty()) v[QStringLiteral("octaveDoublings")] = doublings;
-    if (!lockstep.isEmpty()) v[QStringLiteral("sameRhythm")] = lockstep;
+        return out;
+    };
+    if (!m.doublings.isEmpty()) v[QStringLiteral("octaveDoublings")] = pairs(m.doublings);
+    if (!m.lockstep.isEmpty()) v[QStringLiteral("sameRhythm")] = pairs(m.lockstep);
     // onsets off the song's grid (a continuation: the prompt's; else sixteenths or triplets)
-    if (!a.notes.isEmpty()) {
+    if (m.notes > 0) {
         int grid = 0;
         if (continueJob) {
             QList<int> promptOnsets;
@@ -219,20 +232,20 @@ QJsonObject variantSummary(const GeneratorService::Job &job, int index) {
             grid = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
         }
         QList<int> onsets;
-        for (const GeneratedSplice::NoteInfo &n : a.notes) onsets << n.tick;
+        for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+            for (const GeneratedSplice::NoteInfo &n : it.value()) onsets << n.tick;
+        }
         v[QStringLiteral("offGridPercent")] =
-            int(std::lround(MidiSnippet::offGrid(onsets, a.ticksPerQuarter, grid) * 100.0));
+            int(std::lround(MidiSnippet::offGrid(onsets, m.ticksPerQuarter, grid) * 100.0));
     }
-    if (continueJob && a.promptNotesMissing > 0) {
-        v[QStringLiteral("promptNotesMissing")] = a.promptNotesMissing;
+    if (continueJob && m.promptNotesMissing > 0) {
+        v[QStringLiteral("promptNotesMissing")] = m.promptNotesMissing;
     }
-    if (a.droppedNotes > 0) {
-        v[QStringLiteral("droppedNotes")] = a.droppedNotes;
+    if (m.droppedNotes > 0) {
+        v[QStringLiteral("droppedNotes")] = m.droppedNotes;
     }
     return v;
 }
-
-} // namespace
 
 GeneratorService *GeneratorService::instance() {
     static QPointer<GeneratorService> s;
@@ -341,8 +354,22 @@ bool GeneratorService::holdsModels() const {
     return _native->holdsModel() || _orpheus->holdsModel();
 }
 
+GeneratorService::RunBudget GeneratorService::runBudget(const QString &model, int promptEvents) {
+    RunBudget b;
+    if (OrpheusBackend::isOrpheusModel(model)) {
+        const OrpheusBackend::Budget orpheus = OrpheusBackend::budget(model, promptEvents);
+        b.promptEvents = orpheus.promptEvents;
+        b.generateEvents = orpheus.generateEvents;
+        return b;
+    }
+    b.promptEvents = kPromptEventBudget;
+    b.generateEvents = NativeBackend::isNativeModel(model) ? int(NativeBackend::kMaxGenerateEvents)
+                                                           : MidiComposerBackend::Schema().maxGenerateEvents;
+    return b;
+}
+
 int GeneratorService::promptBudget(const QString &model) {
-    return OrpheusBackend::isOrpheusModel(model) ? 2000 : kPromptEventBudget;
+    return runBudget(model).promptEvents;
 }
 
 QStringList GeneratorService::allModels() const {
@@ -489,15 +516,9 @@ MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int con
         r.error = tr("No document is open.");
         return r;
     }
-    Selection *sel = Selection::forFile(file);
-    QList<NoteOnEvent *> chosen;
+    const QList<NoteOnEvent *> chosen = selectedNotes(file);
     int first = -1, last = -1;
-    for (MidiEvent *ev : sel ? sel->selectedEvents() : QList<MidiEvent *>()) {
-        NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
-        if (!on || !on->offEvent() || on->channel() < 0 || on->channel() > 15) {
-            continue;
-        }
-        chosen << on;
+    for (NoteOnEvent *on : chosen) {
         first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
         last = qMax(last, on->offEvent()->midiTime());
     }
@@ -510,7 +531,21 @@ MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int con
     const int bar = file->measure(first, &barStart, &barEnd);
     options.startTick = file->startTickOfMeasure(qMax(1, bar - qMax(0, contextBars)));
     options.endTick = last;
-    options.maxEvents = maxEvents > 0 ? maxEvents : kPromptEventBudget;
+    // \a maxEvents is what the model READS before the first chosen note (on
+    // the processor less than on the graphics card). The bars of the selection
+    // themselves come on top: the model goes through them note by note, up to
+    // the most a prompt holds. So the context is cut by whole bars - reported
+    // as barsDropped - instead of in the middle of a bar by the model's
+    // window, and a long selection is not shortened by a short window.
+    const int reads = maxEvents > 0 ? maxEvents : kPromptEventBudget;
+    options.maxEvents = reads;
+    MidiSnippet::Options selectionOnly = options;
+    selectionOnly.startTick = barStart;
+    selectionOnly.maxEvents = 1 << 30;
+    const MidiSnippet::Result selectionBars = MidiSnippet::build(file, selectionOnly);
+    if (selectionBars.ok) {
+        options.maxEvents = qMax(reads, qMin(reads + selectionBars.eventCount, kRepitchEventBudget));
+    }
     r = MidiSnippet::build(file, options);
     if (!r.ok) {
         return r;
@@ -583,6 +618,11 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     job.origin = origin;
     if (continueJob) {
         job.prompt = prompt;
+    }
+    if (repitchJob) {
+        // the prompt was just made from this selection: what did not fit into
+        // it is told with the result, not kept quiet
+        job.repitchSelected = qMax(int(selectedNotes(origin).size()), int(request.repitch.size()));
     }
     job.running = true;
     _jobs.append(job);
@@ -687,12 +727,32 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
         }
         s[QStringLiteral("prompt")] = p;
     }
+    if (job.mode == MidiComposerBackend::Mode::Inpaint) {
+        // how much of the selection the model got: a long one loses its first
+        // bars to the model's reach, and nobody would know
+        QJsonObject p;
+        p[QStringLiteral("selectedNotes")] = qMax(job.repitchSelected, int(job.request.repitch.size()));
+        p[QStringLiteral("notesSent")] = int(job.request.repitch.size());
+        if (job.prompt.barsDropped > 0) {
+            p[QStringLiteral("barsDroppedToFit")] = job.prompt.barsDropped;
+        }
+        s[QStringLiteral("prompt")] = p;
+    } else {
+        // more events asked for than one run writes: the variants are shorter
+        // than the request says - told here instead of ending in silence
+        const int most = runBudget(job.request.model, job.mode == MidiComposerBackend::Mode::Continue
+                                                          ? job.prompt.eventCount : -1).generateEvents;
+        if (job.request.generateEvents > most) {
+            s[QStringLiteral("lengthAsked")] = job.request.generateEvents;
+            s[QStringLiteral("lengthPerRunMaximum")] = most;
+        }
+    }
     if (!job.error.isEmpty()) {
         s[QStringLiteral("error")] = job.error;
     }
     QJsonArray variants;
     for (int i = 0; i < job.variants.size(); ++i) {
-        variants.append(variantSummary(job, i));
+        variants.append(wholeVariantSummary(job, i));
     }
     s[QStringLiteral("variants")] = variants;
     return s;
@@ -732,7 +792,7 @@ QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int
     if (!a.ok) {
         return failure(tr("The variant is not a readable MIDI file."));
     }
-    const TickMapper map{job, a};
+    const TickMapper map{job, a.ticksPerQuarter, a.meterNumerator, a.meterDenominator};
     const int limit = qBound(1, maxNotes, 2000);
     QJsonArray notes;
     for (const GeneratedSplice::NoteInfo &n : a.notes) {

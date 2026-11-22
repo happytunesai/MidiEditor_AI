@@ -17,6 +17,8 @@
  * the notes still sounding at a chunk's end are forced as the next chunk's
  * opening tokens ("prelude forcing"), so one state machine
  * (MuScriptorTokens::OpenNoteTracker) serves both the decoding and the forcing.
+ * The front end always runs on the processor; while the graphics card writes
+ * a chunk, it already prepares the next one.
  *
  * Not thread-affine: TranscribeService runs it in a worker thread. Built only
  * with ONNX Runtime (MIDIEDITOR_NATIVE_GENERATOR); otherwise load() says so.

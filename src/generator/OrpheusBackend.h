@@ -131,6 +131,38 @@ public:
     /** Orpheus counts tokens (about 2.2 per note), the request counts events
      *  (notes): tokens for \a events, within the Space's limits. */
     static int tokensFor(int events, const Schema &schema);
+    /** The same within \a maxTokens (a run on this PC: nativeMaxTokens()). */
+    static int tokensFor(int events, int maxTokens);
+    /** Events (notes) that \a tokens are, at the same rate. */
+    static int eventsFor(int tokens);
+
+    /** The model's sequence length (its position tables): the prompt window,
+     *  the new tokens and the end token share it. */
+    static constexpr int kContextTokens = 8192;
+    /** New tokens one run on this PC can write behind a prompt window of
+     *  \a window tokens. The Space's own limit (Schema::maxGenerateTokens, its
+     *  slider) is not the model's: a native run that asked for a section's
+     *  events and got the Space's default stopped at less than half of them. */
+    static int nativeMaxTokens(int window);
+    /** The prompt window of a run on this PC: the graphics card's or the processor's. */
+    static int nativeWindow(bool onGpu);
+
+    /** What one run reads and writes, in events (notes). */
+    struct Budget {
+        int promptEvents = 0;     ///< of the song before: more is cut from the front, by whole bars
+        int generateEvents = 0;   ///< new ones at most
+    };
+    /** On the Space (\a native false: \a schema's limits) or on this PC, on
+     *  the graphics card or the processor. \a promptEvents, when known (>= 0):
+     *  the prompt the run gets - on this PC a shorter prompt leaves more of
+     *  the sequence for new notes; unknown = a prompt that fills the window.
+     *  Pure. */
+    static Budget budgetFor(bool native, bool onGpu, const Schema &schema, int promptEvents = -1);
+    /** For \a model as it would run now (a native model: on the preferred device). */
+    static Budget budget(const QString &model, int promptEvents = -1);
+    /** Empty, or a sentence for the status line: fewer notes than \a events
+     *  can be written in one run of \a maxTokens tokens. */
+    static QString shortRunNote(int events, int maxTokens);
 
     /** Inpainting, the pure part: which tokens of \a t are the chosen \a notes'
      *  pitches (masked, with the range of their instrument), on a sequence cut

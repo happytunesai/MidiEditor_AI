@@ -26,6 +26,9 @@
 
 #include <QByteArray>
 #include <QHash>
+#include <QList>
+#include <QMap>
+#include <QSet>
 #include <QString>
 #include <QVector>
 
@@ -82,7 +85,12 @@ struct Analysis {
     /** With a prompt: the NEW notes only, channels mapped back exactly as
      *  plan() maps them. Without one (compose): every note. Sorted by tick. */
     QList<NoteInfo> notes;
-    QHash<int, int> programs;   ///< channel -> first program change in the file
+    /** The instrument of each channel, keyed like NoteInfo::channel. With a
+     *  prompt: the DOCUMENT channels with their programs in the prompt (the
+     *  model's output numbers its channels anew - looked up by a document
+     *  channel, its own numbers name another instrument). Without one: the
+     *  first program change in the file. */
+    QHash<int, int> programs;
     int promptNotesFound = 0;
     int promptNotesMissing = 0;
     int droppedNotes = 0;       ///< new notes on channels that cannot be mapped back
@@ -113,11 +121,58 @@ struct DrumParts {
 /** The General MIDI drum notes of channel 10 by part. */
 DrumParts drumParts(const QList<NoteInfo> &drums);
 
-/** Share (0-1) of \a a's onsets that \a b doubles: a note of \a b starting
- *  within \a tolerance ticks at the same pitch class (unison or octaves). */
+/** Share (0-1) of \a a's onsets where \a b doubles its line: \a a plays one
+ *  pitch class there and \a b, within \a tolerance ticks, plays that pitch
+ *  class and no other (unison or octaves). A chord is no doubling, on either
+ *  side: a piano chord over the bass's root, or two instruments sharing a
+ *  chord, add harmony - only a line copied note for note adds nothing. */
 double doubling(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance);
 /** Share (0-1) of \a a's onsets that \a b also has (within \a tolerance). */
 double sameRhythm(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance);
+
+// ---- one variant, measured where it is placed - pure ---------------------------
+
+/** The part of a variant that counts: the notes starting in the window on
+ *  the channels that are placed. Whatever else the file holds - the bars
+ *  before the section, a count-in, continued instruments that are not kept -
+ *  never reaches the document and must not be judged or described. */
+struct MetricsScope {
+    int startTick = 0;        ///< the variant's ticks; notes before it are left out
+    int endTick = 0;          ///< exclusive; <= startTick = to the end of the variant
+    bool placedOnly = false;  ///< only \a channels are placed (false: every channel is)
+    QSet<int> channels;       ///< numbered like NoteInfo::channel
+};
+
+struct VoicePair {
+    int upper = -1;      ///< the higher voice (mean pitch): "upper doubles lower"
+    int lower = -1;
+    double share = 0.0;  ///< 0-1
+};
+
+/** What a variant does inside a MetricsScope - computed once, and the one
+ *  source of both the variant score and the summaries a language model (or
+ *  an MCP client) reads, so the two never describe different notes. */
+struct Metrics {
+    int ticksPerQuarter = 0;
+    int meterNumerator = 4;
+    int meterDenominator = 4;
+    QMap<int, QList<NoteInfo>> voices;  ///< channel -> its notes in the scope, in the analysis' order
+    QHash<int, int> programs;           ///< Analysis::programs
+    int notes = 0;                      ///< all of them
+    int firstTick = -1;                 ///< first / last onset, -1 without notes
+    int lastTick = -1;
+    DrumParts drums;                    ///< channel 9
+    /** Among the pitched voices with 8 notes or more: pairs where one doubles
+     *  the other's line at half of its onsets or more; of the others, pairs
+     *  that move in the same rhythm (80 %). */
+    QList<VoicePair> doublings;
+    QList<VoicePair> lockstep;
+    VoicePair strongestDoubling;        ///< share 0 = no pair doubles anywhere
+    int promptNotesMissing = 0;         ///< of the whole variant (Analysis)
+    int droppedNotes = 0;
+};
+
+Metrics metrics(const Analysis &analysis, const MetricsScope &scope = MetricsScope());
 
 } // namespace GeneratedSplice
 

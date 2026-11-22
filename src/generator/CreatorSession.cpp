@@ -279,9 +279,26 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     } else {
         // the model writes every channel of the prompt: the length follows all of them
         r.mode = MidiComposerBackend::Mode::Continue;
-        voices = int(prompt.channels.size()) + (prompt.channels.contains(9) ? 1 : 0);
+        voices = SongPlan::continuedVoices(prompt.channels);
     }
-    r.generateEvents = qBound(128, int(std::lround(double(bars + 1) * quartersPerBar * qMax(1, voices) * 2.5)), 1024);
+    // What one run of this model writes on this device. A range that needs
+    // more would be cleared on the written channels and filled only at its
+    // start - the rest silent. Refused with the number of bars that fit, so
+    // the asker writes the range in parts (each continues the one before).
+    const GeneratorService::RunBudget budget = GeneratorService::runBudget(r.model, compose ? -1 : prompt.eventCount);
+    const int runBars = SongPlan::barsFor(budget.generateEvents, quartersPerBar, voices);
+    if (bars > runBars) {
+        *error = compose
+            ? tr("%1 bars are too many for one run: the model writes about %2 bars for %3 voices. Ask for at "
+                 "most %2 bars, then for the next bars from there.")
+                  .arg(bars).arg(runBars).arg(voices)
+            : tr("%1 bars are too many for one run: the model continues every instrument that plays before "
+                 "the bars (%3 voices), not only the written channels, and writes about %2 bars of that. Ask "
+                 "for at most %2 bars, then for the next bars from there.")
+                  .arg(bars).arg(runBars).arg(voices);
+        return false;
+    }
+    r.generateEvents = SongPlan::eventsFor(bars, quartersPerBar, voices, budget.generateEvents);
 
     _request = request;
     _done = std::move(done);
@@ -393,6 +410,8 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
             in.sectionStartTick = SongPlan::entryTick(a, in.ticksPerBar);
             in.wantedPrograms = _layout.programs;
             in.wantDrums = _layout.drums;
+            in.placedOnly = true;
+            in.placedChannels = SongAssembly::composedChannels(a, _layout, _channels);
         } else {
             in.gridPerQuarter = promptGrid; // the document's own grid
             in.sectionStartTick = int(std::lround(double(_request.startTick - job.prompt.startTick)
@@ -400,6 +419,12 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
                                                   / double(qMax(1, job.prompt.ticksPerQuarter))));
             in.wantedChannels = QList<int>(_channels.begin(), _channels.end());
             in.wantDrums = _channels.contains(9);
+            // The model continued every instrument it heard, fillVariant()
+            // keeps the written channels: only those are judged. A new string
+            // part is not "covering the bars" because the vocal line that is
+            // thrown away does, and drums that are not written are no topic.
+            in.placedOnly = true;
+            in.placedChannels = _channels;
         }
         _entryTicks << (_compose ? in.sectionStartTick : 0);
         SongPlan::Score score = SongPlan::scoreVariant(a, in);
@@ -619,6 +644,15 @@ bool CreatorSession::choose(int variant, QString *error) {
     r[QStringLiteral("tracks")] = channelText();
     r[QStringLiteral("score")] = _scores.value(variant).total;
     r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
+    // a variant that stops before the range does: the asker hears it instead
+    // of reporting bars as written that are silent
+    const int emptyTail = _scores.value(variant).emptyTailBars;
+    if (emptyTail > 0) {
+        r[QStringLiteral("emptyBarsAtEnd")] = emptyTail;
+        r[QStringLiteral("emptyBarsNote")] =
+            tr("The kept variant has no notes in the last %1 bar(s) of the range - the written channels are "
+               "silent there. write_passage for those bars continues from it.").arg(emptyTail);
+    }
     r[QStringLiteral("how")] = _compose ? QStringLiteral("composed (nothing played before the bars)")
                                         : QStringLiteral("continued the bars before");
     r[QStringLiteral("note")] = tr("The user listened to the variants and kept v%1 for bars %2-%3. One undo step "

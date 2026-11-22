@@ -576,6 +576,47 @@ private slots:
         QVERIFY(!b.valid);
         QVERIFY(b.error.contains("13"));
     }
+
+    // What one run reads and writes. A run on this PC is limited by the
+    // model's sequence, not by the Space's slider: with the Space's default of
+    // 1024 tokens a 16-bar section (1020 events) got less than half its notes
+    // and ended in silence.
+    void budget_spaceAndThisPc() {
+        const OrpheusBackend::Schema space{}; // the Space's limits as they are without its /config
+        QCOMPARE(OrpheusBackend::tokensFor(1020, space), 1024);
+        const int onProcessor = OrpheusBackend::nativeMaxTokens(OrpheusGenerator::kWindow);
+        QCOMPARE(onProcessor, 8192 - 2048 - 1);
+        QCOMPARE(OrpheusBackend::tokensFor(1020, onProcessor), 2244); // all of them
+        QCOMPARE(OrpheusBackend::tokensFor(100, onProcessor), 220);
+        QCOMPARE(OrpheusBackend::tokensFor(1, onProcessor), 64);
+        // behind a full prompt window on the graphics card there is less room
+        QCOMPARE(OrpheusBackend::nativeMaxTokens(OrpheusGenerator::kGpuWindow), 8192 - 6656 - 1);
+        QCOMPARE(OrpheusBackend::nativeWindow(false), int(OrpheusGenerator::kWindow));
+        QCOMPARE(OrpheusBackend::nativeWindow(true), int(OrpheusGenerator::kGpuWindow));
+        QCOMPARE(OrpheusBackend::eventsFor(1024), 465);
+
+        // the Space: its prompt window, its slider
+        const OrpheusBackend::Budget onSpace = OrpheusBackend::budgetFor(false, false, space);
+        QCOMPARE(onSpace.promptEvents, 2000);
+        QCOMPARE(onSpace.generateEvents, 465);
+        // the processor's window holds a third of that at three tokens a note:
+        // the prompt is cut by whole bars before the model cuts it anywhere
+        const OrpheusBackend::Budget cpu = OrpheusBackend::budgetFor(true, false, space);
+        QCOMPARE(cpu.promptEvents, 650);
+        QVERIFY(cpu.promptEvents * 3 < OrpheusGenerator::kWindow);
+        QCOMPARE(cpu.generateEvents, 2792); // 6143 tokens
+        // the graphics card reads all of it; what it writes depends on the prompt
+        const OrpheusBackend::Budget gpu = OrpheusBackend::budgetFor(true, true, space);
+        QCOMPARE(gpu.promptEvents, 2000);
+        QCOMPARE(gpu.generateEvents, 697);  // behind a full window: 1535 tokens
+        QCOMPARE(OrpheusBackend::budgetFor(true, true, space, 800).generateEvents, 2603); // behind 2464 tokens
+
+        // more asked for than one run writes: said, with the number that fits
+        QVERIFY(OrpheusBackend::shortRunNote(100, 1024).isEmpty());
+        QVERIFY(OrpheusBackend::shortRunNote(465, 1024).isEmpty());
+        const QString note = OrpheusBackend::shortRunNote(1000, 1024);
+        QVERIFY2(note.contains("465") && note.contains("1000"), qPrintable(note));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestOrpheus)

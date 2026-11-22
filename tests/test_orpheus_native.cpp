@@ -13,7 +13,9 @@
  *
  *  1. greedy continuation of prompt.txt = greedy_ort.txt (and a batch's rows agree);
  *  2. inpainting: greedy choice of the masked pitches = infill_ort.txt;
- *  3. ten sampled variants of 256 tokens: time and well-formed tokens.
+ *  3. one reading of the prompt shared by all variants against every variant
+ *     reading it: the same tokens, greedy and sampled, composing and inpainting;
+ *  4. ten sampled variants of 256 tokens: time and well-formed tokens.
  */
 
 #include <QtTest/QtTest>
@@ -136,6 +138,62 @@ private slots:
                 else QCOMPARE(row[i], prompt[i]);
             }
         }
+    }
+
+    void sharedPrefill_matchesEveryRowReadingThePrompt() {
+        // The variants share one reading of the prompt (row 0 reads it, the others get
+        // copies of its cache - on the graphics card too). That must not change what
+        // comes out: the same jobs with every variant reading the prompt itself give
+        // the same tokens. (The lengths read here - prompt.txt, and infill_ort.txt up
+        // to its first mask - are none of those at which the processor's 4-bit kernels
+        // round a single last row of a block of 128 on its own.)
+        const QVector<int> prompt = readRows(QDir(_dir).filePath(QStringLiteral("prompt.txt"))).value(0);
+        QVERIFY(!prompt.isEmpty());
+        QString error;
+        QElapsedTimer t;
+        OrpheusGenerator::Settings fast;
+        fast.tokens = 32;
+        fast.batch = 3;
+        fast.temperature = 0.0f;
+        OrpheusGenerator::Settings plain = fast;
+        plain.reference = true;
+        t.start();
+        const QVector<QVector<int>> greedyFast = _gen.generate(prompt, fast, {}, &error);
+        const qint64 fastMs = t.restart();
+        QVERIFY2(greedyFast.size() == 3, qPrintable(error));
+        const QVector<QVector<int>> greedyPlain = _gen.generate(prompt, plain, {}, &error);
+        const qint64 plainMs = t.elapsed();
+        QVERIFY2(greedyPlain.size() == 3, qPrintable(error));
+        qInfo("3 variants x 32 tokens after %d prompt tokens: %lld ms, every row reading the prompt %lld ms",
+              int(prompt.size()), fastMs, plainMs);
+        QCOMPARE(greedyFast, greedyPlain);
+        // sampled: the same draws in the same order
+        fast.temperature = plain.temperature = 0.9f;
+        fast.topP = plain.topP = 0.96f;
+        fast.seed = plain.seed = 11;
+        const QVector<QVector<int>> sampledFast = _gen.generate(prompt, fast, {}, &error);
+        QVERIFY2(sampledFast.size() == 3, qPrintable(error));
+        QCOMPARE(sampledFast, _gen.generate(prompt, plain, {}, &error));
+
+        // inpainting starts from the same shared reading
+        const QVector<QVector<int>> ref = readRows(QDir(_dir).filePath(QStringLiteral("infill_ort.txt")));
+        QCOMPARE(ref.size(), 4);
+        QVector<OrpheusGenerator::Masked> masked;
+        for (int index : ref[1]) masked << OrpheusGenerator::Masked{index, ref[2][0], ref[2][1]};
+        OrpheusGenerator::Settings s;
+        s.batch = 3;
+        s.temperature = 0.0f;
+        OrpheusGenerator::Settings p = s;
+        p.reference = true;
+        const QVector<QVector<int>> pitches = _gen.infill(ref[0], masked, s, {}, &error);
+        QVERIFY2(pitches.size() == 3, qPrintable(error));
+        QCOMPARE(pitches, _gen.infill(ref[0], masked, p, {}, &error));
+        s.temperature = p.temperature = 1.0f;
+        s.topP = p.topP = 0.96f;
+        s.seed = p.seed = 5;
+        const QVector<QVector<int>> drawn = _gen.infill(ref[0], masked, s, {}, &error);
+        QVERIFY2(drawn.size() == 3, qPrintable(error));
+        QCOMPARE(drawn, _gen.infill(ref[0], masked, p, {}, &error));
     }
 
     void sampledVariants_areWellFormed() {

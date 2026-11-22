@@ -47,6 +47,8 @@ public:
      *  that fails the processor, and deviceNote() says why. */
     bool load(const QString &dir, QString *error, bool gpu = false);
     QString loadedFolder() const;
+    /** The loaded model runs on the graphics card. */
+    bool usesGpu() const;
     QString deviceNote() const;
 
     struct Settings {
@@ -59,9 +61,15 @@ public:
         bool allowControllers = false;
         bool allowPatchChange = true;
         QVector<int> disabledChannels;  ///< channels the model may not use
+        /** The plain loop: every variant reads the prompt itself, and nothing
+         *  stays on the graphics card between two runs. Slower, the same
+         *  variants - what the tests hold the usual way against. */
+        bool reference = false;
     };
     /** Continues \a prompt; returns the NEW rows of every variant. \a progress
-     *  gets the events done so far and returns false to cancel. */
+     *  gets the events done so far and returns false to cancel. The variants
+     *  share one reading of the prompt; on the graphics card the model's cache
+     *  stays in the card's memory from step to step. */
     QVector<MidiTokenizer::Rows> generate(const MidiTokenizer::Rows &prompt, const Settings &settings,
                                           const std::function<bool(int)> &progress, QString *error);
 

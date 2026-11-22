@@ -570,9 +570,37 @@ QList<int> SongPlan::candidates(const QList<Score> &scores, int max, double minC
     return order;
 }
 
-int SongPlan::defaultLength(const Plan &plan, const Section &section) {
+namespace {
+
+// Measured on full-band output: about 2.2 events per voice and quarter note.
+constexpr double kEventsPerVoiceQuarter = 2.2;
+// What is asked for leaves some slack: too few events leave the section's
+// last bars empty, too many are only cut.
+constexpr double kBudgetPerVoiceQuarter = 2.5;
+
+} // namespace
+
+int SongPlan::eventsFor(int bars, double quartersPerBar, int voices, int maxEvents) {
+    // one bar more for a compose variant's count-in (or a continuation that starts late)
+    const double events = double(qMax(1, bars) + 1) * quartersPerBar * double(qMax(1, voices))
+                          * kBudgetPerVoiceQuarter;
+    const int most = qMax(128, maxEvents);
+    return qBound(128, int(std::lround(qMin(events, double(most)))), most);
+}
+
+int SongPlan::continuedVoices(const QList<int> &promptChannels) {
+    return qMax(2, int(promptChannels.size()) + (promptChannels.contains(9) ? 1 : 0));
+}
+
+int SongPlan::barsFor(int maxEvents, double quartersPerBar, int voices) {
+    const double perBar = quartersPerBar * double(qMax(1, voices)) * kEventsPerVoiceQuarter;
+    return perBar > 0.0 ? qMax(1, int(std::floor(double(qMax(0, maxEvents)) / perBar))) : 1;
+}
+
+int SongPlan::defaultLength(const Plan &plan, const Section &section, int promptVoices, int maxEvents) {
+    const int most = qMax(128, maxEvents);
     if (section.length > 0) {
-        return qBound(16, section.length, 1024);
+        return qBound(16, section.length, most);
     }
     int voices = 0;
     int bars = section.bars;
@@ -582,14 +610,15 @@ int SongPlan::defaultLength(const Plan &plan, const Section &section) {
     if (section.source == Source::Compose) {
         voices = int((section.instruments.isEmpty() ? plan.band : section.instruments).size())
                  + (section.drums && plan.hasDrums() ? 2 : 0);
+    } else if (promptVoices > 0) {
+        // The model continues what it hears, not the plan: after an intro of
+        // one instrument a budget for the whole band is several times what
+        // gets written - generated, paid for with time and quota, then cut.
+        voices = promptVoices;
     } else {
         voices = int(plan.band.size()) + (plan.hasDrums() ? 2 : 0);
     }
-    // Measured on full-band output: about 2.2 events per voice and quarter
-    // note; one bar more for a compose variant's count-in (or a continuation
-    // that starts late). Too few events leave the section's last bars empty.
-    const double events = double(bars + 1) * plan.quartersPerBar() * double(qMax(1, voices)) * 2.5;
-    return qBound(128, int(std::lround(events)), 1024);
+    return eventsFor(bars, plan.quartersPerBar(), voices, most);
 }
 
 bool SongPlan::keySignature(const QString &key, int *sharps, bool *minor) {
@@ -651,27 +680,45 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     }
     const int start = in.sectionStartTick;
     const int end = start + in.sectionBars * in.ticksPerBar;
+    // Only what is placed is judged: the notes that start in the section, on
+    // the channels that are kept. A continuation carries every instrument the
+    // model heard - the ones the placement drops (the vocal line next to a
+    // new part, the full band before a breakdown) would fill the bars, be the
+    // "lead" and set the harmony of a variant whose kept part stops early.
+    GeneratedSplice::MetricsScope scope;
+    scope.startTick = start;
+    scope.endTick = end;
+    scope.placedOnly = in.placedOnly;
+    scope.channels = in.placedChannels;
+    s.metrics = GeneratedSplice::metrics(a, scope);
+    const QMap<int, QList<GeneratedSplice::NoteInfo>> &byChannel = s.metrics.voices;
+    if (byChannel.isEmpty()) {
+        s.emptyTailBars = in.sectionBars;
+        s.reason = QStringLiteral("no notes for the section's instruments");
+        return s;
+    }
     // A bar counts as covered when a pitched note sounds in it (a held chord
     // covers the bars it spans); a count-in of drums alone does not - only
     // when the variant has no pitched notes at all, the drums count.
     QSet<int> pitchedBars, drumBars;
-    QHash<int, QList<GeneratedSplice::NoteInfo>> byChannel;
-    for (const GeneratedSplice::NoteInfo &n : a.notes) {
-        if (n.tick < start || n.tick >= end) {
-            continue;
-        }
-        byChannel[n.channel].append(n);
-        if (n.channel == 9) {
-            drumBars.insert((n.tick - start) / in.ticksPerBar);
-            continue;
-        }
-        const int last = qMin(end, n.tick + qMax(1, n.duration)) - 1;
-        for (int bar = (n.tick - start) / in.ticksPerBar; bar <= (last - start) / in.ticksPerBar; ++bar) {
-            pitchedBars.insert(bar);
+    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        for (const GeneratedSplice::NoteInfo &n : it.value()) {
+            if (it.key() == 9) {
+                drumBars.insert((n.tick - start) / in.ticksPerBar);
+                continue;
+            }
+            const int last = qMin(end, n.tick + qMax(1, n.duration)) - 1;
+            for (int bar = (n.tick - start) / in.ticksPerBar; bar <= (last - start) / in.ticksPerBar; ++bar) {
+                pitchedBars.insert(bar);
+            }
         }
     }
     const QSet<int> &bars = pitchedBars.isEmpty() ? drumBars : pitchedBars;
     const double coverage = double(bars.size()) / double(in.sectionBars);
+    int lastCoveredBar = -1;
+    for (int bar : bars) {
+        lastCoveredBar = qMax(lastCoveredBar, bar);
+    }
 
     int wanted = 0, present = 0;
     if (!in.wantedPrograms.isEmpty()) {
@@ -692,10 +739,13 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         }
     }
     const double instruments = wanted ? double(present) / double(wanted) : 1.0;
+    // Drums that are neither wanted nor placed say nothing about the variant:
+    // the model continued the beat it heard, and the placement drops it.
+    const bool drumsJudged = in.wantDrums || !in.placedOnly || in.placedChannels.contains(9);
     const bool drumsPresent = byChannel.value(9).size() >= 8;
     // a beat needs its backbone (kick, snare or clap) AND something keeping time
     // (hats or cymbals): hats alone or kick and snare alone are thin
-    const GeneratedSplice::DrumParts drumParts = GeneratedSplice::drumParts(byChannel.value(9));
+    const GeneratedSplice::DrumParts &drumParts = s.metrics.drums;
     const bool hasKick = drumParts.kick >= 2;
     const bool hasSnare = drumParts.snare >= 2;
     const bool timeKept = drumParts.hats + drumParts.cymbals >= 4;
@@ -710,41 +760,20 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         drumsText = missing.isEmpty() ? QStringLiteral("yes") : missing.join(QStringLiteral(", "));
     }
 
-    // independent voices: an instrument doubling another (unison or octaves)
-    // adds no line of its own - and costs a performer
-    double maxDoubling = 0.0;
+    // independent voices: an instrument doubling another's line (unison or
+    // octaves) adds no line of its own - and costs a performer. The pairs come
+    // from the metrics, the same ones the summaries report.
+    const double maxDoubling = s.metrics.strongestDoubling.share;
     QString doublingText;
-    {
-        const int tolerance = qMax(1, a.ticksPerQuarter / 16);
-        const QList<int> channels = byChannel.keys();
+    if (maxDoubling >= 0.5) {
+        // (the programs are keyed like the notes: document channels in a continuation)
         auto name = [&a](int ch) {
             return a.programs.contains(ch) ? MidiFile::gmInstrumentName(a.programs.value(ch))
                                            : QStringLiteral("channel %1").arg(ch);
         };
-        auto meanPitch = [](const QList<GeneratedSplice::NoteInfo> &notes) {
-            double sum = 0.0;
-            for (const GeneratedSplice::NoteInfo &n : notes) sum += n.pitch;
-            return notes.isEmpty() ? 0.0 : sum / double(notes.size());
-        };
-        for (int i = 0; i < channels.size(); ++i) {
-            for (int j = i + 1; j < channels.size(); ++j) {
-                const int x = channels.at(i), y = channels.at(j);
-                if (x == 9 || y == 9) continue;
-                const QList<GeneratedSplice::NoteInfo> &xs = byChannel[x];
-                const QList<GeneratedSplice::NoteInfo> &ys = byChannel[y];
-                if (xs.size() < 8 || ys.size() < 8) continue;
-                const double d = qMax(GeneratedSplice::doubling(xs, ys, tolerance),
-                                      GeneratedSplice::doubling(ys, xs, tolerance));
-                if (d > maxDoubling) {
-                    maxDoubling = d;
-                    // the upper voice doubles the lower one (an accompaniment the bass)
-                    const bool xUpper = meanPitch(xs) >= meanPitch(ys);
-                    doublingText = QStringLiteral("%1 doubles %2 %3%")
-                                       .arg(name(xUpper ? x : y), name(xUpper ? y : x))
-                                       .arg(int(std::lround(d * 100.0)));
-                }
-            }
-        }
+        doublingText = QStringLiteral("%1 doubles %2 %3%")
+                           .arg(name(s.metrics.strongestDoubling.upper), name(s.metrics.strongestDoubling.lower))
+                           .arg(int(std::lround(maxDoubling * 100.0)));
     }
     const double independence = maxDoubling >= 0.5 ? 1.0 - maxDoubling : 1.0;
 
@@ -777,7 +806,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     int leadPitches = 0;
     QString leadText = leadRequested ? QStringLiteral("lead missing") : QStringLiteral("no lead");
     if (lead >= 0) {
-        const QList<GeneratedSplice::NoteInfo> &ln = byChannel[lead];
+        const QList<GeneratedSplice::NoteInfo> ln = byChannel.value(lead);
         QSet<int> pitches;
         QHash<int, int> starts;
         QList<int> sortedPitches;
@@ -842,7 +871,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     // Accuracy shifts weight to "the wanted instruments, in key" (at 0.5 the
     // weights are 0.35 / 0.25 / 0.10 / 0.15 / 0.15).
     const double acc = qBound(0.0, in.accuracy, 1.0);
-    const double wCoverage = 0.35, wDrums = 0.10;
+    const double wCoverage = 0.35, wDrums = drumsJudged ? 0.10 : 0.0;
     const double wMelody = leadRequested ? 0.40 : 0.15; // the tune is what a song needs most
     const double wInstruments = 0.15 + 0.2 * acc;
     const double wScale = 0.05 + 0.2 * acc;
@@ -879,10 +908,14 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         s.total *= 0.6;
     }
     s.coverage = coverage;
-    s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments, drums %5, %6, %7% in key")
-                   .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted)
-                   .arg(drumsText, leadText)
-                   .arg(int(std::lround(scale * 100.0)));
+    s.coveredBars = int(bars.size());
+    s.emptyTailBars = qBound(0, in.sectionBars - 1 - lastCoveredBar, in.sectionBars);
+    s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments")
+                   .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted);
+    if (drumsJudged) {
+        s.reason += QStringLiteral(", drums %1").arg(drumsText);
+    }
+    s.reason += QStringLiteral(", %1, %2% in key").arg(leadText, QString::number(int(std::lround(scale * 100.0))));
     if (continuity >= 0.0) {
         s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
     }

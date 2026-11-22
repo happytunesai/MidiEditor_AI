@@ -168,6 +168,7 @@ void SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &sourc
     emit status(tr("Planning the song with %1...").arg(_ai->model()));
     emit planRequested(_ai->model(), message, false, source);
     emit planBrief(brief, source);
+    _ai->setNextRequestPolicyOverride(false, QString()); // a pick's low effort is not a plan's
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(), message);
 }
 
@@ -188,6 +189,7 @@ void SongBuilder::refinePlan(const QString &planJson, const QString &instruction
     _planText.clear();
     emit status(tr("Changing the plan with %1...").arg(_ai->model()));
     emit planRequested(_ai->model(), instruction.trimmed(), true, source);
+    _ai->setNextRequestPolicyOverride(false, QString()); // a pick's low effort is not a plan's
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(),
                               SongPlan::refineUserMessage(planJson, instruction));
 }
@@ -471,7 +473,6 @@ void SongBuilder::runSection() {
     const QString midiModel = _options.midiModel.isEmpty() ? _plan.model : _options.midiModel;
     const bool orpheus = OrpheusBackend::isOrpheusModel(midiModel);
     request.model = midiModel;
-    request.generateEvents = SongPlan::defaultLength(_plan, s);
     request.temperature = SongPlan::effectiveTemperature(s.temperature, _options.weirdness);
     request.topP = SongPlan::effectiveTopP(_options.weirdness);
     request.topK = SongPlan::effectiveTopK(_options.weirdness);
@@ -521,6 +522,33 @@ void SongBuilder::runSection() {
         request.keySignature = _plan.key;
     } else {
         request.mode = MidiComposerBackend::Mode::Continue;
+    }
+    // The length, now that the model and the prompt are settled: a
+    // continuation writes the voices it hears in the prompt (the announced
+    // ones included), not the plan's whole band - and no more than one run of
+    // this model writes on this device.
+    const int voices = _composing
+        ? int(request.instrumentPrograms.size()) + (request.drumKit != QLatin1String("None") ? 2 : 0)
+        : SongPlan::continuedVoices(prompt.channels);
+    const GeneratorService::RunBudget budget =
+        GeneratorService::runBudget(request.model, _composing ? -1 : prompt.eventCount);
+    SongPlan::Section sized = s;
+    if (_composing) {
+        sized.source = SongPlan::Source::Compose; // also a continue that had nothing to continue
+    } else if (_varyFrom < 0) {
+        sized.source = SongPlan::Source::Continue; // a variation without its original writes every bar
+    }
+    request.generateEvents = SongPlan::defaultLength(_plan, sized, _composing ? 0 : voices, budget.generateEvents);
+    // A section longer than one run fills ends in silence, whatever is asked
+    // for: said before the run and with the section's result.
+    const int newBars = sized.source == SongPlan::Source::Vary ? qMax(1, s.bars - s.keep) : s.bars;
+    _runBars = SongPlan::barsFor(budget.generateEvents, _plan.quartersPerBar(), voices);
+    if (_runBars >= newBars) {
+        _runBars = 0; // one run is enough
+    } else {
+        emit status(tr("Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
+                       "the last bars may stay empty (shorter sections or fewer instruments fill them).")
+                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(_runBars).arg(newBars).arg(voices));
     }
     startGeneration(request, prompt);
 }
@@ -595,6 +623,9 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
             if (_plan.lead >= 0 && in.wantedPrograms.contains(_plan.lead)) {
                 in.leadProgram = _plan.lead; // the tune must be a tune
             }
+            // judged on what placeVariant() puts into the song: the section's band
+            in.placedOnly = true;
+            in.placedChannels = SongAssembly::composedChannels(a, _layout, composeBand(s));
         } else {
             // the new material starts where the prompt ended, in the variant's ticks
             const int newFrom = _varyFrom >= 0 ? _varyFrom + _varyKeepTicks : _tick;
@@ -615,6 +646,15 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
             const int leadChannel = _plan.lead >= 0 ? _layout.channelForProgram(_plan.lead) : -1;
             if (leadChannel >= 0 && in.wantedChannels.contains(leadChannel)) {
                 in.leadChannel = leadChannel; // continuations carry the document's channels
+            }
+            // The model continues every instrument it heard; only the kept
+            // ones reach the song. Judged on all of them, a breakdown whose
+            // bass stops after three bars "covers" the section through the
+            // guitars that are dropped - and its last bars stay silent.
+            const QSet<int> kept = keptChannels();
+            if (!kept.isEmpty()) {
+                in.placedOnly = true;
+                in.placedChannels = kept;
             }
         }
         SongPlan::Score score = SongPlan::scoreVariant(a, in);
@@ -640,6 +680,28 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
 }
 
 void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByScore) {
+    // Only the best by score go to the language model: the Space always returns
+    // 8 (its batch size), the weakest practically never win, and half the
+    // variants is half the tokens of every pick.
+    // (and of those, only the ones that fill the section when some do - a
+    // short variant leaves its last bars silent)
+    _offered.clear();
+    for (int i : SongPlan::candidates(_scores, kVariantsForThePick)) {
+        if (i < job.variants.size()) _offered.append(i);
+    }
+    if (_offered.size() <= 1) {
+        // One candidate (or none): whatever the language model answered, this
+        // variant would be placed - the request would only cost its round
+        // trip and its tokens.
+        if (_options.userPicks) {
+            offerPick(job, -1, QString());
+            return;
+        }
+        place(job, bestByScore, tr("score %1 (the only variant that fills the section): %2")
+                                    .arg(_scores.at(bestByScore).total, 0, 'f', 2)
+                                    .arg(_scores.at(bestByScore).reason));
+        return;
+    }
     if (_aiTask != AiTask::None || !prepareLanguageModel()) {
         if (_options.userPicks) {
             offerPick(job, -1, QString());
@@ -667,32 +729,29 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
                         : _varyFrom >= 0 ? QStringLiteral("a variation of %1: its first bars, then new").arg(s.repeatOf)
                                          : QStringLiteral("continues the song"),
                         s.intent.isEmpty() ? QStringLiteral("-") : s.intent);
-    // Only the best by score go to the language model: the Space always returns
-    // 8 (its batch size), the weakest practically never win, and half the
-    // variants is half the tokens of every pick.
-    // (and of those, only the ones that fill the section when some do - a
-    // short variant leaves its last bars silent)
-    const QJsonArray summaries = GeneratorService::jobSummary(job).value(QStringLiteral("variants")).toArray();
-    _offered.clear();
-    for (int i : SongPlan::candidates(_scores, kVariantsForThePick)) {
-        if (i < summaries.size()) _offered.append(i);
-    }
     if (_index == 0) {
         message += tr("This is the FIRST section: every later section continues it. A lead with 4 or fewer "
                       "distinct pitches, a lead repeating a short figure, or many notes off the grid is out "
                       "when another variant avoids it.\n");
     }
-    message += QStringLiteral("Variants (the %1 best of %2 by score):\n").arg(_offered.size()).arg(summaries.size());
+    // The numbers are the ones each score was made from: the section's bars
+    // and the instruments that are kept - not the count-in, the bars past the
+    // section's end or continued instruments that the placement drops.
+    message += QStringLiteral("Variants (the %1 best of %2 by score; each described by the notes that would be "
+                              "placed):\n").arg(_offered.size()).arg(job.variants.size());
     for (int i : _offered) {
         message += QStringLiteral("v%1 score %2 (%3): %4\n")
                        .arg(i + 1).arg(_scores.at(i).total, 0, 'f', 2).arg(_scores.at(i).reason,
-                            QString::fromUtf8(QJsonDocument(summaries.at(i).toObject())
+                            QString::fromUtf8(QJsonDocument(GeneratorService::variantSummary(job, i, _scores.at(i).metrics))
                                                   .toJson(QJsonDocument::Compact)));
     }
     _pendingJob = job;
     _aiTask = AiTask::Pick;
     emit status(tr("Section %1/%2: %3 - the language model picks a variant...")
                     .arg(_index + 1).arg(_plan.sections.size()).arg(s.name));
+    // A pick is one small JSON answer from numbers: asked with low effort,
+    // whatever effort is set for MidiPilot's agent work.
+    _ai->setNextRequestPolicyOverride(false, QStringLiteral("low"));
     _ai->sendRequest(pickSystemPrompt(), QJsonArray(), message);
 }
 
@@ -803,16 +862,8 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
     int notes = 0;
     if (_composing) {
         // the section's own band only (Orpheus may add instruments of its own)
-        QSet<int> band;
-        for (int program : (s.instruments.isEmpty() ? _plan.band : s.instruments)) {
-            const int ch = _layout.channelForProgram(program);
-            if (ch >= 0) band.insert(ch);
-        }
-        if (s.drums && _layout.drums) {
-            band.insert(9);
-        }
         notes = SongAssembly::placeComposed(_song, generated, _layout, _tracks, start, end, label,
-                                            _entryTicks.value(variant, 0), band);
+                                            _entryTicks.value(variant, 0), composeBand(s));
     } else {
         const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, job.prompt,
                                                                  QStringLiteral("v%1").arg(variant + 1));
@@ -823,12 +874,30 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
                                                      start + _varyKeepTicks, end, label, start - _varyFrom);
         } else if (plan.ok) {
             notes = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks, start, end, label, 0,
-                                                    _sectionChannels);
+                                                    keptChannels());
         }
     }
     // the song holds copies: the variant's own events go with its file
     GeneratorService::freeVariant(generated);
     return notes;
+}
+
+QSet<int> SongBuilder::composeBand(const SongPlan::Section &s) const {
+    QSet<int> band;
+    for (int program : (s.instruments.isEmpty() ? _plan.band : s.instruments)) {
+        const int ch = _layout.channelForProgram(program);
+        if (ch >= 0) band.insert(ch);
+    }
+    if (s.drums && _layout.drums) {
+        band.insert(9);
+    }
+    return band;
+}
+
+QSet<int> SongBuilder::keptChannels() const {
+    // a variation plays every channel (its _sectionChannels only announce the
+    // original's band to the model)
+    return _varyFrom >= 0 ? QSet<int>() : _sectionChannels;
 }
 
 QString SongBuilder::variantLabel(int variant) const {
@@ -851,6 +920,15 @@ void SongBuilder::completeSection(const GeneratorService::Job &job, int variant,
                                        : OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
                                                                                           : QStringLiteral("midi-composer"))
                 .arg(variant + 1).arg(why);
+    // A variant that stops before the section does leaves silent bars in the
+    // song: said with the result (and in the tool's report), not found by ear.
+    r.emptyBarsAtEnd = qBound(0, _scores.value(variant).emptyTailBars, s.bars);
+    if (r.emptyBarsAtEnd > 0) {
+        r.how += _runBars > 0
+            ? tr(" - the last %1 of its %2 bars are empty: one run of the model writes about %3 bars for this "
+                 "band").arg(r.emptyBarsAtEnd).arg(s.bars).arg(_runBars)
+            : tr(" - the last %1 of its %2 bars are empty").arg(r.emptyBarsAtEnd).arg(s.bars);
+    }
     advance(r);
 }
 
@@ -1098,6 +1176,14 @@ bool SongBuilder::handOver(QString *error) {
     _waitingForPick = false;
     emit status(_options.aiPicks ? tr("The language model picks the remaining sections.")
                                  : tr("The score picks the remaining sections."));
+    if (_options.aiPicks && _suggested < 0) {
+        // No suggestion for this section (its request failed, or its answer
+        // could not be read): "the language model picks this section" is kept
+        // by asking it now - not by quietly taking the score's variant.
+        const GeneratorService::Job job = _pendingJob;
+        askLanguageModel(job, variant);
+        return true;
+    }
     place(_pendingJob, variant, why);
     return true;
 }
@@ -1127,14 +1213,19 @@ void SongBuilder::finishSong() {
     }
     SongAssembly::addMarkers(_song, markers, tr("Song: section markers"));
     _running = false;
-    int bars = 0;
+    int bars = 0, endingEmpty = 0;
     for (const SectionResult &r : _results) {
         bars += r.bars;
+        if (r.emptyBarsAtEnd > 0) ++endingEmpty;
     }
     const int seconds = int(std::lround(double(bars) * _plan.quartersPerBar() * 60.0 / double(_plan.bpm)));
-    emit finished(tr("\"%1\" is done: %2 sections, %3 bars, about %4:%5.")
-                      .arg(_plan.title).arg(_results.size()).arg(bars).arg(seconds / 60)
-                      .arg(seconds % 60, 2, 10, QLatin1Char('0')));
+    QString summary = tr("\"%1\" is done: %2 sections, %3 bars, about %4:%5.")
+                          .arg(_plan.title).arg(_results.size()).arg(bars).arg(seconds / 60)
+                          .arg(seconds % 60, 2, 10, QLatin1Char('0'));
+    if (endingEmpty > 0) {
+        summary += tr(" %1 section(s) end with empty bars - the list says which.").arg(endingEmpty);
+    }
+    emit finished(summary);
 }
 
 void SongBuilder::fail(const QString &error) {
@@ -1155,8 +1246,12 @@ QJsonObject SongBuilder::report(MainWindow *mainWindow) const {
     QJsonArray sections;
     for (const SectionResult &s : _results) {
         bars += s.bars;
-        sections.append(QJsonObject{{"name", s.name}, {"firstBar", s.firstBar}, {"bars", s.bars},
-                                    {"notes", s.notes}, {"how", s.how}});
+        QJsonObject section{{"name", s.name}, {"firstBar", s.firstBar}, {"bars", s.bars},
+                            {"notes", s.notes}, {"how", s.how}};
+        if (s.emptyBarsAtEnd > 0) {
+            section[QStringLiteral("emptyBarsAtEnd")] = s.emptyBarsAtEnd; // the variant stopped early
+        }
+        sections.append(section);
     }
     r[QStringLiteral("bars")] = bars;
     r[QStringLiteral("seconds")] = int(std::lround(double(bars) * _plan.quartersPerBar() * 60.0

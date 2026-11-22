@@ -794,6 +794,139 @@ private slots:
         QVERIFY(error.contains("native Orpheus"));
     }
 
+    // What one run reads and writes, and what a summary says when the request
+    // was more than that - no variant that is silently shorter than asked.
+    void runBudget_perBackendAndLengthCuts() {
+        const GeneratorService::RunBudget space = GeneratorService::runBudget(QString());
+        QCOMPARE(space.promptEvents, 480);
+        QCOMPARE(space.generateEvents, 1024);
+        QCOMPARE(GeneratorService::promptBudget(QString()), 480);
+        // the Orpheus Space writes tokens: its 1024 are about 465 notes
+        const GeneratorService::RunBudget orpheus =
+            GeneratorService::runBudget(QStringLiteral("Orpheus Large Base Model"));
+        QCOMPARE(orpheus.promptEvents, 2000);
+        QCOMPARE(orpheus.generateEvents, 465);
+
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 2, note(0, 60, true)}, {100, 1, note(0, 60, false)}});
+        GeneratorService::Job job;
+        job.mode = Mode::Compose;
+        job.variants = {MidiSnippet::writeSmf(480, tracks)};
+        job.request.generateEvents = 256;
+        QVERIFY(!GeneratorService::jobSummary(job).contains("lengthPerRunMaximum"));
+        job.request.model = QStringLiteral("Orpheus Large Base Model");
+        job.request.generateEvents = 1000;
+        const QJsonObject cut = GeneratorService::jobSummary(job);
+        QCOMPARE(cut.value("lengthAsked").toInt(), 1000);
+        QCOMPARE(cut.value("lengthPerRunMaximum").toInt(), 465);
+    }
+
+    // A summary made from the metrics of the placed part describes that part:
+    // the channels that are kept, inside the window - the numbers the variant
+    // score was made from, not the whole file.
+    void variantSummary_fromTheMetricsOfThePlacedPart() {
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.channels = {1, 2};
+        prompt.programs = {{1, 73}, {2, 48}};
+        prompt.trackNames = {{1, QStringLiteral("Flute")}, {2, QStringLiteral("Strings")}};
+        prompt.notes = {{0, 1, 72}, {0, 2, 48}};
+        // the model numbers its channels anew: document channels 1 and 2 come back as 0 and 1
+        QList<RawEvent> flute = {{0, 0, QByteArray("\xC0\x49", 2)},
+                                 {0, 2, note(0, 72, true)}, {400, 1, note(0, 72, false)}};
+        QList<RawEvent> strings = {{0, 0, QByteArray("\xC1\x30", 2)},
+                                   {0, 2, note(1, 48, true)}, {400, 1, note(1, 48, false)}};
+        for (int i = 0; i < 8; ++i) {
+            const int at = 1920 + i * 480;
+            flute.append({at, 2, note(0, 74 + i, true)});
+            flute.append({at + 400, 1, note(0, 74 + i, false)});
+        }
+        for (int i = 0; i < 4; ++i) {
+            const int at = 1920 + i * 960;
+            strings.append({at, 2, note(1, 50 + i, true)});
+            strings.append({at + 900, 1, note(1, 50 + i, false)});
+        }
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append(flute);
+        tracks.append(strings);
+        GeneratorService::Job job;
+        job.mode = Mode::Continue;
+        job.prompt = prompt;
+        job.variants = {MidiSnippet::writeSmf(480, tracks)};
+
+        const GeneratedSplice::Analysis a = GeneratedSplice::analyze(job.variants.at(0), &job.prompt);
+        QVERIFY(a.ok);
+        // the instruments are keyed like the notes: by document channel
+        QCOMPARE(a.programs.value(1, -1), 73);
+        QCOMPARE(a.programs.value(2, -1), 48);
+
+        // the whole variant: both instruments
+        const QJsonObject whole = GeneratorService::jobSummary(job).value("variants").toArray().at(0).toObject();
+        QCOMPARE(whole.value("newNotes").toInt(), 12);
+        QCOMPARE(whole.value("channels").toArray().size(), 2);
+
+        // only the strings are kept, and only the first bar counts
+        GeneratedSplice::MetricsScope scope;
+        scope.startTick = 1920;
+        scope.endTick = 1920 + 1920;
+        scope.placedOnly = true;
+        scope.channels = {2};
+        const QJsonObject kept = GeneratorService::variantSummary(job, 0, GeneratedSplice::metrics(a, scope));
+        QCOMPARE(kept.value("variant").toInt(), 1);
+        QCOMPARE(kept.value("newNotes").toInt(), 2);
+        const QJsonArray channels = kept.value("channels").toArray();
+        QCOMPARE(channels.size(), 1);
+        QCOMPARE(channels.at(0).toObject().value("channel").toInt(), 2);
+        QCOMPARE(channels.at(0).toObject().value("track").toString(), QStringLiteral("Strings"));
+        QCOMPARE(channels.at(0).toObject().value("notes").toInt(), 2);
+    }
+
+    // Re-pitch: how much of the selection reached the model is in the summary,
+    // and the model's reading budget cuts the context before the selection by
+    // whole bars - not the selection itself.
+    void repitch_saysWhatReachedTheModel() {
+        GeneratorService::Job job;
+        job.mode = Mode::Inpaint;
+        job.request.mode = Mode::Inpaint;
+        job.request.repitch = {{0, 0, 64}, {192, 0, 65}, {384, 0, 66}, {576, 0, 67}};
+        job.repitchSelected = 6; // two more were selected, in bars dropped from the prompt
+        job.prompt.barsDropped = 1;
+        job.pitches = {{70, 71, 72, 73}};
+        job.variants = {QByteArray("MThd")};
+        const QJsonObject summary = GeneratorService::jobSummary(job);
+        const QJsonObject sent = summary.value("prompt").toObject();
+        QCOMPARE(sent.value("selectedNotes").toInt(), 6);
+        QCOMPARE(sent.value("notesSent").toInt(), 4);
+        QCOMPARE(sent.value("barsDroppedToFit").toInt(), 1);
+        const QJsonObject v = summary.value("variants").toArray().at(0).toObject();
+        QCOMPARE(v.value("selected").toInt(), 6);
+        QCOMPARE(v.value("notes").toInt(), 4);
+
+        // bars 3-4 of the melody selected, two bars of context wanted, a model
+        // that reads only a few events: the first context bar goes, every
+        // selected note stays
+        MidiFile *song = makeSong();
+        Selection::setFile(song);
+        Selection *selection = Selection::forFile(song);
+        QList<MidiEvent *> picked;
+        for (NoteOnEvent *on : notesOn(song, 0)) {
+            if (on->midiTime() >= 2 * 768) picked << on;
+        }
+        QCOMPARE(picked.size(), 8);
+        selection->setSelection(picked);
+        QList<MidiComposerBackend::NoteRef> notes;
+        const MidiSnippet::Result r = GeneratorService::buildRepitchPrompt(song, 2, 6, &notes);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(notes.size(), 8);
+        QCOMPARE(r.barsDropped, 1);
+        QCOMPARE(r.startTick, 768);
+        selection->setSelection({});
+        Selection::forgetFile(song);
+        delete song;
+    }
+
     void insert_refusesComposeJobs() {
         GeneratorService::Job job;
         job.mode = Mode::Compose;

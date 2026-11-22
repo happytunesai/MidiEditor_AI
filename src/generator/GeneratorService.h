@@ -27,6 +27,7 @@
  * applyRepitch() changes those notes in the origin document - one undo step.
  */
 
+#include "GeneratedSplice.h"
 #include "MidiComposerBackend.h"
 #include "MidiSnippet.h"
 #include "NativeBackend.h"
@@ -58,6 +59,10 @@ public:
         /** Re-pitch jobs: per variant the new pitch of each request.repitch note
          *  (-1 = not reached, unchanged). */
         QList<QList<int>> pitches;
+        /** Re-pitch jobs: the notes that were selected when the job started.
+         *  request.repitch holds the ones that are in the prompt - fewer when
+         *  bars were dropped from its front to fit the model. */
+        int repitchSelected = 0;
         qint64 seed = -1;
         qint64 elapsedMs = 0;
         bool running = false;
@@ -88,9 +93,23 @@ public:
     void releaseModels();
     /** One of them is loaded or in use. */
     bool holdsModels() const;
-    /** How many prompt events a model reads: midi-composer at most 512 (480
-     *  leaves tokenizer slack), Orpheus up to 6656 tokens - more context is
-     *  what it is best at ("good prime seed MIDI is everything"). */
+    /** What ONE run of a model reads and writes, in events, on the backend and
+     *  the device it would run on now. Every budget is planned against it:
+     *  a longer prompt is cut from the front by whole bars (and said so), and
+     *  a range that needs more new events than one run writes ends in silence
+     *  - callers shorten it or tell the user (SongPlan::barsFor). */
+    struct RunBudget {
+        int promptEvents = 480;     ///< of the song before
+        int generateEvents = 1024;  ///< new ones at most
+    };
+    /** midi-composer: 480 of at most 512 prompt events (tokenizer slack), 1024
+     *  new ones on its Space and 2048 on this PC. Orpheus: up to 2000 prompt
+     *  events (more context is what it is best at) - on the processor only as
+     *  many as its shorter window holds; new events by the Space's limit, on
+     *  this PC by what the model's sequence leaves behind the prompt
+     *  (\a promptEvents when the prompt is known, else a full window). */
+    static RunBudget runBudget(const QString &model, int promptEvents = -1);
+    /** runBudget(model).promptEvents: how many prompt events \a model reads. */
     static int promptBudget(const QString &model);
     /** Our name for every model of both backends, midi-composer's first (from
      *  its schema once read, else empty) and Orpheus' (known names). */
@@ -159,6 +178,11 @@ public:
     /** The job and its variants for a language model: seed, and per variant
      *  the new notes, bars, and per channel count/range/polyphony. */
     static QJsonObject jobSummary(const Job &job);
+    /** One variant of \a job for a language model, from \a metrics - the
+     *  numbers of the part that counts (GeneratedSplice::metrics: for a pick,
+     *  the section's window and the placed channels - the same numbers the
+     *  variant score was made from). jobSummary() describes whole variants. */
+    static QJsonObject variantSummary(const Job &job, int variantIndex, const GeneratedSplice::Metrics &metrics);
     /** The notes of one variant (continue: the NEW notes at document ticks
      *  and channels; compose: every note), at most \a maxNotes. */
     static QJsonObject variantNotes(const Job &job, int variantIndex, int maxNotes);

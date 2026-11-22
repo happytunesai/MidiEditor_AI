@@ -2818,6 +2818,31 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     add_test(NAME OrpheusNative COMMAND test_orpheus_native)
     set_tests_properties(OrpheusNative PROPERTIES LABELS "slow" TIMEOUT 900)
 
+    # midi-composer on this PC: the fast loop (prompt read once, cache kept on the
+    # card) must write what the plain loop writes. Needs a model folder:
+    #   set MIDICOMPOSER_MODEL_DIR=<folder with model_base.onnx> & ctest --test-dir build -R NativeGenerator -V
+    add_executable(test_native_generator
+        test_native_generator.cpp
+        ../src/generator/NativeGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/MidiTokenizer.cpp
+    )
+    target_include_directories(test_native_generator PRIVATE ../src/generator)
+    target_link_libraries(test_native_generator PRIVATE Qt6::Core Qt6::Test)
+    if(MIDIEDITOR_HAVE_ORT)
+        target_compile_definitions(test_native_generator PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        if(ONNXRUNTIME_CUDA)
+            target_compile_definitions(test_native_generator PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
+        endif()
+        target_include_directories(test_native_generator PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_native_generator PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_native_generator POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_native_generator>")
+    endif()
+    add_test(NAME NativeGenerator COMMAND test_native_generator)
+    set_tests_properties(NativeGenerator PROPERTIES LABELS "slow" TIMEOUT 900)
+
     # The native generator's model list: folder checks, the Hugging Face Hub
     # API answers, search results, names - no network.
     add_executable(test_native_models
@@ -3084,13 +3109,13 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
+        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeGenerator NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
         # The tests on a real model may use the graphics card: they need the
         # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line
         # above keeps only the Qt folder - here the semicolons are escaped.
         string(REPLACE ";" "\\;" _path_escaped "${_qt_bin_dir};$ENV{PATH}")
-        set_tests_properties(OrpheusNative OrpheusLive MuScriptorNative PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
+        set_tests_properties(OrpheusNative NativeGenerator OrpheusLive MuScriptorNative PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
     endif()
 endif()
 

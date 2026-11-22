@@ -393,11 +393,16 @@ GeneratedSplice::Analysis GeneratedSplice::analyze(const QByteArray &smf,
     a.ticksPerQuarter = parsed.tpq;
     a.meterNumerator = parsed.meterNumerator;
     a.meterDenominator = parsed.meterDenominator;
-    a.programs = parsed.programs;
     if (prompt) {
         const MatchStats stats = matchAndMap(parsed.notes, *prompt, parsed.tpq, parsed.programs);
         a.promptNotesFound = stats.found;
         a.promptNotesMissing = stats.missing;
+        // The notes below carry document channels, so the instruments must be
+        // keyed by them too: the output's own channel numbers (remapped by the
+        // model: track n plays channel n-1) would name another instrument.
+        a.programs = prompt->programs;
+    } else {
+        a.programs = parsed.programs;
     }
     for (const OutNote &o : parsed.notes) {
         if (o.isPrompt) {
@@ -407,6 +412,9 @@ GeneratedSplice::Analysis GeneratedSplice::analyze(const QByteArray &smf,
         if (channel < 0) {
             ++a.droppedNotes;
             continue;
+        }
+        if (prompt && !a.programs.contains(channel) && parsed.programs.contains(o.channel)) {
+            a.programs.insert(channel, parsed.programs.value(o.channel)); // a prompt without programs
         }
         NoteInfo info;
         info.tick = o.tick;
@@ -481,19 +489,88 @@ GeneratedSplice::DrumParts GeneratedSplice::drumParts(const QList<NoteInfo> &dru
 
 double GeneratedSplice::doubling(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance) {
     if (a.isEmpty() || b.isEmpty()) return 0.0;
-    QMultiMap<int, int> bByTick; // onset -> pitch class
-    for (const NoteInfo &n : b) bByTick.insert(n.tick, n.pitch % 12);
+    // onset -> the pitch classes that start there, as bits
+    QMap<int, int> aAt, bAt;
+    for (const NoteInfo &n : a) aAt[n.tick] |= 1 << (((n.pitch % 12) + 12) % 12);
+    for (const NoteInfo &n : b) bAt[n.tick] |= 1 << (((n.pitch % 12) + 12) % 12);
+    const QMap<int, int> &others = bAt;
     int doubled = 0;
-    for (const NoteInfo &n : a) {
-        for (auto it = bByTick.lowerBound(n.tick - tolerance); it != bByTick.end() && it.key() <= n.tick + tolerance;
-             ++it) {
-            if (it.value() == n.pitch % 12) {
-                ++doubled;
-                break;
+    for (auto it = aAt.constBegin(); it != aAt.constEnd(); ++it) {
+        const int mine = it.value();
+        if (mine & (mine - 1)) {
+            continue; // a chord: harmony of its own, whatever the other voice plays
+        }
+        int theirs = 0;
+        for (auto o = others.lowerBound(it.key() - tolerance); o != others.constEnd() && o.key() <= it.key() + tolerance;
+             ++o) {
+            theirs |= o.value();
+        }
+        // the same single pitch class, nothing added: a root under a chord
+        // (theirs has more bits) is the bass doing its job, not a copy
+        if (theirs == mine) {
+            ++doubled;
+        }
+    }
+    return double(doubled) / double(aAt.size());
+}
+
+GeneratedSplice::Metrics GeneratedSplice::metrics(const Analysis &a, const MetricsScope &scope) {
+    Metrics m;
+    m.ticksPerQuarter = a.ticksPerQuarter;
+    m.meterNumerator = a.meterNumerator;
+    m.meterDenominator = a.meterDenominator;
+    m.programs = a.programs;
+    m.promptNotesMissing = a.promptNotesMissing;
+    m.droppedNotes = a.droppedNotes;
+    const bool bounded = scope.endTick > scope.startTick;
+    for (const NoteInfo &n : a.notes) {
+        if (n.tick < scope.startTick || (bounded && n.tick >= scope.endTick)) {
+            continue;
+        }
+        if (scope.placedOnly && !scope.channels.contains(n.channel)) {
+            continue;
+        }
+        m.voices[n.channel].append(n);
+        ++m.notes;
+        m.firstTick = m.firstTick < 0 ? n.tick : qMin(m.firstTick, n.tick);
+        m.lastTick = qMax(m.lastTick, n.tick);
+    }
+    m.drums = drumParts(m.voices.value(9));
+
+    const int tolerance = qMax(1, a.ticksPerQuarter / 16);
+    auto meanPitch = [](const QList<NoteInfo> &notes) {
+        double sum = 0.0;
+        for (const NoteInfo &n : notes) sum += n.pitch;
+        return notes.isEmpty() ? 0.0 : sum / double(notes.size());
+    };
+    const QList<int> channels = m.voices.keys();
+    for (int i = 0; i < channels.size(); ++i) {
+        for (int j = i + 1; j < channels.size(); ++j) {
+            const int x = channels.at(i), y = channels.at(j);
+            if (x == 9 || y == 9) continue;
+            const QList<NoteInfo> xs = m.voices.value(x);
+            const QList<NoteInfo> ys = m.voices.value(y);
+            if (xs.size() < 8 || ys.size() < 8) continue;
+            // the upper voice doubles the lower one (an accompaniment the bass)
+            const bool xUpper = meanPitch(xs) >= meanPitch(ys);
+            VoicePair pair;
+            pair.upper = xUpper ? x : y;
+            pair.lower = xUpper ? y : x;
+            pair.share = qMax(doubling(xs, ys, tolerance), doubling(ys, xs, tolerance));
+            if (pair.share > m.strongestDoubling.share) {
+                m.strongestDoubling = pair;
+            }
+            if (pair.share >= 0.5) {
+                m.doublings.append(pair);
+                continue;
+            }
+            pair.share = qMin(sameRhythm(xs, ys, tolerance), sameRhythm(ys, xs, tolerance));
+            if (pair.share >= 0.8) {
+                m.lockstep.append(pair);
             }
         }
     }
-    return double(doubled) / double(a.size());
+    return m;
 }
 
 double GeneratedSplice::sameRhythm(const QList<NoteInfo> &a, const QList<NoteInfo> &b, int tolerance) {

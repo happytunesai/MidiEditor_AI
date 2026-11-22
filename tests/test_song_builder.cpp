@@ -16,6 +16,10 @@
  *     accuracy weighs instruments and key more; entryTick() skips a compose
  *     variant's count-in, coverage counts the bars pitched notes sound in;
  *     the continuity term (fits the song's pitch classes) - the red thread.
+ *     Only what is placed is judged (the kept channels, the section's bars);
+ *     doubling is a copied line, not shared harmony; a continuation's
+ *     instruments are named by document channel; the event budget follows
+ *     the prompt's voices and what one run of the model writes.
  *  5. SongAssembly on real MidiFiles: the empty song (tracks, programs,
  *     tempo, meter, key), a compose variant placed by GM program and cut at
  *     the section end (also from its entry bar), a continuation into the
@@ -663,6 +667,247 @@ private slots:
         const SongPlan::Score e = SongPlan::scoreVariant(inE, in);
         QVERIFY2(d.total > e.total + 0.1, qPrintable(QStringLiteral("%1 vs %2").arg(d.total).arg(e.total)));
         QVERIFY2(d.reason.contains("fits the song"), qPrintable(d.reason));
+    }
+
+    // A continuation carries every instrument the model heard; the placement
+    // keeps the written ones. The score must rank by what is kept: strings
+    // that fill the range beat strings that stop after one bar, however busy
+    // the vocal line and the drums are that get thrown away.
+    void score_judgesOnlyWhatIsPlaced() {
+        // 8 bars; document channels: 0 a vocal line and 9 the drums (continued,
+        // not written), 5 the new strings (written)
+        auto variant = [](int stringBars, int vocalBars, bool drums) {
+            GeneratedSplice::Analysis a;
+            a.ok = true;
+            a.ticksPerQuarter = 480;
+            a.programs = {{0, 52}, {5, 48}};
+            const QList<int> line = {55, 59, 62, 64, 67, 66, 62, 59};
+            for (int i = 0; i < stringBars * 4; ++i) a.notes << ni(i * 480, 5, line.at(i % 8), 400);
+            const QList<int> tune = {60, 62, 64, 65, 67, 69, 71, 72};
+            for (int i = 0; i < vocalBars * 4; ++i) a.notes << ni(i * 480 + 240, 0, tune.at(i % 8), 200);
+            if (drums) {
+                for (int i = 0; i < 32; ++i) {
+                    a.notes << ni(i * 480, 9, i % 2 ? 38 : 36, 30) << ni(i * 480 + 240, 9, 42, 30);
+                }
+            }
+            return a;
+        };
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 8;
+        in.wantedChannels = {5};
+        in.placedOnly = true;
+        in.placedChannels = {5};
+        const SongPlan::Score filled = SongPlan::scoreVariant(variant(8, 2, false), in);
+        const SongPlan::Score stops = SongPlan::scoreVariant(variant(1, 8, true), in);
+        QCOMPARE(filled.coverage, 1.0);
+        QCOMPARE(filled.emptyTailBars, 0);
+        QCOMPARE(stops.coverage, 0.125);
+        QCOMPARE(stops.coveredBars, 1);
+        QCOMPARE(stops.emptyTailBars, 7);
+        QVERIFY2(stops.reason.contains("covers 1/8 bars"), qPrintable(stops.reason));
+        QVERIFY2(filled.total > stops.total + 0.2,
+                 qPrintable(QStringLiteral("%1 vs %2").arg(filled.total).arg(stops.total)));
+        // the one that leaves seven bars silent is not even a candidate
+        QCOMPARE(SongPlan::candidates({stops, filled}, 4), QList<int>({1}));
+        // drums that are neither wanted nor written are no topic
+        QVERIFY2(!filled.reason.contains("drums"), qPrintable(filled.reason));
+        QVERIFY2(!stops.reason.contains("drums"), qPrintable(stops.reason));
+        // the numbers behind the score hold the kept channel only
+        QCOMPARE(stops.metrics.voices.keys(), QList<int>({5}));
+        QCOMPARE(stops.metrics.notes, 4);
+
+        // drums that ARE written are judged again
+        SongPlan::ScoreInput withDrums = in;
+        withDrums.placedChannels = {5, 9};
+        QVERIFY2(SongPlan::scoreVariant(variant(1, 8, true), withDrums).reason.contains("drums yes"),
+                 qPrintable(SongPlan::scoreVariant(variant(1, 8, true), withDrums).reason));
+        // every channel placed (a continue without a band of its own): the vocal fills the bars
+        SongPlan::ScoreInput all = in;
+        all.placedOnly = false;
+        all.placedChannels.clear();
+        QCOMPARE(SongPlan::scoreVariant(variant(1, 8, true), all).coverage, 1.0);
+        // nothing for the written channel at all
+        const SongPlan::Score nothing = SongPlan::scoreVariant(variant(0, 8, true), in);
+        QCOMPARE(nothing.total, 0.0);
+        QCOMPARE(nothing.emptyTailBars, 8);
+        QVERIFY2(nothing.reason.contains("no notes"), qPrintable(nothing.reason));
+    }
+
+    // The channels of a composed variant that reach the song: by instrument,
+    // like placeComposed() - a variant's extra instrument fills no bar.
+    void composedChannels_whatPlaceComposedKeeps() {
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p); // 21, 110, 30, 34 on 0-3, drums
+        GeneratedSplice::Analysis a;
+        a.ok = true;
+        a.ticksPerQuarter = 480;
+        a.programs = {{0, 30}, {1, 73}, {2, 21}}; // guitar, a flute the band does not have, accordion
+        for (int i = 0; i < 16; ++i) {
+            a.notes << ni(i * 480, 1, 72 + i % 7, 400);                     // the flute: all 4 bars
+            if (i < 4) a.notes << ni(i * 480, 2, 60 + i, 400);               // the accordion: bar 1
+        }
+        a.notes << ni(0, 0, 50, 400);
+        QCOMPARE(SongAssembly::composedChannels(a, layout), QSet<int>({0, 2, 9}));
+        QCOMPARE(SongAssembly::composedChannels(a, layout, {0}), QSet<int>({2}));      // the accordion's track only
+        QCOMPARE(SongAssembly::composedChannels(a, layout, {2, 9}), QSet<int>({0, 9})); // the guitar's and the drums
+        SongAssembly::BandLayout noDrums = layout;
+        noDrums.drums = false;
+        QVERIFY(!SongAssembly::composedChannels(a, noDrums).contains(9));
+
+        // scored on the intro's band (the accordion): one bar of four, not the flute's four
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {21};
+        in.placedOnly = true;
+        in.placedChannels = SongAssembly::composedChannels(a, layout, {0});
+        const SongPlan::Score s = SongPlan::scoreVariant(a, in);
+        QVERIFY2(s.reason.contains("covers 1/4 bars"), qPrintable(s.reason));
+        QCOMPARE(s.emptyTailBars, 3);
+    }
+
+    // Doubling is a line copied note for note (unison or octaves). Instruments
+    // that share the harmony - the bass on the roots under chords - are a
+    // normal texture: counted as doubling, the variant WITHOUT its bass won.
+    void doubling_isACopiedLineNotSharedHarmony() {
+        QList<GeneratedSplice::NoteInfo> bass, piano, power, octaves, copy;
+        const int roots[] = {36, 41, 43, 36}; // C, F, G, C - a bar each
+        for (int i = 0; i < 16; ++i) {
+            const int root = roots[(i / 4) % 4];
+            bass << ni(i * 480, 2, root, 400);
+            for (int step : {0, 4, 7}) piano << ni(i * 480, 4, root + 24 + step, 400);       // block chords
+            power << ni(i * 480, 1, root + 12, 400) << ni(i * 480, 1, root + 19, 400);         // root and fifth
+            octaves << ni(i * 480, 5, root + 12, 400) << ni(i * 480, 5, root + 24, 400);       // the bass, in octaves
+            copy << ni(i * 480, 6, root + 24, 400);                                            // the bass, higher
+        }
+        QCOMPARE(GeneratedSplice::doubling(bass, piano, 30), 0.0);
+        QCOMPARE(GeneratedSplice::doubling(piano, bass, 30), 0.0);
+        QCOMPARE(GeneratedSplice::doubling(bass, power, 30), 0.0);
+        QCOMPARE(GeneratedSplice::doubling(power, bass, 30), 0.0);
+        QCOMPARE(GeneratedSplice::doubling(piano, power, 30), 0.0); // two chord instruments, one harmony
+        QCOMPARE(GeneratedSplice::doubling(bass, copy, 30), 1.0);
+        QCOMPARE(GeneratedSplice::doubling(bass, octaves, 30), 1.0); // an octave is still only the bass's note
+        QCOMPARE(GeneratedSplice::doubling(octaves, bass, 30), 1.0);
+
+        // accordion (its own off-beat line), guitar power chords locked with the bass
+        GeneratedSplice::Analysis full;
+        full.ok = true;
+        full.ticksPerQuarter = 480;
+        full.programs = {{0, 21}, {1, 30}, {2, 34}};
+        const QList<int> line = {69, 72, 74, 76, 77, 76, 74, 72};
+        for (int i = 0; i < 16; ++i) full.notes << ni(i * 480 + 240, 0, line.at(i % 8), 200);
+        full.notes << power << bass;
+        GeneratedSplice::Analysis thin = full; // the same without its bass (three notes are no part)
+        int bassNotes = 0;
+        thin.notes.erase(std::remove_if(thin.notes.begin(), thin.notes.end(),
+                                        [&bassNotes](const GeneratedSplice::NoteInfo &n) {
+                                            return n.channel == 2 && ++bassNotes > 3;
+                                        }),
+                         thin.notes.end());
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {21, 30, 34};
+        const SongPlan::Score sFull = SongPlan::scoreVariant(full, in);
+        const SongPlan::Score sThin = SongPlan::scoreVariant(thin, in);
+        QVERIFY2(sFull.reason.contains("3/3 instruments"), qPrintable(sFull.reason));
+        QVERIFY2(sThin.reason.contains("2/3 instruments"), qPrintable(sThin.reason));
+        QVERIFY2(!sFull.reason.contains("doubles"), qPrintable(sFull.reason));
+        QVERIFY2(sFull.total > sThin.total,
+                 qPrintable(QStringLiteral("%1 vs %2").arg(sFull.total).arg(sThin.total)));
+
+        // the same pairs for the score and the summaries: none doubles, bass
+        // and guitar move together
+        const GeneratedSplice::Metrics m = GeneratedSplice::metrics(full);
+        QCOMPARE(m.notes, 64);
+        QVERIFY(m.doublings.isEmpty());
+        QCOMPARE(m.strongestDoubling.share, 0.0);
+        QCOMPARE(m.lockstep.size(), 1);
+        QCOMPARE(m.lockstep.first().upper, 1);
+        QCOMPARE(m.lockstep.first().lower, 2);
+        GeneratedSplice::MetricsScope scope;
+        scope.startTick = 1920;       // from bar 2 ...
+        scope.endTick = 2 * 1920;     // ... one bar
+        scope.placedOnly = true;
+        scope.channels = {0, 2};
+        const GeneratedSplice::Metrics part = GeneratedSplice::metrics(full, scope);
+        QCOMPARE(part.voices.keys(), QList<int>({0, 2}));
+        QCOMPARE(part.notes, 8);
+        QCOMPARE(part.firstTick, 1920);
+        QCOMPARE(part.lastTick, 3 * 480 + 240 + 1920);
+    }
+
+    // A continuation's instruments are named by DOCUMENT channel: the model
+    // numbers its channels anew, and its own numbers named another instrument
+    // (or none) in "X doubles Y".
+    void analyze_programsByDocumentChannel() {
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.channels = {1, 2};
+        prompt.programs = {{1, 73}, {2, 48}};
+        prompt.notes = {{0, 1, 84}, {0, 2, 40}};
+        // document channels 1 (flute) and 2 (strings) come back as channels 0 and 1
+        QList<RawEvent> flute = {{0, 0, QByteArray("\xC0\x49", 2)},
+                                 {0, 2, note(0, 84, true)}, {400, 1, note(0, 84, false)}};
+        QList<RawEvent> strings = {{0, 0, QByteArray("\xC1\x30", 2)},
+                                   {0, 2, note(1, 40, true)}, {400, 1, note(1, 40, false)}};
+        for (int i = 0; i < 8; ++i) {
+            const int at = 1920 + i * 480;
+            flute.append({at, 2, note(0, 72 + i, true)});
+            flute.append({at + 400, 1, note(0, 72 + i, false)});
+            strings.append({at, 2, note(1, 48 + i, true)}); // the flute's line, two octaves down
+            strings.append({at + 400, 1, note(1, 48 + i, false)});
+        }
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append(flute);
+        tracks.append(strings);
+        const GeneratedSplice::Analysis a = GeneratedSplice::analyze(MidiSnippet::writeSmf(480, tracks), &prompt);
+        QVERIFY(a.ok);
+        QCOMPARE(a.notes.size(), 16);
+        QCOMPARE(a.programs.value(1, -1), 73);
+        QCOMPARE(a.programs.value(2, -1), 48);
+        QVERIFY(!a.programs.contains(0));
+
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 2;
+        in.sectionStartTick = 1920;
+        in.wantedChannels = {1, 2};
+        const SongPlan::Score s = SongPlan::scoreVariant(a, in);
+        const QString expected = QStringLiteral("%1 doubles %2 100%")
+                                     .arg(MidiFile::gmInstrumentName(73), MidiFile::gmInstrumentName(48));
+        QVERIFY2(s.reason.contains(expected), qPrintable(s.reason));
+    }
+
+    // The event budget follows what a run writes: the voices of the PROMPT a
+    // continuation hears (not the plan's band), within what one run of the
+    // model writes at most - and how many bars that fills.
+    void budgets_followThePromptAndTheRun() {
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        QCOMPARE(SongPlan::continuedVoices({0}), 2);          // one voice alone counts as two
+        QCOMPARE(SongPlan::continuedVoices({0, 1, 2, 9}), 5); // the drums as two
+        // Verse 1 continues an intro of the accordion alone
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1], SongPlan::continuedVoices({0})), 340); // 17 x 4 x 2 x 2.5
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 1020);    // prompt unknown: the whole band
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[2], 9), 850);  // a compose section has no prompt
+        // the most one run writes: twice the Space's on this PC, less on the Orpheus Space
+        SongPlan::Section big = p.sections[1];
+        big.bars = 32;
+        QCOMPARE(SongPlan::defaultLength(p, big, 0, 2048), 1980);     // 33 x 4 x 6 x 2.5
+        QCOMPARE(SongPlan::defaultLength(p, big, 0, 465), 465);
+        SongPlan::Section fixed = p.sections[1];
+        fixed.length = 900;
+        QCOMPARE(SongPlan::defaultLength(p, fixed, 0, 465), 465);
+        QCOMPARE(SongPlan::eventsFor(8, 4.0, 6, 1024), 540);
+        QCOMPARE(SongPlan::eventsFor(1, 4.0, 1, 1024), 128);
+        // the bars one run fills: nine voices on the Space, a band of six on the Orpheus Space
+        QCOMPARE(SongPlan::barsFor(1024, 4.0, 9), 12);
+        QCOMPARE(SongPlan::barsFor(2048, 4.0, 9), 25);
+        QCOMPARE(SongPlan::barsFor(465, 4.0, 6), 8);
+        QCOMPARE(SongPlan::barsFor(10, 4.0, 9), 1);
     }
 
     // ---- 5. assembly -----------------------------------------------------------------

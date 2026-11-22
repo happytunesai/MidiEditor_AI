@@ -57,6 +57,9 @@ public:
         int firstBar = 0;
         int bars = 0;
         int notes = 0;
+        /** Bars at the section's end that the placed variant left empty (it
+         *  stopped early - a section longer than one run of the model fills). */
+        int emptyBarsAtEnd = 0;
         QString how;   ///< "compose v5 - AI: strong anthem melody", "repeat of Chorus (+2)"
     };
 
@@ -183,6 +186,11 @@ private:
     void takeBackPreview();
     /** The name of a variant's undo step in the section being built. */
     QString variantLabel(int variant) const;
+    /** The band channels a composed variant of \a section is placed on. */
+    QSet<int> composeBand(const SongPlan::Section &section) const;
+    /** The channels of a continuation that are kept (the section's own band);
+     *  empty = all of them. What placeVariant() places is what is scored. */
+    QSet<int> keptChannels() const;
     /** The song's tab was closed: the build ends (its job is cancelled). */
     void onSongGone();
     /** Ends waiting for a pick (stop, failure); \a keep: Resume offers it again. */
@@ -221,6 +229,7 @@ private:
     int _varyFrom = -1;                ///< vary: where the original starts (song ticks); -1 = no vary
     int _varyKeepTicks = 0;            ///< vary: the original's bars taken over, in song ticks
     QSet<int> _sectionChannels;        ///< continue with its own band: the channels that play
+    int _runBars = 0;                  ///< bars one run fills when that is less than the section needs; 0 = enough
     QVector<double> _songProfile;      ///< pitch classes of the song so far (continuity score)
     QList<SongPlan::Score> _scores;
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)

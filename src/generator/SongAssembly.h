@@ -64,6 +64,14 @@ int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                   const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
                   int entryTick = 0, const QSet<int> &onlyChannels = {});
 
+/** The channels of a COMPOSE variant (its own numbers, as its analysis has
+ *  them) that placeComposed() puts into the song with the same \a layout and
+ *  \a onlyChannels: the ones whose instrument has a band channel - and 9 when
+ *  the drums are placed, also for a variant without any. What is not in the
+ *  set never reaches the song (the variant score leaves it out). */
+QSet<int> composedChannels(const GeneratedSplice::Analysis &variant, const BandLayout &layout,
+                           const QSet<int> &onlyChannels = {});
+
 /** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
  *  back) whose start falls in [start, end), into the existing tracks.
  *  \a shift moves them in the song (a variation continues an EARLIER

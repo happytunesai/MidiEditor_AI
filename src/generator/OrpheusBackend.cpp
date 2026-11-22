@@ -28,6 +28,8 @@ namespace {
 constexpr int kInputs = 13;
 constexpr int kVariants = 10;        // NUM_OUT_BATCHES
 constexpr int kPreviewTokens = 120;  // PREVIEW_LENGTH
+constexpr double kTokensPerEvent = 2.2;  // measured: a note is two or three tokens
+constexpr int kPromptEvents = 2000;      // the most a prompt holds (the Space's window of 6656 tokens)
 
 QString tr(const char *text) {
     return QCoreApplication::translate("OrpheusBackend", text);
@@ -205,7 +207,58 @@ QJsonArray OrpheusBackend::buildGenerateData(const QString &promptPath, int gene
 }
 
 int OrpheusBackend::tokensFor(int events, const Schema &schema) {
-    return qBound(64, int(std::lround(double(qMax(1, events)) * 2.2)), schema.maxGenerateTokens);
+    return tokensFor(events, schema.maxGenerateTokens);
+}
+
+int OrpheusBackend::tokensFor(int events, int maxTokens) {
+    return qBound(64, int(std::lround(double(qMax(1, events)) * kTokensPerEvent)), qMax(64, maxTokens));
+}
+
+int OrpheusBackend::eventsFor(int tokens) {
+    return qMax(1, int(std::floor(double(qMax(0, tokens)) / kTokensPerEvent)));
+}
+
+int OrpheusBackend::nativeWindow(bool onGpu) {
+    return onGpu ? OrpheusGenerator::kGpuWindow : OrpheusGenerator::kWindow;
+}
+
+int OrpheusBackend::nativeMaxTokens(int window) {
+    return qMax(64, kContextTokens - qBound(1, window, kContextTokens) - 1);
+}
+
+OrpheusBackend::Budget OrpheusBackend::budgetFor(bool native, bool onGpu, const Schema &schema, int promptEvents) {
+    Budget b;
+    if (!native) {
+        b.promptEvents = kPromptEvents; // within the Space's prompt window in every case
+        b.generateEvents = eventsFor(schema.maxGenerateTokens);
+        return b;
+    }
+    // The generator keeps the last window - 1 tokens of the prompt, wherever
+    // that falls - in the middle of a bar or a chord, and without a word. A
+    // note costs three tokens at most (time, pitch, length): a prompt of a
+    // third of the window always fits, so it is the bar-wise cut of the
+    // prompt (which is reported) that shortens it. Some tokens stay free for
+    // the join notes.
+    const int window = nativeWindow(onGpu);
+    b.promptEvents = qMin(kPromptEvents, window / 3 - 32);
+    // what the prompt takes of the sequence, at three tokens a note and the join notes
+    const int primeTokens = promptEvents < 0 ? window : qMin(window, promptEvents * 3 + 64);
+    b.generateEvents = eventsFor(nativeMaxTokens(primeTokens));
+    return b;
+}
+
+OrpheusBackend::Budget OrpheusBackend::budget(const QString &model, int promptEvents) {
+    const bool native = NativeModels::isNativeName(model);
+    return budgetFor(native, native && NativeDevice::preferred() == NativeDevice::Device::Cuda, Schema(),
+                     promptEvents);
+}
+
+QString OrpheusBackend::shortRunNote(int events, int maxTokens) {
+    if (int(std::lround(double(qMax(1, events)) * kTokensPerEvent)) <= qMax(64, maxTokens)) {
+        return QString();
+    }
+    return tr("One run writes about %1 notes at most - %2 were asked for, the rest is left out.")
+        .arg(eventsFor(maxTokens)).arg(events);
 }
 
 void OrpheusBackend::loadSchema(std::function<void(bool, const QString &)> done) {
@@ -335,7 +388,10 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
 }
 
 void OrpheusBackend::generate(const MidiComposerBackend::Request &request, const QString &promptPath) {
-    emit statusChanged(tr("Waiting for the GPU..."));
+    // (a request for more notes than the Space writes in one run is said, not cut in silence)
+    const QString shortRun = shortRunNote(request.generateEvents, _schema.maxGenerateTokens);
+    emit statusChanged(shortRun.isEmpty() ? tr("Waiting for the GPU...")
+                                          : tr("Waiting for the GPU... %1").arg(shortRun));
     const QJsonArray data = buildGenerateData(promptPath, tokensFor(request.generateEvents, _schema),
                                               request.temperature, request.topP, _schema);
     _client->predict(
@@ -454,7 +510,7 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _lastPitches.clear();
     // on the graphics card the model reads as much of the prompt as the Space does
     const bool onGpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
-    const int gpuWindow = onGpu ? OrpheusGenerator::kGpuWindow : OrpheusGenerator::kWindow;
+    const int gpuWindow = nativeWindow(onGpu);
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
         OrpheusGenerator::Settings settings;
         settings.batch = kVariants;
@@ -473,8 +529,9 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     }
     // the Space's settings: all of the prompt (the generator applies its
     // window), the tokens for the events, temperature and top-p in its ranges
+    // (the tokens are set on the worker thread, once the prompt's length is known)
+    const int events = request.generateEvents;
     OrpheusGenerator::Settings settings;
-    settings.tokens = tokensFor(request.generateEvents, _schema);
     settings.batch = kVariants;
     settings.window = gpuWindow;
     settings.temperature = float(qBound(0.1, request.temperature, 1.0));
@@ -503,7 +560,7 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     // loads): it touches nothing of it, and what it reports comes back to this
     // thread through the lane - dropped when this is gone, ignored when stale.
     std::shared_ptr<OrpheusGenerator> generator = _native;
-    _lane->start(stop, [this, generator, stop, folder, input, settings, generation, gpu, composing, loading,
+    _lane->start(stop, [this, generator, stop, folder, input, settings, events, generation, gpu, composing, loading,
                         follows](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> raw;
@@ -516,16 +573,27 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             });
         }
         if (generator->load(folder, &error, gpu)) {
-            const QString note = generator->deviceNote();
-            post([this, generation, composing, note]() {
-                if (generation == _generation) emit statusChanged(note.isEmpty() ? composing : note);
-            });
             // load_midi(), the Space's prompt cut and its preview
             QVector<int> prime = OrpheusTokenizer::tokenize(input).tokens;
             if (prime.size() > OrpheusTokenizer::kMaxPrime) prime.resize(OrpheusTokenizer::kMaxPrime);
             const QVector<int> preview = prime.mid(qMax(0, int(prime.size()) - kPreviewTokens));
+            // The new tokens are limited by the model's own sequence length
+            // behind the prompt it reads - not by the Space's slider, whose
+            // schema is not even loaded on this path: its default of 1024
+            // tokens cut a section's budget to less than half, and the
+            // continuation ended in silence long before the section did.
+            const int room = nativeMaxTokens(qMin(int(prime.size()), settings.window));
+            OrpheusGenerator::Settings run = settings;
+            run.tokens = tokensFor(events, room);
+            const QString shortRun = shortRunNote(events, room);
+            const QString note = generator->deviceNote();
+            post([this, generation, composing, note, shortRun]() {
+                if (generation != _generation) return;
+                const QString text = note.isEmpty() ? composing : note;
+                emit statusChanged(shortRun.isEmpty() ? text : text + QStringLiteral(" ") + shortRun);
+            });
             int lastPercent = -1;
-            const QVector<QVector<int>> variants = generator->generate(prime, settings, [&](int done, int total) {
+            const QVector<QVector<int>> variants = generator->generate(prime, run, [&](int done, int total) {
                 const int percent = done * 100 / qMax(1, total);
                 if (percent != lastPercent) {
                     lastPercent = percent;

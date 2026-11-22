@@ -70,6 +70,10 @@ public:
         float topP = 0.96f;        ///< >= 1: top-k of 10 % of the vocabulary, as x-transformers does
         quint32 seed = 0;
         int window = kWindow;      ///< prompt tokens the model reads (generate)
+        /** The plain loop: every variant reads the prompt itself instead of
+         *  getting a copy of the first one's cache. Slower, the same result -
+         *  what the tests hold the usual way against. */
+        bool reference = false;
     };
 
     /** Continues \a prime (kStart first); the NEW tokens of every variant, up
