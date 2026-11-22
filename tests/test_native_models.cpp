@@ -35,6 +35,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QRegularExpression>
 #include <QFile>
 #include <QJsonDocument>
 #include <QObject>
@@ -698,6 +699,12 @@ private slots:
         QVERIFY(gpu.isValid());
         QCOMPARE(cpu.version, version());
         QVERIFY(baseUrl().contains(version()));
+        // a pinned commit of the project's Hugging Face repo, never a branch that can move
+        QVERIFY2(QRegularExpression(QStringLiteral(
+                     "^https://huggingface\\.co/happytunesai/onnxruntime-windows/resolve/[0-9a-f]{40}/"))
+                     .match(baseUrl()).hasMatch(),
+                 qPrintable(baseUrl()));
+        QVERIFY(baseUrl().endsWith(version() + QLatin1Char('/')));
         QSet<QString> assets;
         for (const Package &p : {cpu, gpu}) {
             QSet<QString> names;

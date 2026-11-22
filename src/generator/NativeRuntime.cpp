@@ -66,6 +66,19 @@ const Hosted kHosted[] = {
      "fb0af774b4d7cffc5b9d046f2aaeade2f37df2f80abf8033c95dfffcc77a8866", true},
 };
 
+// Where each version's files are hosted: the Hugging Face repo
+// happytunesai/onnxruntime-windows, one folder per version, read at the commit that
+// added them - an address whose content cannot change afterwards (the hashes above
+// would refuse a changed file anyway). A new version: upload its folder, put the
+// commit here. scripts/check_runtime_assets.ps1 reads this table - keep the form.
+struct HostedCommit {
+    const char *version;
+    const char *commit;
+};
+const HostedCommit kHostedCommits[] = {
+    {"1.24.4", "5c0fe02db118f37cfc15ca451893c4b98e2d420c"},
+};
+
 QMutex gMutex;
 bool gLoaded = false;
 Kind gLoadedKind = Kind::None;
@@ -104,16 +117,24 @@ Package package(Kind kind) {
         p.files << File{QString::fromLatin1(h.asset), QString::fromLatin1(h.name), h.bytes, QByteArray(h.sha256),
                         h.notice};
     }
-    if (!p.files.isEmpty()) {
+    if (!p.files.isEmpty() && !baseUrl().isEmpty()) {
         p.kind = kind;
         p.version = v;
+    } else {
+        p.files.clear(); // files without a place they are hosted at cannot be downloaded
     }
     return p;
 }
 
 QString baseUrl() {
-    // a release of the project's repository that only holds these files, like "soundfonts"
-    return QStringLiteral("https://github.com/happytunesai/MidiEditor_AI/releases/download/onnxruntime-%1/").arg(version());
+    const QString v = version();
+    for (const HostedCommit &h : kHostedCommits) {
+        if (v == QLatin1String(h.version)) {
+            return QStringLiteral("https://huggingface.co/happytunesai/onnxruntime-windows/resolve/%1/%2/")
+                .arg(QLatin1String(h.commit), v);
+        }
+    }
+    return QString(); // not hosted: package() is not valid either
 }
 
 QString fileUrl(const File &file) {

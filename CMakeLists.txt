@@ -486,7 +486,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
                     "ONNX Runtime ${ONNXRUNTIME_VERSION} (${ONNXRUNTIME_ROOT}) is not in the hosted "
                     "file list of src/generator/NativeRuntime.cpp (kHosted): the model manager could "
                     "not download a runtime for this build. Add the version's files with their "
-                    "SHA-256 there and publish the release onnxruntime-${ONNXRUNTIME_VERSION}, or "
+                    "SHA-256 there, upload them to the Hugging Face repo happytunesai/onnxruntime-windows "
+                    "(folder ${ONNXRUNTIME_VERSION}) and put the commit in kHostedCommits, or "
                     "build against a hosted version.")
                 if(MIDIEDITOR_BUNDLE_ONNXRUNTIME)
                     message(WARNING "${_ort_not_hosted}")

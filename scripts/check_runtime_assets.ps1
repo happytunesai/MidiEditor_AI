@@ -21,9 +21,16 @@ if (-not $version) {
 }
 
 $text = Get-Content -Raw $source
-$base = [regex]::Match($text, '"(https://[^"]*onnxruntime-)%1/"')
+# baseUrl(): "https://huggingface.co/<repo>/resolve/%1/%2/" with %1 = the commit of
+# kHostedCommits and %2 = the version
+$base = [regex]::Match($text, '"(https://[^"%]*/resolve/)%1/%2/"')
 if (-not $base.Success) {
     Write-Host "ERROR: the runtime download address (baseUrl) was not found in $source"
+    exit 1
+}
+$commit = [regex]::Match($text, '\{\s*"' + [regex]::Escape($version) + '",\s*"([0-9a-f]{40})"\s*\}')
+if (-not $commit.Success) {
+    Write-Host "ERROR: ONNX Runtime $version has no commit in kHostedCommits ($source)"
     exit 1
 }
 # Rows of kHosted look like {"1.24.4", Kind::Cpu, "cpu-onnxruntime.dll", ...
@@ -36,7 +43,7 @@ if ($assets.Count -eq 0) {
 
 $failed = 0
 foreach ($asset in $assets) {
-    $url = $base.Groups[1].Value + $version + '/' + $asset
+    $url = $base.Groups[1].Value + $commit.Groups[1].Value + '/' + $version + '/' + $asset
     & curl.exe -fsIL -o NUL --max-time 60 $url
     if ($LASTEXITCODE -ne 0) {
         Write-Host "ERROR: $url does not answer with 200 (curl exit code $LASTEXITCODE)"

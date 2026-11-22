@@ -209,7 +209,7 @@ Drop an audio file (wav, mp3, flac, m4a ... - the tab lists what your installati
 
 ### Models on your PC
 
-**Models...** on each of the three tabs opens the model manager. A model that runs inside the editor needs no Python, no server and no account, and nothing leaves the machine. Nothing is bundled - you download what you want. That includes the runtime the models run on (ONNX Runtime): the model manager fetches it the first time it is needed, about 14 MB for the processor or about 290 MB with graphics card support, and checks every file against its checksum.
+**Models...** on each of the three tabs opens the model manager. A model that runs inside the editor needs no Python, no server and no account, and nothing leaves the machine. Nothing is bundled - you download what you want. That includes the runtime the models run on (ONNX Runtime): the model manager fetches it the first time it is needed, about 14 MB for the processor or about 290 MB with graphics card support, from the project's Hugging Face account ([happytunesai/onnxruntime-windows](https://huggingface.co/happytunesai/onnxruntime-windows)), and checks every file against its checksum.
 
 | Model | Used for | By | License | Source |
 |-------|----------|----|---------|--------|

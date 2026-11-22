@@ -126,7 +126,10 @@ model manager asks whether to fetch it, and continues with the model afterwards.
 </p>
 
 <p>
-The runtime is stored in the editor's data folder and stays there when the editor is updated. Every
+The runtime comes from the project's Hugging Face account
+(<a href="https://huggingface.co/happytunesai/onnxruntime-windows" target="_blank" rel="noopener noreferrer">happytunesai/onnxruntime-windows</a>),
+like the models: Microsoft's files, unchanged. It is stored in the editor's data folder and stays there
+when the editor is updated. Every
 downloaded file is checked against its checksum before the editor uses it, and a broken-off download
 continues where it stopped, as with the models. ONNX Runtime's license and third-party notices are
 downloaded with the runtime and placed next to it. After adding graphics card

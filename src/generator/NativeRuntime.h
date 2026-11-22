@@ -57,7 +57,9 @@ QString version();
 /** What a download of \a kind consists of; not valid when this version's
  *  files are not hosted (a build against another ONNX Runtime). */
 Package package(Kind kind);
-/** Where the files are hosted, and one file's address. */
+/** Where the files are hosted (the version's folder at a pinned commit of the
+ *  Hugging Face repo happytunesai/onnxruntime-windows; empty when this version
+ *  is not hosted), and one file's address. */
 QString baseUrl();
 QString fileUrl(const File &file);
 
