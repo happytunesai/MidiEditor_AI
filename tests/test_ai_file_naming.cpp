@@ -90,6 +90,17 @@ private slots:
         QCOMPARE(stripMarks(QStringLiteral("mcp.mozart")), QStringLiteral("mcp.mozart"));
     }
 
+    void fileNameForTitle_makesAUsableName() {
+        QCOMPARE(fileNameForTitle(QStringLiteral("Song: Spiderwaste SID")), QStringLiteral("Song - Spiderwaste SID"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("LANDR-Sacrifice - Flames of Truth_v2")),
+                 QStringLiteral("LANDR-Sacrifice - Flames of Truth_v2"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("MidiCreator #7 v1")), QStringLiteral("MidiCreator #7 v1"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("a/b\\c?d*e\"f<g>h|i")), QStringLiteral("a_b_c_d_e_f_g_h_i"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("  take   1.mid ")), QStringLiteral("take 1"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("ends with dots...")), QStringLiteral("ends with dots"));
+        QVERIFY(fileNameForTitle(QStringLiteral("  ")).isEmpty());
+    }
+
     void baseOf_normalisesEveryPassedForm() {
         // The acceptance case: x.mid, x.midi and x.midipilot.mid all end as "x".
         for (const QString &n : {QStringLiteral("x.mid"), QStringLiteral("x.midi"),

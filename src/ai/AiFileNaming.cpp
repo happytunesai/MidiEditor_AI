@@ -91,6 +91,24 @@ QString baseOf(const QString &fileName) {
     return s;
 }
 
+QString fileNameForTitle(const QString &title) {
+    QString s;
+    s.reserve(title.size());
+    for (const QChar c : title) {
+        if (c == QLatin1Char(':')) {
+            s += QStringLiteral(" -");
+        } else if (c.unicode() < 0x20 || QStringLiteral("<>\"/\\|?*").contains(c)) {
+            s += QLatin1Char('_');
+        } else {
+            s += c;
+        }
+    }
+    s = s.simplified();
+    s = stripKnownExtension(s).trimmed();
+    while (s.endsWith(QLatin1Char('.')) || s.endsWith(QLatin1Char(' '))) s.chop(1);
+    return s;
+}
+
 bool hasMark(const QString &path, const QString &mark) {
     if (mark.isEmpty())
         return false;

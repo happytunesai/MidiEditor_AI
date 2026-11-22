@@ -1603,6 +1603,9 @@ private:
 
     /** \brief Phase 28: tab label for a file (basename, or "Untitled"). */
     QString documentTabTitle(MidiFile *f) const;
+    /** The title its tab shows (a generated or transcribed document has one of
+     *  its own while it has no file yet); else documentTabTitle(). */
+    QString documentShownTitle(MidiFile *f) const;
 
     /** \brief Re-sync a file's tab label + Document title to its current path
      *  (in whichever editor group holds it). Used after Save As renames a file. */

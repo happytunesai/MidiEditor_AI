@@ -41,6 +41,13 @@ QString stripMarks(const QString &baseName);
 /// surrounding spaces and trailing dots trimmed (Windows drops them silently).
 QString baseOf(const QString &fileName);
 
+/// A file name (without extension) made of a tab's title, for the Save As
+/// dialog of a document that has no file yet ("Song: Harbour" -> "Song - Harbour").
+/// Characters Windows does not allow in a file name become "_" (":" becomes " -"),
+/// runs of spaces one, surrounding spaces and trailing dots go, and a known
+/// extension the title ends with is dropped. Empty when nothing is left.
+QString fileNameForTitle(const QString &title);
+
 /// True when \a path's file name carries \a mark (optionally with a counter)
 /// directly before a .mid/.midi extension.
 bool hasMark(const QString &path, const QString &mark);

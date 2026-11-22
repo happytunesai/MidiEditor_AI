@@ -3438,6 +3438,14 @@ QString MainWindow::documentTabTitle(MidiFile *f) const {
     return QFileInfo(p).fileName();
 }
 
+QString MainWindow::documentShownTitle(MidiFile *f) const {
+    for (DocumentManager *m : {_documentManager, _group1Docs}) {
+        const int i = m ? m->indexOfFile(f) : -1;
+        if (i >= 0 && m->at(i) && !m->at(i)->title().isEmpty()) return m->at(i)->title();
+    }
+    return documentTabTitle(f);
+}
+
 void MainWindow::refreshDocumentTabTitle(MidiFile *f) {
     if (!f) {
         return;
@@ -5753,16 +5761,24 @@ bool MainWindow::saveas() {
     if (oldInfo.exists()) {
         dir = oldInfo.dir().path();
     }
+    if (!QFileInfo(dir).isDir()) dir = QDir::homePath(); // a folder that is gone since
     // Pre-fill the dialog with the original song name + .mid so the user doesn't
     // have to retype it. Matters most when save() routed an import-only file
     // (SID / Guitar Pro / MusicXML / MuseScore) here: we already know its name,
-    // so suggest "<original>.mid" instead of an empty field. Untitled files (no
-    // path) keep the plain directory as the start location.
-    QString startLocation = dir;
-    if (!oldInfo.completeBaseName().isEmpty()) {
-        startLocation = QDir(dir).filePath(oldInfo.completeBaseName() + QStringLiteral(".mid"));
+    // so suggest "<original>.mid" instead of an empty field. A document without
+    // a file suggests the title its tab shows - a song build, a transcription or
+    // a generated variant has a name of its own; a plain new one has none.
+    QString base = oldInfo.completeBaseName();
+    if (base.isEmpty()) {
+        const QString title = documentShownTitle(file);
+        if (title != tr("Untitled")) base = AiFileNaming::fileNameForTitle(title);
     }
-    QString newPath = QFileDialog::getSaveFileName(this, tr("Save file as..."), startLocation);
+    QString startLocation = dir;
+    if (!base.isEmpty()) {
+        startLocation = QDir(dir).filePath(base + QStringLiteral(".mid"));
+    }
+    QString newPath = QFileDialog::getSaveFileName(this, tr("Save file as..."), startLocation,
+                                                   tr("MIDI files (*.mid *.midi);;All files (*)"));
 
     if (newPath == "") {
         return false; // user cancelled the dialog
@@ -9686,16 +9702,7 @@ bool MainWindow::writeAutoSaveBackup(MidiFile *f) {
     if (!hasFileOnDisk(f) && _untitledBackups) {
         // The tab title goes into the index: recovery names the document and
         // gives its tab the same title ("Song: ...", a recording's name).
-        QString title;
-        for (DocumentManager *m : {_documentManager, _group1Docs}) {
-            const int i = m ? m->indexOfFile(f) : -1;
-            if (i >= 0 && m->at(i)) {
-                title = m->at(i)->title();
-                break;
-            }
-        }
-        if (title.isEmpty()) title = documentTabTitle(f);
-        _untitledBackups->noteWritten(untitledBackupId(f, false), title);
+        _untitledBackups->noteWritten(untitledBackupId(f, false), documentShownTitle(f));
     }
     _backupOwed.remove(f);
     return true;
