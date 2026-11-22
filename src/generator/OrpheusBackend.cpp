@@ -101,6 +101,10 @@ void OrpheusBackend::setRootUrl(const QUrl &root) {
     _client->setRootUrl(root);
 }
 
+QUrl OrpheusBackend::rootUrl() const {
+    return _client->rootUrl();
+}
+
 void OrpheusBackend::setToken(const QString &token) {
     _client->setToken(token);
 }

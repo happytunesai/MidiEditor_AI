@@ -67,8 +67,15 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
         int best = -1;
         double bestDistance = tolerance;
         bool bestOnTrack = false;
-        for (int i = 0; i < out.size(); ++i) {
-            const OutNote &o = out[i];
+        // Only notes within the tolerance can match and `out` is sorted by
+        // tick, so the search begins at the first of them. A continuation
+        // repeats the whole prompt before its new part: scanned from the
+        // file's start for every prompt note, a long prompt costs the square
+        // of its length - for every variant, on the UI thread.
+        const auto first = std::lower_bound(out.cbegin(), out.cend(), expected - tolerance,
+                                            [](const OutNote &o, double tick) { return double(o.tick) < tick; });
+        for (int i = int(first - out.cbegin()); i < out.size(); ++i) {
+            const OutNote &o = out.at(i);
             if (double(o.tick) > expected + tolerance) {
                 break; // sorted by tick
             }

@@ -301,6 +301,14 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     return r;
 }
 
+bool MidiSnippet::drumsOnly(const Result &prompt) {
+    if (prompt.notes.isEmpty()) {
+        return false;
+    }
+    return std::all_of(prompt.notes.cbegin(), prompt.notes.cend(),
+                       [](const PromptNote &note) { return note.channel == 9; });
+}
+
 // ---- the rhythmic grid ----------------------------------------------------------
 
 namespace {

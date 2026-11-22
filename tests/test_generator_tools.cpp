@@ -42,7 +42,12 @@
 #include <QObject>
 
 #include "../src/AppPaths.h"
+#include "../src/ai/AiClient.h"
 #include "../src/ai/ProviderProfileStore.h"
+#include "../src/generator/ComposeFrame.h"
+#include "../src/generator/ModelChoice.h"
+#include "../src/generator/NativeBackend.h"
+#include "../src/generator/NativeModels.h"
 #include "../src/generator/GeneratedSplice.h"
 #include "../src/generator/GeneratorAccount.h"
 #include "../src/generator/GeneratorService.h"
@@ -569,6 +574,267 @@ private slots:
         cont.mode = Mode::Continue;
         cont.drumKit = "whatever";
         QCOMPARE(MidiComposerBackend::resolveRequest(cont, s), QString());
+    }
+
+    // ---- which model a run uses, and the compose frame ----
+
+    // A run that names no model takes the one the tab shows: what the tab
+    // reported in this process counts, not a value another editor window
+    // stored meanwhile; the stored value only starts a session.
+    void modelChoice_resolvesTheTabsChoice() {
+        using ModelChoice::Purpose;
+        auto s = AppPaths::settings();
+        ModelChoice::forgetChosenForTests();
+        s->setValue(QStringLiteral("Generator/model"), QStringLiteral("stored model"));
+        s->remove(QStringLiteral("Generator/song_midi_model"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Generate, QString()), QStringLiteral("stored model"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Build, QString()), QString());
+
+        ModelChoice::setChosen(Purpose::Generate, QStringLiteral("Ghost (native)"));
+        QCOMPARE(s->value(QStringLiteral("Generator/model")).toString(), QStringLiteral("Ghost (native)"));
+        s->setValue(QStringLiteral("Generator/model"), QStringLiteral("another window's model"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Generate, QString()), QStringLiteral("Ghost (native)"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Generate, QStringLiteral("  ")), QStringLiteral("Ghost (native)"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Generate, QStringLiteral(" Orpheus Large Base Model ")),
+                 QStringLiteral("Orpheus Large Base Model"));
+        // the two tabs hold two choices
+        QCOMPARE(ModelChoice::resolve(Purpose::Build, QString()), QString());
+        ModelChoice::setChosen(Purpose::Build, QStringLiteral("Builder (native)"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Build, QString()), QStringLiteral("Builder (native)"));
+        QCOMPARE(s->value(QStringLiteral("Generator/song_midi_model")).toString(), QStringLiteral("Builder (native)"));
+        QCOMPARE(ModelChoice::resolve(Purpose::Generate, QString()), QStringLiteral("Ghost (native)"));
+        // the list's first entry (the Space's default) is a choice too
+        ModelChoice::setChosen(Purpose::Generate, QString());
+        QCOMPARE(ModelChoice::resolve(Purpose::Generate, QString()), QString());
+
+        ModelChoice::forgetChosenForTests();
+        s->remove(QStringLiteral("Generator/model"));
+        s->remove(QStringLiteral("Generator/song_midi_model"));
+    }
+
+    // Orpheus only continues from pitched notes: new material and drums-only
+    // bars are written by midi-composer. With Orpheus chosen to run on this
+    // PC that is a midi-composer model on this PC - without one the run is
+    // refused, never handed to the Space.
+    void modelChoice_orpheusOnThisPcNeverFallsBackToTheSpace() {
+        NativeModels::Model orpheus;
+        orpheus.name = QStringLiteral("Orpheus medium (native)");
+        orpheus.family = NativeModels::Family::Orpheus;
+        NativeModels::Model composer;
+        composer.name = QStringLiteral("midi-composer tv2o-medium (native)");
+        composer.family = NativeModels::Family::MidiComposer;
+        NativeModels::Model transcriber;
+        transcriber.name = QStringLiteral("MuScriptor small (native)");
+        transcriber.family = NativeModels::Family::MuScriptor;
+
+        ModelChoice::Companion c = ModelChoice::companionFor(orpheus.name, {orpheus, transcriber});
+        QVERIFY(!c.ok());
+        QVERIFY2(c.refusal.contains(QStringLiteral("Models...")), qPrintable(c.refusal));
+        QVERIFY2(c.refusal.contains(QStringLiteral("Space model")), qPrintable(c.refusal));
+        QVERIFY(c.model.isEmpty());
+
+        c = ModelChoice::companionFor(orpheus.name, {orpheus, transcriber, composer});
+        QVERIFY(c.ok());
+        QCOMPARE(c.model, composer.name);
+        QVERIFY(ModelChoice::runsOnThisPc(c.model));
+
+        // Orpheus on its Space: midi-composer on its Space (the user chose a Space)
+        c = ModelChoice::companionFor(QStringLiteral("Orpheus Large Base Model"), {orpheus});
+        QVERIFY(c.ok());
+        QVERIFY(c.model.isEmpty());
+        // a model that composes itself: itself
+        c = ModelChoice::companionFor(composer.name, {composer});
+        QVERIFY(c.ok());
+        QCOMPARE(c.model, composer.name);
+        c = ModelChoice::companionFor(QStringLiteral("generator-tv2o-medium"), {});
+        QCOMPARE(c.model, QStringLiteral("generator-tv2o-medium"));
+        QVERIFY(!ModelChoice::runsOnThisPc(c.model));
+    }
+
+    // generate_midi without a model runs the MidiCreator tab's choice - a
+    // model chosen for this PC is not swapped for the Space's default - and
+    // the answer names the model and where it runs. A model on this PC that
+    // cannot run (here: not installed) is refused, not sent anywhere.
+    void generateMidi_withoutModelRunsTheTabsChoice() {
+        auto s = AppPaths::settings();
+        // a server nobody answers on: a run that went to a Space ends here,
+        // never on the network
+        s->setValue(QStringLiteral("Generator/space_url"), QStringLiteral("http://127.0.0.1:9"));
+        ModelChoice::forgetChosenForTests();
+        const QString chosen = QStringLiteral("Not installed here (native)");
+        ModelChoice::setChosen(ModelChoice::Purpose::Generate, chosen);
+
+        bool called = false;
+        QJsonObject got;
+        const QJsonObject args{{"mode", "compose"}, {"instruments", QJsonArray{0}}};
+        GeneratorTools::executeAsync(QStringLiteral("generate_midi"), args, nullptr, nullptr,
+                                     QStringLiteral("MidiPilot"), [&](const QJsonObject &r) {
+                                         called = true;
+                                         got = r;
+                                     });
+        QVERIFY(!called);
+        QTRY_VERIFY(called);
+        QCOMPARE(got.value(QStringLiteral("success")).toBool(true), false);
+        QCOMPARE(got.value(QStringLiteral("model")).toString(), chosen);
+        QCOMPARE(got.value(QStringLiteral("backend")).toString(), QStringLiteral("this PC"));
+        QVERIFY(!GeneratorService::instance()->isBusy());
+
+        ModelChoice::forgetChosenForTests();
+        s->remove(QStringLiteral("Generator/model"));
+        s->remove(QStringLiteral("Generator/space_url"));
+        GeneratorService::instance()->reloadSettings();
+    }
+
+    // Instruments, drum kits, meters and keys are the editor's own - there
+    // without any server - and an instrument is its General MIDI program.
+    void composeFrame_isBuiltInAndMapsByGeneralMidi() {
+        const QStringList names = ComposeFrame::instruments();
+        QCOMPARE(names.size(), 128);
+        QCOMPARE(names.at(0), MidiFile::gmInstrumentName(0));
+        QCOMPARE(names.at(127), MidiFile::gmInstrumentName(127));
+        const QStringList kits = ComposeFrame::drumKits();
+        QCOMPARE(kits.first(), QStringLiteral("None"));
+        QVERIFY(kits.size() > 1);
+        for (const QString &kit : kits.mid(1)) {
+            QVERIFY2(NativeBackend::drumKitProgram(kit) >= 0, qPrintable(kit)); // a model on this PC knows it
+        }
+        const QStringList meters = ComposeFrame::meters();
+        QCOMPARE(meters.first(), QStringLiteral("auto"));
+        QVERIFY(meters.contains(QStringLiteral("4/4")));
+        QVERIFY(meters.contains(QStringLiteral("6/8")));
+        const QStringList keys = ComposeFrame::keys();
+        QCOMPARE(keys.size(), 31);
+        QCOMPARE(keys.first(), QStringLiteral("auto"));
+        QVERIFY(keys.contains(QStringLiteral("C")));
+        QVERIFY(keys.contains(QStringLiteral("Am")));
+        QVERIFY(keys.contains(flat("B")));
+        QVERIFY(keys.contains(sharp("F", "m")));
+
+        // names to programs without a server
+        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentName(33)), 33);
+        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentName(0).toUpper()), 0);
+        QCOMPARE(ComposeFrame::programOf(QStringLiteral("Acoustic Grand")), 0); // a shorter spelling of one
+        QCOMPARE(ComposeFrame::programOf(QStringLiteral("Acoustic")), -1);      // of several: not told apart
+        QCOMPARE(ComposeFrame::programOf(QStringLiteral("nothing like it")), -1);
+        QCOMPARE(ComposeFrame::programOf(QString()), -1);
+        // a server's own list in GM order: its row is the program
+        QStringList server;
+        for (int i = 0; i < 128; ++i) server << QStringLiteral("I%1").arg(i);
+        QCOMPARE(ComposeFrame::programOf(QStringLiteral("I40"), server), 40);
+        QStringList unknown;
+        QCOMPARE(ComposeFrame::programsOf({MidiFile::gmInstrumentName(0), QStringLiteral("bogus"),
+                                           MidiFile::gmInstrumentName(0), MidiFile::gmInstrumentName(40)},
+                                          QStringList(), &unknown),
+                 QList<int>({0, 40}));
+        QCOMPARE(unknown, QStringList({QStringLiteral("bogus")}));
+    }
+
+    // A model that takes programs gets the checked instruments by their GM
+    // names, whatever server list is loaded - and a name that stands for no
+    // instrument is refused instead of being left out without a word.
+    void start_refusesAnInstrumentNameItCannotMap() {
+        auto s = AppPaths::settings();
+        // nobody answers there: a run that did start would end here
+        s->setValue(QStringLiteral("Generator/orpheus_url"), QStringLiteral("http://127.0.0.1:9"));
+        GeneratorService *service = GeneratorService::instance();
+        MidiComposerBackend::Request request;
+        request.mode = Mode::Compose;
+        request.model = QStringLiteral("Orpheus Medium Base Model");
+        request.instruments = {MidiFile::gmInstrumentName(0), QStringLiteral("No Such Instrument")};
+        QString error;
+        QCOMPARE(service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"), nullptr, &error), 0);
+        QVERIFY2(error.contains(QStringLiteral("No Such Instrument")), qPrintable(error));
+        QVERIFY(!service->isBusy());
+        s->remove(QStringLiteral("Generator/orpheus_url"));
+        service->reloadSettings();
+    }
+
+    // A finished job is described several times (the tab's list, a tool's
+    // summary, the score, the language model's pick): its variants are
+    // analysed once and the analysis is kept with the job - and made anew
+    // for variants that are not the ones it was made from.
+    void analysis_isMadeOncePerJobAndVariant() {
+        MidiFile *origin = new MidiFile();
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 1536;
+        prompt.endTick = 1920;
+        prompt.channels = {3};
+        prompt.notes = {{0, 3, 60}, {192, 3, 64}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{0, 2, note(0, 60, true)}, {400, 1, note(0, 60, false)},
+                       {480, 2, note(0, 64, true)}, {900, 1, note(0, 64, false)},
+                       {960, 2, note(0, 67, true)}, {1400, 1, note(0, 67, false)}});
+        GeneratorService::Job job;
+        job.mode = Mode::Continue;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.variants = {MidiSnippet::writeSmf(480, tracks)};
+        GeneratorService *service = GeneratorService::instance();
+        const int id = service->addJobForTests(job);
+        const GeneratorService::Job *stored = service->job(id);
+        QVERIFY(stored);
+        QVERIFY(stored->analyses);
+        QCOMPARE(stored->analyses->computed, 0);
+
+        const QJsonObject first = GeneratorService::jobSummary(*stored);
+        GeneratorService::jobSummary(*stored);
+        QVERIFY(GeneratorService::variantNotes(*stored, 0, 50).value("success").toBool());
+        const GeneratorService::Job copy = *stored; // a done callback's snapshot
+        const GeneratedSplice::Analysis a = GeneratorService::analysis(copy, 0);
+        QVERIFY(a.ok);
+        QCOMPARE(a.promptNotesFound, 2);
+        QCOMPARE(stored->analyses->computed, 1);
+        QVERIFY(!GeneratorService::analysis(*stored, 3).ok); // no such variant
+        QCOMPARE(stored->analyses->computed, 1);
+        QVERIFY(GeneratorService::jobSummary(*stored) == first);
+
+        // other variants under the same job: analysed anew
+        GeneratorService::Job replaced = copy;
+        tracks[1] << RawEvent{1440, 2, note(0, 72, true)} << RawEvent{1900, 1, note(0, 72, false)};
+        replaced.variants = {MidiSnippet::writeSmf(480, tracks)};
+        const GeneratedSplice::Analysis b = GeneratorService::analysis(replaced, 0);
+        QVERIFY(b.ok);
+        QCOMPARE(stored->analyses->computed, 2);
+        QVERIFY(b.notes.size() > a.notes.size());
+        delete origin;
+    }
+
+    // The Song Builder's picks run without thinking and with low effort on
+    // every provider path, plans without a pick's cap - for that client only:
+    // nothing is stored, and reloadSettings() returns to the stored values.
+    void aiClient_transientRequestSettingsAreNotStored() {
+        auto s = AppPaths::settings();
+        s->setValue(QStringLiteral("AI/thinking_enabled"), true);
+        s->setValue(QStringLiteral("AI/reasoning_effort"), QStringLiteral("high"));
+        s->setValue(QStringLiteral("AI/max_token_enabled"), true);
+        s->setValue(QStringLiteral("AI/max_token_limit"), 2000);
+        AiClient client;
+        client.reloadSettings();
+        client.useTransientRequestSettings(false, QStringLiteral("low"), 4096);
+        QVERIFY(!client.thinkingEnabled());
+        QCOMPARE(client.reasoningEffort(), QStringLiteral("low"));
+        QVERIFY(client.maxTokensEnabled());
+        QCOMPARE(client.maxTokensLimit(), 4096);
+        QCOMPARE(s->value(QStringLiteral("AI/thinking_enabled")).toBool(), true);
+        QCOMPARE(s->value(QStringLiteral("AI/reasoning_effort")).toString(), QStringLiteral("high"));
+        QCOMPARE(s->value(QStringLiteral("AI/max_token_limit")).toInt(), 2000);
+        // 0 = no output limit; an empty effort keeps the one set
+        client.useTransientRequestSettings(true, QString(), 0);
+        QVERIFY(client.thinkingEnabled());
+        QCOMPARE(client.reasoningEffort(), QStringLiteral("low"));
+        QVERIFY(!client.maxTokensEnabled());
+        client.reloadSettings();
+        QVERIFY(client.thinkingEnabled());
+        QCOMPARE(client.reasoningEffort(), QStringLiteral("high"));
+        QVERIFY(client.maxTokensEnabled());
+        QCOMPARE(client.maxTokensLimit(), 2000);
+        for (const char *key : {"AI/thinking_enabled", "AI/reasoning_effort", "AI/max_token_enabled",
+                                "AI/max_token_limit"}) {
+            s->remove(QLatin1String(key));
+        }
     }
 
     void buildPrompt_sources() {

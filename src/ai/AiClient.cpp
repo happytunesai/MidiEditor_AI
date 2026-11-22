@@ -399,6 +399,21 @@ void AiClient::useTransientConnection(const QString &provider, const QString &ba
     _model = model;
 }
 
+void AiClient::useTransientRequestSettings(bool thinking, const QString &effort, int maxTokens)
+{
+    // Members only - the stored (MidiPilot) values stay as they are, and
+    // reloadSettings() reads them again.
+    _thinkingEnabled = thinking;
+    if (!effort.isEmpty())
+        _reasoningEffort = effort;
+    if (maxTokens == 0) {
+        _maxTokensEnabled = false;
+    } else if (maxTokens > 0) {
+        _maxTokensEnabled = true;
+        _maxTokensLimit = maxTokens;
+    }
+}
+
 void AiClient::setApiKey(const QString &key)
 {
     _settings->setValue(SETTINGS_KEY_API_KEY, key);

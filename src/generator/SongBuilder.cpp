@@ -1,6 +1,7 @@
 #include "SongBuilder.h"
 
 #include "GeneratedSplice.h"
+#include "ModelChoice.h"
 #include "NativeModels.h"
 
 #include "../AppPaths.h"
@@ -23,6 +24,22 @@ namespace {
 
 // How many variants the language model sees for a pick (the best by score).
 constexpr int kVariantsForThePick = 4;
+
+// The most a pick's answer may cost. It is one small JSON object; the room is
+// for a model that cannot answer without thinking first.
+constexpr int kPickOutputTokens = 4096;
+
+// The language model chosen in this process (SongBuilder::setLanguageModel).
+struct LanguageModelChoice {
+    bool set = false;
+    QString profile;
+    QString model;
+};
+
+LanguageModelChoice &languageModelChoice() {
+    static LanguageModelChoice choice;
+    return choice;
+}
 
 QString pickSystemPrompt() {
     return QStringLiteral(
@@ -114,14 +131,22 @@ QString SongBuilder::plannerName() {
 }
 
 QString SongBuilder::languageModelProfile() {
-    return AppPaths::settings()->value(QStringLiteral("Generator/song_llm_profile")).toString();
+    const LanguageModelChoice &choice = languageModelChoice();
+    return choice.set ? choice.profile
+                      : AppPaths::settings()->value(QStringLiteral("Generator/song_llm_profile")).toString();
 }
 
 QString SongBuilder::languageModelModel() {
-    return AppPaths::settings()->value(QStringLiteral("Generator/song_llm_model")).toString();
+    const LanguageModelChoice &choice = languageModelChoice();
+    return choice.set ? choice.model
+                      : AppPaths::settings()->value(QStringLiteral("Generator/song_llm_model")).toString();
 }
 
 void SongBuilder::setLanguageModel(const QString &profile, const QString &model) {
+    LanguageModelChoice &choice = languageModelChoice();
+    choice.set = true;
+    choice.profile = profile;
+    choice.model = profile.isEmpty() ? QString() : model;
     auto s = AppPaths::settings();
     if (profile.isEmpty()) {
         s->remove(QStringLiteral("Generator/song_llm_profile"));
@@ -168,6 +193,10 @@ void SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &sourc
     emit status(tr("Planning the song with %1...").arg(_ai->model()));
     emit planRequested(_ai->model(), message, false, source);
     emit planBrief(brief, source);
+    // A plan is a long answer: thinking and effort as MidiPilot has them, but
+    // not its output limit - one chosen for chat answers cuts a plan in the
+    // middle, and half a plan cannot be read.
+    _ai->useTransientRequestSettings(_ai->thinkingEnabled(), QString(), 0);
     _ai->setNextRequestPolicyOverride(false, QString()); // a pick's low effort is not a plan's
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(), message);
 }
@@ -189,6 +218,7 @@ void SongBuilder::refinePlan(const QString &planJson, const QString &instruction
     _planText.clear();
     emit status(tr("Changing the plan with %1...").arg(_ai->model()));
     emit planRequested(_ai->model(), instruction.trimmed(), true, source);
+    _ai->useTransientRequestSettings(_ai->thinkingEnabled(), QString(), 0); // as in requestPlan()
     _ai->setNextRequestPolicyOverride(false, QString()); // a pick's low effort is not a plan's
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(),
                               SongPlan::refineUserMessage(planJson, instruction));
@@ -202,6 +232,16 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
     }
     if (!plan.ok) {
         *error = plan.error.isEmpty() ? tr("The plan is not valid.") : plan.error;
+        return false;
+    }
+    // Orpheus only continues: the first section and every other compose
+    // section are written by a midi-composer model. With Orpheus on this PC
+    // that is one installed here - and without one the build does not start,
+    // instead of sending those sections to a Space nobody chose.
+    const QString midiModel = options.midiModel.isEmpty() ? plan.model : options.midiModel;
+    const ModelChoice::Companion composer = ModelChoice::companionFor(midiModel);
+    if (!composer.ok()) {
+        *error = composer.refusal;
         return false;
     }
     if (!mainWindow) {
@@ -262,6 +302,12 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
                     .arg(int(std::lround(options.weirdness * 100)))
                     .arg(int(std::lround(options.accuracy * 100)))
                     .arg(picker));
+    // which model writes, and where: said before the first note is asked for
+    GeneratorService *service = GeneratorService::instance();
+    emit status(composer.model == midiModel
+                    ? tr("MIDI model: %1.").arg(service->describeModel(midiModel))
+                    : tr("MIDI model: %1; new material and bars with drums only: %2.")
+                          .arg(service->describeModel(midiModel), service->describeModel(composer.model)));
     QTimer::singleShot(0, this, [this, generation]() {
         if (generation == _generation) {
             runSection();
@@ -492,11 +538,17 @@ void SongBuilder::runSection() {
         spec.seedChannels = QList<int>(_sectionChannels.begin(), _sectionChannels.end());
         std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
         prompt = GeneratorService::buildPrompt(_song, spec);
-        if (prompt.ok && orpheus
-                && std::all_of(prompt.channels.cbegin(), prompt.channels.cend(), [](int ch) { return ch == 9; })) {
+        // (the notes decide, not the announced channels: drums with a new
+        // instrument announced are still drums only)
+        if (prompt.ok && orpheus && MidiSnippet::drumsOnly(prompt)) {
             // Orpheus needs a pitched note to go on from: midi-composer
             // continues drums alone (with its own prompt length)
-            request.model = composeModelFor(midiModel);
+            const ModelChoice::Companion companion = ModelChoice::companionFor(midiModel);
+            if (!companion.ok()) {
+                fail(tr("%1: %2").arg(s.name, companion.refusal));
+                return;
+            }
+            request.model = companion.model;
             spec.startTick = qMax(0, spec.endTick - 8 * tpb);
             spec.maxEvents = GeneratorService::promptBudget(request.model);
             prompt = GeneratorService::buildPrompt(_song, spec);
@@ -513,7 +565,13 @@ void SongBuilder::runSection() {
             // Orpheus is a continuation model (its own Space says so): new
             // material comes from midi-composer, which takes tempo, meter, key
             // and instruments natively - Orpheus continues and varies from there
-            request.model = composeModelFor(midiModel);
+            const ModelChoice::Companion companion = ModelChoice::companionFor(midiModel);
+            if (!companion.ok()) {
+                // (start() asks too; a model deleted since then ends here)
+                fail(tr("%1: %2").arg(s.name, companion.refusal));
+                return;
+            }
+            request.model = companion.model;
         }
         request.instrumentPrograms = SongPlan::composeInstruments(_plan, s); // the lead first
         request.drumKit = (s.drums && _plan.hasDrums()) ? _plan.drumKit : QStringLiteral("None");
@@ -539,6 +597,13 @@ void SongBuilder::runSection() {
         sized.source = SongPlan::Source::Continue; // a variation without its original writes every bar
     }
     request.generateEvents = SongPlan::defaultLength(_plan, sized, _composing ? 0 : voices, budget.generateEvents);
+    // the model of THIS section and where it runs (compose sections and
+    // drums-only bars of an Orpheus build have another one) - before the
+    // warning below, which stays the last line then
+    emit status(tr("Section %1/%2: %3 - %4 with %5...")
+                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name)
+                    .arg(_composing ? tr("new material") : tr("continued"),
+                         GeneratorService::instance()->describeModel(request.model)));
     // A section longer than one run fills ends in silence, whatever is asked
     // for: said before the run and with the section's result.
     const int newBars = sized.source == SongPlan::Source::Vary ? qMax(1, s.bars - s.keep) : s.bars;
@@ -551,14 +616,6 @@ void SongBuilder::runSection() {
                         .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(_runBars).arg(newBars).arg(voices));
     }
     startGeneration(request, prompt);
-}
-
-QString SongBuilder::composeModelFor(const QString &orpheusModel) {
-    if (NativeModels::isNativeName(orpheusModel)) {
-        for (const NativeModels::Model &m : NativeModels::installed())
-            if (m.family == NativeModels::Family::MidiComposer) return m.name;
-    }
-    return QString();
 }
 
 void SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
@@ -603,8 +660,8 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
     const int promptGrid = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
     int best = 0;
     for (int i = 0; i < job.variants.size(); ++i) {
-        const GeneratedSplice::Analysis a =
-            GeneratedSplice::analyze(job.variants.at(i), _composing ? nullptr : &job.prompt);
+        // (kept with the job: the tab's list and a tool's summary read the same analysis)
+        const GeneratedSplice::Analysis a = GeneratorService::analysis(job, i);
         SongPlan::ScoreInput in;
         in.ticksPerBar = int(std::lround(double(a.ticksPerQuarter) * _plan.quartersPerBar()));
         in.sectionBars = s.bars;
@@ -749,8 +806,13 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
     _aiTask = AiTask::Pick;
     emit status(tr("Section %1/%2: %3 - the language model picks a variant...")
                     .arg(_index + 1).arg(_plan.sections.size()).arg(s.name));
-    // A pick is one small JSON answer from numbers: asked with low effort,
-    // whatever effort is set for MidiPilot's agent work.
+    // A pick is one small JSON answer from numbers: asked without thinking and
+    // with low effort, whatever is set for MidiPilot's agent work - on every
+    // provider path (the override below reaches only two of them), and with
+    // an output limit of its own, never above the one the user set.
+    _ai->useTransientRequestSettings(false, QStringLiteral("low"),
+                                     _ai->maxTokensEnabled() ? qMin(_ai->maxTokensLimit(), kPickOutputTokens)
+                                                             : kPickOutputTokens);
     _ai->setNextRequestPolicyOverride(false, QStringLiteral("low"));
     _ai->sendRequest(pickSystemPrompt(), QJsonArray(), message);
 }
@@ -1257,6 +1319,17 @@ QJsonObject SongBuilder::report(MainWindow *mainWindow) const {
     r[QStringLiteral("seconds")] = int(std::lround(double(bars) * _plan.quartersPerBar() * 60.0
                                                    / double(qMax(1, _plan.bpm))));
     r[QStringLiteral("sections")] = sections;
+    // which model wrote the song, and where it ran
+    const QString midiModel = _options.midiModel.isEmpty() ? _plan.model : _options.midiModel;
+    const GeneratorService *service = GeneratorService::instance();
+    r[QStringLiteral("midiModel")] = midiModel.isEmpty() ? QStringLiteral("(midi-composer default)") : midiModel;
+    r[QStringLiteral("backend")] = service->backendName(midiModel);
+    const ModelChoice::Companion composer = ModelChoice::companionFor(midiModel);
+    if (composer.ok() && composer.model != midiModel) {
+        r[QStringLiteral("composeModel")] =
+            composer.model.isEmpty() ? QStringLiteral("(midi-composer default)") : composer.model;
+        r[QStringLiteral("composeBackend")] = service->backendName(composer.model);
+    }
     if (mainWindow && _song) {
         r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(_song);
     }

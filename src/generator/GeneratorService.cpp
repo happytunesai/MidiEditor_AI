@@ -1,5 +1,6 @@
 #include "GeneratorService.h"
 
+#include "ComposeFrame.h"
 #include "GeneratedSplice.h"
 #include "GeneratorAccount.h"
 #include "GradioClient.h"
@@ -145,9 +146,7 @@ QJsonObject wholeVariantSummary(const GeneratorService::Job &job, int index) {
     if (job.mode == MidiComposerBackend::Mode::Inpaint) {
         return repitchSummary(job, index);
     }
-    const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
-    const GeneratedSplice::Analysis a =
-        GeneratedSplice::analyze(job.variants.at(index), continueJob ? &job.prompt : nullptr);
+    const GeneratedSplice::Analysis a = GeneratorService::analysis(job, index);
     if (!a.ok) {
         QJsonObject v;
         v[QStringLiteral("variant")] = index + 1;
@@ -157,7 +156,53 @@ QJsonObject wholeVariantSummary(const GeneratorService::Job &job, int index) {
     return GeneratorService::variantSummary(job, index, GeneratedSplice::metrics(a));
 }
 
+// "host" or "host:port" of a server of the user's own - never the whole
+// address: it may carry a user name.
+QString serverName(const QUrl &root) {
+    return root.port() > 0 ? QStringLiteral("%1:%2").arg(root.host()).arg(root.port()) : root.host();
+}
+
 } // namespace
+
+GeneratedSplice::Analysis GeneratorService::analysis(const Job &job, int variantIndex) {
+    if (variantIndex < 0 || variantIndex >= job.variants.size()) {
+        return GeneratedSplice::Analysis();
+    }
+    const QByteArray &bytes = job.variants.at(variantIndex);
+    const bool withPrompt = job.mode == MidiComposerBackend::Mode::Continue;
+    if (!job.analyses) {
+        return GeneratedSplice::analyze(bytes, withPrompt ? &job.prompt : nullptr);
+    }
+    // The same data, not merely equal data: the entry holds its own reference
+    // to both, so the pointers cannot have been given to anything else.
+    const auto it = job.analyses->entries.constFind(variantIndex);
+    if (it != job.analyses->entries.constEnd()) {
+        const VariantAnalyses::Entry &e = it.value();
+        const bool sameVariant = e.bytes.constData() == bytes.constData() && e.bytes.size() == bytes.size();
+        const bool samePrompt = e.withPrompt == withPrompt
+            && (!withPrompt
+                || (e.promptNotes.constData() == job.prompt.notes.constData()
+                    && e.promptNotes.size() == job.prompt.notes.size() && e.promptChannels == job.prompt.channels
+                    && e.promptPrograms == job.prompt.programs
+                    && e.promptTicksPerQuarter == job.prompt.ticksPerQuarter));
+        if (sameVariant && samePrompt) {
+            return e.analysis;
+        }
+    }
+    VariantAnalyses::Entry entry;
+    entry.bytes = bytes;
+    entry.withPrompt = withPrompt;
+    if (withPrompt) {
+        entry.promptNotes = job.prompt.notes;
+        entry.promptChannels = job.prompt.channels;
+        entry.promptPrograms = job.prompt.programs;
+        entry.promptTicksPerQuarter = job.prompt.ticksPerQuarter;
+    }
+    entry.analysis = GeneratedSplice::analyze(bytes, withPrompt ? &job.prompt : nullptr);
+    ++job.analyses->computed;
+    job.analyses->entries.insert(variantIndex, entry);
+    return entry.analysis;
+}
 
 QJsonObject GeneratorService::variantSummary(const Job &job, int index, const GeneratedSplice::Metrics &m) {
     const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
@@ -305,6 +350,10 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     if (job->mode == MidiComposerBackend::Mode::Inpaint) {
         job->pitches = _orpheus->lastPitches();
     }
+    if (job->request.model.isEmpty() && _backend->schema().valid) {
+        // the server's default model ran: the run read which one that is
+        job->modelName = _backend->schema().defaultModel;
+    }
     job->elapsedMs = elapsedMs;
     job->seed = seed;
     job->running = false;
@@ -378,6 +427,25 @@ QStringList GeneratorService::allModels() const {
         for (const NativeModels::Model &m : NativeModels::generators()) models << m.name;
     }
     return models;
+}
+
+QString GeneratorService::backendName(const QString &model) const {
+    if (NativeModels::isNativeName(model)) {
+        return tr("this PC");
+    }
+    if (OrpheusBackend::isOrpheusModel(model)) {
+        return _orpheus->spaceId().isEmpty() ? tr("the Orpheus server %1").arg(serverName(_orpheus->rootUrl()))
+                                             : tr("the Orpheus Space");
+    }
+    return _backend->spaceId().isEmpty() ? tr("the midi-composer server %1").arg(serverName(_backend->rootUrl()))
+                                         : tr("the midi-composer Space");
+}
+
+QString GeneratorService::describeModel(const QString &model) const {
+    if (model.trimmed().isEmpty()) {
+        return tr("the default model of %1").arg(backendName(model));
+    }
+    return tr("%1 on %2").arg(model, backendName(model));
 }
 
 void GeneratorService::reloadSettings() {
@@ -593,6 +661,23 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         *error = tr("\"%1\" belongs to the Transcribe tab (recordings to MIDI) - it cannot compose.").arg(request.model);
         return 0;
     }
+    if (NativeModels::isNativeName(request.model)) {
+        // Refused here, before a job exists: a model chosen to run on this PC
+        // that cannot run here (removed meanwhile, or a build without the
+        // runtime) ends with a sentence - it is never handed to a server, and
+        // the caller hears it from this call instead of in the middle of it.
+        if (!NativeBackend::available()) {
+            *error = tr("This build has no ONNX Runtime - \"%1\" cannot run on this PC. Choose a Space model.")
+                         .arg(request.model);
+            return 0;
+        }
+        if (NativeModels::folderFor(request.model).isEmpty()) {
+            *error = tr("The model \"%1\" is not installed on this PC - \"Models...\" in the MidiCreator tab "
+                        "downloads it, or choose another model.")
+                         .arg(request.model);
+            return 0;
+        }
+    }
     const bool repitchJob = request.mode == MidiComposerBackend::Mode::Inpaint;
     const bool continueJob = request.mode == MidiComposerBackend::Mode::Continue || repitchJob;
     if (continueJob && (!prompt.ok || prompt.smf.isEmpty())) {
@@ -610,11 +695,34 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     }
     reloadSettings();
 
+    // Orpheus and the models on this PC take General MIDI programs. Instrument
+    // NAMES are mapped here by the editor's own list (and the server's, when
+    // it is known) - a name that stands for no instrument is refused: left
+    // out, the run would ignore part of the chosen band without a word.
+    const bool orpheusJob = OrpheusBackend::isOrpheusModel(request.model);
+    const bool nativeJob = NativeBackend::isNativeModel(request.model);
+    QList<int> programs = request.instrumentPrograms;
+    if ((orpheusJob || nativeJob) && !request.instruments.isEmpty()) {
+        QStringList unknown;
+        for (int program : ComposeFrame::programsOf(request.instruments, _backend->schema().instruments, &unknown)) {
+            if (!programs.contains(program)) {
+                programs.append(program);
+            }
+        }
+        if (!unknown.isEmpty()) {
+            *error = tr("Unknown instrument \"%1\" - instruments are named as in General MIDI.")
+                         .arg(unknown.first().simplified().left(60));
+            return 0;
+        }
+    }
+
     Job job;
     job.id = _nextId++;
     job.source = source;
     job.mode = request.mode;
     job.request = request;
+    job.modelName = request.model;
+    job.backend = backendName(request.model);
     job.origin = origin;
     if (continueJob) {
         job.prompt = prompt;
@@ -638,19 +746,9 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         r.promptEvents = 512;
     }
     emit jobStarted(job.id);
-    _orpheusJob = OrpheusBackend::isOrpheusModel(r.model);
-    const bool nativeJob = NativeBackend::isNativeModel(r.model);
+    _orpheusJob = orpheusJob;
     if (_orpheusJob || nativeJob) {
-        // Orpheus and the native generator need programs; the panel names
-        // instruments the way midi-composer's list does (GM order: index =
-        // program)
-        const QStringList names = _backend->schema().instruments;
-        for (const QString &name : r.instruments) {
-            const int program = names.indexOf(name);
-            if (program >= 0 && !r.instrumentPrograms.contains(program)) {
-                r.instrumentPrograms.append(program);
-            }
-        }
+        r.instrumentPrograms = programs;
     }
     if (_orpheusJob) {
         _orpheus->start(r);
@@ -707,8 +805,12 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
                                                                                  : QStringLiteral("compose");
     s[QStringLiteral("seed")] = job.seed >= 0 ? QJsonValue(double(job.seed)) : QJsonValue();
     s[QStringLiteral("elapsedSeconds")] = std::round(double(job.elapsedMs) / 100.0) / 10.0;
-    s[QStringLiteral("model")] = job.request.model.isEmpty() ? QStringLiteral("(Space default)")
-                                                             : job.request.model;
+    s[QStringLiteral("model")] = !job.modelName.isEmpty()       ? job.modelName
+                                 : job.request.model.isEmpty() ? QStringLiteral("(Space default)")
+                                                               : job.request.model;
+    if (!job.backend.isEmpty()) {
+        s[QStringLiteral("backend")] = job.backend; // "this PC", or the server the prompt went to
+    }
     if (job.mode == MidiComposerBackend::Mode::Continue) {
         QJsonObject p;
         p[QStringLiteral("notes")] = int(job.prompt.notes.size());
@@ -786,9 +888,7 @@ QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int
         r[QStringLiteral("notes")] = notes;
         return r;
     }
-    const bool continueJob = job.mode == MidiComposerBackend::Mode::Continue;
-    const GeneratedSplice::Analysis a =
-        GeneratedSplice::analyze(job.variants.at(variantIndex), continueJob ? &job.prompt : nullptr);
+    const GeneratedSplice::Analysis a = analysis(job, variantIndex);
     if (!a.ok) {
         return failure(tr("The variant is not a readable MIDI file."));
     }

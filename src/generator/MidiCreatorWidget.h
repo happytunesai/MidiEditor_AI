@@ -12,6 +12,10 @@
  * - Compose: instruments, drums, tempo, meter and key; a variant opens as a
  *   new untitled tab.
  * Every run returns 8 variants. Settings live under Generator/*.
+ * The model the list shows is reported to ModelChoice whenever it changes:
+ * MidiPilot's Creator mode and the generator tools run with it. The compose
+ * frame (instruments, drum kit, meter, key) is the editor's own
+ * (ComposeFrame) - a server's configuration only adds that server's models.
  * The jobs belong to GeneratorService - the tab also shows runs MidiPilot or
  * an MCP client started, and offers the opt-in that lets them start runs.
  */
@@ -19,8 +23,11 @@
 #include "MidiComposerBackend.h"
 #include "MidiSnippet.h"
 
+#include <QElapsedTimer>
 #include <QList>
 #include <QPointer>
+#include <QString>
+#include <QStringList>
 #include <QWidget>
 
 class MainWindow;
@@ -68,8 +75,22 @@ private:
     void updateAccount();
     void checkSpace();
     void refreshSchema(bool reportToUser);
+    /** Reads the midi-composer server's configuration when its model list is
+     *  wanted and not here yet: not with a model on this PC chosen (nothing
+     *  asks a server unasked then - Check does), and again after a while as
+     *  long as it failed. */
+    void readSchemaIfWanted();
+    /** The Server URL was edited: another server's models are read anew. */
+    void afterServerEdit();
+    /** What a server's configuration adds: its models, and the meaning of
+     *  instrument names that were saved from its list. */
     void fillChoices();
     void fillChoicesAfterJob();
+    /** Instruments saved by name become their GM programs as soon as the
+     *  names can be read; until then they stay saved as they are. */
+    void resolvePendingInstruments();
+    /** The GM programs of the checked instruments, in list order. */
+    QList<int> checkedPrograms() const;
     /** The model list: the Space's (or its default), Orpheus, the installed
      *  native models; keeps the current choice unless \a preferSaved. */
     void rebuildModels(bool preferSaved);
@@ -95,11 +116,21 @@ private:
     bool shownJobIsRepitch() const;
     /** Selects the first installed native Orpheus model; false when there is none. */
     bool selectNativeOrpheus();
+    /** The chosen model is a native Orpheus model (as the list knew it when
+     *  it was filled - asked on every update of the panel, so not from disk). */
+    bool currentIsNativeOrpheus() const;
     MidiComposerBackend::Mode mode() const;
 
     MainWindow *_mainWindow = nullptr;
     QPointer<MidiFile> _file;
-    bool _schemaRequested = false;
+    bool _schemaLoaded = false;     ///< the server's model list is in the model box
+    QElapsedTimer _schemaAsked;     ///< when its configuration was last asked for
+    /// Checked instruments of a session before, saved by name and not readable yet.
+    QStringList _pendingInstrumentNames;
+    /// What a run does differently than asked (fewer notes, another model):
+    /// shown at its start and again with the result of job _startNoteJob.
+    QString _startNote;
+    int _startNoteJob = 0;
     /// The job whose variants the list shows (GeneratorService keeps the data).
     int _shownJobId = 0;
 

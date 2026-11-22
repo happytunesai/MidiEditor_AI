@@ -33,6 +33,8 @@
 #include "NativeBackend.h"
 #include "OrpheusBackend.h"
 
+#include <QByteArray>
+#include <QHash>
 #include <QJsonObject>
 #include <QList>
 #include <QObject>
@@ -40,6 +42,7 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
 
 class MainWindow;
 class MidiFile;
@@ -48,11 +51,36 @@ class GeneratorService : public QObject {
     Q_OBJECT
 
 public:
+    /** What GeneratedSplice::analyze() found in the variants of one job, kept
+     *  with the job. A finished job is described several times - the tab's
+     *  list, a tool's summary, the score, the language model's pick - and
+     *  each of them used to read and match every variant again on the UI
+     *  thread. An entry belongs to the bytes and the prompt it was made
+     *  from: a job whose variants are replaced is analysed anew. */
+    struct VariantAnalyses {
+        struct Entry {
+            QByteArray bytes;                             ///< the variant
+            bool withPrompt = false;
+            QList<MidiSnippet::PromptNote> promptNotes;   ///< the prompt's parts the analysis reads
+            QList<int> promptChannels;
+            QHash<int, int> promptPrograms;
+            int promptTicksPerQuarter = 0;
+            GeneratedSplice::Analysis analysis;
+        };
+        QHash<int, Entry> entries;  ///< by variant index
+        int computed = 0;           ///< analyses that were made, not found here
+    };
+
     struct Job {
         int id = 0;
         QString source;   ///< who started it: "MidiCreator panel", "MidiPilot", "MidiPilotMCP (...)"
         MidiComposerBackend::Mode mode = MidiComposerBackend::Mode::Compose;
         MidiComposerBackend::Request request;
+        /** The model that runs, for the result: request.model, and for the
+         *  midi-composer server's default its name once the server told it. */
+        QString modelName;
+        /** Where it runs (backendName()): "this PC", "the midi-composer Space", ... */
+        QString backend;
         QPointer<MidiFile> origin;  ///< continue: the document the prompt came from
         MidiSnippet::Result prompt; ///< continue only
         QList<QByteArray> variants;
@@ -67,6 +95,8 @@ public:
         qint64 elapsedMs = 0;
         bool running = false;
         QString error;
+        /** analysis() keeps its results here; copies of a job share them. */
+        std::shared_ptr<VariantAnalyses> analyses = std::make_shared<VariantAnalyses>();
     };
 
     /** Where a continue prompt comes from (panel and tools). */
@@ -114,6 +144,13 @@ public:
     /** Our name for every model of both backends, midi-composer's first (from
      *  its schema once read, else empty) and Orpheus' (known names). */
     QStringList allModels() const;
+    /** Where \a model runs, for results and status lines: "this PC", "the
+     *  midi-composer Space", "the Orpheus Space", or "the midi-composer
+     *  server <host>" for a server of the user's own. An empty name is the
+     *  midi-composer server's default model. */
+    QString backendName(const QString &model) const;
+    /** "<model> on this PC", "the default model of the midi-composer Space". */
+    QString describeModel(const QString &model) const;
     /** Server URL and HF token from Generator/* (the panel calls it after edits).
      *  No-op while a job runs: it keeps its server; start() reads them again. */
     void reloadSettings();
@@ -175,8 +212,13 @@ public:
     /** Tests only: adopts a finished job (no network) and returns its id. */
     int addJobForTests(Job job);
 
-    /** The job and its variants for a language model: seed, and per variant
-     *  the new notes, bars, and per channel count/range/polyphony. */
+    /** GeneratedSplice::analyze() of one variant of \a job - of a continue
+     *  job against its prompt - made once per job and variant
+     *  (Job::analyses). Not ok for a variant the job does not have. */
+    static GeneratedSplice::Analysis analysis(const Job &job, int variantIndex);
+    /** The job and its variants for a language model: model and where it
+     *  ran, seed, and per variant the new notes, bars, and per channel
+     *  count/range/polyphony. */
     static QJsonObject jobSummary(const Job &job);
     /** One variant of \a job for a language model, from \a metrics - the
      *  numbers of the part that counts (GeneratedSplice::metrics: for a pick,

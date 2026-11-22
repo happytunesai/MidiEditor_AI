@@ -90,14 +90,14 @@ public:
 
     /** The Song Builder's own language model: a provider profile from the
      *  Settings and one of its models - empty profile = MidiPilot's active
-     *  connection. Stored in Generator/song_llm_*; keys stay in the profiles. */
+     *  connection. Stored in Generator/song_llm_*; keys stay in the profiles.
+     *  Once set in this process (the Song Plan tab does so when it is made
+     *  and on every change), that choice counts: the stored one is only the
+     *  value a session starts with, and another editor window storing its
+     *  own does not change where this one's requests go. */
     static QString languageModelProfile();
     static QString languageModelModel();
     static void setLanguageModel(const QString &profile, const QString &model);
-    /** The model that composes new material when \a orpheusModel builds (Orpheus
-     *  only continues): midi-composer - natively when Orpheus runs natively and a
-     *  native midi-composer model is installed, else its Space (empty). */
-    static QString composeModelFor(const QString &orpheusModel);
 
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,

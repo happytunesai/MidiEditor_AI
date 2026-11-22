@@ -77,6 +77,13 @@ struct Result {
 /** Builds the prompt from \a file. */
 Result build(MidiFile *file, const Options &options);
 
+/** Does \a prompt hold drums only: it has notes, and every one of them is on
+ *  the drum channel? Channels that were only announced (Result::seeded) hold
+ *  no notes and do not count - a model that needs a pitched note to go on
+ *  from (Orpheus) finds none in such a prompt, however many instruments are
+ *  announced. Pure. */
+bool drumsOnly(const Result &prompt);
+
 struct RawEvent {
     int tick = 0;
     int order = 0;      ///< same tick: lower first (meta/program 0, note-off 1, note-on 2)

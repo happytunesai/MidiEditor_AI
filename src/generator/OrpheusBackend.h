@@ -88,6 +88,7 @@ public:
     ~OrpheusBackend() override;
 
     void setRootUrl(const QUrl &root);
+    QUrl rootUrl() const;
     void setToken(const QString &token);
     QString spaceId() const;
 

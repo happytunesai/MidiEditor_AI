@@ -92,6 +92,8 @@ private:
     /** The variant's notes into the range (the placement's fill): how many, -1 on error. */
     int fillVariant(int variant, QString *error);
     QString variantLabel(int variant) const;
+    /** The model that wrote the variants on offer, for the answer. */
+    QString modelText() const;
     void takeBackPreview();
     /** Stops a preview and the document's own playback: no edit under either. */
     void stopPlayback();

@@ -55,6 +55,25 @@ int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QStrin
             byChannel[targetChannel(ev)].append(qMakePair(ev, dstTracks[i]));
         }
     }
+    // The document's end moves ONCE, to the last tick the import reaches. An
+    // event inserted past the end otherwise moves it by itself
+    // (MidiEvent::setMidiTime): a continuation at the end of a song then
+    // records one snapshot of the file and lays the editor out anew for
+    // nearly every note. Inside the action, so undo takes the length back.
+    int lastTick = 0;
+    for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        for (const auto &pair : it.value()) {
+            lastTick = qMax(lastTick, targetTick(pair.first->midiTime()));
+            OnEvent *on = dynamic_cast<OnEvent *>(pair.first);
+            if (on && on->offEvent()) {
+                lastTick = qMax(lastTick, targetTick(on->offEvent()->midiTime()));
+            }
+        }
+    }
+    if (lastTick > dst->endTick()) {
+        dst->setMaxLengthMs(dst->msOfTick(lastTick) + 100);
+    }
+
     for (auto it = byChannel.begin(); it != byChannel.end(); ++it) {
         MidiChannel *channel = dst->channel(it.key());
         ProtocolEntry *snapshot = channel->copy();

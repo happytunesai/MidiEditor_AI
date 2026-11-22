@@ -148,10 +148,18 @@ are read live from Hugging Face.
 <tr><td><b>Music-Llama-Medium</b>, <b>Music-Llama</b></td><td>MidiCreator, Song Plan: general models with their own training; Music-Llama is the large one</td><td>asigalov61</td><td>Apache-2.0</td></tr>
 <tr><td><b>tv2o-medium J-pop</b>, <b>tv2o-medium Touhou</b></td><td>MidiCreator, Song Plan: tv2o-medium fine-tuned on J-pop and on Touhou game music</td><td>skytnt</td><td>Apache-2.0</td></tr>
 <tr><td><b>bread-tv2o-medium</b></td><td>MidiCreator, Song Plan: a community model built like tv2o-medium</td><td>breadlicker45</td><td>as stated on its page</td></tr>
-<tr><td><b>Orpheus medium</b>, <b>Orpheus large (quality fine-tune)</b></td><td>MidiCreator, Song Plan: continue, compose, and <a href="midicreator.html#repitch">Re-pitch</a></td><td>Project Los Angeles</td><td>Apache-2.0</td></tr>
+<tr><td><b>Orpheus medium</b>, <b>Orpheus large (quality fine-tune)</b></td><td>MidiCreator: continue, compose, and <a href="midicreator.html#repitch">Re-pitch</a>; Song Plan: continue and vary (new material comes from a midi-composer model, see below)</td><td>Project Los Angeles</td><td>Apache-2.0</td></tr>
 <tr><td><b>MuScriptor small</b>, <b>MuScriptor medium</b></td><td><a href="transcribe.html">Transcribe</a>: recording to MIDI. Small is the one to start with; medium is larger and best on a graphics card.</td><td>Kyutai and Mirelo</td><td>CC BY-NC 4.0, non-commercial use only</td></tr>
 <tr><td><b>Beat This! (beat tracker)</b></td><td><a href="transcribe.html#tempo">Transcribe</a>: tempo, bars and time signature</td><td>JKU Linz</td><td>MIT</td></tr>
 </table>
+
+<p>
+Orpheus continues music; new material and bars that hold only drums are written by a midi-composer
+model. In <a href="song-plan.html">Song Plan</a> and MidiPilot's Creator mode an Orpheus model on this
+PC therefore works together with a midi-composer model on this PC (the first one in this list that is
+installed). Install one of them as well: without one, those builds and requests are refused instead of
+going to a Space.
+</p>
 
 <p>
 In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. The

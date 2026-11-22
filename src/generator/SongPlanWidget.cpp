@@ -2,6 +2,7 @@
 
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
+#include "ModelChoice.h"
 #include "NativeModels.h"
 #include "NativeDevice.h"
 #include "NativeModelsDialog.h"
@@ -66,6 +67,11 @@ QString instrumentList(const QList<int> &programs) {
 SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     : QWidget(parent), _mainWindow(mainWindow) {
     buildUi();
+    // From here on both model choices are this window's: the stored values
+    // were only where they start (another editor window storing its own does
+    // not change which models this one's builds and plans use).
+    ModelChoice::setChosen(ModelChoice::Purpose::Build, ModelChoice::chosen(ModelChoice::Purpose::Build));
+    SongBuilder::setLanguageModel(SongBuilder::languageModelProfile(), SongBuilder::languageModelModel());
     loadSettings();
     onPlanText();
     fillRecent();
@@ -450,7 +456,10 @@ void SongPlanWidget::buildUi() {
                               "continuation) while new material (compose) comes from midi-composer "
                               "(skytnt), which takes tempo, meter, key and instruments natively. "
                               "\"As in the plan\" uses the plan's \"model\" field. Models marked "
-                              "\"(native)\" run inside the editor - choose them with \"Models...\"."));
+                              "\"(native)\" run inside the editor - choose them with \"Models...\". "
+                              "An Orpheus model on this PC composes with a midi-composer model on this "
+                              "PC: install one too. The build's first line names the models and where "
+                              "they run."));
     modelRow->addWidget(_midiModel, 1);
     if (NativeBackend::available()) {
         auto *models = new QPushButton(tr("Models..."), buildBox);
@@ -461,6 +470,11 @@ void SongPlanWidget::buildUi() {
             dialog.exec();
             // a generator that was just installed is the one to build with
             dialog.chooseInstalled(_midiModel, {NativeModels::Family::MidiComposer, NativeModels::Family::Orpheus});
+            // what was missing for the graphics card may be there now: looked
+            // for again here, not on every visit of the tab
+            if (_gpu && !NativeDevice::check().usable) {
+                NativeModelsDialog::refreshDeviceBox(_gpu, true);
+            }
         });
         modelRow->addWidget(models);
         _gpu = NativeModelsDialog::deviceBox(buildBox);  // CPU or graphics card for the native models
@@ -469,8 +483,9 @@ void SongPlanWidget::buildUi() {
     }
     bl->addLayout(modelRow);
     connect(_midiModel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
-        AppPaths::settings()->setValue(QStringLiteral("Generator/song_midi_model"),
-                                       _midiModel->currentData().toString());
+        // held for this window and stored (Generator/song_midi_model): a
+        // build that names no model - build_song - runs with it
+        ModelChoice::setChosen(ModelChoice::Purpose::Build, _midiModel->currentData().toString());
     });
     fillMidiModels();
     auto *buttons = new QHBoxLayout();
@@ -505,12 +520,16 @@ void SongPlanWidget::buildUi() {
 void SongPlanWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
     if (_gpu) {
-        NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
-                                                       && !NativeDevice::check().usable);  // installed meanwhile?
+        // what the check found the first time; looked for again after
+        // "Models..." - not on every visit of the tab
+        NativeModelsDialog::refreshDeviceBox(_gpu);
     }
     fillLanguageModels(); // profiles and favourites may have changed in the Settings
     fillMidiModels();
-    if (!GeneratorService::instance()->backend()->schema().valid && !GeneratorService::instance()->isBusy()) {
+    // (with a model on this PC chosen nothing asks a server unasked)
+    const QString chosen = _midiModel->currentData().toString();
+    if (!GeneratorService::instance()->backend()->schema().valid && !GeneratorService::instance()->isBusy()
+            && !ModelChoice::runsOnThisPc(chosen.isEmpty() ? _plan.model : chosen)) {
         // midi-composer's variants come from its Space - read them once
         QPointer<SongPlanWidget> self(this);
         GeneratorService::instance()->backend()->loadSchema([self](bool ok, const QString &) {
@@ -573,7 +592,7 @@ void SongPlanWidget::fillRecent() {
 }
 
 void SongPlanWidget::fillMidiModels() {
-    const QString saved = AppPaths::settings()->value(QStringLiteral("Generator/song_midi_model")).toString();
+    const QString saved = ModelChoice::chosen(ModelChoice::Purpose::Build);
     const QSignalBlocker block(_midiModel);
     _midiModel->clear();
     _midiModel->addItem(tr("As in the plan (midi-composer by default)"), QString());

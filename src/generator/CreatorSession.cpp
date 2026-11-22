@@ -1,8 +1,8 @@
 #include "CreatorSession.h"
 
 #include "GeneratedSplice.h"
+#include "ModelChoice.h"
 #include "SongAssembly.h"
-#include "SongBuilder.h"
 #include "VariantPickDialog.h"
 #include "VariantPreview.h"
 
@@ -185,10 +185,8 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     int barStart = 0, barEnd = 0;
     doc->measure(request.startTick, &barStart, &barEnd);
     const int ticksPerBar = qMax(1, barEnd - barStart);
-    QString model = request.model.trimmed();
-    if (model.isEmpty()) {
-        model = AppPaths::settings()->value(QStringLiteral("Generator/model")).toString();
-    }
+    // the model the request names, else the one the MidiCreator tab shows
+    QString model = ModelChoice::resolve(ModelChoice::Purpose::Generate, request.model);
     const bool orpheus = OrpheusBackend::isOrpheusModel(model);
 
     // the bars before the range: what the model continues (Orpheus reads more of it)
@@ -203,10 +201,17 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     }
     std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
     MidiSnippet::Result prompt = GeneratorService::buildPrompt(doc, spec);
-    if (prompt.ok && orpheus
-            && std::all_of(prompt.channels.cbegin(), prompt.channels.cend(), [](int ch) { return ch == 9; })) {
-        // Orpheus needs a pitched note to go on from: midi-composer continues drums alone
-        model = SongBuilder::composeModelFor(model);
+    // (the notes decide: drums with a new track announced are still drums only)
+    if (prompt.ok && orpheus && MidiSnippet::drumsOnly(prompt)) {
+        // Orpheus needs a pitched note to go on from: midi-composer continues
+        // drums alone - on this PC when Orpheus runs here; these bars of the
+        // document go to no Space the user did not choose
+        const ModelChoice::Companion companion = ModelChoice::companionFor(model);
+        if (!companion.ok()) {
+            *error = companion.refusal;
+            return false;
+        }
+        model = companion.model;
         spec.startTick = qMax(0, request.startTick - 8 * ticksPerBar);
         spec.maxEvents = GeneratorService::promptBudget(model);
         prompt = GeneratorService::buildPrompt(doc, spec);
@@ -258,7 +263,15 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     if (compose) {
         // the written channels' instruments, in the document's tempo, meter and key
         r.mode = MidiComposerBackend::Mode::Compose;
-        if (orpheus) r.model = SongBuilder::composeModelFor(model); // Orpheus only continues
+        if (orpheus) {
+            // Orpheus only continues: new material comes from midi-composer
+            const ModelChoice::Companion companion = ModelChoice::companionFor(model);
+            if (!companion.ok()) {
+                *error = companion.refusal;
+                return false;
+            }
+            r.model = companion.model;
+        }
         QList<int> sorted(channels.begin(), channels.end());
         std::sort(sorted.begin(), sorted.end());
         for (int ch : sorted) {
@@ -330,7 +343,10 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     // waiting for a pick that cannot be made
     disconnect(_documentWatch);
     _documentWatch = connect(doc, &QObject::destroyed, this, [this]() { onDocumentGone(); });
-    showDialog(true, tr("The MIDI model writes bars %1-%2 (%3)...").arg(firstBar()).arg(lastBar()).arg(channelText()));
+    // with the model and where it runs: what the tab shows is what writes
+    showDialog(true, tr("The MIDI model writes bars %1-%2 (%3) - %4...")
+                         .arg(firstBar()).arg(lastBar())
+                         .arg(channelText(), service->describeModel(_generatorRequest.model)));
     return true;
 }
 
@@ -352,7 +368,14 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
         return;
     }
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
-        finish(failure(job.error.isEmpty() ? tr("The model returned no variants.") : job.error));
+        // which model it was, and where: an error of a server the asker did
+        // not expect is then no riddle
+        QJsonObject r = failure(job.error.isEmpty() ? tr("The model returned no variants.") : job.error);
+        if (!job.modelName.isEmpty()) {
+            r[QStringLiteral("model")] = job.modelName;
+        }
+        r[QStringLiteral("backend")] = job.backend;
+        finish(r);
         return;
     }
     if (!_document) {
@@ -398,8 +421,8 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
     const int promptGrid = _compose ? 0 : MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
     for (int i = 0; i < job.variants.size(); ++i) {
-        const GeneratedSplice::Analysis a =
-            GeneratedSplice::analyze(job.variants.at(i), _compose ? nullptr : &job.prompt);
+        // (kept with the job: the tab's list reads the same analysis)
+        const GeneratedSplice::Analysis a = GeneratorService::analysis(job, i);
         SongPlan::ScoreInput in;
         in.ticksPerBar = int(std::lround(double(a.ticksPerQuarter) * quartersPerBar));
         in.sectionBars = bars;
@@ -527,6 +550,10 @@ void CreatorSession::onDocumentGone() {
     finish(failure(tr("The document was closed.")));
 }
 
+QString CreatorSession::modelText() const {
+    return _job.modelName.isEmpty() ? QStringLiteral("(midi-composer default)") : _job.modelName;
+}
+
 QString CreatorSession::variantLabel(int variant) const {
     const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
     return tr("%1 Creator: bars %2-%3 (v%4)").arg(actor).arg(firstBar()).arg(lastBar()).arg(variant + 1);
@@ -644,6 +671,8 @@ bool CreatorSession::choose(int variant, QString *error) {
     r[QStringLiteral("tracks")] = channelText();
     r[QStringLiteral("score")] = _scores.value(variant).total;
     r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
+    r[QStringLiteral("model")] = modelText();
+    r[QStringLiteral("backend")] = _job.backend;
     // a variant that stops before the range does: the asker hears it instead
     // of reporting bars as written that are silent
     const int emptyTail = _scores.value(variant).emptyTailBars;
@@ -677,6 +706,8 @@ bool CreatorSession::discard(QString *error) {
     r[QStringLiteral("variantsOffered")] = int(_job.variants.size());
     r[QStringLiteral("firstBar")] = firstBar();
     r[QStringLiteral("lastBar")] = lastBar();
+    r[QStringLiteral("model")] = modelText();
+    r[QStringLiteral("backend")] = _job.backend;
     r[QStringLiteral("note")] = tr("The user listened to the variants and kept none - bars %1-%2 are as they were. "
                                    "Ask what should be different (other bars, other channels, calmer or wilder) "
                                    "before writing again.")

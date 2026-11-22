@@ -1,5 +1,6 @@
 #include "GeneratorTools.h"
 
+#include "ModelChoice.h"
 #include "SongBuilder.h"
 #include "SongPlan.h"
 
@@ -205,7 +206,8 @@ QJsonArray GeneratorTools::schemas() {
                               "the editor - no network, no quota; the guide lists the installed ones), or \"Orpheus "
                               "Medium Base Model\" / \"Orpheus Large Base Model\" / \"Orpheus Large "
                               "Fine-Tuned Model\" (the Orpheus Music Transformer, 10 variants, the "
-                              "strongest continuation); null = midi-composer's default.");
+                              "strongest continuation); null = the model the user chose in the MidiCreator "
+                              "tab (the result names it and where it ran).");
         p["length"] = nullable(QJsonObject{{"type", "integer"}},
                                "MIDI events (notes) to generate, 16-1024 (default 256; Orpheus: at most "
                                "about 460).");
@@ -317,7 +319,9 @@ QJsonArray GeneratorTools::schemas() {
         p["exclude"] = nullable(QJsonObject{{"type", "string"}},
                                 "With aiPicks: what the language model's pick avoids.");
         p["midiModel"] = nullable(QJsonObject{{"type", "string"}},
-                                  "The MIDI model by its name in the MidiCreator tab; null = the plan's \"model\".");
+                                  "The MIDI model by its name in the MidiCreator tab; null = the model the user "
+                                  "chose in the Song Plan tab (\"As in the plan\" there = the plan's \"model\"). "
+                                  "The result names the model and where it ran.");
         p["userPicks"] = nullable(QJsonObject{{"type", "boolean"}},
                                   "true: the build waits after every section until the USER has listened to the "
                                   "variants in the editor's pick window and kept one (with aiPicks the language "
@@ -670,7 +674,10 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         options.accuracy = qBound(0.0, args.value(QStringLiteral("accuracy")).toDouble(0.5), 1.0);
         options.style = args.value(QStringLiteral("style")).toString();
         options.exclude = args.value(QStringLiteral("exclude")).toString();
-        options.midiModel = args.value(QStringLiteral("midiModel")).toString().trimmed();
+        // no model named: the one the Song Plan tab shows - a model the user
+        // chose to run on this PC is not swapped for a Space by leaving it out
+        options.midiModel = ModelChoice::resolve(ModelChoice::Purpose::Build,
+                                                 args.value(QStringLiteral("midiModel")).toString());
         SongBuilder *builder = SongBuilder::instance();
         auto pending = std::make_shared<bool>(true);
         auto connections = std::make_shared<QList<QMetaObject::Connection>>();
@@ -749,6 +756,9 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
     if (!invalid.isEmpty()) {
         return deliverLater(failure(invalid));
     }
+    // no model named: the one the MidiCreator tab shows (and the prompt is
+    // sized for it) - not a Space's default the user never chose
+    request.model = ModelChoice::resolve(ModelChoice::Purpose::Generate, request.model);
     MidiSnippet::Result prompt;
     if (request.mode == MidiComposerBackend::Mode::Continue) {
         spec.maxEvents = GeneratorService::promptBudget(request.model);
@@ -771,6 +781,12 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             if (!job.error.isEmpty()) {
                 result = failure(job.error);
                 result[QStringLiteral("jobId")] = job.id;
+                // which model it was, and where: an error of a server the
+                // asker did not expect is then no riddle
+                if (!job.modelName.isEmpty()) {
+                    result[QStringLiteral("model")] = job.modelName;
+                }
+                result[QStringLiteral("backend")] = job.backend;
             } else {
                 result = GeneratorService::jobSummary(job);
                 result[QStringLiteral("success")] = true;
@@ -783,7 +799,12 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         &startError);
     if (!jobId) {
         *pending = false;
-        return deliverLater(failure(startError));
+        QJsonObject refused = failure(startError);
+        if (!request.model.isEmpty()) {
+            refused[QStringLiteral("model")] = request.model;
+        }
+        refused[QStringLiteral("backend")] = service->backendName(request.model);
+        return deliverLater(refused);
     }
     return [pending, service, jobId]() {
         if (!*pending) {

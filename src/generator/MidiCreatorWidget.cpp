@@ -1,8 +1,10 @@
 #include "MidiCreatorWidget.h"
 
+#include "ComposeFrame.h"
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "GradioClient.h"
+#include "ModelChoice.h"
 #include "NativeModels.h"
 #include "NativeDevice.h"
 #include "NativeModelsDialog.h"
@@ -43,6 +45,10 @@
 namespace {
 
 constexpr int kMaxInstruments = 15;
+// between two automatic reads of a server's configuration while it fails
+constexpr qint64 kSchemaRetryMs = 30000;
+// model list: the item is a native Orpheus model
+constexpr int kNativeOrpheusRole = Qt::UserRole + 1;
 
 QString settingsKey(const char *name) {
     return QStringLiteral("Generator/") + QLatin1String(name);
@@ -60,8 +66,13 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
     // MidiPilot or an MCP client starts.
     GeneratorService *service = GeneratorService::instance();
     connect(service, &GeneratorService::jobStarted, this, &MidiCreatorWidget::onJobStarted);
-    connect(service, &GeneratorService::jobStatus, this,
-            [this](int, const QString &text) { setStatus(text); });
+    connect(service, &GeneratorService::jobStatus, this, [this](int id, const QString &text) {
+        // with the model and where it runs: a run on a server is never taken
+        // for one on this PC
+        GeneratorService *s = GeneratorService::instance();
+        const GeneratorService::Job *job = s->job(id);
+        setStatus(job ? tr("%1\nModel: %2").arg(text, s->describeModel(job->request.model)) : text);
+    });
     connect(service, &GeneratorService::jobProgress, this, [this](int, int percent) {
         if (percent < 0) {
             _progress->setRange(0, 0);
@@ -72,9 +83,12 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
     });
     connect(service, &GeneratorService::jobFinished, this, &MidiCreatorWidget::onJobFinished);
     connect(service, &GeneratorService::jobFailed, this, &MidiCreatorWidget::onJobFailed);
-    connect(service, &GeneratorService::jobCancelled, this, [this](int) {
+    connect(service, &GeneratorService::jobCancelled, this, [this](int id) {
         setBusy(false);
-        setStatus(tr("Cancelled. The Space may still finish the run on its side."));
+        const GeneratorService::Job *job = GeneratorService::instance()->job(id);
+        setStatus(job && ModelChoice::runsOnThisPc(job->request.model)
+                      ? tr("Cancelled.")
+                      : tr("Cancelled. The Space may still finish the run on its side."));
     });
     setBusy(service->isBusy());
 }
@@ -125,6 +139,12 @@ void MidiCreatorWidget::buildUi() {
             dialog.exec();
             // a generator that was just installed is the one to use
             dialog.chooseInstalled(_model, {NativeModels::Family::MidiComposer, NativeModels::Family::Orpheus});
+            // What was missing for the graphics card may be there now: looked
+            // for again here, where things get installed - not on every visit
+            // of the tab.
+            if (_gpu && !NativeDevice::check().usable) {
+                NativeModelsDialog::refreshDeviceBox(_gpu, true);
+            }
         });
         modelRow->addWidget(models);
         _gpu = NativeModelsDialog::deviceBox(content);  // CPU or graphics card for the native models
@@ -132,8 +152,18 @@ void MidiCreatorWidget::buildUi() {
         connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { rebuildModels(false); });
     }
     rebuildModels(true);  // native models work without the Space's configuration
+    // From here on the choice is this window's: the stored value was only
+    // where it starts (another editor window storing its own does not change
+    // which model this one runs).
+    ModelChoice::setChosen(ModelChoice::Purpose::Generate, ModelChoice::chosen(ModelChoice::Purpose::Generate));
     modelForm->addRow(tr("Model:"), modelRow);
-    connect(_model, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() { updateSourceInfo(); });
+    connect(_model, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() {
+        // Reported the moment it changes - not when this tab next generates:
+        // MidiPilot's Creator mode and the generator tools run the model this
+        // list shows.
+        ModelChoice::setChosen(ModelChoice::Purpose::Generate, _model->currentData().toString());
+        updateSourceInfo();
+    });
     root->addLayout(modelForm);
 
     auto *modeRow = new QHBoxLayout();
@@ -436,10 +466,12 @@ void MidiCreatorWidget::buildUi() {
         _url->clear();
         applyConnection();
         saveSettings();
+        afterServerEdit();
     });
     connect(_url, &QLineEdit::editingFinished, this, [this]() {
         applyConnection();
         saveSettings();
+        afterServerEdit();
     });
 }
 
@@ -459,6 +491,71 @@ void MidiCreatorWidget::loadSettings() {
     _topK->setValue(s->value(settingsKey("top_k"), 20).toInt());
     _bpm->setValue(s->value(settingsKey("bpm"), 0).toInt());
     _aiTools->setChecked(s->value(settingsKey("ai_tools"), false).toBool());
+
+    // The compose frame: the editor's own lists, there from the start - also
+    // offline and with a model on this PC - with what was chosen last.
+    auto fillCombo = [](QComboBox *combo, const QStringList &items, const QString &wanted) {
+        combo->clear();
+        combo->addItems(items);
+        int i = combo->findText(wanted);
+        if (i < 0 && !wanted.isEmpty()) {
+            combo->addItem(wanted); // a value of a server of the user's own: kept, that server checks it
+            i = combo->count() - 1;
+        }
+        combo->setCurrentIndex(qMax(0, i));
+    };
+    fillCombo(_drumKit, ComposeFrame::drumKits(),
+              s->value(settingsKey("drum_kit"), QStringLiteral("None")).toString());
+    fillCombo(_meter, ComposeFrame::meters(), s->value(settingsKey("meter"), QStringLiteral("auto")).toString());
+    fillCombo(_key, ComposeFrame::keys(), s->value(settingsKey("key"), QStringLiteral("auto")).toString());
+
+    const QStringList names = ComposeFrame::instruments();
+    _instruments->blockSignals(true);
+    _instruments->clear();
+    for (int program = 0; program < names.size(); ++program) {
+        // General MIDI order: the row is the program, and the program is what a run gets
+        auto *item = new QListWidgetItem(names.at(program), _instruments);
+        item->setData(Qt::UserRole, program);
+        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+        item->setCheckState(Qt::Unchecked);
+    }
+    for (const QString &number : s->value(settingsKey("instrument_programs")).toStringList()) {
+        bool ok = false;
+        const int program = number.toInt(&ok);
+        if (QListWidgetItem *item = ok ? _instruments->item(program) : nullptr) {
+            item->setCheckState(Qt::Checked);
+        }
+    }
+    _instruments->blockSignals(false);
+    // (saved by name before the programs were kept: read now or when the server's list is here)
+    _pendingInstrumentNames = s->value(settingsKey("instruments")).toStringList();
+    resolvePendingInstruments();
+    updateInstrumentCount();
+}
+
+QList<int> MidiCreatorWidget::checkedPrograms() const {
+    QList<int> programs;
+    for (int i = 0; i < _instruments->count(); ++i) {
+        const QListWidgetItem *item = _instruments->item(i);
+        if (item->checkState() == Qt::Checked) {
+            programs << item->data(Qt::UserRole).toInt();
+        }
+    }
+    return programs;
+}
+
+void MidiCreatorWidget::resolvePendingInstruments() {
+    const QStringList serverNames = GeneratorService::instance()->backend()->schema().instruments;
+    QStringList unread;
+    for (const QString &name : std::as_const(_pendingInstrumentNames)) {
+        const int program = ComposeFrame::programOf(name, serverNames);
+        if (QListWidgetItem *item = program >= 0 ? _instruments->item(program) : nullptr) {
+            item->setCheckState(Qt::Checked);
+        } else {
+            unread << name;
+        }
+    }
+    _pendingInstrumentNames = unread;
 }
 
 void MidiCreatorWidget::saveSettings() {
@@ -476,20 +573,22 @@ void MidiCreatorWidget::saveSettings() {
     s->setValue(settingsKey("top_p"), _topP->value());
     s->setValue(settingsKey("top_k"), _topK->intValue());
     s->setValue(settingsKey("bpm"), _bpm->intValue());
-    if (_model->count() > 1) {
-        s->setValue(settingsKey("model"), _model->currentData().toString());
+    // (the model is stored the moment it changes: ModelChoice)
+    s->setValue(settingsKey("drum_kit"), _drumKit->currentText());
+    s->setValue(settingsKey("meter"), _meter->currentText());
+    s->setValue(settingsKey("key"), _key->currentText());
+    // The instruments by GM program: a name means something only in the list
+    // it was taken from. Names of a session before that cannot be read yet
+    // stay under the old key until they can.
+    QStringList programs;
+    for (int program : checkedPrograms()) {
+        programs << QString::number(program);
     }
-    if (_drumKit->count() > 0) {
-        s->setValue(settingsKey("drum_kit"), _drumKit->currentText());
-        s->setValue(settingsKey("meter"), _meter->currentText());
-        s->setValue(settingsKey("key"), _key->currentText());
-        QStringList checked;
-        for (int i = 0; i < _instruments->count(); ++i) {
-            if (_instruments->item(i)->checkState() == Qt::Checked) {
-                checked << _instruments->item(i)->text();
-            }
-        }
-        s->setValue(settingsKey("instruments"), checked);
+    s->setValue(settingsKey("instrument_programs"), programs);
+    if (_pendingInstrumentNames.isEmpty()) {
+        s->remove(settingsKey("instruments"));
+    } else {
+        s->setValue(settingsKey("instruments"), _pendingInstrumentNames);
     }
 }
 
@@ -517,15 +616,48 @@ void MidiCreatorWidget::updateAccount() {
 void MidiCreatorWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
     if (_gpu) {
-        NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
-                                                       && !NativeDevice::check().usable);  // installed meanwhile?
+        // What the check found the first time: looking for the graphics card's
+        // libraries again on every visit of the tab cost dozens to hundreds
+        // of file checks each time. It is looked for again where it can have
+        // changed - after "Models..." (and by the model manager itself).
+        NativeModelsDialog::refreshDeviceBox(_gpu);
     }
     updateAccount(); // the Settings may have changed since
-    if (!_schemaRequested && !GeneratorService::instance()->isBusy()) {
-        _schemaRequested = true;
-        refreshSchema(false);
-    }
+    readSchemaIfWanted();
     updateSourceInfo();
+}
+
+void MidiCreatorWidget::readSchemaIfWanted() {
+    GeneratorService *service = GeneratorService::instance();
+    if (_schemaLoaded || service->isBusy()) {
+        return;
+    }
+    if (service->backend()->schema().valid) {
+        _schemaLoaded = true; // read meanwhile (a run, the Song Plan tab)
+        fillChoices();
+        return;
+    }
+    // The configuration only adds the server's model list (the compose frame
+    // is built in). With a model on this PC chosen nothing asks a server
+    // unasked - Check does.
+    if (ModelChoice::runsOnThisPc(_model->currentData().toString())) {
+        return;
+    }
+    // Read again while it failed (offline at the first look, a Space that was
+    // asleep) - but not at every look at the tab.
+    if (_schemaAsked.isValid() && _schemaAsked.elapsed() < kSchemaRetryMs) {
+        return;
+    }
+    refreshSchema(false);
+}
+
+void MidiCreatorWidget::afterServerEdit() {
+    if (_schemaLoaded && !GeneratorService::instance()->backend()->schema().valid) {
+        // another server: the model list on screen is the old one's
+        _schemaLoaded = false;
+        _schemaAsked.invalidate();
+    }
+    readSchemaIfWanted();
 }
 
 void MidiCreatorWidget::checkSpace() {
@@ -573,6 +705,7 @@ void MidiCreatorWidget::refreshSchema(bool reportToUser) {
     if (service->isBusy()) {
         return; // the running job reads the schema itself
     }
+    _schemaAsked.start();
     QPointer<MidiCreatorWidget> self(this);
     service->backend()->loadSchema([self, reportToUser](bool ok, const QString &error) {
         if (!self) {
@@ -582,8 +715,9 @@ void MidiCreatorWidget::refreshSchema(bool reportToUser) {
             if (reportToUser) {
                 self->setStatus(error, true);
             }
-            return;
+            return; // asked again later (readSchemaIfWanted)
         }
+        self->_schemaLoaded = true;
         self->fillChoices();
         if (reportToUser) {
             const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
@@ -596,7 +730,7 @@ void MidiCreatorWidget::refreshSchema(bool reportToUser) {
 
 void MidiCreatorWidget::rebuildModels(bool preferSaved) {
     const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
-    const QString saved = AppPaths::settings()->value(settingsKey("model")).toString();
+    const QString saved = ModelChoice::chosen(ModelChoice::Purpose::Generate);
     const QString current = _model->count() > 0 ? _model->currentData().toString() : saved;
     const QSignalBlocker block(_model);
     _model->clear();
@@ -626,38 +760,34 @@ void MidiCreatorWidget::rebuildModels(bool preferSaved) {
                                           "no server, no quota.");
             _model->setItemData(_model->count() - 1, what + QLatin1Char('\n') + QDir::toNativeSeparators(m.folder),
                                 Qt::ToolTipRole);
+            _model->setItemData(_model->count() - 1, m.family == NativeModels::Family::Orpheus, kNativeOrpheusRole);
         }
     }
     const QString wanted = preferSaved ? (saved.isEmpty() && schema.valid ? schema.defaultModel : saved) : current;
     int index = _model->findData(wanted);
+    if (index < 0 && !wanted.isEmpty()) {
+        // The chosen model stays the chosen one, also when this list does not
+        // have it: a server's model before that server's list is read, a
+        // model on this PC that was removed. Replaced by the first entry, the
+        // next run would go to a model - and a server - nobody chose. A run
+        // with it says what is missing.
+        const bool removed = NativeModels::isNativeName(wanted) && NativeModels::folderFor(wanted).isEmpty();
+        _model->addItem(removed ? tr("%1 - not installed").arg(wanted) : wanted, wanted);
+        index = _model->count() - 1;
+        _model->setItemData(index,
+                            removed ? tr("This model is not installed on this PC any more: \"Models...\" "
+                                         "downloads it again, or choose another one.")
+                                    : tr("The model chosen last. It is not in the list (yet): Check reads "
+                                         "the server's models."),
+                            Qt::ToolTipRole);
+    }
     if (index < 0 && schema.valid) index = _model->findData(schema.defaultModel);
     _model->setCurrentIndex(qMax(0, index));
 }
 
 void MidiCreatorWidget::fillChoices() {
-    const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
-    auto s = AppPaths::settings();
     rebuildModels(true);
-
-    auto fillCombo = [](QComboBox *combo, const QStringList &items, const QString &wanted) {
-        combo->clear();
-        combo->addItems(items);
-        const int i = combo->findText(wanted);
-        combo->setCurrentIndex(qMax(0, i));
-    };
-    fillCombo(_drumKit, schema.drumKits, s->value(settingsKey("drum_kit"), QStringLiteral("None")).toString());
-    fillCombo(_meter, schema.timeSignatures, s->value(settingsKey("meter"), QStringLiteral("auto")).toString());
-    fillCombo(_key, schema.keySignatures, s->value(settingsKey("key"), QStringLiteral("auto")).toString());
-
-    const QStringList checked = s->value(settingsKey("instruments")).toStringList();
-    _instruments->blockSignals(true);
-    _instruments->clear();
-    for (const QString &name : schema.instruments) {
-        auto *item = new QListWidgetItem(name, _instruments);
-        item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-        item->setCheckState(checked.contains(name) ? Qt::Checked : Qt::Unchecked);
-    }
-    _instruments->blockSignals(false);
+    resolvePendingInstruments();
     updateInstrumentCount();
 }
 
@@ -676,12 +806,16 @@ void MidiCreatorWidget::updateModeUi() {
     updateSourceInfo();
 }
 
+bool MidiCreatorWidget::currentIsNativeOrpheus() const {
+    return _model->currentData(kNativeOrpheusRole).toBool();
+}
+
 bool MidiCreatorWidget::selectNativeOrpheus() {
-    if (NativeModels::isOrpheusName(_model->currentData().toString())) {
+    if (currentIsNativeOrpheus()) {
         return true;
     }
     for (int i = 0; i < _model->count(); ++i) {
-        if (NativeModels::isOrpheusName(_model->itemData(i).toString())) {
+        if (_model->itemData(i, kNativeOrpheusRole).toBool()) {
             _model->setCurrentIndex(i);
             return true;
         }
@@ -691,9 +825,14 @@ bool MidiCreatorWidget::selectNativeOrpheus() {
 
 void MidiCreatorWidget::prepareRepitchSelection() {
     _modeRepitch->setChecked(true);
+    const bool wasOrpheus = currentIsNativeOrpheus();
     if (!selectNativeOrpheus()) {
         setStatus(tr("Re-pitching needs a native Orpheus model: download one in "
                      "\"Models...\"."), true);
+    } else if (!wasOrpheus) {
+        // the model list changed under the user's hands: said, not left to be noticed
+        setStatus(tr("Re-pitching runs with a native Orpheus model: \"%1\" is the chosen model now.")
+                      .arg(_model->currentData().toString()));
     }
     updateModeUi();
 }
@@ -743,7 +882,7 @@ void MidiCreatorWidget::updateSourceInfo() {
             ? tr("The %1 selected notes get new pitches; Orpheus hears %2 bar(s) before them and "
                  "everything that plays along.").arg(notes).arg(_contextBars->value())
             : tr("Select the notes that should get new pitches (read when you click Generate).");
-        if (!NativeModels::isOrpheusName(_model->currentData().toString())) {
+        if (!currentIsNativeOrpheus()) {
             text += QLatin1Char('\n') + tr("Choose a native Orpheus model above (\"Models...\" adds one).");
         }
         _repitchInfo->setText(text);
@@ -771,10 +910,8 @@ void MidiCreatorWidget::updateSourceInfo() {
 }
 
 void MidiCreatorWidget::takeInstrumentsFromDocument() {
-    if (!_file || _instruments->count() == 0) {
-        setStatus(_instruments->count() == 0 ? tr("Click Check first to load the instrument list.")
-                                             : tr("No document is open."),
-                  true);
+    if (!_file) {
+        setStatus(tr("No document is open."), true);
         return;
     }
     QList<int> programs;
@@ -802,7 +939,7 @@ void MidiCreatorWidget::takeInstrumentsFromDocument() {
     }
     _instruments->blockSignals(true);
     for (int i = 0; i < _instruments->count(); ++i) {
-        // The Space lists the 128 GM instruments in program order.
+        // The list holds the 128 GM instruments in program order.
         const bool on = programs.contains(i) && programs.indexOf(i) < kMaxInstruments;
         _instruments->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);
     }
@@ -848,11 +985,15 @@ void MidiCreatorWidget::generate() {
     request.seed = _seed->value();
 
     MidiSnippet::Result prompt;
+    bool modelSwitched = false;
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
-        if (!NativeModels::isOrpheusName(request.model) && !selectNativeOrpheus()) {
-            setStatus(tr("Re-pitching needs a native Orpheus model: download one in "
-                         "\"Models...\"."), true);
-            return;
+        if (!currentIsNativeOrpheus()) {
+            if (!selectNativeOrpheus()) {
+                setStatus(tr("Re-pitching needs a native Orpheus model: download one in "
+                             "\"Models...\"."), true);
+                return;
+            }
+            modelSwitched = true;
         }
         request.model = _model->currentData().toString();
         prompt = GeneratorService::buildRepitchPrompt(_file, _contextBars->value(),
@@ -874,12 +1015,11 @@ void MidiCreatorWidget::generate() {
             return;
         }
     } else {
-        for (int i = 0; i < _instruments->count(); ++i) {
-            if (_instruments->item(i)->checkState() == Qt::Checked) {
-                request.instruments << _instruments->item(i)->text();
-            }
-        }
-        if (request.instruments.size() > kMaxInstruments) {
+        // by GM program: every model takes those (a server maps them to its
+        // own names itself), so no checked instrument depends on a list that
+        // some server has to send first
+        request.instrumentPrograms = checkedPrograms();
+        if (request.instrumentPrograms.size() > kMaxInstruments) {
             setStatus(tr("At most %1 instruments.").arg(kMaxInstruments), true);
             return;
         }
@@ -890,12 +1030,39 @@ void MidiCreatorWidget::generate() {
     }
 
     QString error;
-    if (!service->start(request, prompt, _file, tr("the MidiCreator tab"), nullptr, &error)) {
+    const int jobId = service->start(request, prompt, _file, tr("the MidiCreator tab"), nullptr, &error);
+    if (!jobId) {
         setStatus(error, true);
         return;
     }
+    // What the run does differently than asked for. Said now and again with
+    // the result: the run's own status lines replace this one within moments.
+    QStringList notes;
     if (request.mode == MidiComposerBackend::Mode::Continue && prompt.barsDropped > 0) {
-        setStatus(tr("The prompt was shortened by %1 bar(s) to fit the model.").arg(prompt.barsDropped));
+        notes << tr("The prompt was shortened by %1 bar(s) to fit the model.").arg(prompt.barsDropped);
+    }
+    if (request.mode == MidiComposerBackend::Mode::Inpaint) {
+        const GeneratorService::Job *job = service->job(jobId);
+        const int sent = int(request.repitch.size());
+        const int selected = job ? qMax(job->repitchSelected, sent) : sent;
+        if (selected > sent) {
+            notes << tr("Only %1 of the %2 selected notes reach the model: the selection is longer than one "
+                        "run reads, so the first %3 keep their pitches. Select fewer bars to re-pitch them too.")
+                         .arg(sent).arg(selected).arg(selected - sent);
+        } else if (prompt.barsDropped > 0) {
+            notes << tr("The model hears %1 bar(s) less before the selection than asked for: more did not "
+                        "fit into one run.").arg(prompt.barsDropped);
+        }
+        if (modelSwitched) {
+            notes << tr("Re-pitching runs with a native Orpheus model: \"%1\" is the chosen model now.")
+                         .arg(request.model);
+        }
+    }
+    _startNote = notes.join(QLatin1Char(' '));
+    _startNoteJob = jobId;
+    // (a run that failed at once has said why - that stays)
+    if (!_startNote.isEmpty() && service->runningJobId() == jobId) {
+        setStatus(_startNote);
     }
 }
 
@@ -927,6 +1094,8 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
     if (job->seed >= 0) {
         text += tr(" (seed %1)").arg(job->seed);
     }
+    // the model that wrote them, and where it ran
+    text += tr(" with %1").arg(GeneratorService::instance()->describeModel(job->modelName));
     if (job->source != tr("the MidiCreator tab")) {
         text += tr(", started by %1").arg(job->source);
     }
@@ -935,6 +1104,9 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
             : job->mode == MidiComposerBackend::Mode::Inpaint
                 ? tr(". Apply one to the source (Ctrl+Z restores the pitches) or open it as a tab to listen.")
                 : tr(". Open one as a tab.");
+    if (jobId == _startNoteJob && !_startNote.isEmpty()) {
+        text += QLatin1Char('\n') + _startNote;
+    }
     setStatus(text);
 }
 
@@ -1104,10 +1276,10 @@ void MidiCreatorWidget::playVariant(int index, bool newPart) {
 }
 
 void MidiCreatorWidget::fillChoicesAfterJob() {
-    // The tab was first shown while a job ran (no schema request then): the
-    // job read the configuration itself.
-    if (!_schemaRequested && GeneratorService::instance()->backend()->schema().valid) {
-        _schemaRequested = true;
+    // A run on the midi-composer server read its configuration itself: its
+    // model list is taken from there.
+    if (!_schemaLoaded && GeneratorService::instance()->backend()->schema().valid) {
+        _schemaLoaded = true;
         fillChoices();
     }
 }

@@ -134,9 +134,17 @@ sent anywhere and no quota is spent. <b>Models&hellip;</b> next to the list down
 </ul>
 
 <p>
-<b>Check</b> asks the Space whether it is running and reads its current models and instruments. The
+<b>Check</b> asks the Space whether it is running and reads its current models. The
 <b>GPU</b> box next to <b>Models&hellip;</b> moves the models on this PC from the processor to the
-graphics card.
+graphics card. With a model on this PC chosen, the tab does not contact the Space on its own - only
+<b>Check</b> does.
+</p>
+
+<p>
+The model chosen here counts the moment it is chosen: MidiPilot's Creator mode and the generator tools
+of MidiPilot and MCP clients run it whenever they name no model of their own. While a run works, the
+status line names the model and where it runs - <i>this PC</i>, or the Space or server it goes to - and
+the result says the same.
 </p>
 
 <hr>
@@ -181,7 +189,10 @@ left out there.
 </table>
 
 <p>
-<b>Check</b> loads the instrument list.
+The lists are part of the editor: the 128 General MIDI instruments, and the drum kits, meters and keys
+the models were trained with. They are there offline and with a model on this PC, and each instrument
+reaches the model as its General MIDI program. A run on a Space checks the frame against that Space's
+own lists and says what it does not accept.
 </p>
 
 <hr>
@@ -198,6 +209,13 @@ velocities and instruments stay as they are.
 <p>
 <b>Bars before the selection the model hears</b> sets how much of the music leading up to the passage
 Orpheus listens to. Each variant in the list says how many of the pitches it changed.
+</p>
+
+<p>
+When another model was chosen, Re-pitch switches to the first native Orpheus model and the status line
+says which one is the chosen model now. When the selection is longer than one run can read, the bars
+at its front are left out: the status line says how many of the selected notes reach the model, and
+the others keep their pitches.
 </p>
 
 <hr>

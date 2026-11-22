@@ -2468,6 +2468,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/MuScriptorTokens.cpp
         ../src/generator/AudioResample.cpp
         ../src/generator/GeneratorService.cpp
+        ../src/generator/ComposeFrame.cpp # the built-in compose frame (GM names -> programs)
+        ../src/generator/ModelChoice.cpp # which model a run uses
         ../src/generator/GeneratorAccount.cpp
         ../src/generator/OrpheusBackend.cpp
         ../src/generator/OrpheusConvert.cpp

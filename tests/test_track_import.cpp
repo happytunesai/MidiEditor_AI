@@ -27,6 +27,7 @@
 #include "../src/midi/MidiTrack.h"
 #include "../src/midi/TrackImport.h"
 #include "../src/protocol/Protocol.h"
+#include "../src/protocol/ProtocolStep.h"
 #include "../src/MidiEvent/MidiEvent.h"
 #include "../src/MidiEvent/NoteOnEvent.h"
 #include "../src/MidiEvent/OffEvent.h"
@@ -203,6 +204,52 @@ private slots:
         QCOMPARE(TrackImport::apply(nullptr, {t}, QStringLiteral("import"), {}), -1);
         QCOMPARE(dst->numTracks(), tracksBefore);
         QCOMPARE(dst->protocol()->stepsBack(), stepsBefore);
+    }
+
+    // An import past the document's end moves the end ONCE, to its last tick:
+    // an event inserted past the end moves it by itself, and every such move
+    // records a snapshot of the file in the undo step (and lays the editor
+    // out anew) - once per note of a continuation at the end of a song.
+    // Undo takes the length back with the notes.
+    void apply_extendsTheEndOnce() {
+        struct Outcome {
+            int items = 0;
+            int endBefore = 0;
+            int endAfter = 0;
+            int lastOff = 0;
+            int endAfterUndo = 0;
+        };
+        auto importAtTheEnd = [](int noteCount) {
+            Outcome o;
+            MidiFile *src = new MidiFile();
+            MidiTrack *lead = src->track(1);
+            lead->assignChannel(2);
+            QList<MidiEvent *> events;
+            for (int i = 0; i < noteCount; ++i) {
+                events << src->channel(2)->insertNote(60 + i % 12, i * 192, i * 192 + 180, 100, lead, false);
+            }
+            MidiFile *dst = new MidiFile();
+            o.endBefore = dst->endTick();
+            const int offset = o.endBefore + 7680; // well past the end
+            TrackImport::Track t;
+            t.assignedChannel = 2;
+            t.events = events;
+            TrackImport::apply(dst, {t}, QStringLiteral("import"), [offset](int tick) { return tick + offset; });
+            ProtocolStep *step = dst->protocol()->undoStep(dst->protocol()->stepsBack() - 1);
+            o.items = step->items();
+            o.endAfter = dst->endTick();
+            o.lastOff = offset + (noteCount - 1) * 192 + 180;
+            dst->protocol()->undo(false);
+            o.endAfterUndo = dst->endTick();
+            return o;
+        };
+        const Outcome one = importAtTheEnd(1);
+        const Outcome many = importAtTheEnd(24);
+        // the same undo records for one note and for 24: no snapshot per note
+        QCOMPARE(many.items, one.items);
+        QVERIFY(many.endAfter >= many.lastOff);
+        QVERIFY(one.endAfter >= one.lastOff);
+        QCOMPARE(many.endAfterUndo, many.endBefore);
     }
 };
 

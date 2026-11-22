@@ -227,6 +227,21 @@ private slots:
         QCOMPARE(notesOn(back, 3).size(), 3);
     }
 
+    // Orpheus needs a pitched note to go on from. Drums plus an announced
+    // (seeded) instrument are still drums only: the announced channel is in
+    // the prompt's channels but has no notes.
+    void drumsOnly_announcedChannelsDoNotCount() {
+        MidiSnippet::Result r;
+        r.ok = true;
+        r.channels = {5, 9};
+        r.seeded = {5};
+        r.notes = {{0, 9, 36}, {96, 9, 42}, {192, 9, 38}};
+        QVERIFY(MidiSnippet::drumsOnly(r));
+        r.notes.append(MidiSnippet::PromptNote{288, 5, 40}); // a pitched note
+        QVERIFY(!MidiSnippet::drumsOnly(r));
+        QVERIFY(!MidiSnippet::drumsOnly(MidiSnippet::Result())); // nothing is not "drums only"
+    }
+
     void build_dropsWholeBarsToFitTheBudget() {
         Song s = makeSong();
         MidiSnippet::Options o;

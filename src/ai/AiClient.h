@@ -155,6 +155,22 @@ public:
                                 const QString &apiKey, const QString &model);
 
     /**
+     * \brief Thinking, effort and the output limit for THIS client only -
+     *        nothing is written to the settings, unlike setThinkingEnabled()
+     *        and setReasoningEffort(), which store MidiPilot's values. For a
+     *        second client whose requests are not MidiPilot's agent work (the
+     *        Song Builder: a variant pick is one small answer, and a plan must
+     *        not be cut by a limit chosen for chat answers). They hold on
+     *        every provider path until reloadSettings() returns to the stored
+     *        values.
+     * \param thinking  Whether the model may think.
+     * \param effort    "low", "medium", "high", ...; empty keeps the current one.
+     * \param maxTokens -1 keeps the current output limit, 0 sends none (the
+     *                  model's own maximum), a positive value is the limit.
+     */
+    void useTransientRequestSettings(bool thinking, const QString &effort, int maxTokens = -1);
+
+    /**
      * \brief Checks whether the current model is a reasoning-native model.
      * \return true for o-series and GPT-5.x/6.x models, and for Claude models
      *         that take an effort level
