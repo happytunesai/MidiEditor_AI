@@ -84,7 +84,7 @@ void EventWidget::reload() {}
 QList<MidiEvent *> EventWidget::events() { return {}; }
 
 #include "../src/gui/MainWindow.h"
-MidiFile *MainWindow::openGeneratedDocument(const QByteArray &, const QString &, QString *error) {
+MidiFile *MainWindow::openGeneratedDocument(const QByteArray &, const QString &, QString *error, const QString &) {
     if (error) *error = QStringLiteral("stub");
     return nullptr;
 }

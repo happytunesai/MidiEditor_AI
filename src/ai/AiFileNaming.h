@@ -48,6 +48,14 @@ QString baseOf(const QString &fileName);
 /// extension the title ends with is dropped. Empty when nothing is left.
 QString fileNameForTitle(const QString &title);
 
+/// The mark a document made by a model gets in its file name, like the marks
+/// of MidiPilot and MCP saves: the model's name as it shows in the model lists,
+/// short and file-name safe ("MuScriptor medium (native)" -> "muscriptor-medium",
+/// "generic pretrain model (tv2o-medium) by skytnt with jpop lora" ->
+/// "tv2o-medium-jpop", "Orpheus Large Base Model" -> "orpheus-large-base").
+/// Empty for an empty name.
+QString modelMark(const QString &model);
+
 /// True when \a path's file name carries \a mark (optionally with a counter)
 /// directly before a .mid/.midi extension.
 bool hasMark(const QString &path, const QString &mark);

@@ -90,6 +90,17 @@ private slots:
         QCOMPARE(stripMarks(QStringLiteral("mcp.mozart")), QStringLiteral("mcp.mozart"));
     }
 
+    void modelMark_isShortAndSafe() {
+        QCOMPARE(modelMark(QStringLiteral("MuScriptor medium (native)")), QStringLiteral("muscriptor-medium"));
+        QCOMPARE(modelMark(QStringLiteral("orpheus-medium-4bit (native, own)")), QStringLiteral("orpheus-medium-4bit"));
+        QCOMPARE(modelMark(QStringLiteral("Orpheus Large Base Model")), QStringLiteral("orpheus-large-base"));
+        QCOMPARE(modelMark(QStringLiteral("midi-composer tv2o-medium (native)")), QStringLiteral("midi-composer-tv2o-medium"));
+        QCOMPARE(modelMark(QStringLiteral("generic pretrain model (tv2o-medium) by skytnt")), QStringLiteral("tv2o-medium"));
+        QCOMPARE(modelMark(QStringLiteral("generic pretrain model (tv2o-medium) by skytnt with jpop lora")),
+                 QStringLiteral("tv2o-medium-jpop"));
+        QVERIFY(modelMark(QString()).isEmpty());
+    }
+
     void fileNameForTitle_makesAUsableName() {
         QCOMPARE(fileNameForTitle(QStringLiteral("Song: Spiderwaste SID")), QStringLiteral("Song - Spiderwaste SID"));
         QCOMPARE(fileNameForTitle(QStringLiteral("LANDR-Sacrifice - Flames of Truth_v2")),

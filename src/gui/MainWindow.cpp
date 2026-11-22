@@ -3945,8 +3945,12 @@ void MainWindow::cloneCurrentDocument() {
 }
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
+// The model a generated document comes from (as in the model lists): its
+// first Save As appends it to the suggested name, like the marks of AI saves.
+static const char *const kGeneratedBy = "generatedBy";
+
 MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &title,
-                                            QString *error) {
+                                            QString *error, const QString &model) {
     // Same round trip as cloneCurrentDocument(): temp .mid -> MidiFile ->
     // untitled, unsaved tab the user saves explicitly.
     if (_shuttingDown) {
@@ -3972,6 +3976,7 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString
     }
     generated->setPath(QString());
     generated->setSaved(false);
+    if (!model.isEmpty()) generated->setProperty(kGeneratedBy, model);
     openInNewTab(generated, title);
     // Unsaved from the start, but no undo step says so: without this the
     // result - minutes of transcription, a generated song - had no backup
@@ -5772,6 +5777,11 @@ bool MainWindow::saveas() {
     if (base.isEmpty()) {
         const QString title = documentShownTitle(file);
         if (title != tr("Untitled")) base = AiFileNaming::fileNameForTitle(title);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // made by a model: its name goes with the file, as ".midipilot" / ".mcp" do for AI saves
+        const QString mark = AiFileNaming::modelMark(file->property(kGeneratedBy).toString());
+        if (!base.isEmpty() && !mark.isEmpty()) base += QLatin1Char('.') + mark;
+#endif
     }
     QString startLocation = dir;
     if (!base.isEmpty()) {

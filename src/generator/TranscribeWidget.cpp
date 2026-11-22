@@ -666,7 +666,7 @@ void TranscribeWidget::openResult() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     if (r.midi.isEmpty() || !_mainWindow) return;
     QString error;
-    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &error);
+    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &error, r.request.model);
     if (!document) {
         // Refused for a live collaboration session that began while the
         // recording was transcribed: the result is kept.

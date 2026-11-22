@@ -1079,7 +1079,9 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
     }
     const QString title = tr("MidiCreator #%1 v%2").arg(jobId).arg(variantIndex + 1);
     QString error;
-    MidiFile *doc = mainWindow->openGeneratedDocument(j->variants.at(variantIndex), title, &error);
+    // the model that wrote it (the server's default, read from the run, when none was named)
+    const QString model = j->request.model.isEmpty() ? j->modelName : j->request.model;
+    MidiFile *doc = mainWindow->openGeneratedDocument(j->variants.at(variantIndex), title, &error, model);
     if (!doc) {
         return failure(error);
     }

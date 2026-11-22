@@ -262,7 +262,7 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
     SongAssembly::BandLayout layout = SongAssembly::layoutFor(plan);
     QString openError;
     MidiFile *song = mainWindow->openGeneratedDocument(
-        SongAssembly::emptySongSmf(plan, layout), tr("Song: %1").arg(plan.title), &openError);
+        SongAssembly::emptySongSmf(plan, layout), tr("Song: %1").arg(plan.title), &openError, midiModel);
     if (!song) {
         *error = openError;
         return false;

@@ -91,6 +91,35 @@ QString baseOf(const QString &fileName) {
     return s;
 }
 
+QString modelMark(const QString &model) {
+    QString name = model.trimmed();
+    // where it runs is no part of the model: "(native)", "(native, own)"
+    name.remove(QRegularExpression(QStringLiteral("\\s*\\((native|on this pc)[^)]*\\)"),
+                                   QRegularExpression::CaseInsensitiveOption));
+    // midi-composer's Space names its models "generic pretrain model (<model>) by <author>
+    // [with <x> lora]": the model in the brackets is the name, a LoRA its variant
+    const QRegularExpressionMatch inner = QRegularExpression(QStringLiteral("\\(([^)]+)\\)")).match(name);
+    if (inner.hasMatch()) {
+        QString mark = inner.captured(1);
+        const QRegularExpressionMatch lora =
+            QRegularExpression(QStringLiteral("with\\s+(\\S+)\\s+lora"), QRegularExpression::CaseInsensitiveOption)
+                .match(name);
+        if (lora.hasMatch()) mark += QLatin1Char('-') + lora.captured(1);
+        name = mark;
+    }
+    name.remove(QRegularExpression(QStringLiteral("\\s+model$"), QRegularExpression::CaseInsensitiveOption));
+    QString slug;
+    for (const QChar c : name.toLower()) {
+        if (c.isLetterOrNumber()) {
+            slug += c;
+        } else if (!slug.endsWith(QLatin1Char('-')) && !slug.isEmpty()) {
+            slug += QLatin1Char('-');
+        }
+    }
+    while (slug.endsWith(QLatin1Char('-'))) slug.chop(1);
+    return slug;
+}
+
 QString fileNameForTitle(const QString &title) {
     QString s;
     s.reserve(title.size());

@@ -640,7 +640,8 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
             QJsonObject r = resultJson(result);
             if (openAsTab && mainWindow) {
                 QString openError;
-                MidiFile *doc = mainWindow->openGeneratedDocument(result.midi, result.title, &openError);
+                MidiFile *doc = mainWindow->openGeneratedDocument(result.midi, result.title, &openError,
+                                                                  result.request.model);
                 if (doc) {
                     service->setResultDocument(doc);   // the tab's "Select Unsure" works on it
                     const int index = mainWindow->documentListIndexOf(doc);

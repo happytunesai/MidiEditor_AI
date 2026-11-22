@@ -177,7 +177,7 @@ public:
      *         box: agent and MCP calls land here too.
      */
     MidiFile *openGeneratedDocument(const QByteArray &smf, const QString &title,
-                                    QString *error = nullptr);
+                                    QString *error = nullptr, const QString &model = QString());
 
     /** \brief Shows the MidiCreator dock prepared to continue the selection. */
     void showMidiCreatorForSelection();
