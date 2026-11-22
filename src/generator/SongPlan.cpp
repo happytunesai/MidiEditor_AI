@@ -575,8 +575,11 @@ namespace {
 // Measured on full-band output: about 2.2 events per voice and quarter note.
 constexpr double kEventsPerVoiceQuarter = 2.2;
 // What is asked for leaves some slack: too few events leave the section's
-// last bars empty, too many are only cut.
-constexpr double kBudgetPerVoiceQuarter = 2.5;
+// last bars empty, too many are only cut at the section's end. Orpheus writes
+// denser than the measure above - about 2.65 notes per voice and quarter for a
+// full band - and with 2.5 its continuations ran out about a bar before the
+// section ended; 3.2 leaves room for the denser variants too.
+constexpr double kBudgetPerVoiceQuarter = 3.2;
 
 } // namespace
 

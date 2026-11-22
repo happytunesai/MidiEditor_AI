@@ -370,8 +370,8 @@ private slots:
         QCOMPARE(again.sections[2].keep, 3);
         QCOMPARE(again.sections[2].bars, 4);
         QVERIFY(SongPlan::describe(p).contains("3. Outro - 4 bars - variation of Verse 1 (its first 3 bars"));
-        // only the new bars are generated: (8 - 2 + 1) bars x 4 x (3 + 2 drums) x 2.5
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 350);
+        // only the new bars are generated: (8 - 2 + 1) bars x 4 x (3 + 2 drums) x 3.2
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 448);
         // continue with its own band: written back, described
         const SongPlan::Plan band = SongPlan::parse(QStringLiteral(R"({"band": [21, 30, 34],
             "drumKit": "Power", "sections": [
@@ -422,9 +422,10 @@ private slots:
 
     void lengthsWeirdnessMessages() {
         const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[2]), 850);  // (16 + 1) bars x 4 x (3 + 2 drums) x 2.5
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 1020); // 17 x 4 x (4 + 2) x 2.5
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[0]), 128);  // 9 x 4 x 1 x 2.5 -> minimum
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[2], 0, 2048), 1088); // (16 + 1) bars x 4 x (3 + 2 drums) x 3.2
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1], 0, 2048), 1306); // 17 x 4 x (4 + 2) x 3.2
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 1024);          // within the Space's maximum
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[0]), 128);           // 9 x 4 x 1 x 3.2 -> minimum
         SongPlan::Section big = p.sections[1];
         big.bars = 32;
         QCOMPARE(SongPlan::defaultLength(p, big), 1024);           // the Space's maximum
@@ -890,18 +891,19 @@ private slots:
         QCOMPARE(SongPlan::continuedVoices({0}), 2);          // one voice alone counts as two
         QCOMPARE(SongPlan::continuedVoices({0, 1, 2, 9}), 5); // the drums as two
         // Verse 1 continues an intro of the accordion alone
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[1], SongPlan::continuedVoices({0})), 340); // 17 x 4 x 2 x 2.5
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[1]), 1020);    // prompt unknown: the whole band
-        QCOMPARE(SongPlan::defaultLength(p, p.sections[2], 9), 850);  // a compose section has no prompt
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1], SongPlan::continuedVoices({0})), 435); // 17 x 4 x 2 x 3.2
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[1], 0, 2048), 1306);  // prompt unknown: the whole band
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[2], 9, 2048), 1088);  // a compose section has no prompt
         // the most one run writes: twice the Space's on this PC, less on the Orpheus Space
         SongPlan::Section big = p.sections[1];
         big.bars = 32;
-        QCOMPARE(SongPlan::defaultLength(p, big, 0, 2048), 1980);     // 33 x 4 x 6 x 2.5
+        QCOMPARE(SongPlan::defaultLength(p, big, 0, 4096), 2534);     // 33 x 4 x 6 x 3.2
+        QCOMPARE(SongPlan::defaultLength(p, big, 0, 2048), 2048);
         QCOMPARE(SongPlan::defaultLength(p, big, 0, 465), 465);
         SongPlan::Section fixed = p.sections[1];
         fixed.length = 900;
         QCOMPARE(SongPlan::defaultLength(p, fixed, 0, 465), 465);
-        QCOMPARE(SongPlan::eventsFor(8, 4.0, 6, 1024), 540);
+        QCOMPARE(SongPlan::eventsFor(8, 4.0, 6, 1024), 691);
         QCOMPARE(SongPlan::eventsFor(1, 4.0, 1, 1024), 128);
         // the bars one run fills: nine voices on the Space, a band of six on the Orpheus Space
         QCOMPARE(SongPlan::barsFor(1024, 4.0, 9), 12);
