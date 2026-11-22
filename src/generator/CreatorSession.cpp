@@ -15,11 +15,8 @@
 #include "../gui/MainWindow.h"
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
+#include "../midi/MidiPlayer.h"
 #include "../midi/MidiTrack.h"
-#include "../protocol/Protocol.h"
-#include "../protocol/ProtocolEntry.h"
-#include "../protocol/ProtocolStep.h"
-#include "../tool/Selection.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -36,14 +33,19 @@ QJsonObject failure(const QString &error) {
     return QJsonObject{{"success", false}, {"error", error}};
 }
 
-/** Notes about to leave the document must not stay in its selection. */
-void dropFromSelection(MidiFile *file, const QList<MidiEvent *> &removed) {
-    Selection *selection = file ? Selection::forFile(file) : nullptr;
-    if (!selection) return;
-    QList<MidiEvent *> kept = selection->selectedEvents();
-    const qsizetype before = kept.size();
-    for (MidiEvent *event : removed) kept.removeAll(event);
-    if (kept.size() != before) selection->setSelection(kept);
+/** The bar grid the range was measured on: resolution, length and every
+ *  meter change. Measures inserted or deleted while the model writes move the
+ *  music under the range - and change the length. */
+QList<int> barGrid(MidiFile *file) {
+    QList<int> grid;
+    grid << file->ticksPerQuarter() << file->endTick();
+    const QMultiMap<int, MidiEvent *> *map = file->channel(18)->eventMap();
+    for (auto it = map->constBegin(); it != map->constEnd(); ++it) {
+        if (auto *meter = dynamic_cast<TimeSignatureEvent *>(it.value())) {
+            grid << it.key() << meter->num() << meter->denom();
+        }
+    }
+    return grid;
 }
 
 /** The pitch classes of the key in force at \a tick (major and relative minor
@@ -115,6 +117,7 @@ CreatorSession::CreatorSession(QObject *parent) : QObject(parent) {
     connect(GeneratorService::instance(), &GeneratorService::jobStatus, this, [this](int id, const QString &text) {
         if (_active && id == _jobId && _dialog) _dialog->setStatusText(text);
     });
+    _placement.setBeforeEdit([this]() { stopPlayback(); });
 }
 
 bool CreatorSession::isBusy() const {
@@ -122,11 +125,13 @@ bool CreatorSession::isBusy() const {
 }
 
 bool CreatorSession::isWaitingForPick() const {
-    return _active && _waiting;
+    return _active && _waiting && _document;
 }
 
 int CreatorSession::previewedVariant() const {
-    return _previewVariant;
+    // only while it really is there: undone by hand, it is placed again before
+    // it is played or kept
+    return _placement.isInDocument() ? _placement.variant() : -1;
 }
 
 int CreatorSession::placedNotes(int variant) const {
@@ -291,24 +296,10 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     _tracks = tracks;
     _ticksPerBar = ticksPerBar;
     _musicAfter = SongAssembly::notesStartingIn(doc, request.endTick, qMax(request.endTick, doc->endTick())) > 0;
-    _originals.clear();
-    for (int ch : _channels) {
-        QMultiMap<int, MidiEvent *> *map = doc->channel(ch)->eventMap();
-        for (auto it = map->lowerBound(request.startTick); it != map->end() && it.key() < request.endTick; ++it) {
-            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(it.value());
-            if (!on || !on->offEvent()) continue;
-            NoteCopy c;
-            c.channel = ch;
-            c.track = on->track();
-            c.tick = on->midiTime();
-            c.endTick = on->offEvent()->midiTime();
-            c.note = on->note();
-            c.velocity = on->velocity();
-            _originals << c;
-        }
-    }
-    _previewVariant = -1;
-    _previewSteps.clear();
+    // (the range's old notes are read when a variant is placed, not here: what
+    // the user edits while the model writes is what "Keep None" leaves)
+    _barGrid = barGrid(doc);
+    _placement.keep(); // nothing of an earlier session
     _placedNotes.clear();
     _waiting = false;
     _active = true;
@@ -318,6 +309,10 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         _done = nullptr;
         return false;
     }
+    // closed meanwhile (by whoever): the session ends at once instead of
+    // waiting for a pick that cannot be made
+    disconnect(_documentWatch);
+    _documentWatch = connect(doc, &QObject::destroyed, this, [this]() { onDocumentGone(); });
     showDialog(true, tr("The MIDI model writes bars %1-%2 (%3)...").arg(firstBar()).arg(lastBar()).arg(channelText()));
     return true;
 }
@@ -345,6 +340,13 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     }
     if (!_document) {
         finish(failure(tr("The document was closed.")));
+        return;
+    }
+    if (barGrid(_document) != _barGrid) {
+        // e.g. measures inserted or deleted: the range would hold other music
+        // than the model continued, and the variants would land in it
+        finish(failure(tr("The document's bars changed while the model was writing (its length or its meter) - "
+                          "nothing was placed. Ask again for the bars as they are now.")));
         return;
     }
     _job = job;
@@ -375,6 +377,9 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     const int bars = qMax(1, int(std::lround(double(_request.endTick - _request.startTick) / _ticksPerBar)));
     _scores.clear();
     _entryTicks.clear();
+    QList<int> promptOnsets;
+    for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
+    const int promptGrid = _compose ? 0 : MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
     for (int i = 0; i < job.variants.size(); ++i) {
         const GeneratedSplice::Analysis a =
             GeneratedSplice::analyze(job.variants.at(i), _compose ? nullptr : &job.prompt);
@@ -389,9 +394,7 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
             in.wantedPrograms = _layout.programs;
             in.wantDrums = _layout.drums;
         } else {
-            QList<int> promptOnsets;
-            for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
-            in.gridPerQuarter = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
+            in.gridPerQuarter = promptGrid; // the document's own grid
             in.sectionStartTick = int(std::lround(double(_request.startTick - job.prompt.startTick)
                                                   * double(a.ticksPerQuarter)
                                                   / double(qMax(1, job.prompt.ticksPerQuarter))));
@@ -399,12 +402,15 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
             in.wantDrums = _channels.contains(9);
         }
         _entryTicks << (_compose ? in.sectionStartTick : 0);
-        _scores << SongPlan::scoreVariant(a, in);
+        SongPlan::Score score = SongPlan::scoreVariant(a, in);
+        if (_compose && in.sectionStartTick > 0) {
+            score.reason = QStringLiteral("from its bar %1 (count-in skipped), %2")
+                               .arg(in.sectionStartTick / qMax(1, in.ticksPerBar) + 1).arg(score.reason);
+        }
+        _scores << score;
     }
     _waiting = true;
     _placedNotes.clear();
-    _previewVariant = -1;
-    _previewSteps.clear();
     showDialog(false);
 }
 
@@ -469,77 +475,39 @@ void CreatorSession::showDialog(bool waiting, const QString &text) {
     }
 }
 
-bool CreatorSession::previewOnTop() const {
-    if (!_document || _previewSteps.isEmpty()) {
-        return false;
+void CreatorSession::stopPlayback() {
+    VariantPreview::instance()->stop();
+    // the document itself playing on the transport: no edit under it either
+    if (_mainWindow && _document && MidiPlayer::isPlaying() && _mainWindow->getFile() == _document.data()) {
+        _mainWindow->stop();
     }
-    Protocol *protocol = _document->protocol();
-    const int n = int(_previewSteps.size());
-    const int top = protocol->stepsBack();
-    if (top < n) {
-        return false;
-    }
-    for (int i = 0; i < n; ++i) {
-        // the label too: a freed step's address may come back for a new one
-        ProtocolStep *step = protocol->undoStep(top - n + i);
-        if (step != _previewSteps.at(i).first || step->description() != _previewSteps.at(i).second) {
-            return false;
-        }
-    }
-    return true;
-}
-
-void CreatorSession::restoreOriginals() {
-    MidiFile *doc = _document;
-    QMap<int, QList<NoteOnEvent *>> remove;
-    QList<MidiEvent *> all;
-    for (int ch : _channels) {
-        QMultiMap<int, MidiEvent *> *map = doc->channel(ch)->eventMap();
-        for (auto it = map->lowerBound(_request.startTick); it != map->end() && it.key() < _request.endTick; ++it) {
-            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(it.value());
-            if (on && on->offEvent()) {
-                remove[ch] << on;
-                all << on;
-            }
-        }
-    }
-    doc->protocol()->startNewAction(tr("MidiPilot Creator: bars %1-%2 back as before").arg(firstBar()).arg(lastBar()));
-    dropFromSelection(doc, all);
-    for (int ch : _channels) {
-        MidiChannel *channel = doc->channel(ch);
-        ProtocolEntry *snapshot = channel->copy();
-        for (NoteOnEvent *on : remove.value(ch)) {
-            channel->removeEvent(on, false); // its note-off goes with it
-        }
-        for (const NoteCopy &c : _originals) {
-            if (c.channel != ch || !c.track || !doc->tracks()->contains(c.track)) continue;
-            channel->insertNote(c.note, c.tick, c.endTick, c.velocity, c.track, false);
-        }
-        channel->protocol(snapshot, channel);
-    }
-    doc->protocol()->endAction();
 }
 
 void CreatorSession::takeBackPreview() {
-    if (_previewSteps.isEmpty() || !_document) {
-        _previewSteps.clear();
-        _previewVariant = -1;
-        return;
-    }
-    VariantPreview::instance()->stop(); // no edit under a playing preview
-    if (previewOnTop()) {
-        for (int i = 0; i < _previewSteps.size(); ++i) {
-            _document->protocol()->undo(true);
-        }
-    } else {
-        // edited since (a selection counts): the range from the copy of its old notes
-        restoreOriginals();
-    }
-    _previewSteps.clear();
-    _previewVariant = -1;
+    _placement.takeBack();
 }
 
-int CreatorSession::placeVariant(int variant, QString *error) {
+void CreatorSession::onDocumentGone() {
+    if (!_active) {
+        return;
+    }
+    ++_run; // a late job callback is dropped
+    const int jobId = _jobId;
+    _jobId = 0;
+    GeneratorService *service = GeneratorService::instance();
+    if (jobId && service->runningJobId() == jobId) {
+        service->cancel(); // nobody waits for these variants any more
+    }
+    _placement.keep(); // gone with the document
+    finish(failure(tr("The document was closed.")));
+}
+
+QString CreatorSession::variantLabel(int variant) const {
+    const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
+    return tr("%1 Creator: bars %2-%3 (v%4)").arg(actor).arg(firstBar()).arg(lastBar()).arg(variant + 1);
+}
+
+int CreatorSession::fillVariant(int variant, QString *error) {
     MidiFile *doc = _document;
     MidiFile *generated = GeneratorService::loadVariant(_job.variants.at(variant), error);
     if (!generated) {
@@ -549,7 +517,7 @@ int CreatorSession::placeVariant(int variant, QString *error) {
     if (!_compose) {
         plan = GeneratedSplice::plan(generated, _prompt, QStringLiteral("v%1").arg(variant + 1));
         if (!plan.ok) {
-            delete generated;
+            GeneratorService::freeVariant(generated);
             *error = plan.error;
             return -1;
         }
@@ -558,19 +526,15 @@ int CreatorSession::placeVariant(int variant, QString *error) {
     for (auto it = _tracks.constBegin(); it != _tracks.constEnd(); ++it) {
         if (doc->tracks()->contains(it.value())) tracks.insert(it.key(), it.value());
     }
-    const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
-    const QString base = tr("%1 Creator: bars %2-%3").arg(actor).arg(firstBar()).arg(lastBar());
-    QPointer<MidiFile> file = doc;
-    SongAssembly::removeNotes(doc, _request.startTick, _request.endTick, tr("%1 cleared").arg(base),
-                              [file](const QList<MidiEvent *> &removed) { dropFromSelection(file, removed); },
-                              _channels);
-    const QString label = tr("%1 (v%2)").arg(base).arg(variant + 1);
+    const QString label = variantLabel(variant);
     const int notes = _compose
         ? SongAssembly::placeComposed(doc, generated, _layout, tracks, _request.startTick, _request.endTick, label,
                                       _entryTicks.value(variant, 0), _channels)
         : SongAssembly::placeContinuation(doc, plan, _prompt, tracks, _request.startTick, _request.endTick, label, 0,
                                           _channels);
-    delete generated;
+    // the document holds copies: the variant's own events go with its file
+    // (the plan points at them and is not used from here on)
+    GeneratorService::freeVariant(generated);
     return notes;
 }
 
@@ -588,27 +552,25 @@ int CreatorSession::previewVariant(int variant, QString *error) {
         finish(failure(*error));
         return -1;
     }
-    if (variant == _previewVariant) {
+    if (variant == _placement.variant() && _placement.isInDocument()) {
         return _placedNotes.value(variant, 0);
     }
-    takeBackPreview();
-    Protocol *protocol = _document->protocol();
-    const int before = protocol->stepsBack();
-    const int notes = placeVariant(variant, error);
-    for (int i = before; i < protocol->stepsBack(); ++i) {
-        ProtocolStep *step = protocol->undoStep(i);
-        _previewSteps.append(qMakePair(step, step->description()));
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        *error = live; // a variant placed for listening would reach every peer
+        return -1;
     }
+    // One undo step: the variant in, the range's old notes on the written
+    // channels out. The variant before (also one that was undone by hand) is
+    // taken back first.
+    const int notes = _placement.place(_document, variant, variantLabel(variant), _request.startTick,
+                                       _request.endTick, _channels,
+                                       [this, variant, error]() { return fillVariant(variant, error); });
     if (notes < 0) {
-        takeBackPreview(); // the old notes may already be out: they come back
         return -1;
     }
     _placedNotes.insert(variant, notes);
-    _previewVariant = variant;
-    if (notes == 0) {
-        takeBackPreview(); // nothing of it for the written channels: the old notes come back
-    }
-    return notes;
+    return notes; // 0: nothing of it for the written channels - the old notes stayed
 }
 
 bool CreatorSession::choose(int variant, QString *error) {
@@ -625,18 +587,23 @@ bool CreatorSession::choose(int variant, QString *error) {
         finish(failure(*error));
         return false;
     }
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        *error = live;
+        return false;
+    }
     VariantPreview::instance()->stop();
-    if (variant != _previewVariant) {
-        // (the one in the document stays as it is there, edits included)
+    if (variant != _placement.variant() || !_placement.isInDocument()) {
+        // another one is in the document, or this one was undone by hand: it
+        // is placed now - "kept" is never said of bars that hold something else
+        // (one that is there stays as it is, edits included)
         if (previewVariant(variant, error) <= 0) {
             if (error->isEmpty()) *error = tr("v%1 has nothing for the written channels - pick another one.").arg(variant + 1);
             return false;
         }
     }
-    const int notes = _placedNotes.value(variant, 0);
-    const int steps = qMax(1, int(_previewSteps.size()));
-    _previewSteps.clear();
-    _previewVariant = -1;
+    const int notes = _placement.notesInDocument(); // what is there now
+    _placement.keep(); // from here on it is the user's: its one undo step stays
     _waiting = false;
     if (_dialog) _dialog->hide();
     QJsonArray channels;
@@ -654,10 +621,10 @@ bool CreatorSession::choose(int variant, QString *error) {
     r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
     r[QStringLiteral("how")] = _compose ? QStringLiteral("composed (nothing played before the bars)")
                                         : QStringLiteral("continued the bars before");
-    r[QStringLiteral("note")] = tr("The user listened to the variants and kept v%1 for bars %2-%3. %4 undo step(s) "
-                                   "take it back. The model did not hear the other notes in those bars while it "
+    r[QStringLiteral("note")] = tr("The user listened to the variants and kept v%1 for bars %2-%3. One undo step "
+                                   "takes it back. The model did not hear the other notes in those bars while it "
                                    "wrote; the variants were ordered by how well they fit them.")
-                                    .arg(variant + 1).arg(firstBar()).arg(lastBar()).arg(steps);
+                                    .arg(variant + 1).arg(firstBar()).arg(lastBar());
     finish(r);
     return true;
 }
@@ -689,11 +656,20 @@ bool CreatorSession::generateAgain(QString *error) {
         *error = tr("No variants wait for a pick.");
         return false;
     }
-    if (GeneratorService::instance()->isBusy()) {
+    GeneratorService *service = GeneratorService::instance();
+    if (service->isBusy()) {
         *error = tr("A generation is running - wait for it first.");
         return false;
     }
+    // asked before the variant in the document goes: a run that cannot start
+    // leaves the offer as it is
+    const QString blocked = service->blockedReason();
+    if (!blocked.isEmpty()) {
+        *error = blocked;
+        return false;
+    }
     takeBackPreview();
+    _barGrid = barGrid(_document); // the grid the new variants are measured on
     _waiting = false;
     if (!generate(error)) {
         _waiting = true; // the old variants stay on offer

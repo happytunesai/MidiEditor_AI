@@ -2476,6 +2476,10 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             QAction *pilotAct = rulerMenu.addAction(tr("Continue from Here with MidiPilot..."));
             connect(pilotAct, &QAction::triggered, host,
                     [host, clickedTick]() { host->continueWithMidiPilotAtTick(clickedTick); });
+            // Not offered while the generator is refused (a live session).
+            const bool generatorFree = host->generatorRefusal().isEmpty();
+            creatorAct->setEnabled(generatorFree);
+            pilotAct->setEnabled(generatorFree);
 #endif
             rulerMenu.exec(event->globalPos());
         }
@@ -2536,6 +2540,11 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     // ... or its bars written anew, described in words (MidiPilot's Creator mode)
     QAction *regenerateAct = menu.addAction(tr("Regenerate These Bars with MidiPilot..."));
     connect(regenerateAct, &QAction::triggered, mw, &MainWindow::regenerateWithMidiPilot);
+    // Not offered while the generator is refused (a live session).
+    const bool generatorFree = mw->generatorRefusal().isEmpty();
+    creatorAct->setEnabled(generatorFree);
+    repitchAct->setEnabled(generatorFree);
+    regenerateAct->setEnabled(generatorFree);
 #endif
 
     menu.addSeparator();

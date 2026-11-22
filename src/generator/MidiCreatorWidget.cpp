@@ -829,6 +829,13 @@ void MidiCreatorWidget::generate() {
     if (service->isBusy()) {
         return;
     }
+    // Refused during a live collaboration session - said before a prompt is
+    // built from the document.
+    const QString refusal = service->liveSessionRefusal();
+    if (!refusal.isEmpty()) {
+        setStatus(refusal, true);
+        return;
+    }
     applyConnection();
 
     MidiComposerBackend::Request request;
@@ -998,6 +1005,13 @@ void MidiCreatorWidget::openVariant(int index) {
     if (index < 0 || !_shownJobId) {
         return;
     }
+    // A live collaboration session keeps the editor on one document: no new
+    // tab. The variants stay in the list for after the session.
+    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    if (!refusal.isEmpty()) {
+        setStatus(refusal, true);
+        return;
+    }
     const QJsonObject r = GeneratorService::instance()->openVariant(_shownJobId, index, _mainWindow);
     if (!r.value(QStringLiteral("success")).toBool()) {
         setStatus(r.value(QStringLiteral("error")).toString(), true);
@@ -1010,6 +1024,15 @@ void MidiCreatorWidget::insertVariant(int index) {
     GeneratorService *service = GeneratorService::instance();
     const GeneratorService::Job *job = service->job(_shownJobId);
     if (index < 0 || !job) {
+        return;
+    }
+    // Not during a live collaboration session, whoever holds the editing
+    // rights: a viewer's insert never reaches the others and the copies
+    // differ from then on, and the source's tab cannot be brought to the
+    // front while the tabs are locked.
+    const QString refusal = service->liveSessionRefusal();
+    if (!refusal.isEmpty()) {
+        setStatus(refusal, true);
         return;
     }
     const bool repitch = job->mode == MidiComposerBackend::Mode::Inpaint;

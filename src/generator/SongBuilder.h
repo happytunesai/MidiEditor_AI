@@ -12,27 +12,30 @@
  *    compose -> one generation with the section's instruments, placed at its
  *    bar; continue -> the last bars of the song continued; repeat -> a copy of
  *    an earlier section (no generation). Each section is one undo step (a
- *    variation two: the bars it takes over, then the new part); the section
- *    markers come last.
+ *    variation the score or the language model picked two: the bars it takes
+ *    over, then the new part); the section markers come last.
  * 3. Per section the 8 variants are scored (SongPlan::scoreVariant) and, if
  *    asked, the language model picks one from their summaries and the
  *    section's intent. Or the user picks (Song Plan tab): the build waits,
  *    each variant can be put into the song for listening (previewVariant(),
- *    one undo step that the next one takes back), choose() keeps one - the
- *    next section is built on it.
+ *    one undo step that the next one takes back - TentativePlacement: only
+ *    the notes it put in go again, whatever else was written into the bars
+ *    stays), choose() keeps one - the next section is built on it.
  * A failed section (quota, network) stops the build; resume() continues from
- * there. One build at a time; the panel and the build_song tool share the
- * instance.
+ * there. A song whose tab is closed ends its build. One build at a time; the
+ * panel and the build_song tool share the instance.
  */
 
 #include "GeneratorService.h"
 #include "SongAssembly.h"
 #include "SongPlan.h"
+#include "TentativePlacement.h"
 #include "VariantPicker.h"
 
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
+#include <QMetaObject>
 #include <QObject>
 #include <QPair>
 #include <QPointer>
@@ -42,7 +45,6 @@ class AiClient;
 class MainWindow;
 class MidiFile;
 class MidiTrack;
-class ProtocolStep;
 
 class SongBuilder : public QObject, public VariantPicker {
     Q_OBJECT
@@ -176,12 +178,13 @@ private:
     void completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why);
     void advance(const SectionResult &result);
     void offerPick(const GeneratorService::Job &job, int suggested, const QString &suggestion);
-    /** The variant put in for listening goes again (undo when its steps are
-     *  still the last ones, else its notes are removed as a step of its own). */
+    /** The variant put in for listening goes again (undo while its step is
+     *  still the last one, else exactly its notes are removed as one step). */
     void takeBackPreview();
-    bool previewOnTop() const;
-    /** The previewed variant is still in the song (not undone by hand). */
-    bool previewInSong() const;
+    /** The name of a variant's undo step in the section being built. */
+    QString variantLabel(int variant) const;
+    /** The song's tab was closed: the build ends (its job is cancelled). */
+    void onSongGone();
     /** Ends waiting for a pick (stop, failure); \a keep: Resume offers it again. */
     void endPick(bool keep);
     /** Stops a preview (and the song's playback): no edit under a playing song. */
@@ -231,8 +234,8 @@ private:
     bool _pickOnResume = false;        ///< stopped while waiting: Resume offers the same variants
     int _suggested = -1;               ///< the language model's pick for the waiting section
     QString _suggestion;
-    int _previewVariant = -1;          ///< in the song for listening
-    QList<QPair<ProtocolStep *, QString>> _previewSteps; ///< its undo steps (and their labels)
+    TentativePlacement _placement;     ///< the variant that is in the song for listening
+    QMetaObject::Connection _songWatch; ///< the song's destroyed()
     QHash<int, int> _placedNotes;      ///< variant -> notes it placed when it was tried
 };
 

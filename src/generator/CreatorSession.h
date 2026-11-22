@@ -14,24 +14,27 @@
  * goes with - weighing most for the harmony), and the pick window
  * (VariantPickDialog) lets the user
  * listen - every variant placed into the range exactly as it would stay: the
- * range's old notes on the written channels go out (one undo step), the
- * variant's notes come in (one undo step). Selecting another variant undoes
- * both while they are the last steps; after an edit in between the range is
- * put back from a copy of its old notes instead. "Use This Variant" keeps
- * one, "Keep None" (or closing the window) leaves the bars as they were; the
- * answer goes back to MidiPilot's agent, which waited for it.
+ * variant's notes come in and the range's old notes on the written channels
+ * go out, as ONE undo step (TentativePlacement). Selecting another variant
+ * takes it back: by undo while its step is the last one, else note by note -
+ * only what the variant put in goes, only what it took out comes back, so an
+ * edit made meanwhile (also while the model was writing) stays. "Use This
+ * Variant" keeps one, "Keep None" (or closing the window) leaves the bars as
+ * they were; the answer goes back to MidiPilot's agent, which waited for it.
+ * A document that is closed meanwhile ends the session.
  */
 
 #include "GeneratorService.h"
 #include "SongAssembly.h"
 #include "SongPlan.h"
+#include "TentativePlacement.h"
 #include "VariantPicker.h"
 
 #include <QHash>
 #include <QJsonObject>
 #include <QList>
+#include <QMetaObject>
 #include <QObject>
-#include <QPair>
 #include <QPointer>
 #include <QSet>
 #include <QString>
@@ -41,7 +44,6 @@
 class MainWindow;
 class MidiFile;
 class MidiTrack;
-class ProtocolStep;
 class VariantPickDialog;
 
 class CreatorSession : public QObject, public VariantPicker {
@@ -49,7 +51,7 @@ class CreatorSession : public QObject, public VariantPicker {
 
 public:
     struct Request {
-        MidiFile *document = nullptr;
+        QPointer<MidiFile> document;
         int startTick = 0;        ///< the range written: a bar line ...
         int endTick = 0;          ///< ... to a bar line
         QSet<int> channels;       ///< written channels; empty = every channel that plays in the bars before
@@ -87,25 +89,19 @@ private:
     explicit CreatorSession(QObject *parent = nullptr);
     bool generate(QString *error);
     void onGenerated(const GeneratorService::Job &job);
-    int placeVariant(int variant, QString *error);
+    /** The variant's notes into the range (the placement's fill): how many, -1 on error. */
+    int fillVariant(int variant, QString *error);
+    QString variantLabel(int variant) const;
     void takeBackPreview();
-    bool previewOnTop() const;
-    /** One step: the range's notes on the written channels out, its old notes back. */
-    void restoreOriginals();
+    /** Stops a preview and the document's own playback: no edit under either. */
+    void stopPlayback();
+    /** The document was closed: the generation is cancelled, the asker hears it. */
+    void onDocumentGone();
     void finish(const QJsonObject &result);
     void showDialog(bool waiting, const QString &text = QString());
     int firstBar() const;
     int lastBar() const;
     QString channelText() const;
-
-    struct NoteCopy {
-        int channel = 0;
-        MidiTrack *track = nullptr;
-        int tick = 0;
-        int endTick = 0;
-        int note = 0;
-        int velocity = 100;
-    };
 
     Request _request;
     Done _done;
@@ -120,15 +116,15 @@ private:
     bool _compose = false;            ///< nothing before the range: composed, not continued
     SongAssembly::BandLayout _layout; ///< compose: the written channels' instruments
     QList<int> _entryTicks;           ///< compose: where each variant's music begins (its ticks)
-    QList<NoteCopy> _originals;       ///< the range's notes before (written channels)
+    QList<int> _barGrid;              ///< the document's meters and length when the model started
+    QMetaObject::Connection _documentWatch; ///< the document's destroyed()
     GeneratorService::Job _job;
     QList<SongPlan::Score> _scores;
     int _jobId = 0;
     int _run = 0;
     bool _active = false;
     bool _waiting = false;
-    int _previewVariant = -1;
-    QList<QPair<ProtocolStep *, QString>> _previewSteps;
+    TentativePlacement _placement;    ///< the variant that is in the document for listening
     QHash<int, int> _placedNotes;
     QPointer<VariantPickDialog> _dialog;
 };

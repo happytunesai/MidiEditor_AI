@@ -4,6 +4,7 @@
 #include "GeneratorAccount.h"
 #include "GradioClient.h"
 #include "NativeModels.h"
+#include "TentativePlacement.h"
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
@@ -34,22 +35,13 @@ namespace {
 constexpr int kKeptJobs = 6;
 constexpr int kPromptEventBudget = 480; // below the Space's 512 for tokenizer slack
 
-// Writes \a bytes to a temp .mid and loads it. A failed MidiFile is NOT
-// deleted (a load that failed early leaves its channels uninitialised, see
-// MainWindow::aiOpenDocument).
+// Loads \a bytes from memory: no temporary file whose name another editor
+// window could use at the same moment, and none for a virus scanner to open
+// at every click. The file is only read from and goes back through
+// MidiFile::destroyDetached() - a plain delete leaves its events behind.
 MidiFile *loadMidi(const QByteArray &bytes, QString *error) {
-    const QString path = QDir::temp().filePath(
-        QStringLiteral("midieditor_midicreator_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
-    QFile f(path);
-    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size()) {
-        *error = GeneratorService::tr("Could not write a temporary file.");
-        return nullptr;
-    }
-    f.close();
-    bool ok = false;
-    MidiFile *mf = new MidiFile(path, &ok);
-    QFile::remove(path);
-    if (!ok) {
+    MidiFile *mf = MidiFile::fromSmf(bytes);
+    if (!mf) {
         *error = GeneratorService::tr("The variant is not a readable MIDI file.");
         return nullptr;
     }
@@ -277,6 +269,14 @@ GeneratorService::GeneratorService(QObject *parent)
     wire(_backend);
     wire(_orpheus);
     wire(_native);
+    // a variant placed for listening or taken back: the window's modified
+    // marker and the pick windows follow
+    QPointer<GeneratorService> self(this);
+    TentativePlacement::setChangeNotifier([self](MidiFile *file) {
+        if (self) {
+            emit self->tentativePreviewChanged(file);
+        }
+    });
 }
 
 void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
@@ -539,7 +539,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
                      .arg(running ? running->source : tr("someone else"));
         return 0;
     }
-    const QString blocked = _blocker ? _blocker() : QString();
+    const QString blocked = blockedReason(); // a live session, else the blocker
     if (!blocked.isEmpty()) {
         *error = blocked;
         return 0;
@@ -795,7 +795,7 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
     const QString label = QStringLiteral("v%1").arg(variantIndex + 1);
     const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, j->prompt, label);
     if (!plan.ok) {
-        delete generated;
+        MidiFile::destroyDetached(generated);
         return failure(plan.error);
     }
     const int windowStart = j->prompt.startTick;
@@ -810,7 +810,8 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
             + QStringLiteral(" notes)"),
         [=](int tick) { return GeneratedSplice::targetTick(tick, generatedTpq, targetTpq, windowStart); },
         [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
-    delete generated;
+    // the insert holds copies: the variant's own events go with its file
+    MidiFile::destroyDetached(generated);
 
     int s = 0, e = 0;
     const int firstBar = origin->measure(
@@ -937,6 +938,42 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
 
 MidiFile *GeneratorService::loadVariant(const QByteArray &bytes, QString *error) {
     return loadMidi(bytes, error);
+}
+
+void GeneratorService::freeVariant(MidiFile *file) {
+    MidiFile::destroyDetached(file);
+}
+
+QString GeneratorService::blockedReason() const {
+    const QString live = liveSessionRefusal();
+    if (!live.isEmpty()) {
+        return live;
+    }
+    return _blocker ? _blocker() : QString();
+}
+
+void GeneratorService::setLiveSessionCheck(std::function<bool()> active) {
+    _liveSession = std::move(active);
+}
+
+QString GeneratorService::liveSessionRefusal() const {
+    if (!_liveSession || !_liveSession()) {
+        return QString();
+    }
+    // Whatever a generation places - also a variant that is only in the
+    // document for listening - would reach every peer as an edit. One
+    // sentence for every refused feature (generating, a song build,
+    // MidiPilot's Creator, opening a result as a tab).
+    return tr("The MidiCreator features are not available during a live collaboration session - end the "
+              "session first.");
+}
+
+void GeneratorService::takeBackPreviews(MidiFile *file) {
+    TentativePlacement::takeBackAll(file);
+}
+
+bool GeneratorService::hasTentativePreview(const MidiFile *file) const {
+    return TentativePlacement::anyInDocument(file);
 }
 
 QString GeneratorService::pitchName(int pitch) {

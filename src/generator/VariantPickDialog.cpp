@@ -1,5 +1,6 @@
 #include "VariantPickDialog.h"
 
+#include "GeneratorService.h"
 #include "VariantPreview.h"
 
 #include "../AppPaths.h"
@@ -137,6 +138,18 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *pick
         resize(760, 480);
     }
     connect(VariantPreview::instance(), &VariantPreview::playingChanged, this, [this](bool) { updateUi(); });
+    // The variant was taken back out from elsewhere (the document is about to
+    // be saved or closed): the line that says it is in the document would be
+    // wrong. (The window's own steps write their line after this one.)
+    connect(GeneratorService::instance(), &GeneratorService::tentativePreviewChanged, this, [this](MidiFile *file) {
+        if (!isVisible() || _offer.variants.isEmpty() || !_offer.document || file != _offer.document.data()
+                || !_picker->isWaitingForPick() || _picker->previewedVariant() >= 0) {
+            return;
+        }
+        setStatus(tr("No variant is in the document right now - one that is only there for listening is not saved "
+                     "with it. Select or play a variant to put it in again."));
+        updateUi();
+    });
     updateUi();
 }
 
@@ -280,8 +293,11 @@ void VariantPickDialog::preview(bool autoPlay) {
 void VariantPickDialog::play(bool inContext) {
     const int variant = currentVariant();
     if (variant < 0 || !_picker->isWaitingForPick() || !_offer.document) {
-        return;
+        return; // (the offer's document is null once its tab was closed)
     }
+    // not in the document - another one is, or this one was undone by hand or
+    // taken back out before a save: it goes in first, so what plays is what
+    // the line below names
     if (_picker->previewedVariant() != variant) {
         preview(false);
         if (_picker->previewedVariant() != variant) return; // nothing to hear

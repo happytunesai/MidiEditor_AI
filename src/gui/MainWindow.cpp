@@ -155,6 +155,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "AutoUpdater.h"
 #include "MidiPilotWidget.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/CreatorSession.h"
 #include "../generator/GeneratorService.h"
 #include "../generator/MidiCreatorWidget.h"
 #include "../generator/ResourceMonitorWidget.h"
@@ -1387,6 +1388,47 @@ MainWindow::MainWindow(QString initFile)
     // page writes the toggle without telling this window).
     _autoSave = new AutoSaveScheduler(_settings, this);
     connect(_autoSave, &AutoSaveScheduler::due, this, &MainWindow::performAutoSave);
+    // Where documents without a file of their own are backed up - one backup
+    // file each (startup recovery in loadInitFile() reads it).
+    _untitledBackups = new UntitledBackupStore(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/autosave");
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // A generation or a transcription is about to start: every document with
+    // unsaved changes gets its backup now. Models that run inside the editor
+    // take the whole process with them when they fail, and a song that is
+    // built section by section starts one job per section - each start is a
+    // checkpoint, and none of them waits for the edits to pause.
+    auto checkpointEveryDocument = [this]() {
+        if (_shuttingDown || !AutoSaveScheduler::enabledIn(_settings)) return;
+        for (DocumentManager *m : {_documentManager, _group1Docs}) {
+            for (int i = 0; m && i < m->count(); ++i) {
+                Document *doc = m->at(i);
+                if (doc) checkpointAutoSave(doc->file());
+            }
+        }
+    };
+    connect(GeneratorService::instance(), &GeneratorService::jobStarted, this,
+            [checkpointEveryDocument](int) { checkpointEveryDocument(); });
+    connect(TranscribeService::instance(), &TranscribeService::started, this, checkpointEveryDocument);
+    // A variant was placed into a document for listening, or taken back out.
+    connect(GeneratorService::instance(), &GeneratorService::tentativePreviewChanged, this,
+            [this](MidiFile *f) {
+        if (!f || _shuttingDown || !isDocumentOpen(f)) return;
+        // The take-back restores the saved state of a document that only the
+        // variant had changed, but it is an undo step like any other and has
+        // just set the window's modified marker: show the document's state.
+        if (f == file) {
+            setWindowModified(!f->saved());
+        }
+        // The backup that was put off while the variant was in the document.
+        if (_backupOwed.contains(f) && !hasListeningVariant(f)) {
+            _backupOwed.remove(f);
+            if (AutoSaveScheduler::enabledIn(_settings) && writeAutoSaveBackup(f)) {
+                statusBar()->showMessage(tr("Auto-saved"), 3000);
+            }
+        }
+    });
+#endif
 
     // Apply widget size constraints based on settings
     applyWidgetSizeConstraints();
@@ -1569,6 +1611,21 @@ MainWindow::MainWindow(QString initFile)
     // (collab is single-doc), and unlock it when the session ends.
     connect(LanLiveSession::instance(), &LanLiveSession::roleChanged, this,
             [this](LanLiveSession::Role r) { setCollabTabLock(r != LanLiveSession::Role::Idle); });
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The generator features are refused for as long as a live session runs:
+    // what they place - a variant that is only in the document for listening
+    // too - would reach every peer as an edit, and their results open tabs in
+    // an editor that is locked to one document. The service asks this before
+    // every start (it outlives the window, so the check holds no pointer to
+    // it), and what was under way when a session begins is ended first.
+    GeneratorService::instance()->setLiveSessionCheck([]() {
+        return LanLiveSession::instance()->role() != LanLiveSession::Role::Idle;
+    });
+    connect(LanLiveSession::instance(), &LanLiveSession::roleChanged, this,
+            [this](LanLiveSession::Role r) {
+                if (r != LanLiveSession::Role::Idle) settleGeneratorForLiveSession();
+            });
+#endif
     connect(LanLiveSession::instance(), &LanLiveSession::hatTransferred,
             this, [applyShowModeLock, refreshLiveLabel](const QString &, const QString &, const QString &) {
                 applyShowModeLock();
@@ -1697,6 +1754,11 @@ MainWindow::~MainWindow() {
 
     // Perform early cleanup if it hasn't been done already
     performEarlyCleanup();
+
+    // Gives the untitled backup folder's lock back. The backups themselves
+    // stay unless closeEvent() removed them (every document was asked about).
+    delete _untitledBackups;
+    _untitledBackups = nullptr;
 
     // Clean up shared clipboard resources
     SharedClipboard::instance()->cleanup();
@@ -1891,19 +1953,22 @@ void MainWindow::loadInitFile() {
     const QVariantList views = _settings->value("session/views").toList();
     _settings->remove("session/views");
 
-    // Check for untitled auto-save recovery before loading. If a document was
-    // recovered it is already open as the first tab - do NOT also open the init
-    // file / a blank document (that produced a spurious extra tab).
-    if (checkAutoSaveRecovery()) {
-        return;
-    }
-
     // Launched with a specific file (double-click / --open): just open it.
-    // Otherwise reopen the previous session (tabs + split) if there is one,
-    // falling back to a fresh document.
+    // Otherwise reopen the previous session (tabs + split) if there is one.
+    bool opened = true;
     if (_initFile != "") {
         loadFile(_initFile);
-    } else if (!restoreSession(views)) {
+    } else {
+        opened = restoreSession(views);
+    }
+
+    // Backups of documents without a file that a crash left behind come back
+    // as tabs of their own IN ADDITION to the file or the session - recovering
+    // one used to skip both, and the next quit then stored a session without
+    // the tabs that were never reopened. Only the blank document is left out
+    // when something was recovered (it would be a spurious extra tab).
+    const bool recovered = checkAutoSaveRecovery();
+    if (!opened && !recovered) {
         newFile();
     }
 
@@ -1949,6 +2014,14 @@ void MainWindow::dropEvent(QDropEvent *ev) {
                 onTabMoveRequested(src, srcIndex, targetBar, targetBar->count());
             }
         }
+        return;
+    }
+
+    // A dropped file opens a tab (a recording: the Transcribe tab, which ends
+    // in one): not while a live collaboration session keeps the editor on one
+    // document - nor may the drop move the focus to the other pane.
+    if (_collabTabsLocked) {
+        statusBar()->showMessage(tr("Tabs are locked for the live collaboration session"), 4000);
         return;
     }
 
@@ -2585,6 +2658,9 @@ void MainWindow::closeDocumentFile(MidiFile *oldFile) {
     #endif
     if (_mcpServer) _mcpServer->forgetFile(oldFile);
     _connectedFiles.remove(oldFile);
+    // A closed document was saved or discarded on purpose (every close path
+    // asks first): its backup must not be offered for recovery later.
+    discardAutoSaveBackup(oldFile);
     delete oldFile;
 }
 
@@ -3230,6 +3306,9 @@ void MainWindow::closeGroup1() {
     QList<MidiFile *> files;
     bool anyDirty = false;
     for (Document *d : docs) {
+        // A variant that is only placed for listening goes out before the
+        // saved state is read: it must neither be saved nor cause a prompt.
+        if (d->file()) takeBackListeningVariants(d->file());
         files.append(d->file());
         if (d->file() && !d->file()->saved()) {
             anyDirty = true;
@@ -3558,6 +3637,10 @@ void MainWindow::onGroup1TabCloseRequested(int index) {
         stop();
     }
 
+    // A variant that is only placed for listening goes out before the saved
+    // state is read: it must neither be saved nor cause the prompt.
+    if (f) takeBackListeningVariants(f);
+
     // Prompt to save if the closing tab has unsaved changes. saveBeforeClose
     // acts on the active file, so make the closing tab active (in the secondary
     // group) first.
@@ -3818,6 +3901,9 @@ void MainWindow::cloneCurrentDocument() {
     // Round-trip the active document through a temp .mid to get an independent
     // copy. save() sets the original's saved-flag, so preserve+restore it -
     // cloning must not make unsaved work look saved.
+    // The copy is the document, not a variant that is only placed in it for
+    // listening: in the copy that one would be ordinary notes nobody chose.
+    takeBackListeningVariants(file);
     // Remember the source's name now (cloning blanks the copy's path below).
     const QString cloneTitle = tr("%1 (copy)").arg(documentTabTitle(file));
     const QString tmp = QDir::temp().filePath(
@@ -3846,6 +3932,8 @@ void MainWindow::cloneCurrentDocument() {
     clone->setPath(QString());
     clone->setSaved(false);
     openInNewTab(clone, cloneTitle);
+    // Unsaved from the start, without an undo step that would tell auto-save.
+    markEditedFor(clone);
 }
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
@@ -3857,31 +3945,79 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString
         if (error) *error = tr("The editor is shutting down.");
         return nullptr;
     }
-    const QString tmp = QDir::temp().filePath(
-        QStringLiteral("midieditor_generated_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
-    QFile out(tmp);
-    if (!out.open(QIODevice::WriteOnly) || out.write(smf) != smf.size()) {
-        if (error) *error = tr("Could not write a temporary file.");
+    // A live collaboration session stays on its one document: the tab strips
+    // are frozen, so a tab opened now would take the editor away from the
+    // session document with no way back to it - and none to close the new
+    // tab. Every caller keeps its result (a variant, a transcription) and can
+    // open it after the session.
+    if (_collabTabsLocked || collabLiveActive()) {
+        if (error) *error = tr("A live collaboration session keeps the editor on one document - the "
+                               "result can be opened as a tab when the session has ended.");
         return nullptr;
     }
-    out.close();
-    bool loadOk = false;
-    MidiFile *generated = new MidiFile(tmp, &loadOk);
-    QFile::remove(tmp);
-    if (!loadOk) {
-        // NB: like openFile(), a failed MidiFile is not deleted - a load that
-        // failed early leaves its channels uninitialised.
+    // Read from memory: a temp file named by the clock could be the one another
+    // editor window writes in the same millisecond.
+    MidiFile *generated = MidiFile::fromSmf(smf);
+    if (!generated) {
         if (error) *error = tr("The generated file could not be read.");
         return nullptr;
     }
     generated->setPath(QString());
     generated->setSaved(false);
     openInNewTab(generated, title);
+    // Unsaved from the start, but no undo step says so: without this the
+    // result - minutes of transcription, a generated song - had no backup
+    // until something happened to edit it.
+    markEditedFor(generated);
     return generated;
+}
+
+QString MainWindow::generatorRefusal() const {
+    return GeneratorService::instance()->liveSessionRefusal();
+}
+
+void MainWindow::settleGeneratorForLiveSession() {
+    GeneratorService *service = GeneratorService::instance();
+    // No variant stays placed for listening - in any document: from now on
+    // every edit of the session document travels to the peers, and a variant
+    // nobody chose would arrive there as an edit like any other.
+    service->takeBackPreviews();
+
+    // The generator features are refused while the session runs, so a pick
+    // that waits could neither generate again nor be listened to: it ends
+    // with none kept, and whoever asked (MidiPilot's run) gets that answer.
+    bool ended = false;
+    CreatorSession *creator = CreatorSession::instance();
+    if (creator->isWaitingForPick()) {
+        QString ignored;
+        ended = creator->discard(&ignored);
+    } else if (creator->isBusy()) {
+        // Its model is still writing: the variants would be placed for
+        // listening the moment they arrive. The cancelled job ends the
+        // session with an answer for the asker.
+        service->cancel();
+        ended = true;
+    }
+    // A song build edits its own tab and brings it to the front for every
+    // preview. It stops; "Resume" continues it after the session.
+    SongBuilder *builder = SongBuilder::instance();
+    if (builder->isRunning()) {
+        builder->stop();
+        ended = true;
+    }
+    if (ended) {
+        statusBar()->showMessage(tr("A live session began: what the generator had under way was stopped. "
+                                    "A song build can be resumed after the session."), 10000);
+    }
 }
 
 void MainWindow::showMidiCreatorForSelection() {
     if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
+        return;
+    }
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
         return;
     }
     _midiPilotDock->setVisible(true);
@@ -3894,6 +4030,11 @@ void MainWindow::showMidiCreatorAtTick(int tick) {
     if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
         return;
     }
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
+        return;
+    }
     _midiPilotDock->setVisible(true);
     _midiPilotDock->raise();
     _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
@@ -3902,6 +4043,11 @@ void MainWindow::showMidiCreatorAtTick(int tick) {
 
 void MainWindow::regenerateWithMidiPilot() {
     if (!file || !_midiPilotDock || !_midiPilotWidget) {
+        return;
+    }
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
         return;
     }
     int first = -1, last = -1;
@@ -3935,6 +4081,11 @@ void MainWindow::continueWithMidiPilotAtTick(int tick) {
     if (!file || !_midiPilotDock || !_midiPilotWidget) {
         return;
     }
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
+        return;
+    }
     int s = 0, e = 0;
     const int bar = file->measure(qMax(0, tick), &s, &e);
     file->setCursorTick(s); // "from here": the cursor's bar
@@ -3954,6 +4105,13 @@ void MainWindow::showTranscribe(const QString &audioPath) {
     if (!_midiPilotDock || !_midiPilotTabs || !_transcribeWidget) {
         return;
     }
+    // A transcription ends in a new tab, and a live session keeps the editor
+    // on its one document: refused before the file dialog opens.
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
+        return;
+    }
     _midiPilotDock->setVisible(true);
     _midiPilotDock->raise();
     _midiPilotTabs->setCurrentWidget(_transcribeWidget);
@@ -3968,10 +4126,19 @@ void MainWindow::showMidiCreatorRepitch() {
     if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
         return;
     }
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
+        return;
+    }
     _midiPilotDock->setVisible(true);
     _midiPilotDock->raise();
     _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
     _midiCreatorWidget->prepareRepitchSelection();
+}
+#else
+void MainWindow::settleGeneratorForLiveSession() {
+    // No generator in this build: nothing is under way.
 }
 #endif
 
@@ -4292,6 +4459,10 @@ void MainWindow::onDocumentTabCloseRequested(int index) {
     }
     MidiFile *f = d->file();
 
+    // A variant that is only placed for listening goes out before the saved
+    // state is read: it must neither be saved nor cause the prompt.
+    if (f) takeBackListeningVariants(f);
+
     // Prompt to save if the tab being closed has unsaved changes. saveBeforeClose
     // acts on the active file, so make the closing tab active first.
     if (f && !f->saved()) {
@@ -4412,6 +4583,13 @@ bool MainWindow::activateDocumentByListIndex(int index) {
     // Refused during shutdown: MCP's switch_document and a queued agent step
     // land here while performEarlyCleanup() pumps the loop (SP-01).
     if (index < 0 || _shuttingDown) {
+        return false;
+    }
+    // A live collaboration session stays on its one document. The tab strips
+    // are frozen for the user; the callers of this function (an MCP client's
+    // switch_document, a preview that brings its tab to the front) must not
+    // get around that - once another tab is active nothing leads back.
+    if (_collabTabsLocked && documentFileByListIndex(index) != file) {
         return false;
     }
     const int group0Count = _documentManager ? _documentManager->count() : 0;
@@ -5504,8 +5682,22 @@ bool MainWindow::writeDocumentTo(MidiFile *f, const QString &path) {
         return false;
     }
     const QString oldPath = f->path();
+    // Save, Save As and the AI's save_document all come through here. A
+    // variant that a pick window placed for listening is not part of the
+    // document yet: written now it would replace the bars it stands in for on
+    // disk, and taking it back afterwards would leave the document marked as
+    // saved with other notes than its file. It goes out first; the pick stays
+    // open and the variant can be placed again.
+    const bool hadListeningVariant = hasListeningVariant(f);
+    if (hadListeningVariant) {
+        takeBackListeningVariants(f);
+    }
     if (!f->save(path)) {
         return false;
+    }
+    if (hadListeningVariant) {
+        statusBar()->showMessage(tr("Saved without the variant that was placed for listening - select it "
+                                    "again in the pick window to hear it"), 10000);
     }
     if (path != oldPath) {
         f->setPath(path);
@@ -5751,6 +5943,9 @@ void MainWindow::openFile(QString filePath) {
         if (useAutoSave) {
             setWindowModified(true);
             statusBar()->showMessage(tr("Recovered from auto-save backup"), 5000);
+            // Unsaved from the start, without an undo step that would tell
+            // auto-save: its backup is kept up from here on.
+            markEditedFor(mf);
         }
         updateRecentPathsList();
         // The authentic-SID source follows the ACTIVE document now -
@@ -5997,6 +6192,25 @@ void MainWindow::setStartDir(QString dir) {
 }
 
 bool MainWindow::saveBeforeClose() {
+    if (!file) {
+        return true;
+    }
+    // A variant that a pick window placed for listening is not part of the
+    // document: "Save" below would write it over the bars it stands in for,
+    // and the session that takes it back only hears of the close afterwards.
+    // Out first - and a document that only the variant had marked unsaved is
+    // not asked about at all.
+    takeBackListeningVariants(file);
+    if (file->saved()) {
+        return true;
+    }
+
+    // The prompt is modal, but the event loop keeps running under it: a job
+    // that ends meanwhile (a transcription, a generated variant) can open a
+    // tab and make it the active document. The answer is for the document
+    // that was asked about.
+    const QPointer<MidiFile> target(file);
+
     const QString name = file->path().isEmpty()
         ? tr("Untitled document")
         : QFileInfo(file->path()).fileName();
@@ -6013,6 +6227,15 @@ bool MainWindow::saveBeforeClose() {
     // Map button roles to actions
     QAbstractButton *clickedButton = msgBox.clickedButton();
     QMessageBox::ButtonRole role = msgBox.buttonRole(clickedButton);
+
+    if (!target) {
+        return true; // the document went away while the prompt was open
+    }
+    // Save and Save As below work on the member `file`: point it at the
+    // document asked about for the rest of this call, and give it back.
+    QScopedValueRollback<MidiFile *> askedAbout(file, target.data());
+    // Placed by a job that finished while the prompt was open.
+    takeBackListeningVariants(file);
 
     switch (role) {
         case QMessageBox::AcceptRole:
@@ -6046,33 +6269,54 @@ bool MainWindow::saveBeforeClose() {
 }
 
 bool MainWindow::promptSaveAllDirtyTabs() {
-    // Collect every open document from both groups, in tab order (group 0 first).
-    QList<MidiFile *> all;
-    if (_documentManager) {
-        for (Document *d : _documentManager->documents()) {
-            if (d->file()) all.append(d->file());
+    // Variants that pick windows placed for listening are not part of their
+    // documents: out before any of them is asked about (see saveBeforeClose()).
+    takeBackListeningVariants();
+
+    // The next open document with unsaved changes, both groups in tab order
+    // (group 0 first), that was not already discarded in this round.
+    //
+    // WHY looked up anew for every prompt instead of from one list collected
+    // up front: each prompt runs the event loop, and a job that ends
+    // meanwhile can open a tab (a transcription, a built song) or go on
+    // editing a document that was already saved. A fixed list closed those
+    // without asking.
+    QSet<MidiFile *> discarded;
+    auto nextDirty = [this, &discarded]() -> MidiFile * {
+        for (DocumentManager *m : {_documentManager, _group1Docs}) {
+            for (int i = 0; m && i < m->count(); ++i) {
+                Document *d = m->at(i);
+                MidiFile *f = d ? d->file() : nullptr;
+                if (f && !f->saved() && !discarded.contains(f)) {
+                    return f;
+                }
+            }
         }
-    }
-    if (_group1Docs) {
-        for (Document *d : _group1Docs->documents()) {
-            if (d->file() && !all.contains(d->file())) all.append(d->file());
-        }
-    }
+        return nullptr;
+    };
 
     // saveBeforeClose() prompts/saves the member `file`, so point it at each
     // dirty document in turn. (We are closing, so the heavier per-view rebind of
     // setActiveDocument() is unnecessary - save() works on the MidiFile itself.)
     MidiFile *originalActive = file;
-    for (MidiFile *f : all) {
-        if (f && !f->saved()) {
-            file = f;
-            if (!saveBeforeClose()) {
-                file = originalActive; // user cancelled -> abort the quit
-                return false;
-            }
+    while (MidiFile *f = nextDirty()) {
+        file = f;
+        const bool proceed = saveBeforeClose();
+        if (file == f) {
+            file = originalActive;
+        } else {
+            // A tab that opened during the prompt is the active document now.
+            originalActive = file;
+        }
+        if (!proceed) {
+            return false; // user cancelled -> abort the quit
+        }
+        // Still unsaved after a "go on": closed without saving. Not asked
+        // again; a saved document that changes later is.
+        if (isDocumentOpen(f) && !f->saved()) {
+            discarded.insert(f);
         }
     }
-    file = originalActive;
     return true;
 }
 
@@ -6766,6 +7010,14 @@ void MainWindow::addRecentPath(const QString &path) {
 
 void MainWindow::openRecent(QAction *action) {
     QString path = action->data().toString();
+
+    // File > Open is disabled during a live collaboration session; the recent
+    // files open a tab the same way and the session keeps the editor on one
+    // document.
+    if (_collabTabsLocked) {
+        statusBar()->showMessage(tr("Tabs are locked for the live collaboration session"), 4000);
+        return;
+    }
 
     // openFile() opens the file in a NEW tab and closes nothing (same as
     // load()/newFile()), so the pre-tabs "Save before closing?" prompt here
@@ -9361,21 +9613,88 @@ QString MainWindow::autoSavePath() const {
     return autoSavePathFor(file);
 }
 
+bool MainWindow::hasFileOnDisk(MidiFile *f) {
+    return f && !f->path().isEmpty() && QFile::exists(f->path());
+}
+
+QString MainWindow::untitledBackupId(MidiFile *f, bool create) const {
+    // Kept on the document itself: it ends with the document, and a tab that
+    // is renamed or moved to the other editor group keeps its backup.
+    static const char *kIdProperty = "autoSaveBackupId";
+    if (!f || !_untitledBackups) return QString();
+    QString id = f->property(kIdProperty).toString();
+    if (id.isEmpty() && create) {
+        id = _untitledBackups->newId();
+        f->setProperty(kIdProperty, id);
+    }
+    return id;
+}
+
 QString MainWindow::autoSavePathFor(MidiFile *f) const {
     if (!f) return QString();
 
-    if (!f->path().isEmpty() && QFile::exists(f->path())) {
+    if (hasFileOnDisk(f)) {
         // Named file → sidecar: "MySong.mid" → "MySong.mid.autosave"
         return f->path() + ".autosave";
     }
-    // Untitled → stable path in AppData. Only the ACTIVE untitled document
-    // uses it: multiple untitled tabs would otherwise overwrite each other's
-    // backup on the same fixed path.
-    if (f != file) return QString();
-    QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                + "/autosave";
-    QDir().mkpath(dir);
-    return dir + "/untitled.autosave.mid";
+    // No file of its own (untitled, or its file is gone): a backup file of
+    // its own in the untitled backup folder, whether it is the active tab or
+    // not. One shared file for all of them left every untitled tab but the
+    // active one without a backup, and the active one replaced the others'.
+    const QString id = untitledBackupId(f, true);
+    return id.isEmpty() ? QString() : _untitledBackups->pathFor(id);
+}
+
+bool MainWindow::hasListeningVariant(MidiFile *f) const {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    return f && GeneratorService::instance()->hasTentativePreview(f);
+#else
+    Q_UNUSED(f);
+    return false;
+#endif
+}
+
+void MainWindow::takeBackListeningVariants(MidiFile *f) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // A variant in a pick window is placed into the document so that it can be
+    // heard in context - with real edits that mark the document unsaved. It
+    // is not the user's choice yet: written to disk it would replace the bars
+    // it stands in for. The service restores the saved state of a document
+    // that only the variant had changed, so this comes BEFORE saved() is read.
+    GeneratorService::instance()->takeBackPreviews(f);
+#else
+    Q_UNUSED(f);
+#endif
+}
+
+bool MainWindow::writeAutoSaveBackup(MidiFile *f) {
+    if (!f || f->saved()) return false;
+    const QString backupPath = autoSavePathFor(f);
+    if (backupPath.isEmpty()) return false;
+    if (!f->save(backupPath, false, QHash<QString, int>(), /*markSaved=*/false)) {
+        return false;
+    }
+    // CRITICAL: backup save must NOT mark the file as saved
+    f->setSaved(false);
+    // WHY: no Protocol::addEmptyAction() marker here - it pushed a step
+    // with zero items onto the undo stack, so the first Ctrl+Z after an
+    // auto-save silently did nothing. The status bar already reports it.
+    if (!hasFileOnDisk(f) && _untitledBackups) {
+        // The tab title goes into the index: recovery names the document and
+        // gives its tab the same title ("Song: ...", a recording's name).
+        QString title;
+        for (DocumentManager *m : {_documentManager, _group1Docs}) {
+            const int i = m ? m->indexOfFile(f) : -1;
+            if (i >= 0 && m->at(i)) {
+                title = m->at(i)->title();
+                break;
+            }
+        }
+        if (title.isEmpty()) title = documentTabTitle(f);
+        _untitledBackups->noteWritten(untitledBackupId(f, false), title);
+    }
+    _backupOwed.remove(f);
+    return true;
 }
 
 void MainWindow::performAutoSave() {
@@ -9383,18 +9702,33 @@ void MainWindow::performAutoSave() {
     // background document being edited by a running agent (or left dirty
     // before a tab switch) must be protected too.
     bool savedAny = false;
-    auto backupDoc = [this, &savedAny](MidiFile *f) {
-        if (!f || f->saved()) return;
-        QString backupPath = autoSavePathFor(f);
-        if (backupPath.isEmpty()) return;
-        if (f->save(backupPath, false, QHash<QString, int>(), /*markSaved=*/false)) {
-            // CRITICAL: backup save must NOT mark the file as saved
-            f->setSaved(false);
-            // WHY: no Protocol::addEmptyAction() marker here - it pushed a step
-            // with zero items onto the undo stack, so the first Ctrl+Z after an
-            // auto-save silently did nothing. The status bar already reports it.
-            savedAny = true;
+    bool putOff = false;
+    bool tookBack = false;
+    auto backupDoc = [this, &savedAny, &putOff, &tookBack](MidiFile *f) {
+        if (!f) return;
+        if (hasListeningVariant(f)) {
+            // A variant that is only placed for listening must not get into
+            // the backup: after a crash it would come back as ordinary notes
+            // in place of the bars it stands in for. Taking it out under
+            // someone who listens is not wanted either, so the backup is put
+            // off ONCE - it is written the moment the variant is out again
+            // (the tentativePreviewChanged connection).
+            if (!_backupOwed.contains(f)) {
+                _backupOwed.insert(f);
+                putOff = true;
+                return;
+            }
+            // Still there a whole period later: a pick has no time limit, and
+            // the unsaved work behind the variant must not stay without a
+            // backup for as long as its window is left open. The variant goes
+            // out, the pick stays open and it can be placed again. (Removed
+            // from the set first: the take-back reports itself, and that
+            // report must not write the same backup a second time.)
+            _backupOwed.remove(f);
+            takeBackListeningVariants(f);
+            tookBack = true;
         }
+        if (writeAutoSaveBackup(f)) savedAny = true;
     };
 
     if (_documentManager) {
@@ -9413,8 +9747,42 @@ void MainWindow::performAutoSave() {
         backupDoc(file); // no document managers (shouldn't happen): active only
     }
 
-    if (savedAny) {
+    // A backup that was put off is due again after one more period, should
+    // the variant still be in the document then.
+    if (putOff && _autoSave) {
+        _autoSave->noteEdit();
+    }
+
+    if (tookBack) {
+        statusBar()->showMessage(tr("Auto-saved - the variant that was placed for listening was taken out "
+                                    "for the backup; select it again in the pick window to hear it"), 10000);
+    } else if (savedAny) {
         statusBar()->showMessage(tr("Auto-saved"), 3000);
+    }
+}
+
+void MainWindow::checkpointAutoSave(MidiFile *f) {
+    if (!f || _shuttingDown || !AutoSaveScheduler::enabledIn(_settings) || !isDocumentOpen(f)) {
+        return;
+    }
+    // Not from here: the caller is a job in the middle of its work, and the
+    // regular backup deals with a variant that is only placed for listening.
+    if (hasListeningVariant(f)) {
+        return;
+    }
+    writeAutoSaveBackup(f);
+}
+
+void MainWindow::discardAutoSaveBackup(MidiFile *f) {
+    if (!f) return;
+    _backupOwed.remove(f);
+    // The sidecar belongs to the FILE: a second tab on the same file (still
+    // open) writes the same one and keeps it.
+    if (!f->path().isEmpty() && !isOpenDocumentPath(f->path())) {
+        QFile::remove(f->path() + ".autosave");
+    }
+    if (_untitledBackups) {
+        _untitledBackups->remove(untitledBackupId(f, false));
     }
 }
 
@@ -9422,36 +9790,46 @@ void MainWindow::cleanupAutoSave() {
     if (_autoSave) {
         _autoSave->stop();
     }
+    _backupOwed.clear();
 
-    if (!file) return;
-
-    // Remove sidecar for named file
-    if (!file->path().isEmpty()) {
-        QFile::remove(file->path() + ".autosave");
+    // Every open document was save-prompted - saved, or discarded on purpose:
+    // none of their backups may be offered for recovery later. All of them,
+    // not only the active tab's.
+    auto removeSidecar = [](MidiFile *f) {
+        if (f && !f->path().isEmpty()) {
+            QFile::remove(f->path() + ".autosave");
+        }
+    };
+    for (DocumentManager *m : {_documentManager, _group1Docs}) {
+        for (int i = 0; m && i < m->count(); ++i) {
+            Document *doc = m->at(i);
+            if (doc) removeSidecar(doc->file());
+        }
     }
+    removeSidecar(file);
 
-    // Remove untitled backup
-    QString untitledPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                         + "/autosave/untitled.autosave.mid";
-    QFile::remove(untitledPath);
+    // ... and this editor's backups of the documents without a file.
+    if (_untitledBackups) {
+        _untitledBackups->removeAll();
+    }
 }
 
 void MainWindow::cleanupAutoSaveFor(MidiFile *f, const QString &pathBeforeSave) {
-    // WHY: several open documents share the auto-save timer and the untitled
-    // backup slot, so saving ONE document must only drop that document's backup
-    // (the sidecar of its pre-save path, or the untitled slot if it had none)
-    // and must keep the timer armed while another document is still dirty.
+    // WHY: several open documents share the auto-save timer, so saving ONE
+    // document must only drop that document's backups (the sidecar of its
+    // pre-save path and its own backup as a document without a file) and
+    // must keep the timer armed while another document is still dirty.
     if (!f) return;
 
     if (!pathBeforeSave.isEmpty()) {
         QFile::remove(pathBeforeSave + ".autosave");
-    } else if (f == file) {
-        // The untitled slot belongs to the ACTIVE untitled document only
-        // (autoSavePathFor); an AI save of an untitled document in a
-        // background tab must not delete the active one's backup.
-        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                      + "/autosave/untitled.autosave.mid");
     }
+    // Its own backup file, whichever tab is active - a save of a background
+    // tab (the AI's save_document) removes that tab's backup and no other.
+    if (_untitledBackups) {
+        _untitledBackups->remove(untitledBackupId(f, false));
+    }
+    _backupOwed.remove(f);
     // A stale sidecar next to the freshly written target would offer a bogus
     // recovery on the next open (this is what the old cleanup removed).
     if (!f->path().isEmpty() && f->path() != pathBeforeSave) {
@@ -9473,41 +9851,72 @@ void MainWindow::cleanupAutoSaveFor(MidiFile *f, const QString &pathBeforeSave) 
 }
 
 bool MainWindow::checkAutoSaveRecovery() {
-    // Check for untitled auto-save backup in AppData
-    QString untitledPath = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-                         + "/autosave/untitled.autosave.mid";
+    // The backups of documents without a file that no running editor owns:
+    // what a crash left behind. A second editor that is open keeps its own.
+    if (!_untitledBackups) return false;
+    const QList<UntitledBackupStore::Backup> backups = _untitledBackups->claimOrphans();
+    if (backups.isEmpty()) return false;
 
-    if (!QFile::exists(untitledPath)) return false;
+    // Titles are concatenated, never .arg()-substituted (they are input).
+    const int kShown = 12;
+    QStringList lines;
+    for (int i = 0; i < backups.size() && i < kShown; ++i) {
+        const UntitledBackupStore::Backup &b = backups.at(i);
+        lines << QStringLiteral("  ") + (b.title.isEmpty() ? tr("Untitled") : b.title)
+                     + QStringLiteral("  (")
+                     + QLocale().toString(b.written, QLocale::ShortFormat) + QLatin1Char(')');
+    }
+    if (backups.size() > kShown) {
+        lines << QStringLiteral("  ") + tr("... and %n more", nullptr, int(backups.size()) - kShown);
+    }
+    const QString question =
+        tr("Auto-saved backups of %n document(s) that had not been saved to a file were found:",
+           nullptr, int(backups.size()))
+        + QStringLiteral("\n\n") + lines.join(QLatin1Char('\n')) + QStringLiteral("\n\n")
+        + tr("Recover them? Each one opens in a tab of its own. \"No\" deletes the backups.");
+    const auto result = QMessageBox::question(this, tr("Auto-Save Recovery"), question,
+                                              QMessageBox::Yes | QMessageBox::No);
 
-    QFileInfo info(untitledPath);
-    auto result = QMessageBox::question(this, tr("Auto-Save Recovery"),
-        tr("An auto-saved backup of an untitled document was found.\n"
-           "Last modified: %1\n\n"
-           "Would you like to recover it?")
-            .arg(QLocale().toString(info.lastModified(), QLocale::ShortFormat)),
-        QMessageBox::Yes | QMessageBox::No);
-
-    if (result == QMessageBox::Yes) {
-        bool ok = true;
-        MidiFile *mf = new MidiFile(untitledPath, &ok);
-        if (ok) {
-            stop();
-            setFile(mf);
-            mf->setPath(QString());   // Clear path - this is an untitled recovered doc
-            mf->setSaved(false);
-            setWindowTitle(QApplication::applicationName() + " v" +
-                QApplication::applicationVersion() + tr(" - Recovered Document[*]"));
-            setWindowModified(true);
-            statusBar()->showMessage(tr("Recovered from auto-save backup"), 5000);
-            QFile::remove(untitledPath);
-            return true; // a document is now open; loadInitFile must not add another
+    if (result != QMessageBox::Yes) {
+        // Declined - delete the backups
+        for (const UntitledBackupStore::Backup &b : backups) {
+            _untitledBackups->removeOrphan(b);
         }
-        delete mf; // load failed - don't leak the half-constructed file
+        return false;
     }
 
-    // Declined or failed - delete the stale backup
-    QFile::remove(untitledPath);
-    return false;
+    int recovered = 0;
+    for (const UntitledBackupStore::Backup &b : backups) {
+        bool ok = true;
+        MidiFile *mf = new MidiFile(b.path, &ok);
+        if (!ok) {
+            // NB: like openFile(), a failed MidiFile is not deleted - a load
+            // that failed early leaves its channels uninitialised. The backup
+            // cannot be read and would be offered at every start: it goes.
+            _untitledBackups->removeOrphan(b);
+            continue;
+        }
+        stop();
+        mf->setPath(QString());   // Clear path - this is an untitled recovered doc
+        mf->setSaved(false);
+        openInNewTab(mf, b.title); // its own tab, next to whatever is open
+        ++recovered;
+        // The recovered document is unsaved work once more. Its backup is
+        // written anew - as this editor's - BEFORE the old one goes, so that a
+        // second crash before the next edit does not lose it. Should that
+        // write fail, the old backup stays and is offered again.
+        const bool autoSaveOn = AutoSaveScheduler::enabledIn(_settings);
+        if (!autoSaveOn || writeAutoSaveBackup(mf)) {
+            _untitledBackups->removeOrphan(b);
+        }
+        markEditedFor(mf);
+    }
+
+    if (recovered > 0) {
+        statusBar()->showMessage(tr("Recovered %n document(s) from auto-save backups", nullptr, recovered),
+                                 8000);
+    }
+    return recovered > 0; // documents are open; loadInitFile must not add a blank one
 }
 
 void MainWindow::colorsByChannel() {
@@ -9921,6 +10330,9 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
             && QFile(file->path()).exists()) {
             svc->initializeCurrentFile(file, tr("Auto-init for PR import"));
         }
+        // Applying saves the document: without a variant that is only placed
+        // in it for listening.
+        takeBackListeningVariants(file);
         PrReviewDialog dlg(bundle, file, PrReviewDialog::Mode::PreApply, this);
         dlg.exec();
     });
@@ -9934,6 +10346,10 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     // workflow keeps editing the original directly). Returns false if
     // the user wanted a copy but the save / open failed — caller bails.
     auto prepareHostFile = [this](const QString &flowName) -> bool {
+        // The document is about to be shared (and copied, below): a variant
+        // that is only placed in it for listening must be out before the
+        // copy is written and the session takes its first snapshot.
+        if (file) takeBackListeningVariants(file);
         auto probePtr = AppPaths::settings();
         QSettings &probe = *probePtr;
         // Default ON: no one has shipped a session against this build
@@ -10189,6 +10605,9 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     connect(LanLiveSession::instance(), &LanLiveSession::returningPeerArrived,
             this, [this](const QString &peerName, const QString &peerToken,
                           const PrBundle &bundle) {
+                // Its review applies to the document and saves it: without a
+                // variant that is only placed in it for listening.
+                if (file) takeBackListeningVariants(file);
                 ReturningPeerDialog *dlg = new ReturningPeerDialog(
                     peerName, peerToken, bundle, file, this);
                 dlg->setAttribute(Qt::WA_DeleteOnClose);
@@ -10379,6 +10798,9 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
             return;
         }
         PrBundle bundle = svc->pendingReviewBundle();
+        // Applying saves the document: without a variant that is only placed
+        // in it for listening.
+        takeBackListeningVariants(file);
         PrReviewDialog dlg(bundle, file, PrReviewDialog::Mode::PreApply, this);
         if (dlg.exec() == QDialog::Accepted) {
             // PrReviewDialog applied the accepted hunks to our file
@@ -12361,6 +12783,10 @@ void MainWindow::checkForUpdates(bool silent) {
                                     return;
                                 }
                                 saveSession(true); // the tabs come back as they are
+                                // Every document was asked about: a backup left
+                                // behind would be offered at the next start as
+                                // if the editor had crashed.
+                                cleanupAutoSave();
                                 _settings->sync(); // flush: executeUpdateNow ExitProcess()es, no dtors run
                                 _forceCloseForUpdate = true;
                                 if (!_autoUpdater->executeUpdateNow(file ? file->path() : QString())) {
@@ -12370,6 +12796,9 @@ void MainWindow::checkForUpdates(bool silent) {
                                     // tab views must not reach a later start.
                                     _forceCloseForUpdate = false;
                                     _settings->remove("session/views");
+                                    // ... and what stayed unsaved gets its
+                                    // backup again after the usual wait.
+                                    if (_autoSave) _autoSave->noteEdit();
                                 }
                             } else {
                                 _autoUpdater->scheduleUpdateOnExit();
@@ -12485,6 +12914,10 @@ void MainWindow::restartForThemeChange() {
     saveSession(true);
     Appearance::writeSettings(_settings);
     _settings->sync();
+    // Every document was asked about, and this restart never reaches
+    // closeEvent(): a backup left behind would be offered at the next start
+    // as if the editor had crashed - a discarded document among them.
+    cleanupAutoSave();
 
     // Build command-line arguments for the restarted instance. We do NOT pass
     // --open here: the full session (all tabs + the split) is reopened from the
@@ -12510,6 +12943,9 @@ void MainWindow::restartForThemeChange() {
         _exit(0);
 #endif
     }
+    // The restart did not happen and the editor keeps running: what stayed
+    // unsaved gets its backup again after the usual wait.
+    if (_autoSave) _autoSave->noteEdit();
 }
 
 void MainWindow::openConfigOnAppearanceTab() {

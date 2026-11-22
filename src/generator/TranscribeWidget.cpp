@@ -75,6 +75,10 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     TranscribeService *service = TranscribeService::instance();
     // one model job at a time: both would want the same processor or graphics card
     service->setBlocker([]() {
+        // tools reach the service without the tab: the session rule holds for them too
+        const QString live = GeneratorService::instance()->liveSessionRefusal();
+        if (!live.isEmpty())
+            return live;
         // a song build is busy between its sections too (the language model picks)
         if (SongBuilder::instance()->isRunning())
             return tr("A song is being built - wait for it or stop it first.");
@@ -510,6 +514,13 @@ void TranscribeWidget::browse() {
 }
 
 void TranscribeWidget::start() {
+    // A transcription ends in a new tab; a live collaboration session keeps
+    // the editor on one document. Said now rather than after minutes of work.
+    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    if (!refusal.isEmpty()) {
+        setStatus(refusal, true);
+        return;
+    }
     saveSettings();
     TranscribeService::Request request;
     request.audioPath = QDir::fromNativeSeparators(_file->text().trimmed());
@@ -623,6 +634,11 @@ void TranscribeWidget::openResult() {
     QString error;
     MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &error);
     if (!document) {
+        // Refused for a live collaboration session that began while the
+        // recording was transcribed: the result is kept.
+        if (!GeneratorService::instance()->liveSessionRefusal().isEmpty()) {
+            error += QLatin1Char('\n') + tr("The transcription is kept: \"Open Again\" opens it after the session.");
+        }
         setStatus(error, true);
         return;
     }

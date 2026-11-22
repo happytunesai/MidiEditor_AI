@@ -21,10 +21,18 @@
  *     the section end (also from its entry bar), a continuation into the
  *     existing tracks, a repeat with transposition (drums untouched),
  *     markers - each one undo step.
+ *  6. TentativePlacement, the variant a pick window puts into a document for
+ *     listening: one undo step; taken back by undo (nothing left to redo, an
+ *     unmodified document unmodified again) or, after anything else happened,
+ *     note by note - an edit made meanwhile stays, also one made while the
+ *     model was writing; an undo by hand is noticed; a document closed
+ *     meanwhile; taking back per document. And the generated variant itself:
+ *     read from memory and freed with its events.
  */
 
 #include <QtTest/QtTest>
 #include <algorithm>
+#include <functional>
 #include <QColor>
 #include <QDir>
 #include <QFile>
@@ -37,10 +45,13 @@
 #include "../src/generator/MidiSnippet.h"
 #include "../src/generator/SongAssembly.h"
 #include "../src/generator/SongPlan.h"
+#include "../src/generator/TentativePlacement.h"
 #include "../src/midi/MidiChannel.h"
 #include "../src/midi/MidiFile.h"
 #include "../src/midi/MidiTrack.h"
 #include "../src/protocol/Protocol.h"
+#include "../src/protocol/ProtocolStep.h"
+#include "../src/tool/Selection.h"
 #include "../src/MidiEvent/KeySignatureEvent.h"
 #include "../src/MidiEvent/MidiEvent.h"
 #include "../src/MidiEvent/NoteOnEvent.h"
@@ -108,6 +119,79 @@ private:
         }
         return out;
     }
+    // ---- a variant placed for listening (TentativePlacement) ----
+    static constexpr int kStart = 1920;            // the range: bars 2-3
+    static constexpr int kEnd = 1920 + 2 * 1920;
+    struct Band {
+        MidiFile *song = nullptr;
+        SongAssembly::BandLayout layout;
+        QHash<int, MidiTrack *> tracks;
+    };
+    /** The pirate song with a fiddle line (channel 1): 62 ends where the range
+     *  starts, 64 and 67 are in the range, 65 comes after it. Unmodified. */
+    static Band songWithFiddle() {
+        Band b;
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        b.layout = SongAssembly::layoutFor(p);
+        b.song = load(SongAssembly::emptySongSmf(p, b.layout));
+        if (!b.song) return b;
+        b.tracks = SongAssembly::bandTracks(b.song, b.layout);
+        MidiChannel *fiddle = b.song->channel(1);
+        fiddle->insertNote(62, 0, 1920, 90, b.tracks.value(1), false);
+        fiddle->insertNote(64, 1920, 2400, 90, b.tracks.value(1), false);
+        fiddle->insertNote(67, 3000, 3300, 80, b.tracks.value(1), false);
+        fiddle->insertNote(65, kEnd, kEnd + 240, 90, b.tracks.value(1), false);
+        b.song->setSaved(true);
+        return b;
+    }
+    /** A generated variant: one instrument (its channel 0) playing \a pitches,
+     *  a note per quarter from its start. Program 110 is the song's fiddle. */
+    static QByteArray variantSmf(const QList<int> &pitches, int program = 110) {
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        QList<RawEvent> line;
+        QByteArray patch;
+        patch.append(char(0xC0)).append(char(program));
+        line.append({0, 0, patch});
+        for (int i = 0; i < pitches.size(); ++i) {
+            line.append({i * 480, 2, note(0, pitches.at(i), true)});
+            line.append({i * 480 + 400, 1, note(0, pitches.at(i), false)});
+        }
+        t.append(line);
+        return MidiSnippet::writeSmf(480, t);
+    }
+    /** What a picker hands to TentativePlacement::place(): the variant read
+     *  from memory, its notes into the range, the variant freed again. */
+    static std::function<int()> fillWith(const Band &b, const QList<int> &pitches, const QString &label,
+                                         int program = 110) {
+        const QByteArray smf = variantSmf(pitches, program);
+        return [b, smf, label]() {
+            MidiFile *variant = MidiFile::fromSmf(smf);
+            if (!variant) return -1;
+            const int notes = SongAssembly::placeComposed(b.song, variant, b.layout, b.tracks, kStart, kEnd, label);
+            MidiFile::destroyDetached(variant);
+            return notes;
+        };
+    }
+    static QList<int> pitchesOn(MidiFile *f, int ch) {
+        QList<int> out;
+        for (NoteOnEvent *on : notesOn(f, ch)) out << on->note();
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+    static NoteOnEvent *noteWith(MidiFile *f, int ch, int pitch) {
+        for (NoteOnEvent *on : notesOn(f, ch)) {
+            if (on->note() == pitch) return on;
+        }
+        return nullptr;
+    }
+    /** Something the user does in between: one undo step on another channel. */
+    static void userStep(const Band &b, const QString &label = QStringLiteral("Selection changed")) {
+        b.song->protocol()->startNewAction(label);
+        b.song->channel(2)->insertNote(40, 0, 100, 90, b.tracks.value(2), true);
+        b.song->protocol()->endAction();
+    }
+
     static GeneratedSplice::NoteInfo ni(int tick, int ch, int pitch, int dur = 200) {
         GeneratedSplice::NoteInfo n;
         n.tick = tick;
@@ -794,8 +878,8 @@ private slots:
     }
 
     void removeNotes_takesASectionBack() {
-        // the pick window's fallback: a variant put in for listening goes again
-        // even when other steps were recorded after it
+        // a range cleared as one undo step (a variant placed for listening is
+        // NOT taken back this way: see the tentative_ tests - by identity)
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
         MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
@@ -961,6 +1045,354 @@ private slots:
                  qPrintable(QStringLiteral("%1 - %2 vs %3").arg(firstEight.total).arg(firstFour.total).arg(laterGap)));
         QVERIFY2(firstFour.reason.contains("first section: the lead has only 4 pitches"), qPrintable(firstFour.reason));
         QVERIFY2(!firstEight.reason.contains("first section"), qPrintable(firstEight.reason));
+    }
+
+    // ---- a variant placed for listening --------------------------------------------------
+
+    void tentative_placedVariantIsOneUndoStep() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        const int steps = song->protocol()->stepsBack();
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        QVERIFY(!placement.isPlaced());
+        QCOMPARE(placement.variant(), -1);
+
+        const int notes = placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label));
+        QCOMPARE(notes, 2);
+        // the variant in, the range's old notes out; the notes around it stay
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 74, 76}));
+        QCOMPARE(noteWith(song, 1, 74)->midiTime(), kStart);
+        // ONE step, although clearing and placing each record their own
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        QCOMPARE(song->protocol()->undoStep(steps)->description(), label);
+        QVERIFY(placement.isPlaced());
+        QVERIFY(placement.isInDocument());
+        QCOMPARE(placement.variant(), 0);
+        QCOMPARE(placement.file(), song);
+        QCOMPARE(placement.notesInDocument(), 2);
+        QVERIFY(!song->saved());
+
+        // kept: it is the user's from here on - and one Ctrl+Z brings the old bars back
+        placement.keep();
+        QVERIFY(!placement.isPlaced());
+        QVERIFY(!placement.takeBack()); // nothing of it is taken back any more
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 74, 76}));
+        song->protocol()->undo(false);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+    }
+
+    void tentative_takeBackByUndo_restoresSavedAndLeavesNothingToRedo() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        const QList<NoteOnEvent *> before = notesOn(song, 1);
+        const int steps = song->protocol()->stepsBack();
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        QVERIFY(song->saved());
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QVERIFY(!song->saved());
+
+        QVERIFY(placement.takeBack());
+        QVERIFY(!placement.isPlaced());
+        QVERIFY(notesOn(song, 1) == before); // the very notes, not copies
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        // only listened: the document is not modified because of that
+        QVERIFY(song->saved());
+        // Redo must not bring the variant back (underneath the next one)
+        QCOMPARE(song->protocol()->stepsForward(), 0);
+        song->protocol()->redo(false);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+
+        // the next variant holds its own notes only
+        const QString second = QStringLiteral("Creator: bars 2-3 (v2)");
+        QCOMPARE(placement.place(song, 1, second, kStart, kEnd, {1}, fillWith(b, {81, 83, 84}, second)), 3);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 81, 83, 84}));
+        QCOMPARE(placement.variant(), 1);
+        // placing another one takes the one before back first
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 74, 76}));
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        QVERIFY(placement.takeBack());
+        QVERIFY(song->saved());
+
+        // modified before the variant went in: it stays modified
+        song->setSaved(false);
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QVERIFY(placement.takeBack());
+        QVERIFY(!song->saved());
+
+        // saved while the variant was in: the file on disk holds it, the
+        // document no longer does - that is a modified document
+        song->setSaved(true);
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        song->setSaved(true); // (what a save does)
+        QVERIFY(placement.takeBack());
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        QVERIFY(!song->saved());
+    }
+
+    void tentative_takeBackAfterAnEdit_keepsTheEdit() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        const int steps = song->protocol()->stepsBack();
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+
+        // The user writes a note of their own into the same bars on the same
+        // channel, and deletes one of the variant's notes.
+        song->protocol()->startNewAction(QStringLiteral("user"));
+        NoteOnEvent *own = song->channel(1)->insertNote(70, 2000, 2200, 90, b.tracks.value(1), true);
+        song->channel(1)->removeEvent(noteWith(song, 1, 76), true);
+        song->protocol()->endAction();
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 70, 74}));
+        QVERIFY(placement.isInDocument()); // edited, but there
+        QCOMPARE(placement.notesInDocument(), 1);
+
+        QVERIFY(placement.takeBack());
+        // only what the variant put in is gone, only what it took out is back
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67, 70}));
+        QVERIFY(notesOn(song, 1).contains(own)); // the very note, untouched
+        NoteOnEvent *back = noteWith(song, 1, 67);
+        QVERIFY(back);
+        QCOMPARE(back->midiTime(), 3000);
+        QCOMPARE(back->offEvent()->midiTime(), 3300);
+        QCOMPARE(back->velocity(), 80);
+        QCOMPARE(back->track(), b.tracks.value(1));
+        // one undo step of its own: the variant, the user's step, the take-back
+        QCOMPARE(song->protocol()->stepsBack(), steps + 3);
+        QVERIFY(!song->saved()); // the user's edit is in it
+        song->protocol()->undo(false);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 70, 74}));
+    }
+
+    void tentative_editsMadeWhileTheModelWrote_survive() {
+        // The range's old notes are read when a variant is placed - not when
+        // the generation started, which may be minutes earlier.
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        TentativePlacement placement; // (the session exists, the model writes)
+        song->protocol()->startNewAction(QStringLiteral("fix a wrong note"));
+        song->channel(1)->removeEvent(noteWith(song, 1, 64), true);
+        song->channel(1)->insertNote(69, 1920, 2400, 90, b.tracks.value(1), true);
+        song->protocol()->endAction();
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 67, 69}));
+
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 74, 76}));
+        userStep(b); // a click that selects: the take-back cannot simply undo
+        QVERIFY(placement.takeBack());
+        // the corrected note, not the one from before the correction
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 67, 69}));
+    }
+
+    void tentative_undoByHand_isNoticed() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        const int steps = song->protocol()->stepsBack();
+        const QString label = QStringLiteral("Creator: bars 2-3 (v3)");
+        TentativePlacement placement;
+        QCOMPARE(placement.place(song, 2, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+
+        song->protocol()->undo(true); // Ctrl+Z in the editor
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        // it was placed, but it is not there: nothing may be called "v3" now
+        QVERIFY(placement.isPlaced());
+        QVERIFY(!placement.isInDocument());
+        QCOMPARE(placement.notesInDocument(), 0);
+
+        // placing it again: once, not on top of a redone copy
+        QCOMPARE(placement.place(song, 2, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QVERIFY(placement.isInDocument());
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 74, 76}));
+        QCOMPARE(song->protocol()->stepsBack(), steps + 1);
+        QCOMPARE(song->protocol()->stepsForward(), 0);
+
+        // undone by hand and then taken back: nothing changes, nothing is left
+        // to redo, and the document that was only listened to is unmodified
+        song->protocol()->undo(true);
+        QVERIFY(!placement.takeBack());
+        QVERIFY(!placement.isPlaced());
+        QCOMPARE(song->protocol()->stepsForward(), 0);
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        QVERIFY(song->saved());
+
+        // undone and redone by hand: it is there, and it still goes by undo
+        QCOMPARE(placement.place(song, 2, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        song->protocol()->undo(true);
+        song->protocol()->redo(true);
+        QVERIFY(placement.isInDocument());
+        QVERIFY(placement.takeBack());
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        QCOMPARE(song->protocol()->stepsForward(), 0);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        QVERIFY(song->saved());
+
+        // the user went back further than the variant: only the variant's
+        // step leaves the redo stack, the user's own stays redoable
+        userStep(b, QStringLiteral("user"));
+        QCOMPARE(placement.place(song, 2, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        song->protocol()->undo(true);
+        song->protocol()->undo(true);
+        QCOMPARE(song->protocol()->stepsForward(), 2);
+        QVERIFY(!placement.takeBack());
+        QCOMPARE(song->protocol()->stepsForward(), 1);
+        QCOMPARE(song->protocol()->redoStep(0)->description(), QStringLiteral("user"));
+    }
+
+    void tentative_nothingToPlace_leavesTheDocumentAlone() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        // the user's own redo entry must survive a variant that places nothing
+        userStep(b, QStringLiteral("user"));
+        song->protocol()->undo(true);
+        QCOMPARE(song->protocol()->stepsForward(), 1);
+        song->setSaved(true);
+        const QList<NoteOnEvent *> before = notesOn(song, 1);
+        const int steps = song->protocol()->stepsBack();
+        const QString label = QStringLiteral("Creator: bars 2-3 (v5)");
+        TentativePlacement placement;
+        // a choir (52): no instrument of the band takes it
+        QCOMPARE(placement.place(song, 4, label, kStart, kEnd, {1}, fillWith(b, {60, 62}, label, 52)), 0);
+        QVERIFY(!placement.isPlaced());
+        QVERIFY(notesOn(song, 1) == before); // the old notes were never out
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        QCOMPARE(song->protocol()->stepsForward(), 1);
+        QVERIFY(song->saved());
+        // an error in the fill: the same
+        QCOMPARE(placement.place(song, 4, label, kStart, kEnd, {1}, []() { return -1; }), -1);
+        QVERIFY(!placement.isPlaced());
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+    }
+
+    void tentative_takenBackNotesLeaveTheSelection() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        Selection::setFile(song);
+        Selection *selection = Selection::forFile(song);
+        QVERIFY(selection);
+        NoteOnEvent *outside = noteWith(song, 1, 62);
+        QList<MidiEvent *> onlyOutside;
+        onlyOutside << outside;
+        QList<MidiEvent *> picked;
+        picked << outside << noteWith(song, 1, 64);
+        song->protocol()->startNewAction(QStringLiteral("Selection changed"));
+        selection->setSelection(picked);
+        song->protocol()->endAction();
+
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        // the note the variant replaced is no longer selected
+        QVERIFY(selection->selectedEvents() == onlyOutside);
+
+        picked.clear();
+        picked << outside << noteWith(song, 1, 74);
+        song->protocol()->startNewAction(QStringLiteral("Selection changed"));
+        selection->setSelection(picked);
+        song->protocol()->endAction();
+        QVERIFY(placement.takeBack()); // note by note: the selection step lies on top
+        QVERIFY(selection->selectedEvents() == onlyOutside);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        Selection::setFile(nullptr);
+        Selection::forgetFile(song);
+    }
+
+    void tentative_documentClosedWhileAVariantIsIn() {
+        Band b = songWithFiddle();
+        QVERIFY(b.song);
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        int stops = 0;
+        placement.setBeforeEdit([&stops]() { ++stops; });
+        QCOMPARE(placement.place(b.song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QCOMPARE(stops, 1); // whatever plays the document stops before the edit
+        QVERIFY(TentativePlacement::anyInDocument(b.song));
+        QVERIFY(TentativePlacement::anyInDocument(nullptr));
+
+        delete b.song; // the tab is closed
+        b.song = nullptr;
+        QVERIFY(!placement.isPlaced());
+        QVERIFY(!placement.isInDocument());
+        QCOMPARE(placement.file(), static_cast<MidiFile *>(nullptr));
+        QCOMPARE(placement.variant(), -1);
+        QCOMPARE(placement.notesInDocument(), 0);
+        QVERIFY(!TentativePlacement::anyInDocument(nullptr));
+        TentativePlacement::takeBackAll(); // nothing left to touch
+        QVERIFY(!placement.takeBack());
+        QCOMPARE(stops, 1); // no edit, so nothing was stopped for one
+    }
+
+    void tentative_takeBackAll_onlyThatDocument() {
+        const Band a = songWithFiddle();
+        const Band b = songWithFiddle();
+        QVERIFY(a.song && b.song);
+        QList<MidiFile *> changed;
+        TentativePlacement::setChangeNotifier([&changed](MidiFile *file) { changed << file; });
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        {
+            TentativePlacement inA, inB;
+            QCOMPARE(inA.place(a.song, 0, label, kStart, kEnd, {1}, fillWith(a, {74, 76}, label)), 2);
+            QCOMPARE(inB.place(b.song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+            QVERIFY(changed.size() == 2 && changed.at(0) == a.song && changed.at(1) == b.song);
+            QVERIFY(TentativePlacement::anyInDocument(a.song));
+            QVERIFY(TentativePlacement::anyInDocument(b.song));
+
+            // before a.song is saved: its variant goes, the other tab's stays
+            TentativePlacement::takeBackAll(a.song);
+            QVERIFY(!TentativePlacement::anyInDocument(a.song));
+            QVERIFY(TentativePlacement::anyInDocument(b.song));
+            QCOMPARE(pitchesOn(a.song, 1), QList<int>({62, 64, 65, 67}));
+            QCOMPARE(pitchesOn(b.song, 1), QList<int>({62, 65, 74, 76}));
+            QVERIFY(a.song->saved());
+            QVERIFY(!b.song->saved());
+            QCOMPARE(changed.size(), 3);
+            QCOMPARE(changed.last(), a.song);
+
+            TentativePlacement::takeBackAll(); // every document
+            QVERIFY(!TentativePlacement::anyInDocument(nullptr));
+            QVERIFY(b.song->saved());
+        }
+        TentativePlacement::setChangeNotifier({});
+        TentativePlacement::takeBackAll(); // the placements are gone: nothing is reached
+    }
+
+    void transientFile_leavesNoEventsBehind() {
+        // A variant is read from memory (no temporary file) and freed with its
+        // events. A NoteOnEvent takes itself out of the pending note-on map
+        // when it is destroyed - so the map shows whether they were.
+        const QByteArray smf = variantSmf({60, 62, 64, 65});
+        MidiFile *variant = MidiFile::fromSmf(smf);
+        QVERIFY(variant);
+        QVERIFY(variant->path().isEmpty());
+        QCOMPARE(variant->ticksPerQuarter(), 480);
+        const QList<NoteOnEvent *> notes = notesOn(variant, 0);
+        QCOMPARE(notes.size(), 4);
+        QCOMPARE(notes.at(1)->midiTime(), 480);
+        QCOMPARE(variant->channel(0)->progAtTick(0), 110);
+        OffEvent::clearOnEvents();
+        for (NoteOnEvent *on : notes) OffEvent::enterOnEvent(on);
+        QCOMPARE(OffEvent::corruptedOnEvents().size(), 4);
+        MidiFile::destroyDetached(variant);
+        QCOMPARE(OffEvent::corruptedOnEvents().size(), 0);
+        OffEvent::clearOnEvents();
+
+        // not a MIDI file: no file, and nothing to give back
+        QVERIFY(!MidiFile::fromSmf(QByteArray("not a midi file")));
+        QVERIFY(!MidiFile::fromSmf(QByteArray()));
+        MidiFile::destroyDetached(nullptr);
     }
 
     void addMarkers_oneUndoStep() {

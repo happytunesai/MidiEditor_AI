@@ -27,7 +27,7 @@ VariantPreview::~VariantPreview() {
     if (_own) {
         // the application ends while a variant plays on its own
         MidiPlayer::stop();
-        delete _own;
+        GeneratorService::freeVariant(_own);
         _own = nullptr;
     }
 }
@@ -127,7 +127,8 @@ void VariantPreview::ended(int run) {
     if (_own) {
         MidiPlayer::stop();
         MidiPlayer::panic();
-        delete _own;
+        // with its events: the file was loaded for this playback alone
+        GeneratorService::freeVariant(_own);
         _own = nullptr;
     }
     _playing = false;
@@ -142,9 +143,9 @@ void VariantPreview::stop() {
     _playing = false;
     ++_run;
     if (_own) {
-        MidiPlayer::stop(); // waits for the player thread: the file can go
+        MidiPlayer::stop(); // waits for the player thread: the file and its events can go
         MidiPlayer::panic();
-        delete _own;
+        GeneratorService::freeVariant(_own);
         _own = nullptr;
     } else if (_mainWindow && MidiPlayer::isPlaying()) {
         _mainWindow->stop();

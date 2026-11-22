@@ -273,7 +273,10 @@ briefly - after <b>Keep None</b> it asks what should be different.</li>
 </ol>
 
 <p>
-A kept variant is up to two undo steps: the variant, and before it the removal of the bars' old notes.
+A kept variant is one undo step: it puts the bars' old notes back. A variant that is only in the
+document for listening is not saved with it: it is taken out before the document is saved, backed up or
+closed, and the pick window puts it in again when you select or play one. Notes you write into the same
+bars meanwhile stay.
 </p>
 
 <p>

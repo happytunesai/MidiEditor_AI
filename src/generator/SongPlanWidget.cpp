@@ -1031,6 +1031,13 @@ void SongPlanWidget::updatePlannerState() {
 }
 
 void SongPlanWidget::build() {
+    // A build opens a tab of its own and brings it to the front for every
+    // preview; a live collaboration session keeps the editor on one document.
+    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    if (!refusal.isEmpty()) {
+        setStatus(refusal, true);
+        return;
+    }
     onPlanText();
     if (!_plan.ok) {
         setStatus(tr("The plan is not valid: %1").arg(_plan.error), true);
@@ -1079,6 +1086,12 @@ void SongPlanWidget::showPickDialog() {
 }
 
 void SongPlanWidget::resume() {
+    // Stopped for a live collaboration session: it goes on after it.
+    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    if (!refusal.isEmpty()) {
+        setStatus(refusal, true);
+        return;
+    }
     QString error;
     if (!SongBuilder::instance()->resume(&error)) {
         setStatus(error, true);

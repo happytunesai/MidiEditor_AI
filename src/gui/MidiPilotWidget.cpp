@@ -2027,6 +2027,22 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         return false;
     }
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Creator mode exists to have the MIDI model write bars, and that is
+    // refused during a live collaboration session (the variants placed for
+    // listening would reach every peer as edits). Said here, before the
+    // clear() below: the draft stays, and no request is spent on a run whose
+    // only tool would refuse.
+    if (currentMode() == QLatin1String("creator")) {
+        const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+        if (!refusal.isEmpty()) {
+            setStatus("Not during a live session", "red");
+            addChatBubble(QStringLiteral("system"), refusal);
+            return false;
+        }
+    }
+#endif
+
     _inputField->clear();
 
     // Phase 52: from here on the message is sent, so its attachments leave

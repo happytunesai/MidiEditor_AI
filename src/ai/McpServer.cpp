@@ -852,7 +852,20 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
                 toolResult["documents"] = mw->listOpenDocumentsJson();
             } else {
                 const int index = args.value(QStringLiteral("index")).toInt(-1);
-                if (mw->activateDocumentByListIndex(index)) {
+                // A live collaboration session keeps the editor on its one
+                // document (the window refuses the switch itself): say why,
+                // not "invalid index".
+                bool sessionLocked = false;
+#ifdef MIDIEDITOR_COLLAB_ENABLED
+                sessionLocked = LanLiveSession::instance()->role() != LanLiveSession::Role::Idle;
+#endif
+                MidiFile *wanted = mw->documentFileByListIndex(index);
+                if (sessionLocked && wanted && wanted != mw->getFile()) {
+                    toolResult["success"] = false;
+                    toolResult["error"] = QStringLiteral(
+                        "A live collaboration session keeps the editor on one document; no "
+                        "other tab can be activated until it ends.");
+                } else if (mw->activateDocumentByListIndex(index)) {
                     toolResult["success"] = true;
                     toolResult["activeDocumentIndex"] = index;
                     toolResult["note"] = QStringLiteral(
@@ -921,6 +934,35 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         session.boundFileClosed = false; // resynced to the active document
     }
     MidiFile *targetFile = session.boundFile;
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The asynchronous tools are the generator's long jobs (generations, song
+    // builds, transcriptions, comparisons with a recording). Such a job ends
+    // minutes after its call - with an edit or a new tab - and nothing checks
+    // the caller's rights again then: a peer that has passed the editing
+    // rights on meanwhile would change only its own copy. During a live
+    // collaboration session none of them starts.
+    if (ToolDefinitions::isAsyncTool(toolName, ToolCaller::Mcp)) {
+        const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+        if (!refusal.isEmpty()) {
+            session.toolCallCount++; // counts against the rate limit like a call that ran
+            emit toolCalled(session.id, session.clientName, toolName, false, refusal);
+            QJsonObject toolResult;
+            toolResult["success"] = false;
+            toolResult["error"] = refusal;
+            QJsonObject result;
+            QJsonArray content;
+            QJsonObject textContent;
+            textContent["type"] = QString("text");
+            textContent["text"] = QString::fromUtf8(
+                QJsonDocument(toolResult).toJson(QJsonDocument::Compact));
+            content.append(textContent);
+            result["content"] = content;
+            result["isError"] = true;
+            return result;
+        }
+    }
+#endif
 
     // An asynchronous tool (a network run that takes seconds) must not block
     // the event loop: answer on the request's connection when it is done.

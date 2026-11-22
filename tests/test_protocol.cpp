@@ -349,6 +349,130 @@ private slots:
         QCOMPARE(p.undoStep(0)->description(), QString("a"));
         QCOMPARE(target.value, 1);
     }
+
+    // -----------------------------------------------------------------
+    // Two steps that are one action for the user (helpers that each open
+    // their own action): joined, one undo takes both back - the later one
+    // first - and one redo brings both again.
+    void joinLastUndoSteps_undoesAndRedoesAsOne() {
+        MidiFile file;
+        Protocol p(&file);
+        p.addEmptyAction("File opened");
+
+        FakeEntry target;
+        changeValue(&p, &target, 1, "old notes out");
+        changeValue(&p, &target, 2, "variant in");
+        QCOMPARE(p.stepsBack(), 3);
+
+        QSignalSpy finished(&p, &Protocol::actionFinished);
+        ProtocolStep *joined = p.joinLastUndoSteps(2, "variant");
+        QVERIFY(joined);
+        QCOMPARE(finished.count(), 1); // the lists that show the steps rebuild
+        QCOMPARE(p.stepsBack(), 2);
+        QCOMPARE(p.undoStep(1), joined);
+        QCOMPARE(joined->description(), QString("variant"));
+        QCOMPARE(joined->items(), 2);
+        QCOMPARE(target.value, 2); // joining changes nothing in the document
+
+        // The wrong order would end at 1: the first step's snapshot restored
+        // first, then the second step's.
+        p.undo();
+        QCOMPARE(target.value, 0);
+        QCOMPARE(p.stepsBack(), 1);
+        QCOMPARE(p.stepsForward(), 1);
+        QCOMPARE(p.redoStep(0)->description(), QString("variant"));
+
+        p.redo();
+        QCOMPARE(target.value, 2);
+        QCOMPARE(p.stepsBack(), 2);
+        QCOMPARE(p.stepsForward(), 0);
+        p.undo();
+        QCOMPARE(target.value, 0);
+    }
+
+    // -----------------------------------------------------------------
+    void joinLastUndoSteps_oneStepOrBadCountsChangeNothing() {
+        MidiFile file;
+        Protocol p(&file);
+        FakeEntry target;
+        changeValue(&p, &target, 1, "a");
+        changeValue(&p, &target, 2, "b");
+
+        QCOMPARE(p.joinLastUndoSteps(1, "renamed"), p.undoStep(1));
+        QCOMPARE(p.undoStep(1)->description(), QString("b")); // a single step keeps its name
+        QVERIFY(!p.joinLastUndoSteps(0, "x"));
+        QVERIFY(!p.joinLastUndoSteps(3, "x")); // more than the stack holds
+        QCOMPARE(p.stepsBack(), 2);
+
+        // not while an action is open: its items would be left out
+        p.startNewAction("open");
+        QVERIFY(!p.joinLastUndoSteps(2, "x"));
+        p.endAction();
+        QCOMPARE(p.stepsBack(), 2);
+    }
+
+    // -----------------------------------------------------------------
+    // A step its maker took back must not come back through Redo - and what
+    // was recorded on top of it cannot be redone without it either.
+    void clearRedoSteps_forgetsWhatWasUndone() {
+        const int liveBefore = FakeEntry::liveCount;
+        {
+            MidiFile file;
+            Protocol p(&file);
+            FakeEntry target;
+            changeValue(&p, &target, 1, "kept");
+            changeValue(&p, &target, 2, "tentative");
+            changeValue(&p, &target, 3, "on top of it");
+            p.undo();
+            p.undo();
+            QCOMPARE(p.stepsForward(), 2);
+
+            QSignalSpy finished(&p, &Protocol::actionFinished);
+            const int liveWithRedo = FakeEntry::liveCount;
+            p.clearRedoSteps();
+            // each forgotten step frees the snapshot it held
+            QCOMPARE(FakeEntry::liveCount, liveWithRedo - 2);
+            QCOMPARE(finished.count(), 1);
+            QCOMPARE(p.stepsForward(), 0);
+            QCOMPARE(p.stepsBack(), 1);
+            p.redo(); // nothing left to redo
+            QCOMPARE(target.value, 1);
+
+            p.clearRedoSteps(); // empty: no signal, no harm
+            QCOMPARE(finished.count(), 1);
+        }
+        QCOMPARE(FakeEntry::liveCount, liveBefore);
+    }
+
+    // -----------------------------------------------------------------
+    // A step that was undone by hand and must not come back goes with what
+    // was recorded on top of it; what was recorded before it stays redoable.
+    void dropRedoSteps_keepsTheStepsRecordedBefore() {
+        MidiFile file;
+        Protocol p(&file);
+        FakeEntry target;
+        changeValue(&p, &target, 1, "before");
+        changeValue(&p, &target, 2, "tentative");
+        changeValue(&p, &target, 3, "on top of it");
+        p.undo();
+        p.undo();
+        p.undo();
+        QCOMPARE(target.value, 0);
+        QCOMPARE(p.redoStep(1)->description(), QString("tentative"));
+
+        p.dropRedoSteps(2); // "on top of it" and "tentative"
+        QCOMPARE(p.stepsForward(), 1);
+        QCOMPARE(p.redoStep(0)->description(), QString("before"));
+        p.redo();
+        QCOMPARE(target.value, 1);
+        QCOMPARE(p.stepsForward(), 0);
+
+        p.undo();
+        p.dropRedoSteps(0); // nothing
+        QCOMPARE(p.stepsForward(), 1);
+        p.dropRedoSteps(5); // more than there are: all of it
+        QCOMPARE(p.stepsForward(), 0);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestProtocol)

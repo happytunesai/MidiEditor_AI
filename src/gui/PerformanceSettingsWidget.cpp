@@ -213,7 +213,8 @@ void PerformanceSettingsWidget::setupUI() {
     });
     autoSaveLayout->addWidget(_enableAutoSave, 0, 0, 1, 2);
 
-    QLabel *autoSaveDesc = new QLabel(tr("Saves a backup copy (.autosave) alongside your file.\n"
+    QLabel *autoSaveDesc = new QLabel(tr("Saves a backup copy (.autosave) alongside your file; documents without a "
+        "file name are backed up in the editor's data folder.\n"
         "Your original file is never overwritten. The backup is deleted on normal save/exit."), this);
     autoSaveDesc->setWordWrap(true);
     autoSaveDesc->setStyleSheet("color: gray; font-size: 11px; margin-left: 10px;");
@@ -225,7 +226,8 @@ void PerformanceSettingsWidget::setupUI() {
     _autoSaveIntervalSpin = new QSpinBox(this);
     _autoSaveIntervalSpin->setRange(30, 600);
     _autoSaveIntervalSpin->setSuffix(tr(" sec"));
-    _autoSaveIntervalSpin->setToolTip(tr("Auto-save triggers after this many seconds of no editing activity."));
+    _autoSaveIntervalSpin->setToolTip(tr("Auto-save triggers after this many seconds of no editing activity - and after twice that "
+                                         "time at the latest while the editing never pauses."));
     connect(_autoSaveIntervalSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
         if (!_isLoading) {
             _settings->setValue("autosave_interval", val);

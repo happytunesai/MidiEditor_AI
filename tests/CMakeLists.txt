@@ -2480,6 +2480,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/MidiTokenizer.cpp
         ../src/generator/SongBuilder.cpp
         ../src/generator/SongAssembly.cpp
+        ../src/generator/TentativePlacement.cpp # the builder's variant placed for listening
         ../src/generator/SongPlan.cpp
         ../src/ai/AiClient.cpp
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
@@ -2548,11 +2549,14 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # Song Builder (pure parts): the plan parser, keys, budgets, the variant
     # score and the assembly on real MidiFiles (empty song, compose placed by
     # program, continuation into the band tracks, repeat with transposition,
-    # markers - each one undo step).
+    # markers - each one undo step), and the variant a pick window places for
+    # listening (TentativePlacement: one undo step, taken back by identity).
     add_executable(test_song_builder
         test_song_builder.cpp
         ../src/generator/SongPlan.cpp
         ../src/generator/SongAssembly.cpp
+        ../src/generator/TentativePlacement.cpp
+        ../src/tool/Selection.cpp # taken-back notes leave the selection
         ../src/generator/GeneratedSplice.cpp
         ../src/generator/MidiSnippet.cpp
         ../src/generator/MidiComposerBackend.cpp
@@ -2593,6 +2597,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol
         ../src/gui
         ../src/converter
+        ../src/tool
     )
     target_link_libraries(test_song_builder PRIVATE
         Qt6::Core

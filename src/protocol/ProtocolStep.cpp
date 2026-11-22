@@ -57,6 +57,17 @@ ProtocolStep *ProtocolStep::releaseStep() {
     return step;
 }
 
+void ProtocolStep::takeItems(ProtocolStep *from) {
+    if (!from || from == this) {
+        return;
+    }
+    // bottom to top: the stack order of both steps is kept
+    for (ProtocolItem *item : *from->_itemStack) {
+        _itemStack->push(item);
+    }
+    from->_itemStack->clear();
+}
+
 int ProtocolStep::items() {
     return _itemStack->size();
 }

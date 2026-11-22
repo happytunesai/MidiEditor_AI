@@ -132,6 +132,38 @@ public:
 		 */
     void addEmptyAction(QString name);
 
+    /**
+     * \brief Joins the last \a count steps of the undo stack into one step.
+     *
+     * For an action that had to be recorded as several steps (helpers that
+     * each open their own action) but is one action for the user: the joined
+     * step is undone and redone as a whole. It is named \a description and
+     * keeps the last step's icon. With \a count == 1 the last step is returned
+     * as it is; nullptr when the stack holds fewer than \a count steps (or
+     * \a count < 1) - nothing is changed then. Not while an action is open.
+     */
+    ProtocolStep *joinLastUndoSteps(int count, QString description);
+
+    /**
+     * \brief Forgets every step of the redo stack.
+     *
+     * For a caller that took a step of its own back (undo()) which must not
+     * come back through Redo: every step still on the redo stack was recorded
+     * on top of it, so none of them may be redone without it.
+     */
+    void clearRedoSteps();
+
+    /**
+     * \brief Forgets the \a count redo steps that would be redone last
+     * (redoStep(0) to redoStep(count - 1)).
+     *
+     * For a step that was undone by hand and must not come back: it goes with
+     * every step that was recorded on top of it (those were undone before it
+     * and sit in front of it). The steps that were recorded before it stay
+     * redoable. More than the stack holds forgets all of it.
+     */
+    void dropRedoSteps(int count);
+
 signals:
     /**
 		 * \brief This Signal will be emitted when there has been an undo/redo

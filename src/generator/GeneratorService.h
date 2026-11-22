@@ -13,6 +13,12 @@
  * - Results are described for language models without building MidiFiles
  *   (GeneratedSplice::analyze - no global state touched); only insert and
  *   open load a variant into the editor.
+ * - A variant that a pick window placed into a document for listening
+ *   (TentativePlacement) is not the user's edit yet: takeBackPreviews() takes
+ *   it out again before the document is saved, backed up or shared.
+ * - During a live collaboration session the generator features are refused
+ *   (setLiveSessionCheck): a variant placed for listening would reach every
+ *   peer as if it were an edit.
  * Every job's progress is broadcast, so the panel shows runs an agent started.
  *
  * Re-pitch jobs (Mode::Inpaint, a native Orpheus model): the selected notes
@@ -126,8 +132,27 @@ public:
     /** Asked before a start: a non-empty answer is the reason not to (the
      *  Transcribe tab's job wants the same processor or graphics card). */
     void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
-    /** The blocker's answer now (empty = free): for runs of several jobs. */
-    QString blockedReason() const { return _blocker ? _blocker() : QString(); }
+    /** Why nothing may start now (empty = free): a live session, else the
+     *  blocker's answer - also asked between the jobs of a longer run. */
+    QString blockedReason() const;
+
+    /** Installed by the main window: true while a live collaboration session
+     *  is active. */
+    void setLiveSessionCheck(std::function<bool()> active);
+    /** Empty, or the sentence why the generator features are refused during a
+     *  live session. start(), the Song Plan's build and MidiPilot's Creator
+     *  mode answer with it. */
+    QString liveSessionRefusal() const;
+
+    /** Every variant that is placed into \a file for listening (nullptr = into
+     *  any document) is taken back out; the offer stays open, the user can
+     *  place one again. A document that was unmodified before the variant went
+     *  in is unmodified again. To be called before a document is saved, backed
+     *  up, closed with a save prompt or shared. */
+    void takeBackPreviews(MidiFile *file = nullptr);
+    /** A variant is placed for listening in \a file right now (nullptr = in
+     *  any document). */
+    bool hasTentativePreview(const MidiFile *file) const;
     /** Tests only: adopts a finished job (no network) and returns its id. */
     int addJobForTests(Job job);
 
@@ -148,9 +173,13 @@ public:
     QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow);
 
     static QString pitchName(int pitch);
-    /** Loads generated SMF bytes as a MidiFile (temp file round trip). A
-     *  failed load returns nullptr and is NOT deleted (uninitialised channels). */
+    /** Loads generated SMF bytes as a MidiFile to read from (from memory: no
+     *  file on disk). nullptr with \a error when they cannot be read. The file
+     *  is the caller's and goes back through freeVariant(). */
     static MidiFile *loadVariant(const QByteArray &bytes, QString *error);
+    /** Deletes a file from loadVariant() with its events (a plain delete
+     *  leaves every one of them behind). Playback of it must have ended. */
+    static void freeVariant(MidiFile *file);
 
 signals:
     void jobStarted(int id);
@@ -160,6 +189,9 @@ signals:
     void jobFailed(int id, const QString &error);
     void jobCancelled(int id);
     void aiToolsChanged(bool enabled);
+    /** A variant was placed into \a file for listening or taken back out: its
+     *  notes and its modified state (MidiFile::saved()) may have changed. */
+    void tentativePreviewChanged(MidiFile *file);
 
 private:
     explicit GeneratorService(QObject *parent = nullptr);
@@ -176,6 +208,7 @@ private:
     int _runningId = 0;
     Done _done;
     std::function<QString()> _blocker;
+    std::function<bool()> _liveSession;
 };
 
 #endif // GENERATORSERVICE_H

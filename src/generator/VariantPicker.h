@@ -11,6 +11,7 @@
  */
 
 #include <QList>
+#include <QPointer>
 #include <QString>
 
 class MidiFile;
@@ -25,7 +26,10 @@ public:
     };
     struct Offer {
         QString title;            ///< rich text: what is picked for, where
-        MidiFile *document = nullptr; ///< where the variants are placed for listening
+        /** Where the variants are placed for listening. The pick window keeps
+         *  the offer across event-loop turns: a document closed meanwhile
+         *  must read as null there, not as a stale address. */
+        QPointer<MidiFile> document;
         int startTick = 0;        ///< the range the variant fills
         int endTick = 0;
         int ticksPerBar = 0;
@@ -46,7 +50,9 @@ public:
     /** Variants wait for the user's pick. */
     virtual bool isWaitingForPick() const = 0;
     virtual Offer pickOffer() const = 0;
-    /** The variant that is in the document for listening, -1 = none. */
+    /** The variant that is in the document for listening, -1 = none - also
+     *  when the one put in was undone by hand or taken back out before a
+     *  save: it is put in again before it is played or kept. */
     virtual int previewedVariant() const = 0;
     /** Notes \a variant placed when it was put in, -1 = not tried. */
     virtual int placedNotes(int variant) const = 0;

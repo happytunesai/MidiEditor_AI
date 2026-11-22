@@ -9,9 +9,6 @@
 #include "../gui/MainWindow.h"
 #include "../midi/MidiFile.h"
 #include "../midi/MidiPlayer.h"
-#include "../protocol/Protocol.h"
-#include "../protocol/ProtocolStep.h"
-#include "../tool/Selection.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
@@ -85,6 +82,7 @@ SongBuilder::SongBuilder(QObject *parent) : QObject(parent), _ai(new AiClient(th
         ++_generation; // the job's done callback comes too late then
         fail(tr("The generation was cancelled - Resume builds the section again."));
     });
+    _placement.setBeforeEdit([this]() { stopPlayback(); });
 }
 
 bool SongBuilder::isPlanning() const {
@@ -241,11 +239,14 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
     _pickOnResume = false;
     _suggested = -1;
     _suggestion.clear();
-    _previewVariant = -1;
-    _previewSteps.clear();
+    _placement.keep(); // nothing of an earlier build
     _placedNotes.clear();
     _started = true;
     _running = true;
+    // The tab closed while the build runs or waits for a pick: it ends at
+    // once, instead of staying "running" until someone presses Stop.
+    disconnect(_songWatch);
+    _songWatch = connect(song, &QObject::destroyed, this, [this]() { onSongGone(); });
     const int generation = ++_generation;
     emit started(SongPlan::toJson(plan), _source);
     const QString picker = options.userPicks
@@ -270,6 +271,12 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
 bool SongBuilder::resume(QString *error) {
     if (!canResume()) {
         *error = tr("There is no stopped song to continue.");
+        return false;
+    }
+    // also the offer that needs no generation: its variants go into the song
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        *error = live;
         return false;
     }
     if (_pickOnResume && !_pendingJob.variants.isEmpty()) {
@@ -323,6 +330,31 @@ void SongBuilder::stop() {
         endPick(true);
     }
     emit stopped();
+}
+
+void SongBuilder::onSongGone() {
+    if (!_running) {
+        return; // a stopped build simply cannot be resumed (canResume())
+    }
+    ++_generation; // the job's done callback and queued steps come too late
+    if (_aiTask == AiTask::Pick) {
+        _aiTask = AiTask::None;
+        _ai->cancelRequest();
+    }
+    // only our own job, and without the "cancelled" failure of its own
+    const int jobId = _jobId;
+    _jobId = 0;
+    GeneratorService *service = GeneratorService::instance();
+    if (jobId && service->runningJobId() == jobId) {
+        service->cancel();
+    }
+    _placement.keep(); // gone with the song
+    _waitingForPick = false;
+    _pickOnResume = false;
+    _running = false;
+    // told a turn later: the song is in the middle of being destroyed, and
+    // whoever listens may look at the open documents
+    QTimer::singleShot(0, this, [this]() { emit failed(tr("The song's tab was closed.")); });
 }
 
 int SongBuilder::sectionStart() const {
@@ -767,7 +799,7 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
     if (!generated) {
         return -1;
     }
-    const QString label = tr("Song: %1 (v%2)").arg(s.name).arg(variant + 1);
+    const QString label = variantLabel(variant);
     int notes = 0;
     if (_composing) {
         // the section's own band only (Orpheus may add instruments of its own)
@@ -794,8 +826,13 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
                                                     _sectionChannels);
         }
     }
-    delete generated;
+    // the song holds copies: the variant's own events go with its file
+    GeneratorService::freeVariant(generated);
     return notes;
+}
+
+QString SongBuilder::variantLabel(int variant) const {
+    return tr("Song: %1 (v%2)").arg(_plan.sections.at(_index).name).arg(variant + 1);
 }
 
 void SongBuilder::completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why) {
@@ -825,8 +862,7 @@ void SongBuilder::offerPick(const GeneratorService::Job &job, int suggested, con
     _pickOnResume = false;
     _suggested = suggested >= 0 && suggested < job.variants.size() ? suggested : -1;
     _suggestion = _suggested >= 0 ? suggestion : QString();
-    _previewVariant = -1;
-    _previewSteps.clear();
+    _placement.takeBack(); // (nothing is in the song at this point)
     _placedNotes.clear();
     const SongPlan::Section &s = _plan.sections.at(_index);
     emit status(tr("Section %1/%2: %3 - %4 variants wait for your pick (listen to them in the pick window).")
@@ -835,7 +871,7 @@ void SongBuilder::offerPick(const GeneratorService::Job &job, int suggested, con
 }
 
 bool SongBuilder::isWaitingForPick() const {
-    return _running && _waitingForPick;
+    return _running && _waitingForPick && _song;
 }
 
 VariantPicker::Offer SongBuilder::pickOffer() const {
@@ -890,7 +926,9 @@ VariantPicker::Offer SongBuilder::pickOffer() const {
 }
 
 int SongBuilder::previewedVariant() const {
-    return _previewVariant;
+    // only while it really is there: undone by hand, it is placed again before
+    // it is played or kept
+    return _placement.isInDocument() ? _placement.variant() : -1;
 }
 
 int SongBuilder::placedNotes(int variant) const {
@@ -905,71 +943,15 @@ void SongBuilder::stopPlayback() {
     }
 }
 
-bool SongBuilder::previewOnTop() const {
-    if (!_song || _previewSteps.isEmpty()) {
-        return false;
-    }
-    Protocol *protocol = _song->protocol();
-    const int n = int(_previewSteps.size());
-    const int top = protocol->stepsBack();
-    if (top < n) {
-        return false;
-    }
-    for (int i = 0; i < n; ++i) {
-        // the label too: a freed step's address may come back for a new one
-        ProtocolStep *step = protocol->undoStep(top - n + i);
-        if (step != _previewSteps.at(i).first || step->description() != _previewSteps.at(i).second) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool SongBuilder::previewInSong() const {
-    if (_previewVariant < 0 || !_song) {
-        return false;
-    }
-    return previewOnTop() || SongAssembly::notesStartingIn(_song, sectionStart(), sectionEnd()) > 0;
-}
-
 void SongBuilder::takeBackPreview() {
-    if (_previewSteps.isEmpty() || !_song) {
-        _previewSteps.clear();
-        _previewVariant = -1;
-        return;
-    }
-    stopPlayback();
-    if (previewOnTop()) {
-        for (int i = 0; i < _previewSteps.size(); ++i) {
-            _song->protocol()->undo(true);
-        }
-    } else {
-        // edited since (a selection counts), or undone and redone by hand: its
-        // notes go as a step of their own - the section's bars hold nothing else
-        QPointer<MidiFile> song = _song;
-        SongAssembly::removeNotes(
-            _song, sectionStart(), sectionEnd(),
-            tr("Song: %1 (v%2 taken back)").arg(_plan.sections.at(_index).name).arg(_previewVariant + 1),
-            [song](const QList<MidiEvent *> &removed) {
-                // removed notes must not stay in a selection
-                Selection *selection = song ? Selection::forFile(song) : nullptr;
-                if (!selection) return;
-                QList<MidiEvent *> kept = selection->selectedEvents();
-                const qsizetype before = kept.size();
-                for (MidiEvent *event : removed) kept.removeAll(event);
-                if (kept.size() != before) selection->setSelection(kept);
-            });
-    }
-    _previewSteps.clear();
-    _previewVariant = -1;
+    // By undo while its step is the last one, else note by note: only what the
+    // variant put in goes - whatever else was written into the section's bars
+    // meanwhile stays. (The playback stops first: setBeforeEdit.)
+    _placement.takeBack();
 }
 
 void SongBuilder::endPick(bool keep) {
-    if (_song) {
-        takeBackPreview();
-    }
-    _previewSteps.clear();
-    _previewVariant = -1;
+    takeBackPreview();
     _waitingForPick = false;
     _pickOnResume = keep && _song && !_pendingJob.variants.isEmpty();
 }
@@ -993,29 +975,26 @@ int SongBuilder::previewVariant(int variant, QString *error) {
         fail(*error);
         return -1;
     }
-    if (variant == _previewVariant && previewInSong()) {
+    if (variant == _placement.variant() && _placement.isInDocument()) {
         return _placedNotes.value(variant, 0);
     }
-    stopPlayback();
-    takeBackPreview();
-    Protocol *protocol = _song->protocol();
-    const int before = protocol->stepsBack();
-    const int notes = placeVariant(_pendingJob, variant, error);
-    for (int i = before; i < protocol->stepsBack(); ++i) {
-        ProtocolStep *step = protocol->undoStep(i);
-        _previewSteps.append(qMakePair(step, step->description()));
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        *error = live; // a variant placed for listening would reach every peer
+        return -1;
     }
+    stopPlayback();
+    // One undo step, whatever the assembly records (a variation: the bars it
+    // takes over and the new part). The variant before - also one that was
+    // undone by hand - is taken back first. Nothing is cleared: the section's
+    // bars are the builder's, and what someone else wrote there stays.
+    const int notes = _placement.place(_song, variant, variantLabel(variant), 0, 0, {},
+                                       [this, variant, error]() { return placeVariant(_pendingJob, variant, error); });
     if (notes < 0) {
-        _previewVariant = -1;
-        takeBackPreview();
         return -1;
     }
     _placedNotes.insert(variant, notes);
-    _previewVariant = variant;
-    if (notes == 0) {
-        takeBackPreview(); // nothing of it for this band (a variation's copied bars go again)
-    }
-    return notes;
+    return notes; // 0: nothing of it for this band - nothing stayed in the song
 }
 
 bool SongBuilder::choose(int variant, QString *error) {
@@ -1037,15 +1016,20 @@ bool SongBuilder::choose(int variant, QString *error) {
         fail(*error);
         return false;
     }
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        *error = live;
+        return false;
+    }
     stopPlayback();
     int notes = 0;
-    if (variant == _previewVariant && previewInSong()) {
-        notes = _placedNotes.value(variant, 0); // it stays as it is in the song, edits included
-        _previewSteps.clear();
-        _previewVariant = -1;
+    if (variant == _placement.variant() && _placement.isInDocument()) {
+        notes = _placement.notesInDocument(); // it stays as it is in the song, edits included
     } else {
-        takeBackPreview();
-        notes = placeVariant(_pendingJob, variant, error);
+        // another one is in the song, or this one was undone by hand: placed
+        // now - a section is never completed with a variant that is not there
+        notes = _placement.place(_song, variant, variantLabel(variant), 0, 0, {},
+                                 [this, variant, error]() { return placeVariant(_pendingJob, variant, error); });
         if (notes < 0) {
             return false;
         }
@@ -1055,6 +1039,7 @@ bool SongBuilder::choose(int variant, QString *error) {
             return false;
         }
     }
+    _placement.keep(); // from here on it is the song's: its one undo step stays
     const int scoreBest = SongPlan::candidates(_scores, 1).value(0, 0);
     QString why = tr("your pick");
     if (_suggested >= 0) {
@@ -1094,6 +1079,11 @@ bool SongBuilder::generateAgain(QString *error) {
 bool SongBuilder::handOver(QString *error) {
     if (!isWaitingForPick()) {
         *error = tr("No section waits for a pick.");
+        return false;
+    }
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        *error = live;
         return false;
     }
     _options.userPicks = false;

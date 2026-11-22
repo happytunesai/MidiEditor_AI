@@ -536,25 +536,28 @@ The preset file is a simple JSON object. All fields are optional - any field not
 <h2 id="auto-save">Auto-Save</h2>
 
 <p>
-MidiEditor AI automatically saves a backup copy of your work at regular intervals, so you never lose progress to a crash or accidental close. Your original file is <b>never overwritten</b> - the backup is stored as a separate <code>.autosave</code> sidecar file alongside your MIDI file.
+MidiEditor AI automatically writes a backup copy of every open document that has unsaved changes, so a crash costs you only the changes since the last backup. Your original file is <b>never overwritten</b> - the backup is a separate file.
 </p>
 
 <h3>How It Works</h3>
 
 <ul>
-<li><b>Debounce timer</b> - after each edit, a countdown resets. The backup is only written once you pause editing for the configured interval (default: 120 seconds).</li>
-<li><b>Named files</b> - saved as <code>YourSong.mid.autosave</code> next to the original file.</li>
-<li><b>Untitled documents</b> - saved to <code>AppData/MidiEditor AI/autosave/untitled.autosave.mid</code>.</li>
-<li><b>Cleanup</b> - the <code>.autosave</code> backup is automatically deleted when you save normally or exit cleanly.</li>
-<li><b>Protocol entry</b> - each auto-save appears as an &ldquo;Auto-saved&rdquo; marker in the undo history panel.</li>
+<li><b>After a pause</b> - each change restarts a countdown. The backups are written once nothing has changed for the configured interval (default: 120 seconds). The status bar shows &ldquo;Auto-saved&rdquo;.</li>
+<li><b>During long activity</b> - when changes keep coming without a pause (a song that is being built section by section, an agent at work), the backups are written after twice the interval at the latest.</li>
+<li><b>Before a generation</b> - when a MIDI generation or an audio transcription starts, every document with unsaved changes is backed up first.</li>
+<li><b>Named files</b> - the backup is <code>YourSong.mid.autosave</code>, next to the original file.</li>
+<li><b>Documents without a file</b> - a new document, a generated song, a transcription or a cloned tab gets a backup file of its own in <code>AppData/MidiEditor AI/autosave/</code>, whichever tab is in front. Its tab title is stored with it.</li>
+<li><b>Variants placed for listening</b> - a variant that a pick window has put into the document so you can hear it is left out of the backup. The backup is written as soon as the variant is out again. If it stays in the document for a whole further interval, it is taken out for the backup; the pick window stays open and you can select the variant again.</li>
+<li><b>Cleanup</b> - a document's backup is deleted when you save the document, when you close its tab (saved or without saving), and when you exit or restart the editor after answering its save prompts.</li>
 </ul>
 
 <h3>Crash Recovery</h3>
 
 <ul>
 <li>When opening a file, if a newer <code>.autosave</code> backup exists, MidiEditor AI offers to recover it.</li>
-<li>On startup, orphaned untitled backups from previous crashes are detected and a recovery dialog is shown.</li>
-<li>Recovered files open as unsaved - use <b>Save As</b> to give them a permanent name.</li>
+<li>On startup, the backups of documents without a file that a crash left behind are listed by tab title and time. <b>Yes</b> opens every one of them in a tab of its own, next to the file or the session the editor starts with; <b>No</b> deletes them.</li>
+<li>Recovered documents open as unsaved and are backed up again right away - use <b>Save As</b> to give them a permanent name.</li>
+<li>Each running editor window keeps its own backups: a second editor that you start does not offer or remove the backups of the first.</li>
 </ul>
 
 <h3>Settings</h3>
