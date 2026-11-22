@@ -3977,7 +3977,16 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString
     generated->setPath(QString());
     generated->setSaved(false);
     if (!model.isEmpty()) generated->setProperty(kGeneratedBy, model);
-    openInNewTab(generated, title);
+    // The tab shows the name its file will get - Save As suggests the same:
+    // the title made file-name safe, the model that made it, ".mid".
+    QString shown = title;
+    QString base = AiFileNaming::fileNameForTitle(title);
+    if (!base.isEmpty()) {
+        const QString mark = AiFileNaming::modelMark(model);
+        if (!mark.isEmpty()) base += QLatin1Char('.') + mark;
+        shown = base + QStringLiteral(".mid");
+    }
+    openInNewTab(generated, shown);
     // Unsaved from the start, but no undo step says so: without this the
     // result - minutes of transcription, a generated song - had no backup
     // until something happened to edit it.
@@ -5779,8 +5788,10 @@ bool MainWindow::saveas() {
         if (title != tr("Untitled")) base = AiFileNaming::fileNameForTitle(title);
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
         // made by a model: its name goes with the file, as ".midipilot" / ".mcp" do for AI saves
+        // (the tab's title carries it already since it opened; a title from before does not)
         const QString mark = AiFileNaming::modelMark(file->property(kGeneratedBy).toString());
-        if (!base.isEmpty() && !mark.isEmpty()) base += QLatin1Char('.') + mark;
+        if (!base.isEmpty() && !mark.isEmpty() && !base.endsWith(QLatin1Char('.') + mark))
+            base += QLatin1Char('.') + mark;
 #endif
     }
     QString startLocation = dir;

@@ -1087,7 +1087,7 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
     }
     QJsonObject r;
     r[QStringLiteral("success")] = true;
-    r[QStringLiteral("title")] = title;
+    r[QStringLiteral("title")] = mainWindow->documentShownTitle(doc);   // as its tab and list_documents name it
     r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(doc);
     // "The active tab" and no more: which document a tool caller works on is
     // its own binding, and it does not follow the tab. The tool layer adds

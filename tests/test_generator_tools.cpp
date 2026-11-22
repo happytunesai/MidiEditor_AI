@@ -89,6 +89,7 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &, const QString &,
     return nullptr;
 }
 int MainWindow::documentListIndexOf(MidiFile *) const { return -1; }
+QString MainWindow::documentShownTitle(MidiFile *) const { return QString(); }
 MidiFile *MainWindow::getFile() { return nullptr; }
 void MainWindow::stop(bool, bool, bool) {}
 

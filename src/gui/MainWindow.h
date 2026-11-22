@@ -178,6 +178,9 @@ public:
      */
     MidiFile *openGeneratedDocument(const QByteArray &smf, const QString &title,
                                     QString *error = nullptr, const QString &model = QString());
+    /** The title its tab shows (a generated or transcribed document has one of
+     *  its own while it has no file yet); else documentTabTitle(). */
+    QString documentShownTitle(MidiFile *f) const;
 
     /** \brief Shows the MidiCreator dock prepared to continue the selection. */
     void showMidiCreatorForSelection();
@@ -1603,10 +1606,6 @@ private:
 
     /** \brief Phase 28: tab label for a file (basename, or "Untitled"). */
     QString documentTabTitle(MidiFile *f) const;
-    /** The title its tab shows (a generated or transcribed document has one of
-     *  its own while it has no file yet); else documentTabTitle(). */
-    QString documentShownTitle(MidiFile *f) const;
-
     /** \brief Re-sync a file's tab label + Document title to its current path
      *  (in whichever editor group holds it). Used after Save As renames a file. */
     void refreshDocumentTabTitle(MidiFile *f);
