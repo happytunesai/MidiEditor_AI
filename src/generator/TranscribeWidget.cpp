@@ -301,7 +301,9 @@ void TranscribeWidget::buildUi() {
     _scout->setToolTip(tr("With two readings or more and \"Let the model decide\": the first reading finds out "
                           "which instruments play (those with at least 2 % of the notes), the others are limited "
                           "to them. Without it the model spreads notes over instruments that are not there. On "
-                          "the test songs this was the strongest single lever - above all for the drums."));
+                          "the test songs this was the strongest single lever - above all for the drums. Naming the "
+                          "instruments under \"Only these\" is more accurate still: an instrument the first "
+                          "reading missed cannot come back."));
     _scout->setChecked(true);
     readingSide->addStretch(1);
     readingSide->addWidget(_scout);
