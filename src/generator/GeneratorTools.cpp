@@ -120,7 +120,7 @@ QString GeneratorTools::accessRefusal(const QString &toolName, ToolCaller caller
                                   "write_passage.").arg(toolName);
         }
         if (!enabled()) {
-            return QStringLiteral("The MidiCreator tools are switched off (MidiCreator tab > Connection).");
+            return QStringLiteral("The MidiCreator tools are switched off (Settings > MIDI Models > AI tools).");
         }
     }
     return QString();

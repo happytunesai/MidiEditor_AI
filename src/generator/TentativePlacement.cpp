@@ -139,6 +139,10 @@ MidiFile *TentativePlacement::file() const {
     return isPlaced() ? _file.data() : nullptr;
 }
 
+bool TentativePlacement::stepIsLast() const {
+    return isPlaced() && stepOnTop();
+}
+
 int TentativePlacement::notesInDocument() const {
     if (!isPlaced() || _inserted.isEmpty()) {
         return 0;
@@ -446,4 +450,74 @@ bool TentativePlacement::anyInDocument(const MidiFile *file) {
         }
     }
     return false;
+}
+
+// ---- GrowingUndoStep ------------------------------------------------------------------------
+
+void GrowingUndoStep::start(MidiFile *file, const QString &label, bool stepIsLast) {
+    clear();
+    if (!file) {
+        return;
+    }
+    Protocol *protocol = file->protocol();
+    _file = file;
+    _label = label;
+    _depth = protocol->stepsBack();
+    _marks = file->changeMarks();
+    _hasStep = stepIsLast && _depth > 0;
+    _stepName = _hasStep ? protocol->undoStep(_depth - 1)->description() : QString();
+}
+
+bool GrowingUndoStep::isLast() const {
+    if (!_file || !_hasStep) {
+        return false;
+    }
+    Protocol *protocol = _file->protocol();
+    const int depth = protocol->stepsBack();
+    // Nothing recorded (every action marks the file) and as deep as it was:
+    // the step on top is the action's. Redo builds a new object for a step
+    // undone by hand, so the depth and the marks decide, not the address.
+    return depth == _depth && depth > 0 && _file->changeMarks() == _marks
+           && protocol->undoStep(depth - 1)->description() == _stepName;
+}
+
+int GrowingUndoStep::add(const std::function<int()> &part, bool *joined) {
+    if (joined) {
+        *joined = false;
+    }
+    MidiFile *file = _file;
+    if (!file || !part) {
+        return -1;
+    }
+    Protocol *protocol = file->protocol();
+    const bool last = isLast(); // asked before the part marks the file
+    const int depthBefore = protocol->stepsBack();
+    const int notes = part();
+    const int recorded = protocol->stepsBack() - depthBefore;
+    if (recorded <= 0) {
+        return notes; // nothing written: the action is as it was
+    }
+    ProtocolStep *step = protocol->joinLastUndoSteps(last ? recorded + 1 : recorded, _label);
+    if (!step) {
+        _hasStep = false;
+        return notes;
+    }
+    if (joined) {
+        *joined = last;
+    }
+    // the grown step - or the part's own - is what the next part joins
+    _hasStep = true;
+    _stepName = step->description();
+    _depth = protocol->stepsBack();
+    _marks = file->changeMarks();
+    return notes;
+}
+
+void GrowingUndoStep::clear() {
+    _file = nullptr;
+    _label.clear();
+    _hasStep = false;
+    _stepName.clear();
+    _depth = 0;
+    _marks = 0;
 }

@@ -267,8 +267,8 @@ bool isOutOfMemory(const QString &raw) {
 
 QString memoryHint(bool gpu) {
     return gpu ? QStringLiteral("Close what else uses the graphics card - a game, a video or stream, another model "
-                                "(the Monitor tab shows who holds video memory) - or untick GPU to run on the "
-                                "processor.")
+                                "(the Monitor tab shows who holds video memory) - or run on the processor (Settings > "
+                                "MIDI Models > Device).")
                : QStringLiteral("Close other programs, or choose a smaller model.");
 }
 

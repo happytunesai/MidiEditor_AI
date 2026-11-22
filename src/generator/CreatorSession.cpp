@@ -3,6 +3,7 @@
 #include "GeneratedSplice.h"
 #include "ModelChoice.h"
 #include "SongAssembly.h"
+#include "SongBuilder.h"
 #include "VariantPickDialog.h"
 #include "VariantPreview.h"
 
@@ -29,8 +30,17 @@
 
 namespace {
 
+// The most bars write_passage asks for (GeneratorTools::passageRange).
+constexpr int kMostBars = 32;
+
 QJsonObject failure(const QString &error) {
     return QJsonObject{{"success", false}, {"error", error}};
+}
+
+QList<int> sortedChannels(const QSet<int> &channels) {
+    QList<int> list(channels.begin(), channels.end());
+    std::sort(list.begin(), list.end());
+    return list;
 }
 
 /** The bar grid the range was measured on: resolution, length and every
@@ -160,6 +170,46 @@ QString CreatorSession::channelText() const {
         names << (name.isEmpty() ? tr("channel %1").arg(ch) : name);
     }
     return names.join(QStringLiteral(", "));
+}
+
+int CreatorSession::rangeBars() const {
+    return qMax(1, int(std::lround(double(_request.endTick - _request.startTick) / double(qMax(1, _ticksPerBar)))));
+}
+
+double CreatorSession::barQuarters() const {
+    return _document ? double(_ticksPerBar) / double(qMax(1, _document->ticksPerQuarter())) : 4.0;
+}
+
+QVector<double> CreatorSession::fitProfile(int from, int to) const {
+    if (!_document) {
+        return {};
+    }
+    QVector<double> around = SongAssembly::pitchClassProfile(_document, qMax(0, from - 8 * _ticksPerBar), from);
+    // what stays in the range (e.g. the vocal line a new part goes with): its
+    // harmony counts most - the model does not hear it while it writes
+    const QVector<double> staying = SongAssembly::pitchClassProfile(_document, from, to, _channels);
+    if (_musicAfter) {
+        // the bars after count too: the end has to lead into them
+        const QVector<double> after =
+            SongAssembly::pitchClassProfile(_document, _request.endTick, _request.endTick + 4 * _ticksPerBar);
+        if (around.size() == 12 && after.size() == 12) {
+            for (int i = 0; i < 12; ++i) around[i] += after[i];
+        } else if (after.size() == 12) {
+            around = after;
+        }
+    }
+    if (staying.size() == 12) {
+        QVector<double> weighted = staying;
+        for (int i = 0; i < 12; ++i) weighted[i] = 2.0 * staying[i] + (around.size() == 12 ? around[i] : 0.0);
+        around = weighted;
+    }
+    return around;
+}
+
+int CreatorSession::emptyBars() const {
+    return _document ? SongAssembly::emptyBarsAtEnd(_document, _request.startTick, _request.endTick, _ticksPerBar,
+                                                    _channels)
+                     : 0;
 }
 
 bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done done, QString *error) {
@@ -294,24 +344,31 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         r.mode = MidiComposerBackend::Mode::Continue;
         voices = SongPlan::continuedVoices(prompt.channels);
     }
-    // What one run of this model writes on this device. A range that needs
-    // more would be cleared on the written channels and filled only at its
-    // start - the rest silent. Refused with the number of bars that fit, so
-    // the asker writes the range in parts (each continues the one before).
+    // What one run of this model writes on this device (at the density its
+    // runs have shown). A longer range is written in parts: the kept variant,
+    // then up to two more runs that continue it to the end (fillOrFinish()).
+    // Only a range those cannot reach is refused, with the number of bars
+    // that fit - and with the filling switched off, one longer than one run.
     const GeneratorService::RunBudget budget = GeneratorService::runBudget(r.model, compose ? -1 : prompt.eventCount);
-    const int runBars = SongPlan::barsFor(budget.generateEvents, quartersPerBar, voices);
-    if (bars > runBars) {
-        *error = compose
-            ? tr("%1 bars are too many for one run: the model writes about %2 bars for %3 voices. Ask for at "
-                 "most %2 bars, then for the next bars from there.")
-                  .arg(bars).arg(runBars).arg(voices)
-            : tr("%1 bars are too many for one run: the model continues every instrument that plays before "
-                 "the bars (%3 voices), not only the written channels, and writes about %2 bars of that. Ask "
-                 "for at most %2 bars, then for the next bars from there.")
-                  .arg(bars).arg(runBars).arg(voices);
+    const double learned = GeneratorService::learnedDensity(r.model);
+    const int runBars = SongPlan::barsFor(budget.generateEvents, quartersPerBar, voices,
+                                          SongPlan::writtenDensity(learned));
+    const bool fill = SongBuilder::fillSectionsEnabled();
+    const int most = fill ? qMin(kMostBars, runBars * (1 + SongPlan::kMaxFillRuns)) : runBars;
+    if (bars > most) {
+        const QString why = compose
+            ? tr("the model writes about %1 bars per run for %2 voices").arg(runBars).arg(voices)
+            : tr("the model continues every instrument that plays before the bars (%1 voices), not only the "
+                 "written channels, and writes about %2 bars of that per run").arg(voices).arg(runBars);
+        *error = fill
+            ? tr("%1 bars are too many: %2, and a range is written in at most %3 runs. Ask for at most %4 bars, "
+                 "then for the next bars from there.").arg(bars).arg(why).arg(1 + SongPlan::kMaxFillRuns).arg(most)
+            : tr("%1 bars are too many for one run: %2. Ask for at most %3 bars, then for the next bars from "
+                 "there.").arg(bars).arg(why).arg(runBars);
         return false;
     }
-    r.generateEvents = SongPlan::eventsFor(bars, quartersPerBar, voices, budget.generateEvents);
+    r.generateEvents = SongPlan::eventsFor(bars, quartersPerBar, voices, budget.generateEvents,
+                                           SongPlan::budgetDensity(learned));
 
     _request = request;
     _done = std::move(done);
@@ -331,6 +388,12 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     _barGrid = barGrid(doc);
     _placement.keep(); // nothing of an earlier session
     _placedNotes.clear();
+    _runBars = runBars;
+    _runVoices = voices;
+    _filling = false;
+    _keptStep.clear();
+    _kept = QJsonObject();
+    _keptVariant = -1;
     _waiting = false;
     _active = true;
     ++_run;
@@ -392,29 +455,9 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     _job = job;
     // the score: fills the range, the written channels play, in key, fits around it
     const QSet<int> scale = scaleAt(_document, _request.startTick);
-    QVector<double> around = SongAssembly::pitchClassProfile(
-        _document, qMax(0, _request.startTick - 8 * _ticksPerBar), _request.startTick);
-    // what stays in the range (e.g. the vocal line a new part goes with): its
-    // harmony counts most - the model does not hear it while it writes
-    const QVector<double> staying =
-        SongAssembly::pitchClassProfile(_document, _request.startTick, _request.endTick, _channels);
-    if (_musicAfter) {
-        // the bars after count too: the end has to lead into them
-        const QVector<double> after =
-            SongAssembly::pitchClassProfile(_document, _request.endTick, _request.endTick + 4 * _ticksPerBar);
-        if (around.size() == 12 && after.size() == 12) {
-            for (int i = 0; i < 12; ++i) around[i] += after[i];
-        } else if (after.size() == 12) {
-            around = after;
-        }
-    }
-    if (staying.size() == 12) {
-        QVector<double> weighted = staying;
-        for (int i = 0; i < 12; ++i) weighted[i] = 2.0 * staying[i] + (around.size() == 12 ? around[i] : 0.0);
-        around = weighted;
-    }
-    const double quartersPerBar = double(_ticksPerBar) / double(qMax(1, _document->ticksPerQuarter()));
-    const int bars = qMax(1, int(std::lround(double(_request.endTick - _request.startTick) / _ticksPerBar)));
+    const QVector<double> around = fitProfile(_request.startTick, _request.endTick);
+    const double quartersPerBar = barQuarters();
+    const int bars = rangeBars();
     _scores.clear();
     _entryTicks.clear();
     QList<int> promptOnsets;
@@ -495,6 +538,14 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
     }
     o.scoreBest = order.value(0, 0);
     o.useTip = tr("Keeps the selected variant in the document - MidiPilot hears which one.");
+    if (SongBuilder::fillSectionsEnabled() && _runBars > 0 && rangeBars() > _runBars) {
+        // the range is written in parts: what the variants leave empty at the
+        // end is written after the pick, from the kept one
+        o.title += tr(" One run writes about %1 of these %2 bars: after you use a variant, more runs continue it "
+                      "to bar %3.").arg(_runBars).arg(rangeBars()).arg(lastBar());
+        o.useTip = tr("Keeps the selected variant in the document; more runs then write the bars it leaves empty at "
+                      "the end - MidiPilot hears which one.");
+    }
     o.discardText = tr("Keep None");
     o.discardTip = tr("Takes the variant back out: the bars are as they were. MidiPilot hears that none was kept "
                       "(closing the window does the same).");
@@ -547,6 +598,8 @@ void CreatorSession::onDocumentGone() {
         service->cancel(); // nobody waits for these variants any more
     }
     _placement.keep(); // gone with the document
+    _keptStep.clear();
+    _filling = false;
     finish(failure(tr("The document was closed.")));
 }
 
@@ -655,11 +708,16 @@ bool CreatorSession::choose(int variant, QString *error) {
         }
     }
     const int notes = _placement.notesInDocument(); // what is there now
+    // asked before it is kept: the runs that fill its end join its step only
+    // while nothing was recorded on top of it
+    const bool stepIsLast = _placement.stepIsLast();
     _placement.keep(); // from here on it is the user's: its one undo step stays
     _waiting = false;
-    if (_dialog) _dialog->hide();
+    // what the run wrote, for the next budgets of this model
+    GeneratorService::recordRunDensity(_job, variant, _compose ? _entryTicks.value(variant, 0) : _request.startTick,
+                                       rangeBars(), barQuarters(), _runVoices);
     QJsonArray channels;
-    for (int ch : _channels) channels.append(ch);
+    for (int ch : sortedChannels(_channels)) channels.append(ch);
     QJsonObject r;
     r[QStringLiteral("success")] = true;
     r[QStringLiteral("kept")] = QStringLiteral("v%1").arg(variant + 1);
@@ -673,23 +731,271 @@ bool CreatorSession::choose(int variant, QString *error) {
     r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
     r[QStringLiteral("model")] = modelText();
     r[QStringLiteral("backend")] = _job.backend;
-    // a variant that stops before the range does: the asker hears it instead
-    // of reporting bars as written that are silent
-    const int emptyTail = _scores.value(variant).emptyTailBars;
-    if (emptyTail > 0) {
-        r[QStringLiteral("emptyBarsAtEnd")] = emptyTail;
-        r[QStringLiteral("emptyBarsNote")] =
-            tr("The kept variant has no notes in the last %1 bar(s) of the range - the written channels are "
-               "silent there. write_passage for those bars continues from it.").arg(emptyTail);
-    }
     r[QStringLiteral("how")] = _compose ? QStringLiteral("composed (nothing played before the bars)")
                                         : QStringLiteral("continued the bars before");
-    r[QStringLiteral("note")] = tr("The user listened to the variants and kept v%1 for bars %2-%3. One undo step "
-                                   "takes it back. The model did not hear the other notes in those bars while it "
-                                   "wrote; the variants were ordered by how well they fit them.")
-                                    .arg(variant + 1).arg(firstBar()).arg(lastBar());
-    finish(r);
+    _kept = r;
+    _keptVariant = variant;
+    _keptNotes = notes;
+    _keptStep.start(_document, variantLabel(variant), stepIsLast);
+    _fillSeparate = false;
+    _fillsDone = 0;
+    _fillNotes = -1;
+    _fillRunsUsed = 0;
+    _emptyBefore = emptyBars();
+    // the pick window showed the variant as it was generated; its empty end
+    // (if any) is written now that it is kept
+    fillOrFinish();
     return true;
+}
+
+void CreatorSession::fillOrFinish() {
+    if (!_document || !SongBuilder::fillSectionsEnabled()) {
+        finishKept();
+        return;
+    }
+    const SongPlan::FillStep step = SongPlan::nextFill(_request.startTick, _request.endTick, _ticksPerBar, emptyBars(),
+                                                       _fillsDone, _fillNotes);
+    if (!step.ok() || !startFill(step)) {
+        finishKept();
+    }
+}
+
+bool CreatorSession::startFill(const SongPlan::FillStep &step) {
+    GeneratorService *service = GeneratorService::instance();
+    MidiFile *doc = _document;
+    const QString blocked = service->isBusy() ? tr("Another generation is running.") : service->blockedReason();
+    if (!doc || !blocked.isEmpty()) {
+        if (!blocked.isEmpty()) _kept[QStringLiteral("fillError")] = blocked;
+        return false;
+    }
+    // the model that wrote the kept variant continues it
+    QString model = _generatorRequest.model;
+    const bool orpheus = OrpheusBackend::isOrpheusModel(model);
+    // the prompt: the document up to the first empty bar - the kept variant's
+    // end and the notes that stay in the range included
+    GeneratorService::PromptSpec spec;
+    spec.source = GeneratorService::PromptSpec::Source::Range;
+    spec.endTick = step.fromTick;
+    spec.startTick = qMax(0, step.fromTick - (orpheus ? 16 : 8) * _ticksPerBar);
+    spec.maxEvents = GeneratorService::promptBudget(model);
+    for (int ch : sortedChannels(_channels)) {
+        if (SongAssembly::notesStartingIn(doc, spec.startTick, spec.endTick, {ch}) == 0) spec.seedChannels << ch;
+    }
+    MidiSnippet::Result prompt = GeneratorService::buildPrompt(doc, spec);
+    if (prompt.ok && orpheus && MidiSnippet::drumsOnly(prompt)) {
+        // Orpheus needs a pitched note to go on from
+        const ModelChoice::Companion companion = ModelChoice::companionFor(model);
+        if (!companion.ok()) {
+            return false;
+        }
+        model = companion.model;
+        spec.startTick = qMax(0, step.fromTick - 8 * _ticksPerBar);
+        spec.maxEvents = GeneratorService::promptBudget(model);
+        prompt = GeneratorService::buildPrompt(doc, spec);
+    }
+    if (!prompt.ok) {
+        return false;
+    }
+    // the written channels that are silent in the gap (one that plays on keeps its bars)
+    QSet<int> channels;
+    for (int ch : sortedChannels(_channels)) {
+        if (_tracks.contains(ch) && SongAssembly::notesStartingIn(doc, step.fromTick, _request.endTick, {ch}) == 0) {
+            channels.insert(ch);
+        }
+    }
+    if (channels.isEmpty()) {
+        return false;
+    }
+    MidiComposerBackend::Request r;
+    r.mode = MidiComposerBackend::Mode::Continue;
+    r.model = model;
+    r.temperature = _generatorRequest.temperature;
+    r.topP = _generatorRequest.topP;
+    r.topK = _generatorRequest.topK;
+    r.seed = -1;
+    const int voices = SongPlan::continuedVoices(prompt.channels);
+    const GeneratorService::RunBudget budget = GeneratorService::runBudget(model, prompt.eventCount);
+    r.generateEvents = SongPlan::eventsFor(step.bars, barQuarters(), voices, budget.generateEvents,
+                                           SongPlan::budgetDensity(GeneratorService::learnedDensity(model)));
+    const int run = _run;
+    QString error;
+    const int jobId = service->start(
+        r, prompt, doc, _request.actor.isEmpty() ? tr("MidiPilot (Creator)") : _request.actor,
+        [this, run](const GeneratorService::Job &job) {
+            if (run == _run) onFillGenerated(job);
+        },
+        &error);
+    if (!jobId) {
+        _kept[QStringLiteral("fillError")] = error;
+        return false;
+    }
+    _jobId = jobId;
+    _filling = true;
+    _fillFrom = step.fromTick;
+    _fillBars = step.bars;
+    _fillVoices = voices;
+    _fillChannels = channels;
+    // measured now: the kept variant may have made the document longer
+    _barGrid = barGrid(doc);
+    int s = 0, e = 0;
+    const int bar = doc->measure(step.fromTick, &s, &e);
+    showDialog(true, tr("v%1 is kept; it stops before bar %2. The MIDI model continues it from there and writes bars "
+                        "%2-%3 (%4)...")
+                         .arg(_keptVariant + 1).arg(bar).arg(lastBar()).arg(service->describeModel(model)));
+    return true;
+}
+
+void CreatorSession::onFillGenerated(const GeneratorService::Job &job) {
+    _jobId = 0;
+    if (!_active || !_filling) {
+        return;
+    }
+    _filling = false;
+    ++_fillsDone;
+    if (!_document) {
+        finish(failure(tr("The document was closed.")));
+        return;
+    }
+    if (!job.error.isEmpty() || job.variants.isEmpty()) {
+        // the kept variant stays as it is; the answer says why its end is empty
+        _fillNotes = 0;
+        _kept[QStringLiteral("fillError")] = job.error.isEmpty() ? tr("The model returned no variants.") : job.error;
+        finishKept();
+        return;
+    }
+    if (barGrid(_document) != _barGrid) {
+        _kept[QStringLiteral("fillError")] =
+            tr("The document's bars changed while the model was writing the rest of the range - it was not written.");
+        finishKept();
+        return;
+    }
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        _kept[QStringLiteral("fillError")] = live;
+        finishKept();
+        return;
+    }
+    // Scored on the gap alone, the user's pick is not asked again: the kept
+    // variant is what they chose, this only completes it.
+    const QSet<int> scale = scaleAt(_document, _request.startTick);
+    const QVector<double> around = fitProfile(_fillFrom, _request.endTick);
+    const double qpb = barQuarters();
+    QList<int> promptOnsets;
+    for (const MidiSnippet::PromptNote &p : job.prompt.notes) promptOnsets << p.tick;
+    const int promptGrid = MidiSnippet::gridOf(promptOnsets, job.prompt.ticksPerQuarter);
+    const QList<int> wanted = sortedChannels(_fillChannels);
+    QList<SongPlan::Score> scores;
+    for (int i = 0; i < job.variants.size(); ++i) {
+        const GeneratedSplice::Analysis a = GeneratorService::analysis(job, i);
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = int(std::lround(double(a.ticksPerQuarter) * qpb));
+        in.sectionBars = _fillBars;
+        in.scale = scale;
+        in.songProfile = around;
+        in.gridPerQuarter = promptGrid;
+        in.sectionStartTick = int(std::lround(double(_fillFrom - job.prompt.startTick) * double(a.ticksPerQuarter)
+                                              / double(qMax(1, job.prompt.ticksPerQuarter))));
+        in.wantedChannels = wanted;
+        in.wantDrums = _fillChannels.contains(9);
+        in.placedOnly = true;
+        in.placedChannels = _fillChannels;
+        scores.append(SongPlan::scoreVariant(a, in));
+    }
+    QList<int> order = SongPlan::candidates(scores, int(scores.size()));
+    QList<int> rest;
+    for (int i = 0; i < scores.size(); ++i) {
+        if (!order.contains(i)) rest << i;
+    }
+    std::stable_sort(rest.begin(), rest.end(),
+                     [&scores](int a, int b) { return scores.at(a).total > scores.at(b).total; });
+    order += rest;
+    // a channel that got notes in the gap meanwhile keeps them
+    QSet<int> channels = _fillChannels;
+    for (int ch : wanted) {
+        if (SongAssembly::notesStartingIn(_document, _fillFrom, _request.endTick, {ch}) > 0) channels.remove(ch);
+    }
+    int notes = 0, used = -1;
+    bool joined = false;
+    for (int i : order) {
+        if (channels.isEmpty()) break;
+        QString error;
+        notes = _keptStep.add([this, &job, i, &channels, &error]() { return placeFill(job, i, channels, &error); },
+                              &joined);
+        if (notes > 0) {
+            used = i;
+            break;
+        }
+    }
+    _fillNotes = qMax(0, notes);
+    if (used >= 0) {
+        ++_fillRunsUsed;
+        _keptNotes += notes;
+        if (!joined) _fillSeparate = true;
+        GeneratorService::recordRunDensity(job, used, _fillFrom, _fillBars, qpb, _fillVoices);
+    }
+    fillOrFinish();
+}
+
+int CreatorSession::placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels,
+                              QString *error) {
+    MidiFile *doc = _document;
+    MidiFile *generated = GeneratorService::loadVariant(job.variants.at(variant), error);
+    if (!generated) {
+        return -1;
+    }
+    const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, job.prompt, QStringLiteral("v%1").arg(variant + 1));
+    QHash<int, MidiTrack *> tracks; // a track deleted meanwhile takes nothing
+    for (auto it = _tracks.constBegin(); it != _tracks.constEnd(); ++it) {
+        if (doc->tracks()->contains(it.value())) tracks.insert(it.key(), it.value());
+    }
+    int notes = 0;
+    if (plan.ok) {
+        const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
+        notes = SongAssembly::placeContinuation(doc, plan, job.prompt, tracks, _fillFrom, _request.endTick,
+                                                tr("%1 Creator: bars %2-%3 (end, v%4)").arg(actor).arg(firstBar())
+                                                    .arg(lastBar()).arg(variant + 1),
+                                                0, channels);
+    }
+    // the document holds copies: the variant's own events go with its file
+    GeneratorService::freeVariant(generated);
+    return notes;
+}
+
+void CreatorSession::finishKept() {
+    _filling = false;
+    QJsonObject r = _kept;
+    const int empty = emptyBars();
+    const int filled = _fillRunsUsed > 0 ? qMax(0, _emptyBefore - empty) : 0;
+    r[QStringLiteral("notes")] = _keptNotes;
+    if (filled > 0) {
+        r[QStringLiteral("filledBars")] = filled;
+        r[QStringLiteral("fillRuns")] = _fillRunsUsed;
+    }
+    // bars that stayed silent at the end: the asker hears it instead of
+    // reporting bars as written that are not
+    if (empty > 0) {
+        r[QStringLiteral("emptyBarsAtEnd")] = empty;
+        r[QStringLiteral("emptyBarsNote")] =
+            tr("The written channels have no notes in the last %1 bar(s) of the range%2. write_passage for those "
+               "bars continues from there.")
+                .arg(empty)
+                .arg(_fillsDone > 0 ? tr(", also after more runs") : QString());
+    }
+    QString note = tr("The user listened to the variants and kept v%1 for bars %2-%3.")
+                       .arg(_keptVariant + 1).arg(firstBar()).arg(lastBar());
+    if (filled > 0) {
+        note += tr(" It stopped before the end: %1 continued it and wrote %2 more bar(s) there.")
+                    .arg(_fillRunsUsed == 1 ? tr("a second run") : tr("two more runs"))
+                    .arg(filled);
+    }
+    note += _fillSeparate ? tr(" The document was edited while the end was written: undo takes the end and the kept "
+                               "variant back in separate steps.")
+                          : tr(" One undo step takes it back.");
+    note += tr(" The model did not hear the other notes in those bars while it wrote; the variants were ordered by "
+               "how well they fit them.");
+    r[QStringLiteral("note")] = note;
+    _keptStep.clear();
+    finish(r);
 }
 
 bool CreatorSession::discard(QString *error) {
@@ -755,6 +1061,9 @@ void CreatorSession::cancel() {
     }
     _jobId = 0;
     takeBackPreview();
+    // a kept variant and the end written so far are the user's: they stay
+    _keptStep.clear();
+    _filling = false;
     _waiting = false;
     _active = false;
     _done = nullptr;

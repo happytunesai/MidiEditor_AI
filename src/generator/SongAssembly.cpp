@@ -351,6 +351,28 @@ int SongAssembly::notesStartingIn(MidiFile *song, int from, int to, const QSet<i
     return count;
 }
 
+int SongAssembly::emptyBarsAtEnd(MidiFile *song, int from, int to, int ticksPerBar, const QSet<int> &onlyChannels) {
+    if (!song || to <= from || ticksPerBar <= 0) {
+        return 0;
+    }
+    const int bars = qMax(1, int(std::lround(double(to - from) / double(ticksPerBar))));
+    int lastPitched = -1, lastDrum = -1;
+    for (int ch = 0; ch < 16; ++ch) {
+        if (!onlyChannels.isEmpty() && !onlyChannels.contains(ch)) continue;
+        for (NoteOnEvent *on : notesIn(song, ch, from, to)) {
+            if (ch == 9) {
+                lastDrum = qMax(lastDrum, (on->midiTime() - from) / ticksPerBar);
+                continue;
+            }
+            // a held note covers the bars it sounds in (as the score counts it)
+            const int last = qMax(on->midiTime(), qMin(to, on->offEvent()->midiTime()) - 1);
+            lastPitched = qMax(lastPitched, (last - from) / ticksPerBar);
+        }
+    }
+    const int lastBar = qMin(bars - 1, lastPitched >= 0 ? lastPitched : lastDrum);
+    return qBound(0, bars - 1 - lastBar, bars);
+}
+
 QHash<int, MidiTrack *> SongAssembly::tracksByChannel(MidiFile *file, int from, int to) {
     QHash<int, MidiTrack *> out;
     if (!file) {

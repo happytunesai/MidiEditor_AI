@@ -57,11 +57,12 @@ QJsonArray CreatorTools::schemas() {
                             "First bar written (1-based). null = the first bar of the selected notes, else the "
                             "cursor's bar.");
     p["bars"] = nullable(QJsonObject{{"type", "integer"}},
-                         "How many bars, 1-32 - at most what one run of the model writes for the instruments "
-                         "that play before the bars; a longer range is refused with the number that fits: "
-                         "write it in parts, each from where the last one ended. null = as many as the "
-                         "selected notes span, else 8. The result's emptyBarsAtEnd says how many bars at "
-                         "the end stayed empty.");
+                         "How many bars, 1-32. A range longer than one run of the model writes is written in "
+                         "parts: after the user keeps a variant, up to two more runs continue it to the range's "
+                         "end (one undo step). A range longer than three runs write is refused with the number "
+                         "that fits (with the filling switched off in the Settings: one longer than one run). "
+                         "null = as many as the selected notes span, else 8. The result's filledBars says how "
+                         "many bars the extra runs wrote, emptyBarsAtEnd how many at the end stayed empty.");
     p["channels"] = nullable(QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "integer"}}}},
                              "The channels (0-15) written - only when the user means certain instruments (\"only "
                              "the melody\"). null = every channel that plays in the bars before.");

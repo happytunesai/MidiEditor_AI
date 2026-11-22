@@ -4,9 +4,9 @@
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "GradioClient.h"
+#include "MidiModelsSettingsWidget.h"
 #include "ModelChoice.h"
 #include "NativeModels.h"
-#include "NativeDevice.h"
 #include "NativeModelsDialog.h"
 #include "VariantPreview.h"
 
@@ -19,7 +19,6 @@
 #include "../tool/Selection.h"
 
 #include <QButtonGroup>
-#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -39,7 +38,6 @@
 #include <QSettings>
 #include <QShowEvent>
 #include <QSpinBox>
-#include <QToolButton>
 #include <QVBoxLayout>
 
 namespace {
@@ -90,7 +88,13 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
                       ? tr("Cancelled.")
                       : tr("Cancelled. The Space may still finish the run on its side."));
     });
+    // The servers, the account, the opt-in and the device are set on the
+    // Settings page "MIDI Models": the summary line follows it.
+    connect(MidiModelsSettings::instance(), &MidiModelsSettings::changed, this,
+            &MidiCreatorWidget::onModelsSettingsChanged);
+    connect(service, &GeneratorService::aiToolsChanged, this, [this]() { updateConnectionLine(); });
     setBusy(service->isBusy());
+    updateConnectionLine();
 }
 
 MidiCreatorWidget::~MidiCreatorWidget() {
@@ -142,14 +146,14 @@ void MidiCreatorWidget::buildUi() {
             // What was missing for the graphics card may be there now: looked
             // for again here, where things get installed - not on every visit
             // of the tab.
-            if (_gpu && !NativeDevice::check().usable) {
-                NativeModelsDialog::refreshDeviceBox(_gpu, true);
-            }
+            MidiModelsSettings::recheckDevice();
         });
         modelRow->addWidget(models);
-        _gpu = NativeModelsDialog::deviceBox(content);  // CPU or graphics card for the native models
-        modelRow->addWidget(_gpu);
-        connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { rebuildModels(false); });
+        // (processor or graphics card: Settings > MIDI Models, named in the summary line)
+        connect(NativeModels::instance(), &NativeModels::changed, this, [this]() {
+            rebuildModels(false);
+            updateConnectionLine();  // the device may have changed
+        });
     }
     rebuildModels(true);  // native models work without the Space's configuration
     // From here on the choice is this window's: the stored value was only
@@ -392,93 +396,29 @@ void MidiCreatorWidget::buildUi() {
             [this]() { setBusy(GeneratorService::instance()->isBusy()); });
 
     // ---- Connection ----
-    _connectionToggle = new QToolButton(content);
-    _connectionToggle->setText(tr("Connection"));
-    _connectionToggle->setCheckable(true);
-    _connectionToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    _connectionToggle->setArrowType(Qt::RightArrow);
-    _connectionToggle->setAutoRaise(true);
-    root->addWidget(_connectionToggle);
-    _connectionPanel = new QWidget(content);
-    auto *cf = new QFormLayout(_connectionPanel);
-    cf->setContentsMargins(0, 0, 0, 0);
-    auto *urlRow = new QHBoxLayout();
-    _url = new QLineEdit(_connectionPanel);
-    _url->setPlaceholderText(QString::fromLatin1(MidiComposerBackend::kDefaultUrl));
-    auto *resetUrl = new QPushButton(tr("Default"), _connectionPanel);
-    urlRow->addWidget(_url, 1);
-    urlRow->addWidget(resetUrl);
-    cf->addRow(tr("Server URL:"), urlRow);
-    auto *orpheusRow = new QHBoxLayout();
-    _orpheusUrl = new QLineEdit(_connectionPanel);
-    _orpheusUrl->setPlaceholderText(QString::fromLatin1(OrpheusBackend::kUrl));
-    _orpheusUrl->setToolTip(tr("Where the Orpheus models run: the Hugging Face Space, or a local "
-                               "copy of it (e.g. http://127.0.0.1:7861)."));
-    auto *resetOrpheus = new QPushButton(tr("Default"), _connectionPanel);
-    orpheusRow->addWidget(_orpheusUrl, 1);
-    orpheusRow->addWidget(resetOrpheus);
-    cf->addRow(tr("Orpheus URL:"), orpheusRow);
-    connect(resetOrpheus, &QPushButton::clicked, this, [this]() {
-        _orpheusUrl->clear();
-        applyConnection();
-        saveSettings();
-    });
-    connect(_orpheusUrl, &QLineEdit::editingFinished, this, [this]() {
-        applyConnection();
-        saveSettings();
-    });
-    _account = new QLabel(_connectionPanel);
-    _account->setWordWrap(true);
-    _account->setToolTip(tr("The Hugging Face token comes from the Settings (MidiPilot AI): the "
-                            "provider profile with the base URL https://router.huggingface.co/v1 "
-                            "on which \"Share this token with the MidiCreator\" is ticked. With it "
-                            "the runs count against your account's GPU quota instead of the "
-                            "small anonymous one; it is sent over https only, to the Spaces set "
-                            "here and to huggingface.co. Without a ticked profile the runs are "
-                            "anonymous."));
-    cf->addRow(tr("Account:"), _account);
-    _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator and the transcriber"),
-                             _connectionPanel);
-    _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant, apply_generated_variant and "
-                            "build_song, and for recordings transcribe_audio, compare_with_recording and "
-                            "get_transcription_options, plus a steering guide for MidiPilot's agent mode and MCP "
-                            "clients. Every generation they start on a Space costs GPU quota; the guide tells "
-                            "them to ask before generating repeatedly. Transcribing and comparing run on this PC "
-                            "only."));
-    cf->addRow(_aiTools);
-    connect(_aiTools, &QCheckBox::toggled, this, [](bool on) {
-        GeneratorService::instance()->setAiToolsEnabled(on);
-    });
-    auto *privacy = new QLabel(tr("The prompt material (selection or bars) is sent to this "
-                                  "server. Hugging Face Spaces run on shared GPUs with a daily "
-                                  "quota; a local Gradio server works too."),
-                               _connectionPanel);
-    privacy->setWordWrap(true);
-    cf->addRow(privacy);
-    _connectionPanel->setVisible(false);
-    root->addWidget(_connectionPanel);
+    // What is set once lives on the Settings page "MIDI Models"; here it is
+    // one line, so the panel keeps what is chosen per run.
+    _connection = new QLabel(content);
+    _connection->setTextFormat(Qt::RichText);  // updateConnectionLine() escapes every value
+    _connection->setWordWrap(true);
+    _connection->setStyleSheet(QStringLiteral("color: gray;"));
+    _connection->setToolTip(tr("Where the runs go, whose GPU quota they use, whether MidiPilot and MCP clients may "
+                               "generate, and where the models on this PC run - set in Settings > MIDI Models.\n"
+                               "With a Space model the prompt material (the selection or the bars) is sent to "
+                               "that server; with a model on this PC nothing leaves the machine."));
+    root->addWidget(_connection);
     root->addStretch();
-    connect(_connectionToggle, &QToolButton::toggled, this, [this](bool on) {
-        _connectionPanel->setVisible(on);
-        _connectionToggle->setArrowType(on ? Qt::DownArrow : Qt::RightArrow);
-    });
-    connect(resetUrl, &QPushButton::clicked, this, [this]() {
-        _url->clear();
-        applyConnection();
-        saveSettings();
-        afterServerEdit();
-    });
-    connect(_url, &QLineEdit::editingFinished, this, [this]() {
-        applyConnection();
-        saveSettings();
-        afterServerEdit();
+    connect(_connection, &QLabel::linkActivated, this, [this]() {
+        if (_mainWindow) {
+            _mainWindow->openConfigOnMidiModelsTab();
+        }
     });
 }
 
 void MidiCreatorWidget::loadSettings() {
     auto s = AppPaths::settings();
-    _url->setText(s->value(settingsKey("space_url")).toString());
-    _orpheusUrl->setText(s->value(settingsKey("orpheus_url")).toString());
+    // (the server addresses are edited on the Settings page; GeneratorService reads them)
+    _serverUrl = s->value(settingsKey("space_url")).toString().trimmed();
     const QString savedMode = s->value(settingsKey("mode")).toString();
     (savedMode == QLatin1String("compose")   ? _modeCompose
      : savedMode == QLatin1String("repitch") ? _modeRepitch
@@ -490,7 +430,6 @@ void MidiCreatorWidget::loadSettings() {
     _topP->setValue(s->value(settingsKey("top_p"), 0.95).toDouble());
     _topK->setValue(s->value(settingsKey("top_k"), 20).toInt());
     _bpm->setValue(s->value(settingsKey("bpm"), 0).toInt());
-    _aiTools->setChecked(s->value(settingsKey("ai_tools"), false).toBool());
 
     // The compose frame: the editor's own lists, there from the start - also
     // offline and with a model on this PC - with what was chosen last.
@@ -560,8 +499,9 @@ void MidiCreatorWidget::resolvePendingInstruments() {
 
 void MidiCreatorWidget::saveSettings() {
     auto s = AppPaths::settings();
-    s->setValue(settingsKey("space_url"), _url->text().trimmed());
-    s->setValue(settingsKey("orpheus_url"), _orpheusUrl->text().trimmed());
+    // The server addresses are not written here: the Settings page "MIDI
+    // Models" owns them, and a value this tab read earlier would overwrite a
+    // newer one from there.
     s->remove(settingsKey("hf_token")); // the token lives in the Settings (MidiPilot AI) now
     s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose   ? QStringLiteral("compose")
                                      : mode() == MidiComposerBackend::Mode::Inpaint ? QStringLiteral("repitch")
@@ -593,36 +533,46 @@ void MidiCreatorWidget::saveSettings() {
 }
 
 void MidiCreatorWidget::applyConnection() {
-    // GeneratorService reads Generator/* - the tab only writes the settings.
-    // A running job keeps its server; the next start reads the settings again.
+    // GeneratorService reads Generator/* - the servers and the token come from
+    // the Settings. A running job keeps its server; the next start reads the
+    // settings again.
     saveSettings();
     if (!GeneratorService::instance()->isBusy()) {
         GeneratorService::instance()->reloadSettings();
     }
-    updateAccount();
+    updateConnectionLine();
 }
 
-void MidiCreatorWidget::updateAccount() {
-    QString source;
-    if (GeneratorAccount::token(&source).isEmpty()) {
-        _account->setText(tr("anonymous - for your own GPU quota tick \"Share this token with the "
-                             "MidiCreator\" on a Hugging Face profile in Settings > MidiPilot AI "
-                             "(base URL https://router.huggingface.co/v1)"));
+void MidiCreatorWidget::updateConnectionLine() {
+    if (!_connection) {
         return;
     }
-    _account->setText(tr("Hugging Face token from the Settings (%1)").arg(source));
+    QStringList parts;
+    parts << tr("Servers: %1").arg(MidiModelsSettings::serversText().toHtmlEscaped())
+          << tr("Account: %1").arg(MidiModelsSettings::accountText().toHtmlEscaped())
+          << tr("AI tools: %1").arg(GeneratorService::aiToolsEnabled() ? tr("on") : tr("off"));
+    // The device only once the tab was shown: naming it can run the graphics
+    // card check, which loads the CUDA runtime - nothing for the editor's start.
+    if (_shownOnce && NativeBackend::available()) {
+        parts << tr("Models on this PC: %1").arg(MidiModelsSettings::deviceName().toHtmlEscaped());
+    }
+    parts << QStringLiteral("<a href=\"settings\">%1</a>").arg(tr("Settings..."));
+    _connection->setText(parts.join(QStringLiteral(" - ")));
+}
+
+void MidiCreatorWidget::onModelsSettingsChanged() {
+    const QString url = AppPaths::settings()->value(settingsKey("space_url")).toString().trimmed();
+    if (url != _serverUrl) {
+        _serverUrl = url;
+        afterServerEdit();
+    }
+    updateConnectionLine();
 }
 
 void MidiCreatorWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
-    if (_gpu) {
-        // What the check found the first time: looking for the graphics card's
-        // libraries again on every visit of the tab cost dozens to hundreds
-        // of file checks each time. It is looked for again where it can have
-        // changed - after "Models..." (and by the model manager itself).
-        NativeModelsDialog::refreshDeviceBox(_gpu);
-    }
-    updateAccount(); // the Settings may have changed since
+    _shownOnce = true;
+    updateConnectionLine(); // the Settings may have changed since
     readSchemaIfWanted();
     updateSourceInfo();
 }
@@ -657,7 +607,12 @@ void MidiCreatorWidget::afterServerEdit() {
         _schemaLoaded = false;
         _schemaAsked.invalidate();
     }
-    readSchemaIfWanted();
+    // The address is changed in the Settings now, maybe with the tab hidden:
+    // a hidden tab asks the new server when it is shown (showEvent), not
+    // while nobody looks at it.
+    if (isVisible()) {
+        readSchemaIfWanted();
+    }
 }
 
 void MidiCreatorWidget::checkSpace() {
@@ -1118,7 +1073,8 @@ void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
     if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
         text += GeneratorAccount::token().isEmpty()
             ? tr("\nFor your own account's GPU quota add a Hugging Face profile in Settings > "
-                 "MidiPilot AI (base URL https://router.huggingface.co/v1).")
+                 "MidiPilot AI (base URL https://router.huggingface.co/v1) and choose it in Settings > "
+                 "MIDI Models.")
             : tr("\nThe GPU quota of your Hugging Face account is used up for now.");
     }
     setStatus(text, true);
@@ -1287,9 +1243,6 @@ void MidiCreatorWidget::fillChoicesAfterJob() {
 void MidiCreatorWidget::setBusy(bool busy) {
     _generateButton->setEnabled(!busy);
     _cancelButton->setEnabled(busy);
-    // a running job keeps its server (the Default buttons only write the settings then)
-    _url->setEnabled(!busy);
-    _orpheusUrl->setEnabled(!busy);
     _progress->setVisible(busy);
     if (busy) {
         _progress->setRange(0, 0);

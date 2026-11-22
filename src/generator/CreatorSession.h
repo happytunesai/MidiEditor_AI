@@ -22,6 +22,15 @@
  * Variant" keeps one, "Keep None" (or closing the window) leaves the bars as
  * they were; the answer goes back to MidiPilot's agent, which waited for it.
  * A document that is closed meanwhile ends the session.
+ *
+ * A range longer than one run of the model writes is written in parts: the
+ * user picks from the first run's variants as above, and when the kept one
+ * stops a whole bar or more before the range's end, up to two more runs
+ * continue it from its first empty bar (the score picks their variant for the
+ * missing bars) - joined into the kept variant's undo step (GrowingUndoStep),
+ * the answer says how many bars they filled. Only a range longer than three
+ * runs write (or than write_passage's 32 bars) is refused; with
+ * Generator/fill_sections off, one longer than one run is.
  */
 
 #include "GeneratorService.h"
@@ -104,6 +113,25 @@ private:
     int firstBar() const;
     int lastBar() const;
     QString channelText() const;
+    /** The range's length in whole bars. */
+    int rangeBars() const;
+    /** Quarter notes per bar of the range. */
+    double barQuarters() const;
+    /** The harmony the variants for [from, to) are scored against: the bars
+     *  before (and after the range), the notes that stay in it weighing most. */
+    QVector<double> fitProfile(int from, int to) const;
+    /** Empty bars at the range's end on the written channels (the document now). */
+    int emptyBars() const;
+    /** The kept variant is in the document: its empty end is filled with one
+     *  more run, or the answer goes back. */
+    void fillOrFinish();
+    /** Starts the run that writes \a step's bars; false = none started. */
+    bool startFill(const SongPlan::FillStep &step);
+    void onFillGenerated(const GeneratorService::Job &job);
+    /** One fill variant into the gap on \a channels: its notes, -1 on error. */
+    int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error);
+    /** The answer for the kept variant, with the bars as the document holds them now. */
+    void finishKept();
 
     Request _request;
     Done _done;
@@ -129,6 +157,24 @@ private:
     TentativePlacement _placement;    ///< the variant that is in the document for listening
     QHash<int, int> _placedNotes;
     QPointer<VariantPickDialog> _dialog;
+    int _runBars = 0;                 ///< bars one run writes for the voices (an estimate)
+    int _runVoices = 0;               ///< voices the first run was budgeted for (its density)
+
+    // the kept variant's empty end, filled by more runs
+    bool _filling = false;            ///< a fill run is generating
+    QJsonObject _kept;                ///< the answer for the kept variant, until its end is filled
+    int _keptVariant = -1;
+    int _keptNotes = 0;               ///< notes of the kept variant and its fills
+    GrowingUndoStep _keptStep;        ///< the kept variant's undo step, which the fills join
+    bool _fillSeparate = false;       ///< a fill became an undo step of its own (an edit in between)
+    int _fillsDone = 0;               ///< fill runs that came back
+    int _fillNotes = -1;              ///< notes the last fill added (-1 = none ran yet)
+    int _fillRunsUsed = 0;            ///< fill runs that added notes
+    int _emptyBefore = 0;             ///< empty bars at the end before the first fill
+    int _fillFrom = 0;                ///< the running fill: where the gap starts
+    int _fillBars = 0;                ///< ... its bars
+    int _fillVoices = 0;              ///< ... the voices it was budgeted for
+    QSet<int> _fillChannels;          ///< ... the channels it writes
 };
 
 #endif // CREATORSESSION_H

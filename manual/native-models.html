@@ -94,9 +94,10 @@ runs the models with ONNX Runtime, on the processor or on the graphics card.
 
 <div class="highlight-box">
 <p>&#x1F4A1; <b>Find it in:</b> the button <b>Models&hellip;</b> next to the model list of the
-<b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs. Nothing is bundled with the editor and
-nothing is downloaded unasked - the models and the runtime they run on are fetched when you ask for
-them.</p>
+<b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs, and in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>, which also shows the
+models folder and the runtime. Nothing is bundled with the editor and nothing is downloaded unasked -
+the models and the runtime they run on are fetched when you ask for them.</p>
 </div>
 
 <div class="screenshot-single">
@@ -284,22 +285,27 @@ A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, ow
 <h2 id="gpu">Processor or graphics card</h2>
 
 <p>
-The <b>GPU</b> box next to <b>Models&hellip;</b> runs the models on the graphics card instead of the
-processor. The setting is shared by the MidiCreator, Song Plan and Transcribe tabs.
+The box <b>Run local models on the graphics card when one can</b> in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a> runs the models on the
+graphics card instead of the processor. It is one setting for the MidiCreator, Song Plan and
+Transcribe tabs; each tab names where its models run, with a <b>Settings&hellip;</b> link to that
+page.
 </p>
 
 <p>
 For the graphics card the editor needs the runtime's graphics card support (see
 <a href="#runtime">The runtime</a>), an NVIDIA card with a current driver, the CUDA Toolkit 12.x and
-cuDNN 9 for CUDA 12. It finds the last two in their install folders. When something is missing, the
-box's tooltip and the message that appears on ticking it name exactly what.
+cuDNN 9 for CUDA 12. It finds the last two in their install folders. The line below the box names the
+card, or exactly what is missing and where to get it; while something is missing the models run on
+the processor, and once it is there they move to the card. <b>Check again</b> looks again after an
+installation; closing the model manager does the same.
 </p>
 
 <p>
 When the graphics card runs out of memory during a run - often because a game, a video or another
 model holds it - the run stops with a message that says so and names the way out: close what else uses
-the card, or untick <b>GPU</b> to run on the processor. A model that does not fit on the card when it
-is loaded runs on the processor by itself.
+the card, or turn the graphics card off in <b>Settings &rarr; MIDI Models</b> to run on the processor.
+A model that does not fit on the card when it is loaded runs on the processor by itself.
 </p>
 
 <p>

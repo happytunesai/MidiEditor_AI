@@ -1047,6 +1047,13 @@ public slots:
     void openConfigOnMidiPilotTab();
 
     /**
+     * \brief Opens Settings on the "MIDI Models" page (servers, Hugging Face
+     *  account, AI tools, device of the MidiCreator, Song Plan and Transcribe
+     *  tabs). Builds without the generator open the first page.
+     */
+    void openConfigOnMidiModelsTab();
+
+    /**
      * \brief Enables or disables the metronome.
      * \param enable True to enable metronome, false to disable
      */

@@ -100,7 +100,8 @@
 <p>
 Everything you set up once and then stop thinking about: the provider and model connection, the
 prompts MidiPilot sends with each request, the settings it remembers per file, and the counters and
-logs that show what a request actually cost.
+logs that show what a request actually cost - plus the <a href="#midi-models">MIDI Models</a> page for
+the MidiCreator, Song Plan and Transcribe tabs.
 </p>
 
 <hr>
@@ -384,14 +385,39 @@ partners.
 </ol>
 
 <p>
-A saved Hugging Face profile shows the checkbox <b>Share this token with the MidiCreator</b> below the
-<b>Provider profile</b> row. Ticked, the profile's token also goes with the
-<a href="midicreator.html#connection">MidiCreator</a>'s runs on Hugging Face Spaces, so they count
-against your own account's GPU quota. The token is shared only by the profile you tick; with no
-profile ticked the MidiCreator runs anonymously. A Space is a program of its author - for a shared
-profile a read-only token is the recommended choice, for example in a profile of its own next to the
-one MidiPilot uses with the <b>Inference</b> permission.
+The same token can also go with the runs of the <a href="midicreator.html">MidiCreator</a> and the
+<a href="song-plan.html">Song Plan</a> on Hugging Face Spaces, so they count against your own
+account's GPU quota. Which profile lends its token is chosen in
+<a href="#midi-models">Settings &rarr; MIDI Models</a> under <b>Use the token of</b>; with no profile
+chosen the runs are anonymous. Below the <b>Provider profile</b> row, a saved Hugging Face profile
+shows a line that says whether the MIDI models use its token, with a link to that page. A Space is a
+program of its author - for this a read-only token is the recommended choice, for example in a
+profile of its own next to the one MidiPilot uses with the <b>Inference</b> permission.
 </p>
+
+<hr>
+
+<h2 id="midi-models">MIDI Models settings</h2>
+
+<p>
+<b>Settings &rarr; MIDI Models</b>, next to <b>MidiPilot AI</b>, holds what the
+<a href="midicreator.html">MidiCreator</a>, <a href="song-plan.html">Song Plan</a> and
+<a href="transcribe.html">Transcribe</a> tabs use for every run. The model, the mode and the knobs of
+a run stay in the tabs. Every change on the page counts at once; a generation that is already running
+keeps its server and its token. The MidiCreator tab shows these settings in one line at its bottom,
+and the Song Plan and Transcribe tabs name the device below their model row - each with a
+<b>Settings&hellip;</b> link to this page.
+</p>
+
+<table>
+<tr><th>Setting</th><th>Description</th></tr>
+<tr><td><b>midi-composer server</b> / <b>Orpheus server</b></td><td>Where the models that do not end in <b>(native)</b> run. Empty, or <b>Default</b>, means the public Hugging Face Space. A local copy of a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A Hugging Face address is always used over <code>https</code>, also when it is typed without <code>https://</code>. Plain <code>http</code> is for a server on this PC; a server on another machine, also in your local network, needs an <code>https</code> address - the page says so below the fields. The generated files are fetched from the server you entered and from nowhere else. With such a model the prompt material - the selection or the bars - is sent to that server; a model running on this PC sends nothing anywhere. While a generation runs, the fields wait for it to finish.</td></tr>
+<tr><td><b>Use the token of</b></td><td>The <a href="#provider-profiles">provider profile</a> whose Hugging Face token goes with the runs on the Spaces, or <b>Nobody (anonymous runs)</b>. The list holds the saved profiles with the base URL <code>https://router.huggingface.co/v1</code> and a token that starts with <code>hf_</code>. The token is sent over <code>https</code> only, to the Spaces set above and to huggingface.co - never to another server. A read-only token is enough. A chosen profile that has no usable token any more stays in the list, marked as such, and the runs are anonymous until it has one again. Renaming the profile on the MidiPilot AI page keeps the choice; deleting it sets the choice back to nobody.</td></tr>
+<tr><td><b>Let MidiPilot and MCP clients use the generator and the transcriber</b></td><td>Adds the generator and transcription tools to MidiPilot's Agent mode and to connected MCP clients, together with a guide on how to steer the models - see <a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>. Connected MCP clients are told that the tool list changed. Every generation they start on a Space costs GPU quota; transcribing and comparing run on this PC only.</td></tr>
+<tr><td><b>Run local models on the graphics card when one can</b></td><td>The models on this PC run on an NVIDIA graphics card instead of the processor. The line below names the card or what is missing, and while the card cannot run them the models run on the processor. <b>Check again</b> looks again after you installed a driver, the CUDA Toolkit or cuDNN. See <a href="native-models.html#gpu">Processor or graphics card</a>.</td></tr>
+<tr><td><b>Models on this PC</b></td><td>The folder the models are stored in, with <b>Open folder</b>, the runtime the models run on, and <b>Models&hellip;</b>, which opens the <a href="native-models.html">model manager</a>.</td></tr>
+<tr><td><b>Fill sections to the end</b></td><td>When one run of the model does not reach the end of a section of a <a href="song-plan.html">song build</a>, a second run continues the missing bars. On by default.</td></tr>
+</table>
 
 <hr>
 
@@ -651,6 +677,7 @@ If the AI produces unexpected results, open the log to inspect the raw JSON sent
 <li><a href="midipilot-modes.html">MidiPilot Modes and Conversations</a> - what the mode, streaming, and reasoning settings on this page actually switch between.</li>
 <li><a href="midipilot-ffxiv.html">MidiPilot in FFXIV Bard Mode</a> - what the FFXIV Mode setting turns on.</li>
 <li><a href="midipilot-tools.html">MidiPilot AI Tools Reference</a> - every tool Agent mode can call, and the MCP server that exposes the same set.</li>
+<li><a href="native-models.html">Models on This PC</a> - the models the MIDI Models page sets the device and the folder for.</li>
 </ul>
 
 </main>

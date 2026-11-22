@@ -89,8 +89,8 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     _runtimeButton = new QPushButton(this);
     _runtimeGpuButton = new QPushButton(this);
     _runtimeGpuButton->setToolTip(tr("For an NVIDIA graphics card: the runtime's GPU build with its CUDA provider. The "
-                                     "card also needs a current driver, the CUDA Toolkit 12.x and cuDNN 9 - the GPU box "
-                                     "next to \"Models...\" says what is missing."));
+                                     "card also needs a current driver, the CUDA Toolkit 12.x and cuDNN 9 - Settings > "
+                                     "MIDI Models > Device says what is missing."));
     runtimeRow->addWidget(_runtimeLabel, 1);
     runtimeRow->addWidget(_runtimeButton);
     runtimeRow->addWidget(_runtimeGpuButton);

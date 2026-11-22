@@ -134,9 +134,10 @@ sent anywhere and no quota is spent. <b>Models&hellip;</b> next to the list down
 </ul>
 
 <p>
-<b>Check</b> asks the Space whether it is running and reads its current models. The
-<b>GPU</b> box next to <b>Models&hellip;</b> moves the models on this PC from the processor to the
-graphics card. With a model on this PC chosen, the tab does not contact the Space on its own - only
+<b>Check</b> asks the Space whether it is running and reads its current models. Whether the models on
+this PC run on the processor or the graphics card is set in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>; the line at the bottom of
+the tab names it. With a model on this PC chosen, the tab does not contact the Space on its own - only
 <b>Check</b> does.
 </p>
 
@@ -283,27 +284,25 @@ every variant in the document for listening, and lets you keep one.
 <h2 id="connection">Connection and account</h2>
 
 <p>
-The <b>Connection</b> group says where the Space models run:
+What you set once lives in <a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>,
+so the tab keeps only what you choose for a run. One line at the bottom of the tab shows it:
 </p>
 
 <ul>
-<li><b>Server URL</b> and <b>Orpheus URL</b> - by default the public Hugging Face Spaces. A local copy of
-a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A
-Hugging Face address is always used over <code>https</code>, also when it is typed without
-<code>https://</code>. A server on another computer needs an <code>https</code> address; plain
-<code>http</code> is for a server on this PC. A server on another machine in your local network is
-refused over plain <code>http</code> as well - give it an <code>https</code> address. The generated
-files are fetched from the server you entered and from nowhere else.</li>
-<li><b>Account</b> - runs on a Space use the GPU quota of a Hugging Face account. Without a token they
-count against the small anonymous quota. To use your own account, save a Hugging Face provider profile
-in <b>Settings &rarr; MidiPilot AI</b> (base URL <code>https://router.huggingface.co/v1</code>) and tick
-<b>Share this token with the MidiCreator</b> on it. The runs then carry that profile's token and count
-against your own account. Sharing is your choice per profile: only the ticked profile gives its token
-to the MidiCreator, and with no profile ticked the runs are anonymous. The token travels over
-<code>https</code> only, to the Hugging Face Space entered above and to huggingface.co - never to
-another server. A Space is a program of its author, so a read-only token is the recommended choice for
-the shared profile.</li>
+<li><b>Servers</b> - where the Space models run: the public Hugging Face Spaces, or the server of a
+local copy you entered.</li>
+<li><b>Account</b> - whose Hugging Face token the runs on a Space carry: the provider profile chosen in
+the settings, or <i>anonymous</i>. Without a token the runs count against the small anonymous GPU
+quota; with one they count against your own account.</li>
+<li><b>AI tools</b> - whether MidiPilot and MCP clients may use the generator and the transcriber.</li>
+<li><b>Models on this PC</b> - whether they run on the processor or the graphics card.</li>
 </ul>
+
+<p>
+<b>Settings&hellip;</b> at the end of the line opens that settings page. A change there shows in the
+line at once; a generation that is already running keeps its server and its token, the next one uses
+the new ones.
+</p>
 
 <p>
 With a Space model, the prompt material - the selection or the bars - is sent to that server. With a
@@ -315,8 +314,9 @@ model on this PC nothing leaves the machine.
 <h2 id="ai-tools">Letting MidiPilot and MCP clients generate</h2>
 
 <p>
-The box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in the Connection
-group hands the generator to the AI: MidiPilot's Agent mode and connected MCP clients get tools to
+The box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a> hands the generator to the
+AI: MidiPilot's Agent mode and connected MCP clients get tools to
 start a generation, look at the variants, apply one, build a whole song from a plan, and transcribe a
 recording - together with a guide on how to steer the models. See
 <a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>.
@@ -336,6 +336,7 @@ then runs in the chat: the AI generates, reads the variants, and inserts the one
 <li><a href="native-models.html">Models on This PC</a> - downloading the models that run inside the editor.</li>
 <li><a href="transcribe.html">Transcribe</a> - turning a recording into MIDI.</li>
 <li><a href="resource-monitor.html">Monitor</a> - what the local models use of the processor, memory and graphics card.</li>
+<li><a href="midipilot-settings.html#midi-models">MIDI Models settings</a> - servers, Hugging Face account, AI tools and device.</li>
 <li><a href="midipilot-settings.html">MidiPilot Settings and Providers</a> - where the Hugging Face profile and its token live.</li>
 </ul>
 

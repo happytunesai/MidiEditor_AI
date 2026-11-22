@@ -19,7 +19,10 @@
  *     Only what is placed is judged (the kept channels, the section's bars);
  *     doubling is a copied line, not shared harmony; a continuation's
  *     instruments are named by document channel; the event budget follows
- *     the prompt's voices and what one run of the model writes.
+ *     the prompt's voices and what one run of the model writes - and the
+ *     density each model was measured to write (samples, moving average).
+ *     A section's empty end: the next run writes exactly the missing bars
+ *     (at most two runs), the gap read from the document.
  *  5. SongAssembly on real MidiFiles: the empty song (tracks, programs,
  *     tempo, meter, key), a compose variant placed by GM program and cut at
  *     the section end (also from its entry bar), a continuation into the
@@ -31,7 +34,9 @@
  *     note by note - an edit made meanwhile stays, also one made while the
  *     model was writing; an undo by hand is noticed; a document closed
  *     meanwhile; taking back per document. And the generated variant itself:
- *     read from memory and freed with its events.
+ *     read from memory and freed with its events. GrowingUndoStep: the runs
+ *     that fill a section's end join its undo step, an edit in between is
+ *     never swallowed.
  */
 
 #include <QtTest/QtTest>
@@ -910,6 +915,186 @@ private slots:
         QCOMPARE(SongPlan::barsFor(2048, 4.0, 9), 25);
         QCOMPARE(SongPlan::barsFor(465, 4.0, 6), 8);
         QCOMPARE(SongPlan::barsFor(10, 4.0, 9), 1);
+    }
+
+    // A model that writes denser than the default (tv2o-large: about 5 notes
+    // per voice and quarter) gets a budget that fits it, and the estimate of
+    // what one run writes follows it; a sparse model keeps the defaults. The
+    // samples it is learned from are plausible runs only.
+    void budgets_followTheLearnedDensity() {
+        QCOMPARE(SongPlan::budgetDensity(0.0), SongPlan::kBudgetPerVoiceQuarter); // nothing learned yet
+        QCOMPARE(SongPlan::budgetDensity(-1.0), 3.2);
+        QCOMPARE(SongPlan::budgetDensity(2.0), 3.2);   // sparser than the default: the default
+        QCOMPARE(SongPlan::budgetDensity(5.0), 6.0);   // 20 % slack
+        QCOMPARE(SongPlan::writtenDensity(0.0), SongPlan::kEventsPerVoiceQuarter);
+        QCOMPARE(SongPlan::writtenDensity(1.5), 2.2);
+        QCOMPARE(SongPlan::writtenDensity(5.0), 5.0);
+        // "Metal Mozart": 8 bars of 4/4, 5 voices
+        QCOMPARE(SongPlan::eventsFor(8, 4.0, 5, 2048), 576);                                // 9 x 4 x 5 x 3.2
+        QCOMPARE(SongPlan::eventsFor(8, 4.0, 5, 2048, SongPlan::budgetDensity(5.0)), 1080); // 9 x 4 x 5 x 6
+        QCOMPARE(SongPlan::eventsFor(8, 4.0, 5, 1024, SongPlan::budgetDensity(5.0)), 1024); // never past the run
+        QCOMPARE(SongPlan::barsFor(2048, 4.0, 5), 46);                                      // 2048 / 44
+        QCOMPARE(SongPlan::barsFor(2048, 4.0, 5, SongPlan::writtenDensity(5.0)), 20);       // 2048 / 100
+        QCOMPARE(SongPlan::barsFor(465, 4.0, 5, SongPlan::writtenDensity(5.0)), 4);         // the Orpheus Space
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[2], 0, 2048, SongPlan::budgetDensity(5.0)), 2040); // 17x4x5x6
+        QCOMPARE(SongPlan::defaultLength(p, p.sections[2], 0, 2048, SongPlan::budgetDensity(0.0)), 1088);
+
+        // one run's density: notes per voice and quarter over the bars it covered
+        QCOMPARE(SongPlan::densitySample(560, 7, 8, 4.0, 5), 4.0);           // 560 / (7 x 4 x 5)
+        QCOMPARE(SongPlan::densitySample(40, 8, 8, 4.0, 1), -1.0);           // too few notes to say anything
+        QCOMPARE(SongPlan::densitySample(200, 3, 8, 4.0, 5), -1.0);          // stopped early on its own
+        QCOMPARE(SongPlan::densitySample(200, 3, 8, 4.0, 5, 256), 200.0 / 60.0); // ... unless its budget ran out
+        QCOMPARE(SongPlan::densitySample(200, 4, 8, 4.0, 0), -1.0);          // no voices
+        QCOMPARE(SongPlan::densitySample(100, 1, 1, 4.0, 1), -1.0);          // 25 per voice and quarter: an error
+        // the moving average per model
+        QCOMPARE(SongPlan::nextDensity(0.0, 5.0), 5.0);   // the first sample is the value
+        QCOMPARE(SongPlan::nextDensity(5.0, 3.0), 4.4);   // 5 + 0.3 x (3 - 5)
+        QCOMPARE(SongPlan::nextDensity(4.4, -1.0), 4.4);  // an implausible sample changes nothing
+    }
+
+    // A section whose kept variant stops early: the next run continues from
+    // the first empty bar and writes exactly the missing bars - at most two
+    // runs, and none after one that added nothing.
+    void fill_nextRunWritesTheMissingBars() {
+        const int tpb = 1920, start = 2 * tpb, end = start + 8 * tpb;
+        SongPlan::FillStep f = SongPlan::nextFill(start, end, tpb, 2, 0);
+        QVERIFY(f.ok());
+        QCOMPARE(f.fromTick, start + 6 * tpb);
+        QCOMPARE(f.bars, 2);
+        // the second run, for the bar the first one did not reach
+        f = SongPlan::nextFill(start, end, tpb, 1, 1, 40);
+        QVERIFY(f.ok());
+        QCOMPARE(f.fromTick, start + 7 * tpb);
+        QCOMPARE(f.bars, 1);
+        QVERIFY(!SongPlan::nextFill(start, end, tpb, 0, 0).ok());     // the section is full
+        QVERIFY(!SongPlan::nextFill(start, end, tpb, 1, 2, 40).ok()); // two runs are the most
+        QVERIFY(!SongPlan::nextFill(start, end, tpb, 2, 1, 0).ok());  // the run before gained nothing
+        QVERIFY(!SongPlan::nextFill(start, end, tpb, 8, 0).ok());     // nothing of it to continue from
+        QVERIFY(!SongPlan::nextFill(start, end, tpb, 12, 0).ok());
+        QVERIFY(!SongPlan::nextFill(start, end, 0, 2, 0).ok());
+        QCOMPARE(SongPlan::kMaxFillRuns, 2);
+    }
+
+    // The gap is read from the document, as the score counts it: pitched notes
+    // cover the bars they sound in, drums count only when nothing pitched
+    // plays, and only notes that start in the section are its own.
+    void emptyBarsAtEnd_readsTheDocument() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        QVERIFY(song);
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        const int tpb = 1920, start = tpb, end = start + 4 * tpb; // a section of bars 2-5
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb), 4); // nothing there
+        song->channel(9)->insertNote(36, start + 3 * tpb, start + 3 * tpb + 30, 100, tracks.value(9), false);
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb), 0); // drums alone count
+        // the fiddle from the section's first bar, held into its second: the pitched notes decide
+        song->channel(1)->insertNote(64, start, start + tpb + 960, 90, tracks.value(1), false);
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb), 2);
+        // a note that ends where a bar begins does not sound in it
+        song->channel(2)->insertNote(50, start + tpb, start + 2 * tpb, 90, tracks.value(2), false);
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb), 2);
+        // only some channels: the guitar's, a silent one, the drums alone
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb, {2}), 2);
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb, {3}), 4);
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb, {9}), 0);
+        // a note of the bars before that sounds into the section is not the section's
+        song->channel(0)->insertNote(60, 0, start + 3 * tpb, 90, tracks.value(0), false);
+        QCOMPARE(SongAssembly::emptyBarsAtEnd(song, start, end, tpb), 2);
+    }
+
+    // The section's variant and the runs that fill its end are one undo step;
+    // an edit made in between is never swallowed into it.
+    void growingUndoStep_theFillsJoinTheSection() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        Protocol *protocol = song->protocol();
+        const int steps = protocol->stepsBack();
+        const QString label = QStringLiteral("Song: Chorus (v3)");
+        // a part that writes the fiddle (channel 1) from \a from to the range's end
+        auto part = [&b](const QList<int> &pitches, int from) {
+            const QByteArray smf = variantSmf(pitches);
+            return [&b, smf, from]() {
+                MidiFile *variant = MidiFile::fromSmf(smf);
+                if (!variant) return -1;
+                const int notes = SongAssembly::placeComposed(b.song, variant, b.layout, b.tracks, from, kEnd,
+                                                              QStringLiteral("Song: Chorus (end, v1)"));
+                MidiFile::destroyDetached(variant);
+                return notes;
+            };
+        };
+        GrowingUndoStep none;
+        QCOMPARE(none.add(part({79}, kStart)), -1); // nothing started
+        QCOMPARE(protocol->stepsBack(), steps);
+
+        QCOMPARE(fillWith(b, {74, 76}, label)(), 2); // the section's variant: one step
+        QCOMPARE(protocol->stepsBack(), steps + 1);
+        GrowingUndoStep section;
+        section.start(song, label);
+        QVERIFY(section.isLast());
+        bool joined = false;
+        QCOMPARE(section.add(part({79}, kStart + 1920), &joined), 1);
+        QVERIFY(joined);
+        QCOMPARE(protocol->stepsBack(), steps + 1); // still one step, named as the section's
+        QCOMPARE(protocol->undoStep(steps)->description(), label);
+        // undone and redone by hand: still the section's step
+        protocol->undo(false);
+        protocol->redo(false);
+        QVERIFY(section.isLast());
+        QCOMPARE(section.add(part({81}, kStart + 2880), &joined), 1);
+        QVERIFY(joined);
+        QCOMPARE(protocol->stepsBack(), steps + 1);
+        // a part that writes nothing records nothing
+        QCOMPARE(section.add([]() { return 0; }, &joined), 0);
+        QVERIFY(!joined);
+        QCOMPARE(protocol->stepsBack(), steps + 1);
+        // one undo takes the whole section back
+        protocol->undo(false);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67}));
+        QCOMPARE(protocol->stepsBack(), steps);
+
+        // an edit in between: the fill becomes a step of its own, the next part joins that one
+        QCOMPARE(fillWith(b, {74}, label)(), 1);
+        section.start(song, label);
+        userStep(b);
+        QVERIFY(!section.isLast());
+        const int before = protocol->stepsBack();
+        QCOMPARE(section.add(part({79}, kStart + 1920), &joined), 1);
+        QVERIFY(!joined);
+        QCOMPARE(protocol->stepsBack(), before + 1);
+        QVERIFY(section.isLast());
+        QCOMPARE(section.add(part({81}, kStart + 2880), &joined), 1);
+        QVERIFY(joined);
+        QCOMPARE(protocol->stepsBack(), before + 1);
+        protocol->undo(false); // the two fills - the variant and the edit stay
+        QVERIFY(!noteWith(song, 1, 79));
+        QVERIFY(!noteWith(song, 1, 81));
+        QVERIFY(noteWith(song, 1, 74));
+        QCOMPARE(pitchesOn(song, 2), QList<int>({40}));
+
+        // started with a step that is not the last one: the first part stays apart
+        GrowingUndoStep late;
+        late.start(song, label, false);
+        QVERIFY(!late.isLast());
+        section.clear();
+        QVERIFY(!section.isLast());
+    }
+
+    // Asked before a picked variant is kept: is its step still the last one?
+    void tentative_stepIsLast_beforeKeep() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        QVERIFY(!placement.stepIsLast());
+        QCOMPARE(placement.place(b.song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QVERIFY(placement.stepIsLast());
+        userStep(b);
+        QVERIFY(!placement.stepIsLast());
+        placement.keep();
+        QVERIFY(!placement.stepIsLast());
     }
 
     // ---- 5. assembly -----------------------------------------------------------------

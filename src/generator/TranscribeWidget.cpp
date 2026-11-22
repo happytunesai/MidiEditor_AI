@@ -3,7 +3,7 @@
 #include "GeneratorService.h"
 #include "MuScriptorGenerator.h"
 #include "MuScriptorTokens.h"
-#include "NativeDevice.h"
+#include "MidiModelsSettingsWidget.h"
 #include "NativeModels.h"
 #include "NativeModelsDialog.h"
 #include "SongBuilder.h"
@@ -168,11 +168,23 @@ void TranscribeWidget::buildUi() {
         dialog.exec();
         // a transcription model that was just installed is the one to use
         if (dialog.chooseInstalled(_model, {NativeModels::Family::MuScriptor})) updateUi();
+        // what was missing for the graphics card may be there now
+        MidiModelsSettings::recheckDevice();
     });
     modelRow->addWidget(models);
-    _gpu = NativeModelsDialog::deviceBox(content);
-    modelRow->addWidget(_gpu);
     form->addRow(tr("Model:"), modelRow);
+    // Processor or graphics card is one setting for all three tabs, on the
+    // Settings page "MIDI Models": the tab names it and links there.
+    _deviceInfo = new QLabel(content);
+    _deviceInfo->setTextFormat(Qt::RichText);  // updateDeviceInfo() escapes the device name
+    _deviceInfo->setWordWrap(true);
+    _deviceInfo->setStyleSheet(QStringLiteral("color: gray;"));
+    form->addRow(QString(), _deviceInfo);
+    connect(_deviceInfo, &QLabel::linkActivated, this, [this]() {
+        if (_mainWindow) _mainWindow->openConfigOnMidiModelsTab();
+    });
+    connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { updateDeviceInfo(); });
+    connect(MidiModelsSettings::instance(), &MidiModelsSettings::changed, this, [this]() { updateDeviceInfo(); });
 
     root->addLayout(form);
 
@@ -721,10 +733,20 @@ void TranscribeWidget::showEvent(QShowEvent *event) {
                               .arg(TranscribeService::readableEndings().join(QStringLiteral(", ")))
                               .arg(TranscribeService::kMaxMinutes));
     }
-    if (_gpu) {
-        NativeModelsDialog::refreshDeviceBox(_gpu, _gpu->property("checkedOnce").toBool()
-                                                       && !NativeDevice::check().usable);  // installed meanwhile?
+    // what the check found the first time; looked for again after "Models..."
+    // and by "Check again" in the Settings - not on every visit of the tab
+    updateDeviceInfo();
+}
+
+void TranscribeWidget::updateDeviceInfo() {
+    // Only while visible: the device's name can run the graphics card check,
+    // which loads the CUDA runtime - showEvent() asks again.
+    if (!_deviceInfo || !isVisible()) {
+        return;
     }
+    _deviceInfo->setText(tr("Runs on the %1. <a href=\"settings\">Settings...</a>")
+                             .arg(MidiModelsSettings::deviceName().toHtmlEscaped()));
+    _deviceInfo->setToolTip(MidiModelsSettings::deviceToolTip());
 }
 
 void TranscribeWidget::dragEnterEvent(QDragEnterEvent *event) {

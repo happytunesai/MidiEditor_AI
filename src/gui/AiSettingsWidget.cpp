@@ -6,6 +6,8 @@
 #include "../ai/ProviderProfileStore.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 #include "../generator/GeneratorAccount.h"
+#include "../generator/MidiModelsSettingsWidget.h"
+#include "SettingsDialog.h"
 #endif
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -104,35 +106,26 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    // MidiCreator: its models run on Hugging
-    // Face too, so a Hugging Face profile can share its token with it - one
-    // key in the Settings for both. The box is the only way a token reaches
-    // the Spaces: they are other authors' programs, so nothing is shared
-    // without this choice. Shown only for a profile on such a host.
-    _shareWithCreator = new QCheckBox(tr("Share this token with the MidiCreator"), this);
-    _shareWithCreator->setToolTip(
-        tr("The MidiCreator's Space models run on Hugging Face as well. With this\n"
-           "box ticked, this profile's token is sent over https to the Hugging\n"
-           "Face Spaces set in the MidiCreator's Connection group and to\n"
-           "huggingface.co (never to another server), and the runs count against\n"
-           "your account's GPU quota instead of the small anonymous one.\n"
-           "A Space is another author's program: a read-only token is enough\n"
-           "for it and the recommended choice.\n"
-           "Without a ticked profile no token is sent and the runs are\n"
-           "anonymous. Stored right away."));
-    _shareWithCreator->setVisible(false);
-    layout->addWidget(_shareWithCreator, row, 1, 1, 2);
+    // The MIDI models' Space runs are on Hugging Face too, so a Hugging Face
+    // profile can lend them its token - one key in the Settings for both.
+    // Which profile does is chosen on the "MIDI Models" page (the one place
+    // a token is handed to a Space, another author's program); this line
+    // only says so under a profile that could, so the relation stays visible
+    // where the token is entered.
+    _creatorShareHint = new QLabel(this);
+    _creatorShareHint->setWordWrap(true);
+    _creatorShareHint->setTextFormat(Qt::RichText);
+    _creatorShareHint->setStyleSheet("color: gray; font-size: 11px;");
+    _creatorShareHint->setVisible(false);
+    layout->addWidget(_creatorShareHint, row, 1, 1, 2);
     row++;
-    connect(_shareWithCreator, &QCheckBox::toggled, this, [this](bool on) {
-        const QString name = _providerProfileCombo ? _providerProfileCombo->currentData().toString()
-                                                   : QString();
-        if (name.isEmpty())
-            return;
-        if (on)
-            GeneratorAccount::setSharedProfile(name);
-        else if (GeneratorAccount::sharedProfile() == name)
-            GeneratorAccount::setSharedProfile(QString());
+    connect(_creatorShareHint, &QLabel::linkActivated, this, [this]() {
+        // like a click on the list: this page is accepted first
+        if (auto *dialog = qobject_cast<SettingsDialog *>(window()))
+            dialog->goToPageByType<MidiModelsSettingsWidget>();
     });
+    connect(MidiModelsSettings::instance(), &MidiModelsSettings::changed,
+            this, [this]() { updateCreatorShare(); });
 #endif
 
     // Provider selection
@@ -1557,16 +1550,23 @@ void AiSettingsWidget::onProviderProfileSelected(int /*index*/)
 void AiSettingsWidget::updateCreatorShare()
 {
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    if (!_shareWithCreator || !_providerProfileCombo)
+    if (!_creatorShareHint || !_providerProfileCombo)
         return;
     const QString name = _providerProfileCombo->currentData().toString();
     bool ok = false;
     const ProviderProfileStore::Profile p =
         name.isEmpty() ? ProviderProfileStore::Profile() : ProviderProfileStore::load(name, &ok);
     const bool eligible = ok && GeneratorAccount::canShare(p.baseUrl);
-    _shareWithCreator->setVisible(eligible);
-    const QSignalBlocker block(_shareWithCreator);
-    _shareWithCreator->setChecked(eligible && GeneratorAccount::sharedProfile() == name);
+    _creatorShareHint->setVisible(eligible);
+    if (!eligible)
+        return;
+    const QString page = QStringLiteral("<a href=\"midi-models\">%1</a>").arg(tr("MIDI Models"));
+    _creatorShareHint->setText(
+        GeneratorAccount::sharedProfile() == name
+            ? tr("The MIDI models (MidiCreator, Song Plan) run on the Spaces with this profile's "
+                 "token - chosen on the %1 page.").arg(page)
+            : tr("The MIDI models (MidiCreator, Song Plan) can run on the Spaces with this "
+                 "profile's token: choose it on the %1 page.").arg(page));
 #endif
 }
 
@@ -1774,14 +1774,16 @@ void AiSettingsWidget::onSaveProviderProfile()
         // new name took its own copy over a few lines above, so nothing the
         // user can see is lost.
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-        // The MidiCreator's token mark names a profile: left on the old name,
-        // the runs would turn anonymous, and a profile created later under
-        // that name would be shared without its box ever being ticked. The
+        // The MIDI models' token choice names a profile: left on the old
+        // name, the runs would turn anonymous, and a profile created later
+        // under that name would be shared without anyone choosing it. The
         // new profile is the same endpoint (matchesEndpoint above), so the
-        // mark moves with it.
+        // choice moves with it.
         if (ProviderProfileStore::normalizeName(GeneratorAccount::sharedProfile())
-            == ProviderProfileStore::normalizeName(editing))
+            == ProviderProfileStore::normalizeName(editing)) {
             GeneratorAccount::setSharedProfile(name);
+            MidiModelsSettings::instance()->notifyChanged();
+        }
 #endif
     }
 
@@ -1822,8 +1824,10 @@ void AiSettingsWidget::onDeleteProviderProfile()
     ProviderProfileStore::remove(name);
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     if (ProviderProfileStore::normalizeName(GeneratorAccount::sharedProfile())
-        == ProviderProfileStore::normalizeName(name))
+        == ProviderProfileStore::normalizeName(name)) {
         GeneratorAccount::setSharedProfile(QString());
+        MidiModelsSettings::instance()->notifyChanged();
+    }
 #endif
     // The selection cannot point at a profile that is gone. It degrades to the
     // plain provider - never to a sibling profile that shares the endpoint,

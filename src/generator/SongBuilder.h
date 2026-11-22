@@ -12,8 +12,8 @@
  *    compose -> one generation with the section's instruments, placed at its
  *    bar; continue -> the last bars of the song continued; repeat -> a copy of
  *    an earlier section (no generation). Each section is one undo step (a
- *    variation the score or the language model picked two: the bars it takes
- *    over, then the new part); the section markers come last.
+ *    variation too: the bars it takes over and the new part are joined); the
+ *    section markers come last.
  * 3. Per section the 8 variants are scored (SongPlan::scoreVariant) and, if
  *    asked, the language model picks one from their summaries and the
  *    section's intent. Or the user picks (Song Plan tab): the build waits,
@@ -21,6 +21,13 @@
  *    one undo step that the next one takes back - TentativePlacement: only
  *    the notes it put in go again, whatever else was written into the bars
  *    stays), choose() keeps one - the next section is built on it.
+ * 4. One run of a model often stops before a section ends (a dense model, a
+ *    Space that writes few tokens). When the kept variant leaves one whole
+ *    bar or more empty at the section's end, up to two more runs continue the
+ *    song from the first empty bar, and the score's best variant fills the
+ *    missing bars - joined into the section's undo step (GrowingUndoStep; a
+ *    song edited meanwhile keeps its edit, the fill becomes a step of its
+ *    own). Generator/fill_sections switches it off (fillSectionsEnabled()).
  * A failed section (quota, network) stops the build; resume() continues from
  * there. A song whose tab is closed ends its build. One build at a time; the
  * panel and the build_song tool share the instance.
@@ -57,9 +64,13 @@ public:
         int firstBar = 0;
         int bars = 0;
         int notes = 0;
-        /** Bars at the section's end that the placed variant left empty (it
-         *  stopped early - a section longer than one run of the model fills). */
+        /** Bars at the section's end that stayed empty (the variant stopped
+         *  early - a section longer than one run of the model fills - and the
+         *  runs that fill the end did not reach it either). */
         int emptyBarsAtEnd = 0;
+        /** Bars at the section's end that more runs wrote after the variant. */
+        int filledBars = 0;
+        int fillRuns = 0;  ///< the runs that added notes there
         QString how;   ///< "compose v5 - AI: strong anthem melody", "repeat of Chorus (+2)"
     };
 
@@ -98,6 +109,11 @@ public:
     static QString languageModelProfile();
     static QString languageModelModel();
     static void setLanguageModel(const QString &profile, const QString &model);
+
+    /** Sections (and MidiPilot Creator ranges) whose kept variant stops early
+     *  are filled to their end with more runs (Generator/fill_sections,
+     *  default on). */
+    static bool fillSectionsEnabled();
 
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
@@ -171,14 +187,39 @@ private:
     bool prepareLanguageModel();
 
     void runSection();
-    void startGeneration(const MidiComposerBackend::Request &request,
-                         const MidiSnippet::Result &prompt);
+    /** Starts a run for the section (\a fill: one that fills its end); false
+     *  when it could not start - a section's run then fails the build, a fill
+     *  only says so. */
+    bool startGeneration(const MidiComposerBackend::Request &request,
+                         const MidiSnippet::Result &prompt, bool fill = false);
     void onGenerated(const GeneratorService::Job &job);
     void askLanguageModel(const GeneratorService::Job &job, int bestByScore);
     void place(const GeneratorService::Job &job, int variant, const QString &why);
     /** Puts \a variant into the song at the current section: its notes, -1 on error. */
     int placeVariant(const GeneratorService::Job &job, int variant, QString *error);
-    void completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why);
+    /** The section's variant is in the song (\a stepIsLast: its undo step is
+     *  the last one, so fills can join it): the run's density is learned, then
+     *  its end is filled or the section is done. */
+    void completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why,
+                         bool stepIsLast);
+    /** Fills the section's empty end with one more run, or completes it. */
+    void fillOrFinishSection();
+    /** Starts the run that writes \a step's bars; false = none started. */
+    bool startFill(const SongPlan::FillStep &step);
+    void onFillGenerated(const GeneratorService::Job &job);
+    /** One fill variant into the gap on \a channels: its notes, -1 on error. */
+    int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error);
+    /** The section's result as the song holds it now (empty and filled bars);
+     *  ends the filling. */
+    SectionResult finalResult();
+    /** The channels the section's placement writes (empty = every channel). */
+    QSet<int> sectionChannels() const;
+    /** SongAssembly::emptyBarsAtEnd() of the section, on its channels. */
+    int sectionEmptyBars() const;
+    /** Records the density of the section's run (\a variant was kept). */
+    void learnRunDensity(const GeneratorService::Job &job, int variant);
+    /** Adds the result and moves to the next section (without starting it). */
+    void appendResult(const SectionResult &result);
     void advance(const SectionResult &result);
     void offerPick(const GeneratorService::Job &job, int suggested, const QString &suggestion);
     /** The variant put in for listening goes again (undo while its step is
@@ -230,6 +271,7 @@ private:
     int _varyKeepTicks = 0;            ///< vary: the original's bars taken over, in song ticks
     QSet<int> _sectionChannels;        ///< continue with its own band: the channels that play
     int _runBars = 0;                  ///< bars one run fills when that is less than the section needs; 0 = enough
+    int _runVoices = 0;                ///< voices the section's run was budgeted for (its density)
     QVector<double> _songProfile;      ///< pitch classes of the song so far (continuity score)
     QList<SongPlan::Score> _scores;
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
@@ -246,6 +288,20 @@ private:
     TentativePlacement _placement;     ///< the variant that is in the song for listening
     QMetaObject::Connection _songWatch; ///< the song's destroyed()
     QHash<int, int> _placedNotes;      ///< variant -> notes it placed when it was tried
+
+    // filling the section's end after its variant is in the song
+    bool _filling = false;             ///< a fill run is generating
+    SectionResult _pending;            ///< the section's result until its end is filled
+    QString _sectionModel;             ///< the model that wrote the kept variant
+    GrowingUndoStep _sectionStep;      ///< the variant's undo step, which the fills join
+    int _fillsDone = 0;                ///< fill runs that came back
+    int _fillNotes = -1;               ///< notes the last fill added (-1 = none ran yet)
+    int _fillRunsUsed = 0;             ///< fill runs that added notes
+    int _emptyBefore = 0;              ///< empty bars at the end before the first fill
+    int _fillFrom = 0;                 ///< the running fill: where the gap starts
+    int _fillBars = 0;                 ///< ... its bars
+    int _fillVoices = 0;               ///< ... the voices it was budgeted for
+    QSet<int> _fillChannels;           ///< ... the channels it writes
 };
 
 #endif // SONGBUILDER_H

@@ -106,6 +106,14 @@ int removeNotes(MidiFile *song, int from, int to, const QString &label,
 /** How many notes (channels 0-15, or only \a onlyChannels) start in [from, to). */
 int notesStartingIn(MidiFile *song, int from, int to, const QSet<int> &onlyChannels = {});
 
+/** The whole bars at the end of [from, to) (bars of \a ticksPerBar, counted
+ *  from \a from) after the last one a note starting in the range sounds in -
+ *  the measure of the variant score's emptyTailBars, read from the document:
+ *  pitched notes cover the bars they sound in, drums count only when nothing
+ *  pitched plays. Channels 0-15, or only \a onlyChannels. All bars when no
+ *  note starts there. */
+int emptyBarsAtEnd(MidiFile *song, int from, int to, int ticksPerBar, const QSet<int> &onlyChannels = {});
+
 /** For writing into an existing document: per channel 0-15 the track with
  *  the most notes on it starting in [from, to), else in the whole document,
  *  else a track assigned that channel (the first track, which holds the

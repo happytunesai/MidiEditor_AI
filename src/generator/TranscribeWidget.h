@@ -56,11 +56,16 @@ private:
     void useFoundInstruments();
     void setStatus(const QString &text, bool error = false);
     QStringList checkedInstruments() const;
+    /** Where the transcription runs, under the model row (only while the tab
+     *  is visible: naming it can run the graphics card check). */
+    void updateDeviceInfo();
 
     MainWindow *_mainWindow = nullptr;
     QLineEdit *_file = nullptr;
     QComboBox *_model = nullptr;
-    QCheckBox *_gpu = nullptr;
+    /// Processor or graphics card, with a link to Settings > MIDI Models
+    /// (where it is chosen, for all three tabs).
+    QLabel *_deviceInfo = nullptr;
     QRadioButton *_auto = nullptr;
     QRadioButton *_only = nullptr;
     QListWidget *_instruments = nullptr;

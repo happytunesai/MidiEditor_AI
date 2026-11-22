@@ -693,7 +693,7 @@ private slots:
         const QString raw = QStringLiteral("CUDA failure 2: out of memory ; GPU=0\nstack trace line");
         const QString gpu = runError(QStringLiteral("Transcription"), raw, true);
         QVERIFY(gpu.startsWith(QStringLiteral("Transcription stopped: the graphics card ran out of memory.")));
-        QVERIFY(gpu.contains(QStringLiteral("untick GPU")));
+        QVERIFY(gpu.contains(QStringLiteral("Settings > MIDI Models > Device")));
         QVERIFY(gpu.contains(QStringLiteral("Monitor tab")));
         QVERIFY(gpu.contains(QStringLiteral("(ONNX Runtime: CUDA failure 2: out of memory ; GPU=0)")));   // first line only
         QVERIFY(!gpu.contains(QStringLiteral("stack trace")));

@@ -113,8 +113,9 @@ private:
      *  validates \ref _selectedProviderProfile only, it never looks for another
      *  profile that happens to describe the same values. */
     void updateProviderProfileSelection();
-    /** MidiCreator: show "Share this token with the MidiCreator"
-     *  for a Hugging Face profile (no-op in builds without the generator). */
+    /** MIDI models: under a Hugging Face profile, the line that says whether
+     *  the MIDI models use its token, with a link to the "MIDI Models" page
+     *  where that is chosen (no-op in builds without the generator). */
     void updateCreatorShare();
 
     // --- selection state: INTENT, not inference ---------------------------
@@ -208,7 +209,7 @@ private:
     QComboBox *_providerProfileCombo = nullptr;
     QPushButton *_saveProfileButton = nullptr;
     QPushButton *_deleteProfileButton = nullptr;
-    QCheckBox *_shareWithCreator = nullptr;  ///< MidiCreator builds only
+    QLabel *_creatorShareHint = nullptr;  ///< generator builds only
     /// True while a profile is being poured into the fields (suppresses the
     /// field-change handler that would otherwise flip the combo to ad-hoc).
     bool _applyingProviderProfile = false;

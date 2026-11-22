@@ -24,6 +24,8 @@
  *     the opt-in, the Creator's only in a Creator run, MCP clients never.
  * 10. The agent's primer, the notes for a result in another tab, and the
  *     selection summary a Creator message carries instead of the notes.
+ * 11. Each model's density, learned from its runs: the settings key per
+ *     model, the moving average, plausible samples only.
  *
  * Harness: the REAL MidiFile/MidiChannel/MidiTrack/Protocol/MidiEvent stack;
  * GUI periphery ODR-shimmed (Appearance, EventWidget, two MainWindow methods).
@@ -52,6 +54,7 @@
 #include "../src/generator/GeneratorAccount.h"
 #include "../src/generator/GeneratorService.h"
 #include "../src/generator/GeneratorTools.h"
+#include "../src/generator/SongPlan.h"
 #include "../src/generator/TranscribeCheck.h"
 #include "../src/generator/TranscribeTools.h"
 #include "../src/MidiEvent/TextEvent.h"
@@ -1086,6 +1089,67 @@ private slots:
         const QJsonObject cut = GeneratorService::jobSummary(job);
         QCOMPARE(cut.value("lengthAsked").toInt(), 1000);
         QCOMPARE(cut.value("lengthPerRunMaximum").toInt(), 465);
+    }
+
+    // How densely each model writes is learned from its runs: a moving average
+    // per model in the settings (where it runs is no part of the name), only
+    // from plausible runs - and the budgets ask with it.
+    void density_learnedPerModelFromItsRuns() {
+        auto s = AppPaths::settings();
+        s->remove(QStringLiteral("Generator/density"));
+        const QString large = QStringLiteral("generic pretrain model (tv2o-large) by skytnt");
+        QCOMPARE(GeneratorService::densityKey(large), QStringLiteral("tv2o-large"));
+        QCOMPARE(GeneratorService::densityKey(QStringLiteral("generic pretrain model (tv2o-medium) by skytnt with jpop lora")),
+                 QStringLiteral("tv2o-medium-jpop"));
+        QCOMPARE(GeneratorService::densityKey(QStringLiteral("Orpheus Large Base Model")),
+                 QStringLiteral("orpheus-large-base"));
+        QCOMPARE(GeneratorService::densityKey(QStringLiteral("Music-Llama-Medium (native)")),
+                 QStringLiteral("music-llama-medium"));
+        QCOMPARE(GeneratorService::densityKey(QString()), QStringLiteral("default"));
+
+        QCOMPARE(GeneratorService::learnedDensity(large), 0.0); // nothing learned yet: the defaults
+        QCOMPARE(SongPlan::budgetDensity(GeneratorService::learnedDensity(large)), SongPlan::kBudgetPerVoiceQuarter);
+        GeneratorService::recordDensity(large, 5.0);
+        QCOMPARE(GeneratorService::learnedDensity(large), 5.0);
+        GeneratorService::recordDensity(large, 3.0);
+        QCOMPARE(GeneratorService::learnedDensity(large), 4.4); // 5 + 0.3 x (3 - 5)
+        GeneratorService::recordDensity(large, -1.0);           // an implausible run changes nothing
+        QCOMPARE(GeneratorService::learnedDensity(large), 4.4);
+        QCOMPARE(s->value(QStringLiteral("Generator/density/tv2o-large")).toDouble(), 4.4);
+        QCOMPARE(SongPlan::budgetDensity(GeneratorService::learnedDensity(large)), 4.4 * 1.2);
+        // another model learns its own
+        QCOMPARE(GeneratorService::learnedDensity(QStringLiteral("generic pretrain model (tv2o-medium) by skytnt")), 0.0);
+
+        // one finished run, measured: two voices, an eighth note each all the
+        // way through 8 bars of 4/4 - 128 notes
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        for (int ch = 0; ch < 2; ++ch) {
+            QList<RawEvent> t;
+            t.append({0, 0, QByteArray(1, char(0xC0 | ch)) + char(ch == 0 ? 73 : 32)});
+            for (int i = 0; i < 64; ++i) {
+                const int pitch = 60 + ch * 12 + i % 5;
+                t.append({i * 240, 2, note(ch, pitch, true)});
+                t.append({i * 240 + 200, 1, note(ch, pitch, false)});
+            }
+            tracks.append(t);
+        }
+        GeneratorService::Job job;
+        job.mode = Mode::Compose;
+        job.request.model = QStringLiteral("Music-Llama-Medium (native)");
+        job.request.generateEvents = 256;
+        job.variants = {MidiSnippet::writeSmf(480, tracks)};
+        const QString sameModel = QStringLiteral("Music-Llama-Medium"); // on another backend
+        QCOMPARE(GeneratorService::recordRunDensity(job, 0, 0, 8, 4.0, 2), 2.0); // 128 / (8 x 4 x 2)
+        QCOMPARE(GeneratorService::learnedDensity(sameModel), 2.0);
+        // a window it covers less than half of, with room left in its budget: no sample
+        QCOMPARE(GeneratorService::recordRunDensity(job, 0, 0, 20, 4.0, 2), -1.0);
+        QCOMPARE(GeneratorService::learnedDensity(sameModel), 2.0);
+        // ... a run that used up its budget is one: the bars it covered are the measure
+        job.request.generateEvents = 160;
+        QCOMPARE(GeneratorService::recordRunDensity(job, 0, 0, 20, 4.0, 2), 2.0);
+        QCOMPARE(GeneratorService::recordRunDensity(job, 7, 0, 8, 4.0, 2), -1.0); // no such variant
+        s->remove(QStringLiteral("Generator/density"));
     }
 
     // A summary made from the metrics of the placed part describes that part:

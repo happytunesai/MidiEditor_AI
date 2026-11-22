@@ -141,6 +141,29 @@ public:
     static RunBudget runBudget(const QString &model, int promptEvents = -1);
     /** runBudget(model).promptEvents: how many prompt events \a model reads. */
     static int promptBudget(const QString &model);
+
+    // ---- how densely each model writes, learned from its runs ----
+    /** The settings name of \a model's learned density: its short mark (the
+     *  rule of AiFileNaming::modelMark - where it runs is no part of it, so a
+     *  model on this PC and on a Space share one value); "default" for the
+     *  server's default model (empty name). */
+    static QString densityKey(const QString &model);
+    /** The notes per voice and quarter \a model wrote on average so far
+     *  (Generator/density/<densityKey>); 0 = nothing learned yet. Budgets ask
+     *  with SongPlan::budgetDensity() of it. */
+    static double learnedDensity(const QString &model);
+    /** Adds one sample (SongPlan::densitySample) to \a model's moving
+     *  average; a sample of 0 or less (implausible) changes nothing. */
+    static void recordDensity(const QString &model, double sample);
+    /** Measures one finished run and records it for the model that ran
+     *  (job.request.model): the notes variant \a variantIndex wrote in a window
+     *  of \a windowBars bars from \a windowStartTick - a continue job's
+     *  DOCUMENT ticks (mapped through its prompt, as the score does), a compose
+     *  job's own ticks (its entry bar) - for \a voices voices, every channel the
+     *  model wrote counted: that is what its budget pays for. Returns the
+     *  sample, -1 when it was not plausible (and not recorded). */
+    static double recordRunDensity(const Job &job, int variantIndex, int windowStartTick, int windowBars,
+                                   double quartersPerBar, int voices);
     /** Our name for every model of both backends, midi-composer's first (from
      *  its schema once read, else empty) and Orpheus' (known names). */
     QStringList allModels() const;

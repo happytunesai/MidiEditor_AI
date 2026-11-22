@@ -572,21 +572,22 @@ QList<int> SongPlan::candidates(const QList<Score> &scores, int max, double minC
 
 namespace {
 
-// Measured on full-band output: about 2.2 events per voice and quarter note.
-constexpr double kEventsPerVoiceQuarter = 2.2;
-// What is asked for leaves some slack: too few events leave the section's
-// last bars empty, too many are only cut at the section's end. Orpheus writes
-// denser than the measure above - about 2.65 notes per voice and quarter for a
-// full band - and with 2.5 its continuations ran out about a bar before the
-// section ended; 3.2 leaves room for the denser variants too.
-constexpr double kBudgetPerVoiceQuarter = 3.2;
+// A learned density is asked for with this much slack: one run writes more or
+// less than the average, and a budget that is short ends the section early.
+constexpr double kLearnedSlack = 1.2;
+// Weight of a new sample in a model's moving average: a few runs settle it,
+// one odd run does not throw it off.
+constexpr double kDensityWeight = 0.3;
+// Densities outside this range are a measuring error, not a model.
+constexpr double kMinPlausibleDensity = 0.3;
+constexpr double kMaxPlausibleDensity = 20.0;
 
 } // namespace
 
-int SongPlan::eventsFor(int bars, double quartersPerBar, int voices, int maxEvents) {
+int SongPlan::eventsFor(int bars, double quartersPerBar, int voices, int maxEvents, double density) {
     // one bar more for a compose variant's count-in (or a continuation that starts late)
-    const double events = double(qMax(1, bars) + 1) * quartersPerBar * double(qMax(1, voices))
-                          * kBudgetPerVoiceQuarter;
+    const double perVoiceQuarter = density > 0.0 ? density : kBudgetPerVoiceQuarter;
+    const double events = double(qMax(1, bars) + 1) * quartersPerBar * double(qMax(1, voices)) * perVoiceQuarter;
     const int most = qMax(128, maxEvents);
     return qBound(128, int(std::lround(qMin(events, double(most)))), most);
 }
@@ -595,12 +596,71 @@ int SongPlan::continuedVoices(const QList<int> &promptChannels) {
     return qMax(2, int(promptChannels.size()) + (promptChannels.contains(9) ? 1 : 0));
 }
 
-int SongPlan::barsFor(int maxEvents, double quartersPerBar, int voices) {
-    const double perBar = quartersPerBar * double(qMax(1, voices)) * kEventsPerVoiceQuarter;
+int SongPlan::barsFor(int maxEvents, double quartersPerBar, int voices, double density) {
+    const double perVoiceQuarter = density > 0.0 ? density : kEventsPerVoiceQuarter;
+    const double perBar = quartersPerBar * double(qMax(1, voices)) * perVoiceQuarter;
     return perBar > 0.0 ? qMax(1, int(std::floor(double(qMax(0, maxEvents)) / perBar))) : 1;
 }
 
-int SongPlan::defaultLength(const Plan &plan, const Section &section, int promptVoices, int maxEvents) {
+double SongPlan::budgetDensity(double learned) {
+    return learned > 0.0 ? qMax(learned * kLearnedSlack, kBudgetPerVoiceQuarter) : kBudgetPerVoiceQuarter;
+}
+
+double SongPlan::writtenDensity(double learned) {
+    return learned > 0.0 ? qMax(learned, kEventsPerVoiceQuarter) : kEventsPerVoiceQuarter;
+}
+
+double SongPlan::densitySample(int notes, int coveredBars, int windowBars, double quartersPerBar, int voices,
+                               int askedEvents) {
+    if (notes < kMinDensityNotes || voices < 1 || windowBars < 1 || quartersPerBar <= 0.0) {
+        return -1.0;
+    }
+    // A run that covered only a few bars of its window may have stopped for a
+    // reason of its own (the model ended the piece): that says little about
+    // how densely the model writes. One that used up its budget did not - it
+    // is exactly the run that shows the density, however short it fell. The
+    // bars it covered are the measure either way.
+    const int covered = qMin(coveredBars, windowBars);
+    const bool budgetUsed = askedEvents > 0 && double(notes) >= 0.6 * double(askedEvents);
+    if (covered < 1 || (covered * 2 < windowBars && !budgetUsed)) {
+        return -1.0;
+    }
+    const double density = double(notes) / (double(covered) * quartersPerBar * double(voices));
+    return density >= kMinPlausibleDensity && density <= kMaxPlausibleDensity ? density : -1.0;
+}
+
+double SongPlan::nextDensity(double previous, double sample) {
+    if (sample <= 0.0) {
+        return previous;
+    }
+    return previous > 0.0 ? previous + kDensityWeight * (sample - previous) : sample;
+}
+
+SongPlan::FillStep SongPlan::nextFill(int sectionStart, int sectionEnd, int ticksPerBar, int emptyBarsAtEnd,
+                                      int fillsDone, int lastFillNotes, int maxFills) {
+    FillStep f;
+    if (ticksPerBar <= 0 || sectionEnd <= sectionStart || emptyBarsAtEnd < 1 || fillsDone >= maxFills) {
+        return f;
+    }
+    if (fillsDone > 0 && lastFillNotes <= 0) {
+        return f; // the run before gained nothing: another one would not either
+    }
+    const int bars = qMax(1, int(std::lround(double(sectionEnd - sectionStart) / double(ticksPerBar))));
+    const int empty = qMin(emptyBarsAtEnd, bars);
+    if (empty >= bars) {
+        return f; // nothing of the section is there to continue from
+    }
+    // counted from the section's start, as the empty bars are
+    f.fromTick = sectionStart + (bars - empty) * ticksPerBar;
+    if (f.fromTick >= sectionEnd) {
+        return FillStep();
+    }
+    f.bars = empty;
+    return f;
+}
+
+int SongPlan::defaultLength(const Plan &plan, const Section &section, int promptVoices, int maxEvents,
+                            double density) {
     const int most = qMax(128, maxEvents);
     if (section.length > 0) {
         return qBound(16, section.length, most);
@@ -621,7 +681,7 @@ int SongPlan::defaultLength(const Plan &plan, const Section &section, int prompt
     } else {
         voices = int(plan.band.size()) + (plan.hasDrums() ? 2 : 0);
     }
-    return eventsFor(bars, plan.quartersPerBar(), voices, most);
+    return eventsFor(bars, plan.quartersPerBar(), voices, most, density);
 }
 
 bool SongPlan::keySignature(const QString &key, int *sharps, bool *minor) {

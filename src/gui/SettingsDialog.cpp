@@ -38,6 +38,9 @@
 #ifdef MIDIEDITOR_COLLAB_ENABLED
 #include "collab/CollabSettingsWidget.h"
 #endif
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/MidiModelsSettingsWidget.h"
+#endif
 
 SettingsDialog::SettingsDialog(QString title, QSettings *settings, QWidget *parent)
     : QDialog(parent) {
@@ -110,6 +113,11 @@ SettingsDialog::SettingsDialog(QString title, QSettings *settings, QWidget *pare
     addSetting(new KeybindsSettingsWidget(this, central));
     addSetting(new PerformanceSettingsWidget(settings, central));
     addSetting(new AiSettingsWidget(settings, central));
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // next to MidiPilot AI: the generator's connection and its token profile
+    // (a provider profile of that page) belong together
+    addSetting(new MidiModelsSettingsWidget(central));
+#endif
 #ifdef MIDIEDITOR_COLLAB_ENABLED
     addSetting(new CollabSettingsWidget(settings, central));
 #endif
@@ -141,6 +149,13 @@ void SettingsDialog::setCurrentTab(int index) {
     if (index >= 0 && index < _settingsWidgets.count()) {
         _listWidget->setCurrentRow(index);
         _container->setCurrentIndex(index);
+    }
+}
+
+void SettingsDialog::goToPage(int index) {
+    if (index >= 0 && index < _settingsWidgets.count()) {
+        // rowChanged() runs from here: it accepts the page that is left first
+        _listWidget->setCurrentRow(index);
     }
 }
 
@@ -189,4 +204,10 @@ void SettingsDialog::submit() {
     // the dialog. The delete is deferred, so emitting afterwards is safe.
     close();
     emit settingsChanged();
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The generator tabs summarise their settings (account, servers, device),
+    // and a provider profile saved on the MidiPilot AI page can change whose
+    // token the runs carry: they read it all again.
+    MidiModelsSettings::instance()->notifyChanged();
+#endif
 }

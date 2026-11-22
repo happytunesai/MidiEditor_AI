@@ -17,7 +17,11 @@
  * frame (instruments, drum kit, meter, key) is the editor's own
  * (ComposeFrame) - a server's configuration only adds that server's models.
  * The jobs belong to GeneratorService - the tab also shows runs MidiPilot or
- * an MCP client started, and offers the opt-in that lets them start runs.
+ * an MCP client started.
+ * What is set once - the servers, the Hugging Face account, the opt-in that
+ * lets MidiPilot and MCP clients start runs, the device of the models on this
+ * PC - lives on the Settings page "MIDI Models"; the tab shows it in one line
+ * with a link there and follows its changes.
  */
 
 #include "MidiComposerBackend.h"
@@ -33,7 +37,6 @@
 class MainWindow;
 class MidiFile;
 class QButtonGroup;
-class QCheckBox;
 class QComboBox;
 class KnobWidget;
 class QDoubleSpinBox;
@@ -45,7 +48,6 @@ class QProgressBar;
 class QPushButton;
 class QRadioButton;
 class QSpinBox;
-class QToolButton;
 
 class MidiCreatorWidget : public QWidget {
     Q_OBJECT
@@ -71,8 +73,13 @@ private:
     void buildUi();
     void loadSettings();
     void saveSettings();
+    /** Stores the run's choices and lets the service read the servers and the
+     *  token again (no-op while a job runs). */
     void applyConnection();
-    void updateAccount();
+    /** The one-line summary of the "MIDI Models" settings. */
+    void updateConnectionLine();
+    /** A setting on the "MIDI Models" page changed. */
+    void onModelsSettingsChanged();
     void checkSpace();
     void refreshSchema(bool reportToUser);
     /** Reads the midi-composer server's configuration when its model list is
@@ -80,7 +87,8 @@ private:
      *  asks a server unasked then - Check does), and again after a while as
      *  long as it failed. */
     void readSchemaIfWanted();
-    /** The Server URL was edited: another server's models are read anew. */
+    /** The server address changed in the Settings: another server's models
+     *  are read anew (now when the tab is visible, else when it is shown). */
     void afterServerEdit();
     /** What a server's configuration adds: its models, and the meaning of
      *  instrument names that were saved from its list. */
@@ -124,6 +132,12 @@ private:
     MainWindow *_mainWindow = nullptr;
     QPointer<MidiFile> _file;
     bool _schemaLoaded = false;     ///< the server's model list is in the model box
+    /// The midi-composer server address as the tab last read it, to notice a
+    /// change on the Settings page.
+    QString _serverUrl;
+    /// The tab has been shown: from then on the summary names the device (its
+    /// check loads the CUDA runtime - not at start-up).
+    bool _shownOnce = false;
     QElapsedTimer _schemaAsked;     ///< when its configuration was last asked for
     /// Checked instruments of a session before, saved by name and not readable yet.
     QStringList _pendingInstrumentNames;
@@ -137,7 +151,6 @@ private:
     // UI
     QLabel *_spaceStatus = nullptr;
     QComboBox *_model = nullptr;
-    QCheckBox *_gpu = nullptr;  ///< native models on the graphics card
     QRadioButton *_modeContinue = nullptr;
     QRadioButton *_modeCompose = nullptr;
     QRadioButton *_modeRepitch = nullptr;
@@ -172,12 +185,9 @@ private:
     QPushButton *_playButton = nullptr;
     QPushButton *_playNewButton = nullptr;
     QPushButton *_stopButton = nullptr;
-    QToolButton *_connectionToggle = nullptr;
-    QWidget *_connectionPanel = nullptr;
-    QLineEdit *_url = nullptr;
-    QLineEdit *_orpheusUrl = nullptr;
-    QLabel *_account = nullptr;  ///< which token from the Settings the runs use (read-only)
-    QCheckBox *_aiTools = nullptr;
+    /// Servers, account, AI tools and device in one line, with a link to the
+    /// Settings page where they are set.
+    QLabel *_connection = nullptr;
 };
 
 #endif // MIDICREATORWIDGET_H

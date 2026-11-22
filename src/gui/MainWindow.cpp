@@ -158,6 +158,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "../generator/CreatorSession.h"
 #include "../generator/GeneratorService.h"
 #include "../generator/MidiCreatorWidget.h"
+#include "../generator/MidiModelsSettingsWidget.h"
 #include "../generator/ResourceMonitorWidget.h"
 #include "../generator/SongBuilder.h"
 #include "../generator/SongPlanWidget.h"
@@ -12943,6 +12944,16 @@ void MainWindow::openConfigOnMidiPilotTab() {
     // and cost a click and a hunt through eleven categories every time.
     SettingsDialog *d = buildSettingsDialog();
     d->setCurrentTabByType<AiSettingsWidget>();
+    d->show();
+}
+
+void MainWindow::openConfigOnMidiModelsTab() {
+    // The generator tabs show a one-line summary of their rarely changed
+    // settings (servers, account, AI tools, device) with a link to this page.
+    SettingsDialog *d = buildSettingsDialog();
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    d->setCurrentTabByType<MidiModelsSettingsWidget>();
+#endif
     d->show();
 }
 

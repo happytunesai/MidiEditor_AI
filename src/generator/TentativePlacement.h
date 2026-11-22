@@ -78,6 +78,10 @@ public:
     /** The placed variant, -1 = none. */
     int variant() const;
     MidiFile *file() const;
+    /** The placed variant's undo step is still the last one of its document
+     *  (nothing was recorded on top of it). Asked before keep(): a run that
+     *  fills the variant's end later joins that step (GrowingUndoStep). */
+    bool stepIsLast() const;
 
     /** Every variant placed for listening in \a file (nullptr = in any
      *  document) is taken back out. */
@@ -118,6 +122,42 @@ private:
     int _depth = 0;                 ///< undo steps right after the placement
     bool _savedBefore = false;      ///< the document was unmodified before the placement
     quint64 _marks = 0;             ///< MidiFile::changeMarks() right after the placement
+};
+
+/*
+ * One action of the user's that is written in parts: a kept variant and the
+ * runs that fill its end later (the Song Builder's section, a Creator range).
+ * Each part joins the action's undo step while that step is still the last
+ * one - so the whole of it goes with one undo. Whatever was recorded in
+ * between (an edit while the next part was generated, an undo by hand) is
+ * never swallowed: the part then becomes a step of its own, and the parts
+ * after it join that one.
+ */
+class GrowingUndoStep {
+public:
+    /** The action's step is the last one of \a file's undo stack now (just
+     *  recorded, named \a label); with \a stepIsLast false something was
+     *  recorded after it, and the first part becomes a step of its own. */
+    void start(MidiFile *file, const QString &label, bool stepIsLast = true);
+    /** Records a part: \a part writes it (with SongAssembly - the steps it
+     *  records are joined) and returns how many notes. Joined with the
+     *  action's step when that was still the last one (\a joined true), else
+     *  one step of its own, which the parts after it join. Returns \a part's
+     *  answer; -1 without a started action or document. */
+    int add(const std::function<int()> &part, bool *joined = nullptr);
+    /** The action's step is still the last one: the undo stack is as deep as
+     *  it was right after it and nothing was recorded or marked since (an
+     *  undo and redo by hand cancel out). */
+    bool isLast() const;
+    void clear();
+
+private:
+    QPointer<MidiFile> _file;
+    QString _label;
+    bool _hasStep = false;          ///< false: the next part cannot join anything
+    QString _stepName;              ///< the action's step as it was named
+    int _depth = 0;                 ///< undo steps right after it
+    quint64 _marks = 0;             ///< MidiFile::changeMarks() right after it
 };
 
 #endif // TENTATIVEPLACEMENT_H

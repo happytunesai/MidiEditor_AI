@@ -5,6 +5,7 @@
 #include "GeneratorAccount.h"
 #include "GradioClient.h"
 #include "NativeModels.h"
+#include "SongPlan.h"
 #include "TentativePlacement.h"
 
 #include "../AppPaths.h"
@@ -25,6 +26,7 @@
 #include <QJsonArray>
 #include <QMap>
 #include <QPair>
+#include <QRegularExpression>
 #include <QSettings>
 
 #include <algorithm>
@@ -419,6 +421,80 @@ GeneratorService::RunBudget GeneratorService::runBudget(const QString &model, in
 
 int GeneratorService::promptBudget(const QString &model) {
     return runBudget(model).promptEvents;
+}
+
+QString GeneratorService::densityKey(const QString &model) {
+    // The rule of AiFileNaming::modelMark, repeated here: the generator is
+    // linked without the AI file layer (its tests too).
+    QString name = model.trimmed();
+    // where it runs is no part of the model: "(native)", "(native, own)"
+    name.remove(QRegularExpression(QStringLiteral("\\s*\\((native|on this pc)[^)]*\\)"),
+                                   QRegularExpression::CaseInsensitiveOption));
+    // midi-composer's Space names its models "generic pretrain model (<model>) by <author>
+    // [with <x> lora]": the model in the brackets is the name, a LoRA its variant
+    const QRegularExpressionMatch inner = QRegularExpression(QStringLiteral("\\(([^)]+)\\)")).match(name);
+    if (inner.hasMatch()) {
+        QString mark = inner.captured(1);
+        const QRegularExpressionMatch lora =
+            QRegularExpression(QStringLiteral("with\\s+(\\S+)\\s+lora"), QRegularExpression::CaseInsensitiveOption)
+                .match(name);
+        if (lora.hasMatch()) mark += QLatin1Char('-') + lora.captured(1);
+        name = mark;
+    }
+    name.remove(QRegularExpression(QStringLiteral("\\s+model$"), QRegularExpression::CaseInsensitiveOption));
+    QString slug;
+    for (const QChar c : name.toLower()) {
+        if (c.isLetterOrNumber()) {
+            slug += c;
+        } else if (!slug.endsWith(QLatin1Char('-')) && !slug.isEmpty()) {
+            slug += QLatin1Char('-');
+        }
+    }
+    while (slug.endsWith(QLatin1Char('-'))) slug.chop(1);
+    return slug.isEmpty() ? QStringLiteral("default") : slug;
+}
+
+double GeneratorService::learnedDensity(const QString &model) {
+    bool ok = false;
+    const double value = AppPaths::settings()
+                             ->value(QStringLiteral("Generator/density/") + densityKey(model))
+                             .toDouble(&ok);
+    return ok && std::isfinite(value) && value > 0.0 ? value : 0.0;
+}
+
+void GeneratorService::recordDensity(const QString &model, double sample) {
+    if (!(sample > 0.0) || !std::isfinite(sample)) {
+        return;
+    }
+    AppPaths::settings()->setValue(QStringLiteral("Generator/density/") + densityKey(model),
+                                   SongPlan::nextDensity(learnedDensity(model), sample));
+}
+
+double GeneratorService::recordRunDensity(const Job &job, int variantIndex, int windowStartTick, int windowBars,
+                                          double quartersPerBar, int voices) {
+    const GeneratedSplice::Analysis a = analysis(job, variantIndex);
+    if (!a.ok || a.ticksPerQuarter <= 0 || windowBars < 1 || quartersPerBar <= 0.0) {
+        return -1.0;
+    }
+    int start = windowStartTick;
+    if (job.mode == MidiComposerBackend::Mode::Continue) {
+        start = int(std::lround(double(windowStartTick - job.prompt.startTick) * double(a.ticksPerQuarter)
+                                / double(qMax(1, job.prompt.ticksPerQuarter))));
+    }
+    const int ticksPerBar = qMax(1, int(std::lround(double(a.ticksPerQuarter) * quartersPerBar)));
+    const int end = start + windowBars * ticksPerBar;
+    int notes = 0, last = -1;
+    for (const GeneratedSplice::NoteInfo &n : a.notes) {
+        if (n.tick >= start && n.tick < end) {
+            ++notes;
+            last = qMax(last, n.tick);
+        }
+    }
+    const int covered = last >= 0 ? (last - start) / ticksPerBar + 1 : 0;
+    const double sample = SongPlan::densitySample(notes, covered, windowBars, quartersPerBar, voices,
+                                                  job.request.generateEvents);
+    recordDensity(job.request.model, sample);
+    return sample;
 }
 
 QStringList GeneratorService::allModels() const {

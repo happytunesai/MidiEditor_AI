@@ -359,21 +359,21 @@ void ResourceMonitorWidget::reloadEndpoints() {
     };
     QList<Endpoint> list;
 
-    // The generators: the URL in MidiCreator > Connection decides where they
+    // The generators: the server set in Settings > MIDI Models decides where they
     // run. While it points elsewhere, the local copy's usual port is probed
     // too - a server running here but unused is shown, not hidden.
     struct Generator {
         const char *id;
         QString label;
-        QString setting;  // the field in MidiCreator > Connection
+        QString setting;  // the field in Settings > MIDI Models
         QString key;
         const char *defaultUrl;
         int localPort;    // the port the local copy uses (MidiGenerators start scripts)
     };
     const Generator generators[] = {
-        {"midi-composer", tr("midi-composer"), tr("Server URL"), QStringLiteral("Generator/space_url"),
+        {"midi-composer", tr("midi-composer"), tr("midi-composer server"), QStringLiteral("Generator/space_url"),
          MidiComposerBackend::kDefaultUrl, 7860},
-        {"orpheus", tr("Orpheus"), tr("Orpheus URL"), QStringLiteral("Generator/orpheus_url"),
+        {"orpheus", tr("Orpheus"), tr("Orpheus server"), QStringLiteral("Generator/orpheus_url"),
          OrpheusBackend::kUrl, 7861},
     };
     for (const Generator &g : generators) {
@@ -396,7 +396,7 @@ void ResourceMonitorWidget::reloadEndpoints() {
         local.label = tr("%1 (local, not in use)").arg(g.label);
         local.url = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(g.localPort));
         local.companionOf = e.id;
-        local.hint = tr("To use it: MidiCreator > Connection > %1 = http://127.0.0.1:%2")
+        local.hint = tr("To use it: Settings > MIDI Models > %1 = http://127.0.0.1:%2")
                          .arg(g.setting).arg(g.localPort);
         list << local;
     }

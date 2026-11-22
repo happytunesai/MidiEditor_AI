@@ -67,8 +67,10 @@ QString toolsAndLevers() {
    unison or octaves - shared chords do not count) and sameRhythm name
    channels that are not independent; offGridPercent the onsets between the
    song's grid steps. lengthAsked / lengthPerRunMaximum say when one run
-   cannot write as much as was asked; a song section's emptyBarsAtEnd says how
-   many bars at its end stayed empty - tell the user instead of guessing. Judge variants by these numbers, not by guesses - the
+   cannot write as much as was asked. A section one run did not fill is
+   continued by up to two more runs (filledBars, fillRuns); emptyBarsAtEnd says
+   how many bars at its end stayed empty even so - tell the user instead of
+   guessing. Judge variants by these numbers, not by guesses - the
    model continues what it hears, so a looping variant loops on. Be strictest
    with the first section of a song: everything after grows from it.
 2. get_generated_variant - the notes of one variant (bar, tick, channel,
@@ -213,8 +215,8 @@ like this:
   and exclude guide it); userPicks makes the build wait for the user to listen
   and pick in the editor - only when they ask for it and sit at the editor.
 - The song opens as a new tab (the result's documentIndex): one track per band
-  instrument, section markers, each section one undo step (a variation two: the
-  bars it takes over, then the new part). You are still bound to the document
+  instrument, section markers, each section one undo step (its fills included).
+  You are still bound to the document
   you had - move to the song first (MidiPilot: switch_document with that index;
   MCP: get_editor_state), then inspect it (get_document_overview, query_events)
   and arrange it with the editing tools. A part that should sound different is

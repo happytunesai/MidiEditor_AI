@@ -99,6 +99,31 @@ public:
     }
 
     /**
+     * \brief Goes to the page whose widget is of type T while the dialog is
+     *  open - for a page that leads to another one (a link on it).
+     *
+     * Unlike setCurrentTabByType() (meant for before show()) the row is
+     * selected the way a click selects it, so the page that is left is
+     * accepted first and may refuse, as with any other change of page.
+     * \return true if a page of that type exists.
+     */
+    template <typename T>
+    bool goToPageByType() {
+        for (int i = 0; i < _settingsWidgets.count(); ++i) {
+            if (qobject_cast<T *>(_settingsWidgets.at(i))) {
+                goToPage(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * \brief Selects page \a index in the navigation list, like a click on it.
+     */
+    void goToPage(int index);
+
+    /**
      * \brief Returns the main window associated with this dialog.
      */
     MainWindow *mainWindow() const { return _mainWindow; }

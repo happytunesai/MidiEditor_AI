@@ -2,9 +2,9 @@
 
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
+#include "MidiModelsSettingsWidget.h"
 #include "ModelChoice.h"
 #include "NativeModels.h"
-#include "NativeDevice.h"
 #include "NativeModelsDialog.h"
 #include "SongBuilder.h"
 #include "VariantPickDialog.h"
@@ -168,7 +168,7 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     });
     connect(builder, &SongBuilder::finished, this, [this](const QString &summary) {
         log(summary);
-        setStatus(summary + tr(" Play it - every section is one undo step (a variation two)."));
+        setStatus(summary + tr(" Play it - every section is one undo step."));
         updateButtons();
     });
     connect(builder, &SongBuilder::failed, this, [this](const QString &error) {
@@ -177,8 +177,8 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
             text += GeneratorAccount::token().isEmpty()
                 ? tr("\nFor your own GPU quota add a Hugging Face profile in Settings > MidiPilot AI "
-                     "(base URL https://router.huggingface.co/v1) and tick \"Share this token with "
-                     "the MidiCreator\" on it, then Resume.")
+                     "(base URL https://router.huggingface.co/v1) and choose it in Settings > MIDI "
+                     "Models, then Resume.")
                 : tr("\nThe GPU quota of your Hugging Face account is used up for now - Resume "
                      "later.");
         }
@@ -472,16 +472,28 @@ void SongPlanWidget::buildUi() {
             dialog.chooseInstalled(_midiModel, {NativeModels::Family::MidiComposer, NativeModels::Family::Orpheus});
             // what was missing for the graphics card may be there now: looked
             // for again here, not on every visit of the tab
-            if (_gpu && !NativeDevice::check().usable) {
-                NativeModelsDialog::refreshDeviceBox(_gpu, true);
-            }
+            MidiModelsSettings::recheckDevice();
         });
         modelRow->addWidget(models);
-        _gpu = NativeModelsDialog::deviceBox(buildBox);  // CPU or graphics card for the native models
-        modelRow->addWidget(_gpu);
-        connect(NativeModels::instance(), &NativeModels::changed, this, [this]() { fillMidiModels(); });
+        // Processor or graphics card is one setting for all three tabs, on the
+        // Settings page "MIDI Models": the tab names it and links there.
+        _deviceInfo = new QLabel(buildBox);
+        _deviceInfo->setTextFormat(Qt::RichText);  // updateDeviceInfo() escapes the device name
+        _deviceInfo->setWordWrap(true);
+        _deviceInfo->setStyleSheet(QStringLiteral("color: gray;"));
+        connect(_deviceInfo, &QLabel::linkActivated, this, [this]() {
+            if (_mainWindow) _mainWindow->openConfigOnMidiModelsTab();
+        });
+        connect(NativeModels::instance(), &NativeModels::changed, this, [this]() {
+            fillMidiModels();
+            updateDeviceInfo();  // the device may have changed
+        });
+        connect(MidiModelsSettings::instance(), &MidiModelsSettings::changed, this, [this]() { updateDeviceInfo(); });
     }
     bl->addLayout(modelRow);
+    if (_deviceInfo) {
+        bl->addWidget(_deviceInfo);
+    }
     connect(_midiModel, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) {
         // held for this window and stored (Generator/song_midi_model): a
         // build that names no model - build_song - runs with it
@@ -519,11 +531,9 @@ void SongPlanWidget::buildUi() {
 
 void SongPlanWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
-    if (_gpu) {
-        // what the check found the first time; looked for again after
-        // "Models..." - not on every visit of the tab
-        NativeModelsDialog::refreshDeviceBox(_gpu);
-    }
+    // what the check found the first time; looked for again after
+    // "Models..." - not on every visit of the tab
+    updateDeviceInfo();
     fillLanguageModels(); // profiles and favourites may have changed in the Settings
     fillMidiModels();
     // (with a model on this PC chosen nothing asks a server unasked)
@@ -1152,4 +1162,15 @@ void SongPlanWidget::log(const QString &text) {
 void SongPlanWidget::setStatus(const QString &text, bool error) {
     const QString html = text.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"));
     _status->setText(error ? QStringLiteral("<b>%1</b>").arg(html) : html);
+}
+
+void SongPlanWidget::updateDeviceInfo() {
+    // Only while visible: the device's name can run the graphics card check,
+    // which loads the CUDA runtime - showEvent() asks again.
+    if (!_deviceInfo || !isVisible()) {
+        return;
+    }
+    _deviceInfo->setText(tr("Models on this PC run on the %1. <a href=\"settings\">Settings...</a>")
+                             .arg(MidiModelsSettings::deviceName().toHtmlEscaped()));
+    _deviceInfo->setToolTip(MidiModelsSettings::deviceToolTip());
 }
