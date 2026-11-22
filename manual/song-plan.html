@@ -272,6 +272,69 @@ runs with the same settings. See
 
 <hr>
 
+<h2 id="models">Comparing the MIDI models</h2>
+
+<p>
+The same plan, built once with each MIDI model: <i>Metal Mozart</i> - 176 BPM, D minor, a violin
+lead over harpsichord, distorted guitar and electric bass, a French horn in the chorus and the Power
+drum kit; nine sections and 72 bars, six of them written by the model, the rest repeats. The score
+picked every section, so the model is the only difference. The songs are played with the GeneralUser
+GS SoundFont, as the editor's audio export does.
+</p>
+
+<table class="info-table">
+<tr><th>MIDI model</th><th>Runs on</th><th>Build</th><th>Notes</th><th>Listen</th></tr>
+<tr>
+<td><b>midi-composer tv2o-medium</b><br><span style="font-size:0.85em; color:var(--text-muted)">Dense and guitar-driven; violin and harpsichord play the tune in unison.</span></td>
+<td>this PC</td><td>2:15</td><td>4,522</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with midi-composer tv2o-medium"><source src="wav/metal-mozart/metal-mozart.midi-composer-tv2o-medium.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.midi-composer-tv2o-medium.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Music-Llama-Medium</b><br><span style="font-size:0.85em; color:var(--text-muted)">Light and airy: drums in front, violin and harpsichord, the bass almost silent.</span></td>
+<td>this PC</td><td>2:27</td><td>1,878</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Music-Llama-Medium"><source src="wav/metal-mozart/metal-mozart.music-llama-medium.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.music-llama-medium.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Orpheus medium</b><br><span style="font-size:0.85em; color:var(--text-muted)">Bass and harpsichord carry it, drums all the way; the most varied melodies.</span></td>
+<td>this PC</td><td>3:18</td><td>1,862</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Orpheus medium"><source src="wav/metal-mozart/metal-mozart.orpheus-medium-4bit.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.orpheus-medium-4bit.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Orpheus large (quality fine-tune)</b><br><span style="font-size:0.85em; color:var(--text-muted)">The most even band: all five instruments with a similar share.</span></td>
+<td>this PC</td><td>4:15</td><td>2,224</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Orpheus large (quality fine-tune)"><source src="wav/metal-mozart/metal-mozart.orpheus-large-ft-4bit.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.orpheus-large-ft-4bit.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>tv2o-medium J-pop</b><br><span style="font-size:0.85em; color:var(--text-muted)">Harpsichord-led and bright, little guitar.</span></td>
+<td>midi-composer Space</td><td>2:12</td><td>2,376</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with tv2o-medium J-pop"><source src="wav/metal-mozart/metal-mozart.tv2o-medium-jpop.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.tv2o-medium-jpop.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>tv2o-medium Touhou</b><br><span style="font-size:0.85em; color:var(--text-muted)">Driving drums and guitar, a steady game-music feel.</span></td>
+<td>midi-composer Space</td><td>2:16</td><td>2,035</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with tv2o-medium Touhou"><source src="wav/metal-mozart/metal-mozart.tv2o-medium-touhou.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.tv2o-medium-touhou.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>tv2o-large (Music-Llama)</b><br><span style="font-size:0.85em; color:var(--text-muted)">The densest: walls of guitar and harpsichord.</span></td>
+<td>midi-composer Space</td><td>3:05</td><td>5,532</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with tv2o-large (Music-Llama)"><source src="wav/metal-mozart/metal-mozart.tv2o-large.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.tv2o-large.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Orpheus large (base)</b><br><span style="font-size:0.85em; color:var(--text-muted)">Bass and drums drive a full, energetic band.</span></td>
+<td>Orpheus Space</td><td>4:26</td><td>3,356</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Orpheus large (base)"><source src="wav/metal-mozart/metal-mozart.orpheus-large-base.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.orpheus-large-base.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+</table>
+
+<p>
+A build time runs from the start to the finished song; the models on this PC ran on the graphics
+card, and a Space's time depends on how busy it is. The Orpheus builds have their first
+section - a new idea - written by a midi-composer model (on this PC or on its Space), since Orpheus
+continues music. Each build gives other songs: the variants are drawn anew every time.
+</p>
+
+<hr>
+
 <h2 id="see-also">See also</h2>
 
 <ul>
