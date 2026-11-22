@@ -161,6 +161,26 @@ private slots:
                  QStringLiteral("fast4bit 2 (native, own)"));
     }
 
+    // Which models also run online on a Space - the "Also as Space" column.
+    void startingList_alsoOnASpace() {
+        QHash<QString, QString> space, model;
+        for (const NativeModels::CatalogEntry &e : NativeModels::catalog()) {
+            space.insert(e.id, e.space);
+            model.insert(e.id, e.spaceModel);
+            QCOMPARE(e.space.isEmpty(), e.spaceModel.isEmpty());
+        }
+        QCOMPARE(space.value(QStringLiteral("tv2o-medium")), QStringLiteral("midi-composer"));
+        QCOMPARE(model.value(QStringLiteral("tv2o-medium-jpop")),
+                 QStringLiteral("generic pretrain model (tv2o-medium) by skytnt with jpop lora"));
+        QCOMPARE(model.value(QStringLiteral("music-llama")), QStringLiteral("generic pretrain model (tv2o-large) by asigalov61"));
+        QCOMPARE(space.value(QStringLiteral("orpheus-medium")), QStringLiteral("Orpheus"));
+        QCOMPARE(model.value(QStringLiteral("orpheus-large-ft")), QStringLiteral("Orpheus Large Fine-Tuned Model"));
+        // only on this PC: no Space runs them
+        QVERIFY(space.value(QStringLiteral("muscriptor-small")).isEmpty());
+        QVERIFY(space.value(QStringLiteral("beat-this")).isEmpty());
+        QVERIFY(space.value(QStringLiteral("bread-tv2o-medium")).isEmpty());
+    }
+
     void startingList() {
         QSet<QString> ids, repos;
         int builtIn = 0;

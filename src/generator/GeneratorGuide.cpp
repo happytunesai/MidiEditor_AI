@@ -127,9 +127,8 @@ instruments, rhythm and density.
   (default, broad), "... by skytnt with jpop lora" (J-pop), "... by skytnt with
   touhou lora" (Touhou game music), "generic pretrain model (tv2o-large) by
   asigalov61", "generic pretrain model (tv2o-medium) by asigalov61",
-  "generic pretrain model (tv2o-medium) by breadlicker45", "generic pretrain
-  model (tv1-medium) by skytnt" (older). Unknown names are refused with the
-  current list.
+  "generic pretrain model (tv1-medium) by skytnt" (older). Unknown names are
+  refused with the current list.
 )GUIDE")
     + QStringLiteral(R"GUIDE(
 ### Lever 3 - Randomness

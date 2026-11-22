@@ -260,6 +260,30 @@ QList<NativeModels::CatalogEntry> NativeModels::catalog() {
     };
     QList<CatalogEntry> entries = builtIn;
     entries << projectExports();
+    // The models the two public Spaces also run (their model tables as of 2026-11;
+    // the Space reports its current list itself when it is asked): the same
+    // weights online, no download - the prompt bars then go to the Space.
+    static const struct {
+        const char *id;
+        const char *space;
+        const char *model;
+    } kOnSpace[] = {
+        {"tv2o-medium", "midi-composer", "generic pretrain model (tv2o-medium) by skytnt"},
+        {"tv2o-medium-jpop", "midi-composer", "generic pretrain model (tv2o-medium) by skytnt with jpop lora"},
+        {"tv2o-medium-touhou", "midi-composer", "generic pretrain model (tv2o-medium) by skytnt with touhou lora"},
+        {"music-llama", "midi-composer", "generic pretrain model (tv2o-large) by asigalov61"},
+        {"music-llama-medium", "midi-composer", "generic pretrain model (tv2o-medium) by asigalov61"},
+        {"orpheus-medium", "Orpheus", "Orpheus Medium Base Model"},
+        {"orpheus-large-ft", "Orpheus", "Orpheus Large Fine-Tuned Model"},
+    };
+    for (CatalogEntry &e : entries) {
+        for (const auto &s : kOnSpace) {
+            if (e.id == QLatin1String(s.id)) {
+                e.space = QString::fromLatin1(s.space);
+                e.spaceModel = QString::fromLatin1(s.model);
+            }
+        }
+    }
     for (const QString &repo : savedRepos()) {
         bool known = false;
         for (const CatalogEntry &e : entries) known = known || e.repo.compare(repo, Qt::CaseInsensitive) == 0;

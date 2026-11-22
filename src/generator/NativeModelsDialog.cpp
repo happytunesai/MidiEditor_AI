@@ -108,8 +108,11 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     layout->addLayout(searchRow);
 
     _list = new QTreeWidget(this);
-    _list->setColumnCount(5);
-    _list->setHeaderLabels({tr("Model"), tr("Author"), tr("Size"), tr("License"), tr("Status")});
+    _list->setColumnCount(6);
+    _list->setHeaderLabels({tr("Model"), tr("Author"), tr("Size"), tr("License"), tr("Also as Space"), tr("Status")});
+    _list->headerItem()->setToolTip(4, tr("Every model in this list runs on this PC once it is downloaded. Some "
+                                          "also run online on a Hugging Face Space - without a download, but the "
+                                          "bars of the prompt are sent there and the Space's GPU quota applies."));
     _list->setRootIsDecorated(false);
     _list->setUniformRowHeights(true);
     _list->header()->setStretchLastSection(true);
@@ -304,6 +307,7 @@ void NativeModelsDialog::refresh() {
             item->setText(1, tr("your folder"));
             item->setText(2, sizeText(onnxMegabytes(row.folder)));
             item->setText(3, QStringLiteral("-"));
+            item->setText(4, QStringLiteral("-"));
             item->setToolTip(0, QDir::toNativeSeparators(row.folder));
         } else {
             const QString key = row.entry.repo.toLower();
@@ -315,9 +319,17 @@ void NativeModelsDialog::refresh() {
             item->setText(2, sizeText(known && bytes > 0 ? bytes >> 20 : row.entry.sizeMB));
             item->setText(3, known ? (info.license.isEmpty() ? tr("none stated") : info.license) : row.entry.license);
             item->setToolTip(0, row.entry.description);
+            if (row.entry.space.isEmpty()) {
+                item->setText(4, QStringLiteral("-"));
+                item->setToolTip(4, tr("Only on this PC - no Space runs this model."));
+            } else {
+                item->setText(4, tr("%1 Space").arg(row.entry.space));
+                item->setToolTip(4, tr("Also runs online on the %1 Space as \"%2\" - choose it in the model "
+                                       "list without downloading.").arg(row.entry.space, row.entry.spaceModel));
+            }
             if (!known && !_infoError.contains(key) && !_asking.contains(key)) fetchInfo(row.entry.repo);
         }
-        item->setText(4, statusOf(row));
+        item->setText(5, statusOf(row));
     }
     for (int i = 0; i < _rows.size(); ++i) {
         const Row &r = _rows[i];
@@ -332,7 +344,7 @@ void NativeModelsDialog::refresh() {
         _selectRepo.clear();
     }
     if (!_list->currentItem() && _list->topLevelItemCount() > 0) _list->setCurrentItem(_list->topLevelItem(0));
-    for (int c = 0; c < 4; ++c) _list->resizeColumnToContents(c);
+    for (int c = 0; c < 5; ++c) _list->resizeColumnToContents(c);
     updateButtons();
 }
 
@@ -584,6 +596,10 @@ void NativeModelsDialog::updateButtons() {
     }
     QString text = row->entry.description + QLatin1Char(' ') + tr("Source: huggingface.co/%1.").arg(row->entry.repo)
                    + QLatin1Char(' ') + whereUsed(row->entry);
+    if (!row->entry.space.isEmpty()) {
+        text += QLatin1Char(' ') + tr("Also on the %1 Space as \"%2\" (online, no download).")
+                                       .arg(row->entry.space, row->entry.spaceModel);
+    }
     if (!row->entry.terms.isEmpty()) {
         text += QLatin1Char(' ') + tr("Its authors' conditions of use are shown before the download.");
     }

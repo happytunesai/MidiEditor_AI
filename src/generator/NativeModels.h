@@ -64,6 +64,11 @@ public:
         /// shown and to be accepted before the download. Empty = none.
         QString terms;
         QString termsUrl;     ///< where the authors state them
+        /// The same model also runs online on a Hugging Face Space, without a
+        /// download: which one ("midi-composer", "Orpheus"; empty = only here),
+        /// and the name it has in that Space's model list.
+        QString space;
+        QString spaceModel;
     };
     struct Model {
         QString name;         ///< as in the model lists
