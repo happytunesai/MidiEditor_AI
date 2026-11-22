@@ -115,6 +115,21 @@ public:
      *  default on). */
     static bool fillSectionsEnabled();
 
+    /** Request::stopAfterQuarters for a run on this PC that has to write
+     *  \a newTicks ticks (at \a ticksPerQuarter) of new music: those quarter
+     *  notes and half a bar more, at least one quarter - the last notes of the
+     *  bars all start before the stop, and an event that steps back within
+     *  its beat does not reach in front of the end. Pure. */
+    static double stopQuarters(int newTicks, int ticksPerQuarter, double quartersPerBar) {
+        const double quarters = double(qMax(0, newTicks)) / double(qMax(1, ticksPerQuarter));
+        return quarters > 0.0 ? quarters + qMax(1.0, quartersPerBar / 2.0) : 0.0;
+    }
+    /** Request::promptEndQuarters of \a prompt: its window's end, in quarter
+     *  notes from its start - where the new music begins. Pure. */
+    static double promptEndQuarters(const MidiSnippet::Result &prompt) {
+        return double(qMax(0, prompt.endTick - prompt.startTick)) / double(qMax(1, prompt.ticksPerQuarter));
+    }
+
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
                const QString &source, QString *error);

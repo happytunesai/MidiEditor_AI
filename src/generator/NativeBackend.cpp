@@ -130,6 +130,16 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     const quint32 seed = request.seed >= 0 ? quint32(request.seed & 0x7FFFFFFF)
                                            : quint32(QRandomGenerator::global()->bounded(0x7FFFFFFF));
     settings.seed = seed;
+    // Every variant stops once it has the music the caller needs: a
+    // continuation counts from where its prompt ends (only known when the
+    // caller says so - the window can end bars after the last note), a
+    // composition from its first pitched note.
+    const bool continuing = request.mode == MidiComposerBackend::Mode::Continue;
+    const bool composing = request.mode == MidiComposerBackend::Mode::Compose;
+    if (request.stopAfterQuarters > 0.0 && (composing || (continuing && request.promptEndQuarters >= 0.0))) {
+        settings.stop = NativeGenerator::stopAfter(request.stopAfterQuarters,
+                                                   continuing ? request.promptEndQuarters : -1.0);
+    }
 
     _running = true;
     const int generation = ++_generation;
@@ -156,6 +166,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
                         follows](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> variants;
+        QString stopNote;  // how much the stop saved, said with the result
         generator->setInterrupt(stop);
         if (follows) {
             // the status this run could not know while it waited
@@ -180,17 +191,29 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
                 }
                 return !stop->requested();
             }, &error);
+            int stopped = 0, written = 0;
             for (const Rows &generated : rows) {
                 variants << writeScore(detokenize(prompt + generated));
+                written = qMax(written, int(generated.size()));
+                if (settings.stop.active()) {
+                    NativeGenerator::Clock clock = NativeGenerator::clockAfter(prompt);
+                    for (const Row &row : generated) NativeGenerator::advance(clock, row, settings.stop);
+                    if (clock.passed) ++stopped;
+                }
+            }
+            if (stopped > 0) {
+                stopNote = tr("%1 of %2 variants stopped at the end of the bars asked for, after %3 of up to %4 events.")
+                               .arg(stopped).arg(int(rows.size())).arg(written).arg(settings.events);
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
-        post([this, generation, variants, error, seed]() {
+        post([this, generation, variants, error, seed, stopNote]() {
             if (generation != _generation) return;
             _running = false;
             if (variants.isEmpty()) {
                 emit failed(error.isEmpty() ? tr("The native generator returned no variants.") : error);
             } else {
+                if (!stopNote.isEmpty()) emit statusChanged(stopNote);
                 emit finished(variants, _timer.elapsed(), qint64(seed));
             }
         });

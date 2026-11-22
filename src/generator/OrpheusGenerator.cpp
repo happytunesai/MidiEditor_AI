@@ -108,6 +108,13 @@ QVector<int> OrpheusGenerator::windowed(const QVector<int> &prime, int window) {
     return out;
 }
 
+bool OrpheusGenerator::passesStop(int token, qint64 *elapsed, int stopAfterSteps) {
+    if (!isTime(token)) return false;
+    const qint64 before = *elapsed;
+    *elapsed += token;
+    return stopAfterSteps > 0 && before < stopAfterSteps && *elapsed >= stopAfterSteps;
+}
+
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 namespace {
@@ -472,7 +479,8 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     }
     const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn, qMax(16, s.window));
     const int B = qMax(1, s.batch), V = d->vocab;
-    const int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
+    int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
+    const bool stopping = s.stopAfterSteps > 0;
     QVector<QVector<int>> out(B);
     const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
     // Asked before each long step, not only once tokens come: the cache of ten
@@ -485,7 +493,20 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     };
     try {
         if (cancelled()) return {};
-        if (!d->allocate(B, int(prime.size()) + T + 1, error)) return {};
+        bool allocated = d->allocate(B, int(prime.size()) + T + 1, error);
+        // A run that stops at the end of what its caller needs is asked for
+        // generously, and the cache for every token it may write is reserved
+        // at once (on the graphics card all of it): when that does not fit,
+        // fewer tokens that fit still reach the stop in most runs, where the
+        // generous budget would fail outright.
+        constexpr int kFewestTokens = 64;
+        while (!allocated && stopping && T > kFewestTokens) {
+            if (cancelled()) return {};
+            T = qMax(kFewestTokens, T * 3 / 4);
+            error->clear();
+            allocated = d->allocate(B, int(prime.size()) + T + 1, error);
+        }
+        if (!allocated) return {};
         if (cancelled()) return {};
         std::vector<float> logits(size_t(B) * size_t(V));
         d->prefill(prime, logits, s.reference);
@@ -494,6 +515,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         std::uniform_real_distribution<double> uni(0.0, 1.0);
         std::vector<bool> done(size_t(B), false);
         std::vector<int64_t> next(size_t(B), kPad);
+        std::vector<qint64> elapsed(size_t(B), 0);  // per row: 16 ms steps since the prompt's last chord
         for (int step = 0; step < T; ++step) {
             for (int r = 0; r < B; ++r) {
                 const double u = uni(rng);  // drawn for every row: a variant does not depend on the others ending
@@ -503,10 +525,24 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
                 }
                 const int tok = sample(logits.data() + size_t(r) * size_t(V), V, s.temperature, s.topP, u);
                 next[size_t(r)] = tok;
-                if (tok == kEos) done[size_t(r)] = true;
-                else out[r] << tok;
+                if (tok == kEos) {
+                    done[size_t(r)] = true;
+                } else {
+                    out[r] << tok;
+                    // past the music asked for: done like a variant that wrote its end token
+                    if (stopping && passesStop(tok, &elapsed[size_t(r)], s.stopAfterSteps)) done[size_t(r)] = true;
+                }
             }
-            if (stop->requested() || (progress && !progress(step + 1, T))) {
+            int doneTokens = step + 1;
+            if (stopping) {
+                // with a generous budget the tokens alone would crawl: the slowest variant's way to the stop
+                double least = 1.0;
+                for (int r = 0; r < B; ++r)
+                    if (!done[size_t(r)])
+                        least = std::min(least, std::min(1.0, double(elapsed[size_t(r)]) / double(s.stopAfterSteps)));
+                doneTokens = std::max(doneTokens, int(std::lround(least * double(T))));
+            }
+            if (stop->requested() || (progress && !progress(doneTokens, T))) {
                 *error = QStringLiteral("Cancelled.");
                 d->cache.clear();
                 return {};

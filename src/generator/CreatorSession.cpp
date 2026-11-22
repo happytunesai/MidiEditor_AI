@@ -369,6 +369,23 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     }
     r.generateEvents = SongPlan::eventsFor(bars, quartersPerBar, voices, budget.generateEvents,
                                            SongPlan::budgetDensity(learned));
+    // On this PC every variant stops once it has passed the range's end, so
+    // the run gets all one run of the model writes: no range runs out of
+    // events early, and none writes music that is cut away. A Space run
+    // cannot stop early: it keeps the estimate.
+    if (budget.canStopEarly) {
+        r.stopAfterQuarters = SongBuilder::stopQuarters(request.endTick - request.startTick, doc->ticksPerQuarter(),
+                                                        quartersPerBar);
+        if (!compose) {
+            r.promptEndQuarters = SongBuilder::promptEndQuarters(prompt);
+        }
+        if (r.stopAfterQuarters > 0.0) {
+            // twice the estimate, not all the run could write: the stop ends it at the
+            // end anyway, and Orpheus reserves its cache for every token allowed
+            // (on an 8 GB graphics card the whole sequence would not fit)
+            r.generateEvents = qMin(budget.generateEvents, 2 * r.generateEvents);
+        }
+    }
 
     _request = request;
     _done = std::move(done);
@@ -817,6 +834,18 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
     const GeneratorService::RunBudget budget = GeneratorService::runBudget(model, prompt.eventCount);
     r.generateEvents = SongPlan::eventsFor(step.bars, barQuarters(), voices, budget.generateEvents,
                                            SongPlan::budgetDensity(GeneratorService::learnedDensity(model)));
+    // as for the range's own run: on this PC it stops at the range's end
+    if (budget.canStopEarly) {
+        r.stopAfterQuarters = SongBuilder::stopQuarters(_request.endTick - step.fromTick, doc->ticksPerQuarter(),
+                                                        barQuarters());
+        r.promptEndQuarters = SongBuilder::promptEndQuarters(prompt);
+        if (r.stopAfterQuarters > 0.0) {
+            // twice the estimate, not all the run could write: the stop ends it at the
+            // end anyway, and Orpheus reserves its cache for every token allowed
+            // (on an 8 GB graphics card the whole sequence would not fit)
+            r.generateEvents = qMin(budget.generateEvents, 2 * r.generateEvents);
+        }
+    }
     const int run = _run;
     QString error;
     const int jobId = service->start(

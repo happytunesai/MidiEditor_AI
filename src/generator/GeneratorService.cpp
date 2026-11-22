@@ -411,11 +411,13 @@ GeneratorService::RunBudget GeneratorService::runBudget(const QString &model, in
         const OrpheusBackend::Budget orpheus = OrpheusBackend::budget(model, promptEvents);
         b.promptEvents = orpheus.promptEvents;
         b.generateEvents = orpheus.generateEvents;
+        b.canStopEarly = NativeModels::isNativeName(model);  // a native Orpheus model
         return b;
     }
     b.promptEvents = kPromptEventBudget;
-    b.generateEvents = NativeBackend::isNativeModel(model) ? int(NativeBackend::kMaxGenerateEvents)
-                                                           : MidiComposerBackend::Schema().maxGenerateEvents;
+    b.canStopEarly = NativeBackend::isNativeModel(model);
+    b.generateEvents = b.canStopEarly ? int(NativeBackend::kMaxGenerateEvents)
+                                      : MidiComposerBackend::Schema().maxGenerateEvents;
     return b;
 }
 

@@ -617,6 +617,70 @@ private slots:
         const QString note = OrpheusBackend::shortRunNote(1000, 1024);
         QVERIFY2(note.contains("465") && note.contains("1000"), qPrintable(note));
     }
+
+    void stop_timeTokensPassTheStop() {
+        using namespace OrpheusTokenizer;
+        // chords 10, 5 and 20 steps apart: a stop of 30 steps is passed by the third time token
+        const int dv = kDurVelFirst + 8 * 10 + 3;
+        const QVector<int> tokens{10, noteToken(0, 60), dv, 5, noteToken(0, 64), dv, 20, noteToken(0, 67), dv, 7};
+        qint64 elapsed = 0;
+        int passedAt = -1;
+        for (int i = 0; i < tokens.size(); ++i) {
+            if (OrpheusGenerator::passesStop(tokens[i], &elapsed, 30)) {
+                QCOMPARE(passedAt, -1); // once only
+                passedAt = i;
+            }
+        }
+        QCOMPARE(passedAt, 6);
+        QCOMPARE(elapsed, qint64(42));
+        // exactly on the stop counts as passed; notes and their lengths add no time
+        elapsed = 0;
+        QVERIFY(!OrpheusGenerator::passesStop(noteToken(kDrums, 36), &elapsed, 15));
+        QVERIFY(!OrpheusGenerator::passesStop(dv, &elapsed, 15));
+        QVERIFY(!OrpheusGenerator::passesStop(10, &elapsed, 15));
+        QVERIFY(OrpheusGenerator::passesStop(5, &elapsed, 15));
+        // no stop: the time is followed, nothing is ever passed
+        elapsed = 0;
+        for (int tok : tokens) QVERIFY(!OrpheusGenerator::passesStop(tok, &elapsed, 0));
+        QCOMPARE(elapsed, qint64(42));
+    }
+
+    void stop_quartersBecomeStepsOnThePromptsTempo() {
+        // 120 BPM (a quarter = 500 ms): notes at bar 1 and bar 2; the window ends at bar 3
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(500000)}, {0, 0, meter44()}});
+        QList<RawEvent> t{{0, 0, program(0, 0)}};
+        note(t, 0, 60, 0, 240);
+        note(t, 0, 64, 1920, 240);
+        tracks.append(t);
+        const QByteArray smf = MidiSnippet::writeSmf(480, tracks);
+        const OrpheusConvert::Song song = OrpheusConvert::read(smf);
+        QVERIFY2(song.ok, qPrintable(song.error));
+        const OrpheusTokenizer::Tokenized tokens = OrpheusTokenizer::tokenize(smf);
+        QVERIFY(tokens.ok);
+        const int all = int(tokens.tokens.size());
+        // 4 quarters behind the window's end (tick 3840): 4000 ms after the last note = 250 steps
+        QCOMPARE(OrpheusBackend::stopSteps(song, tokens, all, 3840.0, 4.0), 250);
+        // the model reads only up to the first note: the time counts from there
+        int firstNoteEnd = 0;
+        while (firstNoteEnd < all && !OrpheusTokenizer::isDurVel(tokens.tokens[firstNoteEnd])) ++firstNoteEnd;
+        QCOMPARE(OrpheusBackend::stopSteps(song, tokens, firstNoteEnd + 1, 3840.0, 4.0), 375);
+        // up, never down
+        QCOMPARE(OrpheusBackend::stopSteps(song, tokens, all, 3840.0, 4.01), 251);
+        // no stop
+        QCOMPARE(OrpheusBackend::stopSteps(song, tokens, all, 3840.0, 0.0), 0);
+        QCOMPARE(OrpheusBackend::stopSteps(song, tokens, all, -1.0, 4.0), 0);
+        QCOMPARE(OrpheusBackend::stopSteps(song, tokens, 1, 3840.0, 4.0), 0); // the start token only: no note
+
+        // a slower tempo from the window's end on: the quarters behind it are longer
+        QList<QList<RawEvent>> slower = tracks;
+        slower[0].append({3840, 0, tempo(1000000)});
+        const QByteArray smf2 = MidiSnippet::writeSmf(480, slower);
+        const OrpheusConvert::Song song2 = OrpheusConvert::read(smf2);
+        const OrpheusTokenizer::Tokenized tokens2 = OrpheusTokenizer::tokenize(smf2);
+        // 2000 ms to the window's end, then 4 quarters of 1000 ms
+        QCOMPARE(OrpheusBackend::stopSteps(song2, tokens2, int(tokens2.tokens.size()), 3840.0, 4.0), 375);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestOrpheus)

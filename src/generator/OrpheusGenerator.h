@@ -74,11 +74,21 @@ public:
          *  getting a copy of the first one's cache. Slower, the same result -
          *  what the tests hold the usual way against. */
         bool reference = false;
+        /** generate(): a variant stops once its time tokens - the time since
+         *  the prompt's last chord, in 16 ms steps - reach this many, with the
+         *  time token that does it as its last token: it has the music its
+         *  caller needs. 0 = never (the run is exactly the one without it). */
+        int stopAfterSteps = 0;
     };
 
     /** Continues \a prime (kStart first); the NEW tokens of every variant, up
      *  to (not including) its end token. \a progress gets the tokens done and
-     *  returns false to cancel. */
+     *  returns false to cancel. A variant that passes Settings::stopAfterSteps
+     *  ends there like one that wrote its end token (drawn for as before, so
+     *  the others do not change); \a progress then gets the larger of the
+     *  tokens done and the slowest variant's share of the way, in tokens. With
+     *  a stop, a cache that does not fit for all of \a settings' tokens is
+     *  reserved for fewer instead of failing the run. */
     QVector<QVector<int>> generate(const QVector<int> &prime, const Settings &settings,
                                    const std::function<bool(int, int)> &progress, QString *error);
 
@@ -102,6 +112,11 @@ public:
                       const std::vector<int> &allowed = {});
     /** The Space's prompt cut: kStart + the last \a window - 1 tokens. */
     static QVector<int> windowed(const QVector<int> &prime, int window = kWindow);
+    /** Following a variant's time: \a elapsed (16 ms steps since the prompt)
+     *  after one more \a token - a time token adds its steps, others nothing.
+     *  True when this token takes it to \a stopAfterSteps or past it (once;
+     *  0 = never). */
+    static bool passesStop(int token, qint64 *elapsed, int stopAfterSteps);
 
 private:
     struct Private;

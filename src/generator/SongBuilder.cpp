@@ -640,6 +640,23 @@ void SongBuilder::runSection() {
     const double learned = GeneratorService::learnedDensity(request.model);
     request.generateEvents = SongPlan::defaultLength(_plan, sized, _composing ? 0 : voices, budget.generateEvents,
                                                      SongPlan::budgetDensity(learned));
+    // On this PC every variant stops once it has passed the section's end,
+    // so the run gets all one run of the model writes: no section runs out
+    // of events early, and none writes music that is cut away. A length the
+    // plan sets stays. A Space run cannot stop early: it keeps the estimate.
+    if (budget.canStopEarly) {
+        const int newTicks = sectionEnd() - sectionStart() - (_varyFrom >= 0 ? _varyKeepTicks : 0);
+        request.stopAfterQuarters = stopQuarters(newTicks, _song->ticksPerQuarter(), _plan.quartersPerBar());
+        if (!_composing) {
+            request.promptEndQuarters = promptEndQuarters(prompt);
+        }
+        if (request.stopAfterQuarters > 0.0 && s.length <= 0) {
+            // twice the estimate, not all the run could write: the stop ends it at the
+            // end anyway, and Orpheus reserves its cache for every token allowed
+            // (on an 8 GB graphics card the whole sequence would not fit)
+            request.generateEvents = qMin(budget.generateEvents, 2 * request.generateEvents);
+        }
+    }
     _runVoices = voices;
     // the model of THIS section and where it runs (compose sections and
     // drums-only bars of an Orpheus build have another one) - before the
@@ -1168,6 +1185,18 @@ bool SongBuilder::startFill(const SongPlan::FillStep &step) {
     const GeneratorService::RunBudget budget = GeneratorService::runBudget(model, prompt.eventCount);
     request.generateEvents = SongPlan::eventsFor(step.bars, _plan.quartersPerBar(), voices, budget.generateEvents,
                                                  SongPlan::budgetDensity(GeneratorService::learnedDensity(model)));
+    // as for the section's own run: on this PC it stops at the section's end
+    if (budget.canStopEarly) {
+        request.stopAfterQuarters = stopQuarters(sectionEnd() - step.fromTick, _song->ticksPerQuarter(),
+                                                 _plan.quartersPerBar());
+        request.promptEndQuarters = promptEndQuarters(prompt);
+        if (request.stopAfterQuarters > 0.0) {
+            // twice the estimate, not all the run could write: the stop ends it at the
+            // end anyway, and Orpheus reserves its cache for every token allowed
+            // (on an 8 GB graphics card the whole sequence would not fit)
+            request.generateEvents = qMin(budget.generateEvents, 2 * request.generateEvents);
+        }
+    }
     int from = 0, to = 0;
     const int bar = _song->measure(step.fromTick, &from, &to);
     emit status(tr("Section %1/%2: %3 - its last %4 bar(s) stayed empty; %5 continues it from bar %6 with %7...")

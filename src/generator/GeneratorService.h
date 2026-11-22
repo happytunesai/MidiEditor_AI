@@ -131,6 +131,11 @@ public:
     struct RunBudget {
         int promptEvents = 480;     ///< of the song before
         int generateEvents = 1024;  ///< new ones at most
+        /** The run is on this PC and stops each variant once it has passed
+         *  the music asked for (Request::stopAfterQuarters): it can be asked
+         *  for all of generateEvents without writing what would be cut away.
+         *  A Space run writes every event it is asked for. */
+        bool canStopEarly = false;
     };
     /** midi-composer: 480 of at most 512 prompt events (tokenizer slack), 1024
      *  new ones on its Space and 2048 on this PC. Orpheus: up to 2000 prompt

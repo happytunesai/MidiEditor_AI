@@ -73,6 +73,23 @@ public:
         int topK = 20;
         qint64 seed = -1;              ///< -1 = random
         bool allowControllers = false;
+        /** Runs on this PC only (NativeBackend, OrpheusBackend with a native
+         *  model; not re-pitching): every variant stops once it has passed
+         *  this many quarter notes of new music - what the caller needs plus
+         *  a margin it chooses - so generateEvents can be generous without
+         *  costing time for music that is cut away. 0 = off: a variant writes
+         *  until generateEvents (or its end), exactly as without the field.
+         *  Counted from promptEndQuarters (continue; without it nothing
+         *  stops), from the first pitched note a midi-composer compose run
+         *  writes (its count-in left out, as SongPlan::entryTick does), from
+         *  the seed's downbeat for an Orpheus compose run. A Space run cannot
+         *  stop early and ignores it. */
+        double stopAfterQuarters = 0.0;
+        /** Continue: where the prompt ends and the new music begins, in
+         *  quarter notes from the prompt file's start - its window can end
+         *  bars after its last note. Below 0 = not given. Only read together
+         *  with stopAfterQuarters. */
+        double promptEndQuarters = -1.0;
     };
 
     struct Schema {

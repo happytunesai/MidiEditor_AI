@@ -15,7 +15,9 @@
  *  2. inpainting: greedy choice of the masked pitches = infill_ort.txt;
  *  3. one reading of the prompt shared by all variants against every variant
  *     reading it: the same tokens, greedy and sampled, composing and inpainting;
- *  4. ten sampled variants of 256 tokens: time and well-formed tokens.
+ *  4. ten sampled variants of 256 tokens: time and well-formed tokens;
+ *  5. a stop: every variant is the start of the same run without it, ending
+ *     with the time token that passed the stop - or that run's own variant.
  */
 
 #include <QtTest/QtTest>
@@ -220,6 +222,53 @@ private slots:
         // the same seed again: the same variants
         const QVector<QVector<int>> again = _gen.generate(prompt, s, {}, &error);
         QCOMPARE(again, got);
+    }
+
+    void stop_keepsTheStartOfEveryVariant() {
+        // A variant that passes the stop ends there like one that wrote its end
+        // token; it is drawn for as before, so every variant is the start of the
+        // same run without the stop - and one that did not pass it is that run's.
+        const QVector<int> prompt = readRows(QDir(_dir).filePath(QStringLiteral("prompt.txt"))).value(0);
+        QVERIFY(!prompt.isEmpty());
+        for (const float temperature : {0.0f, 0.9f}) {
+            OrpheusGenerator::Settings s;
+            s.tokens = 192;
+            s.batch = 4;
+            s.temperature = temperature;
+            s.topP = 0.96f;
+            s.seed = 7;
+            QString error;
+            const QVector<QVector<int>> full = _gen.generate(prompt, s, {}, &error);
+            QVERIFY2(full.size() == 4, qPrintable(error));
+            // a stop the variants reach: half the time the first one writes
+            qint64 written = 0;
+            for (int tok : full[0]) written += isTime(tok) ? tok : 0;
+            QVERIFY2(written >= 2, "the first variant wrote no time");
+            s.stopAfterSteps = int(written / 2);
+            QElapsedTimer t;
+            t.start();
+            const QVector<QVector<int>> cut = _gen.generate(prompt, s, {}, &error);
+            QVERIFY2(cut.size() == 4, qPrintable(error));
+            int stopped = 0, longest = 0;
+            for (int v = 0; v < cut.size(); ++v) {
+                longest = qMax(longest, int(cut[v].size()));
+                QVERIFY(cut[v].size() <= full[v].size());
+                QCOMPARE(cut[v], full[v].mid(0, cut[v].size()));
+                qint64 elapsed = 0;
+                int passedAt = -1;
+                for (int i = 0; i < cut[v].size() && passedAt < 0; ++i)
+                    if (OrpheusGenerator::passesStop(cut[v][i], &elapsed, s.stopAfterSteps)) passedAt = i;
+                if (passedAt >= 0) {
+                    QCOMPARE(passedAt, int(cut[v].size()) - 1);  // the time token that passed it is the last
+                    ++stopped;
+                } else {
+                    QCOMPARE(cut[v], full[v]);  // ended by its end token or the budget, as without the stop
+                }
+            }
+            qInfo("temperature %.1f: %d of 4 variants stopped at %d steps, the longest after %d of 192 tokens (%lld ms)",
+                  double(temperature), stopped, s.stopAfterSteps, longest, t.elapsed());
+            QVERIFY(stopped > 0);
+        }
     }
 };
 

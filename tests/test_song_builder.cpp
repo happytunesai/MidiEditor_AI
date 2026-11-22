@@ -22,7 +22,8 @@
  *     the prompt's voices and what one run of the model writes - and the
  *     density each model was measured to write (samples, moving average).
  *     A section's empty end: the next run writes exactly the missing bars
- *     (at most two runs), the gap read from the document.
+ *     (at most two runs), the gap read from the document. A run on this PC
+ *     stops at the section's end plus half a bar (SongBuilder::stopQuarters).
  *  5. SongAssembly on real MidiFiles: the empty song (tracks, programs,
  *     tempo, meter, key), a compose variant placed by GM program and cut at
  *     the section end (also from its entry bar), a continuation into the
@@ -53,6 +54,7 @@
 #include "../src/generator/GeneratedSplice.h"
 #include "../src/generator/MidiSnippet.h"
 #include "../src/generator/SongAssembly.h"
+#include "../src/generator/SongBuilder.h"
 #include "../src/generator/SongPlan.h"
 #include "../src/generator/TentativePlacement.h"
 #include "../src/midi/MidiChannel.h"
@@ -974,6 +976,32 @@ private slots:
         QVERIFY(!SongPlan::nextFill(start, end, tpb, 12, 0).ok());
         QVERIFY(!SongPlan::nextFill(start, end, 0, 2, 0).ok());
         QCOMPARE(SongPlan::kMaxFillRuns, 2);
+    }
+
+    // A run on this PC stops each variant once it has passed the music asked
+    // for: the section's quarter notes and half a bar more (at least one
+    // quarter), counted from where the prompt's window ends.
+    void stop_sectionLengthWithAMargin() {
+        // 8 bars of 4/4 at 480 tpq: 32 quarters, 2 more
+        QCOMPARE(SongBuilder::stopQuarters(8 * 1920, 480, 4.0), 34.0);
+        // 3/4: half a bar is a quarter and a half
+        QCOMPARE(SongBuilder::stopQuarters(4 * 1440, 480, 3.0), 13.5);
+        // 2/4 and smaller: never less than a quarter
+        QCOMPARE(SongBuilder::stopQuarters(2 * 960, 480, 2.0), 5.0);
+        QCOMPARE(SongBuilder::stopQuarters(3 * 720, 480, 1.5), 5.5);
+        // the song's own resolution
+        QCOMPARE(SongBuilder::stopQuarters(4 * 768, 192, 4.0), 18.0);
+        // nothing to write: no stop
+        QCOMPARE(SongBuilder::stopQuarters(0, 480, 4.0), 0.0);
+        QCOMPARE(SongBuilder::stopQuarters(-480, 480, 4.0), 0.0);
+        // the prompt's window: from its first bar to where the section begins
+        MidiSnippet::Result prompt;
+        prompt.startTick = 4 * 1920;
+        prompt.endTick = 12 * 1920;
+        prompt.ticksPerQuarter = 480;
+        QCOMPARE(SongBuilder::promptEndQuarters(prompt), 32.0);
+        prompt.startTick = prompt.endTick;
+        QCOMPARE(SongBuilder::promptEndQuarters(prompt), 0.0);
     }
 
     // The gap is read from the document, as the score counts it: pitched notes

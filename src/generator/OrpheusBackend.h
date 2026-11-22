@@ -164,6 +164,16 @@ public:
     /** Empty, or a sentence for the status line: fewer notes than \a events
      *  can be written in one run of \a maxTokens tokens. */
     static QString shortRunNote(int events, int maxTokens);
+    /** A native run's stop (OrpheusGenerator::Settings::stopAfterSteps): the
+     *  16 ms steps from the prompt's last note to \a fromTick + \a quarters
+     *  quarter notes, in the ticks of \a song - the file the tokens \a t were
+     *  made from, of which the model reads the first \a primeTokens. Its tempo
+     *  map turns ticks into milliseconds, the last tempo going on behind its
+     *  end - as when the result is mapped back to the prompt's ticks. 0 (no
+     *  stop) for \a quarters of 0 or less, \a fromTick below 0, or a prompt
+     *  without a note. */
+    static int stopSteps(const OrpheusConvert::Song &song, const OrpheusTokenizer::Tokenized &t, int primeTokens,
+                         double fromTick, double quarters);
 
     /** Inpainting, the pure part: which tokens of \a t are the chosen \a notes'
      *  pitches (masked, with the range of their instrument), on a sequence cut

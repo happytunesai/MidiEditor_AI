@@ -265,6 +265,34 @@ QString OrpheusBackend::shortRunNote(int events, int maxTokens) {
         .arg(eventsFor(maxTokens)).arg(events);
 }
 
+int OrpheusBackend::stopSteps(const OrpheusConvert::Song &song, const OrpheusTokenizer::Tokenized &t, int primeTokens,
+                              double fromTick, double quarters) {
+    if (!(quarters > 0.0) || fromTick < 0.0 || !song.ok) {
+        return 0;
+    }
+    // The model's time counts from the prompt's last chord: its last note's
+    // note-on in the file, read on the file's own tempo map - not the
+    // tokenizer's milliseconds, which may start elsewhere.
+    qint64 lastTick = -1;
+    for (int p = qMin(primeTokens, int(t.tokens.size())) - 1; p >= 0 && lastTick < 0; --p) {
+        const int n = t.noteOfToken.value(p, -1);
+        if (n < 0 || n >= t.notes.size()) {
+            continue;
+        }
+        const int source = t.notes[n].source;
+        if (source >= 0 && source < t.sources.size()) {
+            lastTick = t.sources[source].tick;
+        }
+    }
+    if (lastTick < 0) {
+        return 0;
+    }
+    const double endMs = OrpheusConvert::msAt(song, fromTick + quarters * double(qMax(1, song.tpq)));
+    const double ms = endMs - OrpheusConvert::msAt(song, double(lastTick));
+    // up, never down: a variant stops after what is asked for, not just before it
+    return qMax(1, int(std::ceil(ms / 16.0 - 1e-9)));
+}
+
 void OrpheusBackend::loadSchema(std::function<void(bool, const QString &)> done) {
     _client->fetchConfig([this, done](bool ok, const QJsonObject &config, const QString &error) {
         if (!ok) {
@@ -544,6 +572,24 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                                            : quint32(QRandomGenerator::global()->bounded(0x7FFFFFFF));
     settings.seed = seed;
     _seedUsed = qint64(seed);
+    // Every variant stops once it has the music the caller needs, counted
+    // where the new music begins in the file the model reads: a
+    // continuation's prompt end (only known when the caller says so), a
+    // composition's downbeat after the seed (where composition() starts).
+    // Turned into the model's 16 ms steps on the worker thread, once the
+    // prompt is tokenized.
+    OrpheusConvert::Song timeline;
+    double stopFromTick = -1.0;
+    if (request.stopAfterQuarters > 0.0) {
+        if (_compose) {
+            timeline = OrpheusConvert::read(input);
+            stopFromTick = double(_seed.downbeatTick);
+        } else if (request.promptEndQuarters >= 0.0) {
+            timeline = _sent;
+            stopFromTick = request.promptEndQuarters * double(qMax(1, _sent.tpq));
+        }
+    }
+    const double stopQuarters = stopFromTick >= 0.0 ? request.stopAfterQuarters : 0.0;
 
     const int generation = ++_generation;
     auto stop = std::make_shared<OrtShared::Interrupt>();
@@ -565,9 +611,10 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     // thread through the lane - dropped when this is gone, ignored when stale.
     std::shared_ptr<OrpheusGenerator> generator = _native;
     _lane->start(stop, [this, generator, stop, folder, input, settings, events, generation, gpu, composing, loading,
-                        follows](const OrtShared::Lane::Post &post) {
+                        follows, timeline, stopFromTick, stopQuarters](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> raw;
+        QString stopNote;  // how much the stop saved, said with the result
         generator->setInterrupt(stop);
         if (follows) {
             // the status this run could not know while it waited
@@ -578,7 +625,8 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
         }
         if (generator->load(folder, &error, gpu)) {
             // load_midi(), the Space's prompt cut and its preview
-            QVector<int> prime = OrpheusTokenizer::tokenize(input).tokens;
+            const OrpheusTokenizer::Tokenized tokenized = OrpheusTokenizer::tokenize(input);
+            QVector<int> prime = tokenized.tokens;
             if (prime.size() > OrpheusTokenizer::kMaxPrime) prime.resize(OrpheusTokenizer::kMaxPrime);
             const QVector<int> preview = prime.mid(qMax(0, int(prime.size()) - kPreviewTokens));
             // The new tokens are limited by the model's own sequence length
@@ -589,6 +637,7 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             const int room = nativeMaxTokens(qMin(int(prime.size()), settings.window));
             OrpheusGenerator::Settings run = settings;
             run.tokens = tokensFor(events, room);
+            run.stopAfterSteps = stopSteps(timeline, tokenized, int(prime.size()), stopFromTick, stopQuarters);
             const QString shortRun = shortRunNote(events, room);
             const QString note = generator->deviceNote();
             post([this, generation, composing, note, shortRun]() {
@@ -607,17 +656,29 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 }
                 return !stop->requested();
             }, &error);
-            for (const QVector<int> &tokens : variants)
+            int stopped = 0, written = 0;
+            for (const QVector<int> &tokens : variants) {
                 raw << OrpheusTokenizer::writeMidi(preview + OrpheusTokenizer::sanitize(tokens));
+                written = qMax(written, int(tokens.size()));
+                qint64 elapsed = 0;
+                bool passed = false;
+                for (int tok : tokens) passed = OrpheusGenerator::passesStop(tok, &elapsed, run.stopAfterSteps) || passed;
+                if (passed) ++stopped;
+            }
+            if (stopped > 0) {
+                stopNote = tr("%1 of %2 variants stopped at the end of the bars asked for, after %3 of up to %4 tokens.")
+                               .arg(stopped).arg(int(variants.size())).arg(written).arg(run.tokens);
+            }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
-        post([this, generation, raw, error]() {
+        post([this, generation, raw, error, stopNote]() {
             if (generation != _generation) return;
             if (raw.isEmpty()) {
                 _running = false;
                 emit failed(error.isEmpty() ? tr("The native Orpheus model returned no variants.") : error);
                 return;
             }
+            if (!stopNote.isEmpty()) emit statusChanged(stopNote);
             convertAndFinish(raw);
         });
     });

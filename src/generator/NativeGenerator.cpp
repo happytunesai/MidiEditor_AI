@@ -152,6 +152,71 @@ bool NativeGenerator::available() {
 #endif
 }
 
+NativeGenerator::Stop NativeGenerator::stopAfter(double quarters, double fromQuarter) {
+    Stop stop;
+    if (!(quarters > 0.0)) return stop;
+    // up, never down: a variant stops after what is asked for, not just before it
+    stop.sixteenths = qMax(1, int(std::ceil(quarters * 16.0 - 1e-6)));
+    stop.from = fromQuarter >= 0.0 ? qint64(std::llround(fromQuarter * 16.0)) : -1;
+    return stop;
+}
+
+namespace {
+
+// detokenize()'s reading of one row: false for a row it skips (no event, or a
+// parameter out of range); else the event's type and parameters.
+bool readEvent(const Row &row, Type *type, int v[kRowSize]) {
+    if (!typeOfId(row[0], type)) return false;
+    const QVector<ParamRange> &params = paramsOf(*type);
+    for (int i = 0; i < params.size() && i + 1 < kRowSize; ++i) {
+        const int value = row[1 + i] - params[i].first;
+        if (value < 0 || value >= params[i].count) return false;
+        v[i] = value;
+    }
+    return true;
+}
+
+// where a clock's stop counts from
+qint64 stopOrigin(const NativeGenerator::Clock &clock, const NativeGenerator::Stop &stop) {
+    if (stop.from >= 0) return stop.from;
+    return clock.firstPitched >= 0 ? clock.firstPitched : 0;
+}
+
+} // namespace
+
+NativeGenerator::Clock NativeGenerator::clockAfter(const Rows &prompt) {
+    Clock clock;
+    for (const Row &row : prompt) {
+        Type type;
+        int v[kRowSize] = {};
+        if (!readEvent(row, &type, v)) continue;
+        clock.quarters += v[0];
+        clock.at = clock.quarters * 16 + v[1];
+    }
+    return clock;
+}
+
+bool NativeGenerator::advance(Clock &clock, const Row &row, const Stop &stop) {
+    Type type;
+    int v[kRowSize] = {};
+    if (!readEvent(row, &type, v)) return false;
+    clock.quarters += v[0];
+    clock.at = clock.quarters * 16 + v[1];
+    // note parameters: time1, time2, track, channel, ...
+    if (clock.firstPitched < 0 && type == Type::Note && v[3] != 9) clock.firstPitched = clock.at;
+    if (clock.passed || !stop.active()) return false;
+    if (clock.at - stopOrigin(clock, stop) < stop.sixteenths) return false;
+    clock.passed = true;
+    return true;
+}
+
+double NativeGenerator::share(const Clock &clock, const Stop &stop) {
+    if (!stop.active()) return 0.0;
+    if (clock.passed) return 1.0;
+    const double done = double(clock.at - stopOrigin(clock, stop)) / double(stop.sixteenths);
+    return qBound(0.0, done, 1.0);
+}
+
 bool NativeGenerator::isModelFolder(const QString &dir) {
     const QDir d(dir);
     return !dir.trimmed().isEmpty() && QFileInfo(d.filePath(QStringLiteral("model_base.onnx"))).isFile()
@@ -318,6 +383,19 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         std::uniform_real_distribution<float> uni(0.0f, 1.0f);
         std::vector<float> p(static_cast<size_t>(V));
 
+        // The stop only watches. A variant that has passed it goes on being
+        // computed and drawn for exactly as before, it just keeps no more rows:
+        // every variant shares one stream of draws, and how many a step takes
+        // depends on the event types of all of them - a variant that turned to
+        // padding would change the draws, and with them every other variant.
+        // So would leaving the batch (another shape, other kernels). The run
+        // ends once no variant writes anything that is kept any more.
+        const bool stopping = s.stop.active();
+        std::vector<Clock> clocks;
+        if (stopping) clocks.assign(size_t(B), clockAfter(prompt));
+        std::vector<char> passed(size_t(B), 0);   // rows end with the event that passed the stop
+        std::vector<char> ended(size_t(B), 0);    // wrote an end token in some step
+
         for (int step = 0; step < s.events; ++step) {
             const size_t cur = size_t(seqs[0].size());
             const size_t rows = cur - pastLen;
@@ -450,14 +528,34 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
             }
             for (int b = 0; b < B; ++b) {
                 seqs[size_t(b)] << next[size_t(b)];
+                if (passed[size_t(b)]) continue;
                 generated[b] << next[size_t(b)];
+                if (stopping && advance(clocks[size_t(b)], next[size_t(b)], s.stop)) passed[size_t(b)] = 1;
+                if (end[size_t(b)]) ended[size_t(b)] = 1;
             }
             pastLen = cur;
-            if (progress && !progress(step + 1)) {
+            int done = step + 1;
+            if (stopping) {
+                // with a generous budget the events alone would crawl: the slowest variant's way to the stop
+                double least = 1.0;
+                for (int b = 0; b < B; ++b)
+                    if (!passed[size_t(b)] && !ended[size_t(b)]) least = std::min(least, share(clocks[size_t(b)], s.stop));
+                done = std::max(done, int(std::lround(least * double(s.events))));
+            }
+            if (progress && !progress(done)) {
                 *error = QStringLiteral("Cancelled.");
                 return {};
             }
             if (std::all_of(end.begin(), end.end(), [](bool e) { return e; })) break;
+            // A variant that wrote its end is done too: what follows an end
+            // token is not music for the bars asked for, and without this one
+            // such variant would keep the run going to its whole budget.
+            if (stopping) {
+                bool all = true;
+                for (int b = 0; b < B; ++b)
+                    if (!passed[size_t(b)] && !ended[size_t(b)]) all = false;
+                if (all) break;
+            }
         }
     } catch (const std::exception &e) {
         // a run that was ended by the stop request fails with the runtime's own words for it
