@@ -53,6 +53,7 @@ private:
     void openResult();
     /** Selects the notes of the transcription's document not every reading had. */
     void selectUnsure();
+    void useFoundInstruments();
     void setStatus(const QString &text, bool error = false);
     QStringList checkedInstruments() const;
 
@@ -63,6 +64,7 @@ private:
     QRadioButton *_auto = nullptr;
     QRadioButton *_only = nullptr;
     QListWidget *_instruments = nullptr;
+    QPushButton *_useFound = nullptr;   ///< checks what the last free run found under "Only these"
     QRadioButton *_detect = nullptr;
     QRadioButton *_fixed = nullptr;
     QComboBox *_tempoMode = nullptr;

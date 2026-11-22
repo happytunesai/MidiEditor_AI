@@ -347,6 +347,17 @@ void TranscribeService::onBufferReady() {
     }
 }
 
+QStringList TranscribeService::foundInstruments(const Result &result) {
+    if (!result.request.instruments.isEmpty()) return {};
+    if (!result.instrumentsFound.isEmpty()) return result.instrumentsFound;
+    QStringList ids;
+    for (const TranscribeMidi::Track &t : result.tracks) {
+        const QString id = MuScriptorTokens::instrumentIdForProgram(t.program, t.drums);
+        if (!id.isEmpty() && !ids.contains(id)) ids << id;
+    }
+    return ids;
+}
+
 int TranscribeService::unsureNotes(const Result &result) {
     if (result.mergedReadings <= 1 || !result.request.markUnsure) return 0;
     int unsure = 0;

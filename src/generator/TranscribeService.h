@@ -173,6 +173,11 @@ public:
     /** The notes of a result with several readings that not every reading had
      *  are written quieter: this many, 0 when nothing was marked. */
     static int unsureNotes(const Result &result);
+    /** The instruments a result shows to be playing, for checking them under
+     *  "Only these": what the first reading found, or - in a run the model was
+     *  free in - the instruments that came out. Empty for a run that was
+     *  limited to a list (it names nothing new). */
+    static QStringList foundInstruments(const Result &result);
     /** evidence() is of this file as it is now, heard by this model (a name of
      *  NativeModels::transcribers(); empty = whichever), in at least
      *  \a readings readings? */

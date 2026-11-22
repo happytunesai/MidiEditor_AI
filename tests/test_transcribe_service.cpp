@@ -307,6 +307,24 @@ private slots:
         QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.xyz")).contains(QStringLiteral(".xyz")));
     }
 
+    void foundInstrumentsOfAResult() {
+        TranscribeService::Result r;
+        // a free run: the instruments that came out, drums included, each once
+        TranscribeMidi::Track organ;
+        organ.program = 16;
+        TranscribeMidi::Track drums;
+        drums.drums = true;
+        drums.channel = 9;
+        r.tracks = {organ, drums, organ};
+        QCOMPARE(TranscribeService::foundInstruments(r), (QStringList{QStringLiteral("organ"), QStringLiteral("drums")}));
+        // the first reading's list wins over what the limited readings wrote
+        r.instrumentsFound = {QStringLiteral("electric_bass"), QStringLiteral("organ")};
+        QCOMPARE(TranscribeService::foundInstruments(r), r.instrumentsFound);
+        // a run limited to a list names nothing new
+        r.request.instruments = {QStringLiteral("flutes")};
+        QVERIFY(TranscribeService::foundInstruments(r).isEmpty());
+    }
+
     void pathsOfATool() {
         // what a tool's caller may name: an audio file by an absolute path on a drive of this PC
         QVERIFY(TranscribeService::toolPathError(QStringLiteral("C:/music/song.mp3")).isEmpty());

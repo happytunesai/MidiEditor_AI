@@ -39,6 +39,7 @@
 #include <QRadioButton>
 #include <QScrollArea>
 #include <QShowEvent>
+#include <QSignalBlocker>
 #include <QStandardItemModel>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -340,6 +341,13 @@ void TranscribeWidget::buildUi() {
         item->setCheckState(Qt::Unchecked);
     }
     il->addWidget(_instruments);
+    _useFound = new QPushButton(tr("Use Found Instruments"), instrumentBox);
+    _useFound->setToolTip(tr("After a run in which the model chose the instruments: checks the ones it found "
+                             "under \"Only these\". Add what it missed - it often hears wind and string melodies "
+                             "as organ - and transcribe again: a list that names what plays gives the most "
+                             "accurate result."));
+    il->addWidget(_useFound);
+    connect(_useFound, &QPushButton::clicked, this, &TranscribeWidget::useFoundInstruments);
     connect(_only, &QRadioButton::toggled, this, [this]() { updateUi(); });
     connect(_instruments, &QListWidget::itemChanged, this, [this]() { updateUi(); });
     root->addWidget(instrumentBox, 1);
@@ -444,12 +452,33 @@ QStringList TranscribeWidget::checkedInstruments() const {
     return ids;
 }
 
+void TranscribeWidget::useFoundInstruments() {
+    const QStringList ids = TranscribeService::foundInstruments(TranscribeService::instance()->lastResult());
+    if (ids.isEmpty()) return;
+    QStringList labels;
+    {
+        const QSignalBlocker block(_instruments);
+        for (int i = 0; i < _instruments->count(); ++i) {
+            QListWidgetItem *item = _instruments->item(i);
+            const bool on = ids.contains(item->data(Qt::UserRole).toString());
+            item->setCheckState(on ? Qt::Checked : Qt::Unchecked);
+            if (on) labels << item->text();
+        }
+    }
+    _only->setChecked(true);
+    updateUi();
+    setStatus(tr("Checked under \"Only these\": %1. Add the instruments that play but are missing - the model "
+                 "often hears wind and string melodies as organ - and transcribe again.")
+                  .arg(labels.join(QStringLiteral(", "))));
+}
+
 void TranscribeWidget::updateUi() {
     const bool busy = TranscribeService::instance()->isBusy();
     const bool hasModel = _model->count() > 0;
     const bool listOk = !_only->isChecked() || !checkedInstruments().isEmpty();
     _noModel->setVisible(!hasModel);
     _instruments->setEnabled(_only->isChecked() && !busy);
+    _useFound->setEnabled(!busy && !TranscribeService::foundInstruments(TranscribeService::instance()->lastResult()).isEmpty());
     _auto->setEnabled(!busy);
     _only->setEnabled(!busy);
     _file->setEnabled(!busy);
@@ -600,6 +629,9 @@ void TranscribeWidget::onFinished() {
                 + tr("The first reading found %1; the other %n reading(s) were limited to them.", nullptr, r.readings - 1)
                       .arg(labels.join(QStringLiteral(", ")));
     }
+    if (!TranscribeService::foundInstruments(r).isEmpty())
+        text += QLatin1Char('\n') + tr("\"Use Found Instruments\" checks them under \"Only these\" - add what is "
+                                        "missing and transcribe again for a more accurate result.");
     if (r.mergedReadings > 1) {
         QStringList shares;
         for (int v = r.mergedReadings; v >= 1; --v) {
