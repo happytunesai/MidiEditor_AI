@@ -409,6 +409,11 @@ and the Song Plan and Transcribe tabs name the device below their model row - ea
 <b>Settings&hellip;</b> link to this page.
 </p>
 
+<div class="screenshot-single">
+<a href="screenshots/midipilot-settings_midi-models.png" class="lightbox-link"><img src="screenshots/midipilot-settings_midi-models.png" class="lightbox-thumb" style="max-width:560px; width:auto;" alt="Settings - MIDI Models with the Hugging Face Spaces, Hugging Face account, AI tools, Device, Models on this PC and Song building groups" loading="lazy"></a>
+<p class="caption">The MIDI Models page: where the models run, whose token goes with the Space runs, the AI tools, the graphics card, the models folder and the song building option.</p>
+</div>
+
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
 <tr><td><b>midi-composer server</b> / <b>Orpheus server</b></td><td>Where the models that do not end in <b>(native)</b> run. Empty, or <b>Default</b>, means the public Hugging Face Space. A local copy of a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A Hugging Face address is always used over <code>https</code>, also when it is typed without <code>https://</code>. Plain <code>http</code> is for a server on this PC; a server on another machine, also in your local network, needs an <code>https</code> address - the page says so below the fields. The generated files are fetched from the server you entered and from nowhere else. With such a model the prompt material - the selection or the bars - is sent to that server; a model running on this PC sends nothing anywhere. While a generation runs, the fields wait for it to finish.</td></tr>
