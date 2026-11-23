@@ -138,13 +138,56 @@ bool isLocalHost(const QString &host) {
             || address == QHostAddress(QHostAddress::AnyIPv6));
 }
 
+bool isLocalHost(const QString &host, const QStringList &ownHosts) {
+    if (isLocalHost(host)) return true;
+    const QString h = host.trimmed().toLower();
+    if (h.isEmpty()) return false;
+    const QHostAddress address(h);
+    for (const QString &own : ownHosts) {
+        const QString o = own.trimmed().toLower();
+        if (o.isEmpty()) continue;
+        if (o == h) return true;
+        // the same address written another way (IPv4 mapped into IPv6, zeros)
+        const QHostAddress ownAddress(o);
+        if (!address.isNull() && !ownAddress.isNull()
+            && address.isEqual(ownAddress, QHostAddress::TolerantConversion)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int localPort(const QUrl &url) {
-    if (!url.isValid() || !isLocalHost(url.host())) {
+    return localPort(url, QStringList());
+}
+
+int localPort(const QUrl &url, const QStringList &ownHosts) {
+    if (!url.isValid() || !isLocalHost(url.host(), ownHosts)) {
         return -1;
     }
     const int port = url.port();
     if (port > 0) return port;
     return url.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0 ? 443 : 80;
+}
+
+QList<quint32> processTree(const QMultiHash<quint32, quint32> &children, quint32 root,
+                           const std::function<quint64(quint32)> &startedAt) {
+    QList<quint32> out{root};
+    QSet<quint32> seen{root};
+    for (int i = 0; i < out.size(); ++i) {
+        const quint32 parent = out.at(i);
+        const quint64 parentStart = startedAt ? startedAt(parent) : 0;
+        const auto kids = children.values(parent);
+        for (const quint32 child : kids) {
+            if (seen.contains(child)) continue;
+            const quint64 childStart = startedAt ? startedAt(child) : 0;
+            // started before the process that now has its parent's PID: an orphan
+            if (parentStart != 0 && childStart != 0 && childStart < parentStart) continue;
+            seen.insert(child);
+            out << child;
+        }
+    }
+    return out;
 }
 
 QString formatBytes(qint64 bytes) {

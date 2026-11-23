@@ -30,8 +30,21 @@
  *    song edited meanwhile keeps its edit, the fill becomes a step of its
  *    own). Generator/fill_sections switches it off (fillSectionsEnabled()).
  * A failed section (quota, network) stops the build; resume() continues from
- * there. A song whose tab is closed ends its build. One build at a time; the
- * panel and the build_song tool share the instance.
+ * there - within the session, while the song's tab is open (nothing of a
+ * build is stored with the song). A song whose tab is closed ends its build.
+ * One build at a time; the panel and the build_song tool share the instance.
+ * A running build reserves the generator (GeneratorService::reserve): while
+ * it waits for a pick nobody else's run can take the generator from its next
+ * section. While it waits for the user's pick it uses no device, so a
+ * transcription may start then; a next section on this PC then waits for it.
+ *
+ * Plan requests and the variant pick each have a language-model client of
+ * their own: a plan asked for while a build runs neither takes the pick's
+ * connection nor turns its picks into score picks. One plan request at a
+ * time; each has an id that its planReady / planFailed / planCancelled /
+ * planStatus carry, so whoever asked (the tab, MidiPilot, an MCP client)
+ * takes only its own answer. A refused request sends no signal - the caller
+ * gets the reason.
  */
 
 #include "GeneratorService.h"
@@ -90,13 +103,28 @@ public:
 
     static SongBuilder *instance();
 
-    /** Asks MidiPilot's language model for a plan: planReady() / planFailed().
-     *  \a source names who asks when it is not the Song Plan tab (an MCP
-     *  client, MidiPilot) - the tab's planner view shows it. */
-    void requestPlan(const SongPlan::Brief &brief, const QString &source = QString());
-    /** Asks it to change \a planJson as \a instruction says. */
-    void refinePlan(const QString &planJson, const QString &instruction, const QString &source = QString());
+    /** Asks the Song Builder's language model for a plan: planReady() /
+     *  planFailed() / planCancelled() with the returned request id. \a source
+     *  names who asks when it is not the Song Plan tab (an MCP client,
+     *  MidiPilot) - the tab's planner view shows it. 0 = refused (another
+     *  plan request runs, no description, no language model): \a error says
+     *  why, and no signal is sent. */
+    int requestPlan(const SongPlan::Brief &brief, const QString &source, QString *error);
+    /** Asks it to change \a planJson as \a instruction says; as requestPlan(). */
+    int refinePlan(const QString &planJson, const QString &instruction, const QString &source, QString *error);
+    /** Ends the running plan request (\a requestId 0: whichever runs, else
+     *  only that one) - at once, without waiting for the network: the reply
+     *  is aborted and planCancelled() is sent. False when there was none. */
+    bool cancelPlan(int requestId = 0);
     bool isPlanning() const;
+    /** The id of the running plan request, 0 = none. */
+    int planRequestId() const { return _planning ? _planRequest : 0; }
+    /** Who asked for the running plan request (empty = the Song Plan tab). */
+    QString planSource() const { return _planning ? _planSource : QString(); }
+    /** The id of the last plan request that was accepted (counts up). */
+    int lastPlanRequest() const { return _planRequest; }
+    /** The number of the last build started (counts up; 0 = none yet). */
+    int lastBuild() const { return _buildNumber; }
     /** The language model the plan requests go to ("provider / model"). */
     QString plannerName();
 
@@ -156,16 +184,24 @@ public:
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
                const QString &source, QString *error);
-    /** Continues a stopped or failed build at the section where it stopped. */
-    bool resume(QString *error);
-    /** Stops at once: the section being generated (or picked by the language
-     *  model) is dropped, and resume() generates it again. A section whose
-     *  end is being filled keeps what it has (resume() goes on with the next
-     *  one); a waiting pick's variant leaves the song, and resume() offers
-     *  the same variants again. */
+    /** Continues a stopped or failed build at the section where it stopped,
+     *  with the build's own plan. \a options (null = the build's own): the
+     *  MIDI model, the picker, weirdness, accuracy, style and exclude to go on
+     *  with - after a quota stop the next sections can come from a model on
+     *  this PC. The new MIDI model is checked as start() checks it. */
+    bool resume(QString *error, const Options *options = nullptr);
+    /** Stops at once: the section being generated is dropped, and resume()
+     *  generates it again. Variants that are complete stay: stopped while the
+     *  language model picks, resume() asks it again; a waiting pick's variant
+     *  leaves the song, and resume() offers the same variants again. A
+     *  section whose end is being filled keeps what it has (resume() goes on
+     *  with the next one). */
     void stop();
 
     bool isRunning() const;
+    /** Job \a id was started by a build (the Song Plan tab's status and log
+     *  show only these). */
+    bool isBuildJob(int id) const;
     bool canResume() const;
     MidiFile *song() const;
     const SongPlan::Plan &plan() const;
@@ -214,8 +250,16 @@ signals:
     void planWriting(const QString &textSoFar);
     /** A piece of the planner's thinking summary, when the provider sends one. */
     void planThinking(const QString &delta);
-    void planReady(const QString &planJson);
-    void planFailed(const QString &error);
+    /** The plan of request \a requestId, as toJson() writes it, and what
+     *  parse() had to correct in the planner's answer (\a warnings) - the
+     *  written plan itself reads without them. */
+    void planReady(int requestId, const QString &planJson, const QStringList &warnings);
+    void planFailed(int requestId, const QString &error);
+    /** Request \a requestId was cancelled (cancelPlan()). */
+    void planCancelled(int requestId);
+    /** A progress line of plan request \a requestId ("Planning the song with
+     *  ...", a retry) - the build's lines come with status(). */
+    void planStatus(int requestId, const QString &text);
     /** A build began - from the Song Plan tab, MidiPilot or an MCP client. */
     void started(const QString &planJson, const QString &source);
     void status(const QString &text);
@@ -227,9 +271,11 @@ signals:
 private:
     explicit SongBuilder(QObject *parent = nullptr);
 
-    /** Points the client at the chosen language model (without touching
+    /** Points \a client at the chosen language model (without touching
      *  MidiPilot's stored connection); false = no usable connection. */
-    bool prepareLanguageModel();
+    bool prepareLanguageModel(AiClient *client);
+    /** Why a plan request cannot go out now (empty = it can). */
+    QString planRefusal() const;
 
     void runSection();
     /** Starts a run for the section (\a fill: one that fills its end); false
@@ -282,21 +328,29 @@ private:
     void addSectionMarker(int tick, const QString &name);
     /** The song's tab was closed: the build ends (its job is cancelled). */
     void onSongGone();
+    /** Holds the generator for the build's own runs (GeneratorService::reserve). */
+    void reserveGenerator();
     /** Ends waiting for a pick (stop, failure); \a keep: Resume offers it again. */
     void endPick(bool keep);
     /** Stops a preview (and the song's playback): no edit under a playing song. */
     void stopPlayback();
     void finishSong();
     void fail(const QString &error);
-    void onAiResponse(const QString &content);
-    void onAiError(const QString &error);
+    void onPlanResponse(const QString &content);
+    void onPlanError(const QString &error);
+    void onPickResponse(const QString &content);
+    void onPickError(const QString &error);
     int sectionStart() const;
     int sectionEnd() const;
     bool bandTracksIntact() const;
 
-    AiClient *_ai = nullptr;
-    enum class AiTask { None, Plan, Pick };
-    AiTask _aiTask = AiTask::None;
+    AiClient *_ai = nullptr;       ///< the planner's connection
+    AiClient *_pickAi = nullptr;   ///< the variant pick's connection
+    bool _planning = false;        ///< a plan request runs on _ai
+    bool _picking = false;         ///< a pick request runs on _pickAi
+    int _planRequest = 0;          ///< the running (or last) plan request's id
+    QString _planSource;           ///< who asked for it (empty = the Song Plan tab)
+    int _buildNumber = 0;          ///< counts the builds started
     QString _planText;     ///< the planner's answer so far (streaming)
 
     SongPlan::Plan _plan;
@@ -325,12 +379,17 @@ private:
     QList<int> _entryTicks;  ///< compose: where each variant's section begins (its ticks)
     QList<int> _offered;     ///< variant indexes the language model was shown (the best by score)
     QSet<int> _tried;        ///< variants of this job that had nothing to place
+    QHash<int, QList<int>> _leftOut; ///< compose: variant -> programs of its parts no band track takes
     GeneratorService::Job _pendingJob; ///< waiting for the language model's or the user's pick
     int _jobId = 0;          ///< the generator job of the section being built
+
+    bool _waitingForDevice = false;    ///< the section's run waits for this PC's processor or graphics card
+    bool _regenerating = false;        ///< "Generate Again" runs: a failure offers the waiting variants again
 
     // the user's pick
     bool _waitingForPick = false;
     bool _pickOnResume = false;        ///< stopped while waiting: Resume offers the same variants
+    bool _askOnResume = false;         ///< stopped while the language model picked: Resume asks it again
     int _suggested = -1;               ///< the language model's pick for the waiting section
     QString _suggestion;
     TentativePlacement _placement;     ///< the variant that is in the song for listening

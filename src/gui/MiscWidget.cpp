@@ -21,6 +21,12 @@
 
 #include <cmath>
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "MainWindow.h"
+#include <QAction>
+#include <QMenu>
+#endif
+
 #define LEFT_BORDER_MATRIX_WIDGET 110
 #define WIDTH 7
 
@@ -487,6 +493,15 @@ void MiscWidget::mousePressEvent(QMouseEvent *event) {
 }
 
 void MiscWidget::mouseReleaseEvent(QMouseEvent *event) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // Opened on the right release rather than in contextMenuEvent(): with hardware
+    // rendering this lane is a hidden child that receives only the mouse events its
+    // OpenGL wrapper forwards, so a context menu event would never reach it.
+    if (event->button() == Qt::RightButton) {
+        showTranscriptionMenu(event->globalPosition().toPoint());
+        return;
+    }
+#endif
     // Symmetric to mousePressEvent: only a left release completes a gesture. Any other
     // button fell through to the insert branch below and added an event on right-click.
     if (event->button() != Qt::LeftButton) {
@@ -1054,6 +1069,32 @@ QList<MidiEvent *> MiscWidget::displayedSelectedEvents() const {
     Selection *sel = Selection::forFile(matrixWidget->midiFile());
     return sel ? sel->selectedEvents() : QList<MidiEvent *>();
 }
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+bool MiscWidget::showTranscriptionMenu(const QPoint &globalPos) {
+    MidiFile *file = matrixWidget ? matrixWidget->midiFile() : nullptr;
+    MainWindow *host = qobject_cast<MainWindow *>(window());
+    // The piano roll's gate: the commands run on the window's active document, so
+    // it has to be the one this lane shows (the press claimed the lane's pane), and
+    // a locked pane (a Show Mode viewer) offers nothing.
+    if (!file || !host || host->getFile() != file || matrixWidget->isEditingLocked()
+        || !host->isTranscription(file)) {
+        return false;
+    }
+    QMenu menu(this);
+    if (host->hasUnsureTranscribedNotes(file)) {
+        QAction *unsureAct = menu.addAction(tr("Select Unsure Notes"));
+        connect(unsureAct, &QAction::triggered, host, &MainWindow::selectUnsureTranscribedNotes);
+    }
+    MidiFile *document = file;
+    QAction *checkAct = menu.addAction(tr("Check Against the Recording..."));
+    connect(checkAct, &QAction::triggered, host, [host, document]() { host->checkAgainstRecording(document); });
+    // refused during a live collaboration session, like in the piano roll
+    checkAct->setEnabled(host->generatorRefusal().isEmpty());
+    menu.exec(globalPos);
+    return true;
+}
+#endif
 
 QList<QPair<int, int> > MiscWidget::getTrack(QList<MidiEvent *> *accordingEvents) {
     int channelToUse = (mode == TempoEditor) ? 17 : channel;

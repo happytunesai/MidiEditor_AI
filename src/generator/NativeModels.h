@@ -11,8 +11,11 @@
  *   relicensed); each is downloaded on demand into <data dir>/models/<id>
  *   (NativeModelsDialog);
  * - folders of the user's own (any compatible export, e.g. a quantised copy).
- * In the model lists every installed one is "<name> (native)" or
- * "<folder> (native, own)". Nothing is bundled; nothing is downloaded unasked.
+ * In the model lists every installed one is "<name> (native)" - a found repo
+ * whose name another model has as well "<name> (<author>) (native)" - or
+ * "<folder> (native, own)", and no two have the same name: the lists, the
+ * saved choices and the AI tools pick a model by it. Nothing is bundled;
+ * nothing is downloaded unasked.
  *
  * Two families generate natively: midi-composer's (NativeBackend) and the
  * Orpheus Music Transformer (orpheus.onnx, an export made for the editor - the
@@ -71,10 +74,16 @@ public:
         QString spaceModel;
     };
     struct Model {
-        QString name;         ///< as in the model lists
+        QString name;         ///< as in the model lists - unique among the installed models
         QString folder;
         QString catalogId;    ///< empty for the user's own
         Family family = Family::MidiComposer;
+        /// Another name the model answers to: a found or entered repo's name
+        /// with its author ("X (author) (native)"), whether or not the list
+        /// needs it to tell two models apart - so a script or a saved choice
+        /// that uses it keeps working when the other model goes. Empty for the
+        /// starting list and the user's own folders.
+        QString alias;
     };
     /** What the Hub says about a repo (GET /api/models/<repo>?blobs=true). */
     struct RepoInfo {
@@ -109,7 +118,31 @@ public:
     /** <data dir>/models (not created here). */
     static QString modelsRoot();
     static QString folderOf(const CatalogEntry &entry);
+    /** "<name> (native)" - the plain form of a catalog model's name. */
     static QString displayName(const CatalogEntry &entry);
+    /** "<name> (<author>) (native)". */
+    static QString qualifiedName(const CatalogEntry &entry);
+    /** The name \a entry has in the model lists among \a catalog: the plain
+     *  form, unless it is a found or entered repo whose name another model of
+     *  the catalog also has - then the form with its author. The starting
+     *  list keeps the plain names, so a fork never takes over the name of the
+     *  model it was forked from. */
+    static QString listName(const CatalogEntry &entry, const QList<CatalogEntry> &catalog);
+    /** The same against catalog(). */
+    static QString listName(const CatalogEntry &entry);
+    /** Does \a model go by \a name (its list name or its alias)? */
+    static bool answersTo(const Model &model, const QString &name);
+    /** A model's stable id: its catalog id, or "own:<folder>" for a folder of
+     *  the user's own. Names are what the lists show and can change (a second
+     *  model of the same name); the id stays. */
+    static QString idOf(const Model &model);
+    /** The list name of the installed model with id \a id, empty when none. */
+    static QString nameForId(const QString &id);
+    /** The id of the installed model a list name stands for, empty when none. */
+    static QString idForName(const QString &name);
+    /** Is \a folder inside \a root (not \a root itself)? Every folder the
+     *  model manager writes into or deletes is held to the models folder. */
+    static bool isInside(const QString &root, const QString &folder);
     /** The Hugging Face account the editor's own exports are published under. */
     static QString projectAccount();
     /** The repo paths a download of an entry fetches; hasConfig = the repo has
@@ -154,10 +187,32 @@ public:
     QString addCustomFolder(const QString &dir);
     void removeCustomFolder(const QString &dir);
     /** Moves the first version's single setting (Generator/native_model_dir)
-     *  into the own folders. */
+     *  into the own folders. The setting stays until its folder could be
+     *  looked at: a drive that is not there at this start loses nothing. */
     static void migrateLegacySetting();
     /** Tells the panels that the list changed (download, delete, own folder). */
     void notifyChanged();
+    /** Looks whether the installed models differ from what this process last
+     *  announced - another editor window may have downloaded, deleted or
+     *  added one - and announces it then (changed()). Cheap enough for each
+     *  time the editor becomes the active application; looks at most every
+     *  few seconds. True when something changed. */
+    bool noticeChangesElsewhere();
+
+    /** What the Hub said about a repo, kept for this session so the model
+     *  manager does not ask again each time it opens; forgotten after
+     *  \a maxAgeMs and when a download of it failed its check (the files may
+     *  have changed on the Hub). Lower or upper case of the id do not matter. */
+    static void rememberRepoInfo(const QString &repo, const RepoInfo &info);
+    static bool cachedRepoInfo(const QString &repo, RepoInfo *info, qint64 maxAgeMs = 15 * 60 * 1000);
+    static void forgetRepoInfo(const QString &repo);
+
+    /** The lock file a download into \a folder holds while it runs. */
+    static QString downloadLockPath(const QString &folder);
+    /** Is something downloading into \a folder right now - another editor
+     *  window (or this one)? Its process id in \a pid when known. A lock left
+     *  behind by a process that ended does not count (and is removed). */
+    static bool isBeingDownloaded(const QString &folder, qint64 *pid = nullptr);
 
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** Empty when \a dir holds a usable model; else why not. */
@@ -170,6 +225,12 @@ public:
     static QString tokenizerVersionOf(const QByteArray &configJson);
     /** "<folder name> (native, own)", numbered when \a taken has it. */
     static QString ownName(const QString &dir, const QStringList &taken);
+    /** The names of the user's own \a folders, in their order: the name stored
+     *  for a folder (\a stored, same order, empty = none) when no folder
+     *  before it took it, else ownName() against the names before it. Every
+     *  saved folder takes its name whether it is there right now or not, so
+     *  an unplugged drive does not hand its name to the next folder. */
+    static QStringList ownNames(const QStringList &folders, const QStringList &stored);
     static RepoInfo parseRepoInfo(const QJsonObject &json);
 
     /** One file of a download: where it comes from, where it goes, and what it
@@ -227,8 +288,14 @@ public:
      *  not a file that is missing or not allowed. \a networkError is a
      *  QNetworkReply::NetworkError, \a httpStatus 0 when there was none. */
     static bool isRetryable(int networkError, int httpStatus);
-    /** The model ids of a search answer (a JSON array of models). */
+    /** The model ids of a search answer (a JSON array of models); an id that
+     *  is not "user/name" is left out - it never becomes a folder name. */
     static QStringList parseSearch(const QByteArray &json);
+    /** The same answer asked for with the files of each result (full=true):
+     *  what the listing says about each - its files (names only, no sizes or
+     *  hashes) and whether it is gated. Only good to rule results out; what a
+     *  download is held to comes from the repo's own answer. */
+    static QList<RepoInfo> parseSearchInfos(const QByteArray &json);
     /** "user/name" with the Hub's allowed characters? */
     static bool isRepoId(const QString &text);
 
@@ -237,6 +304,11 @@ signals:
 
 private:
     explicit NativeModels(QObject *parent = nullptr);
+    /** What the installed models are, in a form to compare. */
+    static QString signatureOf(const QList<Model> &models);
+
+    QString _announced;        ///< signatureOf() what changed() last told
+    qint64 _lastLookMs = -1;   ///< when noticeChangesElsewhere() last looked (ms since the epoch)
 };
 
 #endif // NATIVEMODELS_H

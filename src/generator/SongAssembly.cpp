@@ -6,6 +6,7 @@
 #include "../midi/TrackImport.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
+#include "../MidiEvent/ProgChangeEvent.h"
 #include "../MidiEvent/TextEvent.h"
 #include "../protocol/Protocol.h"
 #include "../protocol/ProtocolEntry.h"
@@ -21,7 +22,17 @@ using MidiSnippet::RawEvent;
 namespace {
 
 QByteArray metaText(int type, const QString &text) {
-    const QByteArray bytes = text.toLatin1().left(120);
+    // UTF-8 (the reader tries it first; Latin-1 turned every other script
+    // into question marks), cut before a character that would not fit whole:
+    // a broken sequence makes the reader fall back to Latin-1 for all of it.
+    QByteArray bytes = text.toUtf8();
+    if (bytes.size() > 120) {
+        int cut = 120;
+        while (cut > 0 && (uchar(bytes.at(cut)) & 0xC0) == 0x80) {
+            --cut;
+        }
+        bytes.truncate(cut);
+    }
     QByteArray out;
     out.append(char(0xFF)).append(char(type));
     out += MidiSnippet::vlq(quint32(bytes.size()));
@@ -53,7 +64,63 @@ QList<NoteOnEvent *> notesIn(MidiFile *file, int channel, int from, int to) {
     return out;
 }
 
+// The program a variant's channel plays: its first program change (0
+// without one) - what GeneratedSplice::analyze() reads too.
+int firstProgram(MidiFile *file, int channel) {
+    MidiChannel *ch = file->channel(channel);
+    QMultiMap<int, MidiEvent *> *map = ch ? ch->eventMap() : nullptr;
+    if (map) {
+        for (auto it = map->constBegin(); it != map->constEnd(); ++it) {
+            if (auto *pc = dynamic_cast<ProgChangeEvent *>(it.value())) {
+                return pc->program();
+            }
+        }
+    }
+    return 0;
+}
+
+bool hasNotes(MidiFile *file, int channel) {
+    MidiChannel *ch = file->channel(channel);
+    QMultiMap<int, MidiEvent *> *map = ch ? ch->eventMap() : nullptr;
+    if (map) {
+        for (auto it = map->constBegin(); it != map->constEnd(); ++it) {
+            auto *on = dynamic_cast<NoteOnEvent *>(it.value());
+            if (on && on->offEvent()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace
+
+QHash<int, int> SongAssembly::BandLayout::assign(const QMap<int, int> &variantPrograms) const {
+    QHash<int, int> out;
+    QSet<int> taken; // band entries
+    for (auto it = variantPrograms.constBegin(); it != variantPrograms.constEnd(); ++it) {
+        for (int i = 0; i < programs.size() && i < channels.size(); ++i) {
+            if (!taken.contains(i) && programs.at(i) == it.value()) {
+                out.insert(it.key(), channels.at(i));
+                taken.insert(i);
+                break;
+            }
+        }
+    }
+    for (auto it = variantPrograms.constBegin(); it != variantPrograms.constEnd(); ++it) {
+        if (out.contains(it.key())) {
+            continue;
+        }
+        for (int i = 0; i < programs.size() && i < channels.size(); ++i) {
+            if (!taken.contains(i) && programs.at(i) / 8 == it.value() / 8) {
+                out.insert(it.key(), channels.at(i));
+                taken.insert(i);
+                break;
+            }
+        }
+    }
+    return out;
+}
 
 int SongAssembly::BandLayout::channelForProgram(int program) const {
     const int exact = programs.indexOf(program);
@@ -151,7 +218,11 @@ int SongAssembly::ticksPerBar(MidiFile *song, const SongPlan::Plan &plan) {
 
 int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                                 const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                const QString &label, int entryTick, const QSet<int> &onlyChannels) {
+                                const QString &label, int entryTick, const QSet<int> &onlyChannels,
+                                QList<int> *leftOutPrograms) {
+    if (leftOutPrograms) {
+        leftOutPrograms->clear();
+    }
     if (!song || !variant || end <= start) {
         return 0;
     }
@@ -160,15 +231,23 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
     const int songTpq = song->ticksPerQuarter();
     // the section's length in the variant's ticks
     const int span = int(std::lround(double(end - start) * double(variantTpq) / double(songTpq)));
+    // one band track per variant part (assign()): an extra instrument of the
+    // same family never lands on another part's track
+    QMap<int, int> variantPrograms;
+    for (int ch = 0; ch < 16; ++ch) {
+        if (ch != 9 && hasNotes(variant, ch)) {
+            variantPrograms.insert(ch, firstProgram(variant, ch));
+        }
+    }
+    const QHash<int, int> assigned = layout.assign(variantPrograms);
     QMap<int, TrackImport::Track> byTarget;
     QHash<MidiEvent *, int> channelOf;
     int placed = 0;
     for (int ch = 0; ch < 16; ++ch) {
-        int target = -1;
-        if (ch == 9) {
-            target = layout.drums ? 9 : -1;
-        } else {
-            target = layout.channelForProgram(variant->channel(ch)->progAtTick(0));
+        const int target = ch == 9 ? (layout.drums ? 9 : -1) : assigned.value(ch, -1);
+        if (target < 0 && ch != 9 && leftOutPrograms && variantPrograms.contains(ch)
+            && !notesIn(variant, ch, entry, entry + span).isEmpty()) {
+            leftOutPrograms->append(variantPrograms.value(ch)); // a part the band has no track for
         }
         if (target < 0 || !tracks.contains(target)
             || (!onlyChannels.isEmpty() && !onlyChannels.contains(target))) {
@@ -191,13 +270,19 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
         return 0;
     }
     const QVector<TrackImport::Track> entries = byTarget.values();
+    int skipped = 0;
+    TrackImport::Options options;
+    options.oneNotePerOnset = true;
+    options.ignoreFrom = start; // what the range held is replaced, not doubled
+    options.ignoreTo = end;
+    options.skippedNotes = &skipped;
     TrackImport::apply(
         song, entries, label,
         [=](int tick) {
             return qMin(end, GeneratedSplice::targetTick(tick - entry, variantTpq, songTpq, start));
         },
-        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
-    return placed;
+        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); }, {}, options);
+    return placed - skipped;
 }
 
 QSet<int> SongAssembly::composedChannels(const GeneratedSplice::Analysis &variant, const BandLayout &layout,
@@ -210,12 +295,16 @@ QSet<int> SongAssembly::composedChannels(const GeneratedSplice::Analysis &varian
     if (layout.drums && placed(9)) {
         out.insert(9);
     }
+    QMap<int, int> variantPrograms;
     for (const GeneratedSplice::NoteInfo &n : variant.notes) {
-        if (n.channel == 9 || out.contains(n.channel)) {
-            continue;
+        if (n.channel != 9 && n.channel >= 0 && n.channel < 16) {
+            variantPrograms.insert(n.channel, variant.programs.value(n.channel, 0));
         }
-        if (placed(layout.channelForProgram(variant.programs.value(n.channel, 0)))) {
-            out.insert(n.channel);
+    }
+    const QHash<int, int> assigned = layout.assign(variantPrograms);
+    for (auto it = assigned.constBegin(); it != assigned.constEnd(); ++it) {
+        if (placed(it.value())) {
+            out.insert(it.key());
         }
     }
     return out;
@@ -258,10 +347,16 @@ int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan 
         return 0;
     }
     const QHash<MidiEvent *, int> channelOf = plan.channelOf;
+    int skipped = 0;
+    TrackImport::Options options;
+    options.oneNotePerOnset = true;
+    options.ignoreFrom = start; // what the range held is replaced, not doubled
+    options.ignoreTo = end;
+    options.skippedNotes = &skipped;
     TrackImport::apply(
         song, entries, label, [=](int tick) { return qMin(end, toSong(tick)); },
-        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
-    return placed;
+        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); }, {}, options);
+    return placed - skipped;
 }
 
 int SongAssembly::repeatSection(MidiFile *song, int from, int to, int at, int transpose,
@@ -306,8 +401,10 @@ QVector<double> SongAssembly::pitchClassProfile(MidiFile *song, int from, int to
         if (ch == 9 || exceptChannels.contains(ch)) {
             continue;
         }
-        // notes that started up to 8 bars earlier may still sound in the range
-        for (NoteOnEvent *on : notesIn(song, ch, qMax(0, from - 8 * 4 * song->ticksPerQuarter()), to)) {
+        // A note held from any earlier bar still sounds in the range (a pad or
+        // an organ point can last longer than any fixed look-back): every note
+        // that starts before the range's end counts with the part inside it.
+        for (NoteOnEvent *on : notesIn(song, ch, 0, to)) {
             const int s = qMax(from, on->midiTime());
             const int e = qMin(to, on->offEvent()->midiTime());
             if (e > s) {
@@ -379,14 +476,23 @@ QHash<int, MidiTrack *> SongAssembly::tracksByChannel(MidiFile *file, int from, 
     if (!file) {
         return out;
     }
-    auto mostNotes = [file](int ch, int a, int b) {
+    const QList<MidiTrack *> trackList = *file->tracks();
+    auto mostNotes = [file, &trackList](int ch, int a, int b) {
         QHash<MidiTrack *, int> count;
         for (NoteOnEvent *on : notesIn(file, ch, a, b)) {
             if (on->track()) ++count[on->track()];
         }
+        // a tie goes to the lower track index - the same track every time,
+        // not whichever the hash happens to list first
         MidiTrack *best = nullptr;
+        int bestIndex = INT_MAX;
         for (auto it = count.constBegin(); it != count.constEnd(); ++it) {
-            if (!best || it.value() > count.value(best)) best = it.key();
+            const int index = int(trackList.indexOf(it.key()));
+            const int at = index < 0 ? INT_MAX - 1 : index;
+            if (!best || it.value() > count.value(best) || (it.value() == count.value(best) && at < bestIndex)) {
+                best = it.key();
+                bestIndex = at;
+            }
         }
         return best;
     };
@@ -397,9 +503,8 @@ QHash<int, MidiTrack *> SongAssembly::tracksByChannel(MidiFile *file, int from, 
         }
         if (!best) {
             // a track assigned the channel - the first track (song-wide data) last
-            const QList<MidiTrack *> tracks = *file->tracks();
-            for (int i = 1; i <= tracks.size() && !best; ++i) {
-                MidiTrack *t = tracks.at(i % tracks.size());
+            for (int i = 1; i <= trackList.size() && !best; ++i) {
+                MidiTrack *t = trackList.at(i % trackList.size());
                 if (t->assignedChannel() == ch) best = t;
             }
         }

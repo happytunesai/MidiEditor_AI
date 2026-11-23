@@ -13,6 +13,8 @@
  *     further back, where another entry would be asked first - a repeated
  *     check adds nothing, and what is on PATH already stays as it is,
  *     character for character.
+ *  4. driverTooOld(): only a driver below CUDA 12 keeps the card off; the
+ *     checks are counted (checkSerial).
  */
 
 #include <QtTest/QtTest>
@@ -123,6 +125,26 @@ private slots:
         QVERIFY(extended.contains(QChar(0x0416)) && extended.contains(QChar(0x4E2D)));
         // a second pass adds nothing: the check may run again and again
         QCOMPARE(NativeDevice::pathWithFolders(extended, {QStringLiteral("C:\\CUDA\\bin")}), extended);
+    }
+
+    // A CUDA 12.x runtime newer than the driver's own 12.y still runs on it (CUDA's minor
+    // version compatibility): only a driver below CUDA 12 keeps the graphics card off.
+    void driverTooOld_onlyBelowCuda12() {
+        QVERIFY(!NativeDevice::driverTooOld(12040));   // a 12.4 driver with a 12.9 runtime: the card is tried
+        QVERIFY(!NativeDevice::driverTooOld(12090));
+        QVERIFY(!NativeDevice::driverTooOld(13000));
+        QVERIFY(NativeDevice::driverTooOld(11080));
+        QVERIFY(!NativeDevice::driverTooOld(0));       // not known: no reason to refuse
+    }
+
+    // The checks are counted, so a model that fell back to the processor knows when to try
+    // the card again.
+    void checkSerial_countsEveryCheck() {
+        const int before = NativeDevice::checkSerial();
+        NativeDevice::check(true);
+        QCOMPARE(NativeDevice::checkSerial(), before + 1);
+        NativeDevice::check();   // the cached answer: no new check
+        QCOMPARE(NativeDevice::checkSerial(), before + 1);
     }
 };
 

@@ -506,6 +506,7 @@ private slots:
     void adoptRemoteSidecar_landsNextToTheBoundFile();
     void onFileSaved_commitsIntoTheSavedFilesRecord();
     void forgetFile_dropsRecordAndEmitsFileClosing();
+    void eventAuthorTags_surviveTabSwitchButNotLoadOrClose();
 
 private:
     // One open document: a .mid on disk plus the MidiFile bound to it. The
@@ -812,6 +813,48 @@ void TestCollabServicePerFile::forgetFile_dropsRecordAndEmitsFileClosing() {
     svc->forgetFile(a.file);  // unknown by now: no signal, no crash
     svc->forgetFile(nullptr);
     QCOMPARE(closing.count(), 2);
+}
+
+// The author tags of applied hunks (the highlight of a live session's incoming
+// edits) are session-only: a tab switch keeps them, a document loaded for the
+// first time, an unload and a closing document drop them.
+void TestCollabServicePerFile::eventAuthorTags_surviveTabSwitchButNotLoadOrClose() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    Doc a, b, c;
+    makeDoc(dir, QStringLiteral("a.mid"), "AAAA", a);
+    makeDoc(dir, QStringLiteral("b.mid"), "BBBB", b);
+    makeDoc(dir, QStringLiteral("c.mid"), "CCCC", c);
+    CollabService *svc = CollabService::instance();
+    // The tag map is keyed by the pointer and never dereferences it, so the
+    // address of a local stands in for an applied event.
+    int slot = 0;
+    MidiEvent *tagged = reinterpret_cast<MidiEvent *>(&slot);
+    const QString peer = QStringLiteral("peer");
+
+    svc->onFileLoaded(a.file, a.path);
+    svc->onFileLoaded(b.file, b.path);
+    svc->registerEventAuthor(tagged, peer);
+    svc->onFileLoaded(a.file, a.path);  // tab switch
+    svc->onFileLoaded(b.file, b.path);  // and back
+    QVERIFY(svc->hasAnyEventAuthors());
+    QCOMPARE(svc->eventAuthor(tagged), peer);
+
+    svc->onFileLoaded(c.file, c.path);  // a document activated for the first time
+    QVERIFY(!svc->hasAnyEventAuthors());
+
+    svc->registerEventAuthor(tagged, peer);
+    svc->onFileLoaded(b.file, b.path + QStringLiteral(".moved"));  // its path changed
+    QVERIFY(!svc->hasAnyEventAuthors());
+
+    svc->registerEventAuthor(tagged, peer);
+    svc->forgetFile(a.file);  // a document closes: its events are deleted next
+    QVERIFY(!svc->hasAnyEventAuthors());
+
+    svc->registerEventAuthor(tagged, peer);
+    svc->onFileLoaded(nullptr, QString());  // unload
+    QVERIFY(!svc->hasAnyEventAuthors());
+    QCOMPARE(svc->eventAuthor(tagged), QString());
 }
 
 // Two test classes share this binary; both report into one exit code.

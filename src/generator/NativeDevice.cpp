@@ -16,6 +16,7 @@
 #include <QVersionNumber>
 
 #include <algorithm>
+#include <atomic>
 #include <vector>
 
 #ifdef Q_OS_WIN
@@ -98,9 +99,18 @@ CudaStatus runCheck() {
     // the runtime in use - the one next to the exe or the downloaded one - with the CUDA provider
     s.built = NativeRuntime::hasCudaProvider();
     if (!s.built) {
-        s.missing << (NativeRuntime::built()
-                          ? tr("the runtime's graphics card support (\"Models...\" downloads it)")
-                          : tr("this build of the editor cannot run models on this PC"));
+        const NativeRuntime::Status runtime = NativeRuntime::status();
+        if (!NativeRuntime::built()) {
+            s.missing << tr("this build of the editor cannot run models on this PC");
+        } else if (runtime.loaded && runtime.loadedKind != NativeRuntime::Kind::Gpu
+                   && runtime.installed == NativeRuntime::Kind::Gpu) {
+            // downloaded while the processor runtime was already in use: it cannot be swapped
+            // in a running editor, and downloading it again would change nothing
+            s.missing << tr("a restart of the editor (the runtime's graphics card support is installed; the "
+                            "processor runtime stays in use until then)");
+        } else {
+            s.missing << tr("the runtime's graphics card support (\"Models...\" downloads it)");
+        }
         return s;
     }
 #ifdef Q_OS_WIN
@@ -178,9 +188,14 @@ CudaStatus runCheck() {
         } else {
             if (driver) driver(&s.driverVersion);
             if (runtime) runtime(&s.runtimeVersion);
-            if (s.driverVersion > 0 && s.runtimeVersion > s.driverVersion)
-                s.missing << tr("a newer NVIDIA driver (it supports CUDA %1, the runtime is %2)")
-                                 .arg(versionText(s.driverVersion), versionText(s.runtimeVersion));
+            if (driverTooOld(s.driverVersion)) {
+                s.missing << tr("a newer NVIDIA driver (it supports CUDA %1, CUDA 12 is needed)")
+                                 .arg(versionText(s.driverVersion));
+            } else if (s.driverVersion > 0 && s.runtimeVersion > s.driverVersion) {
+                // CUDA 12 runtimes run on any CUDA 12 driver: only worth a word, the card is tried
+                s.notes << tr("the driver supports CUDA %1, the runtime is %2 - should the card fail, a newer "
+                              "driver helps").arg(versionText(s.driverVersion), versionText(s.runtimeVersion));
+            }
         }
     }
 #else
@@ -194,10 +209,18 @@ CudaStatus runCheck() {
 
 QString CudaStatus::summary() const {
     if (usable) {
-        return tr("%1, CUDA %2").arg(gpu, versionText(runtimeVersion > 0 ? runtimeVersion : driverVersion));
+        const QString line = tr("%1, CUDA %2").arg(gpu, versionText(runtimeVersion > 0 ? runtimeVersion : driverVersion));
+        return notes.isEmpty() ? line : line + QStringLiteral(" (") + notes.join(QStringLiteral("; ")) + QLatin1Char(')');
     }
     return tr("GPU not available - missing: %1").arg(missing.join(QStringLiteral("; ")));
 }
+
+namespace {
+std::atomic<int> &serialCounter() {
+    static std::atomic<int> serial{0};
+    return serial;
+}
+} // namespace
 
 CudaStatus check(bool recheck) {
     static bool done = false;
@@ -205,8 +228,13 @@ CudaStatus check(bool recheck) {
     if (!done || recheck) {
         cached = runCheck();
         done = true;
+        serialCounter().fetch_add(1);
     }
     return cached;
+}
+
+int checkSerial() {
+    return serialCounter().load();
 }
 
 Device preferred() {
@@ -312,6 +340,10 @@ QStringList candidateFolders(const QString &exeDir, const QList<QPair<QString, Q
 QString versionText(int cudaVersion) {
     if (cudaVersion <= 0) return QStringLiteral("?");
     return QStringLiteral("%1.%2").arg(cudaVersion / 1000).arg((cudaVersion % 1000) / 10);
+}
+
+bool driverTooOld(int driverVersion) {
+    return driverVersion > 0 && driverVersion < 12000;
 }
 
 } // namespace NativeDevice

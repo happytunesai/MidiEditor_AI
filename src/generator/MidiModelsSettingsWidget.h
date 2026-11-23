@@ -60,12 +60,23 @@ public:
 
     /** Tells the tabs that a setting of the page changed. */
     void notifyChanged();
+    /** Another editor window may have changed what this page stores (they
+     *  share the settings) or installed or deleted a model: looked at when the
+     *  editor becomes the active application. A change is announced here as
+     *  if it had been made here - the tabs show what the next run uses, and
+     *  MCP clients hear when the AI tools were switched on or off. */
+    void noticeChangesElsewhere();
 
 signals:
     void changed();
 
 private:
     explicit MidiModelsSettings(QObject *parent = nullptr);
+    /** What the page stores, in a form to compare (never a token). */
+    static QString storedSignature();
+
+    QString _seen;              ///< storedSignature() at the last announcement
+    bool _seenAiTools = false;  ///< the opt-in at the last announcement
 };
 
 class MidiModelsSettingsWidget : public SettingsWidget {

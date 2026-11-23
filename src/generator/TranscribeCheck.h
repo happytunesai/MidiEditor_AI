@@ -11,8 +11,15 @@
  * and reports: totals, per track, the measures that fit worst, the notes no
  * reading has and the notes the readings heard that are not there. On request
  * it removes the former and adds the latter - one undo step. It does not edit
- * a document that plainly is not this recording's (most of its notes in no
- * reading): that is what a caller bound to the wrong tab looks like.
+ * a document that plainly is not this recording's (too many of its notes in
+ * no reading): that is what a caller bound to the wrong tab looks like - nor
+ * one whose shift against the recording it can only guess at.
+ *
+ * Evidence it cannot judge by is left alone: a note of an instrument some of
+ * the readings were not allowed to write (a reading limited to a list has no
+ * drum hit unless drums were listed) is neither counted as unheard nor
+ * removed. A snapped transcription's notes (the file's snap marker) may be off
+ * by half a grid step, and the notes the check adds are snapped the same way.
  *
  * The readings come from TranscribeService (its evidence); the tool
  * compare_with_recording (TranscribeTools) puts the two together.
@@ -23,6 +30,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 class MidiFile;
 
@@ -41,6 +49,10 @@ struct Options {
     int listNotes = 40;                ///< how many notes each list names at most
     int removeHeardByFewerThan = 0;    ///< > 0: remove the notes in scope fewer readings have
     int addHeardByAtLeast = 0;         ///< > 0: add the notes in scope at least that many readings heard
+    /** Per reading (in the order of run()'s readings): the instruments it
+     *  could write, empty = any (TranscribeService::Evidence::limits). A
+     *  missing entry counts as free. */
+    QList<QStringList> readingLimits;
 };
 
 /** How much later than the recording a transcription's notes were written: the
@@ -48,6 +60,10 @@ struct Options {
  *  back by (the markers "muscriptor:bar_offset=" and "muscriptor:onset_delay="
  *  of the file); 0 and \a found false when the file has neither. */
 double markedOffset(MidiFile *file, bool *found = nullptr);
+
+/** The grid a transcription's notes were snapped to (its marker
+ *  TranscribeMidi::snapMarker()): false when the file says nothing of it. */
+bool markedSnap(MidiFile *file, int *subdivision, double *strength);
 
 /** The check, and the edits when asked for. \a actor names who did it in the
  *  undo history. The numbers describe the document before the edits. */

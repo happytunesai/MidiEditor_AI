@@ -32,7 +32,7 @@ Held &held(ModelChoice::Purpose purpose) {
 bool isOrpheus(const QString &model, const QList<NativeModels::Model> &installed) {
     if (NativeModels::isNativeName(model)) {
         for (const NativeModels::Model &m : installed) {
-            if (m.name == model) return m.family == NativeModels::Family::Orpheus;
+            if (NativeModels::answersTo(m, model)) return m.family == NativeModels::Family::Orpheus;
         }
         return false;
     }

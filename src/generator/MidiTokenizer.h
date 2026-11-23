@@ -16,6 +16,8 @@
  */
 
 #include <QByteArray>
+#include <QString>
+#include <QStringList>
 #include <QVector>
 
 #include <array>
@@ -86,9 +88,18 @@ bool eventRow(Type type, const QVector<int> &params, Row *row);
 /** The Space's compose prompt (app_onnx.py, tab 0): bos, meter, key, tempo, a
  *  patch change per instrument (channels 0..8, 10..15; drums on 9). \a meter
  *  "3/4" or empty, \a key "Dm"/"F#"/"Bb" or empty, \a bpm 0 = none,
- *  \a drumKit -1 = no drums. \a channels gets the channels in use. */
+ *  \a drumKit -1 = no drums. \a channels gets the channels in use. A key the
+ *  Space's list spells another way ("G#", "Dbm") is given as the list's
+ *  spelling of the same key (composeKey()). \a unexpressed gets what the
+ *  prompt cannot hold and leaves to the model, in words ("the key \"H\"",
+ *  "the meter \"7/16\""). */
 Rows composePrompt(const QVector<int> &programs, int drumKit, int bpm, const QString &meter,
-                   const QString &key, QVector<int> *channels = nullptr);
+                   const QString &key, QVector<int> *channels = nullptr, QStringList *unexpressed = nullptr);
+/** \a key ("G#", "Dbm", "E♭m", "F# minor") as the index into the Space's 30
+ *  keys (sf = index / 2 - 7, minor = index % 2): the same spelling when it is
+ *  in the list, else the list's spelling of the same key - fewer accidentals
+ *  first, the typed kind of accidental on a tie. -1 when it is no key. */
+int composeKey(const QString &key);
 
 } // namespace MidiTokenizer
 

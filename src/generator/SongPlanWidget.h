@@ -15,9 +15,11 @@
  * The MidiCreator tab stays the low-level tool with every knob.
  */
 
+#include "SongBuilder.h"
 #include "SongPlan.h"
 
 #include <QPointer>
+#include <QStringList>
 #include <QWidget>
 
 class KnobWidget;
@@ -77,6 +79,17 @@ private:
     SongPlan::Brief brief() const;
     void createPlan();
     void refinePlan();
+    /** A plan request of this tab that did not go out: the reason, as a note. */
+    void planRefused(const QString &error);
+    /** The build settings the tab shows (picker, knobs, MIDI model, style). */
+    SongBuilder::Options buildOptions() const;
+    /** What was corrected in the plan on screen: parse()'s own warnings and,
+     *  while the text is still the planner's answer, what was corrected in
+     *  that answer. */
+    QStringList shownWarnings() const;
+    /** The running or stopped build's section results into the Result column -
+     *  only when the plan on screen is the build's own. */
+    void showResults();
     void onPlanText();
     void showPlan();
     /** The plan's header and section table (\a writing: one still streaming in). */
@@ -100,7 +113,9 @@ private:
     void plannerFollow(bool force);
     void renderAnswer();
     void clearPlanner();
-    void plannerDone(bool ok, const QString &text);
+    /** The request ended: \a plan ready (\a ok), failed with \a error, or
+     *  \a cancelled. */
+    void plannerDone(bool ok, const QString &error, const SongPlan::Plan &plan, bool cancelled = false);
     void updatePlannerState();
     void build();
     void resume();
@@ -113,6 +128,8 @@ private:
 
     MainWindow *_mainWindow = nullptr;
     SongPlan::Plan _plan;
+    QString _correctedJson;             ///< the planner's last answer as it was put on screen
+    QStringList _corrections;           ///< what was corrected in that answer
 
     QScrollArea *_scroll = nullptr;
     QComboBox *_llm = nullptr;

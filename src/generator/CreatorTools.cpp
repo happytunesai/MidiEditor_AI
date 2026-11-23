@@ -199,6 +199,8 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     // the instrument from the start (a program change belongs to its channel)
     file->channel(channel)->insertEvent(new ProgChangeEvent(channel, program, track), 0);
     file->protocol()->endAction();
+    // "Keep None" of the passage written for it takes the empty track back
+    CreatorSession::instance()->noteAddedTrack(file, track);
     QJsonObject r;
     r[QStringLiteral("success")] = true;
     r[QStringLiteral("trackIndex")] = file->numTracks() - 1;
@@ -207,7 +209,9 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     r[QStringLiteral("program")] = program;
     r[QStringLiteral("instrument")] = drums ? QStringLiteral("Drums") : MidiFile::gmInstrumentName(program);
     r[QStringLiteral("next")] = QStringLiteral("The track is empty. To have the MIDI model write it, call "
-                                               "write_passage with channels: [%1] and the bars it should play.")
+                                               "write_passage with channels: [%1] and the bars it should play. "
+                                               "If the user keeps none of the variants, the empty track is "
+                                               "removed again.")
                                     .arg(channel);
     return r;
 }

@@ -10,6 +10,35 @@
 #include <QFile>
 #include <QGroupBox>
 
+namespace {
+// The MidiPilot dock's other tabs (Song Plan, MidiCreator, Transcribe, Monitor)
+// as toolbar entries. Their actions exist only in a build with the generator;
+// any other build must not offer them, because an enabled id without an action
+// becomes a disabled placeholder button on the toolbar.
+QStringList dockTabActionIds() {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    return QStringList{QStringLiteral("show_song_plan"), QStringLiteral("show_midicreator"),
+                       QStringLiteral("show_transcribe"), QStringLiteral("show_monitor")};
+#else
+    return QStringList();
+#endif
+}
+
+// Puts them right after the MidiPilot toggle, the dock they open.
+void insertDockTabActionIds(QStringList &ids) {
+    qsizetype at = ids.indexOf(QStringLiteral("toggle_midipilot"));
+    if (at < 0) {
+        return;
+    }
+    const QStringList tabIds = dockTabActionIds();
+    for (const QString &id : tabIds) {
+        if (!ids.contains(id)) {
+            ids.insert(++at, id);
+        }
+    }
+}
+} // namespace
+
 // DraggableListWidget implementation
 DraggableListWidget::DraggableListWidget(QWidget *parent) : QListWidget(parent) {
     setDragDropMode(QAbstractItemView::InternalMove);
@@ -859,6 +888,14 @@ QList<ToolbarActionInfo> LayoutSettingsWidget::getDefaultActions() {
     // MidiPilot toggle
     actions << ToolbarActionInfo{"separator14", "--- Separator ---", "", nullptr, true, false, "Separator"};
     actions << ToolbarActionInfo{"toggle_midipilot", "MidiPilot", ":/run_environment/graphics/tool/midipilot.png", nullptr, true, false, "View"};
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The dock's other tabs, off by default. They have no icon of their own, so
+    // their toolbar buttons show the name instead.
+    actions << ToolbarActionInfo{"show_song_plan", "Song Plan", "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_midicreator", "MidiCreator", "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_transcribe", "Transcribe", "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_monitor", "Monitor", "", nullptr, false, false, "View"};
+#endif
 
     return actions;
 }
@@ -934,6 +971,7 @@ QStringList LayoutSettingsWidget::getComprehensiveActionOrder() {
             << "measure" << "time_signature" << "tempo"
             << "explode_chords_to_tracks" << "split_channels_to_tracks" << "fix_ffxiv_channels" << "ffxiv_drum_split" << "check_ffxiv_playability"
             << "toggle_midipilot" << "separator14" << "midi_visualizer" << "lyric_visualizer" << "mcp_toggle" << "ffxiv_toggle" << "c64_toggle" << "c64_mode_switch" << "ffxiv_voice_gauge" << "time_display";
+    insertDockTabActionIds(order);
     return order;
 }
 
@@ -983,6 +1021,9 @@ void LayoutSettingsWidget::getDefaultRowDistribution(QStringList &row1Actions, Q
             << "measure" << "time_signature" << "tempo"
             << "explode_chords_to_tracks" << "split_channels_to_tracks" << "fix_ffxiv_channels" << "ffxiv_drum_split" << "check_ffxiv_playability"
             << "toggle_midipilot" << "separator14" << "mcp_toggle" << "ffxiv_toggle" << "c64_toggle" << "c64_mode_switch";
+    // the dock's tab entries stay next to its toggle in Row 1 (the safety net
+    // below would otherwise append them to the end of Row 2)
+    insertDockTabActionIds(row1Actions);
 
     // Row 2: Playback / view / status widgets (visualizer, lyric, voice gauge)
     row2Actions << "back_to_begin" << "back_marker" << "back" << "play" << "pause"

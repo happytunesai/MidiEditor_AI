@@ -221,7 +221,33 @@ public:
      *         right now: a live collaboration session is running. For the
      *         surfaces that only know this window (the piano roll's menus). */
     QString generatorRefusal() const;
+
+    /** \brief \a document is a transcription: the Transcribe tab's last result,
+     *         or a file a transcription here wrote its markers into - its
+     *         right-click menu offers the transcription's entries. */
+    bool isTranscription(MidiFile *document) const;
+
+    /** \brief \a document is the transcription whose quieter notes "Select
+     *         Unsure" picks (its last result, made with several readings). */
+    bool hasUnsureTranscribedNotes(MidiFile *document) const;
+
+    /** \brief The Transcribe tab's "Select Unsure" from elsewhere (the piano
+     *         roll's right-click menu); what it did shows in the status bar. */
+    void selectUnsureTranscribedNotes();
+
+    /** \brief The check of \a document (nullptr = the active one) against a
+     *         recording, as a window that needs no AI provider; the measures
+     *         \a fromMeasure - \a toMeasure (0 = from the start / to the end)
+     *         and \a trackIndex (-1 = every track) preset as its scope.
+     *         Refused during a live collaboration session. */
+    void checkAgainstRecording(MidiFile *document = nullptr, int fromMeasure = 0, int toMeasure = 0,
+                               int trackIndex = -1);
 #endif
+
+    /** \brief Sends the active document's programs at its start to the MIDI
+     *         output again - after something else played other sounds on
+     *         its channels (a generated variant heard on its own). */
+    void resendChannelPrograms();
 
     /**
      * \brief Writes the auto-save backup of \a f now instead of waiting for
@@ -2130,6 +2156,10 @@ private:
     ResourceMonitorWidget *_resourceMonitor = nullptr;
     /** Audio transcription: a recording in, a MIDI tab out. */
     TranscribeWidget *_transcribeWidget = nullptr;
+    /** The open "Check Against the Recording" window (one at a time). */
+    QPointer<QDialog> _transcribeCheckDialog;
+    /** Opens the MidiPilot dock on \a tab (the View menu's entries for its tabs). */
+    void showDockTab(QWidget *tab);
     /** The right-click entries' way into MidiPilot's Creator mode: false -
      *  with the reason in the status bar - when MidiPilot cannot take the
      *  draft (no provider, a run still going, the chat kept). */

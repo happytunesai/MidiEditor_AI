@@ -149,6 +149,9 @@ int registerBase(int program);
 /** Tonic pitch class (0-11) of a key name and whether it is minor; -1 for
  *  "auto" and anything unreadable. */
 int tonicOf(const QString &key, bool *minor);
+/** The same, and the accidental the name was written with: -1 flat, +1
+ *  sharp, 0 none (the compose seed spells its key signature that way). */
+int tonicOf(const QString &key, bool *minor, int *accidental);
 
 } // namespace OrpheusConvert
 

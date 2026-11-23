@@ -29,15 +29,24 @@
  *     needs, and a check that can be given up in the middle of a large file.
  * 10. The installed models are read from the disk once for a burst of
  *     questions and again when the list changed.
+ * 11. Names are unique in the lists (a fork says whose it is), own folders
+ *     keep their names, ids from the Hub or the settings are validated before
+ *     they become folders, the search listing rules results out, the Hub's
+ *     answers are kept for the session, a download's lock is seen by another
+ *     window, and the first version's setting waits for its folder.
  */
 
 #include <QtTest/QtTest>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QRegularExpression>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
+#include <QJsonObject>
+#include <QLockFile>
 #include <QObject>
 #include <QTemporaryDir>
 
@@ -138,6 +147,8 @@ private slots:
         QVERIFY(!NativeModels::isRepoId(QStringLiteral("a/b/c")));
         QVERIFY(!NativeModels::isRepoId(QStringLiteral("https://huggingface.co/a/b")));
         QVERIFY(NativeModels::hubSearchUrl(QStringLiteral("midi model")).contains(QStringLiteral("search=midi%20model")));
+        // one answer with every result's files: no request per result to rule one out
+        QVERIFY(NativeModels::hubSearchUrl(QStringLiteral("midi")).contains(QStringLiteral("full=true")));
         QVERIFY(NativeModels::hubModelUrl(QStringLiteral("a/b")).endsWith(QStringLiteral("/api/models/a/b?blobs=true")));
         QCOMPARE(NativeModels::fileUrl(QStringLiteral("a/b"), QStringLiteral("onnx/model_base.onnx")),
                  QStringLiteral("https://huggingface.co/a/b/resolve/main/onnx/model_base.onnx?download=true"));
@@ -150,6 +161,117 @@ private slots:
         QCOMPARE(NativeModels::displayName(e), QStringLiteral("my-model (native)"));
     }
 
+    // An id from the Hub or the settings becomes a folder name: anything but "user/name" is
+    // never taken, wherever it comes from.
+    void repoIds_validatedBeforeTheyBecomeFolders() {
+        const QByteArray search("[{\"id\": \"a/b\"}, {\"id\": \"x/..\"}, {\"id\": \"x/..\\\\..\\\\Users\"},"
+                                " {\"modelId\": \"../c\"}, {\"id\": \"c/d\"}]");
+        QCOMPARE(NativeModels::parseSearch(search), QStringList({QStringLiteral("a/b"), QStringLiteral("c/d")}));
+        QJsonObject bad;
+        bad.insert(QStringLiteral("id"), QStringLiteral("x/..\\..\\Users\\Public"));
+        QVERIFY(!NativeModels::parseRepoInfo(bad).ok);
+        bad.insert(QStringLiteral("id"), QStringLiteral("x/.."));
+        QVERIFY(!NativeModels::parseRepoInfo(bad).ok);
+
+        // a hand-edited list: the bad entry is not listed (and never a folder), the good one is
+        AppPaths::settings()->setValue(QStringLiteral("Generator/native_repos"),
+                                       QStringList{QStringLiteral("x/..\\..\\evil"), QStringLiteral("someone/fine")});
+        bool fine = false;
+        for (const NativeModels::CatalogEntry &entry : NativeModels::catalog()) {
+            QVERIFY2(!entry.repo.contains(QLatin1String("..")), qPrintable(entry.repo));
+            fine = fine || entry.repo == QLatin1String("someone/fine");
+        }
+        QVERIFY(fine);
+        // and nothing that is not an id is added
+        NativeModels::instance()->addRepo(QStringLiteral("a/../b"));
+        QVERIFY(!NativeModels::savedRepos().contains(QStringLiteral("a/../b")));
+        AppPaths::settings()->remove(QStringLiteral("Generator/native_repos"));
+
+        // every folder the manager writes into or deletes lies below the models folder
+        QVERIFY(NativeModels::isInside(QStringLiteral("C:/data/models"), QStringLiteral("C:/data/models/tv2o-medium")));
+        QVERIFY(!NativeModels::isInside(QStringLiteral("C:/data/models"), QStringLiteral("C:/data/models")));
+        QVERIFY(!NativeModels::isInside(QStringLiteral("C:/data/models"), QStringLiteral("C:/data/models/../x")));
+        QVERIFY(!NativeModels::isInside(QStringLiteral("C:/data/models"), QStringLiteral("C:/data/models2/x")));
+        QVERIFY(!NativeModels::isInside(QString(), QStringLiteral("C:/x")));
+    }
+
+    // The search listing names each result's files: a result without the export, or a gated
+    // one, is ruled out without a request of its own.
+    void searchListing_rulesOutWithoutARequestEach() {
+        const QByteArray listing(
+            "[{\"id\": \"a/onnx\", \"gated\": false, \"siblings\": [{\"rfilename\": \"onnx/model_base.onnx\"},"
+            " {\"rfilename\": \"onnx/model_token.onnx\"}]},"
+            " {\"id\": \"b/torch\", \"siblings\": [{\"rfilename\": \"model.pth\"}]},"
+            " {\"id\": \"c/gated\", \"gated\": \"manual\", \"siblings\": [{\"rfilename\": \"onnx/model_base.onnx\"},"
+            " {\"rfilename\": \"onnx/model_token.onnx\"}]},"
+            " {\"id\": \"d/nofiles\"}, {\"id\": \"e/..\"}]");
+        const QList<NativeModels::RepoInfo> infos = NativeModels::parseSearchInfos(listing);
+        QCOMPARE(infos.size(), 4);   // the bad id is not one of them
+        QCOMPARE(infos[0].repo, QStringLiteral("a/onnx"));
+        QVERIFY(infos[0].compatible && !infos[0].gated);
+        QVERIFY(!infos[1].files.isEmpty() && !infos[1].compatible);
+        QVERIFY(infos[2].compatible && infos[2].gated);
+        QVERIFY(infos[3].files.isEmpty());   // a listing without files: checked the long way
+    }
+
+    // What the Hub said is kept for the session: the manager does not ask again each time it
+    // opens - until the answer is old, or a download of the repo failed its check.
+    void repoInfo_keptForTheSession() {
+        NativeModels::RepoInfo info;
+        info.ok = true;
+        info.repo = QStringLiteral("Someone/Model");
+        info.onnxBytes = 42;
+        NativeModels::RepoInfo got;
+        QVERIFY(!NativeModels::cachedRepoInfo(QStringLiteral("someone/model"), &got));
+        NativeModels::rememberRepoInfo(QStringLiteral("Someone/Model"), info);
+        QVERIFY(NativeModels::cachedRepoInfo(QStringLiteral("someone/model"), &got));
+        QCOMPARE(got.onnxBytes, qint64(42));
+        QVERIFY(!NativeModels::cachedRepoInfo(QStringLiteral("someone/model"), &got, 0));   // too old
+        NativeModels::forgetRepoInfo(QStringLiteral("SOMEONE/model"));
+        QVERIFY(!NativeModels::cachedRepoInfo(QStringLiteral("someone/model"), &got));
+        // an answer that could not be read is never kept
+        NativeModels::rememberRepoInfo(QStringLiteral("x/y"), NativeModels::RepoInfo());
+        QVERIFY(!NativeModels::cachedRepoInfo(QStringLiteral("x/y"), &got));
+    }
+
+    // A download holds a lock in its folder: another editor window sees it and leaves the
+    // files alone; a lock left by a process that ended does not count.
+    void download_lockOfAnotherWindow() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(!NativeModels::isBeingDownloaded(dir.path()));
+        {
+            QLockFile lock(NativeModels::downloadLockPath(dir.path()));
+            lock.setStaleLockTime(0);
+            QVERIFY(lock.tryLock(0));
+            qint64 pid = 0;
+            QVERIFY(NativeModels::isBeingDownloaded(dir.path(), &pid));
+            QCOMPARE(pid, QCoreApplication::applicationPid());
+        }
+        QVERIFY(!NativeModels::isBeingDownloaded(dir.path()));
+        QVERIFY(!QFileInfo::exists(NativeModels::downloadLockPath(dir.path())));
+        QVERIFY(!NativeModels::isBeingDownloaded(QString()));
+    }
+
+    // The first version's single setting is moved into the own folders only once its folder
+    // could be looked at: a drive that is not there at this start loses nothing.
+    void legacySetting_keptUntilItsFolderIsThere() {
+        const QString key = QStringLiteral("Generator/native_model_dir");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString missing = dir.filePath(QStringLiteral("not-plugged-in"));
+        AppPaths::settings()->setValue(key, missing);
+        NativeModels::migrateLegacySetting();
+        QCOMPARE(AppPaths::settings()->value(key).toString(), missing);
+        QVERIFY(QDir().mkpath(missing));
+        NativeModels::migrateLegacySetting();
+        QVERIFY(!AppPaths::settings()->contains(key));
+        bool moved = false;
+        for (const QString &f : NativeModels::customFolders()) moved = moved || QDir(f) == QDir(missing);
+        QVERIFY(moved);
+        NativeModels::instance()->removeCustomFolder(missing);
+    }
+
     void names() {
         QVERIFY(NativeModels::isNativeName(QStringLiteral("Music-Llama (native)")));
         QVERIFY(NativeModels::isNativeName(QStringLiteral("my4bit (native, own)")));
@@ -159,6 +281,95 @@ private slots:
         QCOMPARE(NativeModels::ownName(QStringLiteral("C:/models/fast4bit/"), {}), QStringLiteral("fast4bit (native, own)"));
         QCOMPARE(NativeModels::ownName(QStringLiteral("D:/x/fast4bit"), {QStringLiteral("fast4bit (native, own)")}),
                  QStringLiteral("fast4bit 2 (native, own)"));
+    }
+
+    // No two models have the same name in the lists: a fork never takes over the name of the
+    // model it was forked from, and two forks of one name both say whose they are.
+    void names_uniqueInTheLists() {
+        NativeModels::CatalogEntry builtIn;
+        builtIn.id = QStringLiteral("music-llama");
+        builtIn.name = QStringLiteral("Music-Llama");
+        builtIn.author = QStringLiteral("asigalov61");
+        builtIn.repo = QStringLiteral("asigalov61/Music-Llama");
+        const NativeModels::CatalogEntry fork = NativeModels::entryForRepo(QStringLiteral("someone/Music-Llama"));
+        const NativeModels::CatalogEntry a = NativeModels::entryForRepo(QStringLiteral("a/x-model"));
+        const NativeModels::CatalogEntry b = NativeModels::entryForRepo(QStringLiteral("b/X-Model"));
+        const NativeModels::CatalogEntry lone = NativeModels::entryForRepo(QStringLiteral("c/lone"));
+        const QList<NativeModels::CatalogEntry> catalog{builtIn, fork, a, b, lone};
+        QCOMPARE(NativeModels::listName(builtIn, catalog), QStringLiteral("Music-Llama (native)"));
+        QCOMPARE(NativeModels::listName(fork, catalog), QStringLiteral("Music-Llama (someone) (native)"));
+        QCOMPARE(NativeModels::listName(a, catalog), QStringLiteral("x-model (a) (native)"));
+        QCOMPARE(NativeModels::listName(b, catalog), QStringLiteral("X-Model (b) (native)"));
+        QCOMPARE(NativeModels::listName(lone, catalog), QStringLiteral("lone (native)"));
+        // the fork's name does not depend on whether the starting list's model is installed
+        QCOMPARE(NativeModels::listName(fork, {builtIn, fork}), QStringLiteral("Music-Llama (someone) (native)"));
+        QStringList names;
+        for (const auto &e : catalog) names << NativeModels::listName(e, catalog);
+        names.removeDuplicates();
+        QCOMPARE(names.size(), catalog.size());
+        QVERIFY(NativeModels::isNativeName(NativeModels::qualifiedName(fork)));
+
+        // a found repo also answers to the form with its author, which never changes
+        NativeModels::Model m;
+        m.name = QStringLiteral("lone (native)");
+        m.alias = NativeModels::qualifiedName(lone);
+        QVERIFY(NativeModels::answersTo(m, QStringLiteral("lone (native)")));
+        QVERIFY(NativeModels::answersTo(m, QStringLiteral("lone (c) (native)")));
+        QVERIFY(!NativeModels::answersTo(m, QStringLiteral("lone (d) (native)")));
+        // the stable ids: the catalog id, or the own folder
+        m.catalogId = QStringLiteral("c--lone");
+        QCOMPARE(NativeModels::idOf(m), QStringLiteral("c--lone"));
+        NativeModels::Model own;
+        own.folder = QDir::tempPath() + QStringLiteral("/models/fast4bit");
+        QCOMPARE(NativeModels::idOf(own), QStringLiteral("own:") + QDir::cleanPath(QDir(own.folder).absolutePath()));
+
+        // own folders: an earlier folder that is unplugged or removed does not hand its name on
+        const QStringList both{QStringLiteral("C:/a/fast4bit"), QStringLiteral("D:/b/fast4bit")};
+        QCOMPARE(NativeModels::ownNames(both, {}),
+                 (QStringList{QStringLiteral("fast4bit (native, own)"), QStringLiteral("fast4bit 2 (native, own)")}));
+        QCOMPARE(NativeModels::ownNames({QStringLiteral("D:/b/fast4bit")}, {QStringLiteral("fast4bit 2 (native, own)")}),
+                 QStringList{QStringLiteral("fast4bit 2 (native, own)")});
+        // a stored name another folder before it has, or one that is not an own folder's, is not taken
+        QCOMPARE(NativeModels::ownNames(both, {QString(), QStringLiteral("fast4bit (native, own)")}),
+                 (QStringList{QStringLiteral("fast4bit (native, own)"), QStringLiteral("fast4bit 2 (native, own)")}));
+        QCOMPARE(NativeModels::ownNames({QStringLiteral("C:/a/q4")}, {QStringLiteral("Music-Llama (native)")}),
+                 QStringList{QStringLiteral("q4 (native, own)")});
+    }
+
+    // Through the real list: two own folders of one folder name keep their names when the
+    // first one is taken out of the list - a saved choice of it finds nothing instead of
+    // quietly running the other folder.
+    void ownFolders_keepTheirNames() {
+        QTemporaryDir first, second;
+        QVERIFY(first.isValid() && second.isValid());
+        const QString a = first.filePath(QStringLiteral("fast4bit"));
+        const QString b = second.filePath(QStringLiteral("fast4bit"));
+        QVERIFY(QDir().mkpath(a) && QDir().mkpath(b));
+        touch(QDir(a).filePath(QStringLiteral("orpheus.onnx")));
+        touch(QDir(b).filePath(QStringLiteral("orpheus.onnx")));
+        QCOMPARE(NativeModels::instance()->addCustomFolder(a), QString());
+        QCOMPARE(NativeModels::instance()->addCustomFolder(b), QString());
+        const auto nameOf = [](const QString &folder) {
+            for (const NativeModels::Model &m : NativeModels::installed())
+                if (QDir(m.folder) == QDir(folder)) return m.name;
+            return QString();
+        };
+        QCOMPARE(nameOf(a), QStringLiteral("fast4bit (native, own)"));
+        QCOMPARE(nameOf(b), QStringLiteral("fast4bit 2 (native, own)"));
+        // the first folder's drive is gone for a while: the second keeps its name
+        QVERIFY(QFile::remove(QDir(a).filePath(QStringLiteral("orpheus.onnx"))));
+        NativeModels::instance()->notifyChanged();
+        QCOMPARE(nameOf(b), QStringLiteral("fast4bit 2 (native, own)"));
+        QVERIFY(NativeModels::folderFor(QStringLiteral("fast4bit (native, own)")).isEmpty());
+        // ... and when it is taken out of the list
+        NativeModels::instance()->removeCustomFolder(a);
+        QCOMPARE(nameOf(b), QStringLiteral("fast4bit 2 (native, own)"));
+        QVERIFY(NativeModels::folderFor(QStringLiteral("fast4bit (native, own)")).isEmpty());
+        QVERIFY(QDir(NativeModels::folderFor(QStringLiteral("fast4bit 2 (native, own)"))) == QDir(b));
+        const QString id = NativeModels::idForName(QStringLiteral("fast4bit 2 (native, own)"));
+        QVERIFY(id.startsWith(QStringLiteral("own:")));
+        QCOMPARE(NativeModels::nameForId(id), QStringLiteral("fast4bit 2 (native, own)"));
+        NativeModels::instance()->removeCustomFolder(b);
     }
 
     // Which models also run online on a Space - the "Also as Space" column.
@@ -669,7 +880,10 @@ private slots:
     void download_whatIsTriedAgain() {
         // QNetworkReply's codes: 2 closed by the server, 4 timeout, 5 cancelled (a transfer timeout),
         // 7 temporary failure, 99 unknown network error; 203 not found, 201 access denied, 101 proxy
-        for (int code : {1, 2, 3, 4, 5, 6, 7, 8, 99}) QVERIFY2(NativeModels::isRetryable(code, 0), qPrintable(QString::number(code)));
+        for (int code : {1, 2, 3, 4, 5, 7, 8, 99}) QVERIFY2(NativeModels::isRetryable(code, 0), qPrintable(QString::number(code)));
+        // a refused certificate (6) or a refused redirect (10 too many, 11 insecure) meets the same
+        // answer on every try: the user is told at once instead of after four waits
+        for (int code : {6, 10, 11}) QVERIFY2(!NativeModels::isRetryable(code, 0), qPrintable(QString::number(code)));
         for (int code : {0, 101, 201, 203, 302}) QVERIFY2(!NativeModels::isRetryable(code, 0), qPrintable(QString::number(code)));
         // by the server's answer: busy or broken is tried again, missing or forbidden is not
         for (int status : {408, 429, 500, 502, 503, 504}) QVERIFY(NativeModels::isRetryable(401, status));
@@ -684,6 +898,7 @@ private slots:
                  "Failed to allocate memory for requested buffer of size 268435456",
                  "CUBLAS failure 3: CUBLAS_STATUS_ALLOC_FAILED",
                  "bad allocation: std::bad_alloc",
+                 "bad allocation",   // MSVC's std::bad_alloc::what(), as it stands
                  "[ONNXRuntimeError] : 6 : RUNTIME_EXCEPTION : BFCArena::AllocateRawInternal Failed to allocate memory"}) {
             QVERIFY2(isOutOfMemory(QString::fromLatin1(raw)), raw);
         }

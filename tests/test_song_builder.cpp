@@ -6,8 +6,10 @@
  *  1. SongPlan::parse(): a full plan; the corrections it makes (clamped bpm,
  *     unknown meter/key/kit, band duplicates and range, instruments outside
  *     the band, repeat of an unknown section, a first section that cannot
- *     continue) and the hard errors (no band, no sections, too many bars);
- *     code fences around the JSON; toJson() round trip; describe().
+ *     continue, numbers as text or with a fraction, every clamp said, the
+ *     sections past the bar limit dropped) and the hard errors (no band, no
+ *     sections); code fences and prose with braces around the JSON (the
+ *     first balanced object); toJson() round trip; describe().
  *     "vary" sections (an earlier section's first bars, then new material)
  *     and the band each section plays (a variation keeps its original's;
  *     its own instruments survive toJson()). The planner's header line only
@@ -28,6 +30,11 @@
  *     A section's empty end: the next run writes exactly the missing bars
  *     (at most two runs), the gap read from the document. A run on this PC
  *     stops at the section's end plus half a bar (SongBuilder::stopQuarters).
+ *     Rankings: which variant must beat which - the first section with and
+ *     without a requested lead (missing and chord leads take the penalty, an
+ *     accompaniment riff does not), a lead that plays only one bar, the lead
+ *     program on two channels; the reference harmony normalised before
+ *     weighting (blendProfiles).
  *  5. SongAssembly on real MidiFiles: the empty song (tracks, programs,
  *     tempo, meter, key), a compose variant placed by GM program and cut at
  *     the section end (also from its entry bar), a continuation into the
@@ -217,6 +224,32 @@ private:
         return n;
     }
 
+    /** A band variant over \a bars bars of 4/4 (480 per quarter): bass on
+     *  channel 2 (33) and held string chords on channel 1 (48) in every bar,
+     *  plus \a lead on channel 0 (flute 73) and optional drums. Pitch classes
+     *  of bass and lead never meet, so no doubling decides anything. */
+    static GeneratedSplice::Analysis bandVariant(int bars, const QList<GeneratedSplice::NoteInfo> &lead, bool drums) {
+        GeneratedSplice::Analysis a;
+        a.ok = true;
+        a.ticksPerQuarter = 480;
+        a.programs = {{0, 73}, {1, 48}, {2, 33}};
+        for (int bar = 0; bar < bars; ++bar) {
+            for (int p : {55, 59, 62}) a.notes << ni(bar * 1920, 1, p, 1900);
+            // sharps only: the leads below play naturals
+            for (int q = 0; q < 4; ++q) a.notes << ni(bar * 1920 + q * 480, 2, QList<int>{42, 44, 46, 49}.at(q), 400);
+            if (drums) {
+                for (int q = 0; q < 4; ++q) {
+                    a.notes << ni(bar * 1920 + q * 480, 9, q % 2 ? 38 : 36, 30);
+                    a.notes << ni(bar * 1920 + q * 480 + 240, 9, 42, 30);
+                }
+            }
+        }
+        a.notes << lead;
+        std::sort(a.notes.begin(), a.notes.end(),
+                  [](const GeneratedSplice::NoteInfo &x, const GeneratedSplice::NoteInfo &y) { return x.tick < y.tick; });
+        return a;
+    }
+
 private slots:
     void candidates_leaveOutShortVariantsWhenOthersFill() {
         QList<SongPlan::Score> s(5);
@@ -292,9 +325,89 @@ private slots:
         }
         many.chop(1);
         many += QStringLiteral("]}");
+        // Over the bar limit: the sections after it are dropped and that is
+        // said - a plan that streamed in for minutes is not thrown away.
         const SongPlan::Plan tooLong = SongPlan::parse(many);
-        QVERIFY(!tooLong.ok);
-        QVERIFY(tooLong.error.contains("512"));
+        QVERIFY2(tooLong.ok, qPrintable(tooLong.error));
+        QCOMPARE(tooLong.sections.size(), 6);
+        QVERIFY(tooLong.totalBars() <= SongPlan::kMaxTotalBars);
+        QVERIFY2(tooLong.warnings.join(";").contains("the plan has 512 bars - at most 400: the last 2 sections dropped"),
+                 qPrintable(tooLong.warnings.join("; ")));
+        // and the planner is told the limit, in the rules and with the length
+        QVERIFY(SongPlan::plannerSystemPrompt().contains("At most 400 bars in total"));
+        SongPlan::Brief b;
+        b.style = QStringLiteral("jig");
+        b.minutes = 8.0;
+        QVERIFY(SongPlan::plannerUserMessage(b).contains("at most 400 bars in total"));
+    }
+
+    // The plan is the first balanced object with a band or sections: prose
+    // around it - braces in a remark after it, an aside in braces before it,
+    // a brace that never closes - does not lose the plan the stream showed.
+    void parse_proseWithBracesAroundThePlan() {
+        const QString plan = QString::fromUtf8(pirate());
+        const QStringList texts = {QStringLiteral("```json\n") + plan + QStringLiteral("\n```\nI kept {Chorus} as a repeat."),
+                                   QStringLiteral("I kept {Chorus} as a repeat. Here it is:\n") + plan,
+                                   QStringLiteral("{ a remark that never closes\n") + plan,
+                                   plan + QStringLiteral(" and a stray } after it")};
+        for (const QString &text : texts) {
+            const SongPlan::Plan p = SongPlan::parse(text);
+            QVERIFY2(p.ok, qPrintable(p.error + QStringLiteral(" in: ") + text.left(60)));
+            QCOMPARE(p.title, QStringLiteral("Rum and Thunder"));
+            QCOMPARE(p.sections.size(), 4);
+        }
+        // a plan that is no valid JSON as a whole is named as such - not as
+        // the section inside it that parses on its own
+        const SongPlan::Plan broken = SongPlan::parse(QStringLiteral(
+            "{\"band\": [0], \"sections\": [{\"name\": \"A\", \"bars\": 4},]}"));
+        QVERIFY(!broken.ok);
+        QVERIFY2(broken.error.startsWith("The plan is not valid JSON"), qPrintable(broken.error));
+        QVERIFY(SongPlan::parse(QStringLiteral("no json here")).error.contains("No JSON object"));
+        // the language model's pick: the object with a "variant", prose around it
+        const QJsonObject pick = SongPlan::firstJsonObject(
+            QStringLiteral("I compared {v2} and {v3}: {\"variant\": 3, \"reason\": \"full beat\"} - done {ok}"),
+            {QStringLiteral("variant")});
+        QCOMPARE(pick.value("variant").toInt(), 3);
+        QVERIFY(SongPlan::firstJsonObject(QStringLiteral("nothing"), {QStringLiteral("variant")}).isEmpty());
+    }
+
+    // Numbers as the planner (or a hand) writes them: a fraction is rounded,
+    // a number in quotes is taken - each said in the warnings; a value that
+    // is no number takes the default and says so; every clamp is said.
+    void parse_numbersAndClampsAreSaid() {
+        const SongPlan::Plan p = SongPlan::parse(QStringLiteral(
+            "{\"bpm\": 92.5, \"band\": [\"48\", 33], \"lead\": \"48\", \"drumKit\": \"Standard\", \"sections\": ["
+            "{\"name\": \"Intro\", \"bars\": \"8\", \"drums\": \"true\", \"temperature\": \"0.9\"},"
+            "{\"name\": \"Verse\", \"bars\": 99, \"source\": \"continue\", \"temperature\": 3},"
+            "{\"name\": \"Hook\", \"source\": \"repeat\", \"of\": \"Intro\", \"transpose\": 20},"
+            "{\"name\": \"Odd\", \"bars\": true, \"source\": \"continue\"}]}"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        const QString w = p.warnings.join(QStringLiteral("; "));
+        QCOMPARE(p.bpm, 93);
+        QVERIFY2(w.contains("bpm 92.5 read as 93"), qPrintable(w));
+        QCOMPARE(p.band, QList<int>({48, 33}));
+        QVERIFY2(w.contains("band entry \"48\" read as 48"), qPrintable(w));
+        QCOMPARE(p.lead, 48);                    // a lead in quotes is no lost lead
+        QVERIFY2(w.contains("lead \"48\" read as 48"), qPrintable(w));
+        QCOMPARE(p.sections[0].bars, 8);
+        QVERIFY(p.sections[0].drums);
+        QVERIFY2(w.contains("Intro: drums \"true\" read as true"), qPrintable(w));
+        QVERIFY(qAbs(p.sections[0].temperature - 0.9) < 1e-9);
+        QCOMPARE(p.sections[1].bars, 64);
+        QVERIFY2(w.contains("Verse: bars 99 clamped to 64"), qPrintable(w));
+        QVERIFY(qAbs(p.sections[1].temperature - 1.2) < 1e-9);
+        QVERIFY2(w.contains("Verse: temperature 3 clamped to 1.2"), qPrintable(w));
+        QCOMPARE(p.sections[2].transpose, 12);
+        QVERIFY2(w.contains("Hook: transpose 20 clamped to 12"), qPrintable(w));
+        QCOMPARE(p.sections[3].bars, 8);
+        QVERIFY2(w.contains("Odd: bars true is not a number - 8"), qPrintable(w));
+        // a plan written back by toJson() reads without a single warning: the
+        // corrections of the planner's answer travel separately with it
+        const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
+        QVERIFY2(again.ok, qPrintable(again.error));
+        QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join("; ")));
+        // a missing field takes its default silently
+        QVERIFY(SongPlan::parse(QStringLiteral("{\"band\": [0], \"sections\": [{\"name\": \"A\"}]}")).warnings.isEmpty());
     }
 
     void toJson_roundTripAndDescribe() {
@@ -1366,6 +1479,83 @@ private slots:
         QCOMPARE(drums[0]->midiTime(), start);
     }
 
+    // One band track per variant part: an extra instrument of the band's
+    // family is left out (and said), not merged into the band instrument's
+    // track; two band channels of one program each take a part of their own.
+    void placeComposed_onePartPerTrack() {
+        SongAssembly::BandLayout duet;
+        duet.programs = {40, 40, 30};
+        duet.channels = {0, 1, 2};
+        const QHash<int, int> parts = duet.assign({{0, 40}, {1, 40}, {3, 30}, {4, 29}});
+        QCOMPARE(parts.value(0, -1), 0);
+        QCOMPARE(parts.value(1, -1), 1); // the second violin's own channel, not the first one's
+        QCOMPARE(parts.value(3, -1), 2);
+        QVERIFY(!parts.contains(4));     // the overdriven guitar: the distortion track is taken
+        // the family fallback only without an exact match
+        QCOMPARE(duet.assign({{5, 29}}).value(5, -1), 2);
+
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p); // 21 ch0, 110 ch1, 30 ch2, 34 ch3
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        // the variant: distortion guitar (30) on its ch 0 and an overdriven one (29) on its ch 3
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        t.append({{0, 0, QByteArray("\xC0\x1E", 2)}, {0, 2, note(0, 52, true)}, {400, 1, note(0, 52, false)}});
+        t.append({{0, 0, QByteArray("\xC3\x1D", 2)}, {0, 2, note(3, 64, true)}, {400, 1, note(3, 64, false)}});
+        MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
+        QVERIFY(variant);
+        QList<int> leftOut;
+        const int placed = SongAssembly::placeComposed(song, variant, layout, tracks, 0, 1920,
+                                                       QStringLiteral("Song: Intro (v1)"), 0, {}, &leftOut);
+        QCOMPARE(placed, 1);
+        QCOMPARE(pitchesOn(song, 2), QList<int>({52}));
+        QCOMPARE(leftOut, QList<int>({29}));
+        GeneratedSplice::Analysis a;
+        a.ok = true;
+        a.ticksPerQuarter = 480;
+        a.programs = {{0, 30}, {3, 29}};
+        a.notes << ni(0, 0, 52) << ni(0, 3, 64);
+        QCOMPARE(SongAssembly::composedChannels(a, layout), QSet<int>({0, 9})); // the score leaves it out too
+    }
+
+    // A held note of an earlier section that the new section strikes again
+    // ends there: two notes of one pitch on one channel would cut each other.
+    void placeComposed_endsAHeldNoteAtItsRestrike() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        song->channel(1)->insertNote(74, 0, 2400, 90, tracks.value(1), false); // into the next section
+        song->channel(1)->insertNote(76, 1920, 2000, 90, tracks.value(1), false); // in the range: replaced
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        t.append({{0, 0, QByteArray("\xC0\x6E", 2)}, {0, 2, note(0, 74, true)}, {300, 1, note(0, 74, false)},
+                  {0, 2, note(0, 76, true)}, {100, 1, note(0, 76, false)}});
+        MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
+        QVERIFY(variant);
+        const int placed = SongAssembly::placeComposed(song, variant, layout, tracks, 1920, 3840,
+                                                       QStringLiteral("Song: Verse (v1)"));
+        QCOMPARE(placed, 2); // the 76 the range held does not keep the new one out: the caller replaces it
+        QList<QPair<int, int>> fiddle74;
+        for (NoteOnEvent *on : notesOn(song, 1)) {
+            if (on->note() == 74) fiddle74.append({on->midiTime(), on->offEvent()->midiTime()});
+        }
+        QCOMPARE(fiddle74, (QList<QPair<int, int>>{{0, 1920}, {1920, 2220}}));
+        song->protocol()->undo(false);
+        QCOMPARE(noteWith(song, 1, 74)->offEvent()->midiTime(), 2400);
+    }
+
+    void emptySong_titleInUtf8CutOnACharacter() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        // 5 + 50 * 3 bytes: cut at 120 bytes, before the character that would not fit whole
+        p.title = QStringLiteral("Song ") + QString(50, QChar(0x66F2));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        QVERIFY(song);
+        QCOMPARE(song->track(0)->name(), QStringLiteral("Song ") + QString(38, QChar(0x66F2)));
+    }
+
     void placeContinuation_intoExistingTracks() {
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
@@ -1437,6 +1627,11 @@ private slots:
         const QVector<double> late = SongAssembly::pitchClassProfile(song, 1000, 3000);
         QCOMPARE(late[2], 0.0);
         QCOMPARE(late[9], 600.0);
+        // a note held for 20 bars still sounds in bar 12, however long ago it started
+        song->channel(2)->insertNote(64, 0, 20 * 1920, 90, song->track(3), false);
+        const QVector<double> held = SongAssembly::pitchClassProfile(song, 11 * 1920, 12 * 1920);
+        QCOMPARE(held.size(), 12);
+        QCOMPARE(held[4], 1920.0);
     }
 
     void repeatSection_transposesPitchedNotesOnly() {
@@ -1549,6 +1744,10 @@ private slots:
         const QVector<double> staying = SongAssembly::pitchClassProfile(song, 0, 1920, {0});
         QCOMPARE(staying[0], 0.0);
         QCOMPARE(staying[7], 960.0);
+        // a tie: the lower track index, every time
+        song->channel(5)->insertNote(70, 0, 100, 90, band.value(3), false);   // track 4
+        song->channel(5)->insertNote(71, 200, 300, 90, band.value(1), false); // track 2
+        QCOMPARE(SongAssembly::tracksByChannel(song, 0, 1920).value(5), band.value(1));
     }
 
     void voiceMetrics_loopsDrumsDoublings() {
@@ -1638,6 +1837,158 @@ private slots:
                  qPrintable(QStringLiteral("%1 - %2 vs %3").arg(firstEight.total).arg(firstFour.total).arg(laterGap)));
         QVERIFY2(firstFour.reason.contains("first section: the lead has only 4 pitches"), qPrintable(firstFour.reason));
         QVERIFY2(!firstEight.reason.contains("first section"), qPrintable(firstEight.reason));
+    }
+
+    // ---- ranking: which variant must beat which --------------------------------------------
+
+    // The first section with a requested lead: a monophonic tune of four
+    // pitches is thin and loses against a real tune - but it must still beat
+    // a variant without the lead at all and one whose "lead" plays block
+    // chords: those are exactly the backing track without a tune the rule is
+    // there to keep out, so they take the same penalty.
+    void ranking_foundationWithARequestedLead() {
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73, 48, 33};
+        in.leadProgram = 73;
+        in.foundation = true;
+        auto line = [](const QList<int> &pitches) {
+            QList<GeneratedSplice::NoteInfo> out;
+            for (int i = 0; i < 16; ++i) out << ni(i * 480, 0, pitches.at(i % pitches.size()), 300);
+            return out;
+        };
+        const QList<int> four = {72, 76, 74, 77, 76, 72, 77, 74, 72, 74, 76, 77, 74, 72, 77, 76}; // no loop
+        const QList<int> eight = {72, 74, 76, 77, 79, 81, 83, 84, 83, 81, 79, 77, 76, 74, 72, 74};
+        // block chords of six different tones in all - counted one by one they
+        // looked like a varied lead and escaped the first-section rule
+        QList<GeneratedSplice::NoteInfo> chords;
+        for (int i = 0; i < 16; ++i) {
+            for (int p : (i % 2 ? QList<int>{67, 71, 74} : QList<int>{69, 72, 76})) chords << ni(i * 480, 0, p, 460);
+        }
+        const SongPlan::Score thin = SongPlan::scoreVariant(bandVariant(4, line(four), false), in);
+        const SongPlan::Score tune = SongPlan::scoreVariant(bandVariant(4, line(eight), false), in);
+        const SongPlan::Score none = SongPlan::scoreVariant(bandVariant(4, {}, false), in);
+        const SongPlan::Score blocks = SongPlan::scoreVariant(bandVariant(4, chords, false), in);
+        const QString all = QStringLiteral("thin %1 (%2) / tune %3 / none %4 (%5) / chords %6 (%7)")
+                                .arg(thin.total).arg(thin.reason).arg(tune.total).arg(none.total).arg(none.reason)
+                                .arg(blocks.total).arg(blocks.reason);
+        QVERIFY2(tune.total > thin.total, qPrintable(all));
+        QVERIFY2(thin.total > none.total, qPrintable(all));
+        QVERIFY2(thin.total > blocks.total, qPrintable(all));
+        QVERIFY2(none.reason.contains("first section: the lead is missing"), qPrintable(none.reason));
+        QVERIFY2(blocks.reason.contains("first section: the lead plays chords"), qPrintable(blocks.reason));
+        // chord tones are not a tune's pitches: the line of block chords has one
+        QVERIFY2(!blocks.reason.contains("pitches"), qPrintable(blocks.reason));
+        // after the first section none of this applies
+        in.foundation = false;
+        QVERIFY(!SongPlan::scoreVariant(bandVariant(4, {}, false), in).reason.contains("first section"));
+    }
+
+    // The first section without a requested lead: the busiest channel is
+    // judged leniently - a complete variant whose busiest part is a 3-pitch
+    // guitar riff must beat a half variant (3 of 4 bars, half the
+    // instruments, no drums although wanted).
+    void ranking_foundationWithoutALead() {
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {30, 33};
+        in.wantDrums = true;
+        in.foundation = true;
+        GeneratedSplice::Analysis complete;
+        complete.ok = true;
+        complete.ticksPerQuarter = 480;
+        complete.programs = {{0, 30}, {1, 33}};
+        const QList<int> riff = {52, 55, 57, 55, 52, 57, 55, 52, 57, 52, 55, 57, 57, 55, 52, 55}; // 3 pitches
+        for (int i = 0; i < 32; ++i) complete.notes << ni(i * 240, 0, riff.at(i % riff.size()), 200);
+        for (int i = 0; i < 16; ++i) {
+            complete.notes << ni(i * 480, 1, QList<int>{38, 41, 36, 47}.at(i % 4), 400); // never the riff's notes
+            complete.notes << ni(i * 480, 9, i % 2 ? 38 : 36, 30);
+            complete.notes << ni(i * 480 + 240, 9, 42, 30);
+        }
+        GeneratedSplice::Analysis half;
+        half.ok = true;
+        half.ticksPerQuarter = 480;
+        half.programs = {{1, 33}};
+        const QList<int> bass = {40, 43, 45, 47, 38, 40, 45, 43, 38, 47, 40, 45};    // 5 pitches, 3 bars
+        for (int i = 0; i < 12; ++i) half.notes << ni(i * 480, 1, bass.at(i), 400);
+        for (GeneratedSplice::Analysis *a : {&complete, &half}) {
+            std::sort(a->notes.begin(), a->notes.end(),
+                      [](const GeneratedSplice::NoteInfo &x, const GeneratedSplice::NoteInfo &y) { return x.tick < y.tick; });
+        }
+        const SongPlan::Score sComplete = SongPlan::scoreVariant(complete, in);
+        const SongPlan::Score sHalf = SongPlan::scoreVariant(half, in);
+        QVERIFY2(sHalf.coverage >= 0.75, qPrintable(sHalf.reason));   // it passes candidates()' filter
+        QVERIFY2(sComplete.total > sHalf.total,
+                 qPrintable(QStringLiteral("%1 (%2) vs %3 (%4)").arg(sComplete.total).arg(sComplete.reason)
+                                .arg(sHalf.total).arg(sHalf.reason)));
+        QVERIFY2(!sComplete.reason.contains("first section"), qPrintable(sComplete.reason));
+    }
+
+    // A lead that plays a few notes in the first bar and then rests is no tune
+    // for the section: a lead that carries all bars must beat it clearly, not
+    // by a rounding difference.
+    void ranking_leadCoverage() {
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 8;
+        in.wantedPrograms = {73, 48, 33};
+        in.leadProgram = 73;
+        QList<GeneratedSplice::NoteInfo> fragment;
+        const QList<int> six = {72, 74, 76, 77, 79, 81};
+        for (int i = 0; i < 6; ++i) fragment << ni(i * 240, 0, six.at(i), 200);   // bar 1 only
+        QList<GeneratedSplice::NoteInfo> carried;
+        const QList<int> steps = {0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1};  // 9 pitches, no short loop
+        const QList<int> scale = {72, 74, 76, 77, 79, 81, 83, 84, 86};
+        for (int i = 0; i < 32; ++i) carried << ni(i * 480, 0, scale.at(steps.at(i % 16)), 400);
+        const SongPlan::Score sFragment = SongPlan::scoreVariant(bandVariant(8, fragment, false), in);
+        const SongPlan::Score sCarried = SongPlan::scoreVariant(bandVariant(8, carried, false), in);
+        QVERIFY2(sCarried.total - sFragment.total > 0.1,
+                 qPrintable(QStringLiteral("%1 (%2) vs %3 (%4)").arg(sCarried.total).arg(sCarried.reason)
+                                .arg(sFragment.total).arg(sFragment.reason)));
+        QVERIFY2(sFragment.reason.contains("in 1/8 bars"), qPrintable(sFragment.reason));
+        QVERIFY2(!sCarried.reason.contains("bars)"), qPrintable(sCarried.reason));
+    }
+
+    // The lead program on two channels: the busier one carries the tune -
+    // not whichever the hash happens to visit first in this run.
+    void ranking_leadOnTwoChannelsIsTheBusier() {
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {73};
+        in.leadProgram = 73;
+        GeneratedSplice::Analysis a;
+        a.ok = true;
+        a.ticksPerQuarter = 480;
+        a.programs = {{0, 73}, {3, 73}};
+        for (int i = 0; i < 4; ++i) a.notes << ni(i * 1920, 0, 60, 400);                  // 4 notes, one pitch
+        const QList<int> tune = {72, 74, 76, 77, 79, 81, 83, 84, 83, 81, 79, 77, 76, 74, 72, 74};
+        for (int i = 0; i < 16; ++i) a.notes << ni(i * 480 + 120, 3, tune.at(i), 300);     // the tune
+        std::sort(a.notes.begin(), a.notes.end(),
+                  [](const GeneratedSplice::NoteInfo &x, const GeneratedSplice::NoteInfo &y) { return x.tick < y.tick; });
+        const SongPlan::Score s = SongPlan::scoreVariant(a, in);
+        QVERIFY2(s.reason.contains("(8 pitches"), qPrintable(s.reason));
+    }
+
+    // The harmony a range is judged against: the notes that stay count twice
+    // as much as the bars around it - whatever the lengths of the two.
+    void blendProfiles_normalisedBeforeWeighting() {
+        const QVector<double> staying = {2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};     // a 2-bar range: small sums
+        const QVector<double> around = {0, 0, 0, 0, 0, 0, 0, 120, 0, 0, 0, 0};   // 12 bars of context
+        const QVector<double> blend = SongPlan::blendProfiles(staying, around);
+        QCOMPARE(blend.size(), 12);
+        QCOMPARE(blend[0], 2.0);
+        QCOMPARE(blend[7], 1.0);
+        // the same proportions, whatever the length of the range
+        QVector<double> longer = staying;
+        longer[0] = 5000;
+        QCOMPARE(SongPlan::blendProfiles(longer, around), blend);
+        // one side empty: the other alone; both empty: none
+        QCOMPARE(SongPlan::blendProfiles({}, around)[7], 1.0);
+        QCOMPARE(SongPlan::blendProfiles(staying, {})[0], 2.0);
+        QVERIFY(SongPlan::blendProfiles({}, {}).isEmpty());
     }
 
     // ---- a variant placed for listening --------------------------------------------------

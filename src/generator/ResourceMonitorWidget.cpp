@@ -2,16 +2,24 @@
 
 #include "GeneratorService.h"
 #include "MidiComposerBackend.h"
+#include "NativeModels.h"
 #include "OrpheusBackend.h"
+#include "TranscribeService.h"
 
 #include "../AppPaths.h"
 #include "../ai/ProviderProfileStore.h"
 
+#include <QApplication>
+#include <QCoreApplication>
+#include <QFileInfo>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QHostAddress>
+#include <QHostInfo>
 #include <QLabel>
 #include <QPushButton>
 #include <QNetworkAccessManager>
+#include <QNetworkInterface>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPainter>
@@ -47,13 +55,31 @@ double share(qint64 part, qint64 whole) {
     return whole > 0 ? double(part) / double(whole) : 0.0;
 }
 
+// The same names the MidiPilot footer shows for its fixed providers.
 QString providerName(const QString &provider) {
     if (provider == QLatin1String("openai")) return QStringLiteral("OpenAI");
     if (provider == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
     if (provider == QLatin1String("gemini")) return QStringLiteral("Gemini");
+    if (provider == QLatin1String("anthropic")) return QStringLiteral("Claude");
     if (provider == QLatin1String("ollama")) return QStringLiteral("Ollama");
     return QStringLiteral("Custom");
 }
+
+// This machine's own addresses and name: a server the user addressed by the
+// PC's LAN IP or host name runs here all the same.
+QStringList machineHosts() {
+    QStringList hosts;
+    for (const QHostAddress &address : QNetworkInterface::allAddresses()) {
+        QHostAddress plain = address;
+        plain.setScopeId(QString());  // a URL's host carries no interface scope
+        hosts << plain.toString();
+    }
+    const QString name = QHostInfo::localHostName();
+    if (!name.isEmpty()) hosts << name;
+    return hosts;
+}
+
+const char kEditorId[] = "editor";
 
 } // namespace
 
@@ -215,7 +241,8 @@ void ResourceMonitorWidget::buildUi() {
     layout->setSpacing(8);
 
     auto *intro = new QLabel(tr("A task manager for local models. Light area: the whole machine - "
-                                "strong area: the local model servers below."), content);
+                                "strong area: the local models (the servers below, and the editor itself "
+                                "while one of its models is loaded or running)."), content);
     intro->setWordWrap(true);
     layout->addWidget(intro);
 
@@ -352,6 +379,8 @@ void ResourceMonitorWidget::clearHistory() {
 }
 
 void ResourceMonitorWidget::reloadEndpoints() {
+    // re-read with the URLs: a network that comes up later brings its address
+    _ownHosts = machineHosts();
     auto s = AppPaths::settings();
     const auto urlOr = [](const QString &value, const char *fallback) {
         const QString v = value.trimmed();
@@ -382,14 +411,16 @@ void ResourceMonitorWidget::reloadEndpoints() {
         e.label = g.label;
         const QString value = s->value(g.key).toString().trimmed();
         e.url = urlOr(value, g.defaultUrl);
-        if (ResourceStats::localPort(e.url) >= 0) {
+        if (ResourceStats::localPort(e.url, _ownHosts) >= 0) {
             list << e;
             continue;
         }
+        // The server is only where the Space models run: the models marked
+        // (native) run inside the editor, the entry above.
         e.remoteNote = e.url.host().endsWith(QLatin1String(".hf.space"))
-            ? tr("uses the Hugging Face Space (%1 = %2) - it runs there, not on this PC")
+            ? tr("its Space models use the Hugging Face Space (%1 = %2) - they run there, not on this PC")
                   .arg(g.setting, value.isEmpty() ? tr("Default") : e.url.host())
-            : tr("uses %1 - a server on another machine").arg(e.url.host());
+            : tr("its Space models use %1 - a server on another machine").arg(e.url.host());
         list << e;
         Endpoint local;
         local.id = e.id + QStringLiteral(":local");
@@ -412,7 +443,7 @@ void ResourceMonitorWidget::reloadEndpoints() {
     pilot.label = tr("MidiPilot (%1)").arg(providerName(provider));
     pilot.url = QUrl::fromUserInput(base);
     pilot.ollama = provider == QLatin1String("ollama");
-    if (base.isEmpty() || ResourceStats::localPort(pilot.url) < 0) {
+    if (base.isEmpty() || ResourceStats::localPort(pilot.url, _ownHosts) < 0) {
         pilot.remoteNote = tr("a remote service");
     }
     list << pilot;
@@ -420,7 +451,7 @@ void ResourceMonitorWidget::reloadEndpoints() {
     // Ollama from a stored provider profile, when MidiPilot does not use it.
     QSet<int> ports;
     for (const Endpoint &e : list) {
-        const int port = ResourceStats::localPort(e.url);
+        const int port = ResourceStats::localPort(e.url, _ownHosts);
         if (port > 0) ports.insert(port);
     }
     for (const QString &name : ProviderProfileStore::profileNames()) {
@@ -433,7 +464,7 @@ void ResourceMonitorWidget::reloadEndpoints() {
                                              ? QStringLiteral("http://localhost:11434/v1")
                                              : profile.baseUrl.trimmed());
         ollama.ollama = true;
-        const int port = ResourceStats::localPort(ollama.url);
+        const int port = ResourceStats::localPort(ollama.url, _ownHosts);
         if (port < 0 || ports.contains(port)) continue;
         ports.insert(port);
         list << ollama;
@@ -447,28 +478,62 @@ void ResourceMonitorWidget::requestSample() {
         if (!_pauseClock.isValid()) _pauseClock.start();
         return;
     }
+    ResourceSampler *sampler = _sampler;
     if (_pauseClock.isValid()) {
         // The graphs have no time axis of their own: samples from before a
         // pause would stand right next to the new ones as if nothing lay between.
         if (_pauseClock.elapsed() > kGapMs) clearHistory();
         _pauseClock.invalidate();
+        // The sampler's CPU and GPU rates average since its last reading: one
+        // from before the pause would put the whole pause into the first point.
+        // (Queued before the sample below, so it comes first.)
+        QMetaObject::invokeMethod(sampler, [sampler]() { sampler->restart(); }, Qt::QueuedConnection);
     }
     if (_waiting && _waitClock.elapsed() < 5000) return;  // the last one is still running
     if (_endpoints.isEmpty() || _ticks % kReloadTicks == 0) {
         reloadEndpoints();
     }
     ++_ticks;
-    QStringList ids;
-    QList<int> ports;
+    QList<ResourceSampler::Watch> watched;
     for (const Endpoint &e : _endpoints) {
-        ids << e.id;
-        ports << (e.remoteNote.isEmpty() ? ResourceStats::localPort(e.url) : -1);
+        ResourceSampler::Watch w;
+        w.id = e.id;
+        w.port = e.remoteNote.isEmpty() ? ResourceStats::localPort(e.url, _ownHosts) : -1;
+        watched << w;
     }
+    // The models on this PC run inside the editor's own process: counted
+    // while one is loaded or running, watched always (this window's row in
+    // the video memory list).
+    ResourceSampler::Watch self;
+    self.id = QString::fromLatin1(kEditorId);
+    self.pid = quint32(QCoreApplication::applicationPid());
+    self.counts = editorState(nullptr);
+    watched << self;
     _waiting = true;
     _waitClock.start();
-    ResourceSampler *sampler = _sampler;
-    QMetaObject::invokeMethod(sampler, [sampler, ids, ports]() { sampler->sample(ids, ports); },
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(sampler, [sampler, watched]() { sampler->sample(watched); }, Qt::QueuedConnection);
+}
+
+bool ResourceMonitorWidget::editorState(QString *text) const {
+    GeneratorService *service = GeneratorService::instance();
+    if (TranscribeService::instance()->isBusy()) {
+        if (text) *text = tr("transcribing");
+        return true;
+    }
+    const GeneratorService::Job *job = service->isBusy() ? service->job(service->runningJobId()) : nullptr;
+    if (job && NativeModels::isNativeName(job->request.model)) {
+        if (text) *text = tr("generating with %1").arg(job->request.model);
+        return true;
+    }
+    if (service->holdsModels()) {
+        if (text) *text = tr("a model stays loaded for the next run (Free Model Memory lets go of it)");
+        return true;
+    }
+    if (text) {
+        *text = tr("no model loaded - the models marked (native) and the transcriber run here while they "
+                   "are used");
+    }
+    return false;
 }
 
 void ResourceMonitorWidget::updateRelease() {
@@ -485,15 +550,19 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
     qint64 modelsVram = 0;
     bool anyModel = false;
     for (const EndpointUse &e : sample.endpoints) {
-        if (!e.listening) continue;
+        // the editor itself counts only while one of its models is loaded or runs
+        if (!e.listening || !e.counts) continue;
         anyModel = true;
         modelsCpu += e.cpu;
         modelsRam += e.ram;
         modelsVram += e.vram;
     }
+    modelsCpu = std::min(100.0, modelsCpu);
 
+    // A rate right after a start or a pause has no interval behind it yet:
+    // that point is left out instead of drawn as 0.
     _cpu->setAvailable(sample.cpuValid || _ticks <= 1);
-    _cpu->push(sample.cpu / 100.0, modelsCpu / 100.0, anyModel);
+    if (sample.cpuValid) _cpu->push(sample.cpu / 100.0, modelsCpu / 100.0, anyModel);
     _cpu->setValueText(anyModel ? tr("%1 (models %2)").arg(percent(sample.cpu), percent(modelsCpu))
                                 : percent(sample.cpu));
 
@@ -507,7 +576,12 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
     _vram->setAvailable(sample.gpuValid);
     _shared->setAvailable(sample.gpuValid);
     if (sample.gpuValid) {
-        _gpu->push(sample.gpu / 100.0, sample.modelsGpu / 100.0, anyModel);
+        if (sample.adapterChanged) {
+            // another card from now on: its history is not the old card's
+            for (UsageGraph *graph : {_gpu, _vram, _shared}) graph->clear();
+            _vramScale = 0;
+        }
+        if (sample.gpuRateValid) _gpu->push(sample.gpu / 100.0, sample.modelsGpu / 100.0, anyModel);
         const QString engine = sample.gpuEngine.isEmpty() || sample.gpu < 0.5
                                    ? QString()
                                    : QStringLiteral(" ") + ResourceStats::engineLabel(sample.gpuEngine);
@@ -520,21 +594,34 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
             _vramScale = std::max<qint64>(_vramScale, sample.vramUsed + sample.vramUsed / 4);
             vramTotal = _vramScale;
         }
-        _vram->push(share(sample.vramUsed, vramTotal), share(modelsVram, vramTotal), anyModel);
+        // The models' figure counts every card, the graph one: the strong area
+        // never stands above the card's own use.
+        _vram->push(share(sample.vramUsed, vramTotal), share(std::min(modelsVram, sample.vramUsed), vramTotal),
+                    anyModel);
         _vram->setValueText(anyModel ? tr("%1 (models %2)").arg(usedOfTotal(sample.vramUsed, sample.vramTotal),
                                                                  ResourceStats::formatBytes(modelsVram))
                                      : usedOfTotal(sample.vramUsed, sample.vramTotal));
         _shared->push(share(sample.sharedUsed, sample.sharedTotal), 0.0, false);
         _shared->setValueText(usedOfTotal(sample.sharedUsed, sample.sharedTotal));
-        _adapter->setText(sample.gpuName.isEmpty()
+        QString adapter = sample.gpuName.isEmpty()
                               ? QString()
                               : tr("Graphics card: %1, %2 video memory")
-                                    .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal)));
+                                    .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal));
+        if (!adapter.isEmpty() && !sample.otherGpus.isEmpty()) {
+            adapter += tr(" (also: %1 - the video memory by process counts every card; the graphs show the "
+                          "card that holds most of the models' memory)")
+                           .arg(sample.otherGpus.join(QStringLiteral(", ")));
+        }
+        _adapter->setText(adapter);
     } else {
         _adapter->setText(tr("No GPU counters on this system (Windows 10 1709 or later reports them)."));
     }
 
-    _servers->setText(serversHtml(sample));
+    // The list can be selected to copy an address or a hint; a new text every
+    // second would take the selection away again, also in the middle of a drag.
+    const bool selecting = _servers->hasSelectedText()
+                           || (_servers->underMouse() && QApplication::mouseButtons() != Qt::NoButton);
+    if (!selecting) _servers->setText(serversHtml(sample));
     _topVram->setText(topVramHtml(sample));
 
     if (_ticks % kOllamaTicks == 1) {
@@ -594,6 +681,23 @@ QString ResourceMonitorWidget::serversHtml(const ResourceSample &sample) const {
         return found != sample.endpoints.cend() && found->listening ? &*found : nullptr;
     };
     QStringList blocks;
+    {
+        // The models on this PC (MidiCreator, Song Plan, the transcriber) run in
+        // the editor's own process, not behind a port.
+        QString state;
+        const bool active = editorState(&state);
+        QString html = QStringLiteral("<b>%1</b> <span style='color:%2'>- %3</span><br>")
+                           .arg(tr("Inside the editor").toHtmlEscaped(), muted,
+                                tr("this window").toHtmlEscaped());
+        const EndpointUse *use = useOf(QString::fromLatin1(kEditorId));
+        if (active && use) {
+            html += QStringLiteral("<span style='color:#2fb35a'>&#9679;</span> %1<br>%2")
+                        .arg(state.toHtmlEscaped(), usageHtml(*use));
+        } else {
+            html += QStringLiteral("<span style='color:%1'>&#9675; %2</span>").arg(muted, state.toHtmlEscaped());
+        }
+        blocks << html;
+    }
     for (const Endpoint &endpoint : _endpoints) {
         if (!endpoint.companionOf.isEmpty()) {
             continue; // shown under the endpoint it belongs to
@@ -616,7 +720,7 @@ QString ResourceMonitorWidget::serversHtml(const ResourceSample &sample) const {
             blocks << html;
             continue;
         }
-        const int port = ResourceStats::localPort(endpoint.url);
+        const int port = ResourceStats::localPort(endpoint.url, _ownHosts);
         html += QStringLiteral(" <span style='color:%1'>%2:%3 - %4</span><br>")
                     .arg(muted, endpoint.url.host().toHtmlEscaped())
                     .arg(port)
@@ -660,13 +764,23 @@ QString ResourceMonitorWidget::topVramHtml(const ResourceSample &sample) const {
         if (endpoint == _endpoints.cend()) continue;
         for (const quint32 pid : e.pids) serverOf.insert(pid, endpoint->label);
     }
+    // Two editor windows are two processes of one name: say which one this
+    // is, and that another one's models are freed in its own Monitor tab.
+    const quint32 self = quint32(QCoreApplication::applicationPid());
+    const QString exe = QFileInfo(QCoreApplication::applicationFilePath()).fileName();
     QString html = QStringLiteral("<table cellspacing='0' cellpadding='1'>");
     for (const ProcessUse &use : sample.topVram) {
         QString name = QStringLiteral("%1 <span style='color:%2'>(%3)</span>")
                            .arg(use.name.toHtmlEscaped(), palette().color(QPalette::PlaceholderText).name())
                            .arg(use.pid);
-        if (serverOf.contains(use.pid)) {
+        if (use.pid == self) {
+            name += QStringLiteral(" - <b>%1</b>").arg(tr("this window").toHtmlEscaped());
+        } else if (serverOf.contains(use.pid)) {
             name += QStringLiteral(" - <b>%1</b>").arg(serverOf.value(use.pid).toHtmlEscaped());
+        } else if (!exe.isEmpty() && use.name.compare(exe, Qt::CaseInsensitive) == 0) {
+            name += QStringLiteral(" - %1").arg(
+                tr("another MidiEditor AI window (Free Model Memory in its Monitor tab lets go of its models)")
+                    .toHtmlEscaped());
         }
         html += QStringLiteral("<tr><td>%1</td><td align='right'>&nbsp;&nbsp;%2</td></tr>")
                     .arg(name, ResourceStats::formatBytes(use.vram));

@@ -98,6 +98,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     // the prompt, exactly as the Space makes it
     Rows prompt;
     NativeGenerator::Settings settings;
+    QStringList unexpressed;  // what the compose prompt cannot hold: the model chooses it itself
     if (request.mode == MidiComposerBackend::Mode::Continue) {
         const Score score = readScore(request.promptSmf);
         if (!score.ok) {
@@ -114,7 +115,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
         };
         QVector<int> channels;
         prompt = composePrompt(programs, drumKitProgram(request.drumKit), request.bpm, orAuto(request.timeSignature),
-                               orAuto(request.keySignature), &channels);
+                               orAuto(request.keySignature), &channels, &unexpressed);
         if (!programs.isEmpty()) {  // the band is fixed: no other instruments
             settings.allowPatchChange = false;
             for (int c = 0; c < 16; ++c)
@@ -147,8 +148,17 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     _timer.start();
     const QString folder = QDir(modelFolder).absolutePath();
     const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
-    const QString generating = gpu ? tr("Generating on the graphics card (%1 variants)...").arg(kVariants)
-                                   : tr("Generating on this PC (%1 variants)...").arg(kVariants);
+    const int deviceCheck = NativeDevice::checkSerial();
+    // Said with every status of the run: the Space refuses such a request, here
+    // the model is told what it can be told and chooses the rest.
+    const QString unexpressedNote =
+        unexpressed.isEmpty()
+            ? QString()
+            : QStringLiteral(" ") + tr("The model cannot be given %1 - it chooses that itself.")
+                                        .arg(unexpressed.join(tr(" or ")));
+    const QString generating = (gpu ? tr("Generating on the graphics card (%1 variants)...").arg(kVariants)
+                                    : tr("Generating on this PC (%1 variants)...").arg(kVariants))
+                               + unexpressedNote;
     const QString loading = tr("Loading the model...");
     // A run before this one may still be on the worker thread (a cancelled one
     // loading its model): this one follows it there. Nothing waits here, and
@@ -162,8 +172,8 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     // loads): it touches nothing of it, and what it reports comes back to this
     // thread through the lane - dropped when this is gone, ignored when stale.
     std::shared_ptr<NativeGenerator> generator = _generator;
-    _lane->start(stop, [this, generator, stop, folder, prompt, settings, generation, seed, gpu, generating, loading,
-                        follows](const OrtShared::Lane::Post &post) {
+    _lane->start(stop, [this, generator, stop, folder, prompt, settings, generation, seed, gpu, deviceCheck, generating,
+                        loading, follows, unexpressedNote](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> variants;
         QString stopNote;  // how much the stop saved, said with the result
@@ -175,10 +185,10 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
                 if (generation == _generation) emit statusChanged(text);
             });
         }
-        if (generator->load(folder, &error, gpu)) {
+        if (generator->load(folder, &error, gpu, deviceCheck)) {
             const QString note = generator->deviceNote();
-            post([this, generation, generating, note]() {
-                if (generation == _generation) emit statusChanged(note.isEmpty() ? generating : note);
+            post([this, generation, generating, note, unexpressedNote]() {
+                if (generation == _generation) emit statusChanged(note.isEmpty() ? generating : note + unexpressedNote);
             });
             int lastPercent = -1;
             const QVector<Rows> rows = generator->generate(prompt, settings, [&](int done) {
@@ -207,13 +217,14 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
-        post([this, generation, variants, error, seed, stopNote]() {
+        post([this, generation, variants, error, seed, stopNote, unexpressedNote]() {
             if (generation != _generation) return;
             _running = false;
             if (variants.isEmpty()) {
                 emit failed(error.isEmpty() ? tr("The native generator returned no variants.") : error);
             } else {
-                if (!stopNote.isEmpty()) emit statusChanged(stopNote);
+                const QString last = (stopNote + unexpressedNote).trimmed();
+                if (!last.isEmpty()) emit statusChanged(last);
                 emit finished(variants, _timer.elapsed(), qint64(seed));
             }
         });

@@ -28,6 +28,10 @@
  *     downbeats through the piece (bars of another length, their time
  *     signatures in the file), bar lines moved by whole beats, the beat at half
  *     and at twice the tracked tempo.
+ *  9. What a check against the recording reads and how it pairs notes: the
+ *     marker of a snapped file, notes paired one to one (a roll the document
+ *     holds every other hit of, a doubled note, an octave doubling), a snapped
+ *     note's own tolerance, and a shift that repeating music makes unclear.
  */
 
 #include <QtTest/QtTest>
@@ -46,6 +50,10 @@
 #include "../src/generator/BeatTracker.h"
 #include "../src/generator/MuScriptorTokens.h"
 #include "../src/generator/TranscribeMidi.h"
+// TranscribeCompare is pure (QtCore and MuScriptorTokens, which this program links)
+// but not one of its sources: compiled in here for section 9. Should it become one
+// of the sources, this line goes.
+#include "../src/generator/TranscribeCompare.cpp"
 
 using MuScriptorTokens::Note;
 
@@ -845,6 +853,112 @@ private slots:
         // without a meter there is no time signature at all
         timed.beatsPerBar = 0;
         QVERIFY(!TranscribeMidi::writeTimed(timed, TranscribeMidi::Options()).contains(QByteArray::fromHex("ff5804")));
+    }
+
+    // ---- 9. what a check against the recording reads and how it pairs notes ----
+
+    void snappedFileSaysSo() {
+        // A snapped transcription moved its notes by up to half a step: the file must say
+        // so, or a check against the recording takes the moved notes for unheard ones.
+        std::vector<double> beats;
+        for (int k = 0; k < 40; ++k) beats.push_back(0.6 + 0.5 * k);
+        BeatGrid::Grid grid;
+        QString error;
+        QVERIFY(BeatGrid::detect(beats, {}, &grid, &error));
+        QList<Note> notes;
+        for (int j = 0; j < 60; ++j) {
+            const double onset = 0.6 + 0.25 * j + 0.005;
+            notes.append({false, 0, 60 + j % 12, onset, onset + 0.2});
+        }
+        BeatGrid::Options snap;
+        snap.quantize = true;
+        snap.strength = 0.5;
+        const TranscribeMidi::Timed snapped = TranscribeMidi::layoutTimed(notes, &grid, snap);
+        QVERIFY(snapped.grid.subdivision > 0);
+        QCOMPARE(snapped.snapSubdivision, snapped.grid.subdivision);
+        QCOMPARE(snapped.snapStrength, 0.5);
+        const QByteArray smf = TranscribeMidi::writeTimed(snapped, TranscribeMidi::Options());
+        const QString marker = TranscribeMidi::snapMarker(snapped.grid.subdivision, 0.5);
+        QCOMPARE(marker, QStringLiteral("muscriptor:snap=1/%1,0.50").arg(snapped.grid.subdivision));
+        QVERIFY(smf.contains(marker.toUtf8()));
+        // not snapped: no marker
+        const TranscribeMidi::Timed plain = TranscribeMidi::layoutTimed(notes, &grid, BeatGrid::Options());
+        QCOMPARE(plain.snapSubdivision, 0);
+        QVERIFY(!TranscribeMidi::writeTimed(plain, TranscribeMidi::Options()).contains("muscriptor:snap="));
+        // read back - and nothing else is taken for it
+        int steps = 0;
+        double strength = 0.0;
+        QVERIFY(TranscribeMidi::parseSnapMarker(QStringLiteral("muscriptor:snap=1/4,1.00"), &steps, &strength));
+        QCOMPARE(steps, 4);
+        QCOMPARE(strength, 1.0);
+        QVERIFY(!TranscribeMidi::parseSnapMarker(QStringLiteral("muscriptor:bar_offset=0.5"), &steps, &strength));
+        QVERIFY(!TranscribeMidi::parseSnapMarker(QStringLiteral("muscriptor:snap=1/0,1.00"), &steps, &strength));
+        QVERIFY(!TranscribeMidi::parseSnapMarker(QStringLiteral("muscriptor:snap=1/4,7"), &steps, &strength));
+        QVERIFY(!TranscribeMidi::parseSnapMarker(QStringLiteral("muscriptor:snap=1/4"), &steps, &strength));
+    }
+
+    void comparedNotesArePairedOneToOne() {
+        using TranscribeCompare::DocumentNote;
+        TranscribeCompare::Options options;   // 80 ms
+        // a 32nd roll, 62.5 ms apart: the document holds every other hit - the other four
+        // are missing, although each lies within 80 ms of a written one
+        QList<DocumentNote> roll;
+        QList<Note> rollHeard;
+        for (int k = 0; k < 8; ++k) {
+            const double at = 1.0 + 0.0625 * k;
+            rollHeard.append({true, MuScriptorTokens::kDrumProgram, 38, at, at + 0.01});
+            if (k % 2 == 0) roll.append({true, 38, at});
+        }
+        TranscribeCompare::Result r = TranscribeCompare::compare(roll, {rollHeard}, options);
+        QCOMPARE(r.heardBy, (QList<int>{1, 1, 1, 1}));
+        QCOMPARE(int(r.missing.size()), 4);
+        for (const Note &n : r.missing) QCOMPARE(int(std::lround((n.onset - 1.0) / 0.0625) % 2), 1);
+        // a note written twice is not heard twice off one note of a reading
+        const QList<DocumentNote> doubled = {{false, 60, 1.00}, {false, 60, 1.03}};
+        r = TranscribeCompare::compare(doubled, {{Note{false, 0, 60, 1.01, 1.3}}}, options);
+        QCOMPARE(r.heardBy, (QList<int>{1, 0}));
+        QVERIFY(r.missing.isEmpty());
+        // ... but with anyOctave an arrangement's octave doubling shares the one note
+        const QList<DocumentNote> octaves = {{false, 60, 1.0}, {false, 48, 1.0}};
+        options.anyOctave = true;
+        r = TranscribeCompare::compare(octaves, {{Note{false, 0, 60, 1.0, 1.3}}}, options);
+        QCOMPARE(r.heardBy, (QList<int>{1, 1}));
+        QVERIFY(r.missing.isEmpty());
+        options.anyOctave = false;
+        // a snapped note may be further off: its own tolerance, not the 80 ms
+        const QList<Note> late = {Note{false, 0, 64, 1.12, 1.4}};
+        r = TranscribeCompare::compare({{false, 64, 1.0}}, {late}, options);
+        QCOMPARE(r.heardBy, (QList<int>{0}));
+        QCOMPARE(int(r.missing.size()), 1);
+        DocumentNote moved{false, 64, 1.0};
+        moved.tolerance = 0.15;
+        r = TranscribeCompare::compare({moved}, {late}, options);
+        QCOMPARE(r.heardBy, (QList<int>{1}));
+        QVERIFY(r.missing.isEmpty());
+    }
+
+    void anOffsetOneBeatOffIsNotClear() {
+        // A kick every half second, the recording 1.3 s earlier than the document: every
+        // shift by a beat fits nearly as well as the right one - no clear estimate.
+        QList<TranscribeCompare::DocumentNote> document;
+        QList<Note> reading;
+        for (int i = 0; i < 40; ++i) {
+            document.append({true, 36, 0.5 * i});
+            reading.append({true, MuScriptorTokens::kDrumProgram, 36, 0.5 * i - 1.3, 0.5 * i - 1.29});
+        }
+        TranscribeCompare::Offset offset = TranscribeCompare::likelyOffset(document, {reading});
+        QVERIFY(std::fabs(offset.seconds - 1.3) < 0.011);
+        QVERIFY(offset.runnerUp >= offset.pairs - 2);
+        QVERIFY(!TranscribeCompare::isClearOffset(offset));
+        // a melody that does not repeat decides it
+        for (int k = 0; k < 20; ++k) {
+            const double at = 0.37 + 0.83 * k;
+            document.append({false, 60 + k, at});
+            reading.append({false, 0, 60 + k, at - 1.3, at - 1.0});
+        }
+        offset = TranscribeCompare::likelyOffset(document, {reading});
+        QVERIFY(std::fabs(offset.seconds - 1.3) < 0.011);
+        QVERIFY(TranscribeCompare::isClearOffset(offset));
     }
 };
 

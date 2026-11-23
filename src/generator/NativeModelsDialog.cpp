@@ -1,6 +1,9 @@
 #include "NativeModelsDialog.h"
 
+#include "GeneratorLog.h"
+#include "GeneratorService.h"
 #include "NativeDevice.h"
+#include "TranscribeService.h"
 
 #include "../AppPaths.h"
 
@@ -18,6 +21,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLockFile>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -53,7 +57,23 @@ qint64 onnxMegabytes(const QString &folder) {
     return bytes / (1024 * 1024);
 }
 
+/** Everything in a model's folder, in MB: what deleting a broken-off download frees. */
+qint64 folderMegabytes(const QString &folder) {
+    qint64 bytes = 0;
+    for (const QFileInfo &f : QDir(folder).entryInfoList(QDir::Files | QDir::Hidden | QDir::System)) bytes += f.size();
+    return bytes / (1024 * 1024);
+}
+
+/** A folder with files in it (a lock file alone does not count). */
+bool holdsFiles(const QString &folder) {
+    const QStringList files = QDir(folder).entryList(QDir::Files | QDir::Hidden | QDir::System);
+    for (const QString &f : files)
+        if (f != QLatin1String(".download.lock")) return true;
+    return false;
+}
+
 constexpr int kMaxCandidates = 30;  // search results checked per search
+constexpr int kAutoAsks = 2;        // automatic second asks after the Hub could not be reached
 
 } // namespace
 
@@ -103,9 +123,17 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     _search->setPlaceholderText(tr("Search Hugging Face (e.g. midi-model) or enter a repo id (user/name)"));
     _search->setText(QStringLiteral("midi-model"));
     _searchButton = new QPushButton(tr("Search"), this);
+    _refreshButton = new QPushButton(tr("Refresh"), this);
+    _refreshButton->setToolTip(tr("Asks Hugging Face again about the models it could not reach"));
     searchRow->addWidget(_search, 1);
     searchRow->addWidget(_searchButton);
+    searchRow->addWidget(_refreshButton);
     layout->addLayout(searchRow);
+    _refreshTimer = new QTimer(this);
+    _refreshTimer->setSingleShot(true);
+    _refreshTimer->setInterval(60);
+    connect(_refreshTimer, &QTimer::timeout, this, &NativeModelsDialog::refresh);
+    connect(_refreshButton, &QPushButton::clicked, this, &NativeModelsDialog::askAgain);
 
     _list = new QTreeWidget(this);
     _list->setColumnCount(6);
@@ -150,7 +178,8 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
                               "(frontend.onnx, decoder.onnx, muscriptor.json) or the beat tracker Beat This! "
                               "(beat_frontend.onnx, beat_model.onnx, beat_this.json)"));
     _removeButton = new QPushButton(tr("Remove from list"), this);
-    _removeButton->setToolTip(tr("Your own folder or a model you added - files on disk stay"));
+    _removeButton->setToolTip(tr("Your own folder or a model you added - files on disk stay (a partial download "
+                                 "is offered for deletion)"));
     _folderButton = new QPushButton(tr("Open folder"), this);
     auto *close = new QPushButton(tr("Close"), this);
     row2->addWidget(_addButton);
@@ -203,6 +232,9 @@ void NativeModelsDialog::done(int result) {
         }
         endDownload(true);   // closing is not Cancel download: nothing that arrived is thrown away
     }
+    // This window lists what is on the disk now, also what another editor window installed or
+    // deleted meanwhile: the panels' lists follow it when it closes.
+    NativeModels::instance()->noticeChangesElsewhere();
     QDialog::done(result);
 }
 
@@ -253,14 +285,21 @@ QString NativeModelsDialog::statusOf(const Row &row) const {
     }
     const QString key = row.entry.repo.toLower();
     if (_downloading.id == row.entry.id) return tr("downloading...");
+    if (NativeModels::isBeingDownloaded(row.folder)) return tr("being downloaded in another window");
     const bool installed = NativeModels::checkFolder(row.folder).isEmpty();
     if (_infoError.contains(key)) {
         return installed ? tr("installed (no longer on Hugging Face)") : _infoError.value(key);
     }
+    if (_infoTransient.contains(key)) {
+        // a connection problem says nothing about the model: it is asked about again
+        return installed ? tr("installed (Hugging Face not reachable)")
+                         : tr("Hugging Face not reachable (%1) - Refresh asks again").arg(_infoTransient.value(key));
+    }
     if (installed) return tr("installed");
     if (!_info.contains(key)) return tr("checking...");
     const NativeModels::RepoInfo &info = _info[key];
-    if (info.gated) return tr("gated - request access on its page");
+    // the downloads carry no Hugging Face account, so being granted access changes nothing here
+    if (info.gated) return tr("gated - needs a Hugging Face account, which downloads here do not use");
     if (!NativeModels::isAvailable(row.entry, info)) {
         return row.entry.files.isEmpty() ? tr("no ONNX export") : tr("not complete on Hugging Face");
     }
@@ -313,6 +352,11 @@ void NativeModelsDialog::refresh() {
             item->setToolTip(0, QDir::toNativeSeparators(row.folder));
         } else {
             const QString key = row.entry.repo.toLower();
+            if (!_info.contains(key) && !_infoError.contains(key) && !_infoTransient.contains(key)) {
+                // asked in an earlier opening of this window: the answer is good for a while
+                NativeModels::RepoInfo cached;
+                if (NativeModels::cachedRepoInfo(row.entry.repo, &cached)) _info.insert(key, cached);
+            }
             const bool known = _info.contains(key);
             const NativeModels::RepoInfo info = _info.value(key);
             item->setText(0, row.entry.name);
@@ -329,7 +373,9 @@ void NativeModelsDialog::refresh() {
                 item->setToolTip(4, tr("Also runs online on the %1 Space as \"%2\" - choose it in the model "
                                        "list without downloading.").arg(row.entry.space, row.entry.spaceModel));
             }
-            if (!known && !_infoError.contains(key) && !_asking.contains(key)) fetchInfo(row.entry.repo);
+            if (!known && !_infoError.contains(key) && !_infoTransient.contains(key) && !_asking.contains(key)) {
+                fetchInfo(row.entry.repo);
+            }
         }
         item->setText(5, statusOf(row));
     }
@@ -354,54 +400,104 @@ void NativeModelsDialog::fetchInfo(const QString &repo) {
     const QString key = repo.toLower();
     _asking.insert(key);
     QNetworkReply *reply = get(NativeModels::hubModelUrl(repo));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, key]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, key, repo]() {
         reply->deleteLater();
         _asking.remove(key);
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status == 401 || status == 404) {
+        if (status == 401 || status == 404 || status == 410) {
             // the Hub answers a removed (or private) repo like this
             _infoError.insert(key, tr("not on Hugging Face anymore"));
         } else if (reply->error() != QNetworkReply::NoError) {
-            _infoError.insert(key, tr("offline? (%1)").arg(reply->errorString()));
+            // Offline, a timeout, a busy Hub (429, 5xx), a refused certificate: nothing is
+            // known about the model. Asked again by itself when the next try may well get
+            // through (a Wi-Fi that is not up yet, a busy moment), and on Refresh.
+            _infoTransient.insert(key, reply->errorString());
+            const bool retryable = NativeModels::isRetryable(int(reply->error()), status);
+            int &tries = _transientTries[key];
+            if (retryable && tries < kAutoAsks) {
+                ++tries;
+                QTimer::singleShot(tries == 1 ? 5000 : 20000, this, [this, key, repo]() {
+                    if (!_infoTransient.contains(key) || _asking.contains(key)) return;
+                    _infoTransient.remove(key);
+                    fetchInfo(repo);
+                });
+            }
         } else {
             const NativeModels::RepoInfo info =
                 NativeModels::parseRepoInfo(QJsonDocument::fromJson(reply->readAll()).object());
             // an answer that cannot be read is no answer: it must not pass for a repo nothing is known about
-            if (info.ok) _info.insert(key, info);
-            else _infoError.insert(key, tr("no readable answer from Hugging Face"));
+            if (info.ok) {
+                _info.insert(key, info);
+                _transientTries.remove(key);
+                NativeModels::rememberRepoInfo(repo, info);
+            } else {
+                _infoError.insert(key, tr("no readable answer from Hugging Face"));
+            }
         }
-        refresh();
+        scheduleRefresh();
     });
+}
+
+void NativeModelsDialog::scheduleRefresh() {
+    _refreshTimer->start();
+}
+
+void NativeModelsDialog::askAgain() {
+    // what could not be asked, and what the Hub said was gone, are asked once more;
+    // refresh() asks for every row that has no answer
+    _infoTransient.clear();
+    _infoError.clear();
+    _transientTries.clear();
+    refresh();
 }
 
 void NativeModelsDialog::search() {
     const QString text = _search->text().trimmed();
     if (text.isEmpty() || _searchPending > 0) return;
+    _searchAccepted = 0;
+    _searchUnchecked = 0;
+    _searchGated = 0;
+    _searchProblem.clear();
     if (NativeModels::isRepoId(text)) {
+        _searchEntered = true;
         _status->setText(tr("Checking %1...").arg(text));
         checkCandidate(text, true);
         return;
     }
+    _searchEntered = false;
     _searchButton->setEnabled(false);
     _status->setText(tr("Searching Hugging Face for \"%1\"...").arg(text));
     QNetworkReply *reply = get(NativeModels::hubSearchUrl(text));
     connect(reply, &QNetworkReply::finished, this, [this, reply, text]() {
         reply->deleteLater();
-        _searchButton->setEnabled(true);
         if (reply->error() != QNetworkReply::NoError) {
+            _searchButton->setEnabled(true);
             _status->setText(tr("Search failed: %1").arg(reply->errorString()));
             return;
         }
         QStringList candidates;
         const QList<NativeModels::CatalogEntry> entries = NativeModels::catalog();
-        for (const QString &id : NativeModels::parseSearch(reply->readAll())) {
+        // The listing names each result's files: one without the two ONNX files is ruled out
+        // here, without a request of its own. A gated one could never be downloaded.
+        for (const NativeModels::RepoInfo &listed : NativeModels::parseSearchInfos(reply->readAll())) {
+            const QString &id = listed.repo;
             bool known = _found.contains(id, Qt::CaseInsensitive);
             for (const auto &e : entries) known = known || e.repo.compare(id, Qt::CaseInsensitive) == 0;
-            if (!known) candidates << id;
+            if (known) continue;
+            if (!listed.files.isEmpty() && !listed.compatible) continue;   // the files are known: no export
+            if (listed.gated) {
+                if (listed.compatible) ++_searchGated;
+                continue;
+            }
+            candidates << id;
             if (candidates.size() >= kMaxCandidates) break;
         }
         if (candidates.isEmpty()) {
-            _status->setText(tr("No other models for \"%1\".").arg(text));
+            _searchButton->setEnabled(true);
+            _status->setText(_searchGated > 0
+                                 ? tr("No other models for \"%1\" that can be downloaded (%n gated one(s) left out - "
+                                      "they need a Hugging Face account).", nullptr, _searchGated).arg(text)
+                                 : tr("No other models for \"%1\".").arg(text));
             return;
         }
         _status->setText(tr("Checking %n model(s) for an ONNX export...", nullptr, int(candidates.size())));
@@ -409,35 +505,82 @@ void NativeModelsDialog::search() {
     });
 }
 
+void NativeModelsDialog::finishCandidate() {
+    if (--_searchPending > 0) return;
+    _searchButton->setEnabled(true);
+    if (!_searchEntered) {
+        // what THIS search found - not what earlier searches of the visit added
+        QString text = _searchAccepted > 0
+            ? tr("%n compatible model(s) found - select one to download.", nullptr, _searchAccepted)
+            : tr("No compatible model found (it needs onnx/model_base.onnx, onnx/model_token.onnx and the v2 "
+                 "tokenizer).");
+        if (_searchGated > 0) {
+            text += QLatin1Char(' ')
+                    + tr("%n gated one(s) left out - they need a Hugging Face account.", nullptr, _searchGated);
+        }
+        if (_searchUnchecked > 0) {
+            text += QLatin1Char(' ')
+                    + tr("%n could not be checked (%1).", nullptr, _searchUnchecked).arg(_searchProblem);
+        }
+        _status->setText(text);
+    }
+    scheduleRefresh();
+}
+
 void NativeModelsDialog::checkCandidate(const QString &repo, bool entered) {
     ++_searchPending;
-    auto finishOne = [this]() {
-        if (--_searchPending == 0) {
-            _status->setText(_found.isEmpty() ? tr("No compatible model found (it needs onnx/model_base.onnx, "
-                                                   "onnx/model_token.onnx and the v2 tokenizer).")
-                                              : tr("%n compatible model(s) found - select one to download.",
-                                                   nullptr, int(_found.size())));
-            refresh();
-        }
-    };
+    _searchButton->setEnabled(false);   // search() would not start another meanwhile
     QNetworkReply *reply = get(NativeModels::hubModelUrl(repo));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, repo, entered, finishOne]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, repo, entered]() {
         reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool gone = status == 401 || status == 404 || status == 410;
+        if (reply->error() != QNetworkReply::NoError && !gone) {
+            // the Hub was not reached: that says nothing about the model
+            if (entered) {
+                _status->setText(tr("%1 could not be checked: %2").arg(repo, reply->errorString()));
+            } else {
+                ++_searchUnchecked;
+                _searchProblem = reply->errorString();
+            }
+            finishCandidate();
+            return;
+        }
         const NativeModels::RepoInfo info = reply->error() == QNetworkReply::NoError
             ? NativeModels::parseRepoInfo(QJsonDocument::fromJson(reply->readAll()).object())
             : NativeModels::RepoInfo();
         if (!info.ok || !info.compatible) {
             if (entered) {
-                QMessageBox::information(this, tr("Not usable"),
-                                         info.ok ? tr("%1 has no ONNX export (onnx/model_base.onnx and "
-                                                      "onnx/model_token.onnx).").arg(repo)
-                                                 : tr("%1 was not found on Hugging Face.").arg(repo));
+                const QString why = info.ok ? tr("%1 has no ONNX export (onnx/model_base.onnx and "
+                                                 "onnx/model_token.onnx).").arg(repo)
+                                            : tr("%1 was not found on Hugging Face.").arg(repo);
+                _status->setText(why);
+                QMessageBox::information(this, tr("Not usable"), why);
             }
-            finishOne();
+            finishCandidate();
+            return;
+        }
+        if (info.gated) {
+            // the downloads carry no Hugging Face account: access granted on the page would not help
+            if (entered) {
+                const QString why = tr("%1 is gated: it needs a Hugging Face account with access, which downloads "
+                                       "here do not use.").arg(info.repo);
+                _status->setText(why);
+                QMessageBox::information(this, tr("Not usable"), why);
+            } else {
+                ++_searchGated;
+            }
+            finishCandidate();
             return;
         }
         auto accept = [this, info, entered]() {
-            _info.insert(info.repo.toLower(), info);
+            const QString key = info.repo.toLower();
+            _info.insert(key, info);
+            // a fresh answer replaces whatever an earlier ask ran into
+            _infoError.remove(key);
+            _infoTransient.remove(key);
+            _transientTries.remove(key);
+            NativeModels::rememberRepoInfo(info.repo, info);
             if (entered) {
                 bool listed = false;
                 for (const auto &e : NativeModels::catalog()) {
@@ -445,26 +588,42 @@ void NativeModelsDialog::checkCandidate(const QString &repo, bool entered) {
                 }
                 if (!listed) NativeModels::instance()->addRepo(info.repo);
                 _selectRepo = info.repo;  // ready to download
-            } else if (!_found.contains(info.repo, Qt::CaseInsensitive)) {
-                _found << info.repo;
+                _status->setText(listed ? tr("%1 is in the list - select it to download.").arg(info.repo)
+                                        : tr("%1 added - Download fetches it.").arg(info.repo));
+            } else {
+                ++_searchAccepted;
+                if (!_found.contains(info.repo, Qt::CaseInsensitive)) _found << info.repo;
             }
         };
         if (!info.hasConfig) {  // fine-tunes reuse their base's (v2) tokenizer
             accept();
-            finishOne();
+            finishCandidate();
             return;
         }
         QNetworkReply *config = get(NativeModels::fileUrl(info.repo, QStringLiteral("config.json")));
-        connect(config, &QNetworkReply::finished, this, [this, config, info, entered, accept, finishOne]() {
+        connect(config, &QNetworkReply::finished, this, [this, config, info, entered, accept]() {
             config->deleteLater();
+            if (config->error() != QNetworkReply::NoError) {
+                // Without its config the tokenizer is not known: a model of the older tokenizer
+                // must not slip in as a v2 one because the request failed.
+                if (entered) {
+                    _status->setText(tr("%1 could not be checked: %2").arg(info.repo, config->errorString()));
+                } else {
+                    ++_searchUnchecked;
+                    _searchProblem = config->errorString();
+                }
+                finishCandidate();
+                return;
+            }
             const QString version = NativeModels::tokenizerVersionOf(config->readAll());
             if (version.isEmpty() || version == QLatin1String("v2")) {
                 accept();
             } else if (entered) {
-                QMessageBox::information(this, tr("Not usable"),
-                                         tr("%1 uses tokenizer %2 - only v2 models run natively.").arg(info.repo, version));
+                const QString why = tr("%1 uses tokenizer %2 - only v2 models run natively.").arg(info.repo, version);
+                _status->setText(why);
+                QMessageBox::information(this, tr("Not usable"), why);
             }
-            finishOne();
+            finishCandidate();
         });
     });
 }
@@ -498,15 +657,34 @@ void NativeModelsDialog::updateRuntimeRow() {
     if (s.loaded && s.installed != NativeRuntime::Kind::None && s.loadedKind != s.installed) {
         text += QLatin1Char(' ') + tr("Restart the editor to use it.");
     }
+    // A downloaded runtime that failed its check when a model was loaded (damaged on the disk
+    // without a change in size): it does not count as installed, and the button for it offers
+    // to fetch it again - the download replaces its files.
+    const bool damagedCpu = s.damagedKind == NativeRuntime::Kind::Cpu && cpu.isValid();
+    const bool damagedGpu = s.damagedKind == NativeRuntime::Kind::Gpu && gpu.isValid();
+    if (s.built && s.damagedKind != NativeRuntime::Kind::None) {
+        text += QLatin1Char(' ') + tr("The runtime in %1 did not pass its check (%2) - download it again.")
+                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy);
+        if (damagedCpu && s.installed == NativeRuntime::Kind::None) offerCpu = true;
+        if (damagedGpu && s.installed != NativeRuntime::Kind::Gpu) offerGpu = true;
+    }
+    // another editor window of this installation fetches a runtime right now: its files are not touched
+    const bool elsewhere = !busy
+                           && (NativeModels::isBeingDownloaded(NativeRuntime::folderOf(NativeRuntime::Kind::Cpu))
+                               || NativeModels::isBeingDownloaded(NativeRuntime::folderOf(NativeRuntime::Kind::Gpu)));
+    if (elsewhere) text += QLatin1Char(' ') + tr("Another editor window is downloading the runtime.");
     _runtimeLabel->setText(text);
-    _runtimeButton->setText(tr("Download runtime (%1)").arg(sizeText(qMax<qint64>(1, cpu.bytes() >> 20))));
-    _runtimeGpuButton->setText(s.installed == NativeRuntime::Kind::None
+    _runtimeButton->setText(damagedCpu
+                                ? tr("Download runtime again (%1)").arg(sizeText(qMax<qint64>(1, cpu.bytes() >> 20)))
+                                : tr("Download runtime (%1)").arg(sizeText(qMax<qint64>(1, cpu.bytes() >> 20))));
+    _runtimeGpuButton->setText(damagedGpu ? tr("Download graphics card support again (%1)").arg(sizeText(gpu.bytes() >> 20))
+                               : s.installed == NativeRuntime::Kind::None
                                    ? tr("With graphics card support (%1)").arg(sizeText(gpu.bytes() >> 20))
                                    : tr("Add graphics card support (%1)").arg(sizeText(gpu.bytes() >> 20)));
     _runtimeButton->setVisible(offerCpu);
     _runtimeGpuButton->setVisible(offerGpu);
-    _runtimeButton->setEnabled(!busy);
-    _runtimeGpuButton->setEnabled(!busy);
+    _runtimeButton->setEnabled(!busy && !elsewhere);
+    _runtimeGpuButton->setEnabled(!busy && !elsewhere);
 }
 
 QString NativeModelsDialog::downloadFolder() const {
@@ -517,6 +695,19 @@ void NativeModelsDialog::downloadRuntime(NativeRuntime::Kind kind) {
     if (downloading()) return;
     const NativeRuntime::Package package = NativeRuntime::package(kind);
     if (!package.isValid()) return;
+    // What is on the disk now, not when the row was drawn: another editor window may have
+    // installed this runtime meanwhile - and one that is loaded there cannot be replaced.
+    const NativeRuntime::Status now = NativeRuntime::status();
+    if (now.installed == kind || (kind == NativeRuntime::Kind::Cpu && now.installed == NativeRuntime::Kind::Gpu)) {
+        _status->setText(tr("The runtime is installed already."));
+        updateRuntimeRow();
+        if (!_afterRuntime.id.isEmpty()) {
+            const NativeModels::CatalogEntry next = _afterRuntime;
+            _afterRuntime = NativeModels::CatalogEntry();
+            startDownload(next, _afterRuntimeFound);
+        }
+        return;
+    }
     const QString folder = NativeRuntime::folderOf(kind);
     if (!QDir().mkpath(folder)) {
         QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
@@ -534,12 +725,39 @@ void NativeModelsDialog::downloadRuntime(NativeRuntime::Kind kind) {
         plan << d;
     }
     if (!enoughSpace(folder, plan)) return;
+    if (!takeLock(folder)) return;
     _runtime = package;
     _downloading = NativeModels::CatalogEntry();
     _downloading.id = QStringLiteral("onnxruntime");
     _downloading.name = kind == NativeRuntime::Kind::Gpu ? tr("ONNX Runtime with graphics card support")
                                                          : tr("ONNX Runtime");
     beginFiles(plan, tr("Downloading %1...").arg(_downloading.name));
+}
+
+bool NativeModelsDialog::takeLock(const QString &folder) {
+    releaseLock();
+    auto lock = std::make_unique<QLockFile>(NativeModels::downloadLockPath(folder));
+    // only an ended process frees it - a download runs far longer than any fixed time
+    lock->setStaleLockTime(0);
+    if (!lock->tryLock(0)) {
+        qint64 pid = 0;
+        QString host, app;
+        const bool known = lock->error() == QLockFile::LockFailedError && lock->getLockInfo(&pid, &host, &app);
+        QMessageBox::information(this, tr("Download"),
+                                 known ? tr("Another MidiEditor AI window (process %1) is downloading into %2. Wait "
+                                            "until it is done - the list shows the result when this window opens "
+                                            "again.").arg(pid).arg(QDir::toNativeSeparators(folder))
+                                       : tr("%1 cannot be locked for the download.").arg(QDir::toNativeSeparators(folder)));
+        refresh();
+        return false;
+    }
+    _lock = std::move(lock);
+    return true;
+}
+
+void NativeModelsDialog::releaseLock() {
+    if (_lock) _lock->unlock();   // removes the lock file
+    _lock.reset();
 }
 
 bool NativeModelsDialog::enoughSpace(const QString &folder, const QList<NativeModels::DownloadFile> &plan) {
@@ -578,20 +796,30 @@ void NativeModelsDialog::updateButtons() {
     const bool busy = downloading();
     const bool installed = row && NativeModels::checkFolder(row->folder).isEmpty();
     const NativeModels::RepoInfo info = row ? _info.value(row->entry.repo.toLower()) : NativeModels::RepoInfo();
+    // another editor window downloads into the row's folder: its files are left alone
+    const bool elsewhere = row && !row->own && !busy && NativeModels::isBeingDownloaded(row->folder);
     // only with the Hub's answer: it names the sizes and hashes the downloaded files are held to,
     // so a row that is still being asked about cannot be downloaded yet
-    const bool downloadable = row && !row->own && !installed && !_infoError.contains(row->entry.repo.toLower())
+    const bool downloadable = row && !row->own && !installed && !elsewhere
+                              && !_infoError.contains(row->entry.repo.toLower())
                               && NativeModels::canDownload(row->entry, info);
+    // a folder with files but no usable model (a broken-off download, an unusable export) can
+    // be removed here too - also when the repo is gone or the PC is offline
+    const bool partial = row && !row->own && !installed && QDir(row->folder).exists() && holdsFiles(row->folder);
     // A build without ONNX Runtime runs none of these: nothing is offered for download
     // (hundreds of megabytes that could never run), and no folder is added for it.
     const bool runnable = NativeRuntime::built();
     _downloadButton->setEnabled(runnable && !busy && downloadable);
     _downloadButton->setToolTip(runnable ? QString() : tr("This build of the editor cannot run models on this PC."));
     _cancelButton->setEnabled(busy);
-    _deleteButton->setEnabled(!busy && row && !row->own && installed);
+    _deleteButton->setEnabled(!busy && !elsewhere && row && !row->own && (installed || partial));
+    _deleteButton->setToolTip(partial ? tr("Deletes the partly downloaded files of this model") : QString());
     _pageButton->setEnabled(row && !row->own);
     _addButton->setEnabled(runnable && !busy);
-    _removeButton->setEnabled(row && (row->own || row->found || (!row->entry.builtIn && !installed)));
+    // not while a download runs: the model it fetches must stay in the list, or it would end up
+    // installed where no list shows it
+    _removeButton->setEnabled(!busy && row && (row->own || row->found || (!row->entry.builtIn && !installed)));
+    _refreshButton->setEnabled(!_infoTransient.isEmpty() || !_infoError.isEmpty());
     if (!row) {
         _details->clear();
         return;
@@ -658,6 +886,11 @@ void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, 
         return;
     }
     const QString folder = NativeModels::folderOf(entry);
+    // only ever inside the models folder, whatever an id from the Hub or the settings says
+    if (!NativeModels::isInside(NativeModels::modelsRoot(), folder)) {
+        _status->setText(tr("%1 was not downloaded: its folder would lie outside the models folder.").arg(entry.name));
+        return;
+    }
     if (!QDir().mkpath(folder)) {
         QMessageBox::warning(this, tr("Download"), tr("Could not create %1.").arg(QDir::toNativeSeparators(folder)));
         return;
@@ -666,6 +899,7 @@ void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, 
     model.hasConfig = info.hasConfig;
     const QList<NativeModels::DownloadFile> plan = NativeModels::downloadPlan(model, info, model.hasConfig, folder);
     if (!enoughSpace(folder, plan)) return;
+    if (!takeLock(folder)) return;
     if (found || !entry.builtIn) NativeModels::instance()->addRepo(entry.repo);  // it stays in the list
     _downloading = model;
     beginFiles(plan, tr("Downloading %1 from huggingface.co/%2...").arg(entry.name, entry.repo));
@@ -674,11 +908,11 @@ void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, 
 QString NativeModelsDialog::whereUsed(const NativeModels::CatalogEntry &entry) {
     switch (entry.family) {
     case NativeModels::Family::MuScriptor:
-        return tr("It is \"%1\" in the Transcribe tab.").arg(NativeModels::displayName(entry));
+        return tr("It is \"%1\" in the Transcribe tab.").arg(NativeModels::listName(entry));
     case NativeModels::Family::BeatThis:
         return tr("The Transcribe tab uses it to find tempo and bars.");
     default:
-        return tr("It is \"%1\" in the model lists.").arg(NativeModels::displayName(entry));
+        return tr("It is \"%1\" in the model lists.").arg(NativeModels::listName(entry));
     }
 }
 
@@ -811,6 +1045,7 @@ void NativeModelsDialog::downloadNext() {
             return;
         }
         if (reply->error() != QNetworkReply::NoError) {
+            qCWarning(generatorLog) << "download: HTTP" << status << "network error" << int(reply->error());
             if (NativeModels::isRetryable(int(reply->error()), status) && _retries < kMaxRetries) {
                 ++_retries;
                 _status->setText(tr("The connection broke off (%1) - trying again in %2 s (%3 of %4)...")
@@ -881,6 +1116,10 @@ void NativeModelsDialog::checkDownload() {
         // every file, not only up to the first bad one: the good ones are to be kept
         for (const NativeModels::DownloadFile &f : files) {
             const QString why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
+            if (!state->cancel.load()) {
+                if (!why.isEmpty()) qCWarning(generatorLog).noquote() << "download: check failed -" << why;
+                else qCInfo(generatorLog).noquote() << "download: verified" << QFileInfo(f.target).fileName();
+            }
             if (state->cancel.load()) {
                 // A Cancel download whose window closed before this thread reported: nobody is left
                 // to remove what arrived, and only here is no part held open any more.
@@ -929,7 +1168,10 @@ void NativeModelsDialog::checkDownload() {
         // stay, so the next Download fetches the bad ones alone.
         for (const NativeModels::DownloadFile &f : state->bad) QFile::remove(f.target + QStringLiteral(".part"));
         // a model's file may be newer on the Hub than its description here: ask again before the next try
-        if (!_runtime.isValid()) _info.remove(_downloading.repo.toLower());
+        if (!_runtime.isValid()) {
+            _info.remove(_downloading.repo.toLower());
+            NativeModels::forgetRepoInfo(_downloading.repo);
+        }
         finishDownload(tr("not the expected file (%1) - it was removed, the checked files stay")
                            .arg(reasons.join(QStringLiteral(", "))),
                        true);
@@ -970,13 +1212,21 @@ void NativeModelsDialog::finishDownload(const QString &failure, bool keepParts) 
         }
     }
     if (!error.isEmpty()) {
+        // The parts are this window's own: the lock kept every other window out of the folder.
         QDir dir(folder);
         for (const QString &part : dir.entryList({QStringLiteral("*.part")}, QDir::Files)) {
             // a part nothing arrived for is nothing to continue from
             if (!keepParts || QFileInfo(dir.filePath(part)).size() == 0) dir.remove(part);
         }
+        releaseLock();   // its file would keep the folder from being empty
         if (dir.exists() && dir.isEmpty()) QDir().rmdir(folder);
     }
+    if (error.isEmpty() && !runtime.isValid() && !entry.builtIn) {
+        // A found or entered repo that left the list while it was downloaded (another window, or
+        // an earlier visit) comes back: a model is never installed where no list shows it.
+        NativeModels::instance()->addRepo(entry.repo);
+    }
+    releaseLock();
     ++_serial;
     _queue.clear();
     _fetched.clear();
@@ -1049,24 +1299,62 @@ void NativeModelsDialog::endDownload(bool keepParts) {
     finishDownload(keepParts ? tr("the window was closed") : tr("cancelled"), keepParts);
 }
 
+bool NativeModelsDialog::modelsInUse(const QString &title) {
+    GeneratorService *generator = GeneratorService::instance();
+    TranscribeService *transcriber = TranscribeService::instance();
+    if (!generator->isBusy() && !generator->isWindingDown() && !transcriber->isBusy()
+        && !transcriber->isWindingDown()) {
+        return false;
+    }
+    QMessageBox::information(this, title,
+                             tr("A generation or a transcription is running and may be reading the model's files - "
+                                "try again when it is done."));
+    return true;
+}
+
 void NativeModelsDialog::deleteModel() {
     const Row *row = currentRow();
-    if (!row || row->own) return;
+    if (!row || row->own || downloading()) return;
     const NativeModels::CatalogEntry entry = row->entry;
     const QString folder = NativeModels::folderOf(entry);
     // only ever inside the models folder
-    const QString root = QDir::cleanPath(NativeModels::modelsRoot()) + QLatin1Char('/');
-    if (!QDir::cleanPath(folder).startsWith(root)) return;
+    if (!NativeModels::isInside(NativeModels::modelsRoot(), folder)) return;
+    if (!NativeModels::checkFolder(folder).isEmpty()) {
+        deletePartial(entry);
+        return;
+    }
+    if (NativeModels::isBeingDownloaded(folder)) return;   // the button is off then
+    if (modelsInUse(tr("Delete model"))) return;
     if (QMessageBox::question(this, tr("Delete model"),
                               tr("Delete %1 (%2) from this PC? You can download it again later.")
                                   .arg(entry.name, sizeText(onnxMegabytes(folder))))
         != QMessageBox::Yes) {
         return;
     }
+    // A model that ran keeps its files open and its memory in use until it is let go: the
+    // models inside the editor are released first (they load again on their next run).
+    GeneratorService::instance()->releaseModels();
     _status->setText(QDir(folder).removeRecursively()
                          ? tr("%1 deleted.").arg(entry.name)
-                         : tr("Could not delete everything in %1 - is the model still in use?")
-                               .arg(QDir::toNativeSeparators(folder)));
+                         : tr("Could not delete everything in %1 - is the model still in use (another editor "
+                              "window)?").arg(QDir::toNativeSeparators(folder)));
+    NativeModels::instance()->notifyChanged();
+    refresh();
+}
+
+void NativeModelsDialog::deletePartial(const NativeModels::CatalogEntry &entry) {
+    const QString folder = NativeModels::folderOf(entry);
+    if (!NativeModels::isInside(NativeModels::modelsRoot(), folder) || !QDir(folder).exists()) return;
+    if (NativeModels::isBeingDownloaded(folder)) return;   // the button is off then
+    if (QMessageBox::question(this, tr("Delete partial download"),
+                              tr("Delete the partly downloaded files of %1 (%2)? A later Download starts from the "
+                                 "beginning.").arg(entry.name, sizeText(qMax<qint64>(1, folderMegabytes(folder)))))
+        != QMessageBox::Yes) {
+        return;
+    }
+    _status->setText(QDir(folder).removeRecursively()
+                         ? tr("The partial download of %1 was deleted.").arg(entry.name)
+                         : tr("Could not delete everything in %1.").arg(QDir::toNativeSeparators(folder)));
     NativeModels::instance()->notifyChanged();
     refresh();
 }
@@ -1083,24 +1371,49 @@ void NativeModelsDialog::addFolder() {
     }
     const NativeModels::Family family = NativeModels::familyOf(dir);
     noteInstalled(dir);
+    // the name the lists give it (numbered when another folder of the same name came first)
+    QString name = NativeModels::ownName(dir, {});
+    const QString wanted = QDir::cleanPath(QDir(dir).absolutePath());
+    for (const NativeModels::Model &m : NativeModels::installed()) {
+        if (QDir::cleanPath(QDir(m.folder).absolutePath()).compare(wanted, Qt::CaseInsensitive) == 0) name = m.name;
+    }
     _status->setText(family == NativeModels::Family::MuScriptor
-                         ? tr("Added - it is \"%1\" in the Transcribe tab.").arg(NativeModels::ownName(dir, {}))
+                         ? tr("Added - it is \"%1\" in the Transcribe tab.").arg(name)
                      : family == NativeModels::Family::BeatThis
                          ? tr("Added - the Transcribe tab uses it to find tempo and bars.")
-                         : tr("Added - it is \"%1\" in the model lists.").arg(NativeModels::ownName(dir, {})));
+                         : tr("Added - it is \"%1\" in the model lists.").arg(name));
     refresh();
 }
 
 void NativeModelsDialog::removeFromList() {
     const Row *row = currentRow();
-    if (!row) return;
+    if (!row || downloading()) return;   // the button is off then
     if (row->own) {
         NativeModels::instance()->removeCustomFolder(row->folder);
-    } else if (row->found) {
-        _found.removeAll(row->entry.repo);
-    } else if (!row->entry.builtIn) {
-        NativeModels::instance()->removeRepo(row->entry.repo);
+        refresh();
+        return;
     }
+    const NativeModels::CatalogEntry entry = row->entry;
+    const bool found = row->found;
+    if (!found && entry.builtIn) return;
+    // A row that is not installed but holds a broken-off download: once the row is gone nothing
+    // would show those files any more, so the user decides about them now.
+    const QString folder = NativeModels::folderOf(entry);
+    const bool installed = NativeModels::checkFolder(folder).isEmpty();
+    if (!installed && NativeModels::isInside(NativeModels::modelsRoot(), folder) && QDir(folder).exists()
+        && holdsFiles(folder) && !NativeModels::isBeingDownloaded(folder)) {
+        const auto answer = QMessageBox::question(
+            this, tr("Remove from list"),
+            tr("%1 has a partial download (%2). Delete those files as well?")
+                .arg(entry.name, sizeText(qMax<qint64>(1, folderMegabytes(folder)))),
+            QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
+        if (answer == QMessageBox::Cancel) return;
+        if (answer == QMessageBox::Yes) QDir(folder).removeRecursively();
+    }
+    // one click takes it out: a repo that was found and then saved would come back as a found row
+    for (int i = int(_found.size()) - 1; i >= 0; --i)
+        if (_found[i].compare(entry.repo, Qt::CaseInsensitive) == 0) _found.removeAt(i);
+    if (!found) NativeModels::instance()->removeRepo(entry.repo);
     refresh();
 }
 

@@ -10,13 +10,16 @@
  * - finds the prompt notes in it (same pitch, start within 1/16 beat - the
  *   model's grid) and leaves them out,
  * - maps the remapped channels back to the document's channels: by the prompt
- *   notes each output channel carries (majority vote), else by track order
- *   (snippet track k = output track k),
+ *   notes each output channel carries (majority vote; drums with drums), else
+ *   by program, else by track order (midi-composer's: MidiSnippet::
+ *   modelTrackOrder) - never across the drum channel,
  * - keeps NOTES only: the channel's instrument is already set in the document,
  *   and a generated program change or controller would change it for the
  *   existing material too (the MOVE-PC-001 rule: a program change belongs to
  *   its channel),
- * - groups the new notes per target channel into one new track each.
+ * - groups the new notes per target channel into one track each: a new one
+ *   named after the channel's track, or - set by the caller - that track
+ *   itself (Track::existing).
  * TrackImport::apply() then inserts them as ONE undo step.
  */
 
@@ -52,8 +55,13 @@ struct Plan {
 };
 
 /** Plans the import of \a generated (one variant) continuing \a prompt.
- *  \a variantLabel goes into the new tracks' names ("Piano - gen v3"). */
+ *  \a variantLabel goes into the new tracks' names ("Piano - gen v3"; an
+ *  earlier " - gen vN" of the channel's track is dropped first). */
 Plan plan(MidiFile *generated, const MidiSnippet::Result &prompt, const QString &variantLabel);
+
+/** \a name without the " - gen vN" marks continuations gave it ("Flute - gen
+ *  v3 - gen v5" -> "Flute"). Pure. */
+QString baseTrackName(const QString &name);
 
 /** Target tick of generated tick \a tick: the snippet's tick 0 is the
  *  document's \a windowStart; ticks rescaled between the resolutions. */

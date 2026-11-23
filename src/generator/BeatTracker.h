@@ -57,7 +57,9 @@ public:
 
     /** \a samples: the whole recording, 22.05 kHz mono. Beat and downbeat
      *  times in seconds. \a keepGoing is asked after every chunk (share done,
-     *  0..1) and stops the work by returning false. */
+     *  0..1) and stops the work by returning false. When the model fails on
+     *  the graphics card while it runs, it is loaded on the processor and runs
+     *  once more there (deviceNote() says so). */
     bool track(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
                const std::function<bool(double)> &keepGoing, QString *error);
 
@@ -82,6 +84,11 @@ public:
     static QString configError(int nFft, int hop, int mels, int fps, int chunk, int border);
 
 private:
+    /** One attempt of track(); \a modelFailed: a run of the model failed (not
+     *  a cancel, not a shape the export should not give). */
+    bool trackOnce(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
+                   const std::function<bool(double)> &keepGoing, QString *error, bool *modelFailed);
+
     struct Private;
     std::unique_ptr<Private> d;
 };

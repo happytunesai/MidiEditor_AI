@@ -5,6 +5,8 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 
+#include <memory>
+
 const char *const MidiComposerBackend::kDefaultUrl = "https://skytnt-midi-composer.hf.space";
 const char *const MidiComposerBackend::kSpaceId = "skytnt/midi-composer";
 
@@ -65,13 +67,15 @@ int maximumOf(const QJsonObject &component, int fallback) {
 } // namespace
 
 MidiComposerBackend::MidiComposerBackend(QObject *parent)
-    : QObject(parent), _client(new GradioClient(this)) {
+    : QObject(parent), _client(new GradioClient(this)), _lookup(new GradioClient(this)) {
     _client->setRootUrl(QUrl(QString::fromLatin1(kDefaultUrl)));
+    _lookup->setRootUrl(_client->rootUrl());
 }
 
 void MidiComposerBackend::setRootUrl(const QUrl &root) {
     if (root != _client->rootUrl()) {
         _client->setRootUrl(root);
+        _lookup->setRootUrl(root);
         _schema = Schema(); // another server: re-read its schema
     }
 }
@@ -82,6 +86,7 @@ QUrl MidiComposerBackend::rootUrl() const {
 
 void MidiComposerBackend::setToken(const QString &token) {
     _client->setToken(token);
+    _lookup->setToken(token);
 }
 
 QString MidiComposerBackend::spaceId() const {
@@ -94,7 +99,7 @@ const MidiComposerBackend::Schema &MidiComposerBackend::schema() const {
 }
 
 GradioClient *MidiComposerBackend::client() const {
-    return _client;
+    return _lookup;
 }
 
 bool MidiComposerBackend::isRunning() const {
@@ -134,6 +139,28 @@ MidiComposerBackend::Schema MidiComposerBackend::parseSchema(const QJsonObject &
         s.error = tr("The Space's result function has changed (%1 inputs, expected 2).")
                       .arg(finishInputs.size());
         return s;
+    }
+    // The outputs are read by position as well: a Space that adds or moves
+    // one must be refused here, with this message, and not end in a variant
+    // that cannot be converted.
+    bool finishListed = false;
+    s.finishFiles = GradioClient::fileOutputsOf(config, s.fnFinish, &finishListed);
+    if (finishListed && s.finishFiles.isEmpty()) {
+        s.error = tr("The Space's result function has changed (it returns no files).");
+        return s;
+    }
+    bool runListed = false;
+    const QList<QJsonObject> runOutputs = GradioClient::outputComponentsOf(config, s.fnRun, &runListed);
+    if (runListed) {
+        // the seed comes back in the component that took it in (input 16)
+        s.seedOutput = -1;
+        const int seedId = inputs[16].value(QStringLiteral("id")).toInt(-1);
+        for (int i = 0; i < runOutputs.size() && seedId >= 0; ++i) {
+            if (runOutputs.at(i).value(QStringLiteral("id")).toInt(-2) == seedId) {
+                s.seedOutput = i;
+                break;
+            }
+        }
     }
     s.models = choicesOf(inputs[0]);
     s.defaultModel = inputs[0].value(QStringLiteral("props")).toObject()
@@ -308,16 +335,25 @@ QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
 }
 
 void MidiComposerBackend::loadSchema(std::function<void(bool, const QString &)> done) {
-    _client->fetchConfig([this, done](bool ok, const QJsonObject &config, const QString &error) {
+    readSchema(_lookup, std::move(done));
+}
+
+void MidiComposerBackend::readSchema(GradioClient *client, std::function<void(bool, const QString &)> done) {
+    client->fetchConfig([this, client, done](bool ok, const QJsonObject &config, const QString &error) {
         if (!ok) {
             done(false, tr("Could not read the Space's configuration: %1").arg(error));
             return;
         }
-        _schema = parseSchema(config);
-        if (_schema.valid) {
-            _client->setApiPrefix(_schema.apiPrefix);
+        const Schema schema = parseSchema(config);
+        // A lookup that comes back while a run is going leaves the run's
+        // schema alone: the run read its own just before it started.
+        if (client == _client || !_running) {
+            _schema = schema;
+            if (_schema.valid) {
+                _client->setApiPrefix(_schema.apiPrefix);
+            }
         }
-        done(_schema.valid, _schema.error);
+        done(schema.valid, schema.error);
     });
 }
 
@@ -331,7 +367,7 @@ void MidiComposerBackend::start(const Request &request) {
     emit statusChanged(tr("Reading the Space's configuration..."));
     // The schema is re-read for every session: a Space can be updated any
     // time, and the positional inputs make a stale schema a silent failure.
-    loadSchema([this, request](bool ok, const QString &error) {
+    readSchema(_client, [this, request](bool ok, const QString &error) {
         if (!_running) {
             return;
         }
@@ -369,8 +405,9 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                 }
                 // run's outputs: [State, State, seed, js message] - the seed
                 // the Space really used, also when it picked a random one.
-                if (runData.size() > 2 && runData.at(2).isDouble()) {
-                    _seed = qint64(runData.at(2).toDouble());
+                const int seedAt = _schema.seedOutput;
+                if (seedAt >= 0 && runData.size() > seedAt && runData.at(seedAt).isDouble()) {
+                    _seed = qint64(runData.at(seedAt).toDouble());
                 }
                 emit statusChanged(tr("Collecting the variants..."));
                 const QString model = request.model.isEmpty() ? _schema.defaultModel : request.model;
@@ -384,22 +421,14 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                             fail(error2);
                             return;
                         }
-                        QList<QUrl> urls;
-                        for (const QJsonValue &v : data) {
-                            if (v.isObject()) {
-                                const QUrl url = GradioClient::fileUrl(v, _client->rootUrl(),
-                                                                       _client->apiPrefix());
-                                if (url.isValid()) {
-                                    urls.append(url);
-                                }
-                            }
-                        }
+                        const QList<QUrl> urls = resultFiles(data, _schema, _client->rootUrl(),
+                                                             _client->apiPrefix());
                         if (urls.isEmpty()) {
                             fail(tr("The Space returned no MIDI files."));
                             return;
                         }
                         emit statusChanged(tr("Downloading %1 variants...").arg(urls.size()));
-                        downloadNext(urls, {});
+                        downloadAll(urls);
                     });
             });
     };
@@ -464,25 +493,63 @@ void MidiComposerBackend::onQueueMessage(const QJsonObject &msg) {
     }
 }
 
-void MidiComposerBackend::downloadNext(QList<QUrl> urls, QList<QByteArray> done) {
-    if (urls.isEmpty()) {
-        _running = false;
-        emit progressChanged(100);
-        emit finished(done, _timer.elapsed(), _seed);
-        return;
+QList<QUrl> MidiComposerBackend::resultFiles(const QJsonArray &data, const Schema &schema, const QUrl &root,
+                                             const QString &prefix) {
+    QList<QUrl> urls;
+    const auto take = [&](const QJsonValue &v) {
+        if (!v.isObject()) {
+            return;
+        }
+        const QUrl url = GradioClient::fileUrl(v, root, prefix);
+        if (url.isValid()) {
+            urls.append(url);
+        }
+    };
+    if (schema.finishFiles.isEmpty()) {
+        // a server whose /config does not list the outputs: every file object
+        for (const QJsonValue &v : data) {
+            take(v);
+        }
+        return urls;
     }
-    const QUrl url = urls.takeFirst();
-    _client->download(url, [this, urls, done](bool ok, const QByteArray &bytes, const QString &error) mutable {
-        if (!_running) {
-            return;
+    for (const int at : schema.finishFiles) {
+        if (at < data.size()) {
+            take(data.at(at));
         }
-        if (!ok) {
-            fail(tr("Download failed: %1").arg(error));
-            return;
-        }
-        done.append(bytes);
-        downloadNext(urls, done);
-    });
+    }
+    return urls;
+}
+
+void MidiComposerBackend::downloadAll(const QList<QUrl> &urls) {
+    // The files are small and independent: they are fetched together (the
+    // network layer spreads them over its connections) and kept in their
+    // order. The first failure ends the run; fail() aborts the others, whose
+    // answers are then dropped.
+    struct Pending {
+        QList<QByteArray> files;
+        int left = 0;
+    };
+    auto pending = std::make_shared<Pending>();
+    pending->files.resize(urls.size());
+    pending->left = int(urls.size());
+    for (int i = 0; i < urls.size(); ++i) {
+        _client->download(urls.at(i), [this, pending, i](bool ok, const QByteArray &bytes, const QString &error) {
+            if (!_running) {
+                return;
+            }
+            if (!ok) {
+                fail(tr("Download failed: %1").arg(error));
+                return;
+            }
+            pending->files[i] = bytes;
+            if (--pending->left > 0) {
+                return;
+            }
+            _running = false;
+            emit progressChanged(100);
+            emit finished(pending->files, _timer.elapsed(), _seed);
+        });
+    }
 }
 
 void MidiComposerBackend::fail(const QString &error) {

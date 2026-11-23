@@ -6,10 +6,12 @@
  * models, a tab inside the MidiPilot dock. Graphs of the last two minutes for
  * CPU, memory, GPU utilisation, dedicated GPU memory (VRAM) and shared GPU
  * memory - the light area is the whole machine, the strong one the local
- * model servers. Below them the servers the editor talks to (midi-composer,
- * Orpheus, MidiPilot's connection, Ollama): running or not, process, CPU,
- * RAM, VRAM, GPU, and the models Ollama keeps loaded; and the processes that
- * hold the most video memory. Samples once a second in a worker thread, only
+ * models: the model servers, and the editor itself while one of the models
+ * that run inside it is loaded or running. Below them the models inside the
+ * editor and the servers it talks to (midi-composer, Orpheus, MidiPilot's
+ * connection, Ollama): running or not, process, CPU, RAM, VRAM, GPU, and the
+ * models Ollama keeps loaded; and the processes that hold the most video
+ * memory, this window marked. Samples once a second in a worker thread, only
  * while the tab is on screen: the dock open, this tab the current one, the
  * window not minimized.
  */
@@ -71,6 +73,10 @@ private:
     QString serversHtml(const ResourceSample &sample) const;
     QString usageHtml(const EndpointUse &use) const;
     QString topVramHtml(const ResourceSample &sample) const;
+    /** Whether a model inside the editor is loaded or running - then the
+     *  editor's own process counts as a model - and \a text (optional) says
+     *  what it does. */
+    bool editorState(QString *text) const;
 
     QThread *_thread = nullptr;
     ResourceSampler *_sampler = nullptr;
@@ -85,6 +91,7 @@ private:
     qint64 _vramScale = 0;  ///< graph scale when the GPU's total memory is unknown
 
     QList<Endpoint> _endpoints;
+    QStringList _ownHosts;   ///< this machine's addresses and name: a server addressed by them is local
     QNetworkAccessManager *_network = nullptr;
     QSet<QString> _ollamaPending;
     QHash<QString, QList<ResourceStats::LoadedModel>> _ollamaModels;

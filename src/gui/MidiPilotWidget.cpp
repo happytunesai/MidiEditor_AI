@@ -97,6 +97,26 @@
 // Build a concise musical summary of created events so the model
 // can compose coherent follow-up tracks (key, register, rhythm).
 namespace {
+// Switching documents keeps the API log (it used to be emptied): a song build opens
+// its tab in the middle of the work, and the plan request that led to it must still
+// be there when something about the plan is looked into. Past this size the log is
+// moved aside as one older file, so it cannot grow without bound either.
+constexpr qint64 kApiLogMaxBytes = 8 * 1024 * 1024;
+
+void rotateApiLogBySize() {
+    const QString path = AppPaths::dataFilePath(QStringLiteral("midipilot_api.log"));
+    const QFileInfo info(path);
+    if (!info.exists() || info.size() <= kApiLogMaxBytes) {
+        return;
+    }
+    const QString older = path + QStringLiteral(".1");
+    QFile::remove(older);
+    if (!QFile::rename(path, older)) {
+        // held open elsewhere: it cannot be moved, and emptying it is what kept it small before
+        AiClient::clearLog();
+    }
+}
+
 // Qt::UserRole holds the PROVIDER ID on every footer provider-combo entry,
 // including the stored-profile entries (which carry "custom"). The profile
 // name lives here instead, so it can never leak into AI/provider or a request.
@@ -1515,7 +1535,7 @@ void MidiPilotWidget::onFileChanged(MidiFile *f) {
     _prModeUserMessage.clear();
 #endif
     refreshContext();
-    AiClient::clearLog();
+    rotateApiLogBySize();
     if (_file) {
         loadPresetForFile(_file->path());
     } else {

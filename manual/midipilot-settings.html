@@ -660,7 +660,7 @@ MidiPilot writes every API request and response to a log file for debugging and 
 <tr><th>Detail</th><th>Description</th></tr>
 <tr><td><b>Location</b></td><td><code>midipilot_api.log</code> next to the <code>.exe</code></td></tr>
 <tr><td><b>Format</b></td><td>ISO-8601 timestamp + direction (<code>[REQUEST]</code> / <code>[RESPONSE]</code>) + JSON body</td></tr>
-<tr><td><b>Cleared on</b></td><td>Starting a new chat or loading a different MIDI file - the previous log is overwritten</td></tr>
+<tr><td><b>Cleared on</b></td><td>Starting a new chat. Switching documents keeps it; past 8 MB it is moved to <code>midipilot_api.log.1</code> at the next switch, replacing the older copy.</td></tr>
 <tr><td><b>Manual clear</b></td><td>Delete the file - it will be recreated on the next API call</td></tr>
 </table>
 

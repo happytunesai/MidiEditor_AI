@@ -20,6 +20,7 @@
 #include <QByteArray>
 #include <QHash>
 #include <QList>
+#include <QMap>
 #include <QPair>
 #include <QSet>
 #include <QString>
@@ -39,8 +40,18 @@ struct BandLayout {
     int drumProgram = 0;   ///< GM2 drum kit program for the editor's playback
 
     /** Band channel for a GM program: the same instrument, else one of the
-     *  same family (program / 8), else -1. */
+     *  same family (program / 8), else -1. With two channels of one program
+     *  it names the first: a variant's parts go through assign(). */
     int channelForProgram(int program) const;
+    /** Which band channel each pitched part of a composed variant goes to
+     *  (\a variantPrograms: variant channel -> its program, drums left out).
+     *  One band channel takes one part: the same program first - parts in
+     *  ascending channel order to the band's channels of that program in band
+     *  order -, then for what is left one of the same family (program / 8)
+     *  that no exact match took. A part without a band channel is not in the
+     *  answer: it is left out, never merged into another instrument's track.
+     *  Pure. */
+    QHash<int, int> assign(const QMap<int, int> &variantPrograms) const;
 };
 
 BandLayout layoutFor(const SongPlan::Plan &plan);
@@ -56,24 +67,29 @@ QHash<int, MidiTrack *> bandTracks(MidiFile *song, const BandLayout &layout);
 /** Ticks of one bar of the plan's meter in \a song. */
 int ticksPerBar(MidiFile *song, const SongPlan::Plan &plan);
 
-/** A COMPOSE variant at [start, end): its channels go to the band by GM
- *  program (drums to 9). \a entryTick (the variant's ticks, see
- *  SongPlan::entryTick) lands on \a start; notes before it are left out.
- *  Returns the notes placed. */
+/** A COMPOSE variant at [start, end): its parts go to the band tracks by GM
+ *  program, one part per track (BandLayout::assign), drums to 9.
+ *  \a entryTick (the variant's ticks, see SongPlan::entryTick) lands on
+ *  \a start; notes before it are left out. Generated notes keep one note per
+ *  channel, pitch and onset (TrackImport::Options::oneNotePerOnset; the
+ *  range's own notes are not looked at - the caller replaces them).
+ *  \a leftOutPrograms (may be null) gets the programs of parts with notes in
+ *  the section that no band track takes. Returns the notes placed. */
 int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                   const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
-                  int entryTick = 0, const QSet<int> &onlyChannels = {});
+                  int entryTick = 0, const QSet<int> &onlyChannels = {}, QList<int> *leftOutPrograms = nullptr);
 
 /** The channels of a COMPOSE variant (its own numbers, as its analysis has
  *  them) that placeComposed() puts into the song with the same \a layout and
- *  \a onlyChannels: the ones whose instrument has a band channel - and 9 when
- *  the drums are placed, also for a variant without any. What is not in the
- *  set never reaches the song (the variant score leaves it out). */
+ *  \a onlyChannels: the parts BandLayout::assign() gives a band channel - and
+ *  9 when the drums are placed, also for a variant without any. What is not
+ *  in the set never reaches the song (the variant score leaves it out). */
 QSet<int> composedChannels(const GeneratedSplice::Analysis &variant, const BandLayout &layout,
                            const QSet<int> &onlyChannels = {});
 
 /** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
- *  back) whose start falls in [start, end), into the existing tracks.
+ *  back) whose start falls in [start, end), into the existing tracks - one
+ *  note per channel, pitch and onset, as placeComposed() places them.
  *  \a shift moves them in the song (a variation continues an EARLIER
  *  section's first bars and lands at its own position); \a onlyChannels,
  *  when not empty, keeps the section's own band (the others fall silent). */
@@ -83,8 +99,9 @@ int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                       const QSet<int> &onlyChannels = {});
 
 /** Pitch classes of the pitched notes (not channel 9, nor \a exceptChannels)
- *  sounding in [from, to), weighted by their duration inside the range: 12
- *  values, empty when nothing pitched sounds there. */
+ *  sounding in [from, to), weighted by their duration inside the range - a
+ *  note held from any earlier bar included: 12 values, empty when nothing
+ *  pitched sounds there. */
 QVector<double> pitchClassProfile(MidiFile *song, int from, int to, const QSet<int> &exceptChannels = {});
 
 /** Copies the notes starting in [from, to) to \a at (same tracks and
@@ -117,9 +134,10 @@ int notesStartingIn(MidiFile *song, int from, int to, const QSet<int> &onlyChann
 int emptyBarsAtEnd(MidiFile *song, int from, int to, int ticksPerBar, const QSet<int> &onlyChannels = {});
 
 /** For writing into an existing document: per channel 0-15 the track with
- *  the most notes on it starting in [from, to), else in the whole document,
- *  else a track assigned that channel (the first track, which holds the
- *  song-wide data, last). Channels without any are left out. */
+ *  the most notes on it starting in [from, to) (a tie: the lower track
+ *  index), else in the whole document, else a track assigned that channel
+ *  (the first track, which holds the song-wide data, last). Channels without
+ *  any are left out. */
 QHash<int, MidiTrack *> tracksByChannel(MidiFile *file, int from, int to);
 
 /** Tick where 1-based bar \a bar starts (the document's meter). */

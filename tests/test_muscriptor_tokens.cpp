@@ -731,10 +731,15 @@ private slots:
                                           {note(60, 9.96)}};
         r = TranscribeCompare::compare({{false, 60, 10.0}, {false, 67, 9.0}}, twice, TranscribeCompare::Options());
         QCOMPARE(r.heardBy, (QList<int>{3, 0}));
-        QCOMPARE(int(r.missing.size()), 1);
+        // paired one to one, the written C stands for one C of the first reading (the
+        // nearer, 9.95): its second C at 10.06 is a hit the document has no note for
+        QCOMPARE(int(r.missing.size()), 2);
         QCOMPARE(r.missing[0].pitch, 67);
         QCOMPARE(r.missing[0].onset, 5.0);
         QCOMPARE(r.missing[0].votes, 2);
+        QCOMPARE(r.missing[1].pitch, 60);
+        QCOMPARE(r.missing[1].onset, 10.06);
+        QCOMPARE(r.missing[1].votes, 1);
         const QList<QList<Note>> twiceLater = {{note(60, 9.94), note(60, 10.05)}, {note(60, 10.05)}, {note(60, 10.06)}};
         r = TranscribeCompare::compare({{false, 60, 10.0}}, twiceLater, TranscribeCompare::Options());
         QCOMPARE(r.heardBy, (QList<int>{3}));

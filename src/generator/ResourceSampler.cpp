@@ -127,21 +127,22 @@ ProcessTable processTable() {
     return table;
 }
 
-// \a root and every process below it (a reused parent pid can form a cycle).
-QList<quint32> processTree(const ProcessTable &table, quint32 root) {
-    QList<quint32> out{root};
-    QSet<quint32> seen{root};
-    for (int i = 0; i < out.size(); ++i) {
-        const auto children = table.children.values(out.at(i));
-        for (const quint32 child : children) {
-            if (!seen.contains(child)) {
-                seen.insert(child);
-                out << child;
-            }
-        }
-    }
-    return out;
+// When \a pid was started (100 ns since 1601), 0 when that cannot be asked.
+quint64 startTime(quint32 pid) {
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return 0;
+    FILETIME created, exited, kernel, user;
+    const bool ok = GetProcessTimes(h, &created, &exited, &kernel, &user);
+    CloseHandle(h);
+    return ok ? fileTime(created) : 0;
 }
+
+// One reading of "GPU Process Memory": a process's dedicated memory on one card.
+struct ProcessMemory {
+    quint32 pid = 0;
+    QString adapter;
+    qint64 bytes = 0;
+};
 
 } // namespace
 
@@ -155,6 +156,17 @@ struct ResourceSampler::Private {
     PDH_HCOUNTER adapterDedicated = nullptr;
     PDH_HCOUNTER adapterShared = nullptr;
     PDH_HCOUNTER processDedicated = nullptr;
+    /** The counters were read for a baseline: a rate needs a second reading
+     *  at least this long after it to mean anything. */
+    QElapsedTimer baseline;
+    bool baselineOk = false;
+    struct Adapter {
+        QString key;      ///< ResourceStats::adapterKey
+        QString name;
+        qint64 vramTotal = 0;
+        qint64 sharedTotal = 0;
+    };
+    QList<Adapter> adapters;  ///< every graphics card DXGI lists (no software adapter)
     QString adapter;  ///< ResourceStats::adapterKey of the GPU we show
     QString gpuName;
     qint64 vramTotal = 0;
@@ -187,11 +199,18 @@ struct ResourceSampler::Private {
         add(L"\\GPU Adapter Memory(*)\\Dedicated Usage", &adapterDedicated);
         add(L"\\GPU Adapter Memory(*)\\Shared Usage", &adapterShared);
         add(L"\\GPU Process Memory(*)\\Dedicated Usage", &processDedicated);
-        PdhCollectQueryData(query);  // a rate needs a first reading
+        takeBaseline();
     }
 
-    // The adapter with the most dedicated memory - the discrete GPU next to
-    // an integrated one; software adapters do not count.
+    // A rate needs a first reading; the next one comes a sample later.
+    void takeBaseline() {
+        baselineOk = query && PdhCollectQueryData(query) == ERROR_SUCCESS;
+        baseline.start();
+    }
+
+    // Every graphics card; shown first: the one with the most dedicated
+    // memory - the discrete GPU next to an integrated one. Software adapters
+    // do not count.
     void findAdapter() {
         IDXGIFactory1 *factory = nullptr;
         if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory)))
@@ -203,18 +222,35 @@ struct ResourceSampler::Private {
             IDXGIAdapter1 *candidate = nullptr;
             if (FAILED(factory->EnumAdapters1(i, &candidate)) || !candidate) break;
             DXGI_ADAPTER_DESC1 desc;
-            if (SUCCEEDED(candidate->GetDesc1(&desc)) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)
-                && desc.DedicatedVideoMemory > best) {
-                best = desc.DedicatedVideoMemory;
-                adapter = ResourceStats::adapterKey(quint32(desc.AdapterLuid.HighPart),
-                                                    quint32(desc.AdapterLuid.LowPart));
-                gpuName = QString::fromWCharArray(desc.Description).trimmed();
-                vramTotal = qint64(desc.DedicatedVideoMemory);
-                sharedTotal = qint64(desc.SharedSystemMemory);
+            if (SUCCEEDED(candidate->GetDesc1(&desc)) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+                Adapter a;
+                a.key = ResourceStats::adapterKey(quint32(desc.AdapterLuid.HighPart),
+                                                  quint32(desc.AdapterLuid.LowPart));
+                a.name = QString::fromWCharArray(desc.Description).trimmed();
+                a.vramTotal = qint64(desc.DedicatedVideoMemory);
+                a.sharedTotal = qint64(desc.SharedSystemMemory);
+                adapters << a;
+                if (desc.DedicatedVideoMemory > best || adapter.isEmpty()) {
+                    best = desc.DedicatedVideoMemory;
+                    show(a);
+                }
             }
             candidate->Release();
         }
         factory->Release();
+    }
+
+    void show(const Adapter &a) {
+        adapter = a.key;
+        gpuName = a.name;
+        vramTotal = a.vramTotal;
+        sharedTotal = a.sharedTotal;
+    }
+
+    const Adapter *adapterOf(const QString &key) const {
+        for (const Adapter &a : adapters)
+            if (a.key == key) return &a;
+        return nullptr;
     }
 
     void close() {
@@ -257,13 +293,23 @@ ResourceSampler::~ResourceSampler() {
 #endif
 }
 
-void ResourceSampler::sample(const QStringList &ids, const QList<int> &ports) {
+void ResourceSampler::restart() {
+#ifdef Q_OS_WIN
+    if (!d->opened) return;  // the first sample opens everything fresh anyway
+    d->haveSystemTimes = false;
+    d->lastProcess.clear();
+    d->takeBaseline();
+#endif
+}
+
+void ResourceSampler::sample(const QList<Watch> &watched) {
     ResourceSample s;
     s.cores = std::max(1, QThread::idealThreadCount());
-    for (int i = 0; i < ids.size(); ++i) {
+    for (const Watch &w : watched) {
         EndpointUse endpoint;
-        endpoint.id = ids.at(i);
-        endpoint.port = i < ports.size() ? ports.at(i) : -1;
+        endpoint.id = w.id;
+        endpoint.port = w.pid != 0 ? -1 : w.port;
+        endpoint.counts = w.counts;
         s.endpoints << endpoint;
     }
 #ifdef Q_OS_WIN
@@ -291,12 +337,21 @@ void ResourceSampler::sample(const QStringList &ids, const QList<int> &ports) {
         s.memoryValid = true;
     }
 
+    // Right after the counters were (re)started their last reading is a
+    // moment old: the memory values in it are good, a rate from a second
+    // reading now would be measured over almost no time. The utilisation
+    // waits for the next sample then.
+    const bool rateReady = d->baseline.isValid() && d->baseline.elapsed() >= 500;
+    bool haveCounters = false;
+    if (d->query) {
+        haveCounters = rateReady ? PdhCollectQueryData(d->query) == ERROR_SUCCESS : d->baselineOk;
+    }
     QList<ResourceStats::EngineValue> engines;
-    QHash<quint32, qint64> processVram;
-    if (d->query && PdhCollectQueryData(d->query) == ERROR_SUCCESS) {
-        // Without DXGI the adapter with the most memory in use stands in.
-        QHash<QString, qint64> dedicated;
-        QHash<QString, qint64> shared;
+    QHash<QString, qint64> dedicated;
+    QHash<QString, qint64> shared;
+    QList<ProcessMemory> processMemory;
+    QHash<quint32, qint64> processVram;  // every card together
+    if (haveCounters) {
         for (const auto &item : readCounter(d->adapterDedicated)) {
             const ResourceStats::MemoryInstance m = ResourceStats::parseMemory(item.first);
             if (m.ok) dedicated[m.adapter] += qint64(item.second);
@@ -305,46 +360,56 @@ void ResourceSampler::sample(const QStringList &ids, const QList<int> &ports) {
             const ResourceStats::MemoryInstance m = ResourceStats::parseMemory(item.first);
             if (m.ok) shared[m.adapter] += qint64(item.second);
         }
-        QString adapter = d->adapter;
-        if (adapter.isEmpty()) {
+        if (rateReady) engines = d->engineNames.values(readCounter(d->engines));
+        for (const auto &item : readCounter(d->processDedicated)) {
+            const ResourceStats::MemoryInstance m = ResourceStats::parseMemory(item.first);
+            if (!m.ok || m.pid == 0) continue;
+            processMemory.append(ProcessMemory{m.pid, m.adapter, qint64(item.second)});
+            processVram[m.pid] += qint64(item.second);
+        }
+        // Without DXGI the adapter with the most memory in use stands in; the
+        // first stand-in stays, so the graphs do not jump.
+        if (d->adapter.isEmpty()) {
             qint64 most = -1;
             for (auto it = dedicated.constBegin(); it != dedicated.constEnd(); ++it) {
                 if (it.value() > most) {
                     most = it.value();
-                    adapter = it.key();
+                    d->adapter = it.key();
                 }
             }
         }
-        engines = d->engineNames.values(readCounter(d->engines));
-        for (const auto &item : readCounter(d->processDedicated)) {
-            const ResourceStats::MemoryInstance m = ResourceStats::parseMemory(item.first);
-            if (m.ok && m.pid != 0 && m.adapter == adapter) processVram[m.pid] += qint64(item.second);
-        }
-        if (!adapter.isEmpty() && (d->engines || d->adapterDedicated)) {
-            s.gpuValid = true;
-            s.gpuName = d->gpuName;
-            s.vramTotal = d->vramTotal;
-            s.sharedTotal = d->sharedTotal;
-            s.vramUsed = dedicated.value(adapter);
-            s.sharedUsed = shared.value(adapter);
-            s.gpu = ResourceStats::gpuUtilization(engines, adapter, {}, &s.gpuEngine);
-        }
-        // without DXGI the first stand-in stays, so the graphs do not jump
-        if (d->adapter.isEmpty()) d->adapter = adapter;
     }
 
-    // The servers: the process on each watched port and its children.
+    // The servers: the process on each watched port and its children; the
+    // editor: its own process.
     const QHash<int, quint32> listeners = listeningPorts();
     const ProcessTable table = processTable();
+    QHash<quint32, quint64> started;  // asked once per sample
+    const auto startedAt = [&started](quint32 pid) {
+        const auto known = started.constFind(pid);
+        if (known != started.constEnd()) return known.value();
+        const quint64 t = startTime(pid);
+        started.insert(pid, t);
+        return t;
+    };
     QHash<quint32, Private::CpuMark> marks;
-    QSet<quint32> allModelPids;
-    for (EndpointUse &endpoint : s.endpoints) {
-        const auto found = listeners.constFind(endpoint.port);
-        if (endpoint.port <= 0 || found == listeners.constEnd() || found.value() == 0) continue;
+    QSet<quint32> countedPids;
+    for (int i = 0; i < s.endpoints.size(); ++i) {
+        EndpointUse &endpoint = s.endpoints[i];
+        const Watch &watch = watched.at(i);
+        QList<quint32> tree;
+        if (watch.pid != 0) {
+            if (!table.names.contains(watch.pid)) continue;
+            endpoint.pid = watch.pid;
+            tree = {watch.pid};
+        } else {
+            const auto found = listeners.constFind(endpoint.port);
+            if (endpoint.port <= 0 || found == listeners.constEnd() || found.value() == 0) continue;
+            endpoint.pid = found.value();
+            tree = ResourceStats::processTree(table.children, endpoint.pid, startedAt);
+        }
         endpoint.listening = true;
-        endpoint.pid = found.value();
         endpoint.process = table.names.value(endpoint.pid);
-        const QList<quint32> tree = processTree(table, endpoint.pid);
         endpoint.processCount = int(tree.size());
         endpoint.pids = tree;
         QSet<quint32> pids;
@@ -358,14 +423,53 @@ void ResourceSampler::sample(const QStringList &ids, const QList<int> &ports) {
             pids.insert(pid);
         }
         endpoint.cpu = std::min(100.0, endpoint.cpu);
-        if (s.gpuValid && !pids.isEmpty()) {
-            endpoint.gpu = ResourceStats::gpuUtilization(engines, d->adapter, pids);
+        if (!engines.isEmpty() && !pids.isEmpty()) {
+            // wherever the work runs: a model may sit on another card than the one shown
+            endpoint.gpu = ResourceStats::gpuUtilization(engines, QString(), pids);
         }
-        allModelPids.unite(pids);
+        if (endpoint.counts) countedPids.unite(pids);
     }
     d->lastProcess = marks;  // drops processes that are gone
-    if (s.gpuValid && !allModelPids.isEmpty()) {
-        s.modelsGpu = ResourceStats::gpuUtilization(engines, d->adapter, allModelPids);
+
+    // The graphs show the card that holds most of the models' video memory:
+    // native models run on the CUDA card, which need not be the biggest one.
+    // A small share (the editor's own drawing, for one) does not move them.
+    if (d->adapters.size() > 1 && !countedPids.isEmpty()) {
+        constexpr qint64 kMoveAt = 256LL * 1024 * 1024;
+        QHash<QString, qint64> modelVram;
+        for (const ProcessMemory &m : processMemory) {
+            if (countedPids.contains(m.pid)) modelVram[m.adapter] += m.bytes;
+        }
+        QString best = d->adapter;
+        qint64 bestBytes = modelVram.value(d->adapter);
+        for (auto it = modelVram.constBegin(); it != modelVram.constEnd(); ++it) {
+            if (it.value() >= kMoveAt && it.value() > bestBytes && d->adapterOf(it.key())) {
+                best = it.key();
+                bestBytes = it.value();
+            }
+        }
+        if (best != d->adapter) {
+            d->show(*d->adapterOf(best));
+            s.adapterChanged = true;
+        }
+    }
+    for (const Private::Adapter &a : d->adapters) {
+        if (a.key != d->adapter) s.otherGpus << a.name;
+    }
+
+    const QString adapter = d->adapter;
+    if (haveCounters && !adapter.isEmpty() && (d->engines || d->adapterDedicated)) {
+        s.gpuValid = true;
+        s.gpuRateValid = rateReady && d->engines;
+        s.gpuName = d->gpuName;
+        s.vramTotal = d->vramTotal;
+        s.sharedTotal = d->sharedTotal;
+        s.vramUsed = dedicated.value(adapter);
+        s.sharedUsed = shared.value(adapter);
+        s.gpu = ResourceStats::gpuUtilization(engines, adapter, {}, &s.gpuEngine);
+        if (!countedPids.isEmpty()) {
+            s.modelsGpu = ResourceStats::gpuUtilization(engines, adapter, countedPids);
+        }
     }
 
     QList<QPair<qint64, quint32>> byVram;

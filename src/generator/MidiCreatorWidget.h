@@ -8,7 +8,9 @@
  * document through editor tools) the model here composes MIDI itself, so it
  * is a surface of its own:
  * - Continue: the selection, or the bars before the cursor, go to the model as
- *   the prompt; a variant is inserted as new tracks (one undo step).
+ *   the prompt; a variant is inserted into the tracks that play its channels
+ *   - or, with "As new tracks", into one new track per channel (one undo
+ *   step either way).
  * - Compose: instruments, drums, tempo, meter and key; a variant opens as a
  *   new untitled tab.
  * Every run returns 8 variants. Settings live under Generator/*.
@@ -16,8 +18,12 @@
  * MidiPilot's Creator mode and the generator tools run with it. The compose
  * frame (instruments, drum kit, meter, key) is the editor's own
  * (ComposeFrame) - a server's configuration only adds that server's models.
- * The jobs belong to GeneratorService - the tab also shows runs MidiPilot or
- * an MCP client started.
+ * The jobs belong to GeneratorService. The list keeps the job it shows until
+ * one of this tab's own runs is done (a run that fails or is cancelled leaves
+ * it); runs MidiPilot or an MCP client started are shown when the list is
+ * empty and are always in the job list above it. The Song Plan's and
+ * MidiPilot Creator's runs are listed too, but they place their variants
+ * themselves: Insert and Apply are off for them.
  * What is set once - the servers, the Hugging Face account, the opt-in that
  * lets MidiPilot and MCP clients start runs, the device of the models on this
  * PC - lives on the Settings page "MIDI Models"; the tab shows it in one line
@@ -37,6 +43,7 @@
 class MainWindow;
 class MidiFile;
 class QButtonGroup;
+class QCheckBox;
 class QComboBox;
 class KnobWidget;
 class QDoubleSpinBox;
@@ -116,6 +123,10 @@ private:
     void onJobFinished(int jobId);
     void onJobFailed(int jobId, const QString &error);
     void showJob(int jobId);
+    /** The job list: every kept job, newest first, the shown one selected. */
+    void refreshJobPicker();
+    /** The shown job belongs to a caller that places its variants itself. */
+    bool shownJobIsOwned() const;
     void openVariant(int index);
     void insertVariant(int index);
     /** Plays variant \a index on its own; \a newPart: a continuation from where
@@ -186,7 +197,9 @@ private:
     QPushButton *_cancelButton = nullptr;
     QProgressBar *_progress = nullptr;
     QLabel *_status = nullptr;
+    QComboBox *_jobPicker = nullptr;
     QListWidget *_variantList = nullptr;
+    QCheckBox *_insertNewTracks = nullptr;
     QPushButton *_openButton = nullptr;
     QPushButton *_insertButton = nullptr;
     QPushButton *_playButton = nullptr;

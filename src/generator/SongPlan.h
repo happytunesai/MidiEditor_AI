@@ -13,8 +13,10 @@
  *     "sections": [ { "name", "bars", "source": "compose"|"continue"|"repeat"|"vary",
  *                     "instruments", "drums", "temperature", "length",
  *                     "of", "transpose", "keep", "intent" } ] }
- * parse() is tolerant (code fences, missing optionals) but validates and
- * clamps everything; what it had to change is listed in warnings.
+ * parse() is tolerant (code fences, text around the object, missing
+ * optionals, numbers written as text or with a fraction) but validates and
+ * clamps everything; what it had to change is listed in warnings - only a
+ * field that is missing takes its default without one.
  *
  * Also here, pure and unit-tested: the planner prompt, key -> key signature,
  * the default event budget of a section and the variant score the builder
@@ -24,6 +26,7 @@
 #include "GeneratedSplice.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -81,6 +84,19 @@ struct Plan {
     double seconds() const;
     bool hasDrums() const;
 };
+
+/** The most bars a plan may have in all. The planner is told; parse() drops
+ *  the sections after the limit and says so in the warnings. */
+inline constexpr int kMaxTotalBars = 400;
+
+/** The first JSON object in \a text that holds one of \a anyOfKeys (the first
+ *  object of all when none does, or when \a anyOfKeys is empty). Every '{' is
+ *  tried in turn up to its balanced end - braces inside strings do not count -
+ *  so code fences, prose before the object and a remark with braces after it
+ *  are skipped. Empty when there is none. \a error (left alone when an object
+ *  with one of the keys is found) gets the first candidate's JSON error, or -
+ *  when no object was found at all - says so. */
+QJsonObject firstJsonObject(const QString &text, const QStringList &anyOfKeys = {}, QString *error = nullptr);
 
 /** Parses and validates a plan (code fences and text around the JSON object
  *  are tolerated). */
@@ -251,8 +267,10 @@ struct ScoreInput {
     /** The song's grid in steps per quarter (MidiSnippet::gridOf of the prompt):
      *  4 sixteenths, 8 thirty-seconds; 0 = sixteenths or sixteenth triplets. */
     int gridPerQuarter = 0;
-    /** The first section: everything after it continues it - a lead with 4
-     *  or fewer pitches, or one looping a short figure, loses. */
+    /** The first section: everything after it continues it. A requested lead
+     *  that is missing, plays chords, has 4 or fewer pitches in its line or
+     *  loops a short figure loses; the busiest channel (no lead requested)
+     *  stays judged leniently. */
     bool foundation = false;
     QList<int> wantedChannels;    ///< continue: channels that should keep playing
     QList<int> wantedPrograms;    ///< compose: GM programs that should play
@@ -306,6 +324,14 @@ QList<int> composeInstruments(const Plan &plan, const Section &section);
 /** Cosine similarity of two pitch-class profiles (12 weights); 0 when one
  *  is empty. 1 = the same distribution (key centre and harmony). */
 double profileSimilarity(const QVector<double> &a, const QVector<double> &b);
+
+/** The reference harmony for a range: \a staying (what sounds in the range and
+ *  stays) weighted \a stayingWeight times against \a around (the bars around
+ *  it), each scaled to a sum of 1 first - raw tick sums would let the longer
+ *  of the two decide, whatever the weight says. Either may be empty (then the
+ *  other alone); both empty = empty. */
+QVector<double> blendProfiles(const QVector<double> &staying, const QVector<double> &around,
+                              double stayingWeight = 2.0);
 
 } // namespace SongPlan
 

@@ -53,10 +53,97 @@ int placeAbove(int pc, int base) {
     return base + ((pc - base % 12) % 12 + 12) % 12;
 }
 
-// Major-key sharps (negative = flats) by tonic pitch class.
-int sharpsOf(int tonic, bool minor) {
+// Sharps (negative = flats) of the key on \a tonic, spelled the way it was
+// typed: \a accidental < 0 for a flat ("Ebm" has 6 flats, not D#m's 6 sharps),
+// > 0 for a sharp ("C#" has 7 sharps, not Db's 5 flats) - as long as such a key
+// signature exists (at most 7); otherwise, and without an accidental, the
+// common spelling.
+int sharpsOf(int tonic, bool minor, int accidental = 0) {
     static const int major[12] = {0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5};
-    return major[((minor ? tonic + 3 : tonic) % 12 + 12) % 12];
+    const int common = major[((minor ? tonic + 3 : tonic) % 12 + 12) % 12];
+    if (accidental < 0 && common > 0 && common - 12 >= -7) return common - 12;
+    if (accidental > 0 && common < 0 && common + 12 <= 7) return common + 12;
+    return common;
+}
+
+// The tokens hold at most 255 steps of 16 ms between two chords: a longer
+// gap reaches the model shorter by the rest, and the notes it writes after
+// such a gap follow the shorter time.
+constexpr double kLongestGapMs = 255.0 * 16.0;
+
+struct Cut {
+    double atMs = 0.0;  ///< where it is on the model's timeline: the onset after the gap
+    double byMs = 0.0;  ///< how much of the gap the model does not hear
+};
+
+// \a notes (sorted by start) on the timeline the model hears them on; \a cuts
+// gets every shortened gap.
+QList<OrpheusConvert::Note> asTheModelHearsIt(const QList<OrpheusConvert::Note> &notes, QList<Cut> *cuts) {
+    QList<OrpheusConvert::Note> heard = notes;
+    double removed = 0.0;
+    double previous = 0.0;
+    bool any = false;
+    for (OrpheusConvert::Note &n : heard) {
+        const double real = n.ms;
+        if (any && real - previous > kLongestGapMs + 0.5) {
+            const double by = real - previous - kLongestGapMs;
+            removed += by;
+            cuts->append({real - removed, by});
+        }
+        if (!any || real > previous) previous = real;
+        any = true;
+        n.ms = real - removed;
+    }
+    return heard;
+}
+
+// A time on the model's timeline back on the song's.
+double songMs(double heardMs, const QList<Cut> &cuts) {
+    double added = 0.0;
+    for (const Cut &c : cuts) {
+        if (heardMs >= c.atMs - 0.5) added += c.byMs;
+    }
+    return heardMs + added;
+}
+
+// A new note on the result's grid, \a order: its place among the output's notes.
+struct Placed {
+    qint64 at = 0;
+    qint64 end = 0;
+    int pitch = 0;
+    int velocity = 0;
+    int order = 0;
+};
+
+// The new notes of one channel without stacks. Snapping to the grid can put
+// two hits of one pitch that were a few milliseconds apart (a roll, a flam, a
+// repeated note) on one tick, and the end of a note can reach past the next
+// hit of its pitch: on one channel that is a doubled note that plays louder
+// or phases, and the first note-off cuts both. One note per pitch and onset
+// stays - the louder, then the longer - and a note ends at the latest where
+// the next one of its pitch begins. The output's order is kept.
+QList<Placed> unstacked(QList<Placed> notes) {
+    std::stable_sort(notes.begin(), notes.end(), [](const Placed &a, const Placed &b) {
+        return a.pitch != b.pitch ? a.pitch < b.pitch : a.at < b.at;
+    });
+    QList<Placed> kept;
+    for (const Placed &n : notes) {
+        if (!kept.isEmpty() && kept.last().pitch == n.pitch && kept.last().at == n.at) {
+            Placed &same = kept.last();
+            if (n.velocity > same.velocity || (n.velocity == same.velocity && n.end > same.end)) {
+                const int order = qMin(same.order, n.order);
+                same = n;
+                same.order = order;
+            }
+            continue;
+        }
+        kept << n;
+    }
+    for (int i = 0; i + 1 < kept.size(); ++i) {
+        if (kept[i].pitch == kept[i + 1].pitch && kept[i].end > kept[i + 1].at) kept[i].end = kept[i + 1].at;
+    }
+    std::stable_sort(kept.begin(), kept.end(), [](const Placed &a, const Placed &b) { return a.order < b.order; });
+    return kept;
 }
 
 // Writes \a notesByChannel in \a order (one track per channel with its
@@ -140,6 +227,7 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
     QHash<int, QList<Open>> open; // channel * 128 + pitch
     QList<RawNote> raw;
     QSet<int> noteChannels;
+    QHash<int, QList<QPair<qint64, int>>> programChanges; // channel -> (tick, program), in reading order
     bool meterSeen = false;
     int pos = 8 + int(headerLength);
     while (pos + 8 <= n) {
@@ -213,6 +301,7 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
                 if (!s.programs.contains(ch)) {
                     s.programs.insert(ch, d1);
                 }
+                programChanges[ch].append({tick, d1});
             } else if (hi == 0x90 && d2 > 0) {
                 open[ch * 128 + d1].append({tick, d2});
                 noteChannels.insert(ch);
@@ -235,12 +324,29 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
             s.silentChannels.append(ch);
         }
     }
+    for (auto it = programChanges.begin(); it != programChanges.end(); ++it) {
+        std::stable_sort(it.value().begin(), it.value().end(),
+                         [](const QPair<qint64, int> &a, const QPair<qint64, int> &c) { return a.first < c.first; });
+    }
+    // A note has the program in effect on its channel when it starts, as the
+    // tokenizer gives it to the model: one channel can carry two instruments
+    // one after the other (in a variant with more pitched instruments than
+    // channels the last ones share channel 15, with program changes in
+    // between). Before the first change: the first program.
+    const auto programAt = [&](int channel, qint64 tick) {
+        int program = s.programs.value(channel, 0);
+        for (const QPair<qint64, int> &change : programChanges.value(channel)) {
+            if (change.first > tick) break;
+            program = change.second;
+        }
+        return program;
+    };
     for (const RawNote &r : raw) {
         Note note;
         note.tick = r.tick;
         note.endTick = r.endTick;
         note.channel = r.channel;
-        note.program = r.channel == 9 ? kDrums : s.programs.value(r.channel, 0);
+        note.program = r.channel == 9 ? kDrums : programAt(r.channel, r.tick);
         note.pitch = r.pitch;
         note.velocity = r.velocity;
         note.ms = msAt(s, double(r.tick));
@@ -404,7 +510,13 @@ OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const S
         c.error = out.error;
         return c;
     }
-    const Alignment al = align(sent.notes, out.notes);
+    // The output's times follow the prompt as the model heard it: a gap of
+    // more than 4.08 s between two chords (a long final chord before the join
+    // notes, a long rest) reached it shorter. Aligned on that timeline, the
+    // preview and the join notes are found as what they are; the new notes
+    // are then put back on the song's timeline.
+    QList<Cut> cuts;
+    const Alignment al = align(asTheModelHearsIt(sent.notes, &cuts), out.notes);
     if (!al.ok) {
         c.error = QStringLiteral("The variant does not repeat the end of the prompt - it cannot be placed.");
         return c;
@@ -432,6 +544,7 @@ OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const S
     QHash<int, int> programs = original.programs;
     QSet<int> used(original.channels.begin(), original.channels.end());
     QMap<int, QList<RawEvent>> notes;
+    QMap<int, QList<Placed>> fresh;  // the new notes per channel, before stacks are taken out
 
     for (const Note &p : original.notes) {
         const int at = int(std::llround(double(p.tick) * scale));
@@ -471,17 +584,23 @@ OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const S
             programs.insert(ch, o.program);
             channelOfProgram.insert(o.program, ch);
         }
-        const qint64 at = snap(tickAt(original, o.ms + al.offsetMs) * scale);
-        qint64 end = snap(tickAt(original, o.ms + o.durMs + al.offsetMs) * scale);
+        const qint64 at = snap(tickAt(original, songMs(o.ms + al.offsetMs, cuts)) * scale);
+        qint64 end = snap(tickAt(original, songMs(o.ms + o.durMs + al.offsetMs, cuts)) * scale);
         if (end <= at) {
             end = at + qint64(std::llround(step));
         }
         if (at < 0) {
             continue;
         }
-        notes[ch].append({int(at), 2, noteOn(ch, o.pitch, o.velocity)});
-        notes[ch].append({int(end), 1, noteOff(ch, o.pitch)});
-        ++c.newNotes;
+        fresh[ch].append({at, end, o.pitch, o.velocity, i});
+    }
+    for (auto it = fresh.constBegin(); it != fresh.constEnd(); ++it) {
+        const int ch = it.key();
+        for (const Placed &p : unstacked(it.value())) {
+            notes[ch].append({int(p.at), 2, noteOn(ch, p.pitch, p.velocity)});
+            notes[ch].append({int(p.end), 1, noteOff(ch, p.pitch)});
+            ++c.newNotes;
+        }
     }
     QList<RawEvent> conductor;
     for (const RawEvent &e : original.conductor) {
@@ -510,10 +629,12 @@ OrpheusConvert::Seed OrpheusConvert::composeSeed(const QList<int> &programsIn, b
     s.downbeatTick = bar;
 
     bool minor = false;
-    int tonic = tonicOf(key, &minor);
+    int accidental = 0;
+    int tonic = tonicOf(key, &minor, &accidental);
     if (tonic < 0) {
         tonic = 0;
         minor = false;
+        accidental = 0;
     }
     const QList<int> chord = {tonic, (tonic + 7) % 12, (tonic + (minor ? 3 : 4)) % 12};
 
@@ -528,7 +649,7 @@ OrpheusConvert::Seed OrpheusConvert::composeSeed(const QList<int> &programsIn, b
     meter.append(char(s.numerator)).append(char(log2)).append(char(24)).append(char(8));
     conductor.append({0, 0, meta(0x58, meter)});
     QByteArray keySig;
-    keySig.append(char(sharpsOf(tonic, minor))).append(char(minor ? 1 : 0));
+    keySig.append(char(sharpsOf(tonic, minor, accidental))).append(char(minor ? 1 : 0));
     conductor.append({0, 0, meta(0x59, keySig)});
 
     QList<int> programs;
@@ -616,6 +737,7 @@ OrpheusConvert::Converted OrpheusConvert::composition(const Seed &seed, const QB
     QHash<int, int> programs;
     QList<int> order;
     QMap<int, QList<RawEvent>> notes;
+    QMap<int, QList<Placed>> fresh;  // the new notes per channel, before stacks are taken out
     int nextChannel = 0;
     for (int i = 0; i < out.notes.size(); ++i) {
         const Note &o = out.notes[i];
@@ -651,9 +773,15 @@ OrpheusConvert::Converted OrpheusConvert::composition(const Seed &seed, const QB
             order.append(9);
             programs.insert(9, 0);
         }
-        notes[ch].append({int(at), 2, noteOn(ch, o.pitch, o.velocity)});
-        notes[ch].append({int(end), 1, noteOff(ch, o.pitch)});
-        ++c.newNotes;
+        fresh[ch].append({at, end, o.pitch, o.velocity, i});
+    }
+    for (auto it = fresh.constBegin(); it != fresh.constEnd(); ++it) {
+        const int ch = it.key();
+        for (const Placed &p : unstacked(it.value())) {
+            notes[ch].append({int(p.at), 2, noteOn(ch, p.pitch, p.velocity)});
+            notes[ch].append({int(p.end), 1, noteOff(ch, p.pitch)});
+            ++c.newNotes;
+        }
     }
     QList<RawEvent> conductor;
     for (const RawEvent &e : seedSong.conductor) {
@@ -755,7 +883,12 @@ int OrpheusConvert::registerBase(int p) {
 }
 
 int OrpheusConvert::tonicOf(const QString &keyIn, bool *minor) {
+    return tonicOf(keyIn, minor, nullptr);
+}
+
+int OrpheusConvert::tonicOf(const QString &keyIn, bool *minor, int *accidental) {
     if (minor) *minor = false;
+    if (accidental) *accidental = 0;
     const QString key = keyIn.trimmed();
     if (key.isEmpty() || key.compare(QLatin1String("auto"), Qt::CaseInsensitive) == 0) {
         return -1;
@@ -773,9 +906,11 @@ int OrpheusConvert::tonicOf(const QString &keyIn, bool *minor) {
         if (a == QLatin1Char('#') || a == QChar(0x266F)) {
             ++pc;
             rest = 2;
+            if (accidental) *accidental = 1;
         } else if (a == QLatin1Char('b') || a == QChar(0x266D)) {
             --pc;
             rest = 2;
+            if (accidental) *accidental = -1;
         }
     }
     const QString tail = key.mid(rest).trimmed().toLower();

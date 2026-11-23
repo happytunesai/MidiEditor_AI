@@ -50,8 +50,11 @@ public:
     /** Loads the model (a second or two); a no-op when \a dir is loaded on the
      *  same device. \a gpu: on the graphics card through CUDA (NativeDevice
      *  checked it) - when that fails it runs on the processor and deviceNote()
-     *  says why. */
-    bool load(const QString &dir, QString *error, bool gpu = false);
+     *  says why. The model loaded before is released first. A model that fell
+     *  back to the processor is loaded again - the card tried once more - when
+     *  \a deviceCheck (NativeDevice::checkSerial()) differs from the one it was
+     *  loaded with. */
+    bool load(const QString &dir, QString *error, bool gpu = false, int deviceCheck = 0);
     QString loadedFolder() const;
     bool usesGpu() const;
     QString deviceNote() const;
@@ -59,7 +62,9 @@ public:
     /** The prompt window on the processor: longer prompts keep the start
      *  token and their last kWindow - 1 tokens (the cache of ten variants grows
      *  with it, and so does every step). On the graphics card the Space's
-     *  window (kGpuWindow = 6656 tokens: about 5 GB of cache for ten variants). */
+     *  window (kGpuWindow = 6656 tokens: about 5 GB of cache for ten variants).
+     *  generate() keeps a session on the processor to kWindow whatever
+     *  Settings::window says. */
     static constexpr int kWindow = 2048;
     static constexpr int kGpuWindow = 6656;
 
@@ -112,6 +117,13 @@ public:
                       const std::vector<int> &allowed = {});
     /** The Space's prompt cut: kStart + the last \a window - 1 tokens. */
     static QVector<int> windowed(const QVector<int> &prime, int window = kWindow);
+    /** infill()'s choice at \a pos of \a sequence: the tokens \a first..\a last
+     *  without any instrument-and-pitch token of the same chord - the ones
+     *  before \a pos and the known ones after it. Positions marked in
+     *  \a pending are drawn later and are left out (each of them avoids this
+     *  one in turn). */
+    static std::vector<int> allowedTokens(const QVector<int> &sequence, int pos, int first, int last,
+                                          const std::vector<char> &pending = {});
     /** Following a variant's time: \a elapsed (16 ms steps since the prompt)
      *  after one more \a token - a time token adds its steps, others nothing.
      *  True when this token takes it to \a stopAfterSteps or past it (once;

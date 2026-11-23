@@ -9,12 +9,16 @@
  *  2. gpuUtilization(): like the Task Manager - per engine the sum over the
  *     processes (capped at 100), the busiest engine wins; per adapter and per
  *     group of processes.
- *  3. localPort(): which server URLs run on this machine.
+ *  3. localPort(): which server URLs run on this machine - also by its own
+ *     LAN address or name. processTree(): children only when started after
+ *     their parent (PIDs are reused).
  *  4. formatBytes(), engineLabel(), Ollama's /api/ps and its API root.
  */
 
 #include <QtTest/QtTest>
 #include <QObject>
+
+#include <algorithm>
 
 #include "../src/generator/ResourceStats.h"
 
@@ -188,6 +192,52 @@ private slots:
         QCOMPARE(localPort(QUrl(QStringLiteral("https://asigalov61-orpheus-music-transformer.hf.space"))), -1);
         QCOMPARE(localPort(QUrl(QStringLiteral("http://192.168.1.20:7860"))), -1);
         QCOMPARE(localPort(QUrl()), -1);
+    }
+
+    // A server addressed by this PC's own LAN IP or name runs here: it is
+    // watched, not reported as a server on another machine.
+    void localPort_ownAddressesAndName() {
+        const QStringList own = {QStringLiteral("192.168.1.20"), QStringLiteral("fe80::1c2d:3e4f:5a6b:7c8d"),
+                                 QStringLiteral("Studio-PC")};
+        QCOMPARE(localPort(QUrl(QStringLiteral("http://192.168.1.20:7860")), own), 7860);
+        QCOMPARE(localPort(QUrl(QStringLiteral("http://studio-pc:7861")), own), 7861);
+        QCOMPARE(localPort(QUrl(QStringLiteral("http://[fe80::1c2d:3e4f:5a6b:7c8d]:7860")), own), 7860);
+        QVERIFY(isLocalHost(QStringLiteral("192.168.1.20"), own));
+        QVERIFY(isLocalHost(QStringLiteral("::ffff:192.168.1.20"), own));   // the same address in IPv6 form
+        // other machines stay remote, loopback stays local
+        QCOMPARE(localPort(QUrl(QStringLiteral("http://192.168.1.21:7860")), own), -1);
+        QCOMPARE(localPort(QUrl(QStringLiteral("https://skytnt-midi-composer.hf.space")), own), -1);
+        QCOMPARE(localPort(QUrl(QStringLiteral("http://127.0.0.1:7860")), own), 7860);
+        QVERIFY(!isLocalHost(QString(), own));
+        QVERIFY(!isLocalHost(QStringLiteral("192.168.1.20"), {QString(), QStringLiteral("  ")}));
+    }
+
+    // Windows reuses PIDs: processes left behind by an ended parent are not
+    // the children of the process that got its PID later.
+    void processTree_onlyChildrenStartedAfterTheirParent() {
+        // 8124 is a model server now; 500 was started by the launcher that had
+        // PID 8124 before (long ago) and kept running with its own child 501.
+        QMultiHash<quint32, quint32> children;
+        children.insert(8124, 500);
+        children.insert(500, 501);
+        children.insert(8124, 9000);   // the server's own runner
+        children.insert(9000, 9001);
+        const QHash<quint32, quint64> started = {{8124, 5000}, {500, 1000}, {501, 1200}, {9000, 6000}, {9001, 6100}};
+        const auto startedAt = [&started](quint32 pid) { return started.value(pid, 0); };
+        QList<quint32> tree = processTree(children, 8124, startedAt);
+        std::sort(tree.begin(), tree.end());
+        QCOMPARE(tree, QList<quint32>({8124, 9000, 9001}));
+
+        // an unknown start time (access denied) keeps the edge
+        const auto unknown = [&started](quint32 pid) { return pid == 500 ? quint64(0) : started.value(pid, 0); };
+        tree = processTree(children, 8124, unknown);
+        QVERIFY(tree.contains(500));
+
+        // a cycle through a reused PID ends
+        QMultiHash<quint32, quint32> cycle;
+        cycle.insert(1, 2);
+        cycle.insert(2, 1);
+        QCOMPARE(processTree(cycle, 1, nullptr).size(), 2);
     }
 
     void formatting() {

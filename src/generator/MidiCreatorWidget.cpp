@@ -19,6 +19,7 @@
 #include "../tool/Selection.h"
 
 #include <QButtonGroup>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -39,6 +40,8 @@
 #include <QShowEvent>
 #include <QSpinBox>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace {
 
@@ -90,7 +93,10 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
     connect(service, &GeneratorService::jobFinished, this, &MidiCreatorWidget::onJobFinished);
     connect(service, &GeneratorService::jobFailed, this, &MidiCreatorWidget::onJobFailed);
     connect(service, &GeneratorService::jobCancelled, this, [this](int id) {
+        // the list keeps the variants it showed: a run cancelled by mistake
+        // costs nothing that was already there
         setBusy(false);
+        refreshJobPicker();
         const GeneratorService::Job *job = GeneratorService::instance()->job(id);
         setStatus(job && ModelChoice::runsOnThisPc(job->request.model)
                       ? tr("Cancelled.")
@@ -373,6 +379,20 @@ void MidiCreatorWidget::buildUi() {
     // ---- Variants ----
     auto *variantBox = new QGroupBox(tr("Variants"), content);
     auto *vl = new QVBoxLayout(variantBox);
+    // every kept run, whoever started it: the list below shows one of them
+    _jobPicker = new QComboBox(variantBox);
+    _jobPicker->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _jobPicker->setMinimumContentsLength(16);
+    _jobPicker->setToolTip(tr("The runs that are kept - this tab's, MidiPilot's, MCP clients', the Song Plan's. "
+                              "The list below shows the selected one."));
+    vl->addWidget(_jobPicker);
+    connect(_jobPicker, qOverload<int>(&QComboBox::activated), this, [this](int index) {
+        const int id = _jobPicker->itemData(index).toInt();
+        if (id > 0 && id != _shownJobId) {
+            showJob(id);
+            setBusy(GeneratorService::instance()->isBusy());
+        }
+    });
     _variantList = new QListWidget(variantBox);
     _variantList->setMinimumHeight(120);
     vl->addWidget(_variantList);
@@ -380,11 +400,17 @@ void MidiCreatorWidget::buildUi() {
     _openButton = new QPushButton(tr("Open as tab"), variantBox);
     _openButton->setToolTip(tr("Open the variant as a new untitled document (double-click)"));
     _insertButton = new QPushButton(tr("Insert into source"), variantBox);
-    _insertButton->setToolTip(tr("Add the variant's new notes to the source document as new "
-                                 "tracks - one undo step"));
+    _insertButton->setToolTip(tr("Add the variant's new notes to the source document, into the tracks that play "
+                                 "those channels - one undo step"));
+    _insertNewTracks = new QCheckBox(tr("As new tracks"), variantBox);
+    _insertNewTracks->setToolTip(tr("Insert the new notes into one new track per channel instead of the tracks "
+                                    "that play those channels."));
     variantButtons->addWidget(_openButton);
     variantButtons->addWidget(_insertButton);
+    variantButtons->addWidget(_insertNewTracks);
     vl->addLayout(variantButtons);
+    connect(_insertNewTracks, &QCheckBox::toggled, this,
+            [](bool on) { AppPaths::settings()->setValue(settingsKey("insert_new_tracks"), on); });
     // listening before deciding: straight from the variant, the documents stay untouched
     auto *playButtons = new QHBoxLayout();
     _playButton = new QPushButton(tr("Play"), variantBox);
@@ -441,6 +467,7 @@ void MidiCreatorWidget::loadSettings() {
                                                                                : _modeContinue)->setChecked(true);
     _contextBars->setValue(s->value(settingsKey("repitch_context_bars"), 8).toInt());
     _bars->setValue(s->value(settingsKey("bars"), 8).toInt());
+    _insertNewTracks->setChecked(s->value(settingsKey("insert_new_tracks"), false).toBool());
     _length->setValue(s->value(settingsKey("gen_events"), 256).toInt());
     _temperature->setValue(s->value(settingsKey("temperature"), 1.0).toDouble());
     _topP->setValue(s->value(settingsKey("top_p"), 0.95).toDouble());
@@ -524,6 +551,7 @@ void MidiCreatorWidget::saveSettings() {
                                                                                     : QStringLiteral("continue"));
     s->setValue(settingsKey("repitch_context_bars"), _contextBars->value());
     s->setValue(settingsKey("bars"), _bars->value());
+    s->setValue(settingsKey("insert_new_tracks"), _insertNewTracks->isChecked());
     s->setValue(settingsKey("gen_events"), _length->intValue());
     s->setValue(settingsKey("temperature"), _temperature->value());
     s->setValue(settingsKey("top_p"), _topP->value());
@@ -1099,11 +1127,16 @@ void MidiCreatorWidget::cancel() {
 }
 
 void MidiCreatorWidget::onJobStarted(int jobId) {
-    // The list follows the newest job; older ones stay in the service.
-    _shownJobId = 0;
-    _variantList->clear();
+    // The list keeps what it shows: the user's variants stay until one of
+    // this tab's own runs is done - whoever else starts a run meanwhile.
+    GeneratorService *service = GeneratorService::instance();
+    if (_shownJobId && !service->job(_shownJobId)) {
+        _shownJobId = 0; // no longer kept
+        _variantList->clear();
+    }
     setBusy(true);
-    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    refreshJobPicker();
+    const GeneratorService::Job *job = service->job(jobId);
     if (job) {
         // what Cancel does depends on where this run is, whoever started it
         _cancelButton->setToolTip(cancelTip(ModelChoice::runsOnThisPc(job->request.model)));
@@ -1114,11 +1147,26 @@ void MidiCreatorWidget::onJobStarted(int jobId) {
 }
 
 void MidiCreatorWidget::onJobFinished(int jobId) {
-    showJob(jobId);
+    GeneratorService *service = GeneratorService::instance();
+    const GeneratorService::Job *finished = service->job(jobId);
+    // This tab's own run takes the list; a run of MidiPilot or an MCP client
+    // only an empty one. The Song Plan's and the Creator's runs place their
+    // variants themselves: they stay in the job list.
+    const bool own = finished && finished->source == tr("the MidiCreator tab");
+    const bool shownGone = !_shownJobId || !service->job(_shownJobId);
+    if (finished && (own || (!finished->owner && shownGone))) {
+        showJob(jobId);
+    }
     setBusy(false);
+    refreshJobPicker();
     fillChoicesAfterJob();
-    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    const GeneratorService::Job *job = service->job(jobId);
     if (!job) {
+        return;
+    }
+    if (_shownJobId != jobId) {
+        setStatus(tr("Job #%1 (%2) is done: %3 variants - choose it in the job list to see them.")
+                      .arg(QString::number(jobId), job->source, QString::number(job->variants.size())));
         return;
     }
     QString text = tr("Job #%1: %2 variants in %3 s").arg(jobId).arg(job->variants.size())
@@ -1144,7 +1192,8 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
 
 void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
     Q_UNUSED(jobId);
-    setBusy(false);
+    setBusy(false); // the list keeps the variants it showed
+    refreshJobPicker();
     fillChoicesAfterJob();
     QString text = tr("Failed: %1").arg(error);
     if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
@@ -1190,6 +1239,39 @@ void MidiCreatorWidget::showJob(int jobId) {
     if (_variantList->count() > 0) {
         _variantList->setCurrentRow(0);
     }
+    refreshJobPicker();
+}
+
+void MidiCreatorWidget::refreshJobPicker() {
+    if (!_jobPicker) {
+        return;
+    }
+    GeneratorService *service = GeneratorService::instance();
+    const QSignalBlocker block(_jobPicker);
+    _jobPicker->clear();
+    QList<int> ids = service->jobIds();
+    std::reverse(ids.begin(), ids.end()); // newest first
+    for (int id : std::as_const(ids)) {
+        const GeneratorService::Job *job = service->job(id);
+        if (!job) continue;
+        const QString mode = job->mode == MidiComposerBackend::Mode::Continue  ? tr("continue")
+                             : job->mode == MidiComposerBackend::Mode::Inpaint ? tr("re-pitch")
+                                                                               : tr("compose");
+        const QString state = job->running        ? tr("running")
+                              : !job->error.isEmpty() ? tr("failed")
+                                                      : tr("%1 variants").arg(job->variants.size());
+        _jobPicker->addItem(tr("#%1 %2 - %3 (%4)").arg(QString::number(id), mode, job->source, state), id);
+    }
+    if (_jobPicker->count() == 0) {
+        _jobPicker->addItem(tr("No runs yet"), 0);
+    }
+    const int index = _jobPicker->findData(_shownJobId);
+    _jobPicker->setCurrentIndex(qMax(0, index));
+}
+
+bool MidiCreatorWidget::shownJobIsOwned() const {
+    const GeneratorService::Job *job = GeneratorService::instance()->job(_shownJobId);
+    return job && job->owner;
 }
 
 int MidiCreatorWidget::currentVariant() const {
@@ -1246,6 +1328,12 @@ void MidiCreatorWidget::insertVariant(int index) {
                      "what you like."), true);
         return;
     }
+    if (job->owner) {
+        // a section the Song Plan placed, or a passage a Creator pick placed
+        setStatus(tr("This run belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself. "
+                     "Open it as a tab to look at it."), true);
+        return;
+    }
     MidiFile *origin = job->origin;
     if (!origin) {
         setStatus(tr("The source document was closed - open the variant as a tab instead."), true);
@@ -1261,7 +1349,7 @@ void MidiCreatorWidget::insertVariant(int index) {
             return;
         }
     }
-    const QJsonObject r = service->insertVariant(_shownJobId, index, QString());
+    const QJsonObject r = service->insertVariant(_shownJobId, index, QString(), _insertNewTracks->isChecked());
     if (!r.value(QStringLiteral("success")).toBool()) {
         setStatus(r.value(QStringLiteral("error")).toString(), true);
         return;
@@ -1276,16 +1364,34 @@ void MidiCreatorWidget::insertVariant(int index) {
         setStatus(text);
         return;
     }
-    QString text = tr("Inserted v%1: %2 notes in %3 new track(s), bars %4-%5. Ctrl+Z removes them "
-                      "in one step.")
-                       .arg(index + 1)
-                       .arg(r.value(QStringLiteral("insertedNotes")).toInt())
-                       .arg(r.value(QStringLiteral("tracksCreated")).toInt())
-                       .arg(r.value(QStringLiteral("firstBar")).toInt())
-                       .arg(r.value(QStringLiteral("lastBar")).toInt());
+    QStringList into;
+    for (const QJsonValue &name : r.value(QStringLiteral("intoTracks")).toArray()) into << name.toString();
+    const int created = r.value(QStringLiteral("tracksCreated")).toInt();
+    QString where;
+    if (!into.isEmpty() && created > 0) {
+        where = tr("into %1 and %2 new track(s)").arg(into.join(QStringLiteral(", ")), QString::number(created));
+    } else if (!into.isEmpty()) {
+        where = tr("into %1").arg(into.join(QStringLiteral(", ")));
+    } else {
+        where = tr("in %1 new track(s)").arg(created);
+    }
+    // (all at once: a track name with a "%" in it is not a placeholder)
+    QString text = tr("Inserted v%1: %2 notes %3, bars %4-%5. Ctrl+Z removes them in one step.")
+                       .arg(QString::number(index + 1),
+                            QString::number(r.value(QStringLiteral("insertedNotes")).toInt()), where,
+                            QString::number(r.value(QStringLiteral("firstBar")).toInt()),
+                            QString::number(r.value(QStringLiteral("lastBar")).toInt()));
     if (r.contains(QStringLiteral("droppedNotes"))) {
         text += tr(" %1 notes on instruments the prompt does not have were left out.")
                     .arg(r.value(QStringLiteral("droppedNotes")).toInt());
+    }
+    if (r.contains(QStringLiteral("duplicatesLeftOut"))) {
+        text += tr(" %1 notes were left out: a note of the same key starts there already.")
+                    .arg(r.value(QStringLiteral("duplicatesLeftOut")).toInt());
+    }
+    if (r.value(QStringLiteral("startsBeforePromptEnd")).toBool()) {
+        text += tr(" The new part starts before bar %1, where the prompt ended.")
+                    .arg(r.value(QStringLiteral("promptEndBar")).toInt());
     }
     setStatus(text);
 }
@@ -1297,8 +1403,14 @@ void MidiCreatorWidget::playVariant(int index, bool newPart) {
     }
     double from = 0.0;
     if (newPart && job->mode == MidiComposerBackend::Mode::Continue) {
-        // the variant holds the prompt first (its timing from tick 0), then the new part
+        // the variant holds the prompt first (its timing from tick 0), then the
+        // new part - from where the prompt ended, or from its first new note
+        // when the model began before that (nothing of it is skipped)
         from = double(job->prompt.endTick - job->prompt.startTick) / double(qMax(1, job->prompt.ticksPerQuarter));
+        const GeneratedSplice::Analysis a = GeneratorService::analysis(*job, index);
+        if (a.ok && !a.notes.isEmpty() && a.ticksPerQuarter > 0) {
+            from = qMin(from, double(a.notes.first().tick) / double(a.ticksPerQuarter));
+        }
     }
     QString error;
     if (!VariantPreview::instance()->playBytes(_mainWindow, job->variants.at(index), from, &error)) {
@@ -1328,17 +1440,23 @@ void MidiCreatorWidget::setBusy(bool busy) {
     if (busy) {
         _progress->setRange(0, 0);
     }
+    // (the shown job is a finished one: another run going on does not take
+    // its variants away)
     const GeneratorService::Job *job = GeneratorService::instance()->job(_shownJobId);
-    const bool hasVariant = !busy && job && currentVariant() >= 0
+    const bool hasVariant = job && !job->running && currentVariant() >= 0
                             && currentVariant() < job->variants.size();
     _openButton->setEnabled(hasVariant);
     const bool repitch = shownJobIsRepitch();
+    const bool owned = shownJobIsOwned();
     _insertButton->setText(repitch ? tr("Apply to source") : tr("Insert into source"));
-    _insertButton->setToolTip(repitch ? tr("Give the selected notes of the source document this variant's "
-                                           "pitches - one undo step")
-                                      : tr("Add the variant's new notes to the source document as new "
-                                           "tracks - one undo step"));
-    _insertButton->setEnabled(hasVariant && (shownJobIsContinue() || repitch));
+    _insertButton->setToolTip(owned ? tr("The Song Plan or MidiPilot's Creator placed this run's variants itself - "
+                                         "inserting one again would place it twice. Open it as a tab to look at it.")
+                              : repitch ? tr("Give the selected notes of the source document this variant's "
+                                             "pitches - one undo step")
+                                        : tr("Add the variant's new notes to the source document, into the tracks "
+                                             "that play those channels (or as new tracks) - one undo step"));
+    _insertButton->setEnabled(hasVariant && !owned && (shownJobIsContinue() || repitch));
+    _insertNewTracks->setEnabled(hasVariant && !owned && shownJobIsContinue());
     _playButton->setEnabled(hasVariant);
     _playNewButton->setEnabled(hasVariant && shownJobIsContinue());
     _stopButton->setEnabled(VariantPreview::instance()->isPlaying());

@@ -11,6 +11,8 @@
  *  3. The notices are texts, not code: a runtime that lacks them, or holds
  *     one that was changed, is complete and passes the check; a DLL that is
  *     missing or different is refused as before.
+ *  4. A runtime that failed its check is remembered as it is on the disk,
+ *     until a file of it changes (a new download).
  */
 
 #include <QtTest/QtTest>
@@ -128,6 +130,45 @@ private slots:
         touch(dll, "hel");
         QVERIFY(!isComplete(p, dir.path()));
         QVERIFY(verify(p, dir.path()).contains(QStringLiteral("a.dll has the wrong size")));
+    }
+
+    // A runtime that failed its check when it was to be loaded (damaged without a change in
+    // size) is remembered as it is: the model manager offers it again instead of calling it
+    // installed. A new download changes the files, and the runtime counts again.
+    void damagedRuntime_rememberedUntilItsFilesChange() {
+        using namespace NativeRuntime;
+        Package p;
+        p.kind = Kind::Cpu;
+        p.version = QStringLiteral("0");
+        p.files << File{QStringLiteral("x-a.dll"), QStringLiteral("a.dll"), 5,
+                        QByteArray("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824")};   // "hello"
+        File license{QStringLiteral("x-LICENSE.txt"), QStringLiteral("LICENSE.txt"), 6, QByteArray()};
+        license.notice = true;
+        p.files << license;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString dll = dir.filePath(QStringLiteral("a.dll"));
+        touch(dll, "hell0");   // the right size, another content
+        QVERIFY(isComplete(p, dir.path()));
+        const QString why = verify(p, dir.path());
+        QVERIFY(!why.isEmpty());
+        QVERIFY(knownDamage(p, dir.path()).isEmpty());   // nothing remembered yet
+        rememberDamaged(p, dir.path(), why);
+        QCOMPARE(knownDamage(p, dir.path()), why);
+        // a license text that changes is no reason to look again: only what is loaded counts
+        touch(dir.filePath(QStringLiteral("LICENSE.txt")), "notice");
+        QCOMPARE(knownDamage(p, dir.path()), why);
+        // the file is downloaded again: another time of change, and it is looked at once more
+        {
+            QFile f(dll);
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            QVERIFY(f.setFileTime(QFileInfo(dll).lastModified().addSecs(60), QFileDevice::FileModificationTime));
+        }
+        QVERIFY(knownDamage(p, dir.path()).isEmpty());
+        // and a file of another size as well
+        rememberDamaged(p, dir.path(), why);
+        touch(dll, "hello!");
+        QVERIFY(knownDamage(p, dir.path()).isEmpty());
     }
 };
 

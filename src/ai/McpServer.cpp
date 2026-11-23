@@ -700,10 +700,17 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         return result;
     }
 
-    // The state of a long-running job: it needs no document and no binding.
+    // The state of a long-running job, and stopping one: they need no
+    // document and no binding, and they reach only this session's own jobs -
+    // so they stay available when the generator opt-in was switched off while
+    // a job of the session still runs.
     if (toolName == McpAsyncJobs::statusToolName()) {
         session.toolCallCount++;
         return jobStatusCall(args, session);
+    }
+    if (toolName == McpAsyncJobs::cancelToolName()) {
+        session.toolCallCount++;
+        return cancelJobCall(args, session);
     }
 
     // Only a tool of the current tools/list runs. Answering tools/list is an
@@ -985,7 +992,14 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         connectJobProgress();
         const int jobId = _jobs.start(sessionId, toolName, QDateTime::currentMSecsSinceEpoch());
         waitForJob(jobId, reply, McpAsyncJobs::kDefaultWaitSeconds, false, clientName);
-        ToolDefinitions::executeToolAsync(
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        SongBuilder *builder = SongBuilder::instance();
+        const int planBefore = builder->lastPlanRequest();
+        const int buildBefore = builder->lastBuild();
+#endif
+        // The cancel handle is kept with the job: cancel_job, and the end of
+        // the session, stop the job in the editor as its Stop button would.
+        std::function<void()> canceller = ToolDefinitions::executeToolAsync(
             toolName, args, targetFile, _widget, source, ToolCaller::Mcp,
             [self, jobId, sessionId, clientName, toolName](const QJsonObject &toolResult) {
                 if (!self) {
@@ -998,6 +1012,21 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
                 self->_jobs.finish(jobId, toolResult, QDateTime::currentMSecsSinceEpoch());
                 self->answerJobWaiters(jobId);
             });
+        _jobs.setCanceller(jobId, canceller);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // The Song Builder is shared by the Song Plan tab, MidiPilot and every
+        // MCP client: its progress lines reach only the job whose own call
+        // started that plan request or build (both start inside the call). A
+        // call that started neither (refused) gets none of them.
+        if (builder->lastPlanRequest() != planBefore) {
+            _jobs.setTag(jobId, QStringLiteral("plan:%1").arg(builder->lastPlanRequest()));
+        } else if (builder->lastBuild() != buildBefore) {
+            _jobs.setTag(jobId, QStringLiteral("build:%1").arg(builder->lastBuild()));
+        } else if (toolName == QLatin1String("plan_song") || toolName == QLatin1String("change_song_plan")
+                   || toolName == QLatin1String("build_song")) {
+            _jobs.setTag(jobId, QStringLiteral("refused"));
+        }
+#endif
         QJsonObject deferred;
         deferred[QStringLiteral("__deferred")] = true;
         return deferred;
@@ -1330,8 +1359,6 @@ void McpServer::connectJobProgress() {
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     const QStringList listening{QStringLiteral("transcribe_audio"), QStringLiteral("compare_with_recording")};
     const QStringList generating{QStringLiteral("generate_midi")};
-    const QStringList building{QStringLiteral("build_song"), QStringLiteral("plan_song"),
-                               QStringLiteral("change_song_plan")};
     connect(TranscribeService::instance(), &TranscribeService::statusChanged, this,
             [this, listening](const QString &text) { _jobs.setProgress(listening, text, -1); });
     connect(TranscribeService::instance(), &TranscribeService::progressChanged, this,
@@ -1340,10 +1367,21 @@ void McpServer::connectJobProgress() {
             [this, generating](int, const QString &text) { _jobs.setProgress(generating, text, -1); });
     connect(GeneratorService::instance(), &GeneratorService::jobProgress, this,
             [this, generating](int, int percent) { _jobs.setProgress(generating, QString(), percent); });
-    connect(SongBuilder::instance(), &SongBuilder::status, this,
-            [this, building](const QString &text) { _jobs.setProgress(building, text, -1); });
-    connect(SongBuilder::instance(), &SongBuilder::sectionDone, this,
-            [this, building](int, const QString &text) { _jobs.setProgress(building, text, -1); });
+    // The Song Builder's lines by their origin: a plan request's lines go to
+    // the job of that request, a build's to the job of that build (tags set
+    // when the job started) - whoever else plans or builds at the same time.
+    SongBuilder *builder = SongBuilder::instance();
+    connect(builder, &SongBuilder::planStatus, this, [this](int requestId, const QString &text) {
+        _jobs.setTaggedProgress(QStringLiteral("plan:%1").arg(requestId), text, -1);
+    });
+    connect(builder, &SongBuilder::status, this, [this, builder](const QString &text) {
+        if (builder->isRunning()) {
+            _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text, -1);
+        }
+    });
+    connect(builder, &SongBuilder::sectionDone, this, [this, builder](int, const QString &text) {
+        _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text, -1);
+    });
 #endif
 }
 
@@ -1414,16 +1452,36 @@ void McpServer::answerJobWaiter(const JobWaiter &waiter) {
                      waiter.reply.sessionId, waiter.reply.origin);
 }
 
-QJsonObject McpServer::jobStatusCall(const QJsonObject &args, Session &session) {
-    const QJsonValue wanted = args.value(QStringLiteral("jobId"));
-    const McpAsyncJobs::Job *job = wanted.isDouble() ? _jobs.find(int(wanted.toDouble()))
-                                                     : _jobs.latestFor(session.id);
+// The job a get_job_status / cancel_job call names, looked up in the calling
+// session only. Null with \a answer filled when there is none to act on.
+const McpAsyncJobs::Job *McpServer::requestedJob(const QJsonObject &args, const Session &session,
+                                                 QJsonObject *answer, bool *isError) {
+    *isError = false;
+    QString invalid;
+    const int wanted = McpAsyncJobs::requestedId(args, &invalid);
+    if (wanted < 0) {
+        *answer = QJsonObject{{QStringLiteral("success"), false}, {QStringLiteral("error"), invalid}};
+        *isError = true;
+        return nullptr;
+    }
+    const McpAsyncJobs::Job *job = wanted > 0 ? _jobs.find(wanted, session.id) : _jobs.latestFor(session.id);
     if (!job) {
-        QJsonObject none = McpAsyncJobs::noneJson();
-        if (wanted.isDouble()) {
-            none[QStringLiteral("note")] = QStringLiteral("There is no job %1.").arg(int(wanted.toDouble()));
+        *answer = McpAsyncJobs::noneJson();
+        if (wanted > 0) {
+            (*answer)[QStringLiteral("note")] =
+                QStringLiteral("This MCP session has no job %1 - a job is reported only to the session that "
+                               "started it.").arg(wanted);
         }
-        return jobToolResult(none, false);
+    }
+    return job;
+}
+
+QJsonObject McpServer::jobStatusCall(const QJsonObject &args, Session &session) {
+    QJsonObject answer;
+    bool answerIsError = false;
+    const McpAsyncJobs::Job *job = requestedJob(args, session, &answer, &answerIsError);
+    if (!job) {
+        return jobToolResult(answer, answerIsError);
     }
     if (job->done) {
         return jobToolResult(McpAsyncJobs::doneJson(*job), McpAsyncJobs::isError(*job));
@@ -1437,6 +1495,53 @@ QJsonObject McpServer::jobStatusCall(const QJsonObject &args, Session &session) 
     QJsonObject deferred;
     deferred[QStringLiteral("__deferred")] = true;
     return deferred;
+}
+
+void McpServer::cancelJob(int jobId, const QString &sessionId, const QString &reason) {
+    std::function<void()> canceller;
+    const QJsonObject result{{QStringLiteral("success"), false},
+                             {QStringLiteral("cancelled"), true},
+                             {QStringLiteral("error"), reason}};
+    if (!_jobs.cancel(jobId, sessionId, result, QDateTime::currentMSecsSinceEpoch(), &canceller)) {
+        return;
+    }
+    // The bookkeeping says "cancelled" first; the cancel handle then stops
+    // the work as the editor's Stop does - it never waits for it - and its
+    // signals find the job ended. The tool's own answer does not come any
+    // more (its handle drops it), so whoever waits is answered here.
+    if (canceller) {
+        canceller();
+    }
+    answerJobWaiters(jobId);
+    emit logMessage(QStringLiteral("Job %1 cancelled: %2").arg(jobId).arg(reason));
+}
+
+QJsonObject McpServer::cancelJobCall(const QJsonObject &args, Session &session) {
+    QJsonObject answer;
+    bool answerIsError = false;
+    const McpAsyncJobs::Job *job = requestedJob(args, session, &answer, &answerIsError);
+    if (!job) {
+        return jobToolResult(answer, answerIsError);
+    }
+    if (job->done) {
+        // nothing left to stop: its state, as get_job_status gives it
+        QJsonObject done = McpAsyncJobs::doneJson(*job);
+        done[QStringLiteral("note")] = QStringLiteral("The job had already ended - nothing was stopped.");
+        return jobToolResult(done, McpAsyncJobs::isError(*job));
+    }
+    const int id = job->id;
+    const QString tool = job->tool;
+    cancelJob(id, session.id, QStringLiteral("Cancelled by the MCP client (cancel_job)."));
+    emit toolCalled(session.id, session.clientName, McpAsyncJobs::cancelToolName(), true,
+                    QStringLiteral("%1 (task %2)").arg(tool).arg(id));
+    QJsonObject cancelled;
+    cancelled[QStringLiteral("status")] = QStringLiteral("cancelled");
+    cancelled[QStringLiteral("taskId")] = id;
+    cancelled[QStringLiteral("tool")] = tool;
+    cancelled[QStringLiteral("note")] = QStringLiteral(
+        "Stopped in the editor. What a song build already wrote stays in its tab; the Song Plan tab can resume "
+        "it.");
+    return jobToolResult(cancelled, false);
 }
 
 QJsonArray McpServer::convertToolSchemas() {
@@ -1507,9 +1612,12 @@ QJsonArray McpServer::convertToolSchemas() {
         mcpTools.append(t);
     }
 
-    // with them comes the tool that reports on a job that is still running
+    // with them come the tools that report on a job that is still running and
+    // stop one (both are answered before the listed-tool check, see
+    // handleToolsCall: a job the session started stays reachable)
     if (longRunning) {
         mcpTools.append(McpAsyncJobs::statusToolSchema());
+        mcpTools.append(McpAsyncJobs::cancelToolSchema());
     }
 
     return mcpTools;
@@ -1559,6 +1667,13 @@ void McpServer::removeSession(const QString &id) {
     }
     if (removed.sseSocket && removed.sseSocket->isOpen()) {
         removed.sseSocket->close();
+    }
+    // The client ended its session: nobody can ask for these jobs' results any
+    // more (a job is reported only to its own session), so they stop as with
+    // cancel_job. A session that only expires keeps its jobs running - the
+    // user may be finishing them at the editor (a song build waiting for picks).
+    for (int jobId : _jobs.runningFor(id)) {
+        cancelJob(jobId, id, QStringLiteral("The MCP session ended."));
     }
     emit clientDisconnected(id);
     emit logMessage(QString("Session removed: %1").arg(id));

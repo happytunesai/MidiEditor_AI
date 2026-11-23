@@ -274,6 +274,14 @@ bool SizeChangeTool::move(int mouseX, int mouseY) {
 bool SizeChangeTool::releaseOnly() {
     inDrag = false;
     xPos = 0;
+    // WHY: a resize that ends outside the tool area lands here instead of in
+    // release(); as the standard tool's delegate it must hand back, as the
+    // move, select and new-note tools do, or the next click resizes again.
+    if (_standardTool) {
+        Tool::setCurrentTool(_standardTool);
+        _standardTool->move(mouseX, mouseY);
+        _standardTool->release();
+    }
     return true;
 }
 

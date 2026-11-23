@@ -13,11 +13,16 @@
  *   most 512), so whole bars are dropped from the front until it fits - a
  *   prompt cut at the back would make the model continue too early.
  * - One track per channel, channels in ascending order, each with the program
- *   in effect at the window start. That is the layout the Space's channel
- *   remap produces anyway (track n -> channel n-1, drums 9), so the
- *   generated tracks can be mapped back to the document's channels.
+ *   in effect at the channel's first note in the window (an announced channel:
+ *   the one at the window's end). midi-composer numbers the channels anew and
+ *   orders its tracks by those numbers (modelTrackOrder(): the drums behind up
+ *   to nine pitched channels); GeneratedSplice maps them back.
  * - Tempo, meter and key in effect at the window start go to tick 0, changes
- *   inside the window follow at their positions.
+ *   inside the window follow at their positions. A window that ends on a bar
+ *   line restates the meter there: the model counts time from event to event
+ *   and reads no end of track, so without an event at the end it would start
+ *   the continuation where the last note started - before the cursor when
+ *   rests lead up to it.
  * - Muted tracks and channels stay out (Options::skipMuted; the Song Builder
  *   turns it off - a build hears the song it wrote, not the listening setup).
  *
@@ -72,17 +77,31 @@ struct Result {
     int startTick = 0;          ///< absolute source tick of snippet tick 0
     int endTick = 0;            ///< absolute source tick of the window end
     int ticksPerQuarter = 192;
-    QList<int> channels;        ///< snippet track k (1-based) plays channels[k-1]
+    QList<int> channels;        ///< snippet track k (1-based) plays channels[k-1], ascending
     QHash<int, int> programs;   ///< channel -> its program in the prompt (seeded ones too)
     QList<int> seeded;          ///< channels that were only announced (no notes)
     QHash<int, QString> trackNames; ///< source channel -> name of its main track
     QList<PromptNote> notes;    ///< the prompt notes, for the splice
     int eventCount = 0;         ///< notes + program changes + meta events written
     int barsDropped = 0;        ///< whole bars dropped from the front to fit maxEvents
+    /** The window ends on a bar line and the meter is restated there (the
+     *  model's time reaches the cursor). */
+    bool endAnchored = false;
 };
 
 /** Builds the prompt from \a file. */
 Result build(MidiFile *file, const Options &options);
+
+/** midi-composer's channel remap (MidiTokenizer::tokenize with the Space's
+ *  settings) of a prompt whose tracks bring \a channels in this order: the
+ *  drums keep 9, the pitched channels get 0-8, then 10 and on, in their
+ *  order. Prompt channel -> the model's channel. Pure. */
+QHash<int, int> modelChannels(const QList<int> &channels);
+/** The prompt channels in the order of the model's output tracks: its tracks
+ *  follow the channel numbers modelChannels() gives - with up to nine pitched
+ *  channels the drums come last. Output track k (1-based) plays the k-th.
+ *  Pure. */
+QList<int> modelTrackOrder(const QList<int> &channels);
 
 /** Does \a prompt hold drums only: it has notes, and every one of them is on
  *  the drum channel? Channels that were only announced (Result::seeded) hold

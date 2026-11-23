@@ -251,8 +251,9 @@ QJsonArray GeneratorTools::schemas() {
                                    {"description", "1 to the job's number of variants (8; Orpheus 10)."}};
         p["mode"] = QJsonObject{
             {"type", "string"}, {"enum", QJsonArray{"insert", "new_document"}},
-            {"description", "insert (continue jobs): the new notes become new tracks of the prompt's "
-                            "document on the prompt's channels, ONE undo step, instruments unchanged - "
+            {"description", "insert (continue jobs): the new notes go into the tracks that play the "
+                            "prompt's channels in the prompt's document (new tracks only for a channel no "
+                            "track plays there), ONE undo step, instruments unchanged - "
                             "the result names that document when it is not the one you are bound to. "
                             "new_document: the variant opens as a new tab; you stay bound to the "
                             "document you had until you move there (the result says how)."}};
@@ -576,10 +577,6 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
     }
     if (toolName == kPlanSong || toolName == kChangePlan) {
         SongBuilder *builder = SongBuilder::instance();
-        if (builder->isPlanning()) {
-            return deliverLater(failure(QStringLiteral("The planner is busy with another request - try again in "
-                                                       "a moment.")));
-        }
         QString planJson;
         QString change;
         SongPlan::Brief brief;
@@ -607,7 +604,13 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         }
         auto pending = std::make_shared<bool>(true);
         auto connections = std::make_shared<QList<QMetaObject::Connection>>();
-        // never synchronously: a refusal comes back inside requestPlan()
+        // The planner is shared with the Song Plan tab and other callers:
+        // only the answer to this call's own request counts. Its id is known
+        // once the request went out - until then (an error the connection
+        // reports at once, inside the call) only this request can answer.
+        auto requestId = std::make_shared<int>(-1);
+        auto mine = [requestId](int id) { return *requestId < 0 || id == *requestId; };
+        // never synchronously: the caller sees done() after this call
         auto finish = [pending, connections, done](const QJsonObject &result) {
             if (!*pending) {
                 return;
@@ -619,7 +622,10 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
         };
         connections->append(QObject::connect(builder, &SongBuilder::planReady, builder,
-            [finish](const QString &json) {
+            [finish, mine](int id, const QString &json, const QStringList &corrections) {
+                if (!mine(id)) {
+                    return;
+                }
                 const SongPlan::Plan plan = SongPlan::parse(json);
                 QJsonObject r;
                 r[QStringLiteral("success")] = plan.ok;
@@ -637,8 +643,11 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 r[QStringLiteral("bars")] = plan.totalBars();
                 r[QStringLiteral("seconds")] = int(std::lround(plan.seconds()));
                 r[QStringLiteral("generatorRuns")] = runs;
-                if (!plan.warnings.isEmpty()) {
-                    r[QStringLiteral("corrected")] = QJsonArray::fromStringList(plan.warnings);
+                // what the editor corrected in the planner's answer (the plan
+                // above already holds the corrected values)
+                const QStringList warnings = corrections + plan.warnings;
+                if (!warnings.isEmpty()) {
+                    r[QStringLiteral("corrected")] = QJsonArray::fromStringList(warnings);
                 }
                 r[QStringLiteral("next")] = QStringLiteral(
                     "Show the user the sections; change them with change_song_plan if asked, then call "
@@ -646,19 +655,34 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::planFailed, builder,
-            [finish](const QString &error) { finish(failure(error)); }));
+            [finish, mine](int id, const QString &error) {
+                if (mine(id)) finish(failure(error));
+            }));
+        connections->append(QObject::connect(builder, &SongBuilder::planCancelled, builder,
+            [finish, mine](int id) {
+                if (mine(id)) finish(failure(QStringLiteral("The plan request was cancelled in the editor.")));
+            }));
         const QString source = actor.isEmpty() ? QStringLiteral("MidiPilot") : actor;
-        if (toolName == kChangePlan) {
-            builder->refinePlan(planJson, change, source);
-        } else {
-            builder->requestPlan(brief, source);
+        QString refusal;
+        const int id = toolName == kChangePlan ? builder->refinePlan(planJson, change, source, &refusal)
+                                               : builder->requestPlan(brief, source, &refusal);
+        if (id <= 0) {
+            // refused (busy, no description, no language model): no signal came
+            finish(failure(refusal));
+            return std::function<void()>([]() {});
         }
-        return [pending, connections]() {
-            // the asker gave up: the plan still arrives in the Song Plan tab
+        *requestId = id;
+        return [pending, connections, builder, id]() {
+            if (!*pending) {
+                return;
+            }
             *pending = false;
             for (const QMetaObject::Connection &c : *connections) {
                 QObject::disconnect(c);
             }
+            // the asker stopped it (MidiPilot's Stop, an MCP cancel_job):
+            // the request ends, and only if it is still this call's own
+            builder->cancelPlan(id);
         };
     }
     if (toolName == kBuildSong) {

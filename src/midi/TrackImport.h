@@ -39,6 +39,27 @@ struct Track {
     MidiTrack *existing = nullptr;
 };
 
+struct Options {
+    /** Generated notes: one note per (target channel, pitch, onset), and no
+     *  note of a pitch still sounding when the same pitch starts again on
+     *  that channel. Two such notes share one key: the first note-off cuts
+     *  both, and the piano roll shows one note. So a new note whose onset an
+     *  existing note of that pitch already has is left out (the document's
+     *  note stays), of several new ones at one onset the longest stays, an
+     *  existing note that still sounds at a new onset ends there (inside the
+     *  same undo step), and a new note ends at the next onset of its pitch.
+     *  The rule reads each note's pitch before \a adjust - do not combine it
+     *  with an adjust that changes pitches. */
+    bool oneNotePerOnset = false;
+    /** With oneNotePerOnset: the document's notes STARTING in [ignoreFrom,
+     *  ignoreTo) are not looked at - the caller replaces them right after
+     *  (a pick window clears the range once the variant is in). */
+    int ignoreFrom = 0;
+    int ignoreTo = 0;
+    /** Out (may be null): the new notes left out by that rule. */
+    int *skippedNotes = nullptr;
+};
+
 /**
  * \brief Creates one new track per entry at the end of \a dst and inserts
  *        clones of the entries' events, all inside ONE Protocol action.
@@ -54,6 +75,7 @@ struct Track {
  *                   transpose a note-on - its note-off follows it). The
  *                   clone is detached from any file then, so a setter's
  *                   undo record goes nowhere: the channel snapshot covers it.
+ * \param options    See Options (off by default: an import copies as it is).
  * \return Index of the first new track (the track count when every entry
  *         went into an existing track), or -1 when \a dst is null or
  *         \a tracks is empty (nothing done, no action recorded).
@@ -61,7 +83,8 @@ struct Track {
 int apply(MidiFile *dst, const QVector<Track> &tracks, const QString &label,
           const std::function<int(int)> &tickMap,
           const std::function<int(MidiEvent *)> &channelMap = {},
-          const std::function<void(MidiEvent *)> &adjust = {});
+          const std::function<void(MidiEvent *)> &adjust = {},
+          const Options &options = Options());
 
 } // namespace TrackImport
 

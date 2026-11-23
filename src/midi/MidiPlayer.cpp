@@ -31,6 +31,8 @@ PlayerThread *MidiPlayer::filePlayer = new PlayerThread();
 bool MidiPlayer::playing = false;
 SingleNotePlayer *MidiPlayer::singleNotePlayer = new SingleNotePlayer();
 double MidiPlayer::_speed = 1;
+MidiFile *MidiPlayer::_file = nullptr;
+bool MidiPlayer::_detached = false;
 
 void MidiPlayer::play(MidiFile *file) {
     if (isPlaying()) {
@@ -61,6 +63,21 @@ void MidiPlayer::play(MidiFile *file) {
     filePlayer->setFile(file);
     filePlayer->start(QThread::TimeCriticalPriority);
     playing = true;
+    _file = file;
+    _detached = false;
+}
+
+void MidiPlayer::playDetached(MidiFile *file) {
+    play(file);
+    _detached = true;
+}
+
+bool MidiPlayer::playsDocument() {
+    return playing && !_detached;
+}
+
+MidiFile *MidiPlayer::playingFile() {
+    return playing ? _file : nullptr;
 }
 
 void MidiPlayer::play(NoteOnEvent *event) {
@@ -69,6 +86,8 @@ void MidiPlayer::play(NoteOnEvent *event) {
 
 void MidiPlayer::stop() {
     playing = false;
+    _file = nullptr;
+    _detached = false;
     filePlayer->stop();
     // Wait for the player thread to actually finish before returning.
     // This prevents use-after-free when the caller deletes the MidiFile.

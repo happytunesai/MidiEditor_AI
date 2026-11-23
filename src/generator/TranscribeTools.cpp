@@ -1,5 +1,6 @@
 #include "TranscribeTools.h"
 
+#include "GeneratorService.h"
 #include "GeneratorTools.h"
 #include "MuScriptorTokens.h"
 #include "NativeDevice.h"
@@ -204,8 +205,10 @@ QJsonArray TranscribeTools::schemas() {
                              "1-4 (default 3): how many readings of the recording the notes are checked against. "
                              "When at least that many readings of this very file exist from this session (a "
                              "transcribe_audio or an earlier comparison), they are reused and the answer comes at "
-                             "once; otherwise all of them are made, each taking as long as a transcription. One "
-                             "reading is weak evidence.");
+                             "once; otherwise the missing ones are made, each taking as long as a transcription "
+                             "(an existing free reading cut at the same place is taken again). One reading is weak "
+                             "evidence. Readings a transcription limited to an instrument list cannot judge the "
+                             "notes of other instruments: those are left out (readingsLimitedTo, notJudged).");
     c["model"] = nullable(QJsonObject{{"type", "string"}},
                           "The transcription model that listens (get_transcription_options); null = whichever "
                           "made the readings that exist, else the Transcribe tab's.");
@@ -214,7 +217,8 @@ QJsonArray TranscribeTools::schemas() {
     c["trackIndex"] = nullable(QJsonObject{{"type", "integer"}}, "Only this track's notes; null = every track.");
     c["toleranceMs"] = nullable(QJsonObject{{"type", "number"}},
                                 "How far a note's start may be from where a reading heard it, 20-400 ms (default 80). "
-                                "Raise it for a quantized document.");
+                                "Raise it for a document quantized by hand; a transcription snapped to the grid here "
+                                "says so in the file and gets the extra tolerance by itself.");
     c["anyOctave"] = nullable(QJsonObject{{"type", "boolean"}},
                               "true = a pitched note counts as heard in any octave (default false). For arrangements "
                               "that moved parts by octaves.");
@@ -574,6 +578,92 @@ QJsonObject TranscribeTools::execute(const QString &toolName, const QJsonObject 
     return r;
 }
 
+std::function<void()> TranscribeTools::startComparison(const Comparison &given, MidiFile *file, const QString &actor,
+                                                       std::function<void(const QJsonObject &)> done) {
+    // errors before the run starts are delivered on the next event-loop pass as well:
+    // the caller never sees done() inside this call
+    auto deliverLater = [done](const QJsonObject &result) {
+        QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
+        return std::function<void()>([]() {});
+    };
+    // its edits would reach every peer of the session as edits, and a job ending minutes
+    // later is checked against nobody's rights then
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) return deliverLater(failure(live));
+    if (!file) return deliverLater(failure(QStringLiteral("No document is open.")));
+    Comparison comparison = given;
+    TranscribeService *service = TranscribeService::instance();
+    if (comparison.audioPath.isEmpty()) {
+        comparison.audioPath = service->evidence().audioPath;
+    } else {
+        // a path the caller gave: only a format this installation reads
+        const QString unreadable = TranscribeService::unreadableReason(comparison.audioPath);
+        if (!unreadable.isEmpty()) return deliverLater(failure(unreadable));
+    }
+    if (comparison.audioPath.isEmpty())
+        return deliverLater(failure(QStringLiteral("No recording was transcribed or compared in this session yet: "
+                                                   "give audioPath.")));
+    const QPointer<MidiFile> document(file);
+    const TranscribeCheck::Options options = comparison.options;
+    const int wanted = comparison.readings;
+    const auto check = [document, options, wanted, actor, service](bool reused) {
+        if (!document) return failure(QStringLiteral("The document was closed meanwhile."));
+        // as many readings as were asked for, also when more exist (the edit thresholds
+        // were checked against that number) - the free ones first, and with each one the
+        // instruments it could write: a limited reading says nothing about the others
+        const TranscribeService::Evidence &evidence = service->evidence();
+        QList<QList<MuScriptorTokens::Note>> readings;
+        TranscribeCheck::Options withLimits = options;
+        withLimits.readingLimits.clear();
+        for (int i : TranscribeService::readingsToCompare(evidence, wanted)) {
+            readings << evidence.readings.at(i);
+            withLimits.readingLimits << evidence.limits.value(i);
+        }
+        QJsonObject r = TranscribeCheck::run(document, readings, withLimits, actor);
+        if (r.value(QStringLiteral("success")).toBool()) {
+            r[QStringLiteral("recording")] = QFileInfo(evidence.audioPath).fileName();
+            r[QStringLiteral("readingsReused")] = reused;
+        }
+        return r;
+    };
+    // readings of this very file exist: no model has to run
+    if (service->hasEvidenceFor(comparison.audioPath, comparison.model, comparison.readings)) return deliverLater(check(true));
+
+    QString error;
+    TranscribeService::Request request;
+    request.audioPath = comparison.audioPath;
+    request.model = resolveModel(comparison.model, &error);
+    if (!error.isEmpty()) return deliverLater(failure(error));
+    request.readings = comparison.readings;
+    request.listenOnly = true;
+    request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;   // the tab opens nothing of it
+    auto pending = std::make_shared<bool>(true);
+    auto connections = std::make_shared<QList<QMetaObject::Connection>>();
+    auto finish = [pending, connections, done](const QJsonObject &result) {
+        if (!*pending) return;
+        *pending = false;
+        for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
+        done(result);
+    };
+    connections->append(QObject::connect(service, &TranscribeService::listened, service,
+                                         [finish, check]() { finish(check(false)); }));
+    connections->append(QObject::connect(service, &TranscribeService::failed, service,
+        [finish](const QString &why) { finish(failure(why)); }));
+    connections->append(QObject::connect(service, &TranscribeService::cancelled, service,
+        [finish]() { finish(failure(QStringLiteral("Listening to the recording was cancelled."))); }));
+    if (!service->start(request, &error)) {
+        *pending = false;
+        for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
+        return deliverLater(failure(error));
+    }
+    return [pending, connections, service]() {
+        if (!*pending) return;
+        *pending = false;
+        for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
+        service->cancel();
+    };
+}
+
 std::function<void()> TranscribeTools::executeAsync(const QString &toolName, const QJsonObject &args, MidiFile *file,
                                                     MainWindow *mainWindow, const QString &actor,
                                                     std::function<void(const QJsonObject &)> done) {
@@ -585,72 +675,17 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
     };
     if (toolName == kCompare) {
         Comparison comparison;
-        QString error = comparisonFromArgs(args, &comparison);
+        const QString error = comparisonFromArgs(args, &comparison);
         if (!error.isEmpty()) return deliverLater(failure(error));
-        if (!file) return deliverLater(failure(QStringLiteral("No document is open.")));
-        TranscribeService *service = TranscribeService::instance();
-        if (comparison.audioPath.isEmpty()) {
-            comparison.audioPath = service->evidence().audioPath;
-        } else {
-            // a path the caller gave: only a format this installation reads
-            const QString unreadable = TranscribeService::unreadableReason(comparison.audioPath);
-            if (!unreadable.isEmpty()) return deliverLater(failure(unreadable));
-        }
-        if (comparison.audioPath.isEmpty())
-            return deliverLater(failure(QStringLiteral("No recording was transcribed or compared in this session yet: "
-                                                       "give audioPath.")));
         const QPointer<MidiFile> document(file);
         const QPointer<MainWindow> window(mainWindow);
-        const TranscribeCheck::Options options = comparison.options;
-        const int wanted = comparison.readings;
-        const auto check = [document, window, options, wanted, actor, service](bool reused) {
-            if (!document) return failure(QStringLiteral("The document was closed meanwhile."));
-            // as many readings as were asked for, also when more exist: the edit
-            // thresholds were checked against that number
-            QJsonObject r = TranscribeCheck::run(document, service->evidence().readings.mid(0, wanted), options,
-                                                 actor.isEmpty() ? QStringLiteral("MidiPilot") : actor);
-            if (r.value(QStringLiteral("success")).toBool()) {
-                r[QStringLiteral("recording")] = QFileInfo(service->evidence().audioPath).fileName();
-                r[QStringLiteral("readingsReused")] = reused;
-                if (window) r[QStringLiteral("documentIndex")] = window->documentListIndexOf(document);
-            }
-            return r;
-        };
-        // readings of this very file exist: no model has to run
-        if (service->hasEvidenceFor(comparison.audioPath, comparison.model, comparison.readings)) return deliverLater(check(true));
-
-        TranscribeService::Request request;
-        request.audioPath = comparison.audioPath;
-        request.model = resolveModel(comparison.model, &error);
-        if (!error.isEmpty()) return deliverLater(failure(error));
-        request.readings = comparison.readings;
-        request.listenOnly = true;
-        request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;
-        auto pending = std::make_shared<bool>(true);
-        auto connections = std::make_shared<QList<QMetaObject::Connection>>();
-        auto finish = [pending, connections, done](const QJsonObject &result) {
-            if (!*pending) return;
-            *pending = false;
-            for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
-            done(result);
-        };
-        connections->append(QObject::connect(service, &TranscribeService::listened, service,
-                                             [finish, check]() { finish(check(false)); }));
-        connections->append(QObject::connect(service, &TranscribeService::failed, service,
-            [finish](const QString &why) { finish(failure(why)); }));
-        connections->append(QObject::connect(service, &TranscribeService::cancelled, service,
-            [finish]() { finish(failure(QStringLiteral("Listening to the recording was cancelled."))); }));
-        if (!service->start(request, &error)) {
-            *pending = false;
-            for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
-            return deliverLater(failure(error));
-        }
-        return [pending, connections, service]() {
-            if (!*pending) return;
-            *pending = false;
-            for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
-            service->cancel();
-        };
+        return startComparison(comparison, file, actor.isEmpty() ? QStringLiteral("MidiPilot") : actor,
+                               [done, document, window](const QJsonObject &result) {
+                                   QJsonObject r = result;
+                                   if (r.value(QStringLiteral("success")).toBool() && window && document)
+                                       r[QStringLiteral("documentIndex")] = window->documentListIndexOf(document);
+                                   done(r);
+                               });
     }
     if (toolName != kTranscribe) return deliverLater(failure(QStringLiteral("Unknown tool: %1").arg(toolName)));
 

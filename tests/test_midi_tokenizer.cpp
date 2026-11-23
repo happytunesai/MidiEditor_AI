@@ -148,6 +148,41 @@ private slots:
         QCOMPARE(mine.size(), expected.size());
     }
 
+    void composePrompt_otherSpellingsAndWhatItCannotHold() {
+        // the Space's own spellings are its list's
+        QCOMPARE(composeKey(QStringLiteral("Dm")), 13);
+        QCOMPARE(composeKey(QStringLiteral("Gb")), 2);
+        QCOMPARE(composeKey(QStringLiteral("F#")), 26);
+        QCOMPARE(composeKey(QString::fromUtf8("E\xe2\x99\xadm")), 3);  // E-flat minor, written with the flat sign
+        // another spelling of a key the list has: the same key
+        QCOMPARE(composeKey(QStringLiteral("G#")), 6);                  // Ab
+        QCOMPARE(composeKey(QString::fromUtf8("G\xe2\x99\xaf")), 6);   // G sharp sign
+        QCOMPARE(composeKey(QStringLiteral("D#")), 8);                  // Eb
+        QCOMPARE(composeKey(QStringLiteral("A#")), 10);                 // Bb
+        QCOMPARE(composeKey(QStringLiteral("Dbm")), 23);                // C#m
+        QCOMPARE(composeKey(QStringLiteral("Gbm")), 21);                // F#m
+        QCOMPARE(composeKey(QStringLiteral("E#")), 12);                 // F
+        QCOMPARE(composeKey(QStringLiteral("F# minor")), 21);
+        QCOMPARE(composeKey(QStringLiteral("cmaj")), 14);
+        // no key at all
+        QCOMPARE(composeKey(QStringLiteral("H")), -1);
+        QCOMPARE(composeKey(QStringLiteral("C dorian")), -1);
+        QCOMPARE(composeKey(QString()), -1);
+
+        // G# gets Ab's signature; a meter over 16 cannot be told and is said so
+        QStringList left;
+        const Rows sharp = composePrompt({0}, -1, 0, QStringLiteral("7/16"), QStringLiteral("G#"), nullptr, &left);
+        QCOMPARE(left, QStringList({QStringLiteral("the meter \"7/16\"")}));
+        QCOMPARE(sharp.size(), 3);  // bos, key, one patch
+        QCOMPARE(sharp[1][0], eventId(Type::KeySignature));
+        QCOMPARE(sharp[1][4] - paramsOf(Type::KeySignature)[3].first, -4 + 7);  // A flat major: sf -4
+        const Rows unknown = composePrompt({0}, -1, 0, QStringLiteral("4/4"), QStringLiteral("H"), nullptr, &left);
+        QCOMPARE(left, QStringList({QStringLiteral("the key \"H\"")}));
+        QCOMPARE(unknown.size(), 3);  // bos, meter, one patch
+        composePrompt({0}, -1, 0, QStringLiteral("3/4"), QStringLiteral("Dm"), nullptr, &left);
+        QVERIFY(left.isEmpty());
+    }
+
     void composePrompt_likeTheSpace() {
         QVector<int> channels;
         const Rows rows = composePrompt({21, 30, 34}, 16, 140, QStringLiteral("3/4"), QStringLiteral("Dm"), &channels);

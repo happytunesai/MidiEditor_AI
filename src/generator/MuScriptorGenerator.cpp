@@ -1,5 +1,7 @@
 #include "MuScriptorGenerator.h"
 
+#include "GeneratorLog.h"
+
 #include "NativeRuntime.h"
 #include "OrtShared.h"
 
@@ -137,55 +139,45 @@ struct MuScriptorGenerator::Private {
 
     // The cache: per layer a key and a value buffer [1, heads, maxLen, head] that
     // the model reads and writes in place (bound as input AND output) - in main
-    // memory, or in the graphics card's.
-    struct Buffer {
-        char *data = nullptr;
-        Ort::Allocator *gpu = nullptr;
-        ~Buffer() {
-            if (gpu) gpu->Free(data);
-            else std::free(data);
-        }
-    };
-    std::unique_ptr<Ort::Allocator> gpuAllocator;
-    std::vector<std::unique_ptr<Buffer>> cache;
+    // memory, or in the graphics card's. Its size follows from the model alone,
+    // so it is made with the model (load()), where a card without room for it
+    // can still hand the model to the processor; every chunk writes it from its
+    // first position on. Declared after the decoder: it goes first.
+    OrtShared::KvCache cache;
 
     size_t bufferBytes() const {
         return size_t(heads) * size_t(maxLen) * size_t(headSize) * (half ? 2 : 4);
     }
+    double cacheMegabytes() const {
+        return double(bufferBytes()) * double(past.size()) / 1048576.0;
+    }
 
-    bool allocate(QString *error) {
-        cache.clear();
-        for (size_t i = 0; i < past.size(); ++i) {
-            auto buf = std::make_unique<Buffer>();
-            if (cuda) {
-                try {
-                    buf->data = static_cast<char *>(gpuAllocator->Alloc(bufferBytes()));
-                    buf->gpu = gpuAllocator.get();
-                } catch (const std::exception &) {
-                    buf->data = nullptr;
-                }
-            } else {
-                buf->data = static_cast<char *>(std::calloc(1, bufferBytes()));
-            }
-            if (!buf->data) {
-                cache.clear();
-                *error = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB). %3")
-                             .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
-                             .arg(double(bufferBytes()) * double(past.size()) / 1048576.0, 0, 'f', 0)
-                             .arg(NativeRuntime::memoryHint(cuda));
-                return false;
-            }
-            cache.push_back(std::move(buf));
-        }
-        return true;
+    /** The decoder's binding for one transcribe() call: the cache and the
+     *  logits stay where they are from one token to the next, so a run binds
+     *  only its own inputs anew. */
+    struct Binding {
+        std::unique_ptr<Ort::IoBinding> io;
+        std::vector<Ort::Value> keep;  // the tensors \a io refers to
+    };
+    Binding bind(float *logits) {
+        Binding b;
+        b.io = std::make_unique<Ort::IoBinding>(*decoder);
+        const int64_t kvShape[4] = {1, heads, maxLen, headSize};
+        const auto type = half ? ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+        cache.bind(*b.io, past, present, kvShape, 4, type, bufferBytes(), &b.keep);
+        const Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+        const int64_t lgShape[2] = {1, vocab};
+        b.keep.push_back(Ort::Value::CreateTensor<float>(cpu, logits, size_t(vocab), lgShape, 2));
+        b.io->BindOutput("logits", b.keep.back());
+        return b;
     }
 
     /** One run of the transformer: \a prefixRows conditioning rows (0 after a
      *  chunk's first run) and \a ids after \a pastLen cached positions; the
-     *  logits of the last position into \a logits. */
-    void run(const float *prefix, int prefixRows, std::vector<int64_t> &ids, int pastLen, float *logits) {
+     *  logits of the last position into the buffer \a binding was made with. */
+    void run(Binding &binding, const float *prefix, int prefixRows, std::vector<int64_t> &ids, int pastLen) {
         Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
-        Ort::IoBinding io(*decoder);
+        Ort::IoBinding &io = *binding.io;
         float none = 0.0f;
         const int64_t prefixShape[3] = {1, prefixRows, dim};
         Ort::Value prefixValue = Ort::Value::CreateTensor<float>(
@@ -197,24 +189,11 @@ struct MuScriptorGenerator::Private {
         const int64_t one[1] = {1};
         Ort::Value seqValue = Ort::Value::CreateTensor<int32_t>(cpu, &seqlen, 1, one, 1);
         Ort::Value totalValue = Ort::Value::CreateTensor<int32_t>(cpu, &total, 1, one, 0);  // a scalar
+        // bound anew for every run: an input in main memory is copied to the card when it is bound
         io.BindInput("prefix", prefixValue);
         io.BindInput("input_ids", idsValue);
         io.BindInput("seqlens_k", seqValue);
         io.BindInput("total_sequence_length", totalValue);
-        const int64_t kvShape[4] = {1, heads, maxLen, headSize};
-        const auto type = half ? ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
-        const Ort::MemoryInfo kvMemory = cuda ? Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault)
-                                              : Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
-        std::vector<Ort::Value> kv;
-        kv.reserve(past.size());
-        for (size_t i = 0; i < past.size(); ++i) {
-            kv.push_back(Ort::Value::CreateTensor(kvMemory, cache[i]->data, bufferBytes(), kvShape, 4, type));
-            io.BindInput(past[i].c_str(), kv.back());
-            io.BindOutput(present[i].c_str(), kv.back());
-        }
-        const int64_t lgShape[2] = {1, vocab};
-        Ort::Value lgValue = Ort::Value::CreateTensor<float>(cpu, logits, size_t(vocab), lgShape, 2);
-        io.BindOutput("logits", lgValue);
         // the job's options: a stop request ends the run in flight (a chunk's first run takes longest)
         decoder->Run(stop->options(), io);
     }
@@ -276,10 +255,10 @@ QString MuScriptorGenerator::modelSize() const {
 
 void MuScriptorGenerator::unload() {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
-    d->cache.clear();
-    d->gpuAllocator.reset();
+    d->cache.reset();  // before the decoder its buffers come from
     d->decoder.reset();
     d->frontend.reset();
+    d->cuda = false;
 #endif
     d->folder.clear();
 }
@@ -328,51 +307,28 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
     }
     unload();
     d->deviceNote.clear();
+    bool cuda = false;
     try {
-        Ort::SessionOptions cpuOptions;
-        cpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        Ort::SessionOptions options;
-        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        bool cuda = false;
-        if (gpu) {
-            try {
-                OrtCUDAProviderOptions cudaOptions;
-                cudaOptions.device_id = 0;
-                options.AppendExecutionProvider_CUDA(cudaOptions);
-                cuda = true;
-            } catch (const std::exception &e) {
-                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                    .arg(QString::fromLocal8Bit(e.what()));
-            }
-        }
-#ifdef _WIN32
-        const std::wstring front = frontendPath(folder).toStdWString();
-        const std::wstring dec = decoderPath(folder).toStdWString();
-#else
-        const std::string front = frontendPath(folder).toStdString();
-        const std::string dec = decoderPath(folder).toStdString();
-#endif
         // the front end stays on the processor: one short run per chunk
-        auto frontend = std::make_unique<Ort::Session>(*env, front.c_str(), cpuOptions);
-        if (cancelled()) return false;
-        std::unique_ptr<Ort::Session> decoder;
-        try {
-            decoder = std::make_unique<Ort::Session>(*env, dec.c_str(), options);
-        } catch (const std::exception &e) {
-            if (!cuda) throw;
-            d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                .arg(QString::fromLocal8Bit(e.what()));
-            cuda = false;
-            if (cancelled()) return false;
-            decoder = std::make_unique<Ort::Session>(*env, dec.c_str(), cpuOptions);
+        d->frontend = OrtShared::makeSession(*env, frontendPath(folder), false, nullptr, nullptr);
+        if (cancelled()) {
+            unload();
+            return false;
+        }
+        QString note;
+        d->decoder = OrtShared::makeSession(*env, decoderPath(folder), gpu, &cuda, &note,
+                                            [this]() { return d->stop->requested(); });
+        if (!d->decoder || cancelled()) {
+            unload();
+            return false;
         }
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;
         bool prefix = false, ids = false, seqlens = false, total = false;
         int heads = 0, headSize = 64;
         bool half = false;
-        for (size_t i = 0; i < decoder->GetInputCount(); ++i) {
-            const std::string name = decoder->GetInputNameAllocated(i, alloc).get();
+        for (size_t i = 0; i < d->decoder->GetInputCount(); ++i) {
+            const std::string name = d->decoder->GetInputNameAllocated(i, alloc).get();
             prefix |= name == "prefix";
             ids |= name == "input_ids";
             seqlens |= name == "seqlens_k";
@@ -380,7 +336,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
             if (name.rfind("past_", 0) == 0) {
                 past.push_back(name);
                 present.push_back("present_" + name.substr(5));
-                const auto info = decoder->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo();
+                const auto info = d->decoder->GetInputTypeInfo(i).GetTensorTypeAndShapeInfo();
                 const auto shape = info.GetShape();
                 if (shape.size() == 4) {
                     heads = int(shape[1]);
@@ -390,37 +346,50 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
             }
         }
         if (!prefix || !ids || !seqlens || !total || past.empty() || heads <= 0) {
+            unload();
             *error = QStringLiteral("The model in \"%1\" is not a MuScriptor export for the editor.").arg(dir);
             return false;
         }
-        if (cuda) {
-            try {
-                d->gpuAllocator = std::make_unique<Ort::Allocator>(
-                    *decoder, Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault));
-            } catch (const std::exception &e) {
-                // no memory on the card to be had: the processor instead
-                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                    .arg(QString::fromLocal8Bit(e.what()));
-                d->gpuAllocator.reset();
-                cuda = false;
-                decoder = std::make_unique<Ort::Session>(*env, dec.c_str(), cpuOptions);
-            }
-        }
-        d->cuda = cuda;
-        d->wantedGpu = gpu;
-        d->frontend = std::move(frontend);
-        d->decoder = std::move(decoder);
         d->past = past;
         d->present = present;
         d->layers = int(past.size() / 2);
         d->heads = heads;
         d->headSize = headSize;
         d->half = half;
+        d->maxLen = maxLen;
+        // The cache, now: its size is known with the model, and a card that
+        // holds the weights but has no room left for the cache hands the model
+        // to the processor here - instead of failing the first reading after
+        // the recording was decoded and its beats tracked.
+        d->cache.attach(*d->decoder, cuda);
+        if (!d->cache.allocate(past.size(), d->bufferBytes()) && cuda) {
+            note = OrtShared::cpuFallbackNote(QStringLiteral("not enough graphics card memory for the model's cache, "
+                                                             "%1 MB")
+                                                  .arg(d->cacheMegabytes(), 0, 'f', 0));
+            d->cache.reset();
+            d->decoder.reset();
+            cuda = false;
+            if (cancelled()) {
+                unload();
+                return false;
+            }
+            d->decoder = OrtShared::makeSession(*env, decoderPath(folder), false, nullptr, nullptr);
+            d->cache.attach(*d->decoder, false);
+            d->cache.allocate(past.size(), d->bufferBytes());
+        }
+        if (d->cache.empty()) {
+            const double megabytes = d->cacheMegabytes();
+            unload();
+            *error = OrtShared::cacheMemoryError(cuda, megabytes);
+            return false;
+        }
+        d->cuda = cuda;
+        d->wantedGpu = gpu;
+        d->deviceNote = note;
         d->dim = cfg.value(QStringLiteral("dim")).toInt();
         d->vocab = kVocab;
         d->bos = cfg.value(QStringLiteral("bos")).toInt(kVocab);
         d->eos = cfg.value(QStringLiteral("eos")).toInt(kEos);
-        d->maxLen = maxLen;
         d->chunkSamples = chunkSamples;
         d->frames = frames;
         d->maxTokens = maxTokens;
@@ -429,10 +398,13 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         d->instrumentNullRow = cfg.value(QStringLiteral("instrument_null_row")).toInt(6);
         d->size = cfg.value(QStringLiteral("model")).toString();
         d->folder = folder;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "muscriptor: device fallback -" << note;
+        qCInfo(generatorLog).noquote() << "muscriptor: model" << QFileInfo(folder).fileName() << "loaded on the"
+                                       << (cuda ? "graphics card" : "processor");
         return true;
     } catch (const std::exception &e) {
         unload();
-        *error = QStringLiteral("The model could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = OrtShared::loadError(e, cuda);
         return false;
     }
 #else
@@ -501,14 +473,14 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             yes = !progress(p);
         }
         if (!yes) return false;
-        d->cache.clear();
         *error = QStringLiteral("Cancelled.");
         return true;
     };
     try {
         if (cancelled({0, chunks, 0, 0}, false)) return Result();  // cancelled while the model was loading
-        if (!d->allocate(error)) return result;
         std::vector<float> logits(static_cast<size_t>(d->vocab));
+        // the cache was made with the model; it and the logits stay bound for the whole call
+        Private::Binding binding = d->bind(logits.data());
         OpenNoteTracker tracker;
         NoteAssembler assembler;
         // The front end: a chunk's audio (silence where a shifted reading starts
@@ -544,7 +516,6 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             // the notes still sounding are forced as this chunk's opening
             const QList<int> prompt = i > 0 ? tieSection(tracker.openKeys()) : QList<int>();
             if (int(prompt.size()) >= d->maxTokens) {
-                d->cache.clear();
                 *error = QStringLiteral("Too many notes sound at once for the model (%1 at %2 s).")
                              .arg(prompt.size()).arg(int(seek));
                 return Result();
@@ -569,7 +540,6 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             // an export of another make would have it read past the end of the buffer
             const std::vector<int64_t> prefixShape = prefix[0].GetTensorTypeAndShapeInfo().GetShape();
             if (prefixShape.size() != 3 || prefixShape[1] != prefixRows || prefixShape[2] != d->dim) {
-                d->cache.clear();
                 *error = QStringLiteral("The model's front end gave %1 rows where %2 were expected: the export does "
                                         "not match its muscriptor.json.")
                              .arg(prefixShape.size() == 3 ? qint64(prefixShape[1]) : qint64(-1))
@@ -582,7 +552,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
 
             std::vector<int64_t> ids{int64_t(d->bos)};
             for (int t : prompt) ids.push_back(t);
-            d->run(prefixData, prefixRows, ids, 0, logits.data());
+            d->run(binding, prefixData, prefixRows, ids, 0);
             int length = prefixRows + int(ids.size());
             bool ended = false;
             const int budget = d->maxTokens - int(prompt.size());
@@ -605,7 +575,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
                 if (cancelled({i, chunks, assembler.count(), result.tokens}, Clock::now() - asked >= kAskEvery))
                     return Result();
                 ids.assign(1, int64_t(tok));
-                d->run(nullptr, 0, ids, length, logits.data());
+                d->run(binding, nullptr, 0, ids, length);
                 ++length;
             }
             if (!ended) ++result.unfinishedChunks;
@@ -618,15 +588,13 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
         QList<Action> tail;
         tracker.finish(&tail, double(qint64(leadSilence) + qint64(samples.size())) / double(kSampleRate));
         assembler.take(tail);
-        d->cache.clear();
         result.notes = assembler.notes();
         result.chunks = chunks;
     } catch (const std::exception &e) {
-        d->cache.clear();
         // a run that was ended by the stop request fails with the runtime's own words for it
         *error = stop->requested() ? QStringLiteral("Cancelled.")
                                    : NativeRuntime::runError(QStringLiteral("Transcription"),
-                                                             QString::fromLocal8Bit(e.what()), d->cuda);
+                                                             OrtShared::errorText(e), d->cuda);
         return Result();
     }
     return result;

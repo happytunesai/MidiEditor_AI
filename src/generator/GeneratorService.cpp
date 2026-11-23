@@ -3,10 +3,14 @@
 #include "ComposeFrame.h"
 #include "GeneratedSplice.h"
 #include "GeneratorAccount.h"
+#include "GeneratorLog.h"
 #include "GradioClient.h"
+#include "NativeDevice.h"
 #include "NativeModels.h"
+#include "SongAssembly.h"
 #include "SongPlan.h"
 #include "TentativePlacement.h"
+#include "TranscribeService.h"
 
 #include "../AppPaths.h"
 #include "../gui/MainWindow.h"
@@ -31,11 +35,13 @@
 
 #include <algorithm>
 #include <type_traits>
+#include <climits>
 #include <cmath>
 
 namespace {
 
-constexpr int kKeptJobs = 6;
+constexpr int kKeptJobs = 6;       // per source: the tab's, an agent's, each MCP client's
+constexpr int kKeptOwnedJobs = 2;  // per build or Creator session: they keep their own copy
 constexpr int kPromptEventBudget = 480; // below the Space's 512 for tokenizer slack
 constexpr int kRepitchEventBudget = 2000; // a re-pitch prompt: the context and the selection's bars
 
@@ -162,6 +168,17 @@ QJsonObject wholeVariantSummary(const GeneratorService::Job &job, int index) {
 // address: it may carry a user name.
 QString serverName(const QUrl &root) {
     return root.port() > 0 ? QStringLiteral("%1:%2").arg(root.host()).arg(root.port()) : root.host();
+}
+
+QString modeName(MidiComposerBackend::Mode mode) {
+    return mode == MidiComposerBackend::Mode::Continue  ? QStringLiteral("continue")
+           : mode == MidiComposerBackend::Mode::Inpaint ? QStringLiteral("repitch")
+                                                        : QStringLiteral("compose");
+}
+
+// For the log: the model's name, or that the server's default runs.
+QString logModel(const QString &model) {
+    return model.trimmed().isEmpty() ? QStringLiteral("(server default)") : model;
 }
 
 } // namespace
@@ -312,11 +329,16 @@ GeneratorService::GeneratorService(QObject *parent)
         using Backend = std::remove_pointer_t<decltype(backend)>;
         connect(backend, &Backend::statusChanged, this, [this](const QString &text) {
             if (_runningId) {
+                // a model on this PC ends its run with a line of what it did
+                // differently than asked (onBackendFinished)
+                _lastStatus = text;
+                _statusAfterProgress = true;
                 emit jobStatus(_runningId, text);
             }
         });
         connect(backend, &Backend::progressChanged, this, [this](int percent) {
             if (_runningId) {
+                _statusAfterProgress = false;
                 emit jobProgress(_runningId, percent);
             }
         });
@@ -374,6 +396,12 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     if (job->mode == MidiComposerBackend::Mode::Inpaint) {
         job->pitches = _orpheus->lastPitches();
     }
+    // A model on this PC says with its last status what it could not be told
+    // (a key, a meter) and where its variants stopped - after the progress,
+    // right before the end. A Space's last line is only where it was.
+    if (runsOnThisPc(job->request.model) && _statusAfterProgress && !_lastStatus.trimmed().isEmpty()) {
+        job->modelNote = _lastStatus.trimmed();
+    }
     if (job->request.model.isEmpty() && _backend->schema().valid) {
         // the server's default model ran: the run read which one that is
         job->modelName = _backend->schema().defaultModel;
@@ -381,6 +409,8 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     job->elapsedMs = elapsedMs;
     job->seed = seed;
     job->running = false;
+    qCInfo(generatorLog).noquote() << "job" << id << "finished:" << variants.size() << "variants in" << elapsedMs
+                                   << "ms, model" << logModel(job->modelName);
     const Job snapshot = *job; // done() may start the next job
     emit jobFinished(id);
     if (done) {
@@ -399,6 +429,7 @@ void GeneratorService::onBackendFailed(const QString &error) {
     }
     job->running = false;
     job->error = error;
+    qCWarning(generatorLog).noquote() << "job" << id << "failed:" << error.left(300);
     const Job snapshot = *job;
     emit jobFailed(id, error);
     if (done) {
@@ -613,6 +644,14 @@ const GeneratorService::Job *GeneratorService::latestJob() const {
     return _jobs.isEmpty() ? nullptr : &_jobs.last();
 }
 
+QList<int> GeneratorService::jobIds() const {
+    QList<int> ids;
+    for (const Job &j : _jobs) {
+        ids << j.id;
+    }
+    return ids;
+}
+
 MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSpec &spec) {
     MidiSnippet::Result r;
     if (!file) {
@@ -735,7 +774,7 @@ MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int con
 
 int GeneratorService::start(const MidiComposerBackend::Request &request,
                             const MidiSnippet::Result &prompt, MidiFile *origin,
-                            const QString &source, Done done, QString *error) {
+                            const QString &source, Done done, QString *error, const QObject *owner) {
     if (isBusy()) {
         const Job *running = job(_runningId);
         *error = tr("A generation is already running (started by %1). Wait for it, or cancel it "
@@ -743,7 +782,8 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
                      .arg(running ? running->source : tr("someone else"));
         return 0;
     }
-    const QString blocked = blockedReason(); // a live session, else the blocker
+    // a live session, a build's reservation, the other work on this PC
+    const QString blocked = refusalFor(request.model, owner);
     if (!blocked.isEmpty()) {
         *error = blocked;
         return 0;
@@ -820,6 +860,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     Job job;
     job.id = _nextId++;
     job.source = source;
+    job.owner = owner;
     job.mode = request.mode;
     job.request = request;
     job.modelName = request.model;
@@ -835,11 +876,11 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     }
     job.running = true;
     _jobs.append(job);
-    while (_jobs.size() > kKeptJobs) {
-        _jobs.removeFirst();
-    }
     _runningId = job.id;
+    trimJobs();
     _done = done;
+    qCInfo(generatorLog).noquote() << "job" << job.id << "starts:" << modeName(request.mode) << "with"
+                                   << logModel(request.model) << "on" << job.backend << "for" << source;
 
     MidiComposerBackend::Request r = request;
     if (continueJob) {
@@ -851,6 +892,16 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     if (_orpheusJob || nativeJob) {
         r.instrumentPrograms = programs;
     }
+    // Switching between a midi-composer and an Orpheus model on this PC: the
+    // one not in use lets go of its memory first - two models loaded side by
+    // side do not fit on many graphics cards.
+    if (nativeJob && !_orpheus->isRunning()) {
+        _orpheus->releaseModel();
+    } else if (nativeOrpheus && !_native->isRunning()) {
+        _native->releaseModel();
+    }
+    _lastStatus.clear();
+    _statusAfterProgress = false;
     // (an end the backend reports from inside its start() arrives queued)
     _starting = true;
     if (_orpheusJob) {
@@ -875,6 +926,7 @@ void GeneratorService::cancel() {
     _backend->cancel();
     _orpheus->cancel();
     _native->cancel();
+    qCInfo(generatorLog) << "job" << id << "cancelled";
     Job *job = mutableJob(id);
     if (!job) {
         emit jobCancelled(id);
@@ -895,10 +947,25 @@ int GeneratorService::addJobForTests(Job job) {
     job.id = _nextId++;
     job.running = false;
     _jobs.append(job);
-    while (_jobs.size() > kKeptJobs) {
-        _jobs.removeFirst();
-    }
+    trimJobs();
     return job.id;
+}
+
+void GeneratorService::trimJobs() {
+    // Per caller, newest first: a song build's sections never push the tab's
+    // or an agent's variants out before they are used.
+    QHash<QString, int> kept;
+    for (int i = int(_jobs.size()) - 1; i >= 0; --i) {
+        const Job &j = _jobs.at(i);
+        if (j.id == _runningId) {
+            continue;
+        }
+        const QString caller = j.owner ? QStringLiteral("owner %1").arg(quintptr(j.owner))
+                                       : QStringLiteral("source ") + j.source;
+        if (++kept[caller] > (j.owner ? kKeptOwnedJobs : kKeptJobs)) {
+            _jobs.removeAt(i);
+        }
+    }
 }
 
 QJsonObject GeneratorService::jobSummary(const Job &job) {
@@ -955,6 +1022,9 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
     }
     if (!job.error.isEmpty()) {
         s[QStringLiteral("error")] = job.error;
+    }
+    if (!job.modelNote.isEmpty()) {
+        s[QStringLiteral("modelNote")] = job.modelNote; // what the model was not told, where it stopped
     }
     QJsonArray variants;
     for (int i = 0; i < job.variants.size(); ++i) {
@@ -1028,10 +1098,10 @@ QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int
     return r;
 }
 
-QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const QString &actor) {
+QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks) {
     const Job *j = job(jobId);
     if (!j) {
-        return failure(tr("Unknown jobId %1 (only the last %2 jobs are kept).").arg(jobId).arg(kKeptJobs));
+        return failure(tr("Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
     }
     if (j->running) {
         return failure(tr("Job %1 is still running.").arg(jobId));
@@ -1057,15 +1127,35 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
         return failure(error);
     }
     const QString label = QStringLiteral("v%1").arg(variantIndex + 1);
-    const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, j->prompt, label);
+    GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, j->prompt, label);
     if (!plan.ok) {
         MidiFile::destroyDetached(generated);
         return failure(plan.error);
+    }
+    // Continuing a piece step by step must not grow a track per step: the
+    // notes go into the track that plays the channel in the prompt's bars -
+    // the way the Song Plan and MidiPilot's Creator write. New tracks only
+    // when asked for (or for a channel no track plays).
+    QJsonArray intoTracks;
+    if (!asNewTracks) {
+        const QHash<int, MidiTrack *> owners =
+            SongAssembly::tracksByChannel(origin, j->prompt.startTick, qMax(j->prompt.startTick + 1, j->prompt.endTick));
+        for (TrackImport::Track &t : plan.tracks) {
+            MidiTrack *track = owners.value(t.assignedChannel, nullptr);
+            if (track && origin->tracks()->contains(track)) {
+                t.existing = track;
+                intoTracks.append(track->name());
+            }
+        }
     }
     const int windowStart = j->prompt.startTick;
     const int targetTpq = origin->ticksPerQuarter();
     const int generatedTpq = plan.generatedTpq;
     const QHash<MidiEvent *, int> channelOf = plan.channelOf;
+    int skipped = 0;
+    TrackImport::Options options;
+    options.oneNotePerOnset = true; // overlaid on what is there: never two notes on one key
+    options.skippedNotes = &skipped;
     const int firstTrack = TrackImport::apply(
         origin, plan.tracks,
         (actor.isEmpty() ? QStringLiteral("MidiCreator: insert ")
@@ -1073,40 +1163,56 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
             + label + QStringLiteral(" (") + QString::number(plan.newNotes)
             + QStringLiteral(" notes)"),
         [=](int tick) { return GeneratedSplice::targetTick(tick, generatedTpq, targetTpq, windowStart); },
-        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); });
+        [channelOf](MidiEvent *ev) { return channelOf.value(ev, ev->channel()); }, {}, options);
     // the insert holds copies: the variant's own events go with its file
     MidiFile::destroyDetached(generated);
 
     int s = 0, e = 0;
-    const int firstBar = origin->measure(
-        GeneratedSplice::targetTick(plan.firstNewTick, generatedTpq, targetTpq, windowStart), &s, &e);
+    const int firstTick = GeneratedSplice::targetTick(plan.firstNewTick, generatedTpq, targetTpq, windowStart);
+    const int firstBar = origin->measure(firstTick, &s, &e);
     const int lastBar = origin->measure(
         GeneratedSplice::targetTick(plan.lastNewTick, generatedTpq, targetTpq, windowStart), &s, &e);
     QJsonObject r;
     r[QStringLiteral("success")] = true;
-    r[QStringLiteral("insertedNotes")] = plan.newNotes;
-    r[QStringLiteral("tracksCreated")] = int(plan.tracks.size());
-    r[QStringLiteral("firstNewTrackIndex")] = firstTrack;
+    r[QStringLiteral("insertedNotes")] = plan.newNotes - skipped;
     QJsonArray names;
     for (const TrackImport::Track &t : plan.tracks) {
-        names.append(t.name);
+        if (!t.existing) names.append(t.name);
     }
-    r[QStringLiteral("trackNames")] = names;
+    r[QStringLiteral("tracksCreated")] = int(names.size());
+    if (!names.isEmpty()) {
+        r[QStringLiteral("firstNewTrackIndex")] = firstTrack;
+        r[QStringLiteral("trackNames")] = names;
+    }
+    if (!intoTracks.isEmpty()) {
+        r[QStringLiteral("intoTracks")] = intoTracks;
+    }
     r[QStringLiteral("firstBar")] = firstBar;
     r[QStringLiteral("lastBar")] = lastBar;
     if (plan.droppedNotes > 0) {
         r[QStringLiteral("droppedNotes")] = plan.droppedNotes;
     }
-    r[QStringLiteral("note")] = QStringLiteral(
-        "Only notes were inserted (the channels keep their instruments). One undo step removes "
-        "the whole insert.");
+    if (skipped > 0) {
+        r[QStringLiteral("duplicatesLeftOut")] = skipped; // a note of that key already started there
+    }
+    // The model may start the new part before the prompt's end (it does not
+    // always hear rests leading up to the cursor): said, not found by ear.
+    if (plan.firstNewTick >= 0 && firstTick < j->prompt.endTick) {
+        r[QStringLiteral("startsBeforePromptEnd")] = true;
+        r[QStringLiteral("promptEndBar")] = origin->measure(j->prompt.endTick, &s, &e);
+    }
+    r[QStringLiteral("note")] = intoTracks.isEmpty()
+        ? QStringLiteral("Only notes were inserted, as new tracks (the channels keep their instruments). One undo "
+                         "step removes the whole insert.")
+        : QStringLiteral("Only notes were inserted, into the tracks that play those channels (the channels keep "
+                         "their instruments). One undo step removes the whole insert.");
     return r;
 }
 
 QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QString &actor) {
     const Job *j = job(jobId);
     if (!j) {
-        return failure(tr("Unknown jobId %1 (only the last %2 jobs are kept).").arg(jobId).arg(kKeptJobs));
+        return failure(tr("Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
     }
     if (j->running) {
         return failure(tr("Job %1 is still running.").arg(jobId));
@@ -1146,20 +1252,75 @@ QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QS
             ++missing;
         }
     }
-    if (!changes.isEmpty()) {
+    // One note per channel, pitch and onset: a new pitch another note of the
+    // channel has at that onset (as the pitches will be) is left out - two
+    // notes on one key cut each other off.
+    QHash<NoteOnEvent *, int> finalPitch;
+    for (const auto &c : changes) {
+        finalPitch.insert(c.first, c.second);
+    }
+    QList<QPair<NoteOnEvent *, int>> applied;
+    int collisions = 0;
+    for (const auto &c : changes) {
+        const int tick = c.first->midiTime();
+        QMultiMap<int, MidiEvent *> *map = origin->channel(c.first->channel())->eventMap();
+        bool clash = false;
+        for (auto it = map->find(tick); it != map->end() && it.key() == tick && !clash; ++it) {
+            NoteOnEvent *other = dynamic_cast<NoteOnEvent *>(it.value());
+            clash = other && other != c.first && finalPitch.value(other, other->note()) == c.second;
+        }
+        if (clash) {
+            finalPitch.remove(c.first);
+            ++collisions;
+        } else {
+            applied.append(c);
+        }
+    }
+    if (!applied.isEmpty()) {
         origin->protocol()->startNewAction(
             (actor.isEmpty() ? QStringLiteral("MidiCreator: re-pitch ") : actor + QStringLiteral(": MidiCreator re-pitch "))
-            + QStringLiteral("v%1 (%2 notes)").arg(variantIndex + 1).arg(changes.size()));
-        for (const auto &c : changes) {
+            + QStringLiteral("v%1 (%2 notes)").arg(variantIndex + 1).arg(applied.size()));
+        for (const auto &c : applied) {
             c.first->setNote(c.second);
+        }
+        // A note of the new pitch still sounding at the onset ends there, and
+        // the re-pitched note ends where its pitch starts again.
+        for (const auto &c : applied) {
+            NoteOnEvent *on = c.first;
+            const int tick = on->midiTime();
+            int nextOnset = INT_MAX;
+            QMultiMap<int, MidiEvent *> *map = origin->channel(on->channel())->eventMap();
+            QList<OffEvent *> heldOver;
+            for (auto it = map->begin(); it != map->end(); ++it) {
+                NoteOnEvent *other = dynamic_cast<NoteOnEvent *>(it.value());
+                if (!other || other == on || !other->offEvent() || other->note() != on->note()) {
+                    continue;
+                }
+                if (it.key() > tick) {
+                    nextOnset = qMin(nextOnset, it.key());
+                    break; // sorted by tick: the first later one is the next onset
+                }
+                if (it.key() < tick && other->offEvent()->midiTime() > tick) {
+                    heldOver.append(other->offEvent());
+                }
+            }
+            for (OffEvent *off : heldOver) {
+                off->setMidiTime(tick, true);
+            }
+            if (on->offEvent() && nextOnset < on->offEvent()->midiTime()) {
+                on->offEvent()->setMidiTime(nextOnset, true);
+            }
         }
         origin->protocol()->endAction();
     }
     QJsonObject r;
     r[QStringLiteral("success")] = true;
-    r[QStringLiteral("changedNotes")] = int(changes.size());
+    r[QStringLiteral("changedNotes")] = int(applied.size());
     if (missing > 0) {
         r[QStringLiteral("missingNotes")] = missing;
+    }
+    if (collisions > 0) {
+        r[QStringLiteral("duplicatesLeftOut")] = collisions; // the channel had that pitch there already
     }
     r[QStringLiteral("note")] = QStringLiteral("Only pitches changed (timing, lengths, velocities and "
                                                "instruments stay). One undo step restores them.");
@@ -1169,7 +1330,7 @@ QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QS
 QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindow *mainWindow) {
     const Job *j = job(jobId);
     if (!j) {
-        return failure(tr("Unknown jobId %1 (only the last %2 jobs are kept).").arg(jobId).arg(kKeptJobs));
+        return failure(tr("Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
     }
     if (j->running) {
         return failure(tr("Job %1 is still running.").arg(jobId));
@@ -1210,12 +1371,111 @@ void GeneratorService::freeVariant(MidiFile *file) {
     MidiFile::destroyDetached(file);
 }
 
+bool GeneratorService::runsOnThisPc(const QString &model) {
+    return NativeModels::isNativeName(model);
+}
+
+QString GeneratorService::deviceRefusal(const QString &model) const {
+    // A Space or a server of the user's own shares no processor or graphics
+    // card with the work on this PC.
+    return runsOnThisPc(model) && _blocker ? _blocker() : QString();
+}
+
+QString GeneratorService::refusalFor(const QString &model, const QObject *owner) const {
+    const QString live = liveSessionRefusal();
+    if (!live.isEmpty()) {
+        return live;
+    }
+    // A build between its sections: its next section would find the
+    // generator taken and stop.
+    if (_reservation.owner && _reservation.owner != owner) {
+        return _reservation.refusal;
+    }
+    return deviceRefusal(model);
+}
+
 QString GeneratorService::blockedReason() const {
     const QString live = liveSessionRefusal();
     if (!live.isEmpty()) {
         return live;
     }
+    if (_reservation.owner) {
+        return _reservation.refusal;
+    }
     return _blocker ? _blocker() : QString();
+}
+
+bool GeneratorService::reserve(const QObject *owner, const QString &refusal, bool onThisPc) {
+    if (!owner || (_reservation.owner && _reservation.owner != owner)) {
+        return false;
+    }
+    const bool fresh = _reservation.owner != owner;
+    _reservation.owner = owner;
+    _reservation.refusal = refusal;
+    _reservation.onThisPc = onThisPc;
+    if (fresh) {
+        _reservation.waiting = false;
+    }
+    return true;
+}
+
+void GeneratorService::setReservationWaiting(const QObject *owner, bool waiting) {
+    if (owner && _reservation.owner == owner) {
+        _reservation.waiting = waiting;
+    }
+}
+
+void GeneratorService::release(const QObject *owner) {
+    if (owner && _reservation.owner == owner) {
+        _reservation = Reservation();
+    }
+}
+
+QString GeneratorService::localWorkRefusal() const {
+    const QString live = liveSessionRefusal();
+    if (!live.isEmpty()) {
+        return live;
+    }
+    if (isWindingDown()) {
+        return tr("The cancelled generation is still stopping - try again in a moment.");
+    }
+    const Job *running = job(_runningId);
+    if (_runningId && running && runsOnThisPc(running->request.model)) {
+        return tr("The MidiCreator is generating on this PC - wait for it or cancel it first.");
+    }
+    // A build whose runs are on this PC: between its sections (the language
+    // model picks) the next one starts any moment. Waiting for the user's
+    // pick it uses nothing - the transcription may run, and the build's next
+    // section waits for it (SongBuilder).
+    if (_reservation.owner && _reservation.onThisPc && !_reservation.waiting) {
+        return tr("A song is being built on this PC - wait for it or stop it first.");
+    }
+    return QString();
+}
+
+void GeneratorService::coordinateLocalJobs() {
+    // Both would want the same processor or graphics card - and only work on
+    // this PC does: a generation on a Space and a transcription run together.
+    TranscribeService::instance()->setBlocker([]() { return GeneratorService::instance()->localWorkRefusal(); });
+    GeneratorService::instance()->setBlocker([]() {
+        TranscribeService *transcriber = TranscribeService::instance();
+        if (transcriber->isWindingDown()) {
+            return tr("The cancelled transcription is still finishing its last step - try again in a moment.");
+        }
+        return transcriber->isBusy()
+                   ? tr("A transcription is running on this PC - wait for it or cancel it in the Transcribe tab.")
+                   : QString();
+    });
+    // A transcription on the graphics card needs its memory: an idle
+    // generator's loaded models load again at its next run anyway.
+    TranscribeService::instance()->setBeforeStart([]() {
+        GeneratorService *service = GeneratorService::instance();
+        if (NativeDevice::preferred() == NativeDevice::Device::Cuda && !service->isBusy()
+            && !service->isWindingDown() && service->holdsModels()) {
+            qCInfo(generatorLog) << "generator models released for a transcription on the graphics card";
+            service->releaseModels();
+        }
+    });
 }
 
 void GeneratorService::setLiveSessionCheck(std::function<bool()> active) {

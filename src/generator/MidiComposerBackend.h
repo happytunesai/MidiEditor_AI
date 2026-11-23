@@ -108,6 +108,11 @@ public:
         QStringList keySignatures;
         int maxPromptEvents = 512;
         int maxGenerateEvents = 1024;
+        /** finish_run's outputs that are files, by position; empty = the
+         *  server's /config does not list outputs (every file object counts). */
+        QList<int> finishFiles;
+        /** run's output that returns the seed (the seed slider); -1 = none. */
+        int seedOutput = 2;
     };
 
     explicit MidiComposerBackend(QObject *parent = nullptr);
@@ -119,12 +124,16 @@ public:
     QString spaceId() const;
 
     const Schema &schema() const;
-    /** Fetches /config and validates the run handler's inputs. */
+    /** Fetches /config and validates the handlers' inputs and outputs - a
+     *  lookup (the tabs' Check, filling their lists): it runs on a client of
+     *  its own, so the end of a run does not drop it. */
     void loadSchema(std::function<void(bool ok, const QString &error)> done);
     /** Starts one generation (8 variants). Emits finished() or failed(). */
     void start(const Request &request);
     void cancel();
     bool isRunning() const;
+    /** The client for lookups (the Space's status): not the runs' one, whose
+     *  cancel() would drop a lookup in flight together with the run. */
     GradioClient *client() const;
 
     // ---- pure helpers (unit-tested) ----------------------------------------
@@ -143,6 +152,10 @@ public:
     /** "Bb" -> "B\u266D", "F#m" -> "F\u266Fm", "Eb major" -> "E\u266D" (the
      *  Space's spelling); empty -> "auto"; anything else unchanged. */
     static QString normalizeKey(const QString &key);
+    /** The files finish_run answered with (\a data): its file outputs by
+     *  \a schema, or every file object when the outputs are not listed. */
+    static QList<QUrl> resultFiles(const QJsonArray &data, const Schema &schema, const QUrl &root,
+                                   const QString &prefix);
 
 signals:
     void statusChanged(const QString &text);
@@ -155,11 +168,13 @@ signals:
 
 private:
     void runSession(const Request &request);
+    void readSchema(GradioClient *client, std::function<void(bool ok, const QString &error)> done);
     void fail(const QString &error);
     void onQueueMessage(const QJsonObject &msg);
-    void downloadNext(QList<QUrl> urls, QList<QByteArray> done);
+    void downloadAll(const QList<QUrl> &urls);
 
-    GradioClient *_client = nullptr;
+    GradioClient *_client = nullptr;   ///< the runs
+    GradioClient *_lookup = nullptr;   ///< loadSchema() and client(): lookups a run's end must not drop
     Schema _schema;
     bool _running = false;
     QString _session;

@@ -10,6 +10,7 @@
 #include <QCoreApplication>
 #include <QMap>
 #include <QPair>
+#include <QRegularExpression>
 #include <QSet>
 
 #include <algorithm>
@@ -40,18 +41,38 @@ QString tr(const char *text) {
 
 // The splice decision shared by plan() and analyze(): prompt notes found in
 // the output (same pitch, start within 1/16 beat - the model's grid, nearest
-// unmatched candidate wins) are flagged isPrompt; every other note gets the
-// document channel it belongs to. Each prompt match votes "output channel X
-// is document channel Y"; an output channel without a prompt note is mapped by
-// its program (an instrument announced in the prompt - a seeded channel - has
-// no notes to vote with), else by the track order (snippet track k plays
-// prompt.channels[k-1], and the Space's remap keeps that order). `out` must be
-// sorted by tick; \a outPrograms = output channel -> its first program change.
+// unmatched candidate wins; drums only with drums) are flagged isPrompt;
+// every other note gets the document channel it belongs to. Each prompt match
+// votes "output channel X is document channel Y"; an output channel without a
+// prompt note is mapped by its program (an instrument announced in the prompt
+// - a seeded channel - has no notes to vote with), else by the track order -
+// never across the drum channel. midi-composer numbers the prompt's channels
+// anew and orders its tracks by those numbers (MidiSnippet::modelTrackOrder:
+// the drums behind up to nine pitched channels); an output in the document's
+// own channels (Orpheus, rewritten by OrpheusConvert) keeps the snippet's
+// order. `out` must be sorted by tick; \a outPrograms = output channel -> its
+// first program change.
 MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, int generatedTpq,
                        const QHash<int, int> &outPrograms) {
     MatchStats stats;
     const int srcTpq = prompt.ticksPerQuarter > 0 ? prompt.ticksPerQuarter : 192;
     const double tolerance = double(generatedTpq) / 16.0 + 0.5;
+    // Which track order the output has: midi-composer's renumbering shows as
+    // notes on a channel the prompt does not have but the remap gives out.
+    QSet<int> outChannels;
+    for (const OutNote &o : out) {
+        outChannels.insert(o.channel);
+    }
+    const QHash<int, int> remap = MidiSnippet::modelChannels(prompt.channels);
+    QSet<int> remapValues;
+    for (int value : remap) {
+        remapValues.insert(value);
+    }
+    bool renumbered = false;
+    for (int ch : outChannels) {
+        renumbered = renumbered || (!prompt.channels.contains(ch) && remapValues.contains(ch));
+    }
+    const QList<int> trackOrder = renumbered ? MidiSnippet::modelTrackOrder(prompt.channels) : prompt.channels;
     QHash<int, QHash<int, int>> votes; // output channel -> document channel -> count
     QList<MidiSnippet::PromptNote> promptNotes = prompt.notes;
     std::sort(promptNotes.begin(), promptNotes.end(),
@@ -61,9 +82,10 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
     for (const MidiSnippet::PromptNote &pn : promptNotes) {
         const double expected = double(pn.tick) * double(generatedTpq) / double(srcTpq);
         // Instruments in unison share pitch and tick: among equally close
-        // candidates the one on this channel's snippet track wins, so the
+        // candidates the one on this channel's own output track wins, so the
         // votes do not swap the doubled instruments.
-        const int promptTrack = int(prompt.channels.indexOf(pn.channel)) + 1;
+        const int promptTrack = int(trackOrder.indexOf(pn.channel)) + 1;
+        const bool drumNote = pn.channel == 9;
         int best = -1;
         double bestDistance = tolerance;
         bool bestOnTrack = false;
@@ -79,8 +101,8 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
             if (double(o.tick) > expected + tolerance) {
                 break; // sorted by tick
             }
-            if (o.isPrompt || o.pitch != pn.pitch) {
-                continue;
+            if (o.isPrompt || o.pitch != pn.pitch || (o.channel == 9) != drumNote) {
+                continue; // a drum key is no pitch: drums match drums only
             }
             const double d = std::fabs(double(o.tick) - expected);
             const bool onTrack = promptTrack > 0 && o.trackIndex == promptTrack;
@@ -118,10 +140,6 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
     for (int ch : channelMap) {
         claimed.insert(ch);
     }
-    QSet<int> outChannels;
-    for (const OutNote &o : out) {
-        outChannels.insert(o.channel);
-    }
     for (int outCh : outChannels) {
         if (channelMap.contains(outCh)) {
             continue;
@@ -147,8 +165,12 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
             continue;
         }
         int target = channelMap.value(o.channel, -1);
-        if (target < 0 && o.trackIndex >= 1 && o.trackIndex <= prompt.channels.size()) {
-            target = prompt.channels.at(o.trackIndex - 1);
+        if (target < 0 && o.trackIndex >= 1 && o.trackIndex <= trackOrder.size()) {
+            target = trackOrder.at(o.trackIndex - 1);
+            if ((target == 9) != (o.channel == 9)) {
+                // drums never become a pitched part, nor a pitched part drums
+                target = o.channel == 9 && prompt.channels.contains(9) ? 9 : -1;
+            }
         }
         o.target = target;
     }
@@ -297,6 +319,11 @@ ParsedSmf parseSmf(const QByteArray &smf) {
 
 } // namespace
 
+QString GeneratedSplice::baseTrackName(const QString &name) {
+    static const QRegularExpression marks(QStringLiteral("(\\s+-\\s+gen\\s+v\\d+)+\\s*$"));
+    return QString(name).remove(marks).trimmed();
+}
+
 int GeneratedSplice::targetTick(int tick, int generatedTpq, int targetTpq, int windowStart) {
     if (generatedTpq <= 0) {
         return windowStart + tick;
@@ -371,7 +398,10 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
 
     for (auto it = byTarget.constBegin(); it != byTarget.constEnd(); ++it) {
         TrackImport::Track t;
-        QString base = prompt.trackNames.value(it.key());
+        // A track inserted by an earlier continuation is often the one the
+        // prompt's window found: its name loses the old marks instead of
+        // growing "Flute - gen v3 - gen v5 - gen v2".
+        QString base = baseTrackName(prompt.trackNames.value(it.key()));
         if (base.isEmpty()) {
             base = tr("Channel %1").arg(it.key());
         }

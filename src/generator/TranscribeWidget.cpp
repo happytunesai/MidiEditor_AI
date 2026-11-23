@@ -77,26 +77,10 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     loadSettings();
 
     TranscribeService *service = TranscribeService::instance();
-    // one model job at a time: both would want the same processor or graphics card
-    service->setBlocker([]() {
-        // tools reach the service without the tab: the session rule holds for them too
-        const QString live = GeneratorService::instance()->liveSessionRefusal();
-        if (!live.isEmpty())
-            return live;
-        // a song build is busy between its sections too (the language model picks)
-        if (SongBuilder::instance()->isRunning())
-            return tr("A song is being built - wait for it or stop it first.");
-        if (GeneratorService::instance()->isWindingDown())
-            return tr("The cancelled generation is still stopping - try again in a moment.");
-        return GeneratorService::instance()->isBusy()
-                   ? tr("The MidiCreator is generating - wait for it or cancel it first.") : QString();
-    });
-    GeneratorService::instance()->setBlocker([]() {
-        if (TranscribeService::instance()->isWindingDown())
-            return tr("The cancelled transcription is still finishing its last step - try again in a moment.");
-        return TranscribeService::instance()->isBusy()
-                   ? tr("A transcription is running - wait for it or cancel it in the Transcribe tab.") : QString();
-    });
+    // Only work on this PC shuts other work on this PC out (the session rule
+    // and a song build's turns included): the rule lives with the generator,
+    // so tools that reach the transcriber without this tab follow it too.
+    GeneratorService::coordinateLocalJobs();
     TranscribeTools::install();   // transcribe_audio & co. for MidiPilot's agent and MCP clients
     connect(service, &TranscribeService::started, this, [this]() { updateUi(); });
     connect(service, &TranscribeService::statusChanged, this, [this](const QString &text) { setStatus(text); });
@@ -401,10 +385,21 @@ void TranscribeWidget::buildUi() {
                                  "quieter ones) - to listen to them, check them in the velocity lane, or ask "
                                  "MidiPilot about \"the selected notes\". Needs several readings and \"Unsure "
                                  "notes quieter\"."));
-    connect(_selectUnsure, &QPushButton::clicked, this, &TranscribeWidget::selectUnsure);
+    connect(_selectUnsure, &QPushButton::clicked, this, [this]() { selectUnsure(); });
+    _checkRecording = new QPushButton(tr("Check..."), content);
+    _checkRecording->setToolTip(tr("Checks the transcription (or, when its tab is closed, the document in front) "
+                                   "against the recording: the notes no reading has and the notes several readings "
+                                   "heard that are missing - and removes or adds them on request, one undo step. "
+                                   "Needs no AI provider."));
+    connect(_checkRecording, &QPushButton::clicked, this, [this]() {
+        if (!_mainWindow) return;
+        MidiFile *result = static_cast<MidiFile *>(TranscribeService::instance()->resultDocument());
+        _mainWindow->checkAgainstRecording(result && _mainWindow->isDocumentOpen(result) ? result : nullptr);
+    });
     buttons->addWidget(_start, 1);
     buttons->addWidget(_cancel);
     buttons->addWidget(_selectUnsure);
+    buttons->addWidget(_checkRecording);
     buttons->addWidget(_open);
     root->addLayout(buttons);
 
@@ -557,6 +552,10 @@ void TranscribeWidget::updateUi() {
     _open->setEnabled(!busy && !TranscribeService::instance()->lastResult().midi.isEmpty());
     _selectUnsure->setEnabled(!busy && TranscribeService::unsureNotes(TranscribeService::instance()->lastResult()) > 0
                               && TranscribeService::instance()->resultDocument());
+    // something to check, and readings to check it against or a model to make them
+    _checkRecording->setEnabled(!busy && _mainWindow && _mainWindow->getFile()
+                                && (!TranscribeService::instance()->evidence().readings.isEmpty()
+                                    || (runnable && hasModel)));
 }
 
 void TranscribeWidget::setStatus(const QString &text, bool error) {
@@ -743,17 +742,22 @@ void TranscribeWidget::openResult() {
     updateUi();
 }
 
-void TranscribeWidget::selectUnsure() {
+QString TranscribeWidget::selectUnsure() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     MidiFile *file = static_cast<MidiFile *>(TranscribeService::instance()->resultDocument());
     if (!file || !_mainWindow || !_mainWindow->isDocumentOpen(file)) {
-        setStatus(tr("The transcription's tab was closed - \"Open Again\" opens it once more."), true);
+        const QString closed = tr("The transcription's tab was closed - \"Open Again\" opens it once more.");
+        setStatus(closed, true);
         updateUi();
-        return;
+        return closed;
     }
-    // its tab in front: the selection is the active document's
-    const int index = _mainWindow->documentListIndexOf(file);
-    if (index < 0 || !_mainWindow->activateDocumentByListIndex(index)) return;
+    // its tab in front: the selection is the active document's - activated only when it
+    // is not in front already (activating again rebinds every panel for nothing)
+    if (_mainWindow->getFile() != file) {
+        const int index = _mainWindow->documentListIndexOf(file);
+        if (index < 0 || !_mainWindow->activateDocumentByListIndex(index))
+            return tr("The transcription's tab could not be brought to the front.");
+    }
     TranscribeMidi::Options written;
     written.readings = r.mergedReadings;
     const int full = TranscribeMidi::velocityFor(r.mergedReadings, written);   // what every reading had
@@ -777,10 +781,12 @@ void TranscribeWidget::selectUnsure() {
     if (unsure.isEmpty()) {
         // nothing to select: no undo step either (a new one would drop the redo history
         // and mark the document changed for nothing)
-        setStatus(hidden > 0 ? tr("The %n unsure note(s) are on hidden channels or tracks - show them to select "
-                                  "them.", nullptr, hidden)
-                             : tr("No note of the transcription is below full velocity (%1) any more.").arg(full));
-        return;
+        const QString none = hidden > 0 ? tr("The %n unsure note(s) are on hidden channels or tracks - show them to "
+                                             "select them.", nullptr, hidden)
+                                        : tr("No note of the transcription is below full velocity (%1) any more.")
+                                              .arg(full);
+        setStatus(none);
+        return none;
     }
     file->protocol()->startNewAction(tr("Select unsure notes"));
     EventTool::batchSelectEvents(unsure);
@@ -789,6 +795,7 @@ void TranscribeWidget::selectUnsure() {
                       "lane, or ask MidiPilot about \"the selected notes\".", nullptr, int(unsure.size())).arg(full);
     if (hidden > 0) text += QLatin1Char(' ') + tr("%n more on hidden channels or tracks were left out.", nullptr, hidden);
     setStatus(text);
+    return text;
 }
 
 void TranscribeWidget::showEvent(QShowEvent *event) {

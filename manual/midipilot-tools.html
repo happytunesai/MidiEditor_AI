@@ -163,7 +163,7 @@ clients read the whole guide as the resource <code>midi://midicreator-guide</cod
 <tr><th>Tool</th><th>Description</th></tr>
 <tr><td><code>generate_midi</code></td><td>One generator run: continue the music of the document (the bars before a position, the selection, or a tick range, optionally only some tracks) or compose inside a frame (instruments, drum kit, tempo, time signature, key). Returns the variants with a summary each - new notes, first and last bar, and per channel the note count, range, polyphony, how many different pitches it uses and whether it repeats a short figure all the time; for the drums which parts play (kick, snare, hi-hats, cymbals, toms); and which channels double each other in octaves or move in the same rhythm - and the seed that was used. Nothing in the document changes.</td></tr>
 <tr><td><code>get_generated_variant</code></td><td>Read the notes of one variant - bar, tick, channel, pitch, velocity, duration - to check it against the request before applying it</td></tr>
-<tr><td><code>apply_generated_variant</code></td><td>Insert a continuation into the document as new tracks (one undo step), or open any variant as a new tab</td></tr>
+<tr><td><code>apply_generated_variant</code></td><td>Insert a continuation into the tracks that play its channels (one undo step), or open any variant as a new tab</td></tr>
 <tr><td><code>plan_song</code></td><td>Let the editor's own planner - the language model chosen in the <a href="song-plan.html">Song Plan</a> tab, with its planning rules - turn a description (style, song, what to exclude, length, weirdness, accuracy) into a song plan. The plan shows in the Song Plan tab while it is written and lands in its recent plans.</td></tr>
 <tr><td><code>change_song_plan</code></td><td>Let the planner change a plan as described in words, for example "longer chorus, add a breakdown after chorus 2"; returns the complete new plan</td></tr>
 <tr><td><code>build_song</code></td><td>Build a whole song from a plan of sections - from <code>plan_song</code> or written by the AI itself; see <a href="song-plan.html">Song Plan</a>. Like the tab it can let the language model pick each section's variant (with style and exclude), or wait for you to listen and pick in the pick window. The song opens as a new tab, each section one undo step.</td></tr>
@@ -191,15 +191,25 @@ started on, and the answer says so when the AI is working on another one.
 <p>
 A transcription or a song build can take many minutes, while an MCP client waits for a tool call only
 so long. So that the AI is not left without an answer, a tool that is not finished after 45 seconds
-answers with the status <b>running</b>: the job's number, how long it has been running, and the
-progress line and percentage the editor shows. The job goes on in the editor. MCP clients get one
-more tool for what follows:
+answers with the status <b>running</b>: the job's number (<code>taskId</code>), how long it has been
+running, and the progress line and percentage the editor shows. The job goes on in the editor. MCP
+clients get two more tools for what follows:
 </p>
 
 <table>
 <tr><th>Tool</th><th>Description</th></tr>
 <tr><td><code>get_job_status</code></td><td>The state of a long-running job. While it runs: status <b>running</b> with the progress. Once it is finished: status <b>done</b> with the result of the tool that started it. It waits for the end for up to <code>waitSeconds</code> (45 by default), so the AI can wait in a few calls instead of asking again and again. It also answers after a tool call timed out on the client's side.</td></tr>
+<tr><td><code>cancel_job</code></td><td>Stops a long-running job, as <b>Stop</b> in the editor would: a generation, a plan request, a song build, a transcription or a comparison. What a stopped song build already wrote stays in its tab, and the Song Plan tab can resume it.</td></tr>
 </table>
+
+<p>
+Both take the <code>taskId</code> of the <b>running</b> answer (<code>jobId</code> is accepted as its
+older name) and reach only the jobs the client's own MCP session started - another connected client
+never receives or stops them. The <code>jobId</code> inside a <code>generate_midi</code> result is a
+different number: the one <code>get_generated_variant</code> and <code>apply_generated_variant</code>
+take. When a client ends its session, its jobs that are still running are stopped; a session that
+only times out leaves them running in the editor.
+</p>
 
 <p>
 MidiPilot's own Agent mode waits for a job without a limit and needs none of this.

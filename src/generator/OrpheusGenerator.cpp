@@ -1,5 +1,6 @@
 #include "OrpheusGenerator.h"
 
+#include "GeneratorLog.h"
 #include "NativeRuntime.h"
 #include "OrtShared.h"
 
@@ -108,6 +109,25 @@ QVector<int> OrpheusGenerator::windowed(const QVector<int> &prime, int window) {
     return out;
 }
 
+std::vector<int> OrpheusGenerator::allowedTokens(const QVector<int> &sequence, int pos, int first, int last,
+                                                 const std::vector<char> &pending) {
+    // Never two notes of one instrument on one pitch in a chord. A chord's
+    // order is not by pitch alone (drums come last on a tick, and a note keeps
+    // the place of its pitch's first appearance), so its known tones can come
+    // after the drawn one as well as before it.
+    std::vector<int> chord;
+    for (int k = pos - 1; k >= 0 && k < sequence.size() && !isTime(sequence[k]); --k)
+        if (isNote(sequence[k])) chord.push_back(sequence[k]);
+    for (int k = pos + 1; k < sequence.size() && !isTime(sequence[k]); ++k) {
+        if (size_t(k) < pending.size() && pending[size_t(k)]) continue;  // drawn later, it avoids this one
+        if (isNote(sequence[k])) chord.push_back(sequence[k]);
+    }
+    std::vector<int> allowed;
+    for (int t = first; t <= last; ++t)
+        if (std::find(chord.begin(), chord.end(), t) == chord.end()) allowed.push_back(t);
+    return allowed;
+}
+
 bool OrpheusGenerator::passesStop(int token, qint64 *elapsed, int stopAfterSteps) {
     if (!isTime(token)) return false;
     const qint64 before = *elapsed;
@@ -156,6 +176,7 @@ struct OrpheusGenerator::Private {
     QString folder;
     QString deviceNote;     // why the graphics card is not used although asked for
     bool wantedGpu = false; // what load() was asked for (a fallback keeps it)
+    int deviceCheck = 0;    // the device check the session was made after
     int layers = 0;
     int heads = 0;
     int headSize = 64;
@@ -167,62 +188,62 @@ struct OrpheusGenerator::Private {
     // The cache: per layer a key and a value buffer [batch, heads, maxLen, head]
     // that the model reads and writes in place (bound as input AND output) - in
     // main memory, or in the graphics card's (else every step would copy it).
-    struct Buffer {
-        char *data = nullptr;
-        Ort::Allocator *gpu = nullptr;
-        ~Buffer() {
-            if (gpu) gpu->Free(data);
-            else std::free(data);
-        }
-    };
-    std::unique_ptr<Ort::Allocator> gpuAllocator;
-    std::vector<std::unique_ptr<Buffer>> cache;
+    // Declared after the session: its buffers go before the session does.
+    OrtShared::KvCache cache;
     int batch = 0;
     int maxLen = 0;
+
+    // The binding of the last run, kept while the next one has the same rows:
+    // the cache and the logits stay where they are from one token to the next,
+    // so only the token, its position and the length are bound anew.
+    std::unique_ptr<Ort::IoBinding> binding;
+    std::vector<Ort::Value> bound;  // the tensors the binding refers to
+    int boundRows = 0;
+    float *boundLogits = nullptr;
 
     size_t element() const { return half ? 2 : 4; }
     size_t rowBytes() const { return size_t(heads) * size_t(maxLen) * size_t(headSize) * element(); }
 
-    Ort::MemoryInfo cacheMemory() const {
-        return cuda ? Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault)
-                    : Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+    /** Frees the cache (and the binding that refers to it). */
+    void releaseCache() noexcept {
+        binding.reset();
+        bound.clear();
+        boundRows = 0;
+        boundLogits = nullptr;
+        cache.clear();
     }
 
     bool allocate(int b, int len, QString *error) {
-        cache.clear();
+        releaseCache();
         batch = b;
         maxLen = len;
-        for (size_t i = 0; i < past.size(); ++i) {
-            auto buf = std::make_unique<Buffer>();
-            if (cuda) {
-                try {
-                    buf->data = static_cast<char *>(gpuAllocator->Alloc(size_t(b) * rowBytes()));
-                    buf->gpu = gpuAllocator.get();
-                } catch (const std::exception &) {
-                    buf->data = nullptr;
-                }
-            } else {
-                buf->data = static_cast<char *>(std::calloc(size_t(b), rowBytes()));  // zero pages, touched lazily
-            }
-            if (!buf->data) {
-                cache.clear();
-                *error = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB) - fewer variants or a "
-                                        "shorter prompt would fit. %3")
-                             .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
-                             .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0)
-                             .arg(NativeRuntime::memoryHint(cuda));
-                return false;
-            }
-            cache.push_back(std::move(buf));
-        }
-        return true;
+        if (cache.allocate(past.size(), size_t(b) * rowBytes())) return true;
+        // (the variants are always ten: only the prompt's length can make it smaller)
+        *error = OrtShared::cacheMemoryError(cuda, double(rowBytes()) * b * double(past.size()) / 1048576.0,
+                                             QStringLiteral("a shorter prompt would fit."));
+        return false;
     }
 
     /** One run: \a n tokens per row for the first \a rows rows, after \a pastLen
-     *  cached ones; logits of the last token per row into \a logits. */
-    void run(const std::vector<int64_t> &ids, int rows, int n, int pastLen, float *logits) {
+     *  cached ones; logits of the last token per row into \a logits. \a options
+     *  instead of the job's (which a stop request reaches). */
+    void run(const std::vector<int64_t> &ids, int rows, int n, int pastLen, float *logits,
+             const Ort::RunOptions *options = nullptr) {
         Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
-        Ort::IoBinding io(*session);
+        if (!binding || boundRows != rows || boundLogits != logits) {
+            binding.reset();
+            bound.clear();
+            binding = std::make_unique<Ort::IoBinding>(*session);
+            const int64_t kvShape[4] = {rows, heads, maxLen, headSize};
+            const auto type = half ? ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+            cache.bind(*binding, past, present, kvShape, 4, type, rowBytes() * size_t(rows), &bound);
+            const int64_t lgShape[2] = {rows, vocab};
+            bound.push_back(Ort::Value::CreateTensor<float>(cpu, logits, size_t(rows) * size_t(vocab), lgShape, 2));
+            binding->BindOutput("logits", bound.back());
+            boundRows = rows;
+            boundLogits = logits;
+        }
+        // bound anew for every run: an input in main memory is copied to the card when it is bound
         const int64_t idsShape[2] = {rows, n};
         Ort::Value idsValue = Ort::Value::CreateTensor<int64_t>(cpu, const_cast<int64_t *>(ids.data()), ids.size(),
                                                                 idsShape, 2);
@@ -231,35 +252,44 @@ struct OrpheusGenerator::Private {
         Ort::Value slValue = Ort::Value::CreateTensor<int32_t>(cpu, seqlens.data(), seqlens.size(), slShape, 1);
         int32_t total = int32_t(pastLen + n);
         Ort::Value totalValue = Ort::Value::CreateTensor<int32_t>(cpu, &total, 1, slShape, 0);  // a scalar
-        io.BindInput("input_ids", idsValue);
-        io.BindInput("seqlens_k", slValue);
-        io.BindInput("total_sequence_length", totalValue);
-        const int64_t kvShape[4] = {rows, heads, maxLen, headSize};
-        const auto type = half ? ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 : ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
-        const Ort::MemoryInfo kvMemory = cacheMemory();
-        std::vector<Ort::Value> kv;
-        kv.reserve(past.size());
-        for (size_t i = 0; i < past.size(); ++i) {
-            kv.push_back(Ort::Value::CreateTensor(kvMemory, cache[i]->data, rowBytes() * size_t(rows), kvShape, 4, type));
-            io.BindInput(past[i].c_str(), kv.back());
-            io.BindOutput(present[i].c_str(), kv.back());
-        }
-        const int64_t lgShape[2] = {rows, vocab};
-        Ort::Value lgValue = Ort::Value::CreateTensor<float>(cpu, logits, size_t(rows) * size_t(vocab), lgShape, 2);
-        io.BindOutput("logits", lgValue);
+        binding->BindInput("input_ids", idsValue);
+        binding->BindInput("seqlens_k", slValue);
+        binding->BindInput("total_sequence_length", totalValue);
         // the job's options: a stop request ends the run in flight (a prefill can take seconds)
-        session->Run(stop->options(), io);
+        session->Run(options ? *options : stop->options(), *binding);
+    }
+
+    /** After a run of the model: the cache goes, then one token on a cache of
+     *  a few positions, in a run that ends by giving back what the session's
+     *  memory pools still hold - the cache of ten variants and the prefill's
+     *  work, gigabytes after a long prompt, which the pools would otherwise
+     *  keep idle until the model is released. Whatever goes wrong here only
+     *  leaves the memory where it was. */
+    void giveBackMemory() noexcept {
+        releaseCache();
+        if (!session) return;
+        try {
+            QString ignored;
+            if (!allocate(1, 16, &ignored)) return;
+            const Ort::RunOptions options = OrtShared::shrinkingRunOptions(cuda);
+            std::vector<float> logits(static_cast<size_t>(vocab));
+            run({int64_t(kStart)}, 1, 1, 0, logits.data(), &options);
+        } catch (...) {
+            // the pools keep what they hold; the next run reuses it
+        }
+        releaseCache();
     }
 
     /** Row 0's first \a len positions into every other row. */
     void broadcastRow0(int len) {
         const size_t span = size_t(len) * size_t(headSize) * element();
         const size_t headBytes = size_t(maxLen) * size_t(headSize) * element();
-        for (auto &buf : cache) {
+        for (size_t i = 0; i < cache.count(); ++i) {
+            char *data = cache.data(i);
             for (int r = 1; r < batch; ++r)
                 for (int h = 0; h < heads; ++h)
-                    std::memcpy(buf->data + (size_t(r) * size_t(heads) + size_t(h)) * headBytes,
-                                buf->data + size_t(h) * headBytes, span);
+                    std::memcpy(data + (size_t(r) * size_t(heads) + size_t(h)) * headBytes,
+                                data + size_t(h) * headBytes, span);
         }
     }
 
@@ -273,10 +303,11 @@ struct OrpheusGenerator::Private {
         // row 0 has to be written: ONNX Runtime waits for its run itself, this makes sure of it
         if (fn.wait() != 0) return false;
         bool ok = true;
-        for (auto &buf : cache) {
+        for (size_t i = 0; i < cache.count(); ++i) {
+            char *data = cache.data(i);
             // per row a matrix: one line per head, of which the first len positions are copied
             for (int r = 1; r < batch && ok; ++r)
-                ok = fn.copy(buf->data + size_t(r) * rowBytes(), headBytes, buf->data, headBytes, span, size_t(heads),
+                ok = fn.copy(data + size_t(r) * rowBytes(), headBytes, data, headBytes, span, size_t(heads),
                              kDeviceToDevice) == 0;
         }
         // A copy within the card is only queued when the call returns, and not in
@@ -356,10 +387,11 @@ QString OrpheusGenerator::deviceNote() const {
     return d->deviceNote;
 }
 
-bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
+bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int deviceCheck) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
-    if (d->session && d->folder == folder && d->wantedGpu == gpu) return true;
+    if (d->session && d->folder == folder && OrtShared::keepLoaded(d->wantedGpu, d->cuda, d->deviceCheck, gpu, deviceCheck))
+        return true;
     if (!isModelFolder(folder)) {
         *error = QStringLiteral("No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
         return false;
@@ -378,44 +410,19 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
     if (!env) return false;
     if (cancelled()) return false;
     d->deviceNote.clear();
-    d->cache.clear();
-    d->gpuAllocator.reset();
+    d->releaseCache();
+    d->cache.reset();
     d->session.reset();
+    d->cuda = false;
     d->folder.clear();  // nothing is loaded until the new session stands (a cancel or an error ends here)
+    bool cuda = false;
     try {
-        Ort::SessionOptions options;
-        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        bool cuda = false;
-        if (gpu) {
-            try {
-                OrtCUDAProviderOptions cudaOptions;
-                cudaOptions.device_id = 0;
-                options.AppendExecutionProvider_CUDA(cudaOptions);
-                cuda = true;
-            } catch (const std::exception &e) {
-                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                    .arg(QString::fromLocal8Bit(e.what()));
-            }
-        }
-#ifdef _WIN32
-        const std::wstring path = modelPath(folder).toStdWString();
-#else
-        const std::string path = modelPath(folder).toStdString();
-#endif
-        std::unique_ptr<Ort::Session> session;
-        try {
-            session = std::make_unique<Ort::Session>(*env, path.c_str(), options);
-        } catch (const std::exception &e) {
-            if (!cuda) throw;
-            // e.g. a CUDA DLL that does not load: the processor instead
-            d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                .arg(QString::fromLocal8Bit(e.what()));
-            cuda = false;
-            if (cancelled()) return false;
-            Ort::SessionOptions cpuOptions;
-            cpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-            session = std::make_unique<Ort::Session>(*env, path.c_str(), cpuOptions);
-        }
+        // on the card when asked; when that fails (a CUDA DLL that does not load,
+        // a model that does not fit) the processor instead
+        QString note;
+        std::unique_ptr<Ort::Session> session = OrtShared::makeSession(
+            *env, modelPath(folder), gpu, &cuda, &note, [this]() { return d->stop->requested(); });
+        if (!session || cancelled()) return false;
         Ort::AllocatorWithDefaultOptions alloc;
         std::vector<std::string> past, present;
         bool ids = false, seqlens = false, total = false;
@@ -443,28 +450,34 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu) {
                                     "(GroupQueryAttention with a cache buffer).").arg(dir);
             return false;
         }
-        if (cuda) {
-            d->gpuAllocator = std::make_unique<Ort::Allocator>(
-                *session, Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault));
-        }
+        d->session = std::move(session);
+        d->cache.attach(*d->session, cuda);
         d->cuda = cuda;
         d->wantedGpu = gpu;
-        d->session = std::move(session);
+        d->deviceCheck = deviceCheck;
+        d->deviceNote = note;
         d->past = past;
         d->present = present;
         d->layers = int(past.size() / 2);
         d->heads = heads;
         d->headSize = headSize;
         d->half = half;
-        d->cache.clear();
         d->folder = folder;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "orpheus: device fallback -" << note;
+        qCInfo(generatorLog).noquote() << "orpheus: model" << QFileInfo(folder).fileName() << "loaded on the"
+                                       << (cuda ? "graphics card" : "processor");
         return true;
     } catch (const std::exception &e) {
-        *error = QStringLiteral("The model could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));
+        d->cache.reset();  // before the session its buffers come from
+        d->session.reset();
+        d->cuda = false;
+        *error = OrtShared::loadError(e, cuda);
         return false;
     }
 #else
     Q_UNUSED(dir);
+    Q_UNUSED(gpu);
+    Q_UNUSED(deviceCheck);
     *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
     return false;
 #endif
@@ -477,7 +490,11 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         *error = QStringLiteral("No model loaded.");
         return {};
     }
-    const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn, qMax(16, s.window));
+    // The graphics card's window is for the card: a model that runs on the
+    // processor (also one that fell back there when it was loaded) reads the
+    // processor's - the cache of ten variants and every step grow with it.
+    const int window = d->cuda ? s.window : qMin(s.window, int(kWindow));
+    const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn, qMax(16, window));
     const int B = qMax(1, s.batch), V = d->vocab;
     int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
     const bool stopping = s.stopAfterSteps > 0;
@@ -487,10 +504,15 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     // variants and reading the prompt take seconds on their own.
     const auto cancelled = [this, &stop, error]() {
         if (!stop->requested()) return false;
-        d->cache.clear();
+        d->releaseCache();
         *error = QStringLiteral("Cancelled.");
         return true;
     };
+    // however the run ends, the memory it took goes back (see giveBackMemory)
+    struct GiveBack {
+        Private *d;
+        ~GiveBack() { d->giveBackMemory(); }
+    } giveBack{d.get()};
     try {
         if (cancelled()) return {};
         bool allocated = d->allocate(B, int(prime.size()) + T + 1, error);
@@ -544,19 +566,18 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
             }
             if (stop->requested() || (progress && !progress(doneTokens, T))) {
                 *error = QStringLiteral("Cancelled.");
-                d->cache.clear();
+                d->releaseCache();
                 return {};
             }
             if (step + 1 == T || std::all_of(done.begin(), done.end(), [](bool v) { return v; })) break;
             d->run(next, B, 1, int(prime.size()) + step, logits.data());
         }
-        d->cache.clear();  // the cache of ten variants is large: give it back
     } catch (const std::exception &e) {
-        d->cache.clear();
+        d->releaseCache();
         // a run that was ended by the stop request fails with the runtime's own words for it
         *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Generation"),
-                                                             QString::fromLocal8Bit(e.what()), d->cuda);
+                                   : NativeRuntime::runError(QStringLiteral("Generation"), OrtShared::errorText(e),
+                                                             d->cuda);
         return {};
     }
     return out;
@@ -590,14 +611,22 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         return {};
     }
     QVector<QVector<int>> seqs(B, tokens);
+    // the positions still to be drawn: a chord's tone there is not known yet
+    std::vector<char> isMasked(size_t(tokens.size()), 0);
+    for (const Masked &m : masked) isMasked[size_t(m.index)] = 1;
     const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
     // asked before each long step, as in generate()
     const auto cancelled = [this, &stop, error]() {
         if (!stop->requested()) return false;
-        d->cache.clear();
+        d->releaseCache();
         *error = QStringLiteral("Cancelled.");
         return true;
     };
+    // however the run ends, the memory it took goes back (see giveBackMemory)
+    struct GiveBack {
+        Private *d;
+        ~GiveBack() { d->giveBackMemory(); }
+    } giveBack{d.get()};
     try {
         if (cancelled()) return {};
         if (!d->allocate(B, end + 1, error)) return {};
@@ -612,14 +641,9 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         for (int pos = first; pos < end; ++pos) {
             if (mi < masked.size() && masked[mi].index == pos) {
                 const Masked &m = masked[mi++];
+                isMasked[size_t(pos)] = 0;  // drawn now: the ones after it see its pitch
                 for (int r = 0; r < B; ++r) {
-                    // never two notes of one instrument on one pitch in a chord
-                    std::vector<int> chord;
-                    for (int k = pos - 1; k >= 0 && !isTime(seqs[r][k]); --k)
-                        if (isNote(seqs[r][k])) chord.push_back(seqs[r][k]);
-                    std::vector<int> allowed;
-                    for (int t = m.first; t <= m.last; ++t)
-                        if (std::find(chord.begin(), chord.end(), t) == chord.end()) allowed.push_back(t);
+                    std::vector<int> allowed = allowedTokens(seqs[r], pos, m.first, m.last, isMasked);
                     if (allowed.empty()) allowed.push_back(tokens[pos]);
                     seqs[r][pos] = sample(logits.data() + size_t(r) * size_t(V), V, s.temperature, s.topP, uni(rng),
                                           allowed);
@@ -627,7 +651,7 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
             }
             if (stop->requested() || (progress && !progress(pos - first + 1, end - first))) {
                 *error = QStringLiteral("Cancelled.");
-                d->cache.clear();
+                d->releaseCache();
                 return {};
             }
             if (pos + 1 == end) break;
@@ -641,12 +665,11 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
             for (int r = 0; r < B; ++r) column[size_t(r)] = seqs[r][pos];
             d->run(column, B, 1, pos, logits.data());
         }
-        d->cache.clear();
     } catch (const std::exception &e) {
-        d->cache.clear();
+        d->releaseCache();
         *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Re-pitching"),
-                                                             QString::fromLocal8Bit(e.what()), d->cuda);
+                                   : NativeRuntime::runError(QStringLiteral("Re-pitching"), OrtShared::errorText(e),
+                                                             d->cuda);
         return {};
     }
     return seqs;

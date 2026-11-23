@@ -276,8 +276,9 @@ it would stay: the old notes of those bars on the written channels go out, the v
 in. <b>Play Alone</b> plays only those bars; <b>Play in Context</b> plays bars of the piece before
 them and, where the piece goes on, after them.</li>
 <li><b>Use This Variant</b> keeps it, <b>Keep None</b> leaves the bars as they were, <b>Generate
-Again</b> asks for new variants. MidiPilot hears what you decided and answers briefly - after
-<b>Keep None</b> it asks what should be different.</li>
+Again</b> asks for new variants. When that new run fails (the GPU quota, a busy Space), the variants
+that were on offer come back and the window says why. MidiPilot hears what you decided and answers
+briefly - after <b>Keep None</b> it asks what should be different.</li>
 </ol>
 
 <p>
@@ -294,6 +295,14 @@ looks further back across the rest to the music before it. Only when nothing pla
 at the start of a piece - the bars are composed new in the document's tempo, meter and key. When the
 bars before cannot be read for another reason (for example, too many notes for the model), MidiPilot
 says so instead of composing something unrelated.
+</p>
+
+<p>
+Composing, the model writes one part per instrument, and each written channel takes one part. Of two
+written channels with the same instrument - the two hands of a piano on two channels, two violins -
+only the first is written; the other keeps its notes, and MidiPilot hears which channel that was. An
+extra instrument the model adds on its own stays out of the bars instead of landing on another
+instrument's track, and MidiPilot hears that too.
 </p>
 
 <p>
@@ -338,7 +347,8 @@ vocal notes of the intro</i>. MidiPilot first adds an empty track with that inst
 channel (in FFXIV mode named after the game's instrument), then lets the model write only that part
 for the bars; the other notes stay as they are. Where music comes before the bars, the model continues
 it with the new instrument joining; at the start of a piece it composes the part in the document's
-tempo, meter and key.
+tempo, meter and key. When you keep none of the variants, the empty track is removed again, so the
+piece is as it was (one undo step brings the track back).
 </p>
 
 <p>

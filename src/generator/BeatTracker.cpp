@@ -1,5 +1,6 @@
 #include "BeatTracker.h"
 
+#include "GeneratorLog.h"
 #include "NativeRuntime.h"
 #include "OrtShared.h"
 
@@ -206,43 +207,16 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
     }
     unload();
     d->deviceNote.clear();
+    bool cuda = false;
     try {
-        Ort::SessionOptions cpuOptions;
-        cpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        Ort::SessionOptions options;
-        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        bool cuda = false;
-        if (gpu) {
-            try {
-                OrtCUDAProviderOptions cudaOptions;
-                cudaOptions.device_id = 0;
-                options.AppendExecutionProvider_CUDA(cudaOptions);
-                cuda = true;
-            } catch (const std::exception &e) {
-                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                    .arg(QString::fromLocal8Bit(e.what()));
-            }
-        }
-#ifdef _WIN32
-        const std::wstring front = frontendPath(folder).toStdWString();
-        const std::wstring net = modelPath(folder).toStdWString();
-#else
-        const std::string front = frontendPath(folder).toStdString();
-        const std::string net = modelPath(folder).toStdString();
-#endif
-        auto frontend = std::make_unique<Ort::Session>(*env, front.c_str(), cpuOptions);
+        auto frontend = OrtShared::makeSession(*env, frontendPath(folder), false, nullptr, nullptr);
         if (cancelled()) return false;
-        std::unique_ptr<Ort::Session> model;
-        try {
-            model = std::make_unique<Ort::Session>(*env, net.c_str(), options);
-        } catch (const std::exception &e) {
-            if (!cuda) throw;
-            d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                .arg(QString::fromLocal8Bit(e.what()));
-            cuda = false;
-            if (cancelled()) return false;
-            model = std::make_unique<Ort::Session>(*env, net.c_str(), cpuOptions);
-        }
+        QString note;
+        std::unique_ptr<Ort::Session> model = OrtShared::makeSession(*env, modelPath(folder), gpu, &cuda, &note,
+                                                                     [this]() { return d->stop->requested(); });
+        if (!model || cancelled()) return false;
+        d->deviceNote = note;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "beats: device fallback -" << note;
         d->cuda = cuda;
         d->wantedGpu = gpu;
         d->frontend = std::move(frontend);
@@ -257,7 +231,7 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
         return true;
     } catch (const std::exception &e) {
         unload();
-        *error = QStringLiteral("The beat tracker could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = OrtShared::loadError(e, cuda, QStringLiteral("The beat tracker"));
         return false;
     }
 #else
@@ -270,8 +244,36 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
 
 bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
                         const std::function<bool(double)> &keepGoing, QString *error) {
+    bool modelFailed = false;
+    if (trackOnce(samples, beats, downbeats, keepGoing, error, &modelFailed)) return true;
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    // The graphics card failed while the model ran (its memory taken by another
+    // program, a driver error): on the processor the model needs a few seconds
+    // per minute of audio, so it runs there once more rather than the result
+    // losing its tempo, bars and snapping.
+    if (!modelFailed || !d->cuda || d->stop->requested()) return false;
+    const QString cardError = *error;
+    const QString folder = d->folder;
+    qCInfo(generatorLog).noquote() << "beats: the graphics card failed during the run, again on the processor -"
+                                   << cardError;
+    QString why;
+    if (!load(folder, &why, false)) {
+        *error = cardError;
+        return false;
+    }
+    d->deviceNote = QStringLiteral("The graphics card failed during tempo detection - it ran on the processor.");
+    return trackOnce(samples, beats, downbeats, keepGoing, error, &modelFailed);
+#else
+    return false;
+#endif
+}
+
+bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<double> *beats,
+                            std::vector<double> *downbeats, const std::function<bool(double)> &keepGoing,
+                            QString *error, bool *modelFailed) {
     beats->clear();
     downbeats->clear();
+    *modelFailed = false;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->model) {
         *error = QStringLiteral("No beat tracker loaded.");
@@ -369,9 +371,10 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
         return true;
     } catch (const std::exception &e) {
         // a run that was ended by the stop request fails with the runtime's own words for it
+        *modelFailed = !stop->requested();
         *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Tempo detection"),
-                                                             QString::fromLocal8Bit(e.what()), d->cuda);
+                                   : NativeRuntime::runError(QStringLiteral("Tempo detection"), OrtShared::errorText(e),
+                                                             d->cuda);
         return false;
     }
 #else

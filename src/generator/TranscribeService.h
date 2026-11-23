@@ -106,9 +106,16 @@ public:
         qint64 size = 0;           ///< of the file, and
         QDateTime modified;        ///< its date: another file under the same name is not this one
         QString modelFolder;
-        QStringList instruments;   ///< the list the readings were limited to (empty = none)
+        QStringList instruments;   ///< the list the limited readings had (empty = none; see limits)
         double audioSeconds = 0.0;
         QList<QList<MuScriptorTokens::Note>> readings;
+        /** Per reading: the seconds of silence it was read with (readingShift()). */
+        QList<double> shifts;
+        /** Per reading: the instruments it could write - empty for a reading the
+         *  model was free in. A reading limited to a list cannot have a note of
+         *  another instrument (no drum hit unless "drums" is listed): a check
+         *  must not count such a note as unheard by it. */
+        QList<QStringList> limits;
     };
 
     struct Result {
@@ -167,6 +174,10 @@ public:
     void cancel();
     /** Asked before a start: a non-empty answer is the reason not to. */
     void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
+    /** Called when a job is about to start (every check passed), before its
+     *  models load: the generator gives idle models' memory back
+     *  (GeneratorService::coordinateLocalJobs). */
+    void setBeforeStart(std::function<void()> hook) { _beforeStart = std::move(hook); }
     /** The last finished job (empty midi when there is none). */
     const Result &lastResult() const { return _result; }
     const Evidence &evidence() const { return _evidence; }
@@ -188,6 +199,19 @@ public:
      *  NativeModels::transcribers(); empty = whichever), in at least
      *  \a readings readings? */
     bool hasEvidenceFor(const QString &audioPath, const QString &model, int readings) const;
+    /** \a evidence is of the recording at \a audioPath as it is now (the same
+     *  file, size and date), heard by the model in \a modelFolder. */
+    static bool sameRecording(const Evidence &evidence, const QString &audioPath, const QString &modelFolder);
+    /** For a listenOnly job of \a readings readings: per reading k, the index of
+     *  a reading of \a previous (the same recording and model - the caller
+     *  checks that) that was made free with readingShift(k, \a readings) - it
+     *  is taken instead of running the model again (greedy decoding of the
+     *  same samples gives the same notes); -1 = it has to be made. */
+    static QList<int> reusableReadings(const Evidence &previous, int readings);
+    /** The readings a comparison asking for \a wanted of them uses, as indexes
+     *  into \a evidence: the free ones first (they could hear every
+     *  instrument), then those limited to a list, each in its order. */
+    static QList<int> readingsToCompare(const Evidence &evidence, int wanted);
 
     /** The endings of the audio files this installation reads. Which formats
      *  Qt Multimedia decodes depends on the backend it runs with - its own
@@ -295,6 +319,7 @@ private:
     std::shared_ptr<OrtShared::Interrupt> _stop;
     std::shared_ptr<MuScriptorGenerator> _generator;
     std::function<QString()> _blocker;
+    std::function<void()> _beforeStart;
 };
 
 #endif // TRANSCRIBESERVICE_H

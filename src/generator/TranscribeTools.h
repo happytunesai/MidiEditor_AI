@@ -62,6 +62,17 @@ struct Comparison {
 /** Empty string = fine, else the error for the caller. */
 QString comparisonFromArgs(const QJsonObject &args, Comparison *comparison);
 
+/** \a file checked against a recording - the tool's work, and the check
+ *  dialog's: at once when readings of the recording exist (TranscribeService::
+ *  evidence(), the free ones first), else after a listenOnly job that makes
+ *  the missing ones. \a done gets TranscribeCheck::run()'s answer or an error,
+ *  never inside this call. The edits go to \a file alone, whichever tab is in
+ *  front by then; a file closed meanwhile gets an error. Refused during a live
+ *  collaboration session. \a actor names it in the undo history (and as the
+ *  job's source). Returns what cancels it - without waiting, a no-op once done. */
+std::function<void()> startComparison(const Comparison &comparison, MidiFile *file, const QString &actor,
+                                      std::function<void(const QJsonObject &)> done);
+
 } // namespace TranscribeTools
 
 #endif // TRANSCRIBETOOLS_H

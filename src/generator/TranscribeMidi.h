@@ -108,6 +108,10 @@ struct Timed {
     /** The bars of another length that keep the bar lines on the downbeats. */
     std::vector<BeatGrid::BarShift> barShifts;
     double barOffset = 0.0;   ///< seconds the music starts later in the file than in the recording
+    /** The notes were snapped onto this many steps per beat (0 = not snapped),
+     *  \a snapStrength of the way. */
+    int snapSubdivision = 0;
+    double snapStrength = 0.0;
     QList<TimedNote> notes;
 };
 
@@ -124,9 +128,17 @@ QList<Track> layout(const Timed &timed);
  *  time signature (and its changes) and - when the music was delayed - a marker
  *  "muscriptor:bar_offset=<seconds>" as the original writes it; and, the
  *  editor's own, "muscriptor:onset_delay=<seconds>" when the notes were moved
- *  back onto the beats. A note of the recording's second s sits at
- *  s - onset_delay + bar_offset of the file (before any snapping). */
+ *  back onto the beats and snapMarker() when they were snapped. A note of the
+ *  recording's second s sits at s - onset_delay + bar_offset of the file
+ *  (before any snapping). */
 QByteArray writeTimed(const Timed &timed, const Options &options);
+
+/** The marker of a snapped file, "muscriptor:snap=1/<subdivision>,<strength>":
+ *  a check against the recording reads from it how far a note may have been
+ *  moved off the time it was heard at (half a step times the strength). */
+QString snapMarker(int subdivision, double strength);
+/** snapMarker()'s values from a marker's \a text; false for any other text. */
+bool parseSnapMarker(const QString &text, int *subdivision, double *strength);
 
 } // namespace TranscribeMidi
 

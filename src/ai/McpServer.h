@@ -191,6 +191,16 @@ private:
     void answerJobWaiter(const JobWaiter &waiter);
     /** The tool get_job_status. */
     QJsonObject jobStatusCall(const QJsonObject &args, Session &session);
+    /** The tool cancel_job. */
+    QJsonObject cancelJobCall(const QJsonObject &args, Session &session);
+    /** The job a get_job_status / cancel_job call names (taskId, or jobId by
+     *  its older name), in \a session only; null with \a answer (and
+     *  \a isError) filled when there is none. */
+    const McpAsyncJobs::Job *requestedJob(const QJsonObject &args, const Session &session, QJsonObject *answer,
+                                          bool *isError);
+    /** Ends \a sessionId's running job \a jobId as cancelled (\a reason), stops
+     *  it in the editor through its cancel handle and answers its waiters. */
+    void cancelJob(int jobId, const QString &sessionId, const QString &reason);
     /** The editor's status lines become the running jobs' progress. */
     void connectJobProgress();
 

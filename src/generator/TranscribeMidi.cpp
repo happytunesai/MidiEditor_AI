@@ -298,8 +298,14 @@ Timed layoutTimed(const QList<Note> &notesIn, const BeatGrid::Grid *detected, co
         n.onset = timeline.beatsAt(n.onset);
         n.offset = timeline.beatsAt(n.offset);
     }
-    if (gridOptions.quantize && grid.subdivision > 0)
+    if (gridOptions.quantize && grid.subdivision > 0) {
         notes = quantized(notes, 1.0 / grid.subdivision, gridOptions.strength);
+        // the file says so: a check against the recording must allow for the moved starts
+        if (gridOptions.strength > 0.0) {
+            timed.snapSubdivision = grid.subdivision;
+            timed.snapStrength = gridOptions.strength;
+        }
+    }
 
     timed.tempoChanges = timeline.tempoChanges(ticksPerQuarter);
     timed.beatsPerBar = grid.beatsPerBar;
@@ -326,6 +332,8 @@ QByteArray writeTimed(const Timed &timed, const Options &options) {
     if (timed.barOffset != 0.0) markers << QStringLiteral("muscriptor:bar_offset=%1").arg(timed.barOffset, 0, 'f', 4);
     if (timed.grid.onsetDelay != 0.0)
         markers << QStringLiteral("muscriptor:onset_delay=%1").arg(timed.grid.onsetDelay, 0, 'f', 4);
+    if (timed.snapSubdivision > 0 && timed.snapStrength > 0.0)
+        markers << snapMarker(timed.snapSubdivision, timed.snapStrength);
     std::vector<std::pair<int, int>> meters;
     if (timed.beatsPerBar > 0) {
         meters.push_back({0, timed.beatsPerBar});
@@ -336,6 +344,29 @@ QByteArray writeTimed(const Timed &timed, const Options &options) {
         }
     }
     return writeTicks(timed.notes, timed.tempoChanges, meters, markers, options);
+}
+
+namespace {
+const QLatin1String kSnapMarker("muscriptor:snap=1/");
+} // namespace
+
+QString snapMarker(int subdivision, double strength) {
+    return kSnapMarker + QString::number(qMax(1, subdivision)) + QLatin1Char(',')
+           + QString::number(qBound(0.0, strength, 1.0), 'f', 2);
+}
+
+bool parseSnapMarker(const QString &text, int *subdivision, double *strength) {
+    if (!text.startsWith(kSnapMarker)) return false;
+    const QStringList parts = text.mid(kSnapMarker.size()).trimmed().split(QLatin1Char(','));
+    if (parts.size() != 2) return false;
+    bool okSteps = false, okStrength = false;
+    const int steps = parts.at(0).trimmed().toInt(&okSteps);
+    const double share = parts.at(1).trimmed().toDouble(&okStrength);
+    // a hand-edited marker must not widen the check without bound
+    if (!okSteps || !okStrength || steps < 1 || steps > 64 || share <= 0.0 || share > 1.0) return false;
+    if (subdivision) *subdivision = steps;
+    if (strength) *strength = share;
+    return true;
 }
 
 } // namespace TranscribeMidi

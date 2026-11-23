@@ -13,10 +13,14 @@
 
 #include <QHash>
 #include <QList>
+#include <QMultiHash>
 #include <QPair>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
+
+#include <functional>
 
 namespace ResourceStats {
 
@@ -78,8 +82,23 @@ QString engineLabel(const QString &type);
 
 /** True for hosts on this machine (localhost, 127.x.x.x, ::1, 0.0.0.0). */
 bool isLocalHost(const QString &host);
+/** The same, and also one of \a ownHosts: this machine's own addresses and
+ *  name (its network interfaces' IPs, its host name) - a server the user
+ *  addressed by the PC's LAN IP runs here all the same. */
+bool isLocalHost(const QString &host, const QStringList &ownHosts);
 /** The TCP port of a server on this machine, -1 for a remote or invalid URL. */
 int localPort(const QUrl &url);
+/** The same with this machine's own addresses and name (isLocalHost()). */
+int localPort(const QUrl &url, const QStringList &ownHosts);
+
+/** \a root and every process below it, from a process snapshot's parent ->
+ *  child edges (\a children). An edge counts only when the child started
+ *  after its parent (\a startedAt: start time, 0 = unknown, which counts):
+ *  Windows hands the PID of an ended parent to a new process, and the
+ *  processes the old one left behind would otherwise pass for the new
+ *  owner's children. A reused PID cannot make it loop. */
+QList<quint32> processTree(const QMultiHash<quint32, quint32> &children, quint32 root,
+                           const std::function<quint64(quint32)> &startedAt);
 
 /** "9.7 GB", "512 MB", "0 MB". */
 QString formatBytes(qint64 bytes);

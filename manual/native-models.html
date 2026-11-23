@@ -130,11 +130,19 @@ model manager asks whether to fetch it, and continues with the model afterwards.
 The runtime comes from the project's Hugging Face account
 (<a href="https://huggingface.co/happytunesai/onnxruntime-windows" target="_blank" rel="noopener noreferrer">happytunesai/onnxruntime-windows</a>),
 like the models: Microsoft's files, unchanged. It is stored in the editor's data folder and stays there
-when the editor is updated. Every
+when the editor is updated in place. Every
 downloaded file is checked against its checksum before the editor uses it, and a broken-off download
 continues where it stopped, as with the models. ONNX Runtime's license and third-party notices are
 downloaded with the runtime and placed next to it. After adding graphics card
-support to a runtime that is already in use, restart the editor.
+support to a runtime that is already in use, restart the editor - until then the graphics card box
+says so.
+</p>
+
+<p>
+If a file of the runtime gets damaged on the disk, the runtime does not pass its check when a model is
+loaded. The model manager then names the runtime's folder and offers the download again
+(<b>Download runtime again</b> or <b>Download graphics card support again</b>); the new download
+replaces the damaged files.
 </p>
 
 <hr>
@@ -169,9 +177,18 @@ going to a Space.
 </p>
 
 <p>
-In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. The
-transcription models are listed on the Transcribe tab; the beat tracker is used by that tab without
-appearing in a list.
+In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. A model
+you found or entered that has the same name as another model in the list also names its author, for
+example <b>Music-Llama (someone) (native)</b>, so no two entries look alike and each name always runs
+the same model. The transcription models are listed on the Transcribe tab; the beat tracker is used by
+that tab without appearing in a list.
+</p>
+
+<p>
+Size, license and availability come from Hugging Face. When it cannot be reached - the PC is offline,
+or Hugging Face is busy - an installed model says <b>installed (Hugging Face not reachable)</b> and
+still runs; the manager asks again by itself a moment later, and <b>Refresh</b> asks again at once.
+Only a model that Hugging Face reports as removed says <b>no longer on Hugging Face</b>.
 </p>
 
 <hr>
@@ -205,11 +222,27 @@ files that passed the check stay - a broken download never ends up as a model th
 
 <table class="info-table">
 <tr><th>Button</th><th>What it does</th></tr>
-<tr><td><b>Delete</b></td><td>Removes a downloaded model from this PC. It can be downloaded again later.</td></tr>
+<tr><td><b>Delete</b></td><td>Removes a downloaded model from this PC. It can be downloaded again later. For a <b>partly downloaded</b> model it removes the unfinished files - also when the model is no longer on Hugging Face or the PC is offline. While a generation or a transcription runs, nothing is deleted; a model the editor has loaded gives its memory back first.</td></tr>
 <tr><td><b>Hugging Face page</b></td><td>Opens the model's page in the browser - its description, license and files</td></tr>
 <tr><td><b>Open folder</b></td><td>Opens the folder the selected model is stored in</td></tr>
-<tr><td><b>Remove from list</b></td><td>Takes a model you added yourself, or a folder of your own, out of the list. Files on disk stay.</td></tr>
+<tr><td><b>Remove from list</b></td><td>Takes a model you added yourself, or a folder of your own, out of the list. A downloaded model's files stay; for a partial download it asks whether to delete those files too. Not available while a download runs.</td></tr>
+<tr><td><b>Refresh</b></td><td>Asks Hugging Face again about the models it could not reach</td></tr>
 </table>
+
+<p>
+Models and the runtime are stored with this copy of the editor (in its data folder), while the list
+of found models, your own folders and the chosen models belong to your Windows user. A second copy of
+the editor in another folder therefore shows the same list but has its own downloads: a model
+downloaded in one copy shows as available in the other. To use the files of the other copy without
+downloading them again, add that model's folder with <b>Add folder&hellip;</b>.
+</p>
+
+<p>
+Two editor windows of the same copy share the models folder. While one window downloads a model or the
+runtime, the other shows it as <b>being downloaded in another window</b> and leaves its files alone.
+When you switch back to a window, its model lists show what the other window installed or deleted
+meanwhile.
+</p>
 
 <hr>
 
@@ -259,6 +292,13 @@ finds. A repository id in the form <code>user/name</code> adds that model direct
 stays in the list once you download it.
 </p>
 
+<p>
+Gated repositories - those that ask for an access request on Hugging Face - are left out: the
+downloads do not use a Hugging Face account, so access granted on the page would not help. The status
+line says how many were left out, and how many results could not be checked because Hugging Face did
+not answer.
+</p>
+
 <hr>
 
 <h2 id="own-folder">A folder of your own</h2>
@@ -277,7 +317,9 @@ copy you made yourself. The files in the folder tell the editor what it is:
 </table>
 
 <p>
-A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, own)</b>.
+A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, own)</b>. A second folder
+of the same name is numbered (<b>&lt;folder&gt; 2 (native, own)</b>), and each folder keeps its name -
+also while the other one's drive is not connected, or after the other one was removed from the list.
 </p>
 
 <hr>
@@ -295,8 +337,9 @@ page.
 <p>
 For the graphics card the editor needs the runtime's graphics card support (see
 <a href="#runtime">The runtime</a>), an NVIDIA card with a current driver, the CUDA Toolkit 12.x and
-cuDNN 9 for CUDA 12. It finds the last two in their install folders. The line below the box names the
-card, or exactly what is missing and where to get it; while something is missing the models run on
+cuDNN 9 for CUDA 12. It finds the last two in their install folders. Any driver for CUDA 12 will do: when
+the installed CUDA Toolkit is newer than the driver, the line notes it and the card is used anyway. The
+line below the box names the card, or exactly what is missing and where to get it; while something is missing the models run on
 the processor, and once it is there they move to the card. <b>Check again</b> looks again after an
 installation; closing the model manager does the same.
 </p>
@@ -305,7 +348,23 @@ installation; closing the model manager does the same.
 When the graphics card runs out of memory during a run - often because a game, a video or another
 model holds it - the run stops with a message that says so and names the way out: close what else uses
 the card, or turn the graphics card off in <b>Settings &rarr; MIDI Models</b> to run on the processor.
-A model that does not fit on the card when it is loaded runs on the processor by itself.
+A model that does not fit on the card when it is loaded runs on the processor by itself (an Orpheus
+model then reads the shorter prompt it reads on the processor), and the status line says why. The card is tried again when the
+model is loaded the next time: after <b>Free Model Memory</b> in the Monitor tab, after another model,
+or after <b>Check again</b>. A transcription model that fits on the card but leaves no room for its
+working memory also runs on the processor; when the beat detection fails on the card during a run, it
+runs once more on the processor.
+</p>
+
+<p>
+When another midi-composer or Orpheus model is chosen, the model of the same kind that was loaded
+before is released before the new one is loaded. After each run a model gives back the working memory
+the run took, in main memory and on the graphics card; the model itself stays loaded for the next run.
+</p>
+
+<p>
+On the processor the models leave one processor core free, so the editor stays responsive and
+playback does not stutter while a model runs.
 </p>
 
 <p>

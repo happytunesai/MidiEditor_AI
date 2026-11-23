@@ -36,6 +36,11 @@ public:
     void setAudioFile(const QString &path);
     /** The file dialog; what is chosen there goes into the file field. */
     void browse();
+    /** Selects the notes of the transcription's document not every reading had
+     *  (its tab comes to the front first when it is not); returns what the tab's
+     *  status line then says - for a caller that shows it elsewhere (the piano
+     *  roll's right-click entry). */
+    QString selectUnsure();
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -51,8 +56,6 @@ private:
     void start();
     void onFinished();
     void openResult();
-    /** Selects the notes of the transcription's document not every reading had. */
-    void selectUnsure();
     void useFoundInstruments();
     void setStatus(const QString &text, bool error = false);
     QStringList checkedInstruments() const;
@@ -87,6 +90,7 @@ private:
     QPushButton *_cancel = nullptr;
     QPushButton *_open = nullptr;
     QPushButton *_selectUnsure = nullptr;
+    QPushButton *_checkRecording = nullptr;   ///< "Check...": the check against the recording, without MidiPilot
     QProgressBar *_progress = nullptr;
     QLabel *_status = nullptr;
     QLabel *_noModel = nullptr;

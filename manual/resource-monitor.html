@@ -102,8 +102,9 @@ minimized.</p>
 
 <p>
 Each graph shows the last two minutes. The light area is the whole machine, the strong area is the
-share of the local models. After a pause of more than a few seconds the graphs start anew, so the
-curve is always one unbroken stretch of time.
+share of the local models: the model servers on this PC, and the editor itself while one of the models
+that run inside it is loaded or running. After a pause of more than a few seconds the graphs start
+anew, so the curve is always one unbroken stretch of time.
 </p>
 
 <table class="info-table">
@@ -116,7 +117,9 @@ curve is always one unbroken stretch of time.
 </table>
 
 <p>
-The tab also names the graphics card and its video memory.
+The tab also names the graphics card and its video memory. On a PC with more than one graphics card
+the GPU graphs show the card that holds most of the models' video memory - the card the models on this
+PC run on - and the other cards are named next to it.
 </p>
 
 <hr>
@@ -128,9 +131,14 @@ The list under the graphs names where each kind of model runs and what it uses:
 </p>
 
 <ul>
-<li><b>midi-composer</b> and <b>Orpheus</b> - whether MidiCreator uses the Hugging Face Space, a server
-on another machine, or a local copy on this PC, with the address. A local copy that is running but not
-in use is listed with the setting that would switch to it.</li>
+<li><b>Inside the editor</b> - the models that run in the editor itself: the models marked
+<i>(native)</i> in MidiCreator and Song Plan, and the transcriber. While one of them is loaded or
+running, the entry says what it does and shows the editor's processor, memory, video memory and GPU
+share.</li>
+<li><b>midi-composer</b> and <b>Orpheus</b> - where their Space models run: the Hugging Face Space, a
+server on another machine, or a local copy on this PC, with the address. A server addressed by this
+PC's own network address or name counts as a local copy. A local copy that is running but not in use
+is listed with the setting that would switch to it.</li>
 <li><b>MidiPilot</b> - the connection the chat uses: a remote service, or a local one such as
 Ollama with the models it has loaded and how much of each runs on the graphics card.</li>
 </ul>
@@ -161,8 +169,10 @@ every transcription by itself.
 <h2 id="vram">Video memory by process</h2>
 
 <p>
-The last list names the processes that hold video memory and how much each one has. It answers the
-question a slow model raises first: what else is sitting on the graphics card.
+The last list names the processes that hold video memory and how much each one has, on all graphics
+cards together. It answers the question a slow model raises first: what else is sitting on the
+graphics card. The editor window the tab belongs to is marked <i>this window</i>. Another MidiEditor AI
+window is marked as such: its models are freed with <b>Free Model Memory</b> in its own Monitor tab.
 </p>
 
 <hr>

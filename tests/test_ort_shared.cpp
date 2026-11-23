@@ -11,6 +11,10 @@
  *     is reported once.
  *  4. The owner's end waits only briefly for a job that does not stop, and
  *     what that job reports afterwards reaches nobody.
+ *  5. The session helpers' pure parts: a core left free for the editor, the
+ *     runtime's error text read as UTF-8, the memory pools a last run gives
+ *     back, and a model that fell back to the processor trying the card
+ *     again after a new device check.
  */
 
 #include <QtTest/QtTest>
@@ -192,6 +196,48 @@ private slots:
         QTRY_VERIFY(gate->done.load());
         QTest::qWait(100);
         QVERIFY(!gate->reported.load());
+    }
+
+    void threadsLeaveACoreFree() {
+        QCOMPARE(OrtShared::intraOpThreads(8), 7);
+        QCOMPARE(OrtShared::intraOpThreads(2), 1);
+        QCOMPARE(OrtShared::intraOpThreads(1), 1);
+        QCOMPARE(OrtShared::intraOpThreads(0), 1);
+        // set for a test run: as given, 0 = the runtime's own choice
+        QCOMPARE(OrtShared::intraOpThreads(8, 3), 3);
+        QCOMPARE(OrtShared::intraOpThreads(8, 0), 0);
+    }
+
+    void errorTextIsReadAsUtf8() {
+        // the runtime writes UTF-8: a folder name with an umlaut stays readable
+        const QByteArray utf8("Load model from C:\\Users\\J\xc3\xbcrgen\\decoder.onnx failed");
+        const QString text = OrtShared::errorText(utf8.constData());
+        QVERIFY(text.contains(QStringLiteral("J") + QChar(0x00FC) + QStringLiteral("rgen")));
+        QCOMPARE(text, QString::fromUtf8(utf8));
+        // a text that is no UTF-8 comes from elsewhere: it is read in the local code page
+        const QByteArray local("caf\xe9");
+        QCOMPARE(OrtShared::errorText(local.constData()), QString::fromLocal8Bit(local));
+        QCOMPARE(OrtShared::errorText(static_cast<const char *>(nullptr)), QString());
+        QVERIFY(OrtShared::cpuFallbackNote(QStringLiteral("x")).contains(QStringLiteral("processor")));
+    }
+
+    void memoryPoolsToGiveBack() {
+        QCOMPARE(QString::fromLatin1(OrtShared::shrinkDevices(false)), QStringLiteral("cpu:0"));
+        QCOMPARE(QString::fromLatin1(OrtShared::shrinkDevices(true)), QStringLiteral("cpu:0;gpu:0"));
+    }
+
+    void aFallenBackModelTriesTheCardAfterANewCheck() {
+        // on the card: a new check changes nothing
+        QVERIFY(OrtShared::keepLoaded(true, true, 1, true, 2));
+        // the processor was asked for
+        QVERIFY(OrtShared::keepLoaded(false, false, 1, false, 2));
+        // fell back to the processor, nothing checked since: it stays
+        QVERIFY(OrtShared::keepLoaded(true, false, 2, true, 2));
+        // fell back, and the device was checked again since: the card is tried again
+        QVERIFY(!OrtShared::keepLoaded(true, false, 1, true, 2));
+        // another choice: loaded again
+        QVERIFY(!OrtShared::keepLoaded(false, false, 2, true, 2));
+        QVERIFY(!OrtShared::keepLoaded(true, true, 2, false, 2));
     }
 };
 

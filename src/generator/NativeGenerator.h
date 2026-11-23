@@ -44,8 +44,12 @@ public:
 
     /** Loads the two models (about a second); a no-op when \a dir is loaded on
      *  the same device. \a gpu: through CUDA (NativeDevice checked it); when
-     *  that fails the processor, and deviceNote() says why. */
-    bool load(const QString &dir, QString *error, bool gpu = false);
+     *  that fails the processor, and deviceNote() says why. The model loaded
+     *  before is released first, so the two never share the memory. A model
+     *  that fell back to the processor is loaded again - the card tried once
+     *  more - when \a deviceCheck (NativeDevice::checkSerial()) differs from
+     *  the one it was loaded with. */
+    bool load(const QString &dir, QString *error, bool gpu = false, int deviceCheck = 0);
     QString loadedFolder() const;
     /** The loaded model runs on the graphics card. */
     bool usesGpu() const;

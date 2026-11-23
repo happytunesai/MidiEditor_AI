@@ -112,15 +112,22 @@ public:
      *  (success or error), close_stream/unexpected_error/server_stopped end
      *  the call with an error; everything else does not finish it. */
     static Completion interpretMessage(const QJsonObject &msg, const QString &eventId);
-    /** api_prefix of a /config answer; "/gradio_api" when it is missing or
-     *  not a path (it must start with "/" - anything else could move the
-     *  requests to another host). */
+    /** api_prefix of a /config answer. Missing or empty: "/gradio_api" for a
+     *  Gradio 5 or later server (its "version"), else "" - Gradio 4 serves
+     *  its routes at the root. Not a path: "/gradio_api" (it must start with
+     *  "/" - anything else could move the requests to another host). */
     static QString apiPrefixOf(const QJsonObject &config);
     /** fn_index of the event handler whose api_name is \a apiName, or -1. */
     static int fnIndexOf(const QJsonObject &config, const QString &apiName);
     /** The component objects of handler \a fnIndex's inputs, in input order
      *  (a missing component id yields an empty object). */
     static QList<QJsonObject> inputComponentsOf(const QJsonObject &config, int fnIndex);
+    /** The same for its outputs; \a listed (optional) says whether the
+     *  handler lists outputs at all. */
+    static QList<QJsonObject> outputComponentsOf(const QJsonObject &config, int fnIndex, bool *listed = nullptr);
+    /** The positions of handler \a fnIndex's outputs that are files (type
+     *  "file"), in order - where its answer carries the generated files. */
+    static QList<int> fileOutputsOf(const QJsonObject &config, int fnIndex, bool *listed = nullptr);
     /** Download URL of a FileData value: its "url", else <root><prefix>/file=<path>.
      *  The "url" is the server's word - download() checks it with
      *  acceptsFileUrl() before anything is requested. */
@@ -141,8 +148,23 @@ public:
     static bool isLoopbackHost(const QUrl &url);
     /** The root URL for what the user typed into a server field. A Hugging
      *  Face host always gets https - also "name.hf.space" without a scheme,
-     *  which would otherwise become plain http. */
+     *  which would otherwise become plain http. A Space's page on the Hub
+     *  (huggingface.co/spaces/owner/name) becomes the app's own address
+     *  (https://owner-name.hf.space). */
     static QUrl rootFromUserInput(const QString &text);
+    /** https://owner-name.hf.space for the address of a Space's page on the
+     *  Hub (huggingface.co or hf.co, /spaces/owner/name[/...]); an invalid
+     *  QUrl for every other address. */
+    static QUrl spaceRootOf(const QUrl &page);
+    /** The message for a failed request: \a status = HTTP status (0 = none,
+     *  then \a networkError says what failed), \a body = the answer - a JSON
+     *  "detail" or "error", or other plain text, is quoted with serverText();
+     *  a web page is not (its markup says nothing). 401/403, 404, 429 and
+     *  502-504 get a hint what to do; \a tokenSent: the request carried the
+     *  Hugging Face token, so a 401/403 is about the token. */
+    static QString errorText(int status, const QString &networkError, const QByteArray &body, bool tokenSent);
+    /** True when \a body is a web page rather than an API answer. */
+    static bool looksLikeHtml(const QByteArray &body);
     /** True for Hugging Face hosts (*.hf.space, huggingface.co). */
     static bool isHuggingFaceHost(const QUrl &url);
     /** True when a request to \a url carries the token: only over https, and

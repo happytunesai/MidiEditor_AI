@@ -169,6 +169,16 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
             return s;
         }
     }
+    // The answer is read by position too: [State, State, State] and then per
+    // batch (audio, plot, MIDI file). A Space that adds or moves an output
+    // must be refused here, with this message - not end in ten audio files
+    // that cannot be converted.
+    bool outputsListed = false;
+    s.fileOutputs = GradioClient::fileOutputsOf(config, s.fnGenerate, &outputsListed);
+    if (outputsListed && s.fileOutputs.isEmpty()) {
+        s.error = tr("generate_music_and_state returns no MIDI files - the Space has changed.");
+        return s;
+    }
     s.maxPromptTokens = maximumOf(inputs.at(2), 6656);
     s.maxGenerateTokens = maximumOf(inputs.at(3), 1024);
     const QList<QJsonObject> modelInputs = GradioClient::inputComponentsOf(config, s.fnSetModel);
@@ -436,24 +446,38 @@ void OrpheusBackend::generate(const MidiComposerBackend::Request &request, const
                 fail(error);
                 return;
             }
-            // [State, State, State] + per batch (audio, plot, MIDI file)
-            QList<QUrl> urls;
-            for (int i = 3; i + 2 < outputs.size(); i += 3) {
-                const QJsonValue file = outputs.at(i + 2);
-                if (file.isObject()) {
-                    const QUrl url = GradioClient::fileUrl(file, _client->rootUrl(), _client->apiPrefix());
-                    if (url.isValid()) {
-                        urls.append(url);
-                    }
-                }
-            }
+            const QList<QUrl> urls = resultFiles(outputs, _schema, _client->rootUrl(), _client->apiPrefix());
             if (urls.isEmpty()) {
                 fail(tr("The Orpheus Space returned no MIDI files."));
                 return;
             }
             emit statusChanged(tr("Downloading %1 variants...").arg(urls.size()));
-            downloadNext(urls, {});
+            downloadAll(urls);
         });
+}
+
+QList<QUrl> OrpheusBackend::resultFiles(const QJsonArray &outputs, const Schema &schema, const QUrl &root,
+                                        const QString &prefix) {
+    // ("slots" would be Qt's keyword macro)
+    QList<int> positions = schema.fileOutputs;
+    if (positions.isEmpty()) {
+        // a server whose /config does not list the outputs: the Space's
+        // layout, [State, State, State] + per batch (audio, plot, MIDI file)
+        for (int i = 3; i + 2 < outputs.size(); i += 3) {
+            positions.append(i + 2);
+        }
+    }
+    QList<QUrl> urls;
+    for (const int at : positions) {
+        if (at >= outputs.size() || !outputs.at(at).isObject()) {
+            continue;
+        }
+        const QUrl url = GradioClient::fileUrl(outputs.at(at), root, prefix);
+        if (url.isValid()) {
+            urls.append(url);
+        }
+    }
+    return urls;
 }
 
 void OrpheusBackend::onQueueMessage(const QJsonObject &msg) {
@@ -468,23 +492,33 @@ void OrpheusBackend::onQueueMessage(const QJsonObject &msg) {
     }
 }
 
-void OrpheusBackend::downloadNext(QList<QUrl> urls, QList<QByteArray> raw) {
-    if (urls.isEmpty()) {
-        convertAndFinish(raw);
-        return;
+void OrpheusBackend::downloadAll(const QList<QUrl> &urls) {
+    // The ten files are small and independent: fetched together (the network
+    // layer spreads them over its connections), kept in their order. The
+    // first failure ends the run; fail() aborts the rest, whose answers are
+    // dropped.
+    struct Pending {
+        QList<QByteArray> files;
+        int left = 0;
+    };
+    auto pending = std::make_shared<Pending>();
+    pending->files.resize(urls.size());
+    pending->left = int(urls.size());
+    for (int i = 0; i < urls.size(); ++i) {
+        _client->download(urls.at(i), [this, pending, i](bool ok, const QByteArray &bytes, const QString &error) {
+            if (!_running) {
+                return;
+            }
+            if (!ok) {
+                fail(tr("Download failed: %1").arg(error));
+                return;
+            }
+            pending->files[i] = bytes;
+            if (--pending->left == 0) {
+                convertAndFinish(pending->files);
+            }
+        });
     }
-    const QUrl url = urls.takeFirst();
-    _client->download(url, [this, urls, raw](bool ok, const QByteArray &bytes, const QString &error) mutable {
-        if (!_running) {
-            return;
-        }
-        if (!ok) {
-            fail(tr("Download failed: %1").arg(error));
-            return;
-        }
-        raw.append(bytes);
-        downloadNext(urls, raw);
-    });
 }
 
 void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw) {
@@ -610,8 +644,10 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     // loads): it touches nothing of it, and what it reports comes back to this
     // thread through the lane - dropped when this is gone, ignored when stale.
     std::shared_ptr<OrpheusGenerator> generator = _native;
-    _lane->start(stop, [this, generator, stop, folder, input, settings, events, generation, gpu, composing, loading,
-                        follows, timeline, stopFromTick, stopQuarters](const OrtShared::Lane::Post &post) {
+    const int deviceCheck = NativeDevice::checkSerial();
+    _lane->start(stop, [this, generator, stop, folder, input, settings, events, generation, gpu, deviceCheck,
+                        composing, loading, follows, timeline, stopFromTick,
+                        stopQuarters](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> raw;
         QString stopNote;  // how much the stop saved, said with the result
@@ -623,19 +659,22 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 if (generation == _generation) emit statusChanged(text);
             });
         }
-        if (generator->load(folder, &error, gpu)) {
+        if (generator->load(folder, &error, gpu, deviceCheck)) {
             // load_midi(), the Space's prompt cut and its preview
             const OrpheusTokenizer::Tokenized tokenized = OrpheusTokenizer::tokenize(input);
             QVector<int> prime = tokenized.tokens;
             if (prime.size() > OrpheusTokenizer::kMaxPrime) prime.resize(OrpheusTokenizer::kMaxPrime);
             const QVector<int> preview = prime.mid(qMax(0, int(prime.size()) - kPreviewTokens));
+            OrpheusGenerator::Settings run = settings;
+            // the window of the device the model runs on now - a model that did
+            // not fit on the card runs on the processor, with its window
+            run.window = nativeWindow(generator->usesGpu());
             // The new tokens are limited by the model's own sequence length
             // behind the prompt it reads - not by the Space's slider, whose
             // schema is not even loaded on this path: its default of 1024
             // tokens cut a section's budget to less than half, and the
             // continuation ended in silence long before the section did.
-            const int room = nativeMaxTokens(qMin(int(prime.size()), settings.window));
-            OrpheusGenerator::Settings run = settings;
+            const int room = nativeMaxTokens(qMin(int(prime.size()), run.window));
             run.tokens = tokensFor(events, room);
             run.stopAfterSteps = stopSteps(timeline, tokenized, int(prime.size()), stopFromTick, stopQuarters);
             const QString shortRun = shortRunNote(events, room);
@@ -704,8 +743,9 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
     std::shared_ptr<OrpheusGenerator> generator = _native;
     const QByteArray smf = request.promptSmf;
     const QList<MidiComposerBackend::NoteRef> notes = request.repitch;
-    _lane->start(stop, [this, generator, stop, folder, smf, notes, settings, generation, gpu, choosing, loading,
-                        follows](const OrtShared::Lane::Post &post) {
+    const int deviceCheck = NativeDevice::checkSerial();
+    _lane->start(stop, [this, generator, stop, folder, smf, notes, settings, generation, gpu, deviceCheck, choosing,
+                        loading, follows](const OrtShared::Lane::Post &post) {
         QString error;
         QList<QByteArray> raw;
         QList<QList<int>> pitches;
@@ -716,17 +756,20 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
                 if (generation == _generation) emit statusChanged(text);
             });
         }
-        if (generator->load(folder, &error, gpu)) {
+        if (generator->load(folder, &error, gpu, deviceCheck)) {
             const QString note = generator->deviceNote();
             post([this, generation, choosing, note]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : note);
             });
-            const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes, settings.window);
+            // the window of the device the model runs on now (it may have fallen back to the processor)
+            OrpheusGenerator::Settings run = settings;
+            run.window = nativeWindow(generator->usesGpu());
+            const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes, run.window);
             if (plan.masked.isEmpty()) {
                 error = tr("None of the chosen notes reached the model (muted, or outside the prompt).");
             } else {
                 int lastPercent = -1;
-                const QVector<QVector<int>> rows = generator->infill(plan.tokens, plan.masked, settings,
+                const QVector<QVector<int>> rows = generator->infill(plan.tokens, plan.masked, run,
                                                                      [&](int done, int total) {
                     const int percent = done * 100 / qMax(1, total);
                     if (percent != lastPercent) {

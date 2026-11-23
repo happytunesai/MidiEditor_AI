@@ -15,9 +15,12 @@
  *  6. jobSummary() / variantNotes(): compose variant (meter, instruments,
  *     polyphony, truncation) and continue variant (new notes only, document
  *     ticks, bars and channels).
- *  7. insertVariant(): new tracks at the document ticks, one undo step with
- *     the actor in its label; the refusals (compose job, unknown job/variant,
- *     closed document, no main window).
+ *  7. insertVariant(): into the track that plays the channel (or, asked for,
+ *     new tracks) at the document ticks, one undo step with the actor in its
+ *     label, never two notes on one key at one onset (re-pitch too); the
+ *     refusals (compose job, unknown job/variant, closed document, no main
+ *     window). Who may start when (a build's reservation, work on this PC
+ *     only against work on this PC) and the jobs kept per caller.
  *  8. GeneratorAccount: the token comes from the Settings' provider profiles
  *     (only the profile ticked there gives its token; none ticked = anonymous).
  *  9. accessRefusal(): who may reach which tool - the generator's only with
@@ -26,6 +29,15 @@
  *     selection summary a Creator message carries instead of the notes.
  * 11. Each model's density, learned from its runs: the settings key per
  *     model, the moving average, plausible samples only.
+ * 12. The shared planner: a plan request that cannot go out sends no signal
+ *     (the caller gets the reason; plan_song as its result).
+ * 13. The check against a recording (TranscribeCheck): limited readings leave
+ *     the drums unjudged, a small document nothing of which is heard is not
+ *     edited, the undo of a removal brings the selection back, an added note
+ *     ends a held one of its pitch and is not added next to one, a steel
+ *     guitar's track takes acoustic_guitar notes, an unclear shift refuses
+ *     edits, the unheard notes come in time order, a snapped file widens the
+ *     tolerance and snaps what it adds.
  *
  * Harness: the REAL MidiFile/MidiChannel/MidiTrack/Protocol/MidiEvent stack;
  * GUI periphery ODR-shimmed (Appearance, EventWidget, two MainWindow methods).
@@ -54,9 +66,12 @@
 #include "../src/generator/GeneratorAccount.h"
 #include "../src/generator/GeneratorService.h"
 #include "../src/generator/GeneratorTools.h"
+#include "../src/generator/SongBuilder.h"
 #include "../src/generator/SongPlan.h"
 #include "../src/generator/TranscribeCheck.h"
+#include "../src/generator/TranscribeMidi.h"
 #include "../src/generator/TranscribeTools.h"
+#include "../src/MidiEvent/ProgChangeEvent.h"
 #include "../src/MidiEvent/TextEvent.h"
 #include "../src/tool/Selection.h"
 #include "../src/generator/MidiComposerBackend.h"
@@ -445,6 +460,44 @@ private slots:
         // a tool that is neither's is not this rule's business
         QVERIFY(GeneratorTools::accessRefusal(QStringLiteral("insert_events"), ToolCaller::Mcp).isEmpty());
         s->remove(QStringLiteral("Generator/ai_tools"));
+    }
+
+    // The planner is shared by the Song Plan tab, MidiPilot and MCP clients. A
+    // plan request that cannot go out sends no signal - the tab would show
+    // another caller's refusal as its own planner failure, in the middle of a
+    // build - and the caller gets the reason: plan_song as its result.
+    void planRequests_refusedWithoutTheSharedSignal() {
+        SongBuilder *builder = SongBuilder::instance();
+        QSignalSpy failed(builder, &SongBuilder::planFailed);
+        QSignalSpy requested(builder, &SongBuilder::planRequested);
+        QString error;
+        QCOMPARE(builder->requestPlan(SongPlan::Brief(), QStringLiteral("a test client"), &error), 0);
+        QVERIFY2(error.contains(QStringLiteral("Describe the style or the song first")), qPrintable(error));
+        error.clear();
+        QCOMPARE(builder->refinePlan(QStringLiteral("{}"), QString(), QStringLiteral("a test client"), &error), 0);
+        QVERIFY2(error.contains(QStringLiteral("Say what should change")), qPrintable(error));
+        QVERIFY(!builder->isPlanning());
+        QCOMPARE(builder->planRequestId(), 0);
+        QVERIFY(!builder->cancelPlan());   // nothing runs: nothing to cancel, no signal
+        // through the tool: the refusal is the call's own result, delivered after the call
+        QJsonObject result;
+        bool got = false;
+        const QJsonObject args{{QStringLiteral("style"), QString()}, {QStringLiteral("song"), QString()}};
+        const std::function<void()> cancel = GeneratorTools::executeAsync(
+            QStringLiteral("plan_song"), args, nullptr, nullptr, QStringLiteral("a test client"),
+            [&result, &got](const QJsonObject &r) {
+                result = r;
+                got = true;
+            });
+        QVERIFY(!got);
+        QTRY_VERIFY(got);
+        QCOMPARE(result.value(QStringLiteral("success")).toBool(true), false);
+        QVERIFY2(result.value(QStringLiteral("error")).toString().contains(QStringLiteral("Describe the style")),
+                 qPrintable(result.value(QStringLiteral("error")).toString()));
+        QCOMPARE(failed.count(), 0);
+        QCOMPARE(requested.count(), 0);
+        cancel(); // after the end: nothing happens
+        QVERIFY(!builder->isPlanning());
     }
 
     // What an Agent run's system prompt carries instead of the whole guide:
@@ -1099,6 +1152,169 @@ private slots:
         QVERIFY(!service->applyRepitch(id, 3, QString()).value("success").toBool());
         delete origin;
         QVERIFY(service->applyRepitch(id, 0, QString()).value("error").toString().contains("closed"));
+    }
+
+    // Re-pitched notes never stack on a key: a new pitch the chord already has
+    // at that onset is left out, and a note of the new pitch that still sounds
+    // there ends at it - inside the one undo step.
+    void repitch_oneNotePerKeyAndOnset() {
+        MidiFile *origin = makeSong();  // ch 0: beats 60, 61, 62, ...
+        origin->channel(0)->insertNote(60, 768, 948, 90, origin->track(1), false);  // beat 4: a chord 64 + 60
+        origin->channel(0)->insertNote(72, 0, 2000, 90, origin->track(1), false);   // a 72 held over beat 5
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 768;
+        GeneratorService::Job job;
+        job.mode = Mode::Inpaint;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.request.mode = Mode::Inpaint;
+        job.request.model = QStringLiteral("orpheus-medium (native, own)");
+        job.request.repitch = {{0, 0, 64}, {192, 0, 65}};
+        job.pitches = {{60, 72}};  // 64 -> 60 (the chord has it), 65 -> 72 (held there)
+        GeneratorService *service = GeneratorService::instance();
+        const int id = service->addJobForTests(job);
+        const QJsonObject r = service->applyRepitch(id, 0, QStringLiteral("MidiPilot"));
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(r.value("changedNotes").toInt(), 1);
+        QCOMPARE(r.value("duplicatesLeftOut").toInt(), 1);
+        int sixties = 0;
+        NoteOnEvent *held = nullptr, *repitched = nullptr;
+        for (NoteOnEvent *on : notesOn(origin, 0)) {
+            if (on->midiTime() == 768 && on->note() == 60) ++sixties;
+            if (on->midiTime() == 0 && on->note() == 72) held = on;
+            if (on->midiTime() == 960) repitched = on;
+        }
+        QCOMPARE(sixties, 1);  // the 64 stayed a 64
+        QVERIFY(held && repitched);
+        QCOMPARE(repitched->note(), 72);
+        QCOMPARE(held->offEvent()->midiTime(), 960);
+        origin->protocol()->undo(false);
+        QCOMPARE(held->offEvent()->midiTime(), 2000);
+        QCOMPARE(repitched->note(), 65);
+        delete origin;
+    }
+
+    // A continuation goes into the track that plays its channel in the
+    // prompt's bars - growing a piece step by step adds no track per step -
+    // or, asked for, into a new one; never two notes on one key at one onset.
+    void insertVariant_intoTheChannelsTrack() {
+        MidiFile *origin = makeSong();  // "Strings" on ch 3: one whole note per bar
+        MidiTrack *strings = origin->track(2);
+        QCOMPARE(strings->name(), QStringLiteral("Strings"));
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 1536;
+        prompt.endTick = 3072;
+        prompt.channels = {3};
+        prompt.trackNames = {{3, QStringLiteral("Strings")}};
+        prompt.notes = {{0, 3, 50}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{0, 2, note(0, 50, true)}, {400, 1, note(0, 50, false)},          // the prompt note
+                       {960, 2, note(0, 67, true)}, {1400, 1, note(0, 67, false)},
+                       {1440, 2, note(0, 72, true)}, {1900, 1, note(0, 72, false)},
+                       {1920, 2, note(0, 51, true)}, {2200, 1, note(0, 51, false)}});    // bar 4 has this 51
+        GeneratorService::Job job;
+        job.mode = Mode::Continue;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.variants = {MidiSnippet::writeSmf(480, tracks)};
+        GeneratorService *service = GeneratorService::instance();
+        const int id = service->addJobForTests(job);
+        const int tracksBefore = origin->numTracks();
+        QJsonObject r = service->insertVariant(id, 0, QStringLiteral("MidiPilot"));
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(r.value("tracksCreated").toInt(), 0);
+        QCOMPARE(r.value("intoTracks").toArray().at(0).toString(), QStringLiteral("Strings"));
+        QCOMPARE(r.value("insertedNotes").toInt(), 2);
+        QCOMPARE(r.value("duplicatesLeftOut").toInt(), 1);
+        QCOMPARE(origin->numTracks(), tracksBefore);
+        QList<NoteOnEvent *> notes = notesOn(origin, 3);
+        QCOMPARE(int(notes.size()), 6);
+        for (NoteOnEvent *on : notes) QCOMPARE(on->track(), strings);
+        origin->protocol()->undo(false);
+        QCOMPARE(int(notesOn(origin, 3).size()), 4);
+        // asked for: new tracks, named without stacking marks
+        r = service->insertVariant(id, 0, QStringLiteral("MidiPilot"), true);
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(r.value("tracksCreated").toInt(), 1);
+        QCOMPARE(r.value("trackNames").toArray().at(0).toString(), QStringLiteral("Strings - gen v1"));
+        QCOMPARE(origin->numTracks(), tracksBefore + 1);
+        delete origin;
+    }
+
+    // Who may start when: a song build holds the generator between its
+    // sections; only work on this PC shuts other work on this PC out, and a
+    // build waiting for the user's pick uses no device.
+    void reservation_onlyTheHolderStarts() {
+        GeneratorService *service = GeneratorService::instance();
+        QObject builder, other;
+        const QString held = QStringLiteral("A song is being built.");
+        QVERIFY(service->refusalFor(QString(), &other).isEmpty());
+        QVERIFY(service->reserve(&builder, held, false));
+        QVERIFY(!service->reserve(&other, QStringLiteral("mine"), false));  // nobody takes it over
+        QCOMPARE(service->refusalFor(QString(), &other), held);
+        QCOMPARE(service->refusalFor(QStringLiteral("Some Model (native)")), held);
+        QCOMPARE(service->blockedReason(), held);
+        QVERIFY(service->refusalFor(QString(), &builder).isEmpty());
+        MidiComposerBackend::Request request;
+        request.mode = Mode::Compose;
+        QString error;
+        QCOMPARE(service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"), nullptr, &error, &other), 0);
+        QCOMPARE(error, held);
+        // a build on a Space keeps no transcription out; one on this PC does,
+        // except while it waits for the user's pick
+        QVERIFY(service->localWorkRefusal().isEmpty());
+        QVERIFY(service->reserve(&builder, held, true));
+        QVERIFY(!service->localWorkRefusal().isEmpty());
+        service->setReservationWaiting(&builder, true);
+        QVERIFY(service->localWorkRefusal().isEmpty());
+        service->setReservationWaiting(&builder, false);
+        service->release(&other);  // not the holder: changes nothing
+        QCOMPARE(service->refusalFor(QString(), &other), held);
+        service->release(&builder);
+        QVERIFY(service->refusalFor(QString(), &other).isEmpty());
+        QVERIFY(service->localWorkRefusal().isEmpty());
+
+        // the other work on this PC (a transcription) refuses runs on this PC only
+        service->setBlocker([]() { return QStringLiteral("A transcription is running."); });
+        QCOMPARE(service->refusalFor(QStringLiteral("Some Model (native)")),
+                 QStringLiteral("A transcription is running."));
+        QCOMPARE(service->deviceRefusal(QStringLiteral("orpheus-medium (native, own)")),
+                 QStringLiteral("A transcription is running."));
+        QVERIFY(service->refusalFor(QString()).isEmpty());                                       // the Space's default
+        QVERIFY(service->refusalFor(QStringLiteral("Orpheus Medium Base Model")).isEmpty());   // the Orpheus Space
+        service->setBlocker({});
+        QVERIFY(service->refusalFor(QStringLiteral("Some Model (native)")).isEmpty());
+    }
+
+    // The jobs are kept per caller: a build's sections do not push an agent's
+    // variants out before they are used.
+    void jobs_keptPerCaller() {
+        GeneratorService *service = GeneratorService::instance();
+        GeneratorService::Job agent;
+        agent.source = QStringLiteral("MidiPilot (kept per caller)");
+        agent.modelNote = QStringLiteral("The model cannot be given 7/8 - it chooses that itself.");
+        const int agentJob = service->addJobForTests(agent);
+        QCOMPARE(GeneratorService::jobSummary(*service->job(agentJob)).value("modelNote").toString(), agent.modelNote);
+        QObject build;
+        GeneratorService::Job section;
+        section.source = QStringLiteral("the Song Builder");
+        section.owner = &build;
+        for (int i = 0; i < 10; ++i) service->addJobForTests(section);
+        QVERIFY(service->job(agentJob));
+        int buildJobs = 0;
+        for (int id : service->jobIds()) {
+            const GeneratorService::Job *j = service->job(id);
+            if (j && j->owner == &build) ++buildJobs;
+        }
+        QCOMPARE(buildJobs, 2);  // a build keeps its own copy: few of its jobs stay
+        // the caller's own newer jobs do push it out: six per caller
+        for (int i = 0; i < 6; ++i) service->addJobForTests(agent);
+        QVERIFY(!service->job(agentJob));
     }
 
     void repitch_needsANativeOrpheusModel() {
@@ -2017,6 +2233,228 @@ private slots:
         QCOMPARE(added->velocity(), 100);   // every reading had it
         // as long as a transcription writes a hit (a 32nd), not the 10 ms a reading gives it
         QCOMPARE(added->offEvent()->midiTime() - added->midiTime(), 24);
+        delete song;
+    }
+
+    /** Three equal readings of \a notes (program, pitch, onset seconds, length). */
+    static QList<QList<MuScriptorTokens::Note>> threeReadings(const QList<MuScriptorTokens::Note> &notes) {
+        return {notes, notes, notes};
+    }
+
+    // Readings limited to a list cannot have a drum hit: the drums are neither
+    // counted as unheard nor removed.
+    void compare_limitedReadingsLeaveTheDrumsAlone() {
+        MidiFile *song = makeSong();
+        song->addTrack();
+        MidiTrack *drums = song->tracks()->last();
+        drums->assignChannel(9);
+        for (int beat = 0; beat < 4; ++beat) song->channel(9)->insertNote(36, beat * 192, beat * 192 + 24, 100, drums, false);
+        TranscribeCheck::Options options;
+        options.readingLimits = {{QStringLiteral("acoustic_piano")}, {QStringLiteral("acoustic_piano")},
+                                 {QStringLiteral("acoustic_piano")}};
+        options.removeHeardByFewerThan = 1;
+        const QJsonObject r = TranscribeCheck::run(song, readingsOf(song), options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("notJudged")).toInt(), 4);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt(), 1);
+        QCOMPARE(r.value(QStringLiteral("readingsLimitedTo")).toArray().at(0).toString(), QStringLiteral("acoustic_piano"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 1);   // the melody's unheard note, no drum hit
+        QCOMPARE(int(notesOn(song, 9).size()), 4);
+        delete song;
+    }
+
+    // A small document none of whose notes any reading has is not this
+    // recording's: it is not edited (more than half unheard is enough there).
+    void compare_smallDocumentAllUnheardIsRefused() {
+        MidiFile *song = new MidiFile();
+        MidiTrack *piano = song->track(1);
+        piano->assignChannel(0);
+        for (int beat = 0; beat < 15; ++beat) song->channel(0)->insertNote(60 + beat % 7, beat * 192, beat * 192 + 150, 90, piano, false);
+        QList<MuScriptorTokens::Note> heard;
+        for (int i = 0; i < 15; ++i) heard.append({false, 0, 100, 0.25 + 0.5 * i, 0.45 + 0.5 * i});
+        TranscribeCheck::Options options;
+        options.hasOffset = true;
+        options.offsetSeconds = 0.0;
+        options.removeHeardByFewerThan = 1;
+        options.addHeardByAtLeast = 3;
+        const int steps = song->protocol()->stepsBack();
+        const QJsonObject r = TranscribeCheck::run(song, threeReadings(heard), options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByNoReading")).toInt(), 15);
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 0);
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 0);
+        QVERIFY(r.value(QStringLiteral("notEdited")).toString().contains(QStringLiteral("15 of this document's 15")));
+        QCOMPARE(int(notesOn(song, 0).size()), 15);
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        delete song;
+    }
+
+    // The removed notes leave the selection inside the edit's undo step: the
+    // undo brings them back selected.
+    void compare_undoBringsTheSelectionBack() {
+        MidiFile *song = makeSong();
+        NoteOnEvent *doomed = nullptr, *staying = nullptr;
+        for (NoteOnEvent *on : notesOn(song, 0)) {
+            if (on->midiTime() == 9 * 192) doomed = on;
+            if (on->midiTime() == 2 * 192) staying = on;
+        }
+        QVERIFY(doomed && staying);
+        Selection::setFile(song);
+        Selection *selection = Selection::forFile(song);
+        QVERIFY(selection);
+        selection->setSelection({doomed, staying});
+        TranscribeCheck::Options options;
+        options.removeHeardByFewerThan = 1;
+        const QJsonObject r = TranscribeCheck::run(song, readingsOf(song), options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 1);
+        QCOMPARE(selection->selectedEvents(), (QList<MidiEvent *>{staying}));
+        song->protocol()->undo(false);
+        QVERIFY(selection->selectedEvents().contains(doomed));
+        QVERIFY(selection->selectedEvents().contains(staying));
+        selection->setSelection({});
+        Selection::forgetFile(song);
+        delete song;
+    }
+
+    // An added note where its pitch is still held on the channel: the held
+    // note ends there - two notes on one key would cut each other.
+    void compare_addedNoteEndsAHeldOne() {
+        MidiFile *song = makeSong();
+        song->channel(0)->insertNote(40, 0, 768, 90, song->track(1), false);   // held for two seconds
+        QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        for (int reading = 0; reading < 3; ++reading) {
+            readings[reading].append({false, 0, 40, 0.0, 0.9});   // the held note is heard ...
+            readings[reading].append({false, 0, 40, 1.0, 1.4});   // ... and struck again at 1 s
+        }
+        TranscribeCheck::Options options;
+        options.addHeardByAtLeast = 3;
+        const QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 1);   // the 40 (the violin has no track)
+        QCOMPARE(r.value(QStringLiteral("heldNotesEndedAtAnAddedOne")).toInt(), 1);
+        NoteOnEvent *held = nullptr, *added = nullptr;
+        for (NoteOnEvent *on : notesOn(song, 0)) {
+            if (on->note() != 40) continue;
+            if (on->midiTime() == 0) held = on;
+            else added = on;
+        }
+        QVERIFY(held && added);
+        QVERIFY(qAbs(added->midiTime() - 384) <= 1);   // 1 s at 120 BPM
+        QCOMPARE(held->offEvent()->midiTime(), added->midiTime());
+        QVERIFY(added->offEvent()->midiTime() > added->midiTime());
+        song->protocol()->undo(false);
+        QCOMPARE(int(notesOn(song, 0).size()), 17);   // the added note is gone again
+        delete song;
+    }
+
+    // A missing note within 50 ms of a written note of its pitch is that note
+    // heard twice: nothing is added.
+    void compare_noAddNextToTheSamePitch() {
+        MidiFile *song = makeSong();
+        QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        for (int reading = 0; reading < 3; ++reading) readings[reading].append({false, 0, 62, 1.03, 1.3});
+        TranscribeCheck::Options options;
+        options.addHeardByAtLeast = 3;
+        const QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 0);
+        QCOMPARE(r.value(QStringLiteral("notAddedSamePitchStartsThere")).toInt(), 1);
+        QCOMPARE(int(notesOn(song, 0).size()), 16);
+        delete song;
+    }
+
+    // A track on another sound of an instrument group (a steel guitar, program
+    // 25) takes the notes the readings name with the group (acoustic_guitar).
+    void compare_guitarNotesFindTheSteelGuitar() {
+        MidiFile *song = makeSong();
+        song->addTrack();
+        MidiTrack *guitar = song->tracks()->last();
+        guitar->assignChannel(2);
+        auto *program = new ProgChangeEvent(2, 25, guitar);
+        program->setFile(song);
+        song->channel(2)->insertEvent(program, 0, false);
+        for (int beat = 0; beat < 8; ++beat) song->channel(2)->insertNote(52, beat * 192, beat * 192 + 150, 90, guitar, false);
+        QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        for (int reading = 0; reading < 3; ++reading) {
+            for (int beat = 0; beat < 8; ++beat) readings[reading].append({false, 24, 52, 0.5 * beat, 0.5 * beat + 0.35});
+            readings[reading].append({false, 24, 55, 4.5, 4.8});   // a guitar note the document lacks
+        }
+        TranscribeCheck::Options options;
+        options.addHeardByAtLeast = 3;
+        const QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 1);
+        bool found = false;
+        for (NoteOnEvent *on : notesOn(song, 2)) found = found || (on->note() == 55 && on->track() == guitar);
+        QVERIFY(found);
+        delete song;
+    }
+
+    // Music that repeats every beat fits a shift by one beat nearly as well as
+    // the right one: such a guess is "unclear", used for nothing, and no edit
+    // is made by it.
+    void compare_unclearShiftRefusesEdits() {
+        MidiFile *song = new MidiFile();
+        MidiTrack *piano = song->track(1);
+        piano->assignChannel(0);
+        for (int beat = 0; beat < 16; ++beat) song->channel(0)->insertNote(60, beat * 192, beat * 192 + 150, 90, piano, false);
+        QList<MuScriptorTokens::Note> heard;
+        // a quarter of a second later than the document - or three quarters earlier, one beat on
+        for (int beat = 0; beat < 16; ++beat) heard.append({false, 0, 60, 0.5 * beat + 0.25, 0.5 * beat + 0.45});
+        TranscribeCheck::Options options;
+        options.removeHeardByFewerThan = 1;
+        const int steps = song->protocol()->stepsBack();
+        const QJsonObject r = TranscribeCheck::run(song, threeReadings(heard), options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("documentLaterFrom")).toString(), QStringLiteral("unclear"));
+        QCOMPARE(r.value(QStringLiteral("documentLaterBySeconds")).toDouble(), 0.0);
+        QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 0);
+        QVERIFY(r.value(QStringLiteral("notEdited")).toString().contains(QStringLiteral("no marker of its shift")));
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        delete song;
+    }
+
+    // The notes no reading has are listed by time, whichever track they are on.
+    void compare_unheardListInTickOrder() {
+        MidiFile *song = makeSong();
+        QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song);
+        // the strings' bar-2 note (tick 768, channel 3) heard by no reading, before the melody's beat 9
+        for (QList<MuScriptorTokens::Note> &reading : readings) {
+            for (int i = int(reading.size()) - 1; i >= 0; --i)
+                if (reading[i].pitch == 49 && qAbs(reading[i].onset - 2.0) < 0.001) reading.removeAt(i);
+        }
+        const QJsonObject r = TranscribeCheck::run(song, readings, TranscribeCheck::Options(), QStringLiteral("MidiPilot"));
+        const QJsonArray unheard = r.value(QStringLiteral("notesNoReadingHas")).toArray();
+        QCOMPARE(int(unheard.size()), 2);
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("tick")).toInt(), 768);
+        QCOMPARE(unheard.at(0).toObject().value(QStringLiteral("channel")).toInt(), 3);
+        QCOMPARE(unheard.at(1).toObject().value(QStringLiteral("tick")).toInt(), 9 * 192);
+        delete song;
+    }
+
+    // A snapped transcription (its marker): its notes may sit up to half a grid
+    // step from where they were heard, and the notes the check adds go onto
+    // the same grid.
+    void compare_snappedTranscription() {
+        MidiFile *song = new MidiFile();
+        MidiTrack *piano = song->track(1);
+        piano->assignChannel(0);
+        for (int beat = 0; beat < 16; ++beat) song->channel(0)->insertNote(60 + beat % 12, beat * 192, beat * 192 + 150, 90, piano, false);
+        TextEvent *marker = new TextEvent(16, song->track(0));
+        marker->setType(TextEvent::MARKER);
+        marker->setText(TranscribeMidi::snapMarker(4, 1.0));
+        song->channel(16)->insertEvent(marker, 0, false);
+        QList<MuScriptorTokens::Note> heard;
+        // every note heard 110 ms late: more than the 80 ms tolerance, less than it plus half a sixteenth
+        for (int beat = 0; beat < 16; ++beat) heard.append({false, 0, 60 + beat % 12, 0.5 * beat + 0.11, 0.5 * beat + 0.4});
+        heard.append({false, 0, 90, 3.27, 3.5});   // missing: 1255.7 ticks, on the grid 1248
+        TranscribeCheck::Options options;
+        options.hasOffset = true;
+        options.offsetSeconds = 0.0;
+        options.addHeardByAtLeast = 3;
+        const QJsonObject r = TranscribeCheck::run(song, threeReadings(heard), options, QStringLiteral("MidiPilot"));
+        const QJsonObject snap = r.value(QStringLiteral("snappedTranscription")).toObject();
+        QCOMPARE(snap.value(QStringLiteral("stepsPerBeat")).toInt(), 4);
+        QCOMPARE(snap.value(QStringLiteral("notesWithWiderTolerance")).toInt(), 16);
+        QCOMPARE(r.value(QStringLiteral("document")).toObject().value(QStringLiteral("heardByAllReadings")).toInt(), 16);
+        QCOMPARE(r.value(QStringLiteral("added")).toInt(), 1);
+        bool onGrid = false;
+        for (NoteOnEvent *on : notesOn(song, 0)) onGrid = onGrid || (on->note() == 90 && on->midiTime() == 1248);
+        QVERIFY(onGrid);
         delete song;
     }
 

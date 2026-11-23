@@ -141,6 +141,11 @@ namespace {
 inline bool sidOrMidiPlaying() {
     return MidiPlayer::isPlaying() || SidAudioPlayer::instance()->isPlaying();
 }
+// A document plays (the MIDI player or the SID player): not a generated variant
+// heard on its own (MidiPlayer::playDetached), whose time is not this document's.
+inline bool documentPlaying() {
+    return MidiPlayer::playsDocument() || SidAudioPlayer::instance()->isPlaying();
+}
 inline int playbackTimeMs() {
     return SidAudioPlayer::instance()->isPlaying()
                ? SidAudioPlayer::instance()->positionMs()
@@ -150,6 +155,10 @@ inline int playbackTimeMs() {
 
 void MatrixWidget::timeMsChanged(int ms, bool ignoreLocked) {
     if (!file)
+        return;
+    // the player's time while a variant plays on its own is the variant's: the view
+    // stays where it is (a call that positions the view on purpose passes ignoreLocked)
+    if (!ignoreLocked && MidiPlayer::isPlaying() && !documentPlaying())
         return;
 
     int x = xPosOfMs(ms);
@@ -782,7 +791,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
         painter->setPen(_cachedForegroundColor);
     }
 
-    if (sidOrMidiPlaying()) {
+    if (documentPlaying()) {
         painter->setPen(_cachedPlaybackCursorColor);
         int x = xPosOfMs(playbackTimeMs());
         if (x >= lineNameWidth) {
@@ -809,7 +818,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
     }
 
     // paint the pauseTick of file if >= 0
-    if (!MidiPlayer::isPlaying() && midiFile()->pauseTick() >= startTick && midiFile()->pauseTick() <= endTick) {
+    if (!MidiPlayer::playsDocument() && midiFile()->pauseTick() >= startTick && midiFile()->pauseTick() <= endTick) {
         int x = xPosOfMs(msOfTick(midiFile()->pauseTick()));
 
         QPointF points[3] = {
@@ -1674,11 +1683,13 @@ void MatrixWidget::mouseMoveEvent(QMouseEvent *event) {
 
     // Only feed the tool coordinates from the pane that is the active tool AND
     // document target (see toolTargetMatchesDocument).
-    if (!MidiPlayer::isPlaying() && Tool::currentTool() && toolTargetMatchesDocument()) {
+    // Document playback blocks editing; a variant heard on its own does not
+    // (MidiPlayer::playDetached): the user may go on working meanwhile.
+    if (!MidiPlayer::playsDocument() && Tool::currentTool() && toolTargetMatchesDocument()) {
         Tool::currentTool()->move(qRound(event->position().x()), qRound(event->position().y()));
     }
 
-    if (!MidiPlayer::isPlaying()) {
+    if (!MidiPlayer::playsDocument()) {
         update();
     }
 }
@@ -1817,7 +1828,7 @@ void MatrixWidget::mousePressEvent(QMouseEvent *event) {
     // still works because audio playback stays local per the design.
     // toolTargetMatchesDocument(): a pane whose document the host refused to
     // activate must not drive the tool - it would edit the OTHER document.
-    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::isPlaying() && Tool::currentTool()
+    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::playsDocument() && Tool::currentTool()
         && mouseInRect(ToolArea) && (!isRightClick || ctrlHeld)) {
         // mouseMoveEvent feeds the tool only while this pane already IS the
         // target, so a press that follows a pointer crossing from another pane
@@ -1830,7 +1841,7 @@ void MatrixWidget::mousePressEvent(QMouseEvent *event) {
                 update();
             }
         }
-    } else if (enabled && (!MidiPlayer::isPlaying()) && (mouseInRect(PianoArea))) {
+    } else if (enabled && (!MidiPlayer::playsDocument()) && (mouseInRect(PianoArea))) {
         foreach(int key, pianoKeys.keys()) {
             bool inRect = mouseInRect(pianoKeys.value(key));
             if (inRect) {
@@ -1851,7 +1862,7 @@ void MatrixWidget::mouseReleaseEvent(QMouseEvent *event) {
     // pending state to release — but the conditional guards against a
     // press-while-unlocked → lock-flipped → release-while-locked race
     // (e.g. host yanks the hat mid-drag).
-    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::isPlaying() && Tool::currentTool()
+    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::playsDocument() && Tool::currentTool()
         && mouseInRect(ToolArea) && (!isRightRelease || ctrlHeld)) {
         if (Tool::currentTool()->release()) {
             if (enabled) {
@@ -2505,6 +2516,23 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     // ends the propagation cleanly. (See OpenGLMatrixWidget::contextMenuEvent.)
     Selection *fileSel = Selection::forFile(file);
     if (!file || !fileSel || fileSel->selectedEvents().isEmpty()) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // A transcription's notes are the spatial target of its own commands: they work
+        // with nothing selected (the whole song), without the Transcribe tab or MidiPilot.
+        if (file && hostWindow->isTranscription(file)) {
+            QMenu transcriptionMenu(this);
+            if (hostWindow->hasUnsureTranscribedNotes(file)) {
+                QAction *unsureAct = transcriptionMenu.addAction(tr("Select Unsure Notes"));
+                connect(unsureAct, &QAction::triggered, hostWindow, &MainWindow::selectUnsureTranscribedNotes);
+            }
+            MidiFile *document = file;
+            QAction *checkAct = transcriptionMenu.addAction(tr("Check Against the Recording..."));
+            connect(checkAct, &QAction::triggered, hostWindow,
+                    [hostWindow, document]() { hostWindow->checkAgainstRecording(document); });
+            checkAct->setEnabled(hostWindow->generatorRefusal().isEmpty());
+            transcriptionMenu.exec(event->globalPos());
+        }
+#endif
         event->accept();
         return;
     }
@@ -2568,6 +2596,37 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     if (mw->creatorPickWaiting(file)) {
         QAction *pickAct = menu.addAction(tr("Show Pick Window (MidiPilot Creator)"));
         connect(pickAct, &QAction::triggered, mw, &MainWindow::showCreatorPickWindow);
+    }
+    // A transcription: its unsure notes, and the check against the recording with the
+    // selected notes' measures - and their track, when they are all on one - as the scope.
+    if (mw->isTranscription(file)) {
+        menu.addSeparator();
+        if (mw->hasUnsureTranscribedNotes(file)) {
+            QAction *unsureAct = menu.addAction(tr("Select Unsure Notes"));
+            connect(unsureAct, &QAction::triggered, mw, &MainWindow::selectUnsureTranscribedNotes);
+        }
+        int firstTick = -1, lastTick = -1, trackIndex = -2;
+        for (MidiEvent *ev : fileSel->selectedEvents()) {
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
+            if (!on) continue;
+            firstTick = firstTick < 0 ? on->midiTime() : qMin(firstTick, on->midiTime());
+            lastTick = qMax(lastTick, on->midiTime());
+            const int number = on->track() ? on->track()->number() : -1;
+            trackIndex = trackIndex == -2 ? number : (trackIndex == number ? trackIndex : -1);
+        }
+        int fromMeasure = 0, toMeasure = 0;
+        if (firstTick >= 0) {
+            int s = 0, e = 0; // measure() needs real sinks for both
+            fromMeasure = file->measure(firstTick, &s, &e);
+            toMeasure = file->measure(lastTick, &s, &e);
+        }
+        MidiFile *document = file;
+        const int scopeTrack = trackIndex < 0 ? -1 : trackIndex;
+        QAction *checkAct = menu.addAction(tr("Check Selection Against the Recording..."));
+        connect(checkAct, &QAction::triggered, mw, [mw, document, fromMeasure, toMeasure, scopeTrack]() {
+            mw->checkAgainstRecording(document, fromMeasure, toMeasure, scopeTrack);
+        });
+        checkAct->setEnabled(generatorFree);
     }
 #endif
 

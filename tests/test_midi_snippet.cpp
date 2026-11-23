@@ -7,13 +7,15 @@
  *  1. vlq() / writeSmf(): the bytes of a minimal format-1 file.
  *  2. build(): the window starts on a bar line, notes sounding past the end
  *     are cut there, one track per channel in channel order with the program
- *     in effect, tempo/meter/key at tick 0; the SMF loads back into MidiFile.
+ *     in effect at its first note, tempo/meter/key at tick 0, the meter
+ *     restated at an end on a bar line; the SMF loads back into MidiFile.
  *  3. build(): whole bars are dropped from the front to fit the event budget.
  *  4. build(): selection-only and muted tracks; "nothing audible" told apart
  *     from the other failures; skipMuted off hears muted and solo-silenced
  *     channels too.
  *  5. plan(): prompt notes found and left out, output channels mapped back by
- *     prompt-note votes and by track order, an unmappable channel dropped,
+ *     prompt-note votes and by track order (midi-composer's remap order, never
+ *     onto the drums), an unmappable channel dropped, no stacked " - gen vN",
  *     notes only; targetTick() rescales and offsets; TrackImport::apply puts
  *     the notes at the right ticks/channels.
  *  6. summarize(): note count and length without a MidiFile.
@@ -280,10 +282,11 @@ private slots:
         o.maxEvents = 40;
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
         QVERIFY2(r.ok, qPrintable(r.error));
-        // bar 2 on: 15 + 2 + (1 + 23) + 2 = 43; bar 3 on: 10 + 2 + (1 + 15) + 2 = 30
+        // bar 2 on: 15 + 2 + (1 + 23) + 2 + 1 = 44; bar 3 on: 10 + 2 + (1 + 15) + 2 + 1 = 31
+        // (the last 1: the meter restated at the window's end, a bar line)
         QCOMPARE(r.barsDropped, 2);
         QCOMPARE(r.startTick, 2 * 768);
-        QCOMPARE(r.eventCount, 30);
+        QCOMPARE(r.eventCount, 31);
         QVERIFY(r.eventCount <= o.maxEvents);
 
         // announced channels count too: one program change each
@@ -473,6 +476,130 @@ private slots:
         QHash<int, int> analysed;
         for (const GeneratedSplice::NoteInfo &n : a.notes) analysed[n.channel]++;
         QCOMPARE(analysed, perChannel);
+    }
+
+    // midi-composer numbers the prompt's channels anew (drums keep 9) and
+    // orders its tracks by the new numbers: with drums and a pitched channel
+    // above 9 the drum track comes last, not in the snippet's place.
+    void modelTrackOrder_followsTheRemap() {
+        const QHash<int, int> mapped = MidiSnippet::modelChannels({0, 9, 10});
+        QCOMPARE(mapped.value(0), 0);
+        QCOMPARE(mapped.value(9), 9);
+        QCOMPARE(mapped.value(10), 1);
+        QCOMPARE(MidiSnippet::modelTrackOrder({0, 9, 10}), QList<int>({0, 10, 9}));
+        QCOMPARE(MidiSnippet::modelTrackOrder({0, 3, 5}), QList<int>({0, 3, 5}));
+        // ten pitched channels: the tenth gets 10, behind the drums
+        const QList<int> many = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        QCOMPARE(MidiSnippet::modelChannels(many).value(10), 10);
+        QCOMPARE(MidiSnippet::modelTrackOrder(many), many);
+        QCOMPARE(MidiSnippet::modelTrackOrder({2, 9, 12, 14}), QList<int>({2, 12, 14, 9}));
+    }
+
+    // An output channel without votes and without a program match falls back
+    // to the track order - midi-composer's, and never onto the drum channel.
+    void plan_trackOrderFallbackFollowsTheRemap() {
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.startTick = 0;
+        prompt.channels = {0, 9, 10};
+        prompt.programs = {{0, 0}, {9, 0}, {10, 73}};
+        prompt.seeded = {9, 10};
+        prompt.notes = {{0, 0, 60}};
+        // the answer: track 1 = ch 0 (the prompt note + one new), track 2 =
+        // channel 10's part on its new number 1 (no program change), track 3 = drums
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{0, 2, note(0, 60, true)}, {400, 1, note(0, 60, false)},
+                       {1920, 2, note(0, 62, true)}, {2300, 1, note(0, 62, false)}});
+        tracks.append({{1920, 2, note(1, 79, true)}, {2300, 1, note(1, 79, false)}});
+        tracks.append({{1920, 2, note(9, 36, true)}, {1950, 1, note(9, 36, false)}});
+        MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(generated);
+        const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QHash<int, QList<int>> pitches; // document channel -> new pitches
+        for (const TrackImport::Track &t : p.tracks) {
+            for (MidiEvent *ev : t.events) pitches[t.assignedChannel] << dynamic_cast<NoteOnEvent *>(ev)->note();
+        }
+        QCOMPARE(pitches.value(10), QList<int>({79})); // not onto the drums
+        QCOMPARE(pitches.value(9), QList<int>({36}));
+        QCOMPARE(pitches.value(0), QList<int>({62}));
+        const GeneratedSplice::Analysis a = GeneratedSplice::analyze(MidiSnippet::writeSmf(480, tracks), &prompt);
+        QHash<int, int> analysed;
+        for (const GeneratedSplice::NoteInfo &n : a.notes) analysed[n.channel]++;
+        QCOMPARE(analysed.value(10), 1);
+        QCOMPARE(analysed.value(9), 1);
+    }
+
+    // A continuation's track names never stack the marks of the ones before.
+    void plan_trackNameWithoutOldMarks() {
+        QCOMPARE(GeneratedSplice::baseTrackName(QStringLiteral("Flute - gen v3 - gen v5")), QStringLiteral("Flute"));
+        QCOMPARE(GeneratedSplice::baseTrackName(QStringLiteral("Lead - gen v12")), QStringLiteral("Lead"));
+        QCOMPARE(GeneratedSplice::baseTrackName(QStringLiteral("Strings")), QStringLiteral("Strings"));
+        QCOMPARE(GeneratedSplice::baseTrackName(QStringLiteral("gen v2 lead")), QStringLiteral("gen v2 lead"));
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.channels = {3};
+        prompt.trackNames = {{3, QStringLiteral("Strings - gen v2")}};
+        prompt.notes = {{0, 3, 60}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks.append({{0, 2, note(0, 60, true)}, {400, 1, note(0, 60, false)},
+                       {960, 2, note(0, 64, true)}, {1400, 1, note(0, 64, false)}});
+        MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(generated);
+        const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v5"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.tracks.value(0).name, QStringLiteral("Strings - gen v5"));
+    }
+
+    // The program a channel is announced with: the one at its first note in
+    // the window, not the one at the window's start (a file setting its
+    // programs a few ticks after a reset would be all pianos); an announced
+    // channel gets the one at the window's end, where it comes in.
+    void build_programAtTheFirstNote() {
+        Song s = makeSong();
+        s.f->addTrack();
+        MidiTrack *bass = s.f->tracks()->last();
+        bass->assignChannel(2);
+        place(s.f, new ProgChangeEvent(2, 33, bass), 2, 5);
+        s.f->channel(2)->insertNote(40, 10, 180, 90, bass, false);
+        s.f->addTrack();
+        MidiTrack *choir = s.f->tracks()->last();
+        choir->assignChannel(6);
+        place(s.f, new ProgChangeEvent(6, 52, choir), 6, 4 * 768);
+        MidiSnippet::Options o;
+        o.startTick = 0;
+        o.endTick = 4 * 768;
+        o.seedChannels = {6};
+        const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QCOMPARE(r.programs.value(2), 33);
+        QCOMPARE(r.programs.value(6), 52);
+        QCOMPARE(r.programs.value(3), 48);
+    }
+
+    // The window's end reaches the model: on a bar line the meter is restated
+    // there (the model times events from the one before and reads no end of
+    // track); a window ending inside a bar gets nothing invented.
+    void build_endAnchoredOnABarLine() {
+        Song s = makeSong();
+        MidiSnippet::Options o;
+        o.startTick = 0;
+        o.endTick = 6 * 768; // two empty bars before the end
+        const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
+        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY(r.endAnchored);
+        MidiFile *back = load(r.smf);
+        QVERIFY(back);
+        QVERIFY(back->timeSignatureEvents()->contains(6 * 768));
+        o.endTick = 6 * 768 - 100;
+        const MidiSnippet::Result inside = MidiSnippet::build(s.f, o);
+        QVERIFY2(inside.ok, qPrintable(inside.error));
+        QVERIFY(!inside.endAnchored);
+        QCOMPARE(inside.eventCount, r.eventCount - 1);
     }
 
     void plan_nothingNew() {

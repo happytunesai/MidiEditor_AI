@@ -87,7 +87,8 @@ runs on this PC; the recording is not sent anywhere.
 <h2 id="overview">What it is, and where to find it</h2>
 
 <div class="highlight-box">
-<p>&#x1F4A1; <b>Find it in:</b> the tab <b>Transcribe</b> of the MidiPilot dock, or menu
+<p>&#x1F4A1; <b>Find it in:</b> the tab <b>Transcribe</b> of the MidiPilot dock (menu
+<b>View &rarr; Transcribe</b> opens it), or menu
 <b>File &rarr; Transcribe Audio&hellip;</b>, which opens the tab and asks for the recording. An audio
 file dropped onto the editor window goes to the tab as well. It needs a transcription model, and a
 beat tracker for tempo and bars: <b>Models&hellip;</b> on the tab downloads both - see
@@ -173,7 +174,8 @@ the song's real tempo the notes sit near the grid.
 Moves note starts and ends towards the subdivision of the beat they sit on - eighths, sixteenths or
 triplets, measured from the notes. 100&nbsp;% moves them all the way, 50&nbsp;% halfway, <b>off</b>
 leaves the performance's timing as it was heard. Snapped notes are tidier to edit and to print as a
-score.
+score. The file notes that it was snapped, so a
+<a href="#check">check against the recording</a> allows for the moved notes.
 </p>
 
 <hr>
@@ -202,7 +204,8 @@ how loud the note was played.</p>
 
 <p>
 After such a transcription the summary says how many notes are unsure, and <b>Select Unsure</b> next to
-<b>Transcribe</b> selects them in the transcription's tab. Listen to them, look at them in the velocity
+<b>Transcribe</b> selects them in the transcription's tab. The same command is on the right-click menu
+of the transcription's notes: <b>Select Unsure Notes</b>. Listen to them, look at them in the velocity
 lane, or ask <a href="midipilot.html">MidiPilot</a> about "the selected notes" - for example whether
 they fit the harmony.
 </p>
@@ -260,13 +263,78 @@ all with one sound; the summary names them.
 <b>Open Again</b> opens the last transcription as a new tab once more. <b>Cancel</b> stops a running
 transcription. When the graphics card runs out of memory, the transcription stops with a message that
 names the way out - close what else uses the card, or let the models run on the processor
-(<a href="midipilot-settings.html#midi-models">Settings &gt; MIDI Models</a>).
+(<a href="midipilot-settings.html#midi-models">Settings &gt; MIDI Models</a>). A transcription and a
+MIDI model running on this PC take turns - they share the processor or graphics card; a run on a
+Hugging Face Space goes on next to a transcription.
 </p>
 
 <p>
 Treat the result as a draft of the song: play it against the recording, remove tracks you do not need,
 join parts that were split over two instruments, and correct notes. The editing tools and
 <a href="midipilot.html">MidiPilot</a> work on it like on any other document.
+</p>
+
+<hr>
+
+<h2 id="check">Checking against the recording</h2>
+
+<p>
+<b>Check Against the Recording</b> compares a document with the recording it was made from and cleans
+it up on request. It works without an AI provider. Open it from:
+</p>
+
+<ul>
+<li>the right-click menu of the transcription's notes: <b>Check Against the Recording&hellip;</b> with
+nothing selected checks the whole song, <b>Check Selection Against the Recording&hellip;</b> checks the
+measures of the selected notes - and their track, when they are all on one;</li>
+<li><b>Check&hellip;</b> on the Transcribe tab, for the last transcription, or the document in front
+when its tab was closed.</li>
+</ul>
+
+<p>
+The right-click entries are offered on a transcription's tab, and on a transcription that was saved
+and opened again.
+</p>
+
+<table class="info-table">
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td><b>Recording</b></td><td>The audio file to check against. Empty: the one transcribed or checked last.</td></tr>
+<tr><td><b>Readings</b></td><td>How often the model reads the recording, 1 to 4, cut at other places each time. Readings of the same recording from this session are used again, so a check right after a transcription answers at once or only makes the readings that are still missing. Each new reading takes as long as a transcription.</td></tr>
+<tr><td><b>Scope</b>, <b>Track</b></td><td>The measures and the track that are counted and cleaned up.</td></tr>
+<tr><td><b>Tolerance</b></td><td>How far a note's start may be from where a reading heard it. A transcription snapped to the grid gets the extra room by itself.</td></tr>
+<tr><td><b>Any octave</b></td><td>A note counts as heard in any octave - for arrangements that moved parts up or down.</td></tr>
+<tr><td><b>The document is later by</b></td><td>The shift between the document and the recording. Off: a transcription made here knows it from its file; for other files the shift that fits the notes best is used.</td></tr>
+<tr><td><b>Remove</b></td><td>Removes the notes in scope that fewer readings have than the number given (1 = the notes no reading has).</td></tr>
+<tr><td><b>Add</b></td><td>Adds the missing notes in scope that at least this many readings heard, into the track that plays their instrument, quieter when not every reading had them.</td></tr>
+</table>
+
+<p>
+<b>Check</b> shows the report: how many notes every reading or no reading has, the numbers per track,
+the measures that fit worst, the first notes no reading has and the missing notes most readings heard.
+With <b>Remove</b> or <b>Add</b> ticked the button reads <b>Check and Clean Up</b>, and the clean-up is one
+undo step. A note is never added where a note of the same pitch already starts; a held note of that
+pitch ends where the added one begins.
+</p>
+
+<p>
+The check leaves alone what it cannot judge:
+</p>
+
+<ul>
+<li>Readings of a transcription that was limited to some instruments (<b>Only these</b>, or the first
+reading's list) cannot write other instruments, drums included unless they were listed. Notes of those
+instruments are not counted as unheard and are never removed; the report says how many.</li>
+<li>A document most of whose notes are in no reading is not edited - it is not this recording's
+document, or it does not line up. Small documents are checked too.</li>
+<li>When the shift between a document without the transcription's markers and the recording is
+unclear - music that repeats every beat or bar fits nearly as well one beat off - nothing is edited.
+Give the shift with <b>The document is later by</b>.</li>
+</ul>
+
+<p>
+The window edits the document it was opened for, also when another tab is in front by the time a long
+listening ends. Closing it while it listens stops the listening. During a live collaboration session
+the check is not available.
 </p>
 
 <hr>
@@ -281,10 +349,11 @@ recording.
 </p>
 
 <p>
-The check lets the model read the recording several times and then says, for the open document, how
-many readings have each of its notes - and which notes several readings heard that the document does
-not have. On request it removes the notes no reading has and adds the ones the readings agree on, as
-one undo step. Ask for it in the chat, for example:
+The check is the same as <a href="#check">Check Against the Recording</a>: it lets the model read the
+recording several times and then says, for the open document, how many readings have each of its
+notes - and which notes several readings heard that the document does not have. On request it removes
+the notes no reading has and adds the ones the readings agree on, as one undo step. Ask for it in the
+chat, for example:
 </p>
 
 <ul>

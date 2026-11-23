@@ -441,7 +441,8 @@ have the editor's planner write a song plan and build the whole song from it, tr
 into MIDI, and check a document against its recording. The table in the
 <a href="midipilot-tools.html#generator-tools">AI Tools Reference</a> describes each one, and the
 resource <code>midi://midicreator-guide</code> tells a client how to steer the models. The server
-announces the nine tools coming and going with <code>notifications/tools/list_changed</code>.
+announces the nine tools - and with them the two job tools <code>get_job_status</code> and
+<code>cancel_job</code> - coming and going with <code>notifications/tools/list_changed</code>.
 </p>
 
 <p>
@@ -452,10 +453,13 @@ session to it before reading or editing it.
 
 <p>
 Some of these jobs take minutes. A tool that is not finished after 45 seconds answers with the status
-<b>running</b> and the editor's progress instead of keeping the client waiting, and
-<code>get_job_status</code> reports on until the job is done and then hands over its result - see
+<b>running</b>, a <code>taskId</code> and the editor's progress instead of keeping the client waiting,
+<code>get_job_status</code> reports on until the job is done and then hands over its result, and
+<code>cancel_job</code> stops it - see
 <a href="midipilot-tools.html#long-jobs">Jobs that take longer than one tool call</a>. A client whose
-own time limit ended a call can pick the job up again the same way.
+own time limit ended a call can pick the job up again the same way, in the same session: a job is
+reported only to the MCP session that started it, and the jobs of a session the client ends are
+stopped.
 </p>
 
 <hr>

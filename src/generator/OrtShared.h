@@ -17,24 +17,38 @@
  * - Lane: the worker thread of a backend. One job at a time, and the owner's
  *   thread never waits for one: a job that is started while the cancelled one
  *   before it is still in its last step follows it when that thread ends.
+ * - makeSession(): a model's session made the same way for every model - on
+ *   the graphics card when asked, else (and when the card fails) on the
+ *   processor, with the reason - with one thread pool setting for all of them.
+ * - KvCache: the in-place key/value cache of the models with
+ *   GroupQueryAttention (Orpheus, MuScriptor), in main or video memory.
+ * - shrinkingRunOptions(): the options of a last run that gives the memory a
+ *   session's pools still hold back to the system.
  *
  * Header only: every target that compiles a generator has it without another
  * source file. The parts that need ONNX Runtime exist only in a build with it
  * (MIDIEDITOR_NATIVE_GENERATOR), like the generators' own.
  */
 
+#include <QByteArrayView>
 #include <QDeadlineTimer>
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QStringDecoder>
 #include <QThread>
+#include <QtGlobal>
 
+#include <algorithm>
 #include <atomic>
+#include <cstdlib>
 #include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <utility>
+#include <vector>
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 #include "NativeRuntime.h"
@@ -52,6 +66,63 @@ namespace OrtShared {
  *  model that is still being loaded takes longer, and quitting does not wait
  *  for that. */
 constexpr int kShutdownWaitMs = 1500;
+
+// ---- pure helpers (unit-tested without ONNX Runtime) -----------------------
+
+/** The threads a model's session computes with on a processor with
+ *  \a physicalCores cores: one less, so the editor's own threads (the window,
+ *  playback) always find a core that is not busy with the model; at least one.
+ *  \a setForTest: a value set for testing (MIDIEDITOR_ORT_THREADS), 0 = the
+ *  runtime's own choice (one per core), below 0 = not set. Returns 0 for the
+ *  runtime's own choice. */
+inline int intraOpThreads(int physicalCores, int setForTest = -1) {
+    if (setForTest >= 0) return setForTest;
+    return qMax(1, physicalCores - 1);
+}
+
+/** The runtime's error text. ONNX Runtime writes UTF-8 (file names with
+ *  accents included); a text that is no valid UTF-8 comes from somewhere else
+ *  in the system and is read in the local code page instead. */
+inline QString errorText(const char *raw) {
+    if (!raw) return QString();
+    // Stateless: a decoder with state keeps a sequence cut off at the end for a next
+    // chunk that never comes - no error, the bytes are just dropped ("caf\xe9" would read
+    // "caf"). The whole text is here at once, so an unfinished sequence is invalid too.
+    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    const QString text = utf8(QByteArrayView(raw));
+    if (!utf8.hasError()) return text;
+    return QString::fromLocal8Bit(raw);
+}
+inline QString errorText(const std::exception &e) {
+    return errorText(e.what());
+}
+
+/** What a model that was to run on the graphics card says when it runs on
+ *  the processor instead, \a why being the card's error. */
+inline QString cpuFallbackNote(const QString &why) {
+    return QStringLiteral("The graphics card could not be used (%1) - running on the processor.").arg(why);
+}
+
+/** The memory pools a run gives back at its end (the run option
+ *  memory.enable_memory_arena_shrinkage): main memory always, the graphics
+ *  card's only for a session on it - naming a pool the session does not have
+ *  fails the run. */
+inline const char *shrinkDevices(bool cuda) {
+    return cuda ? "cpu:0;gpu:0" : "cpu:0";
+}
+
+/** Whether a model that is loaded from the folder asked for serves a run as
+ *  it is: it was loaded for the same device choice (\a wantedGpuAtLoad vs
+ *  \a wantGpu), and - when it fell back to the processor although the
+ *  graphics card was wanted (\a onCard false) - the device check has not been
+ *  run again since its load (\a checkAtLoad vs \a checkNow,
+ *  NativeDevice::checkSerial()). A new check may follow freed video memory or
+ *  an install; the card is tried again then instead of staying on the
+ *  processor for the rest of the session. */
+inline bool keepLoaded(bool wantedGpuAtLoad, bool onCard, int checkAtLoad, bool wantGpu, int checkNow) {
+    if (wantedGpuAtLoad != wantGpu) return false;
+    return !(wantGpu && !onCard && checkNow != checkAtLoad);
+}
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
@@ -73,11 +144,208 @@ inline Ort::Env *env(QString *error) {
             made->DisableTelemetryEvents();
             shared = made.release();
         } catch (const std::exception &e) {
-            if (error) *error = QStringLiteral("ONNX Runtime does not start: %1").arg(QString::fromUtf8(e.what()));
+            if (error) *error = QStringLiteral("ONNX Runtime does not start: %1").arg(errorText(e));
             return nullptr;
         }
     }
     return shared;
+}
+
+/** A model file's path as the runtime takes it. */
+inline std::basic_string<ORTCHAR_T> ortPath(const QString &path) {
+#ifdef _WIN32
+    return path.toStdWString();
+#else
+    return path.toStdString();
+#endif
+}
+
+/** The options every session of a model on this PC is made with: the full
+ *  graph optimisation, and a thread pool that leaves the editor room. The
+ *  worker thread's low priority does not reach the runtime's own threads, and
+ *  by default the runtime takes a thread per core that keeps spinning between
+ *  two operations - the window and the playback would compete with all of
+ *  them. Only how the work is spread changes: each result is computed the
+ *  same way. */
+inline Ort::SessionOptions sessionOptions() {
+    Ort::SessionOptions options;
+    options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+    bool set = false;
+    const int wanted = qEnvironmentVariableIntValue("MIDIEDITOR_ORT_THREADS", &set);
+    const int threads = intraOpThreads(NativeRuntime::physicalCores(), set ? qMax(0, wanted) : -1);
+    if (threads > 0) options.SetIntraOpNumThreads(threads);
+    // (onnxruntime_session_options_config_keys.h: kOrtSessionOptionsConfigAllowIntraOpSpinning)
+    options.AddConfigEntry("session.intra_op.allow_spinning", "0");
+    return options;
+}
+
+/** Puts the graphics card in front of \a options. Its memory pool grows by
+ *  what a run asks for rather than to the next power of two, so a pool that
+ *  is given back after a run (shrinkingRunOptions) leaves no oversized block
+ *  behind. Throws when the CUDA provider cannot be used. */
+inline void appendCuda(Ort::SessionOptions &options) {
+    OrtCUDAProviderOptions cuda;
+    cuda.device_id = 0;
+    cuda.arena_extend_strategy = 1;  // kSameAsRequested
+    options.AppendExecutionProvider_CUDA(cuda);
+}
+
+/** A session for the model at \a path. With \a gpu on the graphics card; when
+ *  that fails - its provider does not load, the model does not fit into the
+ *  card's free memory - on the processor, and \a note says why. \a cuda tells
+ *  where it runs. \a stop is asked before the second attempt (a session
+ *  cannot be stopped while it is made): nullptr when it says stop. Throws
+ *  what the processor's attempt throws. */
+inline std::unique_ptr<Ort::Session> makeSession(Ort::Env &env, const QString &path, bool gpu, bool *cuda,
+                                                 QString *note, const std::function<bool()> &stop = {}) {
+    if (cuda) *cuda = false;
+    const std::basic_string<ORTCHAR_T> file = ortPath(path);
+    if (gpu) {
+        try {
+            Ort::SessionOptions options = sessionOptions();
+            appendCuda(options);
+            auto session = std::make_unique<Ort::Session>(env, file.c_str(), options);
+            if (cuda) *cuda = true;
+            return session;
+        } catch (const std::exception &e) {
+            if (note) *note = cpuFallbackNote(errorText(e));
+        }
+        if (stop && stop()) return nullptr;
+    }
+    Ort::SessionOptions options = sessionOptions();
+    return std::make_unique<Ort::Session>(env, file.c_str(), options);
+}
+
+/** A load that failed with \a e: in plain words with the way out when memory
+ *  ran out, else "The model could not be loaded: ..." (\a what names the
+ *  model in that case, e.g. "The beat tracker"). */
+inline QString loadError(const std::exception &e, bool cuda, const QString &what = QStringLiteral("The model")) {
+    const QString raw = errorText(e);
+    if (NativeRuntime::isOutOfMemory(raw)) return NativeRuntime::runError(QStringLiteral("Loading the model"), raw, cuda);
+    return QStringLiteral("%1 could not be loaded: %2").arg(what, raw);
+}
+
+/** Options for one last, short run of a session that ends by giving what its
+ *  memory pools hold beyond what is in use back to the system. The pools
+ *  otherwise keep the largest amount a run ever needed until the model is
+ *  released - gigabytes after a long prompt, idle in main or video memory.
+ *  Not for every run: the next run would have to ask the system again. */
+inline Ort::RunOptions shrinkingRunOptions(bool cuda) {
+    Ort::RunOptions options;
+    // (onnxruntime_run_options_config_keys.h: kOrtRunOptionsConfigEnableMemoryArenaShrinkage)
+    options.AddConfigEntry("memory.enable_memory_arena_shrinkage", shrinkDevices(cuda));
+    return options;
+}
+
+/** The key/value cache of a model with GroupQueryAttention that writes its
+ *  cache in place: per past input one buffer, bound as that input AND as its
+ *  present output - in main memory, or in the graphics card's when the
+ *  session runs there (else every step would copy the cache). The buffers are
+ *  made by the session's own allocator on the card, so the cache has to go
+ *  before the session (declare it after the session). */
+class KvCache {
+public:
+    KvCache() = default;
+    KvCache(const KvCache &) = delete;
+    KvCache &operator=(const KvCache &) = delete;
+    ~KvCache() { reset(); }
+
+    /** The buffers go where \a session runs: its allocator on the graphics
+     *  card when \a cuda (throws what the runtime throws), else main memory.
+     *  Frees what was held. */
+    void attach(Ort::Session &session, bool cuda) {
+        reset();
+        if (cuda) _gpu = std::make_unique<Ort::Allocator>(session, Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0,
+                                                                                  OrtMemTypeDefault));
+        _cuda = cuda;
+    }
+    /** Frees the buffers and lets go of the session's allocator. */
+    void reset() noexcept {
+        clear();
+        _gpu.reset();
+        _cuda = false;
+    }
+    /** \a count buffers of \a bytes each (in main memory as zero pages, which
+     *  are only touched where they are written); false when one cannot be had -
+     *  then nothing is held. */
+    bool allocate(size_t count, size_t bytes) {
+        clear();
+        for (size_t i = 0; i < count; ++i) {
+            void *data = nullptr;
+            if (_cuda) {
+                try {
+                    data = _gpu ? _gpu->Alloc(bytes) : nullptr;
+                } catch (const std::exception &) {
+                    data = nullptr;
+                }
+            } else {
+                data = std::calloc(1, bytes);
+            }
+            if (!data) {
+                clear();
+                return false;
+            }
+            _data.push_back(static_cast<char *>(data));
+        }
+        _bytes = bytes;
+        return true;
+    }
+    /** Frees the buffers (the allocator stays). */
+    void clear() noexcept {
+        for (char *data : _data) {
+            if (_cuda && _gpu) {
+                try {
+                    _gpu->Free(data);
+                } catch (...) {
+                    // the runtime refuses to take it back: nothing else can be done with it
+                }
+            } else {
+                std::free(data);
+            }
+        }
+        _data.clear();
+        _bytes = 0;
+    }
+    bool empty() const { return _data.empty(); }
+    size_t count() const { return _data.size(); }
+    size_t bytes() const { return _bytes; }
+    bool onCard() const { return _cuda; }
+    char *data(size_t i) const { return _data[i]; }
+    /** Where the buffers are, for the tensors over them. */
+    Ort::MemoryInfo memory() const {
+        return _cuda ? Ort::MemoryInfo("Cuda", OrtDeviceAllocator, 0, OrtMemTypeDefault)
+                     : Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeDefault);
+    }
+    /** Binds buffer i as \a past[i] and as \a present[i] to \a io: a tensor of
+     *  \a shape (\a rank dimensions, \a type) over its first \a used bytes. The
+     *  tensors go into \a keep, which has to live as long as the binding. */
+    void bind(Ort::IoBinding &io, const std::vector<std::string> &past, const std::vector<std::string> &present,
+              const int64_t *shape, size_t rank, ONNXTensorElementDataType type, size_t used,
+              std::vector<Ort::Value> *keep) const {
+        const Ort::MemoryInfo where = memory();
+        keep->reserve(keep->size() + _data.size());
+        for (size_t i = 0; i < _data.size() && i < past.size() && i < present.size(); ++i) {
+            keep->push_back(Ort::Value::CreateTensor(where, _data[i], used, shape, rank, type));
+            io.BindInput(past[i].c_str(), keep->back());
+            io.BindOutput(present[i].c_str(), keep->back());
+        }
+    }
+
+private:
+    std::unique_ptr<Ort::Allocator> _gpu;
+    std::vector<char *> _data;
+    size_t _bytes = 0;
+    bool _cuda = false;
+};
+
+/** "Not enough graphics card memory for the model's cache (N MB)", what would
+ *  fit instead (\a advice, may be empty) and the way out. */
+inline QString cacheMemoryError(bool cuda, double megabytes, const QString &advice = QString()) {
+    QString text = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB)")
+                       .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
+                       .arg(megabytes, 0, 'f', 0);
+    text += advice.isEmpty() ? QStringLiteral(".") : QStringLiteral(" - ") + advice;
+    return text + QLatin1Char(' ') + NativeRuntime::memoryHint(cuda);
 }
 
 #endif // MIDIEDITOR_NATIVE_GENERATOR

@@ -451,17 +451,21 @@ QVector<Note> removeDuplicatePitches(QVector<Note> notes) {
 }
 
 // fix_escore_notes_durations(min_notes_gap=0): pitched notes longer than
-// kMaxDur dropped; per (pitch, patch) - in the order they first appear - a note
-// ends where the next one starts; drums untouched; sorted by time.
-QVector<Note> fixDurations(const QVector<Note> &notes) {
+// kMaxDur dropped (with \a keepLong cut to kMaxDur instead); per (pitch, patch) -
+// in the order they first appear - a note ends where the next one starts; drums
+// untouched; sorted by time.
+QVector<Note> fixDurations(const QVector<Note> &notes, bool keepLong = false) {
     QVector<Note> drums;
     std::vector<std::pair<std::pair<int, int>, QVector<Note>>> groups;
-    for (const Note &n : notes) {
+    for (Note n : notes) {
         if (n.channel == 9) {
             drums << n;
             continue;
         }
-        if (n.dur > kMaxDur) continue;
+        if (n.dur > kMaxDur) {
+            if (!keepLong) continue;
+            n.dur = kMaxDur;
+        }
         const auto key = std::make_pair(n.pitch, n.patch);
         auto it = std::find_if(groups.begin(), groups.end(), [&key](const auto &g) { return g.first == key; });
         if (it == groups.end()) groups.push_back({key, {n}});
@@ -523,7 +527,7 @@ Tokenized tokenize(const QByteArray &smf) {
     return t;
 }
 
-QVector<Note> notesOf(const QVector<int> &tokens) {
+QVector<Note> notesOf(const QVector<int> &tokens, bool keepLong) {
     qint64 time = 0, dur = 1;
     int vel = 90, pitch = 60, channel = 0, patch = 0;
     int patches[16];
@@ -565,11 +569,15 @@ QVector<Note> notesOf(const QVector<int> &tokens) {
         }
     }
     if (song.isEmpty()) return song;
-    return fixDurations(removeDuplicatePitches(song));
+    return fixDurations(removeDuplicatePitches(song), keepLong);
 }
 
 QByteArray writeMidi(const QVector<int> &tokens) {
-    const QVector<Note> notes = notesOf(tokens);
+    // A note held for about 4 s or longer (a pad, an organ chord) is kept at
+    // 4 s: the Space's writer drops it, which leaves holes in a variant - and a
+    // preview made only of such notes leaves nothing to find the prompt's end
+    // by. Nothing here needs the drop: placing a variant looks at onsets only.
+    const QVector<Note> notes = notesOf(tokens, true);
     struct Raw {
         qint64 tick;
         int order;  // program change, note-off, note-on

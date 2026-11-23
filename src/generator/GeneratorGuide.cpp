@@ -50,10 +50,11 @@ tracks into another document.
 // agent waits for a tool inside its run and does not get this bullet.
 QString longJobsOverMcp() {
     return QStringLiteral(R"GUIDE(- MCP clients: a long job (a transcription, a comparison, a song build) can
-  outlast one tool call. The tool then answers with status "running", a jobId and the progress -
+  outlast one tool call. The tool then answers with status "running", a taskId and the progress -
   that is not an error and the job goes on. Do not start it again: call
   get_job_status (it waits for the end up to waitSeconds) until the status is
-  "done"; its answer then holds the tool's result. The same after a tool call
+  "done"; its answer then holds the tool's result. cancel_job stops such a job.
+  Both see only this session's own jobs. The same after a tool call
   timed out on your side. Tell the user the progress while you wait.
 )GUIDE");
 }
@@ -78,8 +79,8 @@ QString toolsAndLevers() {
    with the first section of a song: everything after grows from it.
 2. get_generated_variant - the notes of one variant (bar, tick, channel,
    pitch name, velocity, duration): check it against the user's wish first.
-3. apply_generated_variant - mode "insert" (continue jobs: the new notes become
-   new tracks "<track> - gen vN" on the prompt's channels, ONE undo step, the
+3. apply_generated_variant - mode "insert" (continue jobs: the new notes go into
+   the tracks that play the prompt's channels, ONE undo step, the
    instruments stay as they are; they go into the document the job was started
    on - the result's documentIndex, and the result says so when that is not
    the document you are bound to) or "new_document" (any job: the variant opens

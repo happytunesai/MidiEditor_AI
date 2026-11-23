@@ -75,8 +75,15 @@ struct Status {
     bool loaded = false;       ///< the DLL is in the process
     Kind loadedKind = Kind::None;
     QString loadedFolder;
+    /// A downloaded runtime that failed its check when a model was to be
+    /// loaded (a file damaged without a change in size). It does not count as
+    /// installed - the model manager offers it again - until its files change.
+    Kind damagedKind = Kind::None;
+    QString damagedFolder;
+    QString damagedWhy;
 };
-/** What is there right now (cheap: file checks only). */
+/** What is there right now (cheap: file checks only - never waits for the
+ *  check of a runtime that is being loaded). */
 Status status();
 /** A runtime is on disk (or loaded): models can run. */
 bool installed();
@@ -96,9 +103,16 @@ QString memoryHint(bool gpu);
  *  when the memory ran out, "<what> failed: <raw>" otherwise. */
 QString runError(const QString &what, const QString &raw, bool gpu);
 
+/** The processor's physical cores (its logical processors where the system
+ *  does not tell them apart); at least 1. Asked once. */
+int physicalCores();
+
 /** Loads the runtime's DLL into the process if it is not there yet; false
  *  with the reason when none is installed or it does not load. Thread-safe.
- *  Every use of ONNX Runtime comes after a successful call. */
+ *  Every use of ONNX Runtime comes after a successful call. A runtime that
+ *  does not offer the API version the editor is built for (an older
+ *  onnxruntime.dll next to the exe, or one some other component brought into
+ *  the process) is refused with a message instead of being used. */
 bool ensureLoaded(QString *error);
 
 // ---- pure helpers (unit-tested) -------------------------------------------
@@ -124,6 +138,13 @@ QString verify(const Package &package, const QString &folder);
 bool isComplete(const Package &package, const QString &folder);
 /** SHA-256 of a file as lower-case hex, empty when it cannot be read. */
 QByteArray sha256Of(const QString &path);
+/** Remembers that \a folder failed verify() against \a package for \a why,
+ *  for its files as they are now (size and time of the last change). */
+void rememberDamaged(const Package &package, const QString &folder, const QString &why);
+/** What verify() found wrong with \a folder while its files were as they are
+ *  now; empty when nothing is remembered or a file has changed since (a new
+ *  download replaced it). */
+QString knownDamage(const Package &package, const QString &folder);
 
 } // namespace NativeRuntime
 

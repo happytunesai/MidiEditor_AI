@@ -55,9 +55,10 @@ public:
      *  alone stops a run. */
     void setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop);
 
-    /** Loads the model; a no-op when \a dir is loaded on the same device.
-     *  \a gpu: the transformer on the graphics card through CUDA - when that
-     *  fails it runs on the processor and deviceNote() says why. */
+    /** Loads the model with its key/value cache; a no-op when \a dir is loaded
+     *  on the same device. \a gpu: the transformer on the graphics card through
+     *  CUDA - when that fails, or the card has no room left for the cache, it
+     *  runs on the processor and deviceNote() says why. */
     bool load(const QString &dir, QString *error, bool gpu = false);
     void unload();
     QString loadedFolder() const;

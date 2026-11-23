@@ -3,14 +3,24 @@
 #include "../AppPaths.h"
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QThread>
+
+#include <vector>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+
+#if defined(Q_OS_WIN) && defined(MIDIEDITOR_NATIVE_GENERATOR)
+// only the C API's entry point: whether a DLL in the process offers the API version this build needs
+#include <onnxruntime_c_api.h>
 #endif
 
 #ifndef MIDIEDITOR_ORT_VERSION
@@ -79,14 +89,79 @@ const HostedCommit kHostedCommits[] = {
     {"1.24.4", "5c0fe02db118f37cfc15ca451893c4b98e2d420c"},
 };
 
+// gMutex guards the state below and is held only for a moment, so the window's questions
+// (status(), installed()) never wait. gLoadMutex keeps two loads apart - a load hashes up
+// to 290 MB, and nothing else waits for it.
 QMutex gMutex;
+QMutex gLoadMutex;
 bool gLoaded = false;
 Kind gLoadedKind = Kind::None;
 QString gLoadedFolder;
 
+/** One file of a package as it is on the disk now. */
+struct Stamp {
+    QString name;
+    qint64 size = -1;     ///< -1 = missing
+    qint64 changed = 0;   ///< last change, ms since the epoch
+    bool operator==(const Stamp &o) const { return name == o.name && size == o.size && changed == o.changed; }
+};
+
+struct Damage {
+    QList<Stamp> stamps;
+    QString why;
+};
+QHash<QString, Damage> gDamaged;   // by folder key (guarded by gMutex)
+
 QString kindName(Kind kind) {
     return kind == Kind::Gpu ? QStringLiteral("gpu") : QStringLiteral("cpu");
 }
+
+QString folderKey(const QString &folder) {
+    const QString clean = QDir::cleanPath(QDir(folder).absolutePath());
+#ifdef Q_OS_WIN
+    return clean.toLower();
+#else
+    return clean;
+#endif
+}
+
+/** The files of \a package that are loaded, as they are in \a folder now. */
+QList<Stamp> stampsOf(const Package &package, const QString &folder) {
+    QList<Stamp> out;
+    const QDir d(folder);
+    for (const File &f : package.files) {
+        if (f.notice) continue;
+        const QFileInfo info(d.filePath(f.name));
+        Stamp s;
+        s.name = f.name;
+        if (info.isFile()) {
+            s.size = info.size();
+            s.changed = info.lastModified().toMSecsSinceEpoch();
+        }
+        out << s;
+    }
+    return out;
+}
+
+#if defined(Q_OS_WIN) && defined(MIDIEDITOR_NATIVE_GENERATOR)
+/** Empty when \a module offers the ONNX Runtime API this build is made for; else why not.
+ *  Asked through the module's own export, not through the delay-load stub - an older
+ *  runtime answers nullptr for a newer API version, and the C++ API would use that
+ *  pointer without a look. */
+QString apiProblem(HMODULE module) {
+    using GetApiBaseFn = const OrtApiBase *(ORT_API_CALL *)(void);
+    const auto getApiBase = reinterpret_cast<GetApiBaseFn>(GetProcAddress(module, "OrtGetApiBase"));
+    if (!getApiBase) return QStringLiteral("it is not ONNX Runtime");
+    const OrtApiBase *base = getApiBase();
+    if (!base || !base->GetApi) return QStringLiteral("it does not answer");
+    if (!base->GetApi(ORT_API_VERSION)) {
+        const char *theirs = base->GetVersionString ? base->GetVersionString() : nullptr;
+        return QStringLiteral("it is version %1, the editor needs %2")
+            .arg(theirs ? QString::fromUtf8(theirs) : QStringLiteral("?"), version());
+    }
+    return QString();
+}
+#endif
 
 } // namespace
 
@@ -198,16 +273,42 @@ bool isComplete(const Package &package, const QString &folder) {
 namespace {
 
 /** The runtimes on disk, best first. A downloaded one counts only when it is
- *  complete; the one next to the exe is taken as it is. */
+ *  complete and has not failed its check as it is now; the one next to the
+ *  exe is taken as it is. */
 QStringList foldersOnDisk(const QString &exeDir) {
     QStringList out;
     for (const QString &folder : runtimeFolders(candidateFolders(exeDir, root(), version()))) {
-        if (folder == exeDir || isComplete(package(kindIn(folder)), folder)) out << folder;
+        if (folder == exeDir) {
+            out << folder;
+            continue;
+        }
+        const Package p = package(kindIn(folder));
+        if (isComplete(p, folder) && knownDamage(p, folder).isEmpty()) out << folder;
     }
     return out;
 }
 
 } // namespace
+
+void rememberDamaged(const Package &package, const QString &folder, const QString &why) {
+    const QList<Stamp> stamps = stampsOf(package, folder);   // file checks outside the lock
+    QMutexLocker lock(&gMutex);
+    gDamaged.insert(folderKey(folder), Damage{stamps, why});
+}
+
+QString knownDamage(const Package &package, const QString &folder) {
+    const QString key = folderKey(folder);
+    Damage damage;
+    {
+        QMutexLocker lock(&gMutex);
+        const auto it = gDamaged.constFind(key);
+        if (it == gDamaged.constEnd()) return QString();
+        damage = it.value();
+    }
+    // a file that changed since (a new download, a repair) is looked at again when it is loaded
+    if (stampsOf(package, folder) != damage.stamps) return QString();
+    return damage.why;
+}
 
 QString verify(const Package &package, const QString &folder) {
     if (!package.isValid()) return QStringLiteral("no package");
@@ -240,6 +341,16 @@ Status status() {
         s.installed = kindIn(s.folder);
         s.bundled = s.folder == exeDir;
     }
+    // a downloaded package that failed its check: named, so the model manager offers it again
+    for (const Kind kind : {Kind::Gpu, Kind::Cpu}) {
+        const QString folder = folderOf(kind);
+        const QString why = knownDamage(package(kind), folder);
+        if (why.isEmpty()) continue;
+        s.damagedKind = kind;
+        s.damagedFolder = folder;
+        s.damagedWhy = why;
+        break;
+    }
     return s;
 }
 
@@ -258,6 +369,9 @@ bool isOutOfMemory(const QString &raw) {
     static const char *const kSigns[] = {
         "out of memory", "failed to allocate", "alloc_failed", "cudaerrormemoryallocation",
         "bad_alloc", "not enough memory", "allocation failed", "memory allocation",
+        // what MSVC's std::bad_alloc::what() says, passed through by the runtime
+        // for an allocation outside its memory pool
+        "bad allocation",
     };
     const QString text = raw.toLower();
     for (const char *sign : kSigns)
@@ -266,10 +380,39 @@ bool isOutOfMemory(const QString &raw) {
 }
 
 QString memoryHint(bool gpu) {
-    return gpu ? QStringLiteral("Close what else uses the graphics card - a game, a video or stream, another model "
-                                "(the Monitor tab shows who holds video memory) - or run on the processor (Settings > "
-                                "MIDI Models > Device).")
+    return gpu ? QStringLiteral("Close what else uses the graphics card - a game, a video or stream, another model or "
+                                "another MidiEditor AI window (the Monitor tab shows who holds video memory; Free "
+                                "Model Memory there releases what a window holds) - or run on the processor (Settings "
+                                "> MIDI Models > Device).")
                : QStringLiteral("Close other programs, or choose a smaller model.");
+}
+
+int physicalCores() {
+    static const int cores = []() {
+#ifdef Q_OS_WIN
+        DWORD length = 0;
+        GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &length);
+        if (length > 0) {
+            std::vector<char> buffer(length);
+            if (GetLogicalProcessorInformationEx(
+                    RelationProcessorCore, reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buffer.data()),
+                    &length)) {
+                int count = 0;
+                for (DWORD at = 0; at + sizeof(DWORD) * 2 <= length;) {
+                    const auto *entry =
+                        reinterpret_cast<const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *>(buffer.data() + at);
+                    if (entry->Relationship == RelationProcessorCore) ++count;
+                    if (entry->Size == 0) break;
+                    at += entry->Size;
+                }
+                if (count > 0) return count;
+            }
+        }
+#endif
+        // elsewhere (or when Windows does not say): the logical processors
+        return qMax(1, QThread::idealThreadCount());
+    }();
+    return cores;
 }
 
 QString runError(const QString &what, const QString &raw, bool gpu) {
@@ -289,14 +432,39 @@ bool ensureLoaded(QString *error) {
         if (error) *error = QStringLiteral("This build has no ONNX Runtime - models on this PC are not available.");
         return false;
     }
-    QMutexLocker lock(&gMutex);
-    if (gLoaded) return true;
+    {
+        QMutexLocker state(&gMutex);
+        if (gLoaded) return true;
+    }
+    // One load at a time. The state lock is not held while a package is hashed, so the
+    // window's status questions get their answer meanwhile instead of waiting for it.
+    QMutexLocker loading(&gLoadMutex);
+    {
+        QMutexLocker state(&gMutex);
+        if (gLoaded) return true;   // another thread loaded it meanwhile
+    }
 #ifdef Q_OS_WIN
-    // already in the process: a build that links it the ordinary way (the tests)
+    // already in the process: a build that links it the ordinary way (the tests) - or a DLL
+    // of that name some other component brought in, which may be far older
     if (HMODULE module = GetModuleHandleW(L"onnxruntime.dll")) {
         wchar_t path[MAX_PATH * 4] = {0};
         const DWORD n = GetModuleFileNameW(module, path, DWORD(sizeof(path) / sizeof(path[0])));
-        gLoadedFolder = n > 0 ? QFileInfo(QString::fromWCharArray(path, int(n))).absolutePath() : QString();
+        const QString folder = n > 0 ? QFileInfo(QString::fromWCharArray(path, int(n))).absolutePath() : QString();
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+        const QString bad = apiProblem(module);
+        if (!bad.isEmpty()) {
+            // it cannot be taken out of the process again: only a restart helps
+            if (error) {
+                *error = QStringLiteral("Another ONNX Runtime is already loaded in the editor (%1): %2. Restart the "
+                                        "editor - if this comes back, remove that onnxruntime.dll or the program "
+                                        "that puts it into other programs.")
+                             .arg(QDir::toNativeSeparators(folder), bad);
+            }
+            return false;
+        }
+#endif
+        QMutexLocker state(&gMutex);
+        gLoadedFolder = folder;
         gLoadedKind = kindIn(gLoadedFolder) == Kind::Gpu ? Kind::Gpu : Kind::Cpu;
         gLoaded = true;
         return true;
@@ -309,19 +477,44 @@ bool ensureLoaded(QString *error) {
         if (folder != exeDir) {
             const QString bad = verify(package(kind), folder);
             if (!bad.isEmpty()) {
+                // remembered: the model manager offers it again instead of calling it installed
+                rememberDamaged(package(kind), folder, bad);
                 why = QStringLiteral("the runtime in %1 is not usable (%2)").arg(QDir::toNativeSeparators(folder), bad);
                 continue;
             }
         }
         const QString dll = QDir::toNativeSeparators(QDir(folder).filePath(kDll));
         // the altered search path: its helper DLLs come from its own folder
-        if (LoadLibraryExW(reinterpret_cast<const wchar_t *>(dll.utf16()), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
-            gLoaded = true;
-            gLoadedKind = kind;
-            gLoadedFolder = folder;
-            return true;
+        HMODULE module =
+            LoadLibraryExW(reinterpret_cast<const wchar_t *>(dll.utf16()), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        if (!module) {
+            why = QStringLiteral("%1 does not load (Windows error %2)").arg(dll).arg(GetLastError());
+            continue;
         }
-        why = QStringLiteral("%1 does not load (Windows error %2)").arg(dll).arg(GetLastError());
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+        // the DLL next to the exe is not checked against a hash: it may be any version
+        const QString bad = apiProblem(module);
+        if (!bad.isEmpty()) {
+            FreeLibrary(module);
+            why = QStringLiteral("%1 is not usable (%2)").arg(dll, bad);
+            continue;
+        }
+#endif
+        QMutexLocker state(&gMutex);
+        gLoaded = true;
+        gLoadedKind = kind;
+        gLoadedFolder = folder;
+        return true;
+    }
+    if (why.isEmpty()) {
+        // a package that failed its check at an earlier try is not tried again until its files change
+        for (const Kind kind : {Kind::Gpu, Kind::Cpu}) {
+            const QString bad = knownDamage(package(kind), folderOf(kind));
+            if (bad.isEmpty()) continue;
+            why = QStringLiteral("the runtime in %1 is not usable (%2)")
+                      .arg(QDir::toNativeSeparators(folderOf(kind)), bad);
+            break;
+        }
     }
     if (error) {
         *error = why.isEmpty() ? QStringLiteral("The runtime for models on this PC is not installed - \"Models...\" "
@@ -332,6 +525,7 @@ bool ensureLoaded(QString *error) {
     return false;
 #else
     // elsewhere the runtime is linked the ordinary way
+    QMutexLocker state(&gMutex);
     gLoaded = true;
     gLoadedKind = Kind::Cpu;
     return true;

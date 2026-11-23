@@ -31,6 +31,8 @@ class QCheckBox;
 class QComboBox;
 class QFile;
 class QLabel;
+class QLockFile;
+class QTimer;
 class QLineEdit;
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -69,12 +71,31 @@ private:
     };
 
     void refresh();
+    /** refresh() a moment later: the answers that arrive together rebuild the
+     *  list once, and the view does not jump while the user scrolls. */
+    void scheduleRefresh();
+    /** The Refresh button: asks Hugging Face again about the rows it could not
+     *  reach (or that it said were gone). */
+    void askAgain();
     void updateButtons();
     const Row *currentRow() const;
     QString statusOf(const Row &row) const;
     void fetchInfo(const QString &repo);
     void search();
     void checkCandidate(const QString &repo, bool entered);
+    /** A check of a search result or an entered id is done: the last one
+     *  sums the search up. */
+    void finishCandidate();
+    /** Takes the download lock of \a folder for this window; false (and says
+     *  so) when another window downloads into it. */
+    bool takeLock(const QString &folder);
+    void releaseLock();
+    /** Removes a catalog row's folder that holds no usable model (a broken-off
+     *  download, an unusable export), after asking. */
+    void deletePartial(const NativeModels::CatalogEntry &entry);
+    /** Something is running that may read a model's files (a generation, a
+     *  transcription): nothing is deleted meanwhile. Says so when true. */
+    bool modelsInUse(const QString &title);
     void download();
     /** Starts fetching a model's files (after the questions download() asks),
      *  by what the Hub says about them at that moment. */
@@ -130,6 +151,8 @@ private:
     QPushButton *_runtimeGpuButton = nullptr;  ///< the graphics card package
     QLineEdit *_search = nullptr;
     QPushButton *_searchButton = nullptr;
+    QPushButton *_refreshButton = nullptr;
+    QTimer *_refreshTimer = nullptr;
     QProgressBar *_progress = nullptr;
     QLabel *_status = nullptr;
     QPushButton *_downloadButton = nullptr;
@@ -143,11 +166,19 @@ private:
     QNetworkAccessManager *_network = nullptr;
     /// what the Hub said, by lower-case repo id; a missing key = not asked yet
     QHash<QString, NativeModels::RepoInfo> _info;
-    QHash<QString, QString> _infoError;  ///< "gone" / network errors
+    QHash<QString, QString> _infoError;      ///< gone from the Hub, or an answer that cannot be read
+    QHash<QString, QString> _infoTransient;  ///< the Hub could not be reached: asked again later / on Refresh
+    QHash<QString, int> _transientTries;     ///< automatic second asks per repo
     QSet<QString> _asking;
     QStringList _found;                  ///< compatible search results this session
     QString _selectRepo;                 ///< select this repo's row at the next refresh
     int _searchPending = 0;
+    // the search or entered id being checked: what its checks found
+    bool _searchEntered = false;  ///< an entered repo id, not a search
+    int _searchAccepted = 0;      ///< compatible results of this search
+    int _searchUnchecked = 0;     ///< results whose check could not reach the Hub
+    int _searchGated = 0;         ///< compatible results left out because they are gated
+    QString _searchProblem;       ///< the error of the last unchecked one
 
     struct Installed {
         QString name;
@@ -165,6 +196,9 @@ private:
     QStringList _leftOut;                        ///< optional files of this download that failed
     bool dropOptional(const QString &why);
     QPointer<QNetworkReply> _reply;
+    /// Held while this window downloads into a folder: another editor window
+    /// of the same installation sees it and does not write into the same files.
+    std::unique_ptr<QLockFile> _lock;
     /// What the check of a complete download shares with its thread. The
     /// thread knows nothing else of the dialog, which may close meanwhile.
     struct CheckState;

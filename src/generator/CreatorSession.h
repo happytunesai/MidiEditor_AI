@@ -31,6 +31,13 @@
  * the bars are composed; any other reason the bars before cannot be the prompt
  * is an error.
  *
+ * A "Generate Again" that fails (a quota, a queue, no variants) brings the
+ * earlier variants back on offer - nothing kept is lost to a failed retry.
+ * Composing, the model writes one part per instrument: of written channels
+ * that share one program only the first is written (the others keep their
+ * notes, and the answer says so). "Keep None" also takes back an empty track
+ * that add_instrument_track made for these bars.
+ *
  * A range longer than one run of the model writes is written in parts: the
  * user picks from the first run's variants as above, and when the kept one
  * stops a whole bar or more before the range's end, up to two more runs
@@ -48,13 +55,16 @@
 #include "VariantPicker.h"
 
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
+#include <QPair>
 #include <QPointer>
 #include <QSet>
 #include <QString>
+#include <QStringList>
 
 #include <functional>
 
@@ -97,6 +107,9 @@ public:
     MidiFile *document() const;
     /** Bumped by every start: lets a caller's cancel hit only its own session. */
     int run() const { return _run; }
+    /** add_instrument_track made \a track (empty, for a part to be written):
+     *  "Keep None" of a session that writes its channel takes it back. */
+    void noteAddedTrack(MidiFile *file, MidiTrack *track);
 
     // ---- VariantPicker (the pick window) ----
     bool isWaitingForPick() const override;
@@ -146,6 +159,11 @@ private:
     int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error);
     /** The answer for the kept variant, with the bars as the document holds them now. */
     void finishKept();
+    /** Keep None: the written channels' tracks that add_instrument_track made
+     *  and that hold no note are removed (one undo step); their names. */
+    QStringList removeAddedEmptyTracks();
+    /** The names of the instruments \a programs (parts left out). */
+    static QJsonArray instrumentNames(const QList<int> &programs);
 
     Request _request;
     Done _done;
@@ -173,6 +191,18 @@ private:
     QPointer<VariantPickDialog> _dialog;
     int _runBars = 0;                 ///< bars one run writes for the voices (an estimate)
     int _runVoices = 0;               ///< voices the first run was budgeted for (its density)
+    QList<int> _sharedProgram;        ///< written channels left out: their program is a first channel's
+    QHash<int, QList<int>> _leftOut;  ///< variant -> programs of its parts no written channel took
+
+    // "Generate Again": the offer before it, back on offer when the new run fails
+    bool _regenerating = false;
+    GeneratorService::Job _previousJob;
+    QList<SongPlan::Score> _previousScores;
+    QList<int> _previousEntryTicks;
+    QString _offerNote;               ///< said with the offer (why the earlier variants are back)
+
+    // tracks add_instrument_track made (Keep None takes an empty one back)
+    QList<QPair<QPointer<MidiFile>, MidiTrack *>> _addedTracks;
 
     // the kept variant's empty end, filled by more runs
     bool _filling = false;            ///< a fill run is generating

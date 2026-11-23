@@ -1,5 +1,6 @@
 #include "NativeGenerator.h"
 
+#include "GeneratorLog.h"
 #include "NativeRuntime.h"
 #include "OrtShared.h"
 
@@ -121,9 +122,51 @@ struct NativeGenerator::Private {
     QString deviceNote;
     bool wantedGpu = false;
     bool cuda = false;      // the sessions run on the graphics card
+    int deviceCheck = 0;    // the device check the sessions were made after
     int embedding = 1024;
     // never null: a generator nobody gave one to has its own, which is never asked to stop
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
+
+    /** After a generation: one short run of each model (a single row from
+     *  \a row, nothing cached) that ends by giving back what the sessions'
+     *  memory pools still hold of the caches - the peak of a long prompt
+     *  stays there otherwise until the model is released. Whatever goes
+     *  wrong here only leaves the memory where it was. */
+    void giveBackMemory(const Row &row) noexcept {
+        if (!base || !token) return;
+        try {
+            const Ort::RunOptions options = OrtShared::shrinkingRunOptions(cuda);
+            Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+            static float noFloat = 0.0f;
+            static int64_t noInt = 0;
+            const auto emptyPast = [&cpu](const Io &io) {
+                std::vector<Ort::Value> past = nulls(io.in.size());
+                for (size_t i = 0; i < io.in.size(); ++i) {
+                    if (io.pastFrom[i] < 0) continue;
+                    std::vector<int64_t> shape = io.inShape[i];
+                    shape[0] = 1;
+                    shape[2] = 0;
+                    past[i] = Ort::Value::CreateTensor<float>(cpu, &noFloat, 0, shape.data(), shape.size());
+                }
+                return past;
+            };
+            std::vector<int64_t> x(row.begin(), row.end());
+            const int64_t xShape[3] = {1, 1, int64_t(x.size())};
+            std::vector<Ort::Value> in = emptyPast(baseIo);
+            in[size_t(baseIo.input("x"))] = Ort::Value::CreateTensor<int64_t>(cpu, x.data(), x.size(), xShape, 3);
+            base->Run(options, baseIo.inC.data(), in.data(), in.size(), baseIo.outC.data(), baseIo.outC.size());
+            std::vector<float> hidden(size_t(embedding), 0.0f);
+            const int64_t hShape[3] = {1, 1, embedding};
+            const int64_t xs[2] = {1, 0};
+            std::vector<Ort::Value> tin = emptyPast(tokenIo);
+            tin[size_t(tokenIo.input("hidden"))] =
+                Ort::Value::CreateTensor<float>(cpu, hidden.data(), hidden.size(), hShape, 3);
+            tin[size_t(tokenIo.input("x"))] = Ort::Value::CreateTensor<int64_t>(cpu, &noInt, 0, xs, 2);
+            token->Run(options, tokenIo.inC.data(), tin.data(), tin.size(), tokenIo.outC.data(), tokenIo.outC.size());
+        } catch (...) {
+            // the pools keep what they hold; the next run reuses it
+        }
+    }
 };
 
 #else
@@ -239,10 +282,11 @@ QString NativeGenerator::deviceNote() const {
     return d->deviceNote;
 }
 
-bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
+bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int deviceCheck) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
-    if (d->base && d->folder == folder && d->wantedGpu == gpu) return true;
+    if (d->base && d->folder == folder && OrtShared::keepLoaded(d->wantedGpu, d->cuda, d->deviceCheck, gpu, deviceCheck))
+        return true;
     if (!isModelFolder(folder)) {
         *error = QStringLiteral("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
         return false;
@@ -259,41 +303,36 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
     Ort::Env *env = OrtShared::env(error);
     if (!env) return false;
     if (cancelled()) return false;
+    // The model loaded so far goes first. Its sessions - and what their memory
+    // pools still hold from its last run - would otherwise share the memory
+    // with the new ones while they are made: on the graphics card often enough
+    // to push the new model onto the processor, in main memory a peak of both.
+    // Nothing is loaded until the new sessions stand (a cancel or an error ends
+    // with no model).
+    d->token.reset();
+    d->base.reset();
+    d->baseIo = Io();
+    d->tokenIo = Io();
+    d->folder.clear();
+    d->cuda = false;
+    d->deviceNote.clear();
+    bool cuda = false;
     try {
-        Ort::SessionOptions options;
-        options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        auto path = [&folder](const char *name) {
-#ifdef _WIN32
-            return QDir(folder).filePath(QString::fromLatin1(name)).toStdWString();
-#else
-            return QDir(folder).filePath(QString::fromLatin1(name)).toStdString();
-#endif
-        };
-        d->deviceNote.clear();
-        std::unique_ptr<Ort::Session> base, token;
-        bool cuda = false;
-        if (gpu) {
-            try {
-                Ort::SessionOptions gpuOptions;
-                gpuOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-                OrtCUDAProviderOptions cudaOptions;
-                cudaOptions.device_id = 0;
-                gpuOptions.AppendExecutionProvider_CUDA(cudaOptions);
-                base = std::make_unique<Ort::Session>(*env, path("model_base.onnx").c_str(), gpuOptions);
-                if (!d->stop->requested()) {
-                    token = std::make_unique<Ort::Session>(*env, path("model_token.onnx").c_str(), gpuOptions);
-                    cuda = true;
-                }
-            } catch (const std::exception &e) {
-                d->deviceNote = QStringLiteral("The graphics card could not be used (%1) - running on the processor.")
-                                    .arg(QString::fromLocal8Bit(e.what()));
-            }
-        }
-        if (cancelled()) return false;
-        if (!cuda) {
-            base = std::make_unique<Ort::Session>(*env, path("model_base.onnx").c_str(), options);
+        const QString basePath = QDir(folder).filePath(QStringLiteral("model_base.onnx"));
+        const QString tokenPath = QDir(folder).filePath(QStringLiteral("model_token.onnx"));
+        const auto stopped = [this]() { return d->stop->requested(); };
+        QString note;
+        std::unique_ptr<Ort::Session> base = OrtShared::makeSession(*env, basePath, gpu, &cuda, &note, stopped);
+        if (!base || cancelled()) return false;
+        bool tokenOnCard = false;
+        std::unique_ptr<Ort::Session> token = OrtShared::makeSession(*env, tokenPath, cuda, &tokenOnCard, &note, stopped);
+        if (!token || cancelled()) return false;
+        if (cuda && !tokenOnCard) {
+            // the cache goes from one model's run to the other's: both run in one
+            // place, so the first model follows the second onto the processor
+            base.reset();
+            base = OrtShared::makeSession(*env, basePath, false, &cuda, nullptr);
             if (cancelled()) return false;
-            token = std::make_unique<Ort::Session>(*env, path("model_token.onnx").c_str(), options);
         }
         Io baseIo = ioOf(*base), tokenIo = ioOf(*token);
         if (baseIo.input("x") < 0 || baseIo.output("hidden") < 0 || tokenIo.input("x") < 0
@@ -310,13 +349,20 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu) {
         d->tokenIo = std::move(tokenIo);
         d->folder = folder;
         d->wantedGpu = gpu;
+        d->deviceCheck = deviceCheck;
+        d->deviceNote = note;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "native: device fallback -" << note;
+        qCInfo(generatorLog).noquote() << "native: model" << QFileInfo(folder).fileName() << "loaded on the"
+                                       << (cuda ? "graphics card" : "processor");
         return true;
     } catch (const std::exception &e) {
-        *error = QStringLiteral("The model could not be loaded: %1").arg(QString::fromLocal8Bit(e.what()));
+        *error = OrtShared::loadError(e, cuda);
         return false;
     }
 #else
     Q_UNUSED(dir);
+    Q_UNUSED(gpu);
+    Q_UNUSED(deviceCheck);
     *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
     return false;
 #endif
@@ -339,6 +385,13 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         *error = QStringLiteral("Cancelled.");
         return {};
     }
+    // However the run ends: once its caches are gone (they live in the block
+    // below), the pools give back what they held for them.
+    struct GiveBack {
+        Private *d;
+        Row row;
+        ~GiveBack() { d->giveBackMemory(row); }
+    } giveBack{d.get(), prompt.first()};
     try {
         // every run of the two models takes these: a stop request ends the one in flight
         const Ort::RunOptions &runOptions = stop->options();
@@ -560,8 +613,8 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
     } catch (const std::exception &e) {
         // a run that was ended by the stop request fails with the runtime's own words for it
         *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Generation"),
-                                                             QString::fromLocal8Bit(e.what()), d->cuda);
+                                   : NativeRuntime::runError(QStringLiteral("Generation"), OrtShared::errorText(e),
+                                                             d->cuda);
         return {};
     }
     return generated;

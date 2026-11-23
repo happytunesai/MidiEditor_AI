@@ -236,7 +236,10 @@ the others keep their pitches.
 
 <p>
 <b>Generate</b> starts the run, <b>Cancel</b> stops waiting for it. The status line reports the job,
-the number of variants, the time it took and the seed that was used.
+the number of variants, the time it took and the seed that was used. When a Space or server answers
+with an error, the status line says what it means and what to do - for example that the address is
+not found, that the token was refused, or that a Space is busy or still starting and the run can be
+tried again shortly.
 </p>
 
 <hr>
@@ -244,28 +247,53 @@ the number of variants, the time it took and the seed that was used.
 <h2 id="variants">Variants</h2>
 
 <p>
-A finished run fills the <b>Variants</b> list - one line per variant with its number of new notes and
-the bars it covers.
+A finished run of this tab fills the <b>Variants</b> list - one line per variant with its number of
+new notes and the bars it covers. The list keeps its variants while other runs come and go: a run
+that fails or is cancelled leaves them, and so does a run MidiPilot, an MCP client or the Song Plan
+starts. The box above the list names every run that is kept - this tab's, MidiPilot's, each MCP
+client's, the Song Plan's and MidiPilot Creator's - with the one the list shows selected; choose
+another one to see its variants. A run of MidiPilot or an MCP client fills the list by itself only
+when it is empty.
 </p>
 
 <ul>
 <li><b>Play</b> plays the selected variant on its own, with the instruments the model gave it. A
 Continue variant starts with the bars it continued from, so you hear how it carries on.
-<b>Play New Part</b> starts where the source ended and plays only what is new. <b>Stop</b> ends it.
-Nothing is added to a document for this.</li>
+<b>Play New Part</b> plays only what is new - from where the source ended, or from the first new note
+when the model began a little earlier. <b>Stop</b> ends it. Nothing is added to a document for
+this.</li>
 <li><b>Open as tab</b> (or a double-click) opens the variant as a new untitled document to listen
 to. The tab is named with the model that wrote it, for example
 <i>MidiCreator #7 v1.orpheus-medium-4bit.mid</i>, and <b>Save</b> suggests that name.</li>
 <li><b>Insert into source</b> adds the new notes of a Continue variant to the document the prompt came
-from, as new tracks named after the tracks they continue. It is one undo step:
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> removes the variant again.</li>
+from, into the tracks that play those channels in the prompt's bars - the same way the Song Plan and
+MidiPilot's Creator mode write. With <b>As new tracks</b> ticked, each channel's new notes go into a
+new track instead, named after the track they continue. A new note is left out where a note of the
+same key already starts, and a note still sounding where a new one of its pitch starts ends there.
+The status line says when the new part begins before the bar where the prompt ended. It is one undo
+step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> removes the variant again.</li>
 <li><b>Apply to source</b> gives the notes the Re-pitch run was made for - the ones selected when it
-started, whatever is selected now - the pitches of a Re-pitch variant. It is one undo step:
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> restores the old pitches.</li>
+started, whatever is selected now - the pitches of a Re-pitch variant. A new pitch that another note
+of the chord already has stays out. It is one undo step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> restores the old
+pitches.</li>
 </ul>
 
 <p>
-To grow a piece, insert a variant and continue again from its end.
+Insert and Apply are off for the runs of the Song Plan and of MidiPilot's Creator mode: those placed
+their variant themselves, and inserting it again would put it in twice. Open such a variant as a tab
+to look at it.
+</p>
+
+<p>
+To grow a piece, insert a variant and continue again from its end: each step goes into the same
+tracks.
+</p>
+
+<p>
+While the Song Plan builds a song, the generator belongs to the build until it is done or stopped -
+also while it waits for you to pick a variant - so <b>Generate</b> answers that a song is being built.
+Runs on a Space and a transcription can run side by side; only a model on this PC and a transcription
+wait for each other, because both use this PC's processor or graphics card.
 </p>
 
 <p>
@@ -275,11 +303,11 @@ every variant in the document for listening, and lets you keep one.
 </p>
 
 <div class="screenshot-single">
-<video controls autoplay loop muted playsinline preload="metadata" style="width:100%; max-width:1200px; height:auto; display:block; margin:0 auto; background:#000;" aria-label="Continue from Here with MidiCreator on the ruler, Generate, listening to two variants with Play New Part, then Insert into source and the new tracks in the piano roll">
+<video controls autoplay loop muted playsinline preload="metadata" style="width:100%; max-width:1200px; height:auto; display:block; margin:0 auto; background:#000;" aria-label="Continue from Here with MidiCreator on the ruler, Generate, listening to two variants with Play New Part, then Insert into source and the new notes in the piano roll">
   <source src="screenshots/midicreator-continue.webm" type="video/webm">
   Sorry, your browser doesn't support embedded video. <a href="screenshots/midicreator-continue.webm">Download the clip</a>.
 </video>
-<p class="caption">Right-click the ruler at the end of the music, generate, listen to the new part of two variants and insert one - the new tracks carry the piece on.</p>
+<p class="caption">Right-click the ruler at the end of the music, generate, listen to the new part of two variants and insert one - the piece carries on.</p>
 </div>
 
 <hr>
@@ -293,7 +321,10 @@ so the tab keeps only what you choose for a run. One line at the bottom of the t
 
 <ul>
 <li><b>Servers</b> - where the Space models run: the public Hugging Face Spaces, or the server of a
-local copy you entered.</li>
+local copy you entered. The address of a Space's page on Hugging Face (huggingface.co/spaces/...) can
+be entered as well; it is turned into the Space's own address. A local copy of an older Gradio
+version, which serves its functions without the <code>/gradio_api</code> part of the address, works
+too.</li>
 <li><b>Account</b> - whose Hugging Face token the runs on a Space carry: the provider profile chosen in
 the settings, or <i>anonymous</i>. Without a token the runs count against the small anonymous GPU
 quota; with one they count against your own account.</li>

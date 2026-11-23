@@ -41,6 +41,7 @@ struct CudaStatus {
     int driverVersion = 0;     ///< CUDA version the driver supports (12090 = 12.9)
     int runtimeVersion = 0;    ///< the CUDA runtime's version
     QStringList missing;       ///< what is missing, in words
+    QStringList notes;         ///< worth knowing, but no reason not to try the card
     QStringList folders;       ///< where the CUDA / cuDNN DLLs were found
     /** One line for a tooltip ("NVIDIA GeForce RTX 4070, CUDA 12.9" / what is missing). */
     QString summary() const;
@@ -53,6 +54,11 @@ CudaStatus check(bool recheck = false);
 Device preferred();
 /** Stores the choice (Generator/native_device) and tells the panels. */
 void setPreferred(Device device);
+/** Counts the checks run so far (the first one and every recheck), from any
+ *  thread: a model that fell back to the processor although the graphics card
+ *  was wanted tries the card again once this has changed since its load -
+ *  video memory may have been freed or what was missing installed. */
+int checkSerial();
 /** "processor" / "graphics card (CUDA)". */
 QString name(Device device);
 /** Where to get what is missing (NVIDIA's download pages). */
@@ -77,6 +83,11 @@ QStringList candidateFolders(const QString &exeDir, const QList<QPair<QString, Q
                              const QString &cudnnRoot);
 /** 12090 -> "12.9". */
 QString versionText(int cudaVersion);
+/** Is a driver that supports CUDA \a driverVersion too old for the CUDA 12
+ *  runtime? Only below 12.0 (0 = not known: not too old). A CUDA 12.x runtime
+ *  newer than the driver's own 12.y still runs on it (CUDA's minor version
+ *  compatibility) - and a real failure falls back to the processor. */
+bool driverTooOld(int driverVersion);
 
 } // namespace NativeDevice
 

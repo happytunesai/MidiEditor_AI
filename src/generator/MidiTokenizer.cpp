@@ -841,31 +841,73 @@ Score detokenize(const Rows &rows) {
     return score;
 }
 
+int composeKey(const QString &keyIn) {
+    // app_onnx.py's key list: the index gives sf and major/minor
+    static const char *const keys[] = {"Cb", "Abm", "Gb", "Ebm", "Db", "Bbm", "Ab", "Fm", "Eb", "Cm",
+                                       "Bb", "Gm", "F", "Dm", "C", "Am", "G", "Em", "D", "Bm",
+                                       "A", "F#m", "E", "C#m", "B", "G#m", "F#", "D#m", "C#", "A#m"};
+    QString k = keyIn.trimmed();
+    k.replace(QChar(0x266D), QLatin1Char('b')).replace(QChar(0x266F), QLatin1Char('#'));
+    k.remove(QLatin1Char(' '));
+    for (int i = 0; i < 30; ++i)
+        if (k == QLatin1String(keys[i])) return i;
+    // Another spelling of a key the list has ("G#" for Ab, "Dbm" for C#m,
+    // "F# minor"): the Space refuses it by name, but the key itself can be told.
+    if (k.isEmpty()) return -1;
+    static const int letters[7] = {9, 11, 0, 2, 4, 5, 7};  // A..G
+    const QChar letter = k.at(0).toUpper();
+    if (letter < QLatin1Char('A') || letter > QLatin1Char('G')) return -1;
+    int pc = letters[letter.unicode() - 'A'];
+    int rest = 1, accidental = 0;
+    if (k.size() > 1 && (k.at(1) == QLatin1Char('#') || k.at(1) == QLatin1Char('b'))) {
+        accidental = k.at(1) == QLatin1Char('#') ? 1 : -1;
+        pc += accidental;
+        rest = 2;
+    }
+    const QString mode = k.mid(rest).toLower();
+    bool minor = false;
+    if (mode == QLatin1String("m") || mode == QLatin1String("min") || mode == QLatin1String("minor")) minor = true;
+    else if (!mode.isEmpty() && mode != QLatin1String("maj") && mode != QLatin1String("major")) return -1;
+    pc = ((pc % 12) + 12) % 12;
+    // the major key with the same signature (a minor key's relative major);
+    // its tonic is 7 x sf semitones above C
+    const int majorPc = minor ? (pc + 3) % 12 : pc;
+    int best = 0;
+    bool found = false;
+    for (int sf = -7; sf <= 7; ++sf) {
+        if (((sf * 7) % 12 + 12) % 12 != majorPc) continue;
+        if (!found || std::abs(sf) < std::abs(best) || (std::abs(sf) == std::abs(best) && (accidental < 0) == (sf < 0))) {
+            best = sf;
+            found = true;
+        }
+    }
+    if (!found) return -1;
+    return (best + 7) * 2 + (minor ? 1 : 0);
+}
+
 Rows composePrompt(const QVector<int> &programs, int drumKit, int bpm, const QString &meter,
-                   const QString &key, QVector<int> *channels) {
+                   const QString &key, QVector<int> *channels, QStringList *unexpressed) {
     Rows rows;
     Row row;
     row.fill(kPad);
     row[0] = kBos;
     rows << row;
+    if (unexpressed) unexpressed->clear();
     const QString m = meter.trimmed();
-    if (m.contains(QLatin1Char('/'))) {
+    if (!m.isEmpty()) {
         const int nn = m.section(QLatin1Char('/'), 0, 0).toInt();
         const int den = m.section(QLatin1Char('/'), 1, 1).toInt();
         const int dd = den == 2 ? 1 : den == 4 ? 2 : den == 8 ? 3 : 0;
-        if (dd > 0 && eventRow(Type::TimeSignature, {0, 0, 0, nn - 1, dd - 1}, &row)) rows << row;
+        if (m.contains(QLatin1Char('/')) && dd > 0 && eventRow(Type::TimeSignature, {0, 0, 0, nn - 1, dd - 1}, &row))
+            rows << row;
+        else if (unexpressed)
+            *unexpressed << QStringLiteral("the meter \"%1\"").arg(m);
     }
-    // app_onnx.py's key list: the index gives sf and major/minor
-    static const char *const keys[] = {"Cb", "Abm", "Gb", "Ebm", "Db", "Bbm", "Ab", "Fm", "Eb", "Cm",
-                                       "Bb", "Gm", "F", "Dm", "C", "Am", "G", "Em", "D", "Bm",
-                                       "A", "F#m", "E", "C#m", "B", "G#m", "F#", "D#m", "C#", "A#m"};
-    QString k = key.trimmed();
-    k.replace(QChar(0x266D), QLatin1Char('b')).replace(QChar(0x266F), QLatin1Char('#'));
-    for (int i = 0; i < 30; ++i) {
-        if (k == QLatin1String(keys[i])) {
-            if (eventRow(Type::KeySignature, {0, 0, 0, i / 2 - 7 + 7, i % 2}, &row)) rows << row;
-            break;
-        }
+    if (!key.trimmed().isEmpty()) {
+        const int i = composeKey(key);
+        if (i >= 0 && eventRow(Type::KeySignature, {0, 0, 0, i / 2 - 7 + 7, i % 2}, &row)) rows << row;
+        else if (unexpressed)
+            *unexpressed << QStringLiteral("the key \"%1\"").arg(key.trimmed());
     }
     if (bpm != 0 && eventRow(Type::SetTempo, {0, 0, 0, bpm}, &row)) rows << row;
     QVector<QPair<int, int>> patches;  // channel, program (insertion order)

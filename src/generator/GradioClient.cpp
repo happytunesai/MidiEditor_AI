@@ -1,5 +1,7 @@
 #include "GradioClient.h"
 
+#include "GeneratorLog.h"
+
 #include <QHash>
 #include <QHostAddress>
 #include <QHttpMultiPart>
@@ -8,6 +10,8 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QRandomGenerator>
+#include <QRegularExpression>
+#include <QStringList>
 #include <QUrlQuery>
 
 #include <memory>
@@ -153,6 +157,20 @@ QString GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray 
             : tr("No answer from the server for %1 s.").arg(kJsonTimeoutMs / 1000);
     }
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    // the host and the first bytes of the answer for the log - never the request or its headers
+    qCWarning(generatorLog).noquote() << "space: HTTP" << status << reply->url().host() << "-"
+                                      << QString::fromUtf8(body.left(200)).simplified();
+    return errorText(status, reply->errorString(), body, reply->request().hasRawHeader("Authorization"));
+}
+
+bool GradioClient::looksLikeHtml(const QByteArray &body) {
+    // Hugging Face and proxies answer an unknown address, a sleeping or broken
+    // Space and their own failures with a web page, not with JSON.
+    const QByteArray start = body.left(512).trimmed().toLower();
+    return start.startsWith('<') || start.contains("<html") || start.contains("<!doctype");
+}
+
+QString GradioClient::errorText(int status, const QString &networkError, const QByteArray &body, bool tokenSent) {
     QString detail;
     const QJsonDocument doc = QJsonDocument::fromJson(body);
     if (doc.isObject()) {
@@ -161,10 +179,32 @@ QString GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray 
         detail = d.isString() ? d.toString()
                               : o.value(QStringLiteral("error")).toString();
     }
-    if (detail.isEmpty() && !body.isEmpty()) {
+    // A page's markup tells the user nothing (and fills the status line and
+    // the AI tools' results); the status says what to do instead.
+    if (detail.isEmpty() && !body.isEmpty() && !looksLikeHtml(body)) {
         detail = QString::fromUtf8(body.left(kMaxServerTextBytes));
     }
-    QString text = status > 0 ? QStringLiteral("HTTP %1").arg(status) : reply->errorString();
+    QString text;
+    if (status <= 0) {
+        text = networkError.trimmed().isEmpty() ? tr("The connection failed.") : networkError.trimmed();
+    } else if (status == 401 || status == 403) {
+        text = tokenSent
+            ? tr("HTTP %1 - the server refused the Hugging Face token (Settings > MIDI Models > Hugging Face "
+                 "account: check the profile's token)").arg(status)
+            : tr("HTTP %1 - the server refuses access without a login").arg(status);
+    } else if (status == 404) {
+        text = tr("HTTP 404 - not found (check the server address; a Space that was renamed or deleted "
+                  "answers this way too)");
+    } else if (status == 429) {
+        text = tr("HTTP 429 - too many requests; wait a moment and try again");
+    } else if (status == 502 || status == 503 || status == 504) {
+        text = tr("HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake "
+                  "up); try again shortly").arg(status);
+    } else if (status >= 500) {
+        text = tr("HTTP %1 - the server ran into an error of its own").arg(status);
+    } else {
+        text = QStringLiteral("HTTP %1").arg(status);
+    }
     const QString said = serverText(detail);
     if (!said.isEmpty()) {
         text += QStringLiteral(". ") + said;
@@ -350,6 +390,13 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         if (state->finished) {
             return; // the abort is queued; nothing is collected any more
         }
+        if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() >= 400) {
+            // an error answer, not a stream: kept (its start) for the message
+            // the finished handler gives, never fed to the event parser
+            const QByteArray more = reply->readAll();
+            state->buffer += more.left(qMax(qsizetype(0), qsizetype(kMaxServerTextBytes) - state->buffer.size()));
+            return;
+        }
         state->buffer += reply->readAll();
         if (state->buffer.size() <= kMaxBodyBytes
                 && !GradioClient::hasEventEnd(state->buffer, state->searched)) {
@@ -367,6 +414,14 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
             return;
         }
         state->buffer += reply->readAll();
+        // readyRead has moved an error answer's body into the buffer, and the
+        // pump below takes everything out that is not an event: what the
+        // server said about the failure ("Session not found") is kept first.
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray errorBody = status >= 400 ? state->buffer.left(kMaxServerTextBytes) : QByteArray();
+        if (status >= 400)
+            qCWarning(generatorLog).noquote() << "space: stream HTTP" << status << "-"
+                                              << QString::fromUtf8(errorBody.left(200)).simplified();
         // A last event without its trailing blank line still counts.
         state->buffer += "\n\n";
         pump();
@@ -376,7 +431,7 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         state->finished = true;
         if (reply->error() != QNetworkReply::NoError
                 && reply->error() != QNetworkReply::OperationCanceledError) {
-            done(false, QJsonArray(), describeReplyError(reply, QByteArray()));
+            done(false, QJsonArray(), describeReplyError(reply, errorBody));
         } else if (reply->error() == QNetworkReply::OperationCanceledError) {
             done(false, QJsonArray(),
                  tr("The connection to the Space timed out (no data for %1 s).")
@@ -548,7 +603,17 @@ QString GradioClient::apiPrefixOf(const QJsonObject &config) {
     // requests on the root's host: "@other.example" would turn the host the
     // user entered into the user name of another one.
     const QString prefix = config.value(QStringLiteral("api_prefix")).toString();
-    return prefix.startsWith(QLatin1Char('/')) ? prefix : QStringLiteral("/gradio_api");
+    if (prefix.startsWith(QLatin1Char('/'))) {
+        return prefix;
+    }
+    if (prefix.isEmpty()) {
+        // The key came with Gradio 5, together with the /gradio_api routes.
+        // A server without it (Gradio 4, e.g. a local copy pinned to it)
+        // serves upload, queue and files at its root.
+        const int major = config.value(QStringLiteral("version")).toString().section(QLatin1Char('.'), 0, 0).toInt();
+        return major >= 5 ? QStringLiteral("/gradio_api") : QString();
+    }
+    return QStringLiteral("/gradio_api");
 }
 
 int GradioClient::fnIndexOf(const QJsonObject &config, const QString &apiName) {
@@ -562,8 +627,13 @@ int GradioClient::fnIndexOf(const QJsonObject &config, const QString &apiName) {
     return -1;
 }
 
-QList<QJsonObject> GradioClient::inputComponentsOf(const QJsonObject &config, int fnIndex) {
+namespace {
+
+// Handler \a fnIndex's components under \a key ("inputs" / "outputs"), in
+// order; \a listed: whether the handler names that key at all.
+QList<QJsonObject> componentsOf(const QJsonObject &config, int fnIndex, const QString &key, bool *listed) {
     QList<QJsonObject> out;
+    if (listed) *listed = false;
     const QJsonArray deps = config.value(QStringLiteral("dependencies")).toArray();
     QJsonObject dep;
     for (int i = 0; i < deps.size(); ++i) {
@@ -577,13 +647,35 @@ QList<QJsonObject> GradioClient::inputComponentsOf(const QJsonObject &config, in
     if (dep.isEmpty()) {
         return out;
     }
+    if (listed) *listed = dep.value(key).isArray();
     QHash<int, QJsonObject> components;
     for (const QJsonValue &v : config.value(QStringLiteral("components")).toArray()) {
         const QJsonObject c = v.toObject();
         components.insert(c.value(QStringLiteral("id")).toInt(-1), c);
     }
-    for (const QJsonValue &v : dep.value(QStringLiteral("inputs")).toArray()) {
+    for (const QJsonValue &v : dep.value(key).toArray()) {
         out.append(components.value(v.toInt(-1)));
+    }
+    return out;
+}
+
+} // namespace
+
+QList<QJsonObject> GradioClient::inputComponentsOf(const QJsonObject &config, int fnIndex) {
+    return componentsOf(config, fnIndex, QStringLiteral("inputs"), nullptr);
+}
+
+QList<QJsonObject> GradioClient::outputComponentsOf(const QJsonObject &config, int fnIndex, bool *listed) {
+    return componentsOf(config, fnIndex, QStringLiteral("outputs"), listed);
+}
+
+QList<int> GradioClient::fileOutputsOf(const QJsonObject &config, int fnIndex, bool *listed) {
+    QList<int> out;
+    const QList<QJsonObject> outputs = outputComponentsOf(config, fnIndex, listed);
+    for (int i = 0; i < outputs.size(); ++i) {
+        if (outputs.at(i).value(QStringLiteral("type")).toString() == QLatin1String("file")) {
+            out.append(i);
+        }
     }
     return out;
 }
@@ -663,8 +755,39 @@ bool GradioClient::acceptsFileUrl(const QUrl &address, const QUrl &root) {
     return url.host().toLower() == root.host().toLower();
 }
 
+QUrl GradioClient::spaceRootOf(const QUrl &page) {
+    const QString host = page.host().toLower();
+    if (host != QLatin1String("huggingface.co") && host != QLatin1String("www.huggingface.co")
+            && host != QLatin1String("hf.co")) {
+        return QUrl();
+    }
+    const QStringList parts = page.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.size() < 3 || parts.at(0) != QLatin1String("spaces")) {
+        return QUrl();
+    }
+    // Hugging Face's rule for a Space's own host: owner and name joined by
+    // "-", lower case, "_" and "." turned into "-". Anything behind the name
+    // (/tree/main, ?logs=...) belongs to the page, not to the app.
+    static const QRegularExpression allowed(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9._-]*$"));
+    const QString owner = parts.at(1);
+    const QString name = parts.at(2);
+    if (!allowed.match(owner).hasMatch() || !allowed.match(name).hasMatch()) {
+        return QUrl();
+    }
+    QString sub = (owner + QLatin1Char('-') + name).toLower();
+    sub.replace(QLatin1Char('_'), QLatin1Char('-'));
+    sub.replace(QLatin1Char('.'), QLatin1Char('-'));
+    return QUrl(QStringLiteral("https://%1.hf.space").arg(sub));
+}
+
 QUrl GradioClient::rootFromUserInput(const QString &text) {
     QUrl url = QUrl::fromUserInput(text.trimmed());
+    // The address copied from a Space's page on the Hub is the page, not the
+    // app: its /config is the Hub's "not found" page.
+    const QUrl space = spaceRootOf(url);
+    if (space.isValid()) {
+        return space;
+    }
     // fromUserInput() makes "name.hf.space" an http address. Hugging Face
     // serves https only, and the token never travels over http.
     if (url.scheme() == QLatin1String("http") && isHuggingFaceHost(url)) {

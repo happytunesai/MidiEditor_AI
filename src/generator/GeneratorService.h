@@ -19,7 +19,19 @@
  * - During a live collaboration session the generator features are refused
  *   (setLiveSessionCheck): a variant placed for listening would reach every
  *   peer as if it were an edit.
- * Every job's progress is broadcast, so the panel shows runs an agent started.
+ * - Who may start when (refusalFor()): a song build reserves the generator
+ *   from its first section to its end (reserve()) - between its runs, while
+ *   a language model or the user picks, nobody else's run may start, or the
+ *   build's next section would be refused. Only work that runs on this PC
+ *   shuts other work on this PC out (a transcription and a model on this
+ *   PC's processor or graphics card, coordinateLocalJobs()); a run on a
+ *   Space shares no device, and neither does a build waiting for the user's
+ *   pick.
+ * - The jobs are kept per caller (the newest few of each source, fewer of a
+ *   build's or a Creator session's, which keep their own copy), so a song
+ *   build does not push an agent's variants out before they are used.
+ * Every job's progress is broadcast; each job says who started it (source)
+ * and whether a caller places its variants itself (owner).
  *
  * Re-pitch jobs (Mode::Inpaint, a native Orpheus model): the selected notes
  * get new pitches; the prompt is the selection with bars of context before it,
@@ -74,6 +86,10 @@ public:
     struct Job {
         int id = 0;
         QString source;   ///< who started it: "MidiCreator panel", "MidiPilot", "MidiPilotMCP (...)"
+        /** Set: the caller that started it places its variants itself (the
+         *  Song Builder, MidiPilot's Creator) - inserting one elsewhere would
+         *  place a section twice or break its pick. Compared, never used. */
+        const QObject *owner = nullptr;
         MidiComposerBackend::Mode mode = MidiComposerBackend::Mode::Compose;
         MidiComposerBackend::Request request;
         /** The model that runs, for the result: request.model, and for the
@@ -95,6 +111,10 @@ public:
         qint64 elapsedMs = 0;
         bool running = false;
         QString error;
+        /** A model on this PC: its last status line of the run - what it could
+         *  not be told (a key, a meter it chooses itself), where its variants
+         *  stopped. Empty when it had nothing to say. */
+        QString modelNote;
         /** analysis() keeps its results here; copies of a job share them. */
         std::shared_ptr<VariantAnalyses> analyses = std::make_shared<VariantAnalyses>();
     };
@@ -202,6 +222,8 @@ public:
     int runningJobId() const;
     const Job *job(int id) const;
     const Job *latestJob() const;
+    /** The kept jobs' ids, oldest first. */
+    QList<int> jobIds() const;
 
     /** Builds a continue prompt from \a file. */
     static MidiSnippet::Result buildPrompt(MidiFile *file, const PromptSpec &spec);
@@ -212,21 +234,56 @@ public:
                                                   QList<MidiComposerBackend::NoteRef> *notes);
 
     using Done = std::function<void(const Job &job)>;
-    /** Starts a job. Returns its id, or 0 with \a error (busy, no prompt).
-     *  \a done is called once when the job finishes, fails or is cancelled
-     *  (error "Cancelled.") - a caller that cancels drops its callback first.
-     *  It is never called inside this call, also when the backend refuses the
-     *  run at once: that end arrives after the id was returned. */
+    /** Starts a job. Returns its id, or 0 with \a error (busy, no prompt,
+     *  refusalFor()). \a done is called once when the job finishes, fails or
+     *  is cancelled (error "Cancelled.") - a caller that cancels drops its
+     *  callback first. It is never called inside this call, also when the
+     *  backend refuses the run at once: that end arrives after the id was
+     *  returned. \a owner: a caller that places the variants itself (Job::
+     *  owner) - and the token of a reservation it holds. */
     int start(const MidiComposerBackend::Request &request, const MidiSnippet::Result &prompt,
-              MidiFile *origin, const QString &source, Done done, QString *error);
+              MidiFile *origin, const QString &source, Done done, QString *error,
+              const QObject *owner = nullptr);
     /** Stops waiting for the running job (the Space finishes it anyway). */
     void cancel();
-    /** Asked before a start: a non-empty answer is the reason not to (the
-     *  Transcribe tab's job wants the same processor or graphics card). */
+
+    // ---- who may start when ----
+    /** \a model runs on this PC (processor or graphics card), not on a server. */
+    static bool runsOnThisPc(const QString &model);
+    /** The other work on this PC (a transcription), asked only before a run
+     *  that runs on this PC: a non-empty answer is the reason not to. */
     void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
-    /** Why nothing may start now (empty = free): a live session, else the
-     *  blocker's answer - also asked between the jobs of a longer run. */
+    /** Why a run of \a model started by \a owner may not start now (empty =
+     *  it may): a live session, a reservation someone else holds, else - for
+     *  a model on this PC - the other work on this PC. */
+    QString refusalFor(const QString &model, const QObject *owner = nullptr) const;
+    /** refusalFor()'s last part alone: why a run of \a model cannot have this
+     *  PC's processor or graphics card now (empty for a model on a server). */
+    QString deviceRefusal(const QString &model) const;
+    /** refusalFor() of a model on this PC without an owner - the most a run
+     *  can be refused for. */
     QString blockedReason() const;
+    /** \a owner (a song build) holds the generator until release(): other
+     *  callers' starts are refused with \a refusal. \a onThisPc: its runs use
+     *  this PC's processor or graphics card. A second reserve() by the
+     *  holder updates it; another holder replaces nobody - false. */
+    bool reserve(const QObject *owner, const QString &refusal, bool onThisPc);
+    /** The holder waits for the user (a pick window): nothing of it runs on
+     *  this PC meanwhile, so local work may start. */
+    void setReservationWaiting(const QObject *owner, bool waiting);
+    void release(const QObject *owner);
+    /** Why work on this PC that is not a generation - a transcription - may
+     *  not start now: a live session, a generation running on this PC (or
+     *  still stopping), or a reserved build whose runs are on this PC and
+     *  which is not waiting for the user. Empty = it may. */
+    QString localWorkRefusal() const;
+    /** The rule both ways between the generator and the transcriber: installs
+     *  the transcriber's blocker (localWorkRefusal()) and this service's
+     *  (a running or stopping transcription), and lets an idle generator give
+     *  its models' memory back before a transcription loads its models on the
+     *  graphics card. Called once by the Transcribe tab, which makes the
+     *  transcriber's tools too. */
+    static void coordinateLocalJobs();
 
     /** Installed by the main window: true while a live collaboration session
      *  is active. */
@@ -267,12 +324,19 @@ public:
     /** The notes of one variant (continue: the NEW notes at document ticks
      *  and channels; compose: every note), at most \a maxNotes. */
     static QJsonObject variantNotes(const Job &job, int variantIndex, int maxNotes);
-    /** Continue jobs: the variant's new notes as new tracks of the origin
-     *  document, one undo step. \a actor prefixes the Protocol entry
-     *  ("MidiPilot", "MidiPilotMCP (...)"; empty = the MidiCreator tab). */
-    QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor);
+    /** Continue jobs: the variant's new notes into the origin document, one
+     *  undo step - into the track that plays each channel in the prompt's
+     *  bars (as the Song Plan and MidiPilot's Creator write), or with
+     *  \a asNewTracks into one new track per channel. One note per channel,
+     *  pitch and onset (TrackImport::Options::oneNotePerOnset). \a actor
+     *  prefixes the Protocol entry ("MidiPilot", "MidiPilotMCP (...)"; empty =
+     *  the MidiCreator tab). */
+    QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks = false);
     /** Re-pitch jobs: the variant's new pitches on the selected notes of the
-     *  origin document, one undo step (notes changed since are left alone). */
+     *  origin document, one undo step (notes changed since are left alone).
+     *  A new pitch another note of the channel has at that onset is left out;
+     *  a note of the new pitch still sounding there ends at it, and the
+     *  re-pitched note ends at the next onset of its pitch. */
     QJsonObject applyRepitch(int jobId, int variantIndex, const QString &actor);
     /** Any job: the variant as a new untitled tab. */
     QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow);
@@ -303,6 +367,16 @@ private:
     void onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
     void onBackendFailed(const QString &error);
     Job *mutableJob(int id);
+    /** The newest jobs of each caller stay (the running one always). */
+    void trimJobs();
+
+    struct Reservation {
+        const QObject *owner = nullptr;
+        QString refusal;
+        bool onThisPc = false;
+        bool waiting = false;   ///< for the user's pick: nothing runs on this PC
+    };
+    Reservation _reservation;
 
     MidiComposerBackend *_backend = nullptr;
     OrpheusBackend *_orpheus = nullptr;
@@ -314,6 +388,8 @@ private:
     /** start() is calling a backend: what it reports as the run's end is
      *  delivered after start() returned (never inside the call). */
     bool _starting = false;
+    QString _lastStatus;               ///< the running job's last status line
+    bool _statusAfterProgress = false; ///< ... and no progress came after it
     Done _done;
     std::function<QString()> _blocker;
     std::function<bool()> _liveSession;

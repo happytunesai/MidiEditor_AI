@@ -163,8 +163,11 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "../generator/ResourceMonitorWidget.h"
 #include "../generator/SongBuilder.h"
 #include "../generator/SongPlanWidget.h"
+#include "../generator/TranscribeCheck.h"
+#include "../generator/TranscribeCheckDialog.h"
 #include "../generator/TranscribeService.h"
 #include "../generator/TranscribeWidget.h"
+#include "../generator/VariantPreview.h"
 #endif
 #include "DocumentManager.h"
 #include "DocumentTabBar.h"
@@ -1804,6 +1807,9 @@ void MainWindow::beginShutdown() {
     // the pump below would place notes while the views are gone. Stop first -
     // it ends the builder's language-model pick too.
     SongBuilder::instance()->stop();
+    // a plan request is not part of a build: its reply would fill the Song Plan
+    // tab during teardown (aborted without waiting for the network)
+    SongBuilder::instance()->cancelPlan();
     GeneratorService::instance()->cancel();
     TranscribeService::instance()->cancel();  // its result would open a tab
 #endif
@@ -2028,11 +2034,12 @@ void MainWindow::dropEvent(QDropEvent *ev) {
     }
 
     // Otherwise: a file/URL drop -> open in the group under the cursor (when
-    // split, not just whichever group happens to be focused). We focus that
-    // group's view first; loadFile -> openInNewTab then opens into it.
-    if (MatrixWidget *target = viewAtWindowPos(ev->position().toPoint())) {
-        _activeView = target;
-    }
+    // split, not just whichever group happens to be focused). That group's view
+    // is focused just before loadFile -> openInNewTab opens into it - and only
+    // for a document: a recording opens no tab, and the view must not move away
+    // from the active document (zoom, the scroll bars and the toolbar would act
+    // on different panes).
+    MatrixWidget *target = viewAtWindowPos(ev->position().toPoint());
 
     QList<QUrl> urls = ev->mimeData()->urls();
     foreach(QUrl url, urls) {
@@ -2045,7 +2052,17 @@ void MainWindow::dropEvent(QDropEvent *ev) {
                 break;
             }
 #endif
+            MatrixWidget *previousView = _activeView;
+            MidiFile *previousFile = file;
+            if (target) {
+                _activeView = target;
+            }
             loadFile(newFile);
+            // nothing was opened (an unreadable file, a cancelled prompt): the focus
+            // stays with the pane of the document that is still active
+            if (file == previousFile && _activeView == target && previousView) {
+                _activeView = previousView;
+            }
             break;
         }
     }
@@ -2589,6 +2606,10 @@ void MainWindow::setActiveDocument(MidiFile *newFile) {
 #endif
 
     // Reset MIDI output channel programs and apply initial program changes
+    resendChannelPrograms();
+}
+
+void MainWindow::resendChannelPrograms() {
     if (file && MidiOutput::isConnected()) {
         MidiOutput::resetChannelPrograms();
         // Send program change events from the beginning of the file
@@ -4200,6 +4221,75 @@ void MainWindow::showTranscribe(const QString &audioPath) {
     }
 }
 
+void MainWindow::showDockTab(QWidget *tab) {
+    if (!_midiPilotDock || !_midiPilotTabs || !tab) {
+        return;
+    }
+    _midiPilotDock->setVisible(true);
+    _midiPilotDock->raise();
+    _midiPilotTabs->setCurrentWidget(tab);
+}
+
+bool MainWindow::isTranscription(MidiFile *document) const {
+    if (!document) {
+        return false;
+    }
+    if (TranscribeService::instance()->resultDocument() == document) {
+        return true;
+    }
+    // a transcription saved and opened again: written with its delay markers
+    bool marked = false;
+    TranscribeCheck::markedOffset(document, &marked);
+    return marked;
+}
+
+bool MainWindow::hasUnsureTranscribedNotes(MidiFile *document) const {
+    TranscribeService *service = TranscribeService::instance();
+    return document && service->resultDocument() == document && !service->isBusy()
+           && TranscribeService::unsureNotes(service->lastResult()) > 0;
+}
+
+void MainWindow::selectUnsureTranscribedNotes() {
+    if (!_transcribeWidget) {
+        return;
+    }
+    const QString said = _transcribeWidget->selectUnsure();
+    if (!said.isEmpty()) {
+        statusBar()->showMessage(said, 8000);
+    }
+}
+
+void MainWindow::checkAgainstRecording(MidiFile *document, int fromMeasure, int toMeasure, int trackIndex) {
+    MidiFile *target = document ? document : file;
+    if (!target) {
+        return;
+    }
+    // its clean-up would reach the peers as edits: not during a live session
+    const QString refusal = generatorRefusal();
+    if (!refusal.isEmpty()) {
+        statusBar()->showMessage(refusal, 8000);
+        return;
+    }
+    TranscribeCheckDialog *dialog = qobject_cast<TranscribeCheckDialog *>(_transcribeCheckDialog.data());
+    if (dialog && dialog->isRunning()) {
+        // one check at a time: the open one keeps its document until it is done
+        dialog->show();
+        dialog->raise();
+        dialog->activateWindow();
+        statusBar()->showMessage(tr("A check against the recording is still listening - wait for it or cancel it."),
+                                 6000);
+        return;
+    }
+    if (!dialog) {
+        dialog = new TranscribeCheckDialog(this, this);
+        _transcribeCheckDialog = dialog;
+    }
+    dialog->setTarget(target, fromMeasure, toMeasure, trackIndex);
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
+}
+
 void MainWindow::showMidiCreatorRepitch() {
     if (!_midiPilotDock || !_midiPilotTabs || !_midiCreatorWidget) {
         return;
@@ -5241,6 +5331,16 @@ void MainWindow::feedSidVisualizer(int ms) {
 }
 
 void MainWindow::play() {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // A generated variant heard on its own leaves the editor usable: Play ends it
+    // and plays the document instead of doing nothing while it sounds.
+    if (MidiPlayer::isPlaying() && !MidiPlayer::playsDocument()) {
+        VariantPreview::instance()->stop();
+        if (MidiPlayer::isPlaying() && !MidiPlayer::playsDocument()) {
+            MidiPlayer::stop();
+        }
+    }
+#endif
     // Comparison sync-lock: playback is ALWAYS the left (master) document - the
     // right is only a synced reference ("cheat sheet"). If the right was focused
     // (e.g. to adjust its visibility), switch back to the left before playing.
@@ -10354,6 +10454,8 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
                                           "transcribe recordings"));
     }
     fileMB->addAction(transcribeAction);
+    // a shortcut and a toolbar button can be given to it like to its neighbours
+    _actionMap["transcribe_audio"] = transcribeAction;
 #endif
 
 #ifdef MIDIEDITOR_COLLAB_ENABLED
@@ -12234,13 +12336,55 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     _toggleMidiPilotAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
     _defaultShortcuts["toggle_midipilot"] = QList<QKeySequence>() << _toggleMidiPilotAction->shortcut();
     _toggleMidiPilotAction->setToolTip(tr("Toggle MidiPilot AI assistant panel (Ctrl+I)"));
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    _toggleMidiPilotAction->setToolTip(tr("Toggle the MidiPilot dock - the AI chat and the Song Plan, MidiCreator, "
+                                          "Transcribe and Monitor tabs (Ctrl+I)"));
+#endif
     connect(_toggleMidiPilotAction, &QAction::triggered, this, [this](bool checked) {
         if (checked && _midiPilotWidget) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+            // the dock reopens on the tab it was closed on: the input to type into is the chat's
+            if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
+#endif
             _midiPilotWidget->focusInput();
         }
     });
     viewMB->addAction(_toggleMidiPilotAction);
     _actionMap["toggle_midipilot"] = _toggleMidiPilotAction;
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The dock's other tabs by name - reachable from the menu, and in _actionMap so
+    // that they can get a shortcut or a toolbar button like any other action.
+    {
+        struct DockTab {
+            const char *id;
+            QString text;
+            QString tip;
+            QWidget *tab;
+        };
+        const QList<DockTab> dockTabs = {
+            {"show_song_plan", tr("Song Plan"), tr("Show the Song Plan tab: a whole song from a description"),
+             _songPlanWidget},
+            {"show_midicreator", tr("MidiCreator"),
+             tr("Show the MidiCreator tab: continue, compose and re-pitch with MIDI models"), _midiCreatorWidget},
+            {"show_transcribe", tr("Transcribe"), tr("Show the Transcribe tab: a recording to MIDI on this PC"),
+             _transcribeWidget},
+            {"show_monitor", tr("Monitor"),
+             tr("Show the Monitor tab: processor, memory and graphics card, and what local models use"),
+             _resourceMonitor},
+        };
+        for (const DockTab &d : dockTabs) {
+            if (!d.tab) continue;
+            QAction *action = new QAction(d.text, this);
+            action->setStatusTip(d.tip);
+            action->setToolTip(d.tip);
+            QWidget *tab = d.tab;
+            connect(action, &QAction::triggered, this, [this, tab]() { showDockTab(tab); });
+            viewMB->addAction(action);
+            _actionMap[QString::fromLatin1(d.id)] = action;
+        }
+    }
+#endif
 
     // Lyric Timeline toggle
     _toggleLyricTimeline = new QAction(tr("Lyric Timeline"), this);

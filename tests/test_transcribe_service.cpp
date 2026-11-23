@@ -7,7 +7,8 @@
  * audio file check, the formats an installation reads (from what its Qt
  * Multimedia backend names), the paths a tool may give, the refusal of a
  * recording that says it is too long, the refusals of start() (no model, no
- * file, a blocker).
+ * file, a blocker), and which readings of the evidence a comparison takes
+ * again instead of making them anew, and which it compares with.
  *
  * Only with a real model and a real recording (both SKIP otherwise):
  *   MUSCRIPTOR_MODEL_DIR   a folder with a MuScriptor export
@@ -37,6 +38,13 @@
 #include <vector>
 
 #include "../src/generator/TranscribeService.h"
+
+namespace {
+/** A reading of one note, as the evidence holds them. */
+QList<MuScriptorTokens::Note> heard(int pitch) {
+    return {MuScriptorTokens::Note{false, 0, pitch, 1.0, 1.5, 0}};
+}
+} // namespace
 
 class TestTranscribeService : public QObject {
     Q_OBJECT
@@ -104,6 +112,82 @@ private slots:
         for (int n = 1; n <= 4; ++n) QCOMPARE(TranscribeService::drumAgreementFor(n, 0), 1);
         QCOMPARE(TranscribeService::drumAgreementFor(4, 3), 3);
         QCOMPARE(TranscribeService::drumAgreementFor(2, 3), 1);
+    }
+
+    void readingsAComparisonReuses() {
+        // A free transcription of one reading (shift 0), then a comparison with three: the
+        // one reading cut at 0 s is taken again, the two others (1.67 s, 3.33 s) are made.
+        TranscribeService::Evidence one;
+        one.readings = {heard(60)};
+        one.shifts = {0.0};
+        one.limits = {QStringList()};
+        QCOMPARE(TranscribeService::reusableReadings(one, 3), (QList<int>{0, -1, -1}));
+        // two free readings (0 and 2.5 s), then four (0, 1.25, 2.5, 3.75 s): half of them exist
+        TranscribeService::Evidence two;
+        two.readings = {heard(60), heard(62)};
+        two.shifts = {0.0, 2.5};
+        two.limits = {QStringList(), QStringList()};
+        QCOMPARE(TranscribeService::reusableReadings(two, 4), (QList<int>{0, -1, 1, -1}));
+        // a scouted transcription: the limited reading (2.5 s) cannot stand in for a free
+        // one, the scout (the free first reading, stored last) can
+        TranscribeService::Evidence scouted;
+        scouted.readings = {heard(60), heard(62)};
+        scouted.shifts = {2.5, 0.0};
+        scouted.limits = {QStringList{QStringLiteral("acoustic_piano")}, QStringList()};
+        QCOMPARE(TranscribeService::reusableReadings(scouted, 2), (QList<int>{1, -1}));
+        // nothing of the right cut, and evidence without shifts (older), gives nothing
+        QCOMPARE(TranscribeService::reusableReadings(scouted, 3), (QList<int>{1, -1, -1}));
+        TranscribeService::Evidence unknown;
+        unknown.readings = {heard(60)};
+        QCOMPARE(TranscribeService::reusableReadings(unknown, 1), (QList<int>{-1}));
+        // a transcription limited to a list ("Only these"): none of its readings is free
+        TranscribeService::Evidence limited;
+        limited.readings = {heard(60)};
+        limited.shifts = {0.0};
+        limited.limits = {QStringList{QStringLiteral("acoustic_piano")}};
+        QCOMPARE(TranscribeService::reusableReadings(limited, 1), (QList<int>{-1}));
+    }
+
+    void readingsAComparisonUses() {
+        // the free readings first: they could hear every instrument; then the limited ones
+        TranscribeService::Evidence scouted;
+        scouted.readings = {heard(60), heard(62), heard(64)};
+        scouted.limits = {QStringList{QStringLiteral("drums")}, QStringList{QStringLiteral("drums")}, QStringList()};
+        QCOMPARE(TranscribeService::readingsToCompare(scouted, 3), (QList<int>{2, 0, 1}));
+        QCOMPARE(TranscribeService::readingsToCompare(scouted, 1), (QList<int>{2}));
+        QCOMPARE(TranscribeService::readingsToCompare(scouted, 2), (QList<int>{2, 0}));
+        // limits that are not known count as free, in their order
+        TranscribeService::Evidence older;
+        older.readings = {heard(60), heard(62)};
+        QCOMPARE(TranscribeService::readingsToCompare(older, 4), (QList<int>{0, 1}));
+    }
+
+    void evidenceOfTheSameRecording() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath(QStringLiteral("song.wav"));
+        {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(QByteArray(64, '\0'));
+        }
+        TranscribeService::Evidence evidence;
+        evidence.audioPath = path;
+        evidence.size = QFileInfo(path).size();
+        evidence.modified = QFileInfo(path).lastModified();
+        evidence.modelFolder = dir.filePath(QStringLiteral("model"));
+        evidence.readings = {heard(60)};
+        QVERIFY(TranscribeService::sameRecording(evidence, path, QString()));
+        QVERIFY(TranscribeService::sameRecording(evidence, path, dir.filePath(QStringLiteral("model"))));
+        QVERIFY(!TranscribeService::sameRecording(evidence, path, dir.filePath(QStringLiteral("other"))));
+        QVERIFY(!TranscribeService::sameRecording(evidence, dir.filePath(QStringLiteral("other.wav")), QString()));
+        // another file under the same name is not this one
+        evidence.size += 1;
+        QVERIFY(!TranscribeService::sameRecording(evidence, path, QString()));
+        evidence.size -= 1;
+        // and evidence without readings is no evidence
+        evidence.readings.clear();
+        QVERIFY(!TranscribeService::sameRecording(evidence, path, QString()));
     }
 
     void gridOptionsOfARequest() {

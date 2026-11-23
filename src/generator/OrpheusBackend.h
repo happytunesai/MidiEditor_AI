@@ -82,6 +82,10 @@ public:
         QString defaultModel;
         int maxGenerateTokens = 1024;
         int maxPromptTokens = 6656;
+        /** generate_music_and_state's outputs that are files, by position;
+         *  empty = the /config does not list outputs (the Space's layout is
+         *  assumed: three States, then audio, plot, MIDI file per batch). */
+        QList<int> fileOutputs;
     };
 
     explicit OrpheusBackend(QObject *parent = nullptr);
@@ -129,6 +133,10 @@ public:
     /** The 13-slot data array for generate_music_and_state. */
     static QJsonArray buildGenerateData(const QString &promptPath, int generateTokens, double temperature,
                                         double topP, const Schema &schema);
+    /** The MIDI files in generate_music_and_state's answer \a outputs: at
+     *  \a schema's file outputs, or by the Space's layout when it lists none. */
+    static QList<QUrl> resultFiles(const QJsonArray &outputs, const Schema &schema, const QUrl &root,
+                                   const QString &prefix);
     /** Orpheus counts tokens (about 2.2 per note), the request counts events
      *  (notes): tokens for \a events, within the Space's limits. */
     static int tokensFor(int events, const Schema &schema);
@@ -215,7 +223,7 @@ private:
                       const OrpheusGenerator::Settings &settings);
     void generate(const MidiComposerBackend::Request &request, const QString &promptPath);
     void onQueueMessage(const QJsonObject &msg);
-    void downloadNext(QList<QUrl> urls, QList<QByteArray> raw);
+    void downloadAll(const QList<QUrl> &urls);
     void convertAndFinish(const QList<QByteArray> &raw);
     void fail(const QString &error);
 

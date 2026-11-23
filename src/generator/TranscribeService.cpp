@@ -3,6 +3,7 @@
 #include "AudioResample.h"
 #include "BeatGrid.h"
 #include "BeatTracker.h"
+#include "GeneratorLog.h"
 #include "MuScriptorGenerator.h"
 #include "NativeDevice.h"
 #include "NativeModels.h"
@@ -234,6 +235,9 @@ bool TranscribeService::start(const Request &request, QString *error) {
         *error = tr("The cancelled transcription is still finishing its last step - try again in a moment.");
         return false;
     }
+    if (_beforeStart) {
+        _beforeStart();
+    }
 
     _busy = true;
     _decoding = true;
@@ -271,6 +275,13 @@ bool TranscribeService::start(const Request &request, QString *error) {
                 fail(text);
             });
     _decoder->setSource(QUrl::fromLocalFile(file.absoluteFilePath()));
+    // the format and the size, not the name: the log may be attached to a report
+    qCInfo(generatorLog).noquote() << "transcribe:" << (request.listenOnly ? "listening for a comparison" : "job started")
+                                   << "- model" << QFileInfo(modelFolder).fileName() << "- a" << file.suffix().toLower()
+                                   << "file of" << file.size() << "bytes, readings" << request.readings
+                                   << (request.instruments.isEmpty() ? QStringLiteral("free")
+                                                                     : QStringLiteral("limited to %1 instrument(s)")
+                                                                           .arg(request.instruments.size()));
     emit started();
     emit statusChanged(tr("Reading %1...").arg(file.fileName()));
     emit progressChanged(0);
@@ -447,12 +458,44 @@ QString TranscribeService::barShiftSummary(const std::vector<BeatGrid::BarShift>
 
 bool TranscribeService::hasEvidenceFor(const QString &audioPath, const QString &model, int readings) const {
     if (_evidence.readings.isEmpty() || int(_evidence.readings.size()) < readings) return false;
+    if (model.isEmpty()) return sameRecording(_evidence, audioPath, QString());
+    return NativeModels::isTranscriberName(model) && sameRecording(_evidence, audioPath, NativeModels::folderFor(model));
+}
+
+bool TranscribeService::sameRecording(const Evidence &evidence, const QString &audioPath, const QString &modelFolder) {
+    if (evidence.readings.isEmpty()) return false;
     const QFileInfo file(audioPath);
-    if (!file.isFile() || QFileInfo(_evidence.audioPath) != file) return false;
-    if (file.size() != _evidence.size || file.lastModified() != _evidence.modified) return false;
-    if (model.isEmpty()) return true;
-    return NativeModels::isTranscriberName(model)
-           && QDir(NativeModels::folderFor(model)).absolutePath() == QDir(_evidence.modelFolder).absolutePath();
+    if (!file.isFile() || QFileInfo(evidence.audioPath) != file) return false;
+    if (file.size() != evidence.size || file.lastModified() != evidence.modified) return false;
+    // (empty: whichever model made them)
+    return modelFolder.isEmpty() || QDir(modelFolder).absolutePath() == QDir(evidence.modelFolder).absolutePath();
+}
+
+QList<int> TranscribeService::reusableReadings(const Evidence &previous, int readings) {
+    readings = qBound(1, readings, kMaxReadings);
+    QList<int> reuse(readings, -1);
+    QList<bool> taken(previous.readings.size(), false);
+    for (int k = 0; k < readings; ++k) {
+        const double shift = readingShift(k, readings);
+        for (int i = 0; i < previous.readings.size(); ++i) {
+            // a reading of unknown shift, or limited to a list, is not what this one would be
+            if (taken[i] || i >= previous.shifts.size() || !previous.limits.value(i).isEmpty()) continue;
+            if (std::abs(previous.shifts.at(i) - shift) > 1e-6) continue;
+            reuse[k] = i;
+            taken[i] = true;
+            break;
+        }
+    }
+    return reuse;
+}
+
+QList<int> TranscribeService::readingsToCompare(const Evidence &evidence, int wanted) {
+    QList<int> free, limited;
+    for (int i = 0; i < evidence.readings.size(); ++i)
+        (evidence.limits.value(i).isEmpty() ? free : limited) << i;
+    QList<int> picked = free + limited;
+    if (wanted >= 0 && picked.size() > wanted) picked = picked.mid(0, wanted);
+    return picked;
 }
 
 void TranscribeService::fail(const QString &error) {
@@ -465,6 +508,7 @@ void TranscribeService::fail(const QString &error) {
     releaseDecoder();
     _mono.clear();
     _mono.shrink_to_fit();
+    qCWarning(generatorLog).noquote() << "transcribe: failed -" << error;
     emit failed(error);
 }
 
@@ -479,6 +523,7 @@ void TranscribeService::cancel() {
     releaseDecoder();
     _mono.clear();
     _mono.shrink_to_fit();
+    qCInfo(generatorLog) << "transcribe: cancelled";
     emit cancelled();
 }
 
@@ -491,6 +536,7 @@ void TranscribeService::onDecoded() {
         QString text = tr("The file holds no audio that could be read.");
         const QString reason = unreadableReason(_request.audioPath);
         if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
+        qCWarning(generatorLog).noquote() << "transcribe: no audio decoded -" << text;
         emit failed(text);
         return;
     }
@@ -502,6 +548,11 @@ void TranscribeService::onDecoded() {
     const QString folder = QDir(request.modelFolder).absolutePath();
     const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
     const int sampleRate = _sampleRate;
+    // A comparison's listening: the readings this recording already has from this
+    // model (a transcription's, an earlier comparison's) with the same cut are taken
+    // as they are instead of being made again.
+    const Evidence previous =
+        request.listenOnly && sameRecording(_evidence, request.audioPath, folder) ? _evidence : Evidence();
     auto audio = std::make_shared<std::vector<float>>(std::move(_mono));
     _mono.clear();
     const std::shared_ptr<std::atomic<bool>> cancelFlag = _cancel;
@@ -523,8 +574,11 @@ void TranscribeService::onDecoded() {
 
     // The destructor waits for the worker, so `this` outlives it; results come
     // back to this thread through queued calls (dropped when stale).
+    qCInfo(generatorLog).noquote() << "transcribe: audio decoded," << QString::number(audioSeconds, 'f', 1)
+                                   << "s at" << sampleRate << "Hz; readings" << request.readings
+                                   << (gpu ? "- graphics card asked for" : "- processor");
     QThread *worker = QThread::create([this, generation, request, folder, gpu, sampleRate, audio, cancelFlag, stop,
-                                       generator, audioSeconds, audioLength]() {
+                                       generator, audioSeconds, audioLength, previous]() {
         const auto post = [this, generation](std::function<void()> f) {
             QMetaObject::invokeMethod(this, [this, generation, f]() {
                 if (generation == _generation) f();
@@ -611,8 +665,17 @@ void TranscribeService::onDecoded() {
             }
         }
         const int base = detect ? 10 : 0;   // the share of the progress bar the beat tracker had
+        if (!result.tempoNote.isEmpty()) qCInfo(generatorLog).noquote() << "transcribe: no beat grid -" << result.tempoNote;
 
-        if (ok) {
+        // once, or several times with the chunks cut elsewhere (silence in front)
+        const int readings = qBound(1, request.readings, kMaxReadings);
+        // a comparison's listening: the readings that exist already are not made again
+        const QList<int> reuse = request.listenOnly ? reusableReadings(previous, readings) : QList<int>();
+        const bool needsModel = !request.listenOnly || reuse.contains(-1);
+        if (request.listenOnly && reuse.size() - reuse.count(-1) > 0)
+            qCInfo(generatorLog) << "transcribe: reusing" << (reuse.size() - reuse.count(-1)) << "of" << readings
+                                 << "readings of the same recording";
+        if (ok && needsModel) {
             post([this]() { emit statusChanged(tr("Loading the model...")); });
             // the job's stop request: asked between the steps of loading, and it ends a
             // run of the model that is in flight
@@ -620,11 +683,15 @@ void TranscribeService::onDecoded() {
             ok = generator->load(folder, &error, gpu) && !cancelFlag->load();
         }
         if (ok) {
-            result.gpu = generator->usesGpu();
-            result.deviceNote = generator->deviceNote();
+            result.gpu = needsModel && generator->usesGpu();
+            result.deviceNote = needsModel ? generator->deviceNote() : QString();
+            if (needsModel) {
+                qCInfo(generatorLog).noquote() << "transcribe: model" << QFileInfo(folder).fileName() << "runs on the"
+                                               << (result.gpu ? "graphics card" : "processor");
+                if (!result.deviceNote.isEmpty())
+                    qCInfo(generatorLog).noquote() << "transcribe: device fallback -" << result.deviceNote;
+            }
             const QString where = result.gpu ? tr("on the graphics card") : tr("on the processor");
-            // once, or several times with the chunks cut elsewhere (silence in front)
-            const int readings = qBound(1, request.readings, kMaxReadings);
             // with two readings or more and no list given, the first one finds the instruments
             // and the others are limited to them
             bool scouting = readings >= 2 && request.findInstruments && request.instruments.isEmpty()
@@ -633,8 +700,17 @@ void TranscribeService::onDecoded() {
             QList<MuScriptorTokens::Note> scoutNotes;
             MuScriptorGenerator::Result r;
             QList<QList<MuScriptorTokens::Note>> heard;
+            QList<double> heardShifts;          // per reading in heard: its shift
+            QList<QStringList> heardLimits;     // ... and the instruments it could write
             for (int k = 0; ok && k < readings; ++k) {
                 const double shift = readingShift(k, readings);
+                if (k < reuse.size() && reuse.at(k) >= 0) {
+                    // made already, from the same samples the same way: the same notes
+                    heard << previous.readings.at(reuse.at(k));
+                    heardShifts << shift;
+                    heardLimits << QStringList();
+                    continue;
+                }
                 // the silence in front is the transcriber's to add: a copy of the recording
                 // with it would be made for every reading
                 const size_t lead = size_t(std::llround(shift * MuScriptorGenerator::kSampleRate));
@@ -679,6 +755,8 @@ void TranscribeService::onDecoded() {
                 r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
                 r.invalidChunks = std::max(r.invalidChunks, one.invalidChunks);
                 heard << notes;
+                heardShifts << shift;
+                heardLimits << instruments;   // what this reading was given to write
             }
             if (ok) {
                 // scouting is still set only when the scout found something to limit to
@@ -691,7 +769,14 @@ void TranscribeService::onDecoded() {
                 // what a later comparison can ask: every reading made, the scout's too - whole, as
                 // it was heard, and last
                 evidence.readings = heard;
-                if (scouting) evidence.readings << scoutNotes;
+                evidence.shifts = heardShifts;
+                evidence.limits = heardLimits;
+                if (scouting) {
+                    // the scout: the first reading, free
+                    evidence.readings << scoutNotes;
+                    evidence.shifts << readingShift(0, readings);
+                    evidence.limits << QStringList();
+                }
                 evidence.instruments = instruments;
                 heard.clear();
                 result.readings = readings;
@@ -783,10 +868,16 @@ void TranscribeService::onDecoded() {
         post([this, ok, error, result, evidence]() {
             _busy = false;
             if (!ok) {
-                emit failed(error.isEmpty() ? tr("The transcription failed.") : error);
+                const QString why = error.isEmpty() ? tr("The transcription failed.") : error;
+                qCWarning(generatorLog).noquote() << "transcribe: failed -" << why;
+                emit failed(why);
                 return;
             }
             _evidence = evidence;
+            qCInfo(generatorLog).noquote() << "transcribe:" << (result.request.listenOnly ? "listened," : "finished,")
+                                           << evidence.readings.size() << "reading(s),"
+                                           << (result.request.listenOnly ? 0 : result.notes) << "notes written in"
+                                           << QString::number(_timer.elapsed() / 1000.0, 'f', 1) << "s";
             if (result.request.listenOnly) {
                 // the last transcription stays what "Open Again" opens
                 emit progressChanged(100);

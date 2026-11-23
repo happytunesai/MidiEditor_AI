@@ -195,6 +195,18 @@ private:
      */
     QList<MidiEvent *> displayedSelectedEvents() const;
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    /**
+     * \brief On a transcription, the right-click menu the piano roll offers with
+     *        nothing selected: "Select Unsure Notes" and "Check Against the
+     *        Recording...".
+     * \param globalPos Where the menu opens, in screen coordinates
+     * \return False when the lane's document is not a transcription (or not the
+     *         window's active one, or locked) - no menu was shown
+     */
+    bool showTranscriptionMenu(const QPoint &globalPos);
+#endif
+
     /**
      * \brief Gets the track data for the current mode.
      * \param accordingEvents Optional list of events to consider

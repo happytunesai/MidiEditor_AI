@@ -13,6 +13,9 @@
  *  4. The whole import is ONE undo step; undo removes tracks and events.
  *  5. Nothing to import (no entries, no document) -> -1 and no undo step;
  *     an entry without events still creates its track.
+ *  6. Generated notes (Options::oneNotePerOnset): one note per channel, pitch
+ *     and onset; a held note of the document ends at a new onset of its
+ *     pitch, a new note at the next one - inside the one undo step.
  *
  * Harness: the REAL MidiFile/MidiChannel/MidiTrack/Protocol/MidiEvent stack;
  * only the GUI periphery is ODR-shimmed, same approach as test_track_order.
@@ -250,6 +253,61 @@ private slots:
         QVERIFY(many.endAfter >= many.lastOff);
         QVERIFY(one.endAfter >= one.lastOff);
         QCOMPARE(many.endAfterUndo, many.endBefore);
+    }
+
+    // Generated notes (Options::oneNotePerOnset): never two notes of one pitch
+    // on one channel at one onset, and never a pitch still sounding when it
+    // starts again - the first note-off would cut both.
+    void apply_oneNotePerOnset() {
+        MidiFile *src = new MidiFile();
+        MidiTrack *lead = src->track(1);
+        lead->assignChannel(3);
+        QList<MidiEvent *> events;
+        events << src->channel(3)->insertNote(60, 960, 1100, 90, lead, false);  // the document has a 60 here
+        events << src->channel(3)->insertNote(64, 1000, 1100, 90, lead, false); // 64 twice at one onset:
+        events << src->channel(3)->insertNote(64, 1000, 1400, 80, lead, false); //   the longer one stays
+        events << src->channel(3)->insertNote(67, 1200, 2000, 90, lead, false); // sounds into the next 67
+        events << src->channel(3)->insertNote(67, 1500, 1700, 90, lead, false);
+        events << src->channel(3)->insertNote(72, 1000, 1300, 90, lead, false); // starts inside a held 72
+        events << src->channel(3)->insertNote(74, 1000, 1500, 90, lead, false); // runs over a 74 that starts
+        MidiFile *dst = new MidiFile();
+        MidiTrack *home = dst->track(1);
+        home->assignChannel(3);
+        dst->channel(3)->insertNote(60, 960, 1500, 90, home, false);
+        dst->channel(3)->insertNote(72, 0, 2000, 90, home, false);
+        dst->channel(3)->insertNote(74, 1200, 1600, 90, home, false);
+        const int stepsBefore = dst->protocol()->stepsBack();
+        TrackImport::Track t;
+        t.existing = home;
+        t.events = events;
+        int skipped = -1;
+        TrackImport::Options options;
+        options.oneNotePerOnset = true;
+        options.skippedNotes = &skipped;
+        TrackImport::apply(dst, {t}, QStringLiteral("insert"), [](int tick) { return tick; }, {}, {}, options);
+        QCOMPARE(skipped, 2); // the 60 the document has, the shorter 64
+        QCOMPARE(dst->protocol()->stepsBack(), stepsBefore + 1);
+        QMap<int, QList<QPair<int, int>>> byPitch; // pitch -> (on, off)
+        for (NoteOnEvent *on : notesOn(dst, 3)) {
+            byPitch[on->note()].append({on->midiTime(), on->offEvent()->midiTime()});
+        }
+        QCOMPARE(byPitch.value(60), (QList<QPair<int, int>>{{960, 1500}})); // the document's note, untouched
+        QCOMPARE(byPitch.value(64), (QList<QPair<int, int>>{{1000, 1400}}));
+        QCOMPARE(byPitch.value(67), (QList<QPair<int, int>>{{1200, 1500}, {1500, 1700}}));
+        QCOMPARE(byPitch.value(72), (QList<QPair<int, int>>{{0, 1000}, {1000, 1300}})); // the held one ends
+        QCOMPARE(byPitch.value(74), (QList<QPair<int, int>>{{1000, 1200}, {1200, 1600}}));
+        // one undo: the inserted notes go, the held note sounds to its end again
+        dst->protocol()->undo(false);
+        QMap<int, QList<QPair<int, int>>> after;
+        for (NoteOnEvent *on : notesOn(dst, 3)) {
+            after[on->note()].append({on->midiTime(), on->offEvent()->midiTime()});
+        }
+        QCOMPARE(after.value(72), (QList<QPair<int, int>>{{0, 2000}}));
+        QCOMPARE(after.value(74), (QList<QPair<int, int>>{{1200, 1600}}));
+        QCOMPARE(notesOn(dst, 3).size(), 3);
+        // without the option an import copies as it is
+        TrackImport::apply(dst, {t}, QStringLiteral("import"), [](int tick) { return tick; });
+        QCOMPARE(notesOn(dst, 3).size(), 3 + 7);
     }
 };
 

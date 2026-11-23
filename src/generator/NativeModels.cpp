@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -11,16 +12,23 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QUrl>
+#include <QVariantMap>
 
 namespace {
 
 const QString kOwnFoldersKey = QStringLiteral("Generator/native_models");
+// The names the user's own folders have in the model lists, by folder: kept so
+// a folder keeps its name when another one of the same folder name is removed
+// from the list - a saved choice of the removed one then finds no model instead
+// of quietly running the other folder.
+const QString kOwnNamesKey = QStringLiteral("Generator/native_model_names");
 const QString kReposKey = QStringLiteral("Generator/native_repos");
 const QString kLegacyKey = QStringLiteral("Generator/native_model_dir");
 const QString kOwnSuffix = QStringLiteral(" (native, own)");
@@ -78,7 +86,44 @@ const NativeModels::Model *modelNamed(const QList<NativeModels::Model> &models, 
     }
     for (const NativeModels::Model &m : models)
         if (m.name == name) return &m;
+    for (const NativeModels::Model &m : models)
+        if (!m.alias.isEmpty() && m.alias == name) return &m;
     return nullptr;
+}
+
+/** The names stored for \a folders (same order; empty = none stored). */
+QStringList storedOwnNames(const QStringList &folders) {
+    const QVariantMap stored = AppPaths::settings()->value(kOwnNamesKey).toMap();
+    QStringList out;
+    for (const QString &folder : folders) {
+        QString name;
+        for (auto it = stored.constBegin(); it != stored.constEnd() && name.isEmpty(); ++it)
+            if (samePath(it.key(), folder)) name = it.value().toString();
+        out << name;
+    }
+    return out;
+}
+
+/** Stores the names \a folders have now, so none of them changes when the
+ *  list changes - and forgets the names of folders that are not listed. */
+void storeOwnNames(const QStringList &folders) {
+    const QStringList names = NativeModels::ownNames(folders, storedOwnNames(folders));
+    QVariantMap map;
+    for (int i = 0; i < folders.size(); ++i) map.insert(QDir::toNativeSeparators(clean(folders[i])), names.value(i));
+    if (map.isEmpty()) AppPaths::settings()->remove(kOwnNamesKey);
+    else AppPaths::settings()->setValue(kOwnNamesKey, map);
+}
+
+// What the Hub said about repos this session, shared by every opening of the
+// model manager. Only the dialog (the GUI thread) uses it; the lock is cheap.
+struct RepoInfoCache {
+    QMutex mutex;
+    QHash<QString, QPair<NativeModels::RepoInfo, qint64>> entries;   // by lower-case id: answer, when (ms)
+};
+
+RepoInfoCache &repoInfoCache() {
+    static RepoInfoCache cache;
+    return cache;
 }
 
 QByteArray gitBlobHeader(qint64 size) {
@@ -100,7 +145,13 @@ bool hashFile(QFile &file, QCryptographicHash &hash, const std::atomic_bool *can
 
 } // namespace
 
-NativeModels::NativeModels(QObject *parent) : QObject(parent) {}
+NativeModels::NativeModels(QObject *parent) : QObject(parent) {
+    // what the panels that connect now will list: a change made by another
+    // editor window is told apart from it later (the look is kept for the
+    // burst of questions the panels ask right after)
+    _announced = signatureOf(installed());
+    _lastLookMs = QDateTime::currentMSecsSinceEpoch();
+}
 
 NativeModels *NativeModels::instance() {
     static QPointer<NativeModels> s;
@@ -285,6 +336,9 @@ QList<NativeModels::CatalogEntry> NativeModels::catalog() {
         }
     }
     for (const QString &repo : savedRepos()) {
+        // an id becomes a folder name: one that is not "user/name" (a hand-edited
+        // or damaged setting) could point outside the models folder
+        if (!isRepoId(repo)) continue;
         bool known = false;
         for (const CatalogEntry &e : entries) known = known || e.repo.compare(repo, Qt::CaseInsensitive) == 0;
         if (!known) entries << entryForRepo(repo);
@@ -319,6 +373,7 @@ QStringList NativeModels::savedRepos() {
 }
 
 void NativeModels::addRepo(const QString &repo) {
+    if (!isRepoId(repo)) return;   // it would become a folder name
     QStringList repos = savedRepos();
     for (const QString &r : repos)
         if (r.compare(repo, Qt::CaseInsensitive) == 0) return;
@@ -340,7 +395,9 @@ QString NativeModels::hubModelUrl(const QString &repo) {
 }
 
 QString NativeModels::hubSearchUrl(const QString &text) {
-    return QStringLiteral("https://huggingface.co/api/models?search=%1&sort=downloads&direction=-1&limit=50")
+    // full=true: every result with its file list, so the results without the two
+    // ONNX files are ruled out by this one answer instead of a request each
+    return QStringLiteral("https://huggingface.co/api/models?search=%1&sort=downloads&direction=-1&limit=50&full=true")
         .arg(QString::fromLatin1(QUrl::toPercentEncoding(text.trimmed())));
 }
 
@@ -348,7 +405,12 @@ NativeModels::RepoInfo NativeModels::parseRepoInfo(const QJsonObject &json) {
     RepoInfo info;
     info.repo = json.value(QStringLiteral("id")).toString();
     if (info.repo.isEmpty()) info.repo = json.value(QStringLiteral("modelId")).toString();
-    if (info.repo.isEmpty()) return info;
+    // the id names the folder the files go to: anything but "user/name" is no answer
+    if (!isRepoId(info.repo)) {
+        info.repo.clear();
+        return info;
+    }
+    info.repo = info.repo.trimmed();
     info.ok = true;
     bool base = false, token = false;
     for (const QJsonValue &v : json.value(QStringLiteral("siblings")).toArray()) {
@@ -508,7 +570,11 @@ QString NativeModels::checkDownloaded(const QString &path, const DownloadFile &f
 bool NativeModels::isRetryable(int networkError, int httpStatus) {
     if (httpStatus >= 400) return httpStatus == 408 || httpStatus == 429 || httpStatus >= 500;
     // QNetworkReply's network layer: refused, closed, not found, timed out, cancelled by a
-    // transfer timeout, a temporary failure, ... (proxy and content errors start at 100)
+    // transfer timeout, a temporary failure, ... (proxy and content errors start at 100).
+    // Not a failed TLS handshake (6) or a redirect that is refused (10 too many, 11 insecure):
+    // the next try meets the same certificate or the same redirect, and the message would
+    // blame the connection while the user waits for nothing.
+    if (networkError == 6 || networkError == 10 || networkError == 11) return false;
     return networkError > 0 && networkError < 100;
 }
 
@@ -516,10 +582,19 @@ QStringList NativeModels::parseSearch(const QByteArray &json) {
     QStringList out;
     for (const QJsonValue &v : QJsonDocument::fromJson(json).array()) {
         const QJsonObject o = v.toObject();
-        const QString id = o.value(QStringLiteral("id")).toString();
-        out << (id.isEmpty() ? o.value(QStringLiteral("modelId")).toString() : id);
+        QString id = o.value(QStringLiteral("id")).toString();
+        if (id.isEmpty()) id = o.value(QStringLiteral("modelId")).toString();
+        if (isRepoId(id)) out << id.trimmed();
     }
-    out.removeAll(QString());
+    return out;
+}
+
+QList<NativeModels::RepoInfo> NativeModels::parseSearchInfos(const QByteArray &json) {
+    QList<RepoInfo> out;
+    for (const QJsonValue &v : QJsonDocument::fromJson(json).array()) {
+        const RepoInfo info = parseRepoInfo(v.toObject());
+        if (info.ok) out << info;
+    }
     return out;
 }
 
@@ -540,6 +615,61 @@ QString NativeModels::displayName(const CatalogEntry &entry) {
     return entry.name + kSuffix;
 }
 
+QString NativeModels::qualifiedName(const CatalogEntry &entry) {
+    return QStringLiteral("%1 (%2)").arg(entry.name, entry.author) + kSuffix;
+}
+
+QString NativeModels::listName(const CatalogEntry &entry, const QList<CatalogEntry> &entries) {
+    // The starting list's names are unique and fixed. A found or entered repo
+    // that shares its name with another model gets its author added - also
+    // when that other one is not installed yet, so the name does not change
+    // the day it is.
+    if (entry.builtIn) return displayName(entry);
+    for (const CatalogEntry &other : entries) {
+        if (other.repo.compare(entry.repo, Qt::CaseInsensitive) == 0) continue;
+        if (other.name.compare(entry.name, Qt::CaseInsensitive) == 0) return qualifiedName(entry);
+    }
+    return displayName(entry);
+}
+
+QString NativeModels::listName(const CatalogEntry &entry) {
+    return listName(entry, catalog());
+}
+
+bool NativeModels::answersTo(const Model &model, const QString &name) {
+    return model.name == name || (!model.alias.isEmpty() && model.alias == name);
+}
+
+QString NativeModels::idOf(const Model &model) {
+    if (!model.catalogId.isEmpty()) return model.catalogId;
+    return QStringLiteral("own:") + QDir::fromNativeSeparators(clean(model.folder));
+}
+
+QString NativeModels::nameForId(const QString &id) {
+    if (id.isEmpty()) return QString();
+    for (const Model &m : installed()) {
+        if (m.catalogId.isEmpty() ? idOf(m).compare(id, Qt::CaseInsensitive) == 0 : m.catalogId == id) return m.name;
+    }
+    return QString();
+}
+
+QString NativeModels::idForName(const QString &name) {
+    const QList<Model> models = installed();
+    const Model *m = modelNamed(models, name);
+    return m ? idOf(*m) : QString();
+}
+
+bool NativeModels::isInside(const QString &root, const QString &folder) {
+    if (root.trimmed().isEmpty() || folder.trimmed().isEmpty()) return false;
+    const QString base = QDir::cleanPath(QDir(root).absolutePath()) + QLatin1Char('/');
+    const QString path = QDir::cleanPath(QDir(folder).absolutePath());
+#ifdef Q_OS_WIN
+    return path.size() > base.size() && path.startsWith(base, Qt::CaseInsensitive);
+#else
+    return path.size() > base.size() && path.startsWith(base);
+#endif
+}
+
 QString NativeModels::fileUrl(const QString &repo, const QString &path) {
     return QStringLiteral("https://huggingface.co/%1/resolve/main/%2?download=true").arg(repo, path);
 }
@@ -549,20 +679,23 @@ QList<NativeModels::Model> NativeModels::installed() {
     const QMutexLocker lock(&cache.mutex);
     if (cache.valid && cache.age.elapsed() < kInstalledCacheMs) return cache.models;
     QList<Model> out;
-    QStringList taken;
-    for (const CatalogEntry &e : catalog()) {
+    const QList<CatalogEntry> entries = catalog();
+    for (const CatalogEntry &e : entries) {
         const QString folder = folderOf(e);
         if (!checkFolder(folder).isEmpty()) continue;
-        out << Model{displayName(e), folder, e.id, familyOf(folder)};
-        taken << out.last().name;
+        out << Model{listName(e, entries), folder, e.id, familyOf(folder),
+                     e.builtIn ? QString() : qualifiedName(e)};
     }
-    for (const QString &dir : customFolders()) {
+    // every saved folder takes its name, there or not: the names stay put
+    const QStringList folders = customFolders();
+    const QStringList names = ownNames(folders, storedOwnNames(folders));
+    for (int i = 0; i < folders.size(); ++i) {
+        const QString &dir = folders[i];
         if (!checkFolder(dir).isEmpty()) continue;
         bool duplicate = false;
         for (const Model &m : out) duplicate = duplicate || samePath(m.folder, dir);
         if (duplicate) continue;
-        out << Model{ownName(dir, taken), clean(dir), QString(), familyOf(dir)};
-        taken << out.last().name;
+        out << Model{names.value(i), clean(dir), QString(), familyOf(dir), QString()};
     }
     cache.models = out;
     cache.valid = true;
@@ -633,15 +766,20 @@ QString NativeModels::addCustomFolder(const QString &dir) {
         if (samePath(f, dir)) return QString();
     folders << QDir::toNativeSeparators(clean(dir));
     AppPaths::settings()->setValue(kOwnFoldersKey, folders);
+    storeOwnNames(folders);   // its name is given once and kept
     notifyChanged();
     return QString();
 }
 
 void NativeModels::removeCustomFolder(const QString &dir) {
     QStringList folders = customFolders();
+    // the names the others have now are kept: removing one folder must not hand
+    // its name to another folder of the same folder name
+    storeOwnNames(folders);
     for (int i = int(folders.size()) - 1; i >= 0; --i)
         if (samePath(folders[i], dir)) folders.removeAt(i);
     AppPaths::settings()->setValue(kOwnFoldersKey, folders);
+    storeOwnNames(folders);
     notifyChanged();
 }
 
@@ -652,9 +790,12 @@ void NativeModels::migrateLegacySetting() {
     QStringList folders = customFolders();
     bool known = false;
     for (const QString &f : folders) known = known || samePath(f, legacy);
-    if (!known && QFileInfo(legacy).isDir()) {
+    if (!known) {
+        // a folder on a drive that is not there right now keeps the setting for a later start
+        if (!QFileInfo(legacy).isDir()) return;
         folders << QDir::toNativeSeparators(clean(legacy));
         s->setValue(kOwnFoldersKey, folders);
+        storeOwnNames(folders);
         forgetInstalled();
     }
     s->remove(kLegacyKey);
@@ -662,7 +803,75 @@ void NativeModels::migrateLegacySetting() {
 
 void NativeModels::notifyChanged() {
     forgetInstalled();   // before anyone who hears of the change asks for the list
+    // the look serves those who hear of the change and ask for the list right away
+    _announced = signatureOf(installed());
     emit changed();
+}
+
+QString NativeModels::signatureOf(const QList<Model> &models) {
+    QStringList parts;
+    for (const Model &m : models) {
+        parts << QStringLiteral("%1|%2|%3").arg(m.name, QDir::fromNativeSeparators(m.folder)).arg(int(m.family));
+    }
+    return parts.join(QLatin1Char('\n'));
+}
+
+bool NativeModels::noticeChangesElsewhere() {
+    // every activation of the editor asks; a burst of them looks once
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (_lastLookMs >= 0 && now - _lastLookMs < 3000) return false;
+    _lastLookMs = now;
+    forgetInstalled();
+    const QString seen = signatureOf(installed());
+    if (seen == _announced) return false;
+    _announced = seen;
+    emit changed();
+    return true;
+}
+
+void NativeModels::rememberRepoInfo(const QString &repo, const RepoInfo &info) {
+    if (repo.isEmpty() || !info.ok) return;
+    RepoInfoCache &cache = repoInfoCache();
+    const QMutexLocker lock(&cache.mutex);
+    cache.entries.insert(repo.toLower(), {info, QDateTime::currentMSecsSinceEpoch()});
+}
+
+bool NativeModels::cachedRepoInfo(const QString &repo, RepoInfo *info, qint64 maxAgeMs) {
+    RepoInfoCache &cache = repoInfoCache();
+    const QMutexLocker lock(&cache.mutex);
+    const auto it = cache.entries.constFind(repo.toLower());
+    if (it == cache.entries.constEnd()) return false;
+    const qint64 age = QDateTime::currentMSecsSinceEpoch() - it->second;
+    if (age < 0 || age >= maxAgeMs) return false;
+    if (info) *info = it->first;
+    return true;
+}
+
+void NativeModels::forgetRepoInfo(const QString &repo) {
+    RepoInfoCache &cache = repoInfoCache();
+    const QMutexLocker lock(&cache.mutex);
+    cache.entries.remove(repo.toLower());
+}
+
+QString NativeModels::downloadLockPath(const QString &folder) {
+    return QDir(folder).filePath(QStringLiteral(".download.lock"));
+}
+
+bool NativeModels::isBeingDownloaded(const QString &folder, qint64 *pid) {
+    const QString path = downloadLockPath(folder);
+    if (folder.trimmed().isEmpty() || !QFileInfo::exists(path)) return false;
+    QLockFile probe(path);
+    // only an ended process makes a lock stale - a download takes far longer than any fixed time
+    probe.setStaleLockTime(0);
+    if (probe.tryLock(0)) {
+        probe.unlock();   // left behind by a process that ended: gone now
+        return false;
+    }
+    if (probe.error() != QLockFile::LockFailedError) return false;   // could not be told: nothing in the way
+    qint64 owner = 0;
+    QString host, app;
+    if (pid && probe.getLockInfo(&owner, &host, &app)) *pid = owner;
+    return true;
 }
 
 QString NativeModels::checkFolder(const QString &dir) {
@@ -716,4 +925,15 @@ QString NativeModels::ownName(const QString &dir, const QStringList &taken) {
     QString name = base + kOwnSuffix;
     for (int n = 2; taken.contains(name); ++n) name = QStringLiteral("%1 %2").arg(base).arg(n) + kOwnSuffix;
     return name;
+}
+
+QStringList NativeModels::ownNames(const QStringList &folders, const QStringList &stored) {
+    QStringList names;
+    for (int i = 0; i < folders.size(); ++i) {
+        const QString keep = stored.value(i).trimmed();
+        // a stored name is only taken as one of the user's own folders' names
+        const bool usable = keep.endsWith(kOwnSuffix) && !names.contains(keep);
+        names << (usable ? keep : ownName(folders[i], names));
+    }
+    return names;
 }

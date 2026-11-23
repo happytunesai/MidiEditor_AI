@@ -6,6 +6,7 @@
 #include "../MidiEvent/KeySignatureEvent.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
+#include "../MidiEvent/ProgChangeEvent.h"
 #include "../MidiEvent/TempoChangeEvent.h"
 #include "../MidiEvent/TimeSignatureEvent.h"
 
@@ -62,6 +63,31 @@ void metaEvents(QMultiMap<int, MidiEvent *> *map, int tick, int endTick,
     if (inEffect) {
         out.append({0, 0, inEffect->save()});
     }
+}
+
+// The program a channel is announced with: the one in effect at its first
+// note in the window (an announced channel without notes: at the window's
+// end, where it comes in); without any program change up to there, the
+// first one inside the window. A file that sets its programs a few ticks
+// after a reset at tick 0 would otherwise be announced as all pianos.
+int announcedProgram(MidiFile *file, int channel, int firstNote, int windowEnd) {
+    MidiChannel *ch = file->channel(channel);
+    QMultiMap<int, MidiEvent *> *map = ch ? ch->eventMap() : nullptr;
+    if (!map) {
+        return 0;
+    }
+    const int at = firstNote >= 0 ? firstNote : windowEnd;
+    for (auto it = map->cbegin(); it != map->cend() && it.key() <= at; ++it) {
+        if (dynamic_cast<ProgChangeEvent *>(it.value())) {
+            return ch->progAtTick(at);
+        }
+    }
+    for (auto it = map->lowerBound(at); it != map->end() && it.key() < windowEnd; ++it) {
+        if (auto *pc = dynamic_cast<ProgChangeEvent *>(it.value())) {
+            return pc->program();
+        }
+    }
+    return 0;
 }
 
 // The ticks of every event of type T, ascending.
@@ -207,8 +233,15 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     const QVector<int> metaTicks[] = {ticksOf<TempoChangeEvent>(file->tempoEvents()),
                                       ticksOf<TimeSignatureEvent>(file->timeSignatureEvents()),
                                       ticksOf<KeySignatureEvent>(keyMap)};
+    // The model times every event from the one before and reads no end of
+    // track: an event at the window's end lets its time reach the cursor.
+    // The meter restated on the bar line is one that changes nothing.
+    int endBarStart = 0, endBarEnd = 0;
+    file->measure(options.endTick, &endBarStart, &endBarEnd);
+    const bool anchor = endBarStart == options.endTick;
     auto countFrom = [&](int from) {
         int n = int(noteTicks.cend() - std::lower_bound(noteTicks.cbegin(), noteTicks.cend(), from));
+        n += anchor ? 1 : 0;
         QSet<int> chans;
         for (auto it = lastTickOf.cbegin(); it != lastTickOf.cend(); ++it) {
             if (it.value() >= from) chans.insert(it.key());
@@ -247,6 +280,21 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     metaEvents<TempoChangeEvent>(file->tempoEvents(), start, options.endTick, conductor);
     metaEvents<TimeSignatureEvent>(file->timeSignatureEvents(), start, options.endTick, conductor);
     metaEvents<KeySignatureEvent>(keyMap, start, options.endTick, conductor);
+    if (anchor) {
+        // the meter in effect at the end (the newest at its tick), else 4/4
+        QByteArray meter("\xFF\x58\x04\x04\x02\x18\x08", 7);
+        int meterTick = -1;
+        if (QMultiMap<int, MidiEvent *> *map = file->timeSignatureEvents()) {
+            for (auto it = map->begin(); it != map->end() && it.key() <= options.endTick; ++it) {
+                if (dynamic_cast<TimeSignatureEvent *>(it.value()) && it.key() > meterTick) {
+                    meter = it.value()->save();
+                    meterTick = it.key();
+                }
+            }
+        }
+        conductor.append({options.endTick - start, 0, meter});
+        r.endAnchored = true;
+    }
     tracks.append(conductor);
     int eventCount = conductor.size();
 
@@ -280,7 +328,11 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
         r.trackNames.insert(ch, main ? main->name() : QString());
 
         QList<RawEvent> events;
-        const int program = file->channel(ch)->progAtTick(start);
+        int firstNote = -1;
+        for (const Note &n : it.value()) {
+            firstNote = firstNote < 0 ? n.tick : qMin(firstNote, n.tick);
+        }
+        const int program = announcedProgram(file, ch, firstNote, options.endTick);
         r.programs.insert(ch, program);
         events.append({0, 0, QByteArray(1, char(0xC0 | ch)) + char(program & 0x7F)});
         ++eventCount;
@@ -300,6 +352,37 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     r.smf = writeSmf(r.ticksPerQuarter, tracks);
     r.ok = true;
     return r;
+}
+
+QHash<int, int> MidiSnippet::modelChannels(const QList<int> &channels) {
+    // MidiTokenizer::tokenize, remapTrackChannel: 9 stays 9; the others count
+    // up in the order they come, skipping 9
+    QHash<int, int> out;
+    int next = 0;
+    for (int ch : channels) {
+        if (out.contains(ch)) {
+            continue;
+        }
+        if (ch == 9) {
+            out.insert(9, 9);
+            continue;
+        }
+        out.insert(ch, next);
+        next = next == 8 ? 10 : next + 1;
+    }
+    return out;
+}
+
+QList<int> MidiSnippet::modelTrackOrder(const QList<int> &channels) {
+    const QHash<int, int> mapped = modelChannels(channels);
+    QList<int> order;
+    for (int ch : channels) {
+        if (!order.contains(ch)) order << ch;
+    }
+    // the tracks follow the new numbers (a stable sort, like the tokenizer's)
+    std::stable_sort(order.begin(), order.end(),
+                     [&mapped](int a, int b) { return mapped.value(a) < mapped.value(b); });
+    return order;
 }
 
 bool MidiSnippet::drumsOnly(const Result &prompt) {

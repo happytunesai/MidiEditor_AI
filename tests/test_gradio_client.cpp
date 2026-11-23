@@ -9,15 +9,19 @@
  *     stream that arrives in pieces, also when the blank line is split.
  *  2. parseUploadResponse(), interpretMessage() (success, error, other event,
  *     close_stream, unexpected_error, progress-only messages).
- *  3. /config helpers: api_prefix, fn_index by api_name, input components,
- *     FileData URLs, the HF-host check that guards the token.
+ *  3. /config helpers: api_prefix (none = Gradio 4, routes at the root),
+ *     fn_index by api_name, input and output components, FileData URLs, the
+ *     HF-host check that guards the token, readable error texts (no web page
+ *     markup, hints per status), a Space's Hub page address turned into the
+ *     app's own.
  *  3a. What a server may make the editor do: file addresses (https on the
  *     server's own host, http only for a server on this computer - no file:,
  *     UNC, qrc:, data: or foreign host), the token over https only, a Space
  *     address typed without a scheme, bounded and marked server text;
  *     download() and fetchConfig() refuse such an address without a request.
  *  4. MidiComposerBackend::parseSchema() against the run handler's 23
- *     positional inputs (a changed Space is refused), buildRunData() for
+ *     positional inputs and the outputs it reads (a changed Space is
+ *     refused; only file outputs are fetched), buildRunData() for
  *     both modes, progressPercent() for the full and the sse_v3 diff form.
  */
 
@@ -75,13 +79,22 @@ private:
             components.append(component(100 + i, types[i], props));
             runInputs.append(100 + i);
         }
-        components.append(component(200, "file"));
+        // finish_run answers with 8 MIDI files and a message for the page
+        QJsonArray finishOutputs;
+        for (int i = 0; i < 8; ++i) {
+            components.append(component(200 + i, "file"));
+            finishOutputs.append(200 + i);
+        }
+        components.append(component(300, "textbox"));
+        finishOutputs.append(300);
         QJsonArray deps;
         deps.append(QJsonObject{{"id", 3}, {"api_name", "lambda"}, {"inputs", QJsonArray()}});
         deps.append(QJsonObject{{"id", 4}, {"api_name", "lambda_1"}, {"inputs", QJsonArray()}});
-        deps.append(QJsonObject{{"id", 7}, {"api_name", "run"}, {"inputs", runInputs}});
+        // run answers [State, State, the seed slider, the message]
+        deps.append(QJsonObject{{"id", 7}, {"api_name", "run"}, {"inputs", runInputs},
+                                {"outputs", QJsonArray{102, 103, 116, 300}}});
         deps.append(QJsonObject{{"id", 8}, {"api_name", "finish_run"},
-                                {"inputs", QJsonArray{100, 102}}});
+                                {"inputs", QJsonArray{100, 102}}, {"outputs", finishOutputs}});
         return QJsonObject{{"version", "5.9.1"}, {"api_prefix", "/gradio_api"},
                            {"components", components}, {"dependencies", deps}};
     }
@@ -238,8 +251,15 @@ private slots:
     void configHelpers() {
         const QJsonObject config = composerConfig();
         QCOMPARE(GradioClient::apiPrefixOf(config), QStringLiteral("/gradio_api"));
-        QCOMPARE(GradioClient::apiPrefixOf(QJsonObject()), QStringLiteral("/gradio_api"));
         QCOMPARE(GradioClient::apiPrefixOf(QJsonObject{{"api_prefix", "/x"}}), QStringLiteral("/x"));
+        // No api_prefix: Gradio 4 serves upload, queue and files at its root
+        // (a local copy pinned to it got 404 for every /gradio_api request).
+        QCOMPARE(GradioClient::apiPrefixOf(QJsonObject()), QString());
+        QCOMPARE(GradioClient::apiPrefixOf(QJsonObject{{"version", "4.44.1"}}), QString());
+        QCOMPARE(GradioClient::apiPrefixOf(QJsonObject{{"version", "4.44.1"}, {"api_prefix", ""}}), QString());
+        // a Gradio 5 or later answer without the key still means /gradio_api
+        QCOMPARE(GradioClient::apiPrefixOf(QJsonObject{{"version", "5.9.1"}}), QStringLiteral("/gradio_api"));
+        QCOMPARE(GradioClient::apiPrefixOf(QJsonObject{{"version", "6.0.0"}}), QStringLiteral("/gradio_api"));
         // The prefix is a path of the server the user entered. Text that is
         // not a path would move upload, queue and data requests to the host
         // it names ("https://x.hf.space@attacker.example/queue/join").
@@ -268,6 +288,72 @@ private slots:
         QCOMPARE(inputs[0].value("type").toString(), QStringLiteral("dropdown"));
         QCOMPARE(inputs[1].value("type").toString(), QStringLiteral("state"));
         QVERIFY(GradioClient::inputComponentsOf(config, 99).isEmpty());
+
+        // outputs: which positions carry files, and whether they are listed at all
+        bool listed = false;
+        QCOMPARE(GradioClient::outputComponentsOf(config, 7, &listed).size(), 4);
+        QVERIFY(listed);
+        QCOMPARE(GradioClient::fileOutputsOf(config, 8, &listed), QList<int>({0, 1, 2, 3, 4, 5, 6, 7}));
+        QVERIFY(listed);
+        QVERIFY(GradioClient::fileOutputsOf(config, 3, &listed).isEmpty());
+        QVERIFY(!listed);   // lambda names no outputs
+    }
+
+    // A failed request reads as what to do, not as a web page's markup.
+    void errorText_readableHints() {
+        const QByteArray page("<!DOCTYPE html>\n<html class=\"\"><head><meta charset=\"utf-8\"><title>404</title>");
+        QVERIFY(GradioClient::looksLikeHtml(page));
+        QVERIFY(GradioClient::looksLikeHtml(QByteArray("  \n<html><body>Bad gateway</body></html>")));
+        QVERIFY(!GradioClient::looksLikeHtml(QByteArray("{\"detail\":\"Not Found\"}")));
+        QVERIFY(!GradioClient::looksLikeHtml(QByteArray("Internal Server Error")));
+
+        const QString notFound = GradioClient::errorText(404, QString(), page, false);
+        QVERIFY2(!notFound.contains(QLatin1Char('<')), qPrintable(notFound));
+        QVERIFY(!notFound.contains(QStringLiteral("DOCTYPE"), Qt::CaseInsensitive));
+        QVERIFY(notFound.startsWith(QStringLiteral("HTTP 404")));
+        QVERIFY(notFound.contains(QStringLiteral("server address")));
+
+        // a JSON detail is still quoted, marked as the server's words
+        const QString session = GradioClient::errorText(404, QString(), QByteArray("{\"detail\":\"Session not found.\"}"), false);
+        QVERIFY(session.contains(QStringLiteral("Server text: \"Session not found.\"")));
+        // plain text too
+        QVERIFY(GradioClient::errorText(500, QString(), QByteArray("boom"), false).contains(QStringLiteral("\"boom\"")));
+
+        // a refused token names where it comes from; without one, no token talk
+        const QString token = GradioClient::errorText(401, QString(), QByteArray(), true);
+        QVERIFY(token.contains(QStringLiteral("token")));
+        QVERIFY(token.contains(QStringLiteral("Settings > MIDI Models")));
+        QVERIFY(!GradioClient::errorText(401, QString(), QByteArray(), false).contains(QStringLiteral("token")));
+
+        QVERIFY(GradioClient::errorText(429, QString(), page, false).contains(QStringLiteral("try again")));
+        for (int status : {502, 503, 504}) {
+            const QString busy = GradioClient::errorText(status, QString(), page, false);
+            QVERIFY2(busy.contains(QStringLiteral("busy or starting")), qPrintable(busy));
+            QVERIFY(!busy.contains(QLatin1Char('<')));
+        }
+        // no status: the network layer's words
+        QCOMPARE(GradioClient::errorText(0, QStringLiteral("Host huggingface.co not found"), QByteArray(), false),
+                 QStringLiteral("Host huggingface.co not found"));
+        QVERIFY(!GradioClient::errorText(0, QString(), QByteArray(), false).isEmpty());
+    }
+
+    // The address of a Space's page on the Hub is not the app's address.
+    void rootFromUserInput_spacePageAddress() {
+        QCOMPARE(GradioClient::rootFromUserInput(QStringLiteral("https://huggingface.co/spaces/skytnt/midi-composer")),
+                 QUrl("https://skytnt-midi-composer.hf.space"));
+        QCOMPARE(GradioClient::rootFromUserInput(QStringLiteral("huggingface.co/spaces/skytnt/midi-composer/tree/main")),
+                 QUrl("https://skytnt-midi-composer.hf.space"));
+        QCOMPARE(GradioClient::rootFromUserInput(
+                     QStringLiteral("https://huggingface.co/spaces/asigalov61/Orpheus-Music-Transformer?logs=container")),
+                 QUrl("https://asigalov61-orpheus-music-transformer.hf.space"));
+        QCOMPARE(GradioClient::rootFromUserInput(QStringLiteral("https://hf.co/spaces/Some_User/my.app")),
+                 QUrl("https://some-user-my-app.hf.space"));
+        // other Hub addresses and other hosts stay as they are
+        QVERIFY(!GradioClient::spaceRootOf(QUrl("https://huggingface.co/skytnt/midi-model")).isValid());
+        QVERIFY(!GradioClient::spaceRootOf(QUrl("https://huggingface.co/spaces/skytnt")).isValid());
+        QVERIFY(!GradioClient::spaceRootOf(QUrl("https://example.com/spaces/a/b")).isValid());
+        QCOMPARE(GradioClient::rootFromUserInput(QStringLiteral("https://huggingface.co/skytnt/midi-model")),
+                 QUrl("https://huggingface.co/skytnt/midi-model"));
     }
 
     void fileUrlAndTokenHosts() {
@@ -542,6 +628,63 @@ private slots:
         QCOMPARE(s.keySignatures.size(), 3);
         QCOMPARE(s.maxPromptEvents, 512);
         QCOMPARE(s.maxGenerateEvents, 1024);
+        QCOMPARE(s.finishFiles, QList<int>({0, 1, 2, 3, 4, 5, 6, 7}));
+        QCOMPARE(s.seedOutput, 2);
+    }
+
+    // The outputs are read by position as well: a Space that changes them is
+    // refused with the clear message, and only its file outputs are fetched.
+    void parseSchema_checksTheOutputs() {
+        // finish_run no longer returns files
+        QJsonObject config = composerConfig();
+        QJsonArray deps = config["dependencies"].toArray();
+        QJsonObject finish = deps[3].toObject();
+        finish["outputs"] = QJsonArray{300};
+        deps[3] = finish;
+        config["dependencies"] = deps;
+        MidiComposerBackend::Schema s = MidiComposerBackend::parseSchema(config);
+        QVERIFY(!s.valid);
+        QVERIFY2(s.error.contains(QStringLiteral("no files")), qPrintable(s.error));
+
+        // the seed moved to another position
+        config = composerConfig();
+        deps = config["dependencies"].toArray();
+        QJsonObject run = deps[2].toObject();
+        run["outputs"] = QJsonArray{116, 102, 103, 300};
+        deps[2] = run;
+        config["dependencies"] = deps;
+        s = MidiComposerBackend::parseSchema(config);
+        QVERIFY2(s.valid, qPrintable(s.error));
+        QCOMPARE(s.seedOutput, 0);
+
+        // only the file outputs are fetched - not the message, not a file
+        // object somewhere else in the answer
+        const QUrl root("https://skytnt-midi-composer.hf.space");
+        const MidiComposerBackend::Schema good = MidiComposerBackend::parseSchema(composerConfig());
+        QJsonArray data;
+        for (int i = 0; i < 8; ++i) data.append(QJsonObject{{"path", QStringLiteral("/tmp/out%1.mid").arg(i)}});
+        data.append(QStringLiteral("<script>msg</script>"));
+        data.append(QJsonObject{{"path", "/tmp/audio.wav"}});   // past the listed outputs
+        const QList<QUrl> urls = MidiComposerBackend::resultFiles(data, good, root, "/gradio_api");
+        QCOMPARE(urls.size(), 8);
+        QCOMPARE(urls.first(), QUrl("https://skytnt-midi-composer.hf.space/gradio_api/file=/tmp/out0.mid"));
+        QVERIFY(!urls.contains(QUrl("https://skytnt-midi-composer.hf.space/gradio_api/file=/tmp/audio.wav")));
+
+        // a server that lists no outputs: every file object, as before
+        config = composerConfig();
+        deps = config["dependencies"].toArray();
+        finish = deps[3].toObject();
+        finish.remove("outputs");
+        deps[3] = finish;
+        run = deps[2].toObject();
+        run.remove("outputs");
+        deps[2] = run;
+        config["dependencies"] = deps;
+        s = MidiComposerBackend::parseSchema(config);
+        QVERIFY2(s.valid, qPrintable(s.error));
+        QVERIFY(s.finishFiles.isEmpty());
+        QCOMPARE(s.seedOutput, 2);
+        QCOMPARE(MidiComposerBackend::resultFiles(data, s, root, "/gradio_api").size(), 9);
     }
 
     void parseSchema_refusesAChangedSpace() {

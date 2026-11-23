@@ -18,6 +18,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -88,6 +89,46 @@ QLabel *helpLabel(const QString &text, QWidget *parent) {
 // ---- MidiModelsSettings ---------------------------------------------------
 
 MidiModelsSettings::MidiModelsSettings(QObject *parent) : QObject(parent) {
+    _seen = storedSignature();
+    _seenAiTools = GeneratorService::aiToolsEnabled();
+    // Two editor windows share these settings, but a change in one is announced only in its
+    // own process. Coming back to this window is when it matters: what it shows and runs
+    // must be what is stored.
+    if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
+            if (state == Qt::ApplicationActive) noticeChangesElsewhere();
+        });
+    }
+}
+
+QString MidiModelsSettings::storedSignature() {
+    auto s = AppPaths::settings();
+    QStringList parts;
+    for (const char *key : {"space_url", "orpheus_url", "ai_tools", "native_device", "fill_sections"}) {
+        parts << s->value(settingsKey(key)).toString();
+    }
+    parts << GeneratorAccount::sharedProfile();   // the profile's name, not its token
+    return parts.join(QLatin1Char('\n'));
+}
+
+void MidiModelsSettings::noticeChangesElsewhere() {
+    NativeModels::instance()->noticeChangesElsewhere();
+    const QString now = storedSignature();
+    if (now == _seen) {
+        return;
+    }
+    _seen = now;
+    // a running job keeps its server and token; the next start reads them anyway
+    GeneratorService::instance()->reloadSettings();
+    const bool aiTools = GeneratorService::aiToolsEnabled();
+    if (aiTools != _seenAiTools) {
+        _seenAiTools = aiTools;
+        // The opt-in is read where it is used, so it is in force already; announced the way
+        // the switch announces it, so this window's MCP clients get their tools/list_changed
+        // and its tab shows the state that is in force.
+        emit GeneratorService::instance()->aiToolsChanged(aiTools);
+    }
+    emit changed();
 }
 
 MidiModelsSettings *MidiModelsSettings::instance() {
@@ -155,6 +196,9 @@ void MidiModelsSettings::recheckDevice() {
 }
 
 void MidiModelsSettings::notifyChanged() {
+    // what this window changed is not a change by another window later
+    _seen = storedSignature();
+    _seenAiTools = GeneratorService::aiToolsEnabled();
     emit changed();
 }
 
@@ -597,6 +641,10 @@ void MidiModelsSettingsWidget::updateRuntime() {
     // a runtime of the other kind is already in the process: the new one counts from the next start
     if (s.loaded && s.installed != NativeRuntime::Kind::None && s.loadedKind != s.installed) {
         text += QLatin1Char(' ') + tr("Restart the editor to use it.");
+    }
+    if (s.built && s.damagedKind != NativeRuntime::Kind::None) {
+        text += QLatin1Char(' ') + tr("The runtime in %1 did not pass its check (%2) - \"Models...\" downloads it again.")
+                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy);
     }
     _runtime->setText(text);
 }
