@@ -149,7 +149,7 @@ again. The summary names every such bar with its number and its time in the file
 <tr><td><b>Tempo changes: automatic</b></td><td>One tempo for a steady song, a tempo map for one that drifts</td></tr>
 <tr><td><b>Follow the performance</b></td><td>Always a tempo map: the tempo follows the band as it speeds up and slows down</td></tr>
 <tr><td><b>One tempo for the song</b></td><td>Always a single tempo</td></tr>
-<tr><td><b>Time signature</b></td><td><b>detect</b> reads it from where the downbeats fall. When the bars come out with the wrong length, set the number of quarter beats in a bar and transcribe again.</td></tr>
+<tr><td><b>Time signature</b></td><td><b>detect</b> reads it from where the downbeats fall. When the bars come out with the wrong length, set the number of quarter beats in a bar and transcribe again. A time signature set here also holds when no beat is found: the bars at the <b>Tempo</b> knob's tempo get that length.</td></tr>
 <tr><td><b>Beat</b></td><td><b>as tracked</b> takes the beats as the beat tracker counted them. <b>half as fast</b> takes every other tracked beat as the beat, for a song that was counted at twice its tempo; <b>twice as fast</b> puts a beat between every two, for a song that was counted at half its tempo. The notes stay where they are - the tempo, the beat lines and the bars change.</td></tr>
 <tr><td><b>Bar lines</b></td><td><b>on the downbeats</b> puts the bar lines where the beat tracker hears the downbeats. When every bar starts on the wrong beat, move the bar lines one to three beats later or earlier and transcribe again.</td></tr>
 </table>
@@ -246,7 +246,14 @@ and <b>Save</b> suggests that name. The status
 area sums it up: the number of notes and
 tracks, how long it took and on which device, the tempo and time signature that were found, how far
 the music was moved for the bar lines, the bars that got another length, what the first reading found,
-and how many notes how many readings had.
+and how many notes how many readings had. The numbers are those of the file: when snapping moves two
+notes of the same key onto the same step, they are one note, and the summary says how many were joined.
+</p>
+
+<p>
+MIDI has fifteen channels for instruments besides the drums. When the model hears more instruments
+than that, the ones with the fewest notes share one track, <b>Other instruments</b>, which plays them
+all with one sound; the summary names them.
 </p>
 
 <p>
@@ -268,7 +275,7 @@ join parts that were split over two instruments, and correct notes. The editing 
 
 <p>
 With the generator tools switched on (the box <b>Let MidiPilot and MCP clients use the generator and
-the transcriber</b> on the <a href="midicreator.html#ai-tools">MidiCreator</a> tab), MidiPilot's Agent
+the transcriber</b> in <a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>), MidiPilot's Agent
 mode and MCP clients can transcribe a recording themselves and check a document against its
 recording.
 </p>

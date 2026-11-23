@@ -146,8 +146,8 @@ QJsonArray TranscribeTools::schemas() {
                                  "detect: auto (default) = one tempo for a steady song, a tempo map for one that "
                                  "drifts; follow = always a tempo map; one = always one tempo.");
     p["beatsPerBar"] = nullable(QJsonObject{{"type", "integer"}},
-                                "detect: quarter beats in a bar (2-7) when the detected time signature is wrong; "
-                                "null = detect it.");
+                                "detect: quarter beats in a bar (2-7) when the detected time signature is wrong - "
+                                "also kept when no beat is found (the bars at `bpm`); null = detect it.");
     p["tempoScale"] = nullable(QJsonObject{{"type", "string"}, {"enum", QJsonArray{"tracked", "half", "double"}}},
                                "detect: tracked (default) = the beats as the tracker counted them. half = it counted "
                                "twice as fast as the music is felt (the result's bpm is twice the song's): every "
@@ -172,7 +172,8 @@ QJsonArray TranscribeTools::schemas() {
     p["agreement"] = nullable(QJsonObject{{"type", "integer"}},
                               "readings > 1: how many readings must have a note for it to stay (1 - readings). null "
                               "= 2 of 3 or 4 readings, 1 of 2, and every drum hit any reading heard. Lower = more "
-                              "notes and more wrong ones, higher = fewer notes, nearly all right.");
+                              "notes and more wrong ones, higher = fewer notes, nearly all right. With readings 2 "
+                              "and findInstruments the notes come from one reading: only 1 (or null) is taken.");
     p["findInstruments"] = nullable(
         QJsonObject{{"type", "boolean"}},
         "readings >= 2 and no `instruments` (default true): the first reading finds out which instruments play "
@@ -376,6 +377,12 @@ QString TranscribeTools::requestFromArgs(const QJsonObject &args, TranscribeServ
     r.markUnsure = isNull(args.value(QStringLiteral("markUnsure"))) || args.value(QStringLiteral("markUnsure")).toBool(true);
     r.findInstruments = isNull(args.value(QStringLiteral("findInstruments")))
                         || args.value(QStringLiteral("findInstruments")).toBool(true);
+    // Of two readings with the instrument scout the notes are the limited reading's
+    // alone: there is no second reading to agree with (the tab offers no such choice).
+    if (r.readings == 2 && r.findInstruments && r.instruments.isEmpty() && r.agreement > 1)
+        return QStringLiteral("agreement %1 needs %1 readings that vote: with readings 2 and findInstruments the notes "
+                              "come from the one limited reading. Use readings 3, or findInstruments false.")
+            .arg(r.agreement);
     *openAsTab = isNull(args.value(QStringLiteral("openAsTab"))) || args.value(QStringLiteral("openAsTab")).toBool(true);
     *request = r;
     return QString();
@@ -394,9 +401,19 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
         o[QStringLiteral("drums")] = t.drums;
         if (!t.drums) o[QStringLiteral("program")] = t.program;
         o[QStringLiteral("notes")] = t.notes;
+        if (t.programs.size() > 1) {
+            // the shared track of the instruments beyond the channels: all of them, one sound
+            QJsonArray shared;
+            for (int program : t.programs) {
+                const QString id = MuScriptorTokens::instrumentIdForProgram(program, false);
+                shared.append(id.isEmpty() ? QStringLiteral("program %1").arg(program) : id);
+            }
+            o[QStringLiteral("instruments")] = shared;
+        }
         tracks.append(o);
     }
     r[QStringLiteral("tracks")] = tracks;
+    if (result.notesMergedBySnap > 0) r[QStringLiteral("notesMergedBySnapping")] = result.notesMergedBySnap;
     r[QStringLiteral("audioSeconds")] = qRound(result.audioSeconds * 10.0) / 10.0;
     r[QStringLiteral("elapsedSeconds")] = qRound(result.elapsedSeconds * 10.0) / 10.0;
     r[QStringLiteral("device")] = result.gpu ? QStringLiteral("graphics card") : QStringLiteral("processor");
@@ -435,8 +452,13 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
         tempo[QStringLiteral("notesMovedBackMs")] = qRound(result.onsetDelay * 10000.0) / 10.0;
         if (result.subdivision > 0) tempo[QStringLiteral("notesSitOnBeatDividedBy")] = result.subdivision;
         tempo[QStringLiteral("quantized")] = result.quantized;
-    } else if (!result.tempoNote.isEmpty()) {
-        tempo[QStringLiteral("note")] = result.tempoNote;
+    } else {
+        // a time signature asked for along with detect holds without a beat as well: said,
+        // so the caller does not take it as dropped
+        if (result.request.tempo == TranscribeService::Request::Tempo::Detect && result.request.beatsPerBar > 0
+            && result.beatsPerBar > 0)
+            tempo[QStringLiteral("timeSignature")] = QStringLiteral("%1/4").arg(result.beatsPerBar);
+        if (!result.tempoNote.isEmpty()) tempo[QStringLiteral("note")] = result.tempoNote;
     }
     r[QStringLiteral("tempo")] = tempo;
 
@@ -493,6 +515,22 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
     if (result.unfinishedChunks > 0) {
         hints.append(QStringLiteral("%1 passage(s) of 5 s were too dense for the model to finish - notes are missing "
                                     "at their ends.").arg(result.unfinishedChunks));
+    }
+    if (result.invalidChunks > 0) {
+        hints.append(QStringLiteral("%1 passage(s) of 5 s gave the model no usable numbers and have no notes - the "
+                                    "audio file may be damaged there.").arg(result.invalidChunks));
+    }
+    if (result.request.agreement > 0 && result.agreement != result.request.agreement) {
+        hints.append(QStringLiteral("agreement %1 was asked for, but the notes come from %2 reading(s): kept what at "
+                                    "least %3 heard.")
+                         .arg(result.request.agreement).arg(result.mergedReadings).arg(result.agreement));
+    }
+    for (const TranscribeMidi::Track &t : result.tracks) {
+        if (t.programs.size() > 1) {
+            hints.append(QStringLiteral("More instruments than MIDI channels: the track \"%1\" holds %2 instruments "
+                                        "(tracks[].instruments) and plays them all with one sound.")
+                             .arg(t.name).arg(t.programs.size()));
+        }
     }
     if (!result.deviceNote.isEmpty()) hints.append(result.deviceNote);
     if (marked) {

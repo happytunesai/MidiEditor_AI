@@ -631,7 +631,9 @@ QJsonObject McpServer::handleInitialize(const QJsonObject &params, Session &sess
 
     // Resources capability
     QJsonObject resourcesCap;
-    resourcesCap["listChanged"] = false;  // Resource list is static
+    // the steering guide (midi://midicreator-guide) comes and goes with the
+    // generator opt-in: clients hear it with the tools notice
+    resourcesCap["listChanged"] = true;
     capabilities["resources"] = resourcesCap;
 
     QJsonObject result;
@@ -1526,9 +1528,13 @@ void McpServer::broadcastToolsChanged() {
     // whose peer is gone can fail and close the socket synchronously, and its
     // disconnected handler needs the table (SP-06). sendSseEvent() skips
     // streams that are no longer open.
+    QJsonObject resources;
+    resources["jsonrpc"] = QString("2.0");
+    resources["method"] = QString("notifications/resources/list_changed");
     const QList<QTcpSocket *> streams = _sessions.sseSockets();
     for (QTcpSocket *stream : streams) {
         sendSseEvent(stream, notification);
+        sendSseEvent(stream, resources);
     }
 }
 

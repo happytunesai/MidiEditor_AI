@@ -2472,14 +2472,24 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             QAction *creatorAct = rulerMenu.addAction(tr("Continue from Here with MidiCreator..."));
             connect(creatorAct, &QAction::triggered, host,
                     [host, clickedTick]() { host->showMidiCreatorAtTick(clickedTick); });
-            // ... or described in words: MidiPilot's Creator mode
-            QAction *pilotAct = rulerMenu.addAction(tr("Continue from Here with MidiPilot..."));
-            connect(pilotAct, &QAction::triggered, host,
-                    [host, clickedTick]() { host->continueWithMidiPilotAtTick(clickedTick); });
             // Not offered while the generator is refused (a live session).
             const bool generatorFree = host->generatorRefusal().isEmpty();
             creatorAct->setEnabled(generatorFree);
-            pilotAct->setEnabled(generatorFree);
+            // ... or described in words: MidiPilot's Creator mode - only with
+            // an AI provider set up, like "Ask MidiPilot about the selection":
+            // without one the entry would promise what it cannot do
+            if (host->isMidiPilotUsable()) {
+                QAction *pilotAct = rulerMenu.addAction(tr("Continue from Here with MidiPilot..."));
+                connect(pilotAct, &QAction::triggered, host,
+                        [host, clickedTick]() { host->continueWithMidiPilotAtTick(clickedTick); });
+                pilotAct->setEnabled(generatorFree);
+            }
+            // The Creator's pick window only hides when it is closed: the
+            // timeline it writes into brings it back.
+            if (host->creatorPickWaiting(file)) {
+                QAction *pickAct = rulerMenu.addAction(tr("Show Pick Window (MidiPilot Creator)"));
+                connect(pickAct, &QAction::triggered, host, &MainWindow::showCreatorPickWindow);
+            }
 #endif
             rulerMenu.exec(event->globalPos());
         }
@@ -2537,14 +2547,28 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     // ... and new pitches for it from Orpheus on this PC (inpainting)
     QAction *repitchAct = menu.addAction(tr("Re-pitch Selection with Orpheus..."));
     connect(repitchAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorRepitch);
-    // ... or its bars written anew, described in words (MidiPilot's Creator mode)
-    QAction *regenerateAct = menu.addAction(tr("Regenerate These Bars with MidiPilot..."));
-    connect(regenerateAct, &QAction::triggered, mw, &MainWindow::regenerateWithMidiPilot);
     // Not offered while the generator is refused (a live session).
     const bool generatorFree = mw->generatorRefusal().isEmpty();
     creatorAct->setEnabled(generatorFree);
-    repitchAct->setEnabled(generatorFree);
-    regenerateAct->setEnabled(generatorFree);
+    // Re-pitching runs only with a model on this PC: a build without ONNX
+    // Runtime shows the entry disabled, and its tool tip says why.
+    const QString noLocalModels = mw->localModelRefusal();
+    repitchAct->setEnabled(generatorFree && noLocalModels.isEmpty());
+    if (!noLocalModels.isEmpty()) {
+        repitchAct->setToolTip(noLocalModels);
+        menu.setToolTipsVisible(true);
+    }
+    // ... or its bars written anew, described in words (MidiPilot's Creator
+    // mode) - only with an AI provider set up, as "Ask MidiPilot" above
+    if (mw->isMidiPilotUsable()) {
+        QAction *regenerateAct = menu.addAction(tr("Regenerate These Bars with MidiPilot..."));
+        connect(regenerateAct, &QAction::triggered, mw, &MainWindow::regenerateWithMidiPilot);
+        regenerateAct->setEnabled(generatorFree);
+    }
+    if (mw->creatorPickWaiting(file)) {
+        QAction *pickAct = menu.addAction(tr("Show Pick Window (MidiPilot Creator)"));
+        connect(pickAct, &QAction::triggered, mw, &MainWindow::showCreatorPickWindow);
+    }
 #endif
 
     menu.addSeparator();

@@ -10,9 +10,9 @@
  * MidiCreator tab, also the argument of the build_song tool):
  *   { "title", "bpm", "timeSignature", "key", "band": [GM programs],
  *     "drumKit", "model",
- *     "sections": [ { "name", "bars", "source": "compose"|"continue"|"repeat",
+ *     "sections": [ { "name", "bars", "source": "compose"|"continue"|"repeat"|"vary",
  *                     "instruments", "drums", "temperature", "length",
- *                     "of", "transpose", "intent" } ] }
+ *                     "of", "transpose", "keep", "intent" } ] }
  * parse() is tolerant (code fences, missing optionals) but validates and
  * clamps everything; what it had to change is listed in warnings.
  *
@@ -44,9 +44,10 @@ struct Section {
     int bars = 8;
     /** compose: GM programs out of the band, empty = whole band; continue:
      *  the section's own band (new ones are announced to the model, the
-     *  others fall silent), empty = whoever plays on */
+     *  others fall silent), empty = whoever plays on; vary: a band of its
+     *  own instead of the original's, empty = the original's */
     QList<int> instruments;
-    bool drums = true;       ///< compose / continue with instruments: with the plan's drum kit
+    bool drums = true;       ///< compose / continue or vary with instruments: with the plan's drum kit
     double temperature = 0.95;
     int length = 0;          ///< events to generate; 0 = defaultLength()
     QString repeatOf;        ///< repeat / vary: name of an EARLIER section
@@ -87,10 +88,39 @@ Plan parse(const QString &text);
 /** A plan the language model is still writing: its text up to the last
  *  complete object or array (e.g. the last finished section), closed and
  *  parsed. ok once the band and one section are there; from the band on the
- *  fields read so far (title, bpm, band ...) are filled in also when not ok. */
-Plan parsePartial(const QString &text);
+ *  fields read so far (title, bpm, band ...) are filled in also when not ok.
+ *  \a fieldsRead (optional) gets the plan's own keys that text held - the
+ *  others have parse()'s defaults (no drums, no lead, "Untitled song"). */
+Plan parsePartial(const QString &text, QStringList *fieldsRead = nullptr);
 /** The plan as indented JSON (for the plan editor). */
 QString toJson(const Plan &plan);
+
+/** May the header line (title, tempo, meter, key, band, drum kit, lead) of a
+ *  plan that is being written be shown: every one of those fields is among
+ *  parsePartial()'s \a fieldsRead - or the plan is complete (\a complete),
+ *  and a field it leaves out has its default. A cut before then holds
+ *  defaults for the rest: the planner writes the drum kit and the lead after
+ *  the band, and a plan written back by toJson() (a change) has its title and
+ *  meter after the sections. */
+bool headerReadable(const QStringList &fieldsRead, bool complete);
+/** Does \a plan's header line differ from \a before's (a changed plan)? */
+bool headerDiffers(const Plan &plan, const Plan &before);
+
+/** The band a section plays, by GM program, as the Song Builder announces,
+ *  scores and places it. */
+struct SectionBand {
+    QList<int> programs;
+    bool drums = false;
+    /** Only this band is placed; false = every instrument the model
+     *  continues goes on (a continue section without instruments). */
+    bool keepsOnly = false;
+};
+/** compose: its instruments, the whole band when it names none; continue:
+ *  its instruments, or whoever plays on (keepsOnly false); vary: its own
+ *  instruments, else the original's band - the model continues bars that may
+ *  reach back before the original, and what played only there does not
+ *  belong to the variation; repeat: the original's band. */
+SectionBand sectionBand(const Plan &plan, int index);
 /** One line per section: "Intro 8 bars compose (accordion, whistle)". */
 QString describe(const Plan &plan);
 

@@ -110,6 +110,12 @@ public:
         QList<int> trackIndexes;   ///< non-empty: only these tracks feed the prompt
         QList<int> seedChannels;   ///< announced although silent (MidiSnippet::Options)
         int maxEvents = 0;         ///< prompt budget; 0 = midi-composer's (promptBudget())
+        /** Muted tracks and channels (a solo mutes the others) stay out of the
+         *  prompt (MidiSnippet::Options::skipMuted). The MidiCreator tab
+         *  continues what the user hears; a run that writes into the song
+         *  itself (Creator mode, the Song Plan's build) sets it false, so the
+         *  listening setup of the moment does not thin out what is continued. */
+        bool skipMuted = true;
     };
 
     static GeneratorService *instance();
@@ -208,7 +214,9 @@ public:
     using Done = std::function<void(const Job &job)>;
     /** Starts a job. Returns its id, or 0 with \a error (busy, no prompt).
      *  \a done is called once when the job finishes, fails or is cancelled
-     *  (error "Cancelled.") - a caller that cancels drops its callback first. */
+     *  (error "Cancelled.") - a caller that cancels drops its callback first.
+     *  It is never called inside this call, also when the backend refuses the
+     *  run at once: that end arrives after the id was returned. */
     int start(const MidiComposerBackend::Request &request, const MidiSnippet::Result &prompt,
               MidiFile *origin, const QString &source, Done done, QString *error);
     /** Stops waiting for the running job (the Space finishes it anyway). */
@@ -303,6 +311,9 @@ private:
     QList<Job> _jobs;   ///< newest last, the last few only
     int _nextId = 1;
     int _runningId = 0;
+    /** start() is calling a backend: what it reports as the run's end is
+     *  delivered after start() returned (never inside the call). */
+    bool _starting = false;
     Done _done;
     std::function<QString()> _blocker;
     std::function<bool()> _liveSession;

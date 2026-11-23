@@ -200,6 +200,17 @@ public:
      *         new pitches (a native Orpheus model). */
     void showMidiCreatorRepitch();
 
+    /** \brief MidiPilot's Creator runs on \a document (nullptr = on any):
+     *         its model writes, or its variants wait for the pick. */
+    bool creatorPickWaiting(MidiFile *document = nullptr) const;
+
+    /** \brief Brings the Creator's pick window back (its Close only hides it). */
+    void showCreatorPickWindow();
+
+    /** \brief Empty, or why entries that need a model on this PC cannot work
+     *         (a build without ONNX Runtime) - for their tool tips. */
+    QString localModelRefusal() const;
+
     /** \brief Shows the Transcribe tab (a recording to MIDI); with \a audioPath
      *         that file is put into its file field, without one the file
      *         dialog opens. */
@@ -2119,6 +2130,10 @@ private:
     ResourceMonitorWidget *_resourceMonitor = nullptr;
     /** Audio transcription: a recording in, a MIDI tab out. */
     TranscribeWidget *_transcribeWidget = nullptr;
+    /** The right-click entries' way into MidiPilot's Creator mode: false -
+     *  with the reason in the status bar - when MidiPilot cannot take the
+     *  draft (no provider, a run still going, the chat kept). */
+    bool creatorPromptReady(const QString &draft, const QString &hint);
 #endif
 
 #ifdef FLUIDSYNTH_SUPPORT

@@ -31,7 +31,9 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <vector>
 
 #include "../src/generator/TranscribeService.h"
@@ -62,6 +64,16 @@ private slots:
         TranscribeService::appendMono(f32, 2, 3, 4, &mono);
         QVERIFY(qAbs(mono[7] - (0.25f + 0.75f - 0.5f) / 3.0f) < 1e-6f);
         QCOMPARE(mono[8], 0.0f);
+        // a damaged float file: a sample that is not a finite number is silence, so it cannot
+        // spread through the resampler into a whole chunk the model reads as not-a-number
+        const float broken[6] = {std::nanf(""), 0.5f, INFINITY, -INFINITY, std::numeric_limits<float>::max(),
+                                 std::numeric_limits<float>::max()};
+        TranscribeService::appendMono(broken, 3, 2, 4, &mono);
+        QCOMPARE(int(mono.size()), 12);
+        QCOMPARE(mono[9], 0.25f);   // the other channel's half
+        QCOMPARE(mono[10], 0.0f);
+        QCOMPARE(mono[11], 0.0f);   // two finite ones whose sum is not
+        mono.resize(9);
         // an unknown format and empty input add nothing
         const size_t before = mono.size();
         TranscribeService::appendMono(f32, 2, 2, 0, &mono);
@@ -230,14 +242,21 @@ private slots:
         r.mergedReadings = 4;
         r.notesByVotes = {0, 12, 3, 40};
         QCOMPARE(TranscribeService::unsureNotes(r), 15);
-        // the document it was opened as is kept only while it exists
+        // the document it was opened as is kept only while it exists - and the tab hears of
+        // every change, also when a tool opened it after the tab had shown the result
         TranscribeService *service = TranscribeService::instance();
+        QSignalSpy changed(service, &TranscribeService::resultDocumentChanged);
         {
             QObject document;
             service->setResultDocument(&document);
             QCOMPARE(service->resultDocument(), &document);
+            QCOMPARE(int(changed.size()), 1);
+            service->setResultDocument(&document);   // the same: no news
+            QCOMPARE(int(changed.size()), 1);
         }
         QVERIFY(!service->resultDocument());
+        service->setResultDocument(nullptr);   // already gone: no news either
+        QCOMPARE(int(changed.size()), 1);
     }
 
     void audioFiles() {

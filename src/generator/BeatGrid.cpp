@@ -283,6 +283,8 @@ double Grid::barOffset(double minShift) const {
 // ---- beat-this ------------------------------------------------------------------
 
 std::vector<Chunk> splitPiece(int frames, int chunk, int border) {
+    // a chunk no longer than its two borders would never move on through the piece
+    if (frames <= 0 || border < 0 || chunk - 2 * border <= 0) return {};
     std::vector<int> starts;
     for (int s = -border; s < frames - border; s += chunk - 2 * border) starts.push_back(s);
     if (!starts.empty() && frames > chunk - 2 * border) starts.back() = frames - (chunk - border);

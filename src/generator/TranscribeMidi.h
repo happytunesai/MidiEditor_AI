@@ -4,7 +4,8 @@
 /*
  * Audio transcription: the transcribed notes as a
  * Standard MIDI File - one named track per instrument in the order they first
- * play, each on a channel of its own (drums on 10).
+ * play, each on a channel of its own (drums on 10; past fifteen instruments the
+ * ones with the fewest notes share one track - layout()).
  *
  * Two timings:
  *   write()      - the recording's own time at one fixed tempo: a note at second
@@ -41,6 +42,7 @@ namespace TranscribeMidi {
 
 struct Options {
     double bpm = 120.0;           ///< write() only
+    int beatsPerBar = 4;          ///< write() only: the time signature (quarters in a bar)
     int ticksPerQuarter = 480;
     int velocity = 100;
     QString title;  ///< the first track's name (e.g. the recording's file name)
@@ -59,13 +61,26 @@ struct Track {
     int channel = 0;     ///< 0-based; 9 = drums
     bool drums = false;
     int notes = 0;
+    /** The shared track of the instruments beyond the channels (kSharedTrackName):
+     *  every program whose notes it holds, most notes first - it plays them all
+     *  with the first one. Empty for a track of one instrument. */
+    QList<int> programs;
 };
 
-/** The tracks the writers make, in file order. More than fifteen pitched
- *  instruments share the last channel. */
+/** General MIDI has fifteen channels for pitched instruments. */
+constexpr int kPitchedChannels = 15;
+/** The name of the track the instruments beyond kPitchedChannels share. */
+inline QString sharedTrackName() { return QStringLiteral("Other instruments"); }
+
+/** The tracks the writers make, in file order. With more than fifteen pitched
+ *  instruments the fourteen with the most notes keep a track and a channel of
+ *  their own, and the others share one track (Track::programs): one channel
+ *  sounds one program at a time, so tracks of their own on a shared channel
+ *  would play each other's program. */
 QList<Track> layout(const QList<MuScriptorTokens::Note> &notes);
 
-/** A type-1 file: a conductor track (name, tempo, 4/4), then layout()'s. */
+/** A type-1 file: a conductor track (name, tempo, Options::beatsPerBar), then
+ *  layout()'s. */
 QByteArray write(const QList<MuScriptorTokens::Note> &notes, const Options &options);
 
 /** The tick of \a seconds at \a options' tempo. */
@@ -100,6 +115,10 @@ struct Timed {
  *  placeholder 120 BPM, nothing moved) with \a gridOptions' corrections. */
 Timed layoutTimed(const QList<MuScriptorTokens::Note> &notes, const BeatGrid::Grid *detected,
                   const BeatGrid::Options &gridOptions, int ticksPerQuarter = 480);
+
+/** The tracks of \a timed - the notes as writeTimed() writes them: snapping can
+ *  merge notes and change the order in which the instruments first play. */
+QList<Track> layout(const Timed &timed);
 
 /** The file of \a timed: the conductor track carries the tempo changes, the
  *  time signature (and its changes) and - when the music was delayed - a marker

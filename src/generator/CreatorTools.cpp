@@ -14,6 +14,7 @@
 
 #include <QCoreApplication>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 
 namespace {
@@ -65,7 +66,9 @@ QJsonArray CreatorTools::schemas() {
                          "many bars the extra runs wrote, emptyBarsAtEnd how many at the end stayed empty.");
     p["channels"] = nullable(QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "integer"}}}},
                              "The channels (0-15) written - only when the user means certain instruments (\"only "
-                             "the melody\"). null = every channel that plays in the bars before.");
+                             "the melody\"). null = the selected notes' channels when the bars lie within the "
+                             "selected notes' bars and those are only some of the instruments playing there; else "
+                             "every channel that plays in the bars before.");
     p["temperature"] = nullable(QJsonObject{{"type", "number"}},
                                 "0.5-1.2, default 0.95. Lower: closer to what came before, calmer, simpler. Higher: "
                                 "more surprising, wilder.");
@@ -122,10 +125,13 @@ QString CreatorTools::guide() {
         "- \"redo / regenerate / again\" with selected notes: leave fromBar and bars null - they default to the "
         "selection's bars. The user message's editorState says where the cursor is, and its selection - when "
         "notes are selected - how many, in which bars, on which channels and tracks.\n"
-        "- \"continue / from here / after bar N\": fromBar = the cursor's bar (null) or N+1; bars as asked, else 8.\n"
+        "- \"continue / from here / after bar N\": pass fromBar AND bars as numbers - fromBar = the cursor's bar "
+        "from editorState (or the bar the message names), N+1 for \"after bar N\"; bars as asked, else 8. Never null "
+        "here: null means the selected notes' bars whenever notes are selected, wherever the cursor is.\n"
         "- channels: only when the user names instruments or tracks (\"only the melody\", \"just the bass\"): their "
-        "channels (get_track_info shows which track plays which channel). Otherwise null: every instrument that plays "
-        "before goes on.\n"
+        "channels (get_track_info shows which track plays which channel). Otherwise null: in the selected notes' "
+        "bars the selected notes' channels are written when they are only some of the instruments there; else "
+        "every instrument that plays before goes on.\n"
         "- temperature: 0.95 normally; 0.75-0.85 for calmer, simpler, closer to what came before; 1.05-1.15 for "
         "wilder, more surprising, more variation.\n"
         "- description: 3-8 words in the user's language for the pick window.\n"
@@ -221,12 +227,14 @@ std::function<void()> CreatorTools::executeAsync(const QString &toolName, const 
     }
     // what the user points at: the selected notes, else the cursor
     int selectionFirst = 0, selectionLast = 0;
+    QSet<int> selectionChannels;
     if (Selection *selection = Selection::forFile(file)) {
         int first = -1, last = -1;
         for (MidiEvent *event : selection->selectedEvents()) {
             if (auto *on = dynamic_cast<NoteOnEvent *>(event)) {
                 first = first < 0 ? on->midiTime() : qMin(first, on->midiTime());
                 last = qMax(last, on->midiTime());
+                if (on->channel() >= 0 && on->channel() < 16) selectionChannels.insert(on->channel());
             }
         }
         if (first >= 0) {
@@ -250,6 +258,21 @@ std::function<void()> CreatorTools::executeAsync(const QString &toolName, const 
             return fail(QStringLiteral("channels are MIDI channels 0-15."));
         }
         request.channels.insert(ch);
+    }
+    if (request.channels.isEmpty() && selectionFirst > 0 && firstBar >= selectionFirst
+        && firstBar + bars - 1 <= selectionLast) {
+        // The bars are the selected notes' bars and no channel was named: the
+        // selection says which instruments - melody notes selected for "more
+        // drive" must not rewrite the drums, bass and chords of those bars too.
+        // Only when the selection is part of what plays there; all of it
+        // selected means the bars as a whole.
+        QSet<int> playing;
+        for (int ch = 0; ch < 16; ++ch) {
+            if (SongAssembly::notesStartingIn(file, request.startTick, request.endTick, {ch}) > 0) playing.insert(ch);
+        }
+        if (!selectionChannels.isEmpty() && selectionChannels != playing && playing.contains(selectionChannels)) {
+            request.channels = selectionChannels;
+        }
     }
     const QJsonValue temperature = args.value(QStringLiteral("temperature"));
     request.temperature = temperature.isDouble() ? qBound(0.5, temperature.toDouble(), 1.2) : 0.95;

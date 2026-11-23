@@ -2740,9 +2740,6 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
     if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
-        if(ONNXRUNTIME_CUDA)
-            target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
-        endif()
         target_include_directories(test_orpheus_live PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
         target_link_libraries(test_orpheus_live PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         add_custom_command(TARGET test_orpheus_live POST_BUILD
@@ -2770,6 +2767,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # midi-composer's v2 tokenizer in C++ for the native generator, against
     # golden files from the Python original (tests/golden/midi_tokenizer -
     # tracked, unlike tests/data: the repo's examples and generated songs).
+    # The scripts that make every golden file are in tests/golden/tools: each
+    # runs against the Python original it checks (its docstring says which).
     add_executable(test_midi_tokenizer
         test_midi_tokenizer.cpp
         ../src/generator/MidiTokenizer.cpp
@@ -2808,9 +2807,6 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
     if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
-        if(ONNXRUNTIME_CUDA)
-            target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
-        endif()
         target_include_directories(test_orpheus_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
         target_link_libraries(test_orpheus_native PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         # next to the exe: Windows has its own, older onnxruntime.dll in System32
@@ -2834,9 +2830,6 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_link_libraries(test_native_generator PRIVATE Qt6::Core Qt6::Test)
     if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_native_generator PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
-        if(ONNXRUNTIME_CUDA)
-            target_compile_definitions(test_native_generator PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
-        endif()
         target_include_directories(test_native_generator PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
         target_link_libraries(test_native_generator PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         add_custom_command(TARGET test_native_generator POST_BUILD
@@ -2923,7 +2916,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # Audio transcription: MuScriptor's token side (vocabulary, instrument
     # groups, tokens -> notes, the forced chunk start) and the audio resampler
     # in C++ against golden files from the Python original
-    # (tests/golden/muscriptor, made by make_muscriptor_golden.py).
+    # (tests/golden/muscriptor, made by tests/golden/tools/make_muscriptor_golden.py).
     add_executable(test_muscriptor_tokens
         test_muscriptor_tokens.cpp
         ../src/generator/MuScriptorTokens.cpp
@@ -2941,7 +2934,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
 
     # Tempo and bars of a transcription: the port of MuScriptor's beats.py /
     # midi.py and of beat-this' chunking and peak picking against a golden file
-    # from the Python originals (tests/golden/muscriptor/beats.json).
+    # from the Python originals (tests/golden/muscriptor/beats.json, made by
+    # tests/golden/tools/make_beat_golden.py).
     add_executable(test_beat_grid
         test_beat_grid.cpp
         ../src/generator/BeatGrid.cpp
@@ -2975,9 +2969,6 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     target_link_libraries(test_muscriptor_native PRIVATE Qt6::Core Qt6::Test)
     if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
-        if(ONNXRUNTIME_CUDA)
-            target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
-        endif()
         target_include_directories(test_muscriptor_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
         target_link_libraries(test_muscriptor_native PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         add_custom_command(TARGET test_muscriptor_native POST_BUILD
@@ -3012,9 +3003,6 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         endif()
         if(MIDIEDITOR_HAVE_ORT)
             target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
-            if(ONNXRUNTIME_CUDA)
-                target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
-            endif()
             target_include_directories(test_transcribe_service PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
             target_link_libraries(test_transcribe_service PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
             add_custom_command(TARGET test_transcribe_service POST_BUILD
@@ -3035,9 +3023,6 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # MidiFile loader and TranscribeCheck in one piece) - that needs the runtime
     if(MIDIEDITOR_HAVE_ORT)
         target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
-        if(ONNXRUNTIME_CUDA)
-            target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_CUDA=1)
-        endif()
         target_include_directories(test_generator_tools PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
         target_link_libraries(test_generator_tools PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
         add_custom_command(TARGET test_generator_tools POST_BUILD

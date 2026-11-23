@@ -20,6 +20,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -76,6 +77,25 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     onPlanText();
     fillRecent();
 
+    // What the user types, turns or edits is stored a second after the last
+    // change (and when the editor closes) - not only when a plan is asked for
+    // or built. Values a request from elsewhere puts into the fields are set
+    // with the signals blocked: they show here, but stay the client's.
+    _saveTimer = new QTimer(this);
+    _saveTimer->setSingleShot(true);
+    _saveTimer->setInterval(1000);
+    connect(_saveTimer, &QTimer::timeout, this, &SongPlanWidget::saveSettings);
+    auto scheduleSave = [this]() { _saveTimer->start(); };
+    connect(_style, &QLineEdit::textChanged, this, scheduleSave);
+    connect(_description, &QPlainTextEdit::textChanged, this, scheduleSave);
+    connect(_exclude, &QLineEdit::textChanged, this, scheduleSave);
+    for (KnobWidget *knob : {_minutes, _weirdness, _accuracy}) {
+        connect(knob, &KnobWidget::valueChanged, this, scheduleSave);
+    }
+    connect(_picker, qOverload<int>(&QComboBox::currentIndexChanged), this, scheduleSave);
+    connect(_planJson, &QPlainTextEdit::textChanged, this, scheduleSave);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &SongPlanWidget::flushSettings);
+
     SongBuilder *builder = SongBuilder::instance();
     // the planner's conversation, live
     connect(builder, &SongBuilder::planRequested, this, &SongPlanWidget::plannerRequest);
@@ -90,23 +110,45 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         if (source.isEmpty()) {
             return; // asked from here: the fields are what was sent
         }
+        // A brief the user was writing (not sent yet) is kept: the note in
+        // the conversation puts it back. (Fields that still show an earlier
+        // client's brief are not the user's.)
+        auto words = [](const SongPlan::Brief &x) {
+            return QStringList{x.style.trimmed(), x.description.trimmed(), x.exclude.trimmed()};
+        };
+        const SongPlan::Brief mine = brief();
+        const QStringList ownWords = words(mine);
+        const bool ownText = !ownWords.join(QString()).isEmpty();
+        if (ownText && ownWords != words(b) && ownWords != _mirroredWords) {
+            flushSettings(); // what was typed so far is stored as the user's
+            _ownBrief = mine;
+            _hasOwnBrief = true;
+            delete _restoreNote.data();
+            _restoreNote = plannerBubble(QStringLiteral("note"), QString(),
+                                         tr("The fields show what %1 asked for. <a href=\"restore\">Restore your "
+                                            "description</a>").arg(source.toHtmlEscaped()));
+            _restoreNote->setTextInteractionFlags(_restoreNote->textInteractionFlags() | Qt::LinksAccessibleByMouse);
+            connect(_restoreNote.data(), &QLabel::linkActivated, this, [this]() { restoreBrief(); });
+        }
+        _mirroredWords = words(b);
+        const QSignalBlocker s1(_style), s2(_description), s3(_exclude), s4(_minutes), s5(_weirdness),
+            s6(_accuracy);
         _style->setText(b.style);
         _description->setPlainText(b.description);
         _exclude->setText(b.exclude);
         _minutes->setValue(b.minutes);
         _weirdness->setValue(int(std::lround(b.weirdness * 100.0)));
         _accuracy->setValue(int(std::lround(b.accuracy * 100.0)));
-        saveSettings();
     });
     connect(builder, &SongBuilder::planReady, this, [this](const QString &json) {
         _writingTimer->stop();
-        plannerAnnounce(SongPlan::parse(json)); // what the stream had not shown yet
+        plannerAnnounce(SongPlan::parse(json), QStringList(), true); // what the stream had not shown yet
         replacePlan(json); // parsed right here, not after the debounce
         plannerDone(true, QString());
         log(tr("Planner: plan ready - %1 sections, %2 bars.").arg(_plan.sections.size())
                 .arg(_plan.totalBars()));
         setStatus(tr("Plan ready. Check it, change it in the chat line or the JSON, then build."));
-        saveSettings();
+        savePlan();
         updateButtons();
     });
     connect(builder, &SongBuilder::planFailed, this, [this](const QString &error) {
@@ -121,11 +163,14 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     connect(builder, &SongBuilder::started, this, [this](const QString &planJson, const QString &source) {
         if (SongPlan::toJson(_plan) != planJson) {
             replacePlan(planJson);
-            saveSettings();
+            savePlan();
         }
         if (source != tr("the Song Plan tab")) {
             // a build MidiPilot or an MCP client started: its settings show here
+            // (a build started here then runs with them) - but the user's own
+            // knobs and picker stay the stored ones
             const SongBuilder::Options &o = SongBuilder::instance()->options();
+            const QSignalBlocker s1(_weirdness), s2(_accuracy), s3(_picker);
             _weirdness->setValue(int(std::lround(o.weirdness * 100.0)));
             _accuracy->setValue(int(std::lround(o.accuracy * 100.0)));
             const int picker = o.userPicks ? (o.aiPicks ? 3 : 2) : (o.aiPicks ? 1 : 0);
@@ -133,7 +178,6 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
             if (!o.midiModel.isEmpty() && _midiModel->findData(o.midiModel) >= 0) {
                 _midiModel->setCurrentIndex(_midiModel->findData(o.midiModel));
             }
-            saveSettings();
         }
         for (int i = 0; i < _sections->topLevelItemCount(); ++i) {
             _sections->topLevelItem(i)->setText(3, QString());
@@ -187,7 +231,8 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     });
     connect(builder, &SongBuilder::stopped, this, [this]() {
         log(tr("Stopped by you."));
-        setStatus(tr("Stopped. Resume continues with the section that was being built."));
+        setStatus(tr("Stopped. Resume goes on from there: a section that was being generated is generated "
+                     "again, a waiting pick offers the same variants again."));
         updateButtons();
     });
     // What the MIDI model is doing right now.
@@ -281,7 +326,7 @@ void SongPlanWidget::buildUi() {
     _weirdness = makeDial(tr("Weirdness"), tr("How adventurous the generator is: its temperature, top-p and top-k "
                                               "per section (and how unusual the planner may get)."));
     _accuracy = makeDial(tr("Accuracy"), tr("How strictly each section must have the wanted instruments, stay in key "
-                                            "and fit the style when one of the 8 variants is picked."));
+                                            "and fit the style when one of its variants is picked."));
     knobRow->addStretch(1);
     for (KnobWidget *knob : {_minutes, _weirdness, _accuracy}) {
         knob->setKnobSize(48);
@@ -306,11 +351,12 @@ void SongPlanWidget::buildUi() {
                                   "is written"));
     plannerRow->addWidget(_plannerToggle);
     plannerRow->addStretch(1);
-    auto *clearButton = new QToolButton(content);
-    clearButton->setText(tr("Clear"));
-    clearButton->setAutoRaise(true);
-    clearButton->setToolTip(tr("Empties the planner's conversation (the plan stays)"));
-    plannerRow->addWidget(clearButton);
+    _clearButton = new QToolButton(content);
+    _clearButton->setText(tr("Clear"));
+    _clearButton->setAutoRaise(true);
+    _clearButton->setToolTip(tr("Empties the planner's conversation (the plan stays) - not while the planner "
+                                "writes"));
+    plannerRow->addWidget(_clearButton);
     root->addLayout(plannerRow);
     _plannerPanel = new QWidget(content);
     auto *pp = new QVBoxLayout(_plannerPanel);
@@ -340,7 +386,7 @@ void SongPlanWidget::buildUi() {
     _plannerToggle->setChecked(plannerOpen);
     _plannerPanel->setVisible(plannerOpen);
     _plannerToggle->setArrowType(plannerOpen ? Qt::DownArrow : Qt::RightArrow);
-    connect(clearButton, &QToolButton::clicked, this, &SongPlanWidget::clearPlanner);
+    connect(_clearButton, &QToolButton::clicked, this, &SongPlanWidget::clearPlanner);
     clearPlanner(); // the hint how to start
     _plannerClock = new QTimer(this);
     _plannerClock->setInterval(1000);
@@ -349,6 +395,12 @@ void SongPlanWidget::buildUi() {
     _writingTimer->setSingleShot(true);
     _writingTimer->setInterval(120);
     connect(_writingTimer, &QTimer::timeout, this, &SongPlanWidget::plannerWriting);
+    // the thinking streams in many small pieces: shown like the answer, a few
+    // times a second, not laid out anew for every piece
+    _thinkingTimer = new QTimer(this);
+    _thinkingTimer->setSingleShot(true);
+    _thinkingTimer->setInterval(120);
+    connect(_thinkingTimer, &QTimer::timeout, this, &SongPlanWidget::renderThinking);
 
     // ---- Plan ----
     auto *planBox = new QGroupBox(tr("Plan"), content);
@@ -390,7 +442,8 @@ void SongPlanWidget::buildUi() {
     _recent->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     _recent->setMinimumContentsLength(14);
     _recent->setToolTip(tr("The last plans - created, changed, built here or by MidiPilot or an MCP "
-                           "client. Picking one loads it; the plan on screen is kept in the list."));
+                           "client. Picking one loads it; the plan on screen is kept in the list, also "
+                           "an edit that is not finished."));
     jsonRow->addWidget(_recent);
     pl->addLayout(jsonRow);
     connect(_recent, qOverload<int>(&QComboBox::activated), this, [this](int index) {
@@ -398,7 +451,8 @@ void SongPlanWidget::buildUi() {
         if (!json.isEmpty()) {
             replacePlan(json);
             saveSettings();
-            log(tr("Loaded the plan \"%1\" from the recent plans.").arg(_plan.title));
+            log(_plan.ok ? tr("Loaded the plan \"%1\" from the recent plans.").arg(_plan.title)
+                         : tr("Loaded an unfinished edit from the recent plans."));
         }
         _recent->setCurrentIndex(0);
     });
@@ -503,7 +557,12 @@ void SongPlanWidget::buildUi() {
     auto *buttons = new QHBoxLayout();
     _buildButton = new QPushButton(tr("Build song"), buildBox);
     _stopButton = new QPushButton(tr("Stop"), buildBox);
+    _stopButton->setToolTip(tr("Ends the build at once: the section being generated is dropped (a run on a Space "
+                               "still counts against its GPU quota). A section whose end is being filled keeps "
+                               "what it has."));
     _resumeButton = new QPushButton(tr("Resume"), buildBox);
+    _resumeButton->setToolTip(tr("Goes on where the build stopped: the section that was being generated is "
+                                 "generated again; a waiting pick offers the same variants again."));
     buttons->addWidget(_buildButton, 1);
     buttons->addWidget(_stopButton);
     buttons->addWidget(_resumeButton);
@@ -551,29 +610,83 @@ void SongPlanWidget::showEvent(QShowEvent *event) {
 }
 
 void SongPlanWidget::replacePlan(const QString &planJson) {
-    remember(_planJson->toPlainText());
+    const QString before = _planJson->toPlainText();
     {
         const QSignalBlocker block(_planJson);
         _planJson->setPlainText(planJson);
     }
     onPlanText();
-    remember(planJson);
+    remember({before, planJson}); // the text it replaces too, also a half-done edit
 }
 
-void SongPlanWidget::remember(const QString &planJson) {
-    const SongPlan::Plan plan = SongPlan::parse(planJson);
-    if (!plan.ok) {
+namespace {
+
+// The name of a recent plan in the list (stored with it: the list is not
+// made by parsing every plan again).
+QString recentLabel(const SongPlan::Plan &plan) {
+    return SongPlanWidget::tr("%1 - %2 sections, %3 bars").arg(plan.title).arg(plan.sections.size())
+        .arg(plan.totalBars());
+}
+
+} // namespace
+
+void SongPlanWidget::remember(const QStringList &texts) {
+    const QString now = QDateTime::currentDateTime().toString(Qt::ISODate);
+    QJsonArray added;  // newest first
+    for (const QString &text : texts) {
+        if (text.trimmed().isEmpty()) {
+            continue;
+        }
+        const SongPlan::Plan plan = SongPlan::parse(text);
+        QJsonObject entry;
+        entry.insert(QStringLiteral("time"), now);
+        if (plan.ok) {
+            entry.insert(QStringLiteral("plan"), SongPlan::toJson(plan)); // one spelling, so duplicates are found
+            entry.insert(QStringLiteral("label"), recentLabel(plan));
+        } else {
+            // an edit that does not parse (yet) is kept as it was typed
+            entry.insert(QStringLiteral("text"), text);
+            entry.insert(QStringLiteral("label"),
+                         tr("Unfinished edit (not a valid plan): %1").arg(text.simplified().left(40)));
+        }
+        added.prepend(entry);
+    }
+    if (added.isEmpty()) {
         return;
     }
-    const QString json = SongPlan::toJson(plan); // one spelling, so duplicates are found
+    auto sameAs = [](const QJsonObject &a, const QJsonObject &b) {
+        return a.contains(QStringLiteral("plan"))
+            ? a.value(QStringLiteral("plan")).toString() == b.value(QStringLiteral("plan")).toString()
+            : a.value(QStringLiteral("text")).toString() == b.value(QStringLiteral("text")).toString()
+                  && !b.contains(QStringLiteral("plan"));
+    };
     auto s = AppPaths::settings();
     const QJsonArray old = QJsonDocument::fromJson(
         s->value(QStringLiteral("Generator/song_plan_history")).toString().toUtf8()).array();
     QJsonArray list;
-    list.append(QJsonObject{{"time", QDateTime::currentDateTime().toString(Qt::ISODate)}, {"plan", json}});
+    for (const QJsonValue &v : added) {
+        const QJsonObject entry = v.toObject();
+        bool known = false;
+        for (const QJsonValue &w : list) {
+            known = known || sameAs(entry, w.toObject());
+        }
+        if (!known) list.append(entry);
+    }
     for (const QJsonValue &v : old) {
         if (list.size() >= 12) break;
-        if (v.toObject().value(QStringLiteral("plan")).toString() != json) list.append(v);
+        QJsonObject entry = v.toObject();
+        bool known = false;
+        for (const QJsonValue &w : list) {
+            known = known || sameAs(entry, w.toObject());
+        }
+        if (known) continue;
+        if (!entry.contains(QStringLiteral("label"))) {
+            // stored before the list kept its names: named once, here
+            const SongPlan::Plan plan = SongPlan::parse(entry.value(QStringLiteral("plan")).toString());
+            if (!plan.ok) continue;
+            entry.insert(QStringLiteral("label"), recentLabel(plan));
+        }
+        list.append(entry);
     }
     s->setValue(QStringLiteral("Generator/song_plan_history"),
                 QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)));
@@ -591,12 +704,18 @@ void SongPlanWidget::fillRecent() {
     _recent->addItem(tr("Recent plans (%1)").arg(list.size()), QString());
     for (const QJsonValue &v : list) {
         const QJsonObject o = v.toObject();
-        const SongPlan::Plan plan = SongPlan::parse(o.value(QStringLiteral("plan")).toString());
-        if (!plan.ok) continue;
+        const bool isPlan = o.contains(QStringLiteral("plan"));
+        const QString text = o.value(isPlan ? QStringLiteral("plan") : QStringLiteral("text")).toString();
+        if (text.trimmed().isEmpty()) continue;
+        QString label = o.value(QStringLiteral("label")).toString();
+        if (label.isEmpty()) {
+            // (an entry stored before the list kept its names)
+            const SongPlan::Plan plan = SongPlan::parse(text);
+            if (!plan.ok) continue;
+            label = recentLabel(plan);
+        }
         const QDateTime when = QDateTime::fromString(o.value(QStringLiteral("time")).toString(), Qt::ISODate);
-        _recent->addItem(tr("%1 - %2 sections, %3 bars (%4)").arg(plan.title).arg(plan.sections.size())
-                             .arg(plan.totalBars()).arg(when.toString(QStringLiteral("dd.MM. HH:mm"))),
-                         o.value(QStringLiteral("plan")).toString());
+        _recent->addItem(tr("%1 (%2)").arg(label, when.toString(QStringLiteral("dd.MM. HH:mm"))), text);
     }
     _recent->setCurrentIndex(0);
 }
@@ -668,6 +787,9 @@ void SongPlanWidget::loadSettings() {
 }
 
 void SongPlanWidget::saveSettings() {
+    if (_saveTimer) {
+        _saveTimer->stop(); // stored now
+    }
     auto s = AppPaths::settings();
     s->setValue(key("style"), _style->text());
     s->setValue(key("description"), _description->toPlainText());
@@ -677,6 +799,40 @@ void SongPlanWidget::saveSettings() {
     s->setValue(key("accuracy"), _accuracy->intValue());
     s->setValue(key("picker"), _picker->currentData().toInt());
     s->setValue(key("plan"), _planJson->toPlainText());
+}
+
+void SongPlanWidget::savePlan() {
+    AppPaths::settings()->setValue(key("plan"), _planJson->toPlainText());
+}
+
+void SongPlanWidget::flushSettings() {
+    if (_saveTimer && _saveTimer->isActive()) {
+        saveSettings();
+    }
+}
+
+SongPlanWidget::~SongPlanWidget() {
+    // the editor closes within a second of the last edit
+    flushSettings();
+}
+
+void SongPlanWidget::restoreBrief() {
+    if (!_hasOwnBrief) {
+        return;
+    }
+    _hasOwnBrief = false;
+    // set like typing: stored as the user's again
+    _style->setText(_ownBrief.style);
+    _description->setPlainText(_ownBrief.description);
+    _exclude->setText(_ownBrief.exclude);
+    _minutes->setValue(_ownBrief.minutes);
+    _weirdness->setValue(int(std::lround(_ownBrief.weirdness * 100.0)));
+    _accuracy->setValue(int(std::lround(_ownBrief.accuracy * 100.0)));
+    saveSettings();
+    if (_restoreNote) {
+        _restoreNote->setText(tr("Your description is back in the fields."));
+    }
+    log(tr("Restored your description."));
 }
 
 SongPlan::Brief SongPlanWidget::brief() const {
@@ -740,7 +896,7 @@ void SongPlanWidget::showPlan() {
     for (const SongPlan::Section &s : _plan.sections) {
         if (s.source != SongPlan::Source::Repeat) ++generations;
     }
-    _buildButton->setToolTip(tr("%1 generator runs (one per compose/continue section) - repeats "
+    _buildButton->setToolTip(tr("%1 generator runs (one per compose, continue and vary section) - repeats "
                                 "are copied.").arg(generations));
 }
 
@@ -756,7 +912,10 @@ QString SongPlanWidget::sectionHow(const SongPlan::Plan &plan, const SongPlan::S
             : tr("continue: %1%2").arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
     }
     if (s.source == SongPlan::Source::Vary) {
-        return tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep);
+        return s.instruments.isEmpty()
+            ? tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep)
+            : tr("vary %1 (first %2 bars): %3%4").arg(s.repeatOf).arg(s.keep)
+                  .arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
     }
     return tr("compose: %1%2").arg(instrumentList(s.instruments.isEmpty() ? plan.band : s.instruments),
                                    s.drums ? tr(" + drums") : QString());
@@ -865,6 +1024,11 @@ void SongPlanWidget::plannerFollow(bool force) {
 }
 
 void SongPlanWidget::clearPlanner() {
+    // Not while the planner writes: the next piece of its answer would bring
+    // every bubble back below the note (the button is off then, too).
+    if (SongBuilder::instance()->isPlanning()) {
+        return;
+    }
     while (_plannerLayout->count() > 1) { // the trailing stretch stays
         QLayoutItem *item = _plannerLayout->takeAt(0);
         delete item->widget();
@@ -890,14 +1054,18 @@ void SongPlanWidget::renderAnswer() {
 }
 
 void SongPlanWidget::plannerRequest(const QString &model, const QString &request, bool change,
-                                    const QString &source) {
+                                    const QString &source, const QString &basePlanJson) {
     _refining = change;
-    _planBefore = _refining ? _plan : SongPlan::Plan();
+    // what changed is told against the plan that was sent (an MCP client may
+    // send its own), not against the one this tab shows
+    _planBefore = _refining ? SongPlan::parse(basePlanJson) : SongPlan::Plan();
     _announced = 0;
+    _headerDecided = false;
     _headerAnnounced = false;
     _changedSections = 0;
     _thinkingOpen = false;
     _writing.clear();
+    _thinkingTimer->stop();
     _thinkingText.clear();
     _answerHead.clear();
     _answerLines.clear();
@@ -917,6 +1085,7 @@ void SongPlanWidget::plannerRequest(const QString &model, const QString &request
         _plannerToggle->setChecked(true);
     }
     _scroll->ensureWidgetVisible(_plannerScroll);
+    updateButtons(); // Clear is off while the planner writes
 }
 
 void SongPlanWidget::plannerThinking(const QString &delta) {
@@ -928,15 +1097,25 @@ void SongPlanWidget::plannerThinking(const QString &delta) {
         _thinkingOpen = true;
     }
     _thinkingText += delta;
+    if (!_thinkingTimer->isActive()) {
+        _thinkingTimer->start();
+    }
+}
+
+void SongPlanWidget::renderThinking() {
+    if (!_thinkingBubble) {
+        return;
+    }
     _thinkingBubble->setText(_thinkingText.trimmed().toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     plannerFollow(false);
     updatePlannerState();
 }
 
 void SongPlanWidget::plannerWriting() {
-    const SongPlan::Plan partial = SongPlan::parsePartial(_writing);
+    QStringList fieldsRead;
+    const SongPlan::Plan partial = SongPlan::parsePartial(_writing, &fieldsRead);
     if (!partial.band.isEmpty()) {
-        plannerAnnounce(partial);
+        plannerAnnounce(partial, fieldsRead, false);
         if (!_refining && partial.ok) {
             showSections(partial, true); // the table fills while the plan is written
         }
@@ -944,25 +1123,28 @@ void SongPlanWidget::plannerWriting() {
     updatePlannerState();
 }
 
-void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan) {
+void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan, const QStringList &fieldsRead, bool complete) {
     if (plan.band.isEmpty()) {
         return;
     }
     _thinkingOpen = false;
     bool changed = false;
-    const bool headerChanged = !_refining || plan.title != _planBefore.title || plan.bpm != _planBefore.bpm
-                               || plan.key != _planBefore.key || plan.timeSignature != _planBefore.timeSignature
-                               || plan.band != _planBefore.band || plan.drumKit != _planBefore.drumKit
-                               || plan.lead != _planBefore.lead;
-    if (!_headerAnnounced && headerChanged) {
-        _headerAnnounced = true;
-        _answerHead = tr("<b>%1</b> - %2 BPM, %3, key %4<br>Band: %5%6")
-                          .arg(plan.title.toHtmlEscaped()).arg(plan.bpm).arg(plan.timeSignature, plan.key)
-                          .arg(instrumentList(plan.band).toHtmlEscaped(),
-                               (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
-                                   + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
-                                                     : QString()));
-        changed = true;
+    // The header once its fields were all read: a cut of the plan before then
+    // holds defaults for the rest (no drums, no lead - for a change even
+    // "Untitled song"), which would stand in the bubble for good and, for a
+    // change, report a header change that is none.
+    if (!_headerDecided && SongPlan::headerReadable(fieldsRead, complete)) {
+        _headerDecided = true;
+        if (!_refining || SongPlan::headerDiffers(plan, _planBefore)) {
+            _headerAnnounced = true;
+            _answerHead = tr("<b>%1</b> - %2 BPM, %3, key %4<br>Band: %5%6")
+                              .arg(plan.title.toHtmlEscaped()).arg(plan.bpm).arg(plan.timeSignature, plan.key)
+                              .arg(instrumentList(plan.band).toHtmlEscaped(),
+                                   (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
+                                       + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
+                                                         : QString()));
+            changed = true;
+        }
     }
     for (int i = _announced; i < plan.sections.size(); ++i) {
         const SongPlan::Section &s = plan.sections.at(i);
@@ -1072,7 +1254,7 @@ void SongPlanWidget::build() {
         setStatus(tr("The plan is not valid: %1").arg(_plan.error), true);
         return;
     }
-    remember(_planJson->toPlainText()); // a hand-edited plan is kept as built
+    remember({_planJson->toPlainText()}); // a hand-edited plan is kept as built
     saveSettings();
     SongBuilder::Options options;
     const int picker = _picker->currentData().toInt();
@@ -1135,6 +1317,7 @@ void SongPlanWidget::updateButtons() {
     const bool building = builder->isRunning();
     const bool planning = builder->isPlanning();
     _planButton->setEnabled(!building && !planning);
+    _clearButton->setEnabled(!planning);
     _refineButton->setEnabled(!building && !planning && _plan.ok);
     _refine->setEnabled(!building && _plan.ok);
     // the build works on its own copy: an edit now would only scramble the table

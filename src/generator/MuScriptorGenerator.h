@@ -80,6 +80,10 @@ public:
         int chunks = 0;
         int tokens = 0;
         int unfinishedChunks = 0;  ///< chunks the model did not end within its token limit
+        /** Chunks whose model output was not a number (an overflow in the
+         *  model, or audio that was): ended at once, without notes, instead of
+         *  writing padding up to the token limit. */
+        int invalidChunks = 0;
     };
 
     /** \a samples: the whole recording, 16 kHz mono. \a instruments: ids of
@@ -103,14 +107,23 @@ public:
      *  instrument group or the "none given" row. */
     static std::vector<qint64> conditioningRows(const QList<int> &groups, int datasetNullRow, int instrumentRowOffset,
                                                 int instrumentNullRow);
-    /** The best token that is not forbidden. */
-    static int pick(const float *logits, int vocab, const std::vector<char> &forbidden);
+    /** The best token that is not forbidden; logits that are not a number are
+     *  passed over. None left (everything forbidden, or every allowed logit not
+     *  a number): the end of the chunk - and \a invalid, when given, says
+     *  whether it was for lack of a number. */
+    static int pick(const float *logits, int vocab, const std::vector<char> &forbidden, bool *invalid = nullptr);
     /** How many 5 s chunks \a samples make. */
     static int chunkCount(qint64 samples, int chunkSamples);
     /** \a chunk (its size is a chunk's length) filled with chunk \a index of
      *  \a samples behind \a leadSilence samples of silence; whatever lies
-     *  before the recording's start or after its end is silence. */
+     *  before the recording's start or after its end is silence, and so is a
+     *  sample that is not a finite number. */
     static void fillChunk(const std::vector<float> &samples, size_t leadSilence, int index, std::vector<float> *chunk);
+    /** Empty when the numbers of a muscriptor.json can drive the loop, else
+     *  what is wrong: \a chunkSamples of audio per chunk, \a frames rows of
+     *  mel frames the front end makes of them, \a maxTokens per chunk and
+     *  \a maxLen positions of context. */
+    static QString configError(int chunkSamples, int frames, int maxTokens, int maxLen);
 
 private:
     struct Private;

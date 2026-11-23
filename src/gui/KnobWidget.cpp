@@ -1,6 +1,9 @@
 #include "KnobWidget.h"
 
+#include <QAccessible>
+#include <QAccessibleWidget>
 #include <QContextMenuEvent>
+#include <QFocusEvent>
 #include <QFontMetrics>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -19,8 +22,59 @@ constexpr double kStartAngle = 225.0;   // the minimum: down left
 constexpr double kSweep = 270.0;        // clockwise to down right
 constexpr int kDragPixels = 200;        // a drag over the whole range
 constexpr double kPi = 3.14159265358979323846;
+constexpr int kWheelNotch = 120;        // angleDelta() of one notch of a classic wheel
 
 QColor (*g_accentSource)() = nullptr;
+
+double ringWidthFor(int knobSize) {
+    return std::max(2.5, knobSize / 13.0);
+}
+
+#if QT_CONFIG(accessibility)
+// What assistive technology sees of a knob: a slider with its value, range
+// and step that can also be set - what the spin boxes and sliders the knobs
+// replaced offered. (Without it a knob is a nameless "client" area.)
+class KnobAccessible : public QAccessibleWidget, public QAccessibleValueInterface {
+public:
+    explicit KnobAccessible(QWidget *knob) : QAccessibleWidget(knob, QAccessible::Slider) {}
+
+    void *interface_cast(QAccessible::InterfaceType type) override {
+        if (type == QAccessible::ValueInterface) return static_cast<QAccessibleValueInterface *>(this);
+        return QAccessibleWidget::interface_cast(type);
+    }
+    QString text(QAccessible::Text t) const override {
+        if (t == QAccessible::Value) return knob()->valueText();
+        return QAccessibleWidget::text(t);
+    }
+    QVariant currentValue() const override { return knob()->value(); }
+    void setCurrentValue(const QVariant &value) override {
+        if (knob()->isEnabled()) knob()->setValue(value.toDouble());
+    }
+    QVariant maximumValue() const override { return knob()->maximum(); }
+    QVariant minimumValue() const override { return knob()->minimum(); }
+    QVariant minimumStepSize() const override { return knob()->singleStep(); }
+
+private:
+    KnobWidget *knob() const { return static_cast<KnobWidget *>(widget()); }
+};
+
+QAccessibleInterface *knobAccessible(const QString &className, QObject *object) {
+    if (className == QLatin1String("KnobWidget") && object && object->isWidgetType()) {
+        return new KnobAccessible(static_cast<QWidget *>(object));
+    }
+    return nullptr;
+}
+#endif
+
+void installAccessibleFactory() {
+#if QT_CONFIG(accessibility)
+    static const bool installed = []() {
+        QAccessible::installFactory(knobAccessible);
+        return true;
+    }();
+    Q_UNUSED(installed);
+#endif
+}
 
 } // namespace
 
@@ -29,6 +83,7 @@ void KnobWidget::setAccentSource(QColor (*source)()) {
 }
 
 KnobWidget::KnobWidget(QWidget *parent) : QWidget(parent) {
+    installAccessibleFactory(); // before anything asks for the knob's accessible interface
     setFocusPolicy(Qt::StrongFocus);
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     setCursor(Qt::SizeVerCursor);
@@ -123,14 +178,26 @@ void KnobWidget::setValue(double value) {
     const double v = snapped(value, _min, _max, _step);
     if (v == _value) return;
     _value = v;
+    // an open value field nobody typed into shows the new value: Enter there
+    // must not write the old one back
+    if (_edit && !_edit->isModified()) {
+        _edit->setText(QLocale().toString(_value, 'f', _decimals));
+        _edit->selectAll();
+    }
     updateAccessible();
     update();
     emit valueChanged(_value);
 }
 
 void KnobWidget::updateAccessible() {
-    // what a screen reader (and UI Automation) is told: the caption and the value
-    setAccessibleDescription(valueText());
+    // the value (or the way it is written) changed: a screen reader announces
+    // it, UI Automation reads it from the knob's value interface
+#if QT_CONFIG(accessibility)
+    if (QAccessible::isActive()) {
+        QAccessibleValueChangeEvent event(this, _value);
+        QAccessible::updateAccessibility(&event);
+    }
+#endif
 }
 
 QSize KnobWidget::sizeHint() const {
@@ -143,7 +210,7 @@ QSize KnobWidget::sizeHint() const {
                              fm.horizontalAdvance(QLocale().toString(_min, 'f', _decimals) + _suffix));
     textWidth = std::max(textWidth, fm.horizontalAdvance(_special));
     const int width = std::max({_knobSize + 16, textWidth + 8, fs.horizontalAdvance(_label) + 6});
-    const int height = _knobSize + 8 + fm.height() + (_label.isEmpty() ? 0 : fs.height()) + 4;
+    const int height = topMargin() + _knobSize + 4 + fm.height() + (_label.isEmpty() ? 0 : fs.height()) + 4;
     return QSize(width, height);
 }
 
@@ -151,9 +218,24 @@ QSize KnobWidget::minimumSizeHint() const {
     return sizeHint();
 }
 
+int KnobWidget::topMargin() const {
+    // The ring lies 1.5 px outside the knob, the default value's notch starts
+    // half a ring width and 0.5 px beyond it and is 2.5 px long with a round
+    // cap: a default near the middle of the range points straight up and must
+    // not be cut off at the widget's top edge.
+    return int(std::ceil(1.5 + ringWidthFor(_knobSize) / 2.0 + 0.5 + 2.5 + 0.6)) + 1;
+}
+
 QRectF KnobWidget::knobRect() const {
-    const double ring = 4.0;   // room for the ring around the knob
-    return QRectF((width() - _knobSize) / 2.0, ring, _knobSize, _knobSize);
+    return QRectF((width() - _knobSize) / 2.0, topMargin(), _knobSize, _knobSize);
+}
+
+QRect KnobWidget::editRect() const {
+    // where the value is written; the field carries a style sheet without
+    // border and padding, so the line fits (a theme's line edit padding
+    // would cut the digits off in a field this short)
+    const int top = int(knobRect().bottom()) + 3;
+    return QRect(0, top, width(), QFontMetrics(font()).height() + 2);
 }
 
 void KnobWidget::paintEvent(QPaintEvent *) {
@@ -170,7 +252,7 @@ void KnobWidget::paintEvent(QPaintEvent *) {
 
     const QRectF knob = knobRect();
     const double share = _max > _min ? (_value - _min) / (_max - _min) : 0.0;
-    const double ringWidth = std::max(2.5, _knobSize / 13.0);
+    const double ringWidth = ringWidthFor(_knobSize);
     const QRectF ring = knob.adjusted(-1.5, -1.5, 1.5, 1.5);
 
     // the ring: the range, and how much of it is turned up
@@ -285,8 +367,17 @@ void KnobWidget::wheelEvent(QWheelEvent *event) {
         event->ignore();
         return;
     }
-    const double notches = event->angleDelta().y() / 120.0;
-    if (notches != 0.0) stepBy(notches > 0 ? std::ceil(notches) : std::floor(notches));
+    // A touchpad or a smooth wheel sends many events of a fraction of a notch:
+    // they add up to full steps, the rest waits for the next event. A turn the
+    // other way starts counting anew.
+    const int delta = event->angleDelta().y();
+    if ((delta > 0 && _wheelRemainder < 0) || (delta < 0 && _wheelRemainder > 0)) {
+        _wheelRemainder = 0;
+    }
+    _wheelRemainder += delta;
+    const int steps = _wheelRemainder / kWheelNotch;   // toward zero
+    _wheelRemainder -= steps * kWheelNotch;
+    if (steps != 0) stepBy(steps);
     event->accept();
 }
 
@@ -328,19 +419,33 @@ bool KnobWidget::event(QEvent *event) {
         event->accept();
         return true;
     }
+    if (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut) {
+        _wheelRemainder = 0; // a part notch belongs to the turn it came with
+    }
     return QWidget::event(event);
 }
 
 bool KnobWidget::eventFilter(QObject *watched, QEvent *event) {
-    // The value field reports the end of editing on Enter but leaves the key
-    // itself unhandled, so it would travel on to the knob and open a new field
-    // right after the old one closed. The key is taken here instead.
-    if (_edit && watched == _edit && event->type() == QEvent::KeyPress) {
-        const int key = static_cast<QKeyEvent *>(event)->key();
-        if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-            endEdit(true);
-            event->accept();
-            return true;
+    // The value field is ended here, not by its editingFinished signal: that
+    // one leaves Enter unhandled (the key would travel on to the knob and open
+    // a new field at once) and never comes when the field is left untouched
+    // (the field would stay on the knob, showing an old value).
+    if (_edit && watched == _edit) {
+        if (event->type() == QEvent::KeyPress) {
+            const int key = static_cast<QKeyEvent *>(event)->key();
+            if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape) {
+                endEdit(key != Qt::Key_Escape);
+                event->accept();
+                return true;
+            }
+        } else if (event->type() == QEvent::FocusOut) {
+            // The user went elsewhere: a typed number counts, an untouched
+            // field just closes. Its own context menu or another application
+            // in front keep it for when the user comes back.
+            const Qt::FocusReason reason = static_cast<QFocusEvent *>(event)->reason();
+            if (reason != Qt::PopupFocusReason && reason != Qt::ActiveWindowFocusReason) {
+                endEdit(_edit->isModified());
+            }
         }
     }
     return QWidget::eventFilter(watched, event);
@@ -409,16 +514,20 @@ void KnobWidget::contextMenuEvent(QContextMenuEvent *event) {
 void KnobWidget::beginEdit() {
     if (_edit || !isEnabled()) return;
     _edit = new QLineEdit(this);
+    _edit->setObjectName(QStringLiteral("knobValueField"));
+    // The themes give every line edit a border and a padding of 4 px: in a
+    // field one text line high that cuts the digits off. This field has
+    // neither (its own style sheet wins over the application's).
+    _edit->setStyleSheet(QStringLiteral("QLineEdit#knobValueField { border: none; padding: 0px; margin: 0px; "
+                                        "background: palette(base); color: palette(text); }"));
     _edit->installEventFilter(this);
     _edit->setAlignment(Qt::AlignHCenter);
     _edit->setFrame(false);
     _edit->setText(QLocale().toString(_value, 'f', _decimals));
-    const QFontMetrics fm(font());
-    _edit->setGeometry(0, int(knobRect().bottom()) + 3, width(), fm.height() + 2);
+    _edit->setGeometry(editRect());
     _edit->selectAll();
     _edit->show();
     _edit->setFocus(Qt::OtherFocusReason);
-    connect(_edit, &QLineEdit::editingFinished, this, [this]() { endEdit(true); });
     update();
 }
 
@@ -426,6 +535,11 @@ void KnobWidget::endEdit(bool accept) {
     if (!_edit) return;
     QLineEdit *edit = _edit;
     _edit = nullptr;
+    // Closed by Enter or Escape the field has the focus and the knob takes it
+    // back. Closed because the user clicked or tabbed elsewhere the focus has
+    // already gone there - taking it back would send the next keys (a '-',
+    // a Backspace) to the knob instead.
+    const bool hadFocus = edit->hasFocus();
     if (accept) {
         // the number as typed: the locale's decimal sign or a point, a suffix ignored
         QString text = edit->text().trimmed();
@@ -435,8 +549,9 @@ void KnobWidget::endEdit(bool accept) {
         if (!ok) v = text.trimmed().replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&ok);
         if (ok) setValue(v);
     }
+    if (hadFocus) setFocus(Qt::OtherFocusReason);
+    edit->hide();
     edit->deleteLater();
-    setFocus(Qt::OtherFocusReason);
     update();
 }
 
@@ -463,5 +578,5 @@ void KnobWidget::changeEvent(QEvent *event) {
 
 void KnobWidget::resizeEvent(QResizeEvent *event) {
     QWidget::resizeEvent(event);
-    if (_edit) _edit->setGeometry(0, int(knobRect().bottom()) + 3, width(), QFontMetrics(font()).height() + 2);
+    if (_edit) _edit->setGeometry(editRect());
 }

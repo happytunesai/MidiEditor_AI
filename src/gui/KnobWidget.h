@@ -9,6 +9,15 @@
  *   double-click       back to the default value (its place is marked on the ring)
  *   Enter, F2 or a right-click   type the value
  *
+ * A wheel step is a full notch: the smaller steps of a touchpad or a smooth
+ * wheel add up until they make one. The value field takes the number with
+ * Enter and drops it with Escape; leaving it (a click or Tab elsewhere) takes
+ * a number that was typed and drops an untouched field, and the focus stays
+ * where the user put it.
+ *
+ * Screen readers and UI Automation see a slider with its caption, value and
+ * range, and can set the value.
+ *
  * These keys are the knob's while it (or its value field) has the focus: a
  * shortcut of the window on the same key does not run then. A chord with Ctrl,
  * Alt or Meta stays the window's.
@@ -107,10 +116,17 @@ protected:
 private:
     void stepBy(double steps);
     void beginEdit();
+    /** Closes the value field: \a accept takes its number. The knob takes the
+     *  focus back only when the field had it (Enter, Escape) - not when the
+     *  field closes because the user went elsewhere. */
     void endEdit(bool accept);
     void updateAccessible();
     bool claimsKey(const QKeyEvent *event) const;
     QRectF knobRect() const;
+    /** Room above the knob for the ring and the default value's notch. */
+    int topMargin() const;
+    /** Where the value field sits and how tall it is. */
+    QRect editRect() const;
 
     double _min = 0.0;
     double _max = 100.0;
@@ -127,6 +143,9 @@ private:
     int _dragY = 0;
     double _dragStart = 0.0;
     double _dragExact = 0.0;
+    /** Wheel movement short of a full notch (120 units), kept for the next
+     *  event: a touchpad sends many small ones. */
+    int _wheelRemainder = 0;
     QLineEdit *_edit = nullptr;
 };
 

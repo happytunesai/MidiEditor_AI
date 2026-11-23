@@ -1,15 +1,18 @@
 /*
  * test_knob_widget
  *
- * The rotary knob (src/gui/KnobWidget): its value grid, how a drag, the wheel,
- * the keys, a double-click and typing change the value, and what it shows; and
- * that its keys stay its own in a window that has shortcuts on them.
+ * The rotary knob (src/gui/KnobWidget): its value grid, how a drag, the wheel
+ * (parts of a notch add up), the keys, a double-click and typing change the
+ * value (the value field closes when it is left, without taking the focus
+ * back), what it shows and tells assistive technology; and that its keys stay
+ * its own in a window that has shortcuts on them.
  *
  * KNOB_PREVIEW_DIR set: a panel of knobs in a dark and a light palette is
  * rendered there as knobs_dark.png / knobs_light.png (for looking at).
  */
 
 #include <QtTest/QtTest>
+#include <QAccessible>
 #include <QAction>
 #include <QApplication>
 #include <QDir>
@@ -64,7 +67,21 @@ private slots:
         knob.setValue(9.0);
         QVERIFY(qAbs(knob.value() - 1.2) < 1e-9);
         QCOMPARE(knob.accessibleName(), QStringLiteral("Temperature"));
-        QCOMPARE(knob.accessibleDescription(), knob.valueText());
+        // assistive technology sees a slider: caption, value, range and step, and it can set it
+        QAccessibleInterface *access = QAccessible::queryAccessibleInterface(&knob);
+        QVERIFY(access);
+        QCOMPARE(access->role(), QAccessible::Slider);
+        QCOMPARE(access->text(QAccessible::Name), QStringLiteral("Temperature"));
+        QCOMPARE(access->text(QAccessible::Value), knob.valueText());
+        QAccessibleValueInterface *range = access->valueInterface();
+        QVERIFY(range);
+        QVERIFY(qAbs(range->currentValue().toDouble() - 1.2) < 1e-9);
+        QVERIFY(qAbs(range->minimumValue().toDouble() - 0.1) < 1e-9);
+        QVERIFY(qAbs(range->maximumValue().toDouble() - 1.2) < 1e-9);
+        QVERIFY(qAbs(range->minimumStepSize().toDouble() - 0.05) < 1e-9);
+        range->setCurrentValue(0.5);
+        QVERIFY(qAbs(knob.value() - 0.5) < 1e-9);
+        QCOMPARE(access->text(QAccessible::Value), knob.valueText());
 
         KnobWidget tempo(QStringLiteral("Tempo"), nullptr);
         tempo.setRange(0, 300);
@@ -182,6 +199,75 @@ private slots:
         QCOMPARE(b->intValue(), 10);
         QVERIFY(wheel(a, -240));
         QCOMPARE(a->intValue(), 9);
+
+        // a touchpad or a smooth wheel sends parts of a notch: they add up to one step,
+        // not one step each
+        for (int i = 0; i < 7; ++i) {
+            QVERIFY(wheel(a, 15));
+        }
+        QCOMPARE(a->intValue(), 9);
+        QVERIFY(wheel(a, 15));   // the eighth: 120 together
+        QCOMPARE(a->intValue(), 10);
+        // a turn the other way starts counting anew
+        QVERIFY(wheel(a, 60));
+        QVERIFY(wheel(a, -30));
+        QCOMPARE(a->intValue(), 10);
+        QVERIFY(wheel(a, -90));
+        QCOMPARE(a->intValue(), 9);
+    }
+
+    void valueFieldClosesWhenLeft() {
+        // the value field is left by a click or Tab elsewhere: an untouched field closes
+        // without writing anything, a typed number counts - and the focus stays where
+        // the user put it (the next keys must not turn the knob)
+        QWidget panel;
+        auto *layout = new QHBoxLayout(&panel);
+        auto *knob = new KnobWidget(QStringLiteral("Length"), &panel);
+        knob->setRange(0, 100);
+        knob->setValue(20);
+        auto *other = new QLineEdit(&panel);
+        layout->addWidget(knob);
+        layout->addWidget(other);
+        panel.show();
+        panel.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&panel));
+        knob->setFocus();
+        QTRY_VERIFY(knob->hasFocus());
+
+        QTest::keyClick(knob, Qt::Key_F2);
+        auto *edit = knob->findChild<QLineEdit *>();
+        QVERIFY(edit);
+        QTRY_VERIFY(edit->hasFocus());
+        other->setFocus(Qt::MouseFocusReason);
+        QTRY_VERIFY(!knob->findChild<QLineEdit *>());   // closed, not stuck on the knob
+        QVERIFY(other->hasFocus());
+        QCOMPARE(knob->intValue(), 20);
+
+        // it opens again, typed into and left with Tab: the number counts
+        knob->setFocus();
+        QTRY_VERIFY(knob->hasFocus());
+        QTest::keyClick(knob, Qt::Key_F2);
+        edit = knob->findChild<QLineEdit *>();
+        QVERIFY(edit);
+        QTRY_VERIFY(edit->hasFocus());
+        QTest::keyClicks(edit, QStringLiteral("42"));
+        other->setFocus(Qt::TabFocusReason);
+        QTRY_VERIFY(!knob->findChild<QLineEdit *>());
+        QCOMPARE(knob->intValue(), 42);
+        QVERIFY(other->hasFocus());
+        QTest::qWait(20);
+        QVERIFY(other->hasFocus());   // not pulled back to the knob afterwards
+
+        // an open, untouched field follows a value set meanwhile: Enter there keeps it
+        knob->setFocus();
+        QTRY_VERIFY(knob->hasFocus());
+        QTest::keyClick(knob, Qt::Key_F2);
+        edit = knob->findChild<QLineEdit *>();
+        QVERIFY(edit);
+        knob->setValue(64);
+        QTest::keyClick(edit, Qt::Key_Return);
+        QCOMPARE(knob->intValue(), 64);
+        QTRY_VERIFY(knob->hasFocus());
     }
 
     void claimedKeys() {

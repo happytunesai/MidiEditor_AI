@@ -4,7 +4,7 @@
  * Audio transcription: the C++ port of MuScriptor's
  * token side and of its audio resampler against golden files made with the
  * Python original (tests/golden/muscriptor, written by
- * MidiGenerators/native/tools/make_muscriptor_golden.py).
+ * tests/golden/tools/make_muscriptor_golden.py).
  *
  *  1. The vocabulary: token <-> event for probes across every range.
  *  2. The instrument table, the conditioning groups and the forbidden tokens
@@ -277,6 +277,24 @@ private slots:
         QCOMPARE(MuScriptorGenerator::pick(logits, 5, {0, 0, 1, 0, 0}), 3);
         QCOMPARE(MuScriptorGenerator::pick(logits, 5, {0, 0, 1, 1, 0}), 1);
         QCOMPARE(MuScriptorGenerator::pick(logits, 5, {1, 1, 1, 1, 1}), kEos);  // nothing allowed: the chunk ends
+        bool invalid = true;
+        QCOMPARE(MuScriptorGenerator::pick(logits, 5, {1, 1, 1, 1, 1}, &invalid), kEos);
+        QVERIFY(!invalid);   // forbidden, not broken
+        // a logit that is not a number is passed over; with none left the chunk ends and
+        // says why - padding picked again and again would run to the token limit
+        const float someNaN[5] = {std::nanf(""), 2.0f, std::nanf(""), 3.0f, -1.0f};
+        QCOMPARE(MuScriptorGenerator::pick(someNaN, 5, {}, &invalid), 3);
+        QVERIFY(!invalid);
+        const float allNaN[5] = {std::nanf(""), std::nanf(""), std::nanf(""), std::nanf(""), std::nanf("")};
+        QCOMPARE(MuScriptorGenerator::pick(allNaN, 5, {}), kEos);
+        QCOMPARE(MuScriptorGenerator::pick(allNaN, 5, {}, &invalid), kEos);
+        QVERIFY(invalid);
+        // the numbers of a muscriptor.json the loop divides by and sizes its buffers with
+        QVERIFY(MuScriptorGenerator::configError(80000, 501, 2000, 2560).isEmpty());
+        QVERIFY(!MuScriptorGenerator::configError(0, 501, 2000, 2560).isEmpty());
+        QVERIFY(!MuScriptorGenerator::configError(80000, 0, 2000, 2560).isEmpty());
+        QVERIFY(!MuScriptorGenerator::configError(80000, 501, 0, 2560).isEmpty());
+        QVERIFY(!MuScriptorGenerator::configError(80000, 501, 2000, 2400).isEmpty());   // no room for both
         QCOMPARE(MuScriptorGenerator::chunkCount(0, 80000), 0);
         QCOMPARE(MuScriptorGenerator::chunkCount(1, 80000), 1);
         QCOMPARE(MuScriptorGenerator::chunkCount(80000, 80000), 1);
@@ -285,6 +303,41 @@ private slots:
         QVERIFY(!MuScriptorGenerator::isModelFolder(QStringLiteral(MUSCRIPTOR_GOLDEN_DIR)));
         // (what load() and transcribe() refuse is tested where ONNX Runtime is
         // linked: test_muscriptor_native)
+    }
+
+    void notesStillSoundingEndWithTheAudio() {
+        // a chord held from the first chunk into the last, the audio ending while it sounds
+        const auto read = [](double endSeconds) {
+            OpenNoteTracker tracker;
+            NoteAssembler assembler;
+            QList<Action> actions;
+            tracker.beginChunk(0.0, 5.0, &actions);
+            for (int t : {kTie, tokenOf(Type::Shift, 50), tokenOf(Type::Program, 0), tokenOf(Type::Velocity, 1),
+                          tokenOf(Type::Pitch, 60), tokenOf(Type::Pitch, 64)})
+                tracker.feed(t, &actions);
+            tracker.beginChunk(5.0, -1.0, &actions);
+            for (int t : tieSection(tracker.openKeys())) tracker.feed(t, &actions);   // still sounding
+            // and a note that begins 10 ms before the end
+            for (int t : {tokenOf(Type::Shift, 249), tokenOf(Type::Velocity, 1), tokenOf(Type::Pitch, 67)})
+                tracker.feed(t, &actions);
+            QList<Action> tail;
+            tracker.finish(&tail, endSeconds);
+            actions += tail;
+            assembler.take(actions);
+            return assembler.notes();
+        };
+        // where the audio ends - the late one still gets the shortest length
+        QList<Note> notes = read(7.5);
+        QCOMPARE(int(notes.size()), 3);
+        QCOMPARE(notes[0].onset, 0.5);
+        QCOMPARE(notes[0].offset, 7.5);
+        QCOMPARE(notes[1].offset, 7.5);
+        QCOMPARE(notes[2].onset, 7.49);
+        QCOMPARE(notes[2].offset, 7.5);
+        QVERIFY(qAbs(read(7.495)[2].offset - (7.49 + kMinNoteSeconds)) < 1e-9);
+        // without an end: the original's 10 ms after the start (the golden streams)
+        notes = read(-1.0);
+        QVERIFY(qAbs(notes[0].offset - 0.51) < 1e-9);
     }
 
     void drumProgramNotesAreDrumNotes() {
@@ -372,20 +425,50 @@ private slots:
         QCOMPARE(other[2].tick, 2880);
         QCOMPARE(other[3].tick, 2884);
         QCOMPARE(TranscribeMidi::tickOf(1.0, options), 960);
+        // a time signature given for a file without a beat grid: its bars get that length
+        TranscribeMidi::Options waltz = options;
+        waltz.beatsPerBar = 3;
+        const QList<QList<ParsedEvent>> threeFour = parse(TranscribeMidi::write(notes, waltz), &division, &format);
+        QCOMPARE(threeFour[0][1].a, 0x58);
+        QCOMPARE(threeFour[0][1].data, QByteArray::fromHex("03021808"));
         options.bpm = 90.0;
         QCOMPARE(TranscribeMidi::tickOf(1.0, options), 720);
 
-        // more pitched instruments than channels: the rest share the last one
+        // more pitched instruments than channels: the fourteen with the most notes keep their
+        // own, the others share one track - one program on one channel, no clashing program
+        // changes of several tracks on the last channel
         QList<Note> many;
         for (const Instrument &i : instruments())
             many.append({i.program == kDrumProgram, i.program, 60, 0.0, 1.0});
+        const int lastPitched = instruments()[instruments().size() - 2].program;
+        many.append({false, lastPitched, 62, 1.0, 2.0});   // the last one to play has the most notes
         const QList<TranscribeMidi::Track> wide = TranscribeMidi::layout(many);
-        QCOMPARE(int(wide.size()), 35);
+        QCOMPARE(int(wide.size()), 16);   // 14 of their own + the shared one + the drums
         QCOMPARE(wide[8].channel, 8);
         QCOMPARE(wide[9].channel, 10);  // 9 is the drums'
+        QCOMPARE(wide[12].channel, 13);
+        QVERIFY(wide[12].programs.isEmpty());
+        // the 14th to play is the first of the twenty with the fewest notes: the shared track
+        QCOMPARE(wide[13].name, TranscribeMidi::sharedTrackName());
+        QCOMPARE(wide[13].channel, 14);
+        QCOMPARE(int(wide[13].programs.size()), 20);
+        QCOMPARE(wide[13].notes, 20);
+        QCOMPARE(wide[13].program, wide[13].programs.first());
+        // the one with the most notes keeps a track of its own, though it plays last
+        QCOMPARE(wide[14].program, lastPitched);
         QCOMPARE(wide[14].channel, 15);
-        QCOMPARE(wide[20].channel, 15);
+        QCOMPARE(wide[14].notes, 2);
+        QVERIFY(wide[14].programs.isEmpty());
         QCOMPARE(wide.last().channel, 9);
+        // the file: one program change per channel - none that another track overrides
+        int wideDivision = 0, wideFormat = 0;
+        const QList<QList<ParsedEvent>> wideTracks = parse(TranscribeMidi::write(many, options), &wideDivision, &wideFormat);
+        QCOMPARE(int(wideTracks.size()), 17);
+        QList<int> changes(16, 0);
+        for (const QList<ParsedEvent> &track : wideTracks)
+            for (const ParsedEvent &e : track)
+                if ((e.status & 0xF0) == 0xC0) ++changes[e.status & 0x0F];
+        for (int channel = 0; channel < 16; ++channel) QVERIFY2(changes[channel] <= 1, qPrintable(QString::number(channel)));
         QVERIFY(TranscribeMidi::write({}, options).startsWith("MThd"));
     }
 

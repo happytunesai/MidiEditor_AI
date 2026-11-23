@@ -8,7 +8,11 @@
  *     the band, repeat of an unknown section, a first section that cannot
  *     continue) and the hard errors (no band, no sections, too many bars);
  *     code fences around the JSON; toJson() round trip; describe().
- *     "vary" sections (an earlier section's first bars, then new material).
+ *     "vary" sections (an earlier section's first bars, then new material)
+ *     and the band each section plays (a variation keeps its original's;
+ *     its own instruments survive toJson()). The planner's header line only
+ *     from fields that were read. A continue turns into new material only
+ *     when nothing sounds before it (SongBuilder::promptOutcome).
  *  2. Keys: key signatures and scales in the Space's spelling.
  *  3. defaultLength(), weirdness -> temperature/top-p/top-k, the planner
  *     messages.
@@ -28,7 +32,7 @@
  *     tempo, meter, key), a compose variant placed by GM program and cut at
  *     the section end (also from its entry bar), a continuation into the
  *     existing tracks, a repeat with transposition (drums untouched),
- *     markers - each one undo step.
+ *     markers - each one undo step, a section's marker joined with its step.
  *  6. TentativePlacement, the variant a pick window puts into a document for
  *     listening: one undo step; taken back by undo (nothing left to redo, an
  *     unmodified document unmodified again) or, after anything else happened,
@@ -403,6 +407,135 @@ private slots:
         QCOMPARE(first.sections[0].source, Source::Compose);
         QVERIFY(SongPlan::plannerSystemPrompt().contains("vary"));
         QVERIFY(SongPlan::plannerSystemPrompt().contains("red thread"));
+    }
+
+    // The band a section plays (announced, scored and placed): a variation
+    // keeps its original's band - its prompt reaches back before the
+    // original, and an instrument that played only there must not be carried
+    // into it. A variation's own instruments survive toJson(), which every
+    // plan from the planner, the tab and change_song_plan goes through.
+    void sectionBand_varyKeepsTheOriginalsBand() {
+        const SongPlan::Plan p = SongPlan::parse(QStringLiteral(
+            "{\"band\": [21, 73, 46, 30, 34], \"drumKit\": \"Power\", \"sections\": ["
+            "{\"name\": \"Chorus\", \"bars\": 8, \"source\": \"compose\"},"
+            "{\"name\": \"Bridge\", \"bars\": 8, \"source\": \"continue\", \"instruments\": [73, 46], \"drums\": false},"
+            "{\"name\": \"Verse\", \"bars\": 8, \"source\": \"continue\"},"
+            "{\"name\": \"Bridge 2\", \"bars\": 8, \"source\": \"vary\", \"of\": \"Bridge\"},"
+            "{\"name\": \"Chorus 2\", \"bars\": 8, \"source\": \"vary\", \"of\": \"Verse\"},"
+            "{\"name\": \"Outro\", \"bars\": 8, \"source\": \"vary\", \"of\": \"Chorus\", \"instruments\": [21, 34],"
+            " \"drums\": true},"
+            "{\"name\": \"Chorus 3\", \"source\": \"repeat\", \"of\": \"Bridge\"}]}"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        // compose: the whole band, and only it is placed
+        SongPlan::SectionBand band = SongPlan::sectionBand(p, 0);
+        QCOMPARE(band.programs, QList<int>({21, 73, 46, 30, 34}));
+        QVERIFY(band.drums);
+        QVERIFY(band.keepsOnly);
+        // continue with instruments: those
+        band = SongPlan::sectionBand(p, 1);
+        QCOMPARE(band.programs, QList<int>({73, 46}));
+        QVERIFY(!band.drums);
+        QVERIFY(band.keepsOnly);
+        // continue without: whoever plays goes on
+        QVERIFY(!SongPlan::sectionBand(p, 2).keepsOnly);
+        // a variation of the bridge: flute and harp only, not the chorus before it
+        band = SongPlan::sectionBand(p, 3);
+        QCOMPARE(band.programs, QList<int>({73, 46}));
+        QVERIFY(!band.drums);
+        QVERIFY(band.keepsOnly);
+        // of a section that let everybody go on: the whole band
+        band = SongPlan::sectionBand(p, 4);
+        QCOMPARE(band.programs, QList<int>({21, 73, 46, 30, 34}));
+        QVERIFY(band.drums);
+        QVERIFY(band.keepsOnly);
+        // with instruments of its own: those
+        band = SongPlan::sectionBand(p, 5);
+        QCOMPARE(band.programs, QList<int>({21, 34}));
+        QVERIFY(band.drums);
+        // a repeat: its original's
+        QCOMPARE(SongPlan::sectionBand(p, 6).programs, QList<int>({73, 46}));
+        QVERIFY(SongPlan::sectionBand(p, 99).programs.isEmpty());
+        // written back and read again: the variation's own band is still there
+        const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
+        QVERIFY2(again.ok, qPrintable(again.error));
+        QCOMPARE(again.sections[5].instruments, QList<int>({21, 34}));
+        QVERIFY(again.sections[5].drums);
+        QCOMPARE(SongPlan::sectionBand(again, 5).programs, QList<int>({21, 34}));
+        QVERIFY(again.sections[3].instruments.isEmpty()); // none of its own: none written
+        QCOMPARE(SongPlan::sectionBand(again, 3).programs, QList<int>({73, 46}));
+        QVERIFY(SongPlan::describe(p).contains("6. Outro - 8 bars - variation of Chorus (its first 2 bars, then new) "
+                                               "with Accordion"));
+    }
+
+    // The planner's chat bubble shows a plan's header line only once its fields
+    // were all read: a cut before then holds parse()'s defaults - the planner
+    // writes drumKit and lead after the band, and a plan written back by
+    // toJson() (a change) has its title and meter after the sections.
+    void plannerHeader_onlyFromTheFieldsRead() {
+        const QString text = QStringLiteral(
+            "{\"title\": \"Storm Tide\", \"bpm\": 160, \"timeSignature\": \"6/8\", \"key\": \"Dm\","
+            " \"band\": [21, 110, 30, 34], \"drumKit\": \"Power\", \"lead\": 110, \"model\": null,"
+            " \"sections\": [{\"name\": \"Intro\", \"bars\": 8, \"source\": \"compose\"},"
+            " {\"name\": \"Verse\", \"bars\": 8, \"source\": \"continue\"}]}");
+        // cut after the band, the drum kit half written: no drums, no lead yet
+        QStringList read;
+        const int afterBand = text.indexOf(QStringLiteral("34]")) + 3;
+        SongPlan::Plan partial = SongPlan::parsePartial(text.left(afterBand + 16), &read);
+        QCOMPARE(partial.band, QList<int>({21, 110, 30, 34}));
+        QVERIFY(read.contains(QStringLiteral("title")));
+        QVERIFY(!read.contains(QStringLiteral("drumKit")));
+        QCOMPARE(partial.drumKit, QStringLiteral("None")); // a default, not what is being written
+        QCOMPARE(partial.lead, -1);
+        QVERIFY(!SongPlan::headerReadable(read, false));
+        // the first section closed: drum kit and lead are read
+        const int afterIntro = text.indexOf(QLatin1Char('}'), text.indexOf(QStringLiteral("Intro"))) + 1;
+        partial = SongPlan::parsePartial(text.left(afterIntro), &read);
+        QVERIFY(SongPlan::headerReadable(read, false));
+        QCOMPARE(partial.drumKit, QStringLiteral("Power"));
+        QCOMPARE(partial.lead, 110);
+        // nothing to cut yet: nothing read
+        SongPlan::parsePartial(QStringLiteral("{\"title\": \"Sto"), &read);
+        QVERIFY(read.isEmpty());
+
+        // a change: the plan as toJson() writes it, title and meter last
+        const SongPlan::Plan whole = SongPlan::parse(text);
+        QVERIFY2(whole.ok, qPrintable(whole.error));
+        const QString echoed = SongPlan::toJson(whole);
+        const int firstSection = echoed.indexOf(QLatin1Char('}'), echoed.indexOf(QStringLiteral("Intro"))) + 1;
+        partial = SongPlan::parsePartial(echoed.left(firstSection), &read);
+        QCOMPARE(partial.title, QStringLiteral("Untitled song")); // a default
+        QCOMPARE(partial.timeSignature, QStringLiteral("4/4"));   // a default
+        QVERIFY(!SongPlan::headerReadable(read, false));
+        QVERIFY(SongPlan::headerReadable(read, true)); // complete: what is missing keeps its default
+        partial = SongPlan::parsePartial(echoed, &read);
+        QVERIFY(SongPlan::headerReadable(read, false));
+        // the same plan sent back: no header change ("Nothing changed.")
+        QVERIFY(!SongPlan::headerDiffers(partial, whole));
+        SongPlan::Plan faster = whole;
+        faster.bpm = 170;
+        QVERIFY(SongPlan::headerDiffers(faster, whole));
+        SongPlan::Plan noLead = whole;
+        noLead.lead = -1;
+        QVERIFY(SongPlan::headerDiffers(noLead, whole));
+    }
+
+    // A continue or vary section turns into new material only when nothing
+    // sounds before it - and only after the whole song before it was heard
+    // (a rest before a section does not end the song); any other prompt
+    // failure stops the build with its error.
+    void promptOutcome_composeOnlyWhenNothingSounds() {
+        MidiSnippet::Result usable;
+        usable.ok = true;
+        QVERIFY(SongBuilder::promptOutcome(usable, false) == SongBuilder::PromptOutcome::Continue);
+        MidiSnippet::Result rest;
+        rest.error = QStringLiteral("There are no audible notes in the prompt range.");
+        rest.nothingAudible = true;
+        QVERIFY(SongBuilder::promptOutcome(rest, false) == SongBuilder::PromptOutcome::LookFurtherBack);
+        QVERIFY(SongBuilder::promptOutcome(rest, true) == SongBuilder::PromptOutcome::Compose);
+        MidiSnippet::Result dense;
+        dense.error = QStringLiteral("The prompt is too dense: the last bar alone has more than 480 events.");
+        QVERIFY(SongBuilder::promptOutcome(dense, false) == SongBuilder::PromptOutcome::Fail);
+        QVERIFY(SongBuilder::promptOutcome(dense, true) == SongBuilder::PromptOutcome::Fail);
     }
 
     // ---- 2. keys -----------------------------------------------------------------
@@ -1879,6 +2012,72 @@ private slots:
             if (t && t->type() == TextEvent::MARKER) ++left;
         }
         QCOMPARE(left, 0);
+    }
+
+    // The Song Builder adds each section's marker into that section's undo
+    // step (GrowingUndoStep), as soon as the section is in the song: a stopped
+    // build keeps the markers of the sections it built, and one undo takes
+    // back the last section with its marker - not every marker at once.
+    void addMarkers_joinTheSectionsUndoStep() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        Protocol *protocol = song->protocol();
+        auto markers = [song]() {
+            QStringList out;
+            QMultiMap<int, MidiEvent *> *meta = song->channel(16)->eventMap(); // fetched anew: undo swaps the map
+            for (auto it = meta->begin(); it != meta->end(); ++it) {
+                auto *t = dynamic_cast<TextEvent *>(it.value());
+                if (t && t->type() == TextEvent::MARKER) out << QStringLiteral("%1@%2").arg(t->text()).arg(it.key());
+            }
+            return out;
+        };
+        auto marker = [song](int tick, const QString &name) {
+            return [song, tick, name]() {
+                return SongAssembly::addMarkers(song, {qMakePair(tick, name)},
+                                                QStringLiteral("Song: %1 (marker)").arg(name));
+            };
+        };
+        const int steps = protocol->stepsBack();
+        // the first section: its variant, then its marker joins its step
+        const QString verse = QStringLiteral("Song: Verse (v2)");
+        QCOMPARE(fillWith(b, {74, 76}, verse)(), 2);
+        GrowingUndoStep section;
+        section.start(song, verse);
+        bool joined = false;
+        QCOMPARE(section.add(marker(kStart, QStringLiteral("Verse")), &joined), 1);
+        QVERIFY(joined);
+        QCOMPARE(protocol->stepsBack(), steps + 1);
+        QCOMPARE(protocol->undoStep(steps)->description(), verse);
+        section.clear();
+        // the second section the same way
+        const QString chorus = QStringLiteral("Song: Chorus (v5)");
+        QCOMPARE(fillWith(b, {79}, chorus)(), 1);
+        section.start(song, chorus);
+        QCOMPARE(section.add(marker(kEnd, QStringLiteral("Chorus")), &joined), 1);
+        QVERIFY(joined);
+        QCOMPARE(protocol->stepsBack(), steps + 2);
+        QCOMPARE(markers(), QStringList({QStringLiteral("Verse@%1").arg(kStart), QStringLiteral("Chorus@%1").arg(kEnd)}));
+        // one undo: the chorus and its marker go, the verse keeps its own
+        protocol->undo(false);
+        QCOMPARE(markers(), QStringList({QStringLiteral("Verse@%1").arg(kStart)}));
+        QVERIFY(!noteWith(song, 1, 79));
+        QVERIFY(noteWith(song, 1, 74));
+        protocol->undo(false);
+        QVERIFY(markers().isEmpty());
+        QVERIFY(!noteWith(song, 1, 74));
+        QCOMPARE(protocol->stepsBack(), steps);
+
+        // edited in between: the marker becomes a step of its own, the edit stays apart
+        QCOMPARE(fillWith(b, {74}, verse)(), 1);
+        section.start(song, verse);
+        userStep(b);
+        QCOMPARE(section.add(marker(kStart, QStringLiteral("Verse")), &joined), 1);
+        QVERIFY(!joined);
+        protocol->undo(false); // the marker alone
+        QVERIFY(markers().isEmpty());
+        QVERIFY(noteWith(song, 1, 74));
+        QCOMPARE(pitchesOn(song, 2), QList<int>({40}));
     }
 };
 

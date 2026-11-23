@@ -18,12 +18,13 @@ QString introAndCost() {
     return QStringLiteral(R"GUIDE(
 ## MidiCreator - steering the MIDI generator
 
-MidiCreator runs a MIDI-generation model (skytnt/midi-composer on a Hugging Face
-Space). It composes the notes itself - but it has NO text input: words like
-"sad", "chorus" or "metal" mean nothing to it. You steer it with the levers
-below, judge the results with your own analysis, and arrange them with the
-editing tools. Same settings + same seed + same prompt give the same 8
-variants, so you can refine deliberately.
+MidiCreator runs a MIDI-generation model (midi-composer or Orpheus, on a
+Hugging Face Space or on this PC). It composes the notes itself - but it has
+NO text input: words like "sad", "chorus" or "metal" mean nothing to it. You
+steer it with the levers below, judge the results with your own analysis, and
+arrange them with the editing tools. Same settings + same seed + same prompt
+give the same variants, so you can refine deliberately (the Orpheus Space
+takes no seed).
 
 The rule for everything here: the MIDI model writes every note. You plan,
 steer and pick. Never write a motif, a melody or missing notes yourself
@@ -34,9 +35,11 @@ arrange what the model wrote: move, copy, transpose, delete, rename, bring
 tracks into another document.
 
 ### Cost and etiquette
-- Every generate_midi call takes about 6-30 s and spends the user's daily GPU
-  quota on Hugging Face (anonymous use allows only a few runs per day). One call
-  returns 8 variants - inspect them before you generate again.
+- A generate_midi call on a Space takes about 6-60 s and spends the user's
+  daily GPU quota on Hugging Face (anonymous use allows only a few runs per
+  day). A model on this PC spends no quota but can take minutes on the
+  processor. One call returns 8 variants (Orpheus: 10) - inspect them before
+  you generate again.
 - Never loop generations on your own: at most 2 calls per user request unless
   the user asks for more. Say what you are about to try.
 - One generation runs at a time (the MidiCreator tab may be running one).
@@ -58,9 +61,9 @@ QString longJobsOverMcp() {
 QString toolsAndLevers() {
     return QStringLiteral(R"GUIDE(
 ### The tools
-1. generate_midi - one run, 8 variants. Returns the jobId, the seed the Space
-   used, and per variant the new notes, first/last bar and per channel the
-   note count, lowest/highest note, the maximum polyphony, distinctPitches and
+1. generate_midi - one run, 8 variants (Orpheus: 10). Returns the jobId, the
+   seed that was used, and per variant the new notes, first/last bar and per
+   channel the note count, lowest/highest note, the maximum polyphony, distinctPitches and
    repeatsFigureOfNotes (the channel repeats a figure of that many notes all
    the time: 1-4 is a loop/ostinato, not a melody), for the drums drumParts
    (kick, snare, hats, cymbals, toms); octaveDoublings (a line copied in
@@ -208,8 +211,9 @@ like this:
 - bars = minutes * bpm / quarter notes per bar (4/4 = 4, 6/8 = 3); 6-14
   sections of 4-16 bars (at most 8 with 5 or more instruments, drums count as
   two); one meter for the whole song; band of 2-8 GM programs.
-- Every compose/continue section is one generator run - tell the user how many
-  before you start; the call takes minutes. "weirdness" (0-1) sets the
+- Every compose, continue and vary section is one generator run (a repeat
+  costs none) - tell the user how many before you start; the call takes
+  minutes. "weirdness" (0-1) sets the
   generator's randomness, "accuracy" (0-1) how strictly variants must match.
   aiPicks lets the editor's language model pick each section's variant (style
   and exclude guide it); userPicks makes the build wait for the user to listen
@@ -227,16 +231,19 @@ like this:
 QString limitNotes() {
     return QStringLiteral(R"GUIDE(
 ### Limits
-- No text conditioning, and no regenerating bars in the middle: it only
-  continues forward from the end of the prompt.
+- No text conditioning, and generate_midi does not regenerate bars in the
+  middle: it only continues forward from the end of the prompt. To rewrite bars
+  in place, point the user to MidiPilot's Creator mode (right-click the bars:
+  Regenerate These Bars with MidiPilot...); for new pitches on the same rhythm,
+  to Re-pitch in the MidiCreator tab (a native Orpheus model).
 - Long outputs drift in style - prefer several shorter steps.
 - A compose result has the model's own tempo, meter and key; bring parts into
   another document with import_tracks_from_document.
 - The Space can be asleep (the first run is slower) or out of quota (the error
-  says so) - tell the user; a Hugging Face provider profile in Settings >
-  MidiPilot AI (base URL https://router.huggingface.co/v1) with "Share this
-  token with the MidiCreator" ticked gives them their own account's quota.
-  Without a ticked profile the runs are anonymous.
+  says so) - tell the user; a Hugging Face provider profile (Settings >
+  MidiPilot AI, base URL https://router.huggingface.co/v1) chosen under "Use
+  the token of" in Settings > MIDI Models gives them their own account's
+  quota. With "Nobody" there the runs are anonymous.
 )GUIDE");
 }
 
@@ -260,9 +267,9 @@ QString modelNotes() {
   General MIDI drums.
 - Instruments a continue section brings in are announced to Orpheus with
   one note each (not part of the result).
-- Levers: temperature 0.1-1.0 (0.9 default), topP; length in notes, at most
-  about 460 per run. No topK; no seed on the Space (results are not
-  reproducible) - a native Orpheus model takes one.
+- Levers: temperature 0.1-1.0 (null = 1.0; a higher value counts as 1.0),
+  topP; length in notes, at most about 460 per run. No topK; no seed on the
+  Space (results are not reproducible) - a native Orpheus model takes one.
 - Prefer midi-composer for quick compose ideas with a chosen drum kit, exact
   key/meter tokens and reproducible seeds.
 

@@ -19,9 +19,17 @@
  * takes it back: by undo while its step is the last one, else note by note -
  * only what the variant put in goes, only what it took out comes back, so an
  * edit made meanwhile (also while the model was writing) stays. "Use This
- * Variant" keeps one, "Keep None" (or closing the window) leaves the bars as
- * they were; the answer goes back to MidiPilot's agent, which waited for it.
- * A document that is closed meanwhile ends the session.
+ * Variant" keeps one, "Keep None" leaves the bars as they were; the answer
+ * goes back to MidiPilot's agent, which waited for it. Closing the window only
+ * hides it - the variants keep waiting, showPickWindow() (the piano roll's
+ * ruler menu) brings it back, MidiPilot's Stop ends the pick. A document that
+ * is closed meanwhile ends the session.
+ *
+ * The prompt is the song as written: muted channels and a solo left on while
+ * listening do not change what is continued. Only when nothing sounds before
+ * the range - also after reaching back over a rest longer than the window -
+ * the bars are composed; any other reason the bars before cannot be the prompt
+ * is an error.
  *
  * A range longer than one run of the model writes is written in parts: the
  * user picks from the first run's variants as above, and when the kept one
@@ -81,6 +89,12 @@ public:
     void cancel();
     /** A session runs (generating or waiting for the pick). */
     bool isBusy() const;
+    /** Brings the pick window back (Close only hides it): with the waiting
+     *  variants, or saying that the model still writes. False when no
+     *  session runs. */
+    bool showPickWindow();
+    /** The document the running session writes into (nullptr = none). */
+    MidiFile *document() const;
     /** Bumped by every start: lets a caller's cancel hit only its own session. */
     int run() const { return _run; }
 

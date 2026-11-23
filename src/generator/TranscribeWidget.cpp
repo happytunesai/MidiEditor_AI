@@ -6,16 +6,19 @@
 #include "MidiModelsSettingsWidget.h"
 #include "NativeModels.h"
 #include "NativeModelsDialog.h"
+#include "NativeRuntime.h"
 #include "SongBuilder.h"
 #include "TranscribeService.h"
 #include "TranscribeTools.h"
 
 #include "../AppPaths.h"
+#include "../gui/ChannelVisibilityManager.h"
 #include "../gui/KnobWidget.h"
 #include "../gui/MainWindow.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
+#include "../midi/MidiTrack.h"
 #include "../protocol/Protocol.h"
 #include "../tool/EventTool.h"
 
@@ -99,6 +102,9 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     connect(service, &TranscribeService::statusChanged, this, [this](const QString &text) { setStatus(text); });
     connect(service, &TranscribeService::progressChanged, this, [this](int percent) { _progress->setValue(percent); });
     connect(service, &TranscribeService::finished, this, &TranscribeWidget::onFinished);
+    // A tool opens its result after this tab has shown it (its handler is connected
+    // later): "Select Unsure" follows the document whenever it is set or cleared.
+    connect(service, &TranscribeService::resultDocumentChanged, this, [this]() { updateUi(); });
     connect(service, &TranscribeService::listened, this, [this, service]() {
         // a tool listened to a recording to compare a document with it: nothing to open
         setStatus(tr("Listened to %1 (%2 readings) for a comparison.")
@@ -136,6 +142,16 @@ void TranscribeWidget::buildUi() {
                              content);
     intro->setWordWrap(true);
     root->addWidget(intro);
+    // A build without ONNX Runtime (macOS, or Windows configured without it) cannot
+    // run the transcriber: said at the top, and nothing offers to download hundreds
+    // of megabytes of models that could never run.
+    _noRuntime = new QLabel(tr("This build of the editor cannot run models on this PC (it was built without ONNX "
+                               "Runtime): transcription is not available."),
+                            content);
+    _noRuntime->setWordWrap(true);
+    _noRuntime->setStyleSheet(QStringLiteral("font-weight: bold;"));
+    _noRuntime->setVisible(!NativeRuntime::built());
+    root->addWidget(_noRuntime);
 
     auto *form = new QFormLayout();
     auto *fileRow = new QHBoxLayout();
@@ -159,8 +175,15 @@ void TranscribeWidget::buildUi() {
     _model = new QComboBox(content);
     _model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     _model->setMinimumContentsLength(12);
+    // The tools transcribe with "the one chosen in the Transcribe tab": the one shown,
+    // not the one of the last run - so the choice is kept the moment it changes.
+    // (rebuildModels() refills the list with signals blocked: no choice is made there.)
+    connect(_model, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
+        if (index >= 0) AppPaths::settings()->setValue(settingsKey("model"), _model->itemData(index).toString());
+    });
     modelRow->addWidget(_model, 1);
     auto *models = new QPushButton(tr("Models..."), content);
+    _models = models;
     models->setToolTip(tr("Models that run inside the editor: download MuScriptor and the beat tracker, or add the "
                           "folder of an export of your own"));
     connect(models, &QPushButton::clicked, this, [this]() {
@@ -486,9 +509,14 @@ void TranscribeWidget::useFoundInstruments() {
 
 void TranscribeWidget::updateUi() {
     const bool busy = TranscribeService::instance()->isBusy();
+    const bool runnable = NativeRuntime::built();
     const bool hasModel = _model->count() > 0;
     const bool listOk = !_only->isChecked() || !checkedInstruments().isEmpty();
-    _noModel->setVisible(!hasModel);
+    _noModel->setVisible(!hasModel && runnable);
+    if (_models) {
+        _models->setEnabled(runnable);
+        if (!runnable) _models->setToolTip(tr("This build of the editor cannot run models on this PC."));
+    }
     _instruments->setEnabled(_only->isChecked() && !busy);
     _useFound->setEnabled(!busy && !TranscribeService::foundInstruments(TranscribeService::instance()->lastResult()).isEmpty());
     _auto->setEnabled(!busy);
@@ -496,7 +524,7 @@ void TranscribeWidget::updateUi() {
     _file->setEnabled(!busy);
     _model->setEnabled(!busy && hasModel);
     const bool beatTracker = !NativeModels::beatTrackerFolder().isEmpty();
-    _noBeatTracker->setVisible(!beatTracker && _detect->isChecked());
+    _noBeatTracker->setVisible(!beatTracker && _detect->isChecked() && runnable);
     _detect->setEnabled(!busy);
     _fixed->setEnabled(!busy);
     _tempoMode->setEnabled(!busy && _detect->isChecked() && beatTracker);
@@ -521,8 +549,10 @@ void TranscribeWidget::updateUi() {
                                            : tr("The tempo the notes are written at: with the song's real tempo they "
                                                 "sit near the grid."))
                      + QLatin1Char('\n') + KnobWidget::usageHint());
-    _start->setEnabled(!busy && hasModel && listOk && !_file->text().trimmed().isEmpty());
-    _start->setToolTip(!listOk ? tr("Check at least one instrument, or let the model decide") : QString());
+    _start->setEnabled(runnable && !busy && hasModel && listOk && !_file->text().trimmed().isEmpty());
+    _start->setToolTip(!runnable ? tr("This build of the editor cannot run models on this PC.")
+                       : !listOk ? tr("Check at least one instrument, or let the model decide")
+                                 : QString());
     _cancel->setEnabled(busy);
     _open->setEnabled(!busy && !TranscribeService::instance()->lastResult().midi.isEmpty());
     _selectUnsure->setEnabled(!busy && TranscribeService::unsureNotes(TranscribeService::instance()->lastResult()) > 0
@@ -575,7 +605,9 @@ void TranscribeWidget::start() {
     request.tempoMap = _tempoMode->currentData().toInt();
     request.quantize = _snap->intValue() > 0;
     request.quantizeStrength = _snap->value() / 100.0;
-    request.beatsPerBar = _meter->currentData().toInt();
+    // only a time signature the tab offers: the combo keeps its value while it is off
+    // (one tempo, or no beat tracker), and that one must not bend the file unseen
+    request.beatsPerBar = _meter->isEnabled() ? _meter->currentData().toInt() : 0;
     request.beatScale = _beatScale->currentData().toDouble();
     request.barShift = _barShift->currentData().toInt();
     request.readings = _readings->intValue();
@@ -631,8 +663,24 @@ void TranscribeWidget::onFinished() {
             text += QLatin1Char(' ') + tr("Snapped %1 % of the way to 1/%2 of a beat.")
                                            .arg(int(r.request.quantizeStrength * 100.0 + 0.5)).arg(r.subdivision);
         else if (r.request.quantize) text += QLatin1Char(' ') + tr("Not snapped: the notes sit on no clear subdivision.");
+        if (r.notesMergedBySnap > 0)
+            text += QLatin1Char(' ') + tr("Snapping put %n note(s) onto the next one of the same key: they are one "
+                                          "note in the file.", nullptr, r.notesMergedBySnap);
     } else if (!r.tempoNote.isEmpty()) {
         text += QLatin1Char('\n') + r.tempoNote;
+        if (r.request.tempo == TranscribeService::Request::Tempo::Detect && r.request.beatsPerBar > 0)
+            text += QLatin1Char(' ') + tr("The bars are %1/4, as asked.").arg(r.beatsPerBar);
+    }
+    // more instruments than channels: the ones with the fewest notes share a track
+    for (const TranscribeMidi::Track &t : r.tracks) {
+        if (t.programs.size() < 2) continue;
+        QStringList shared;
+        for (int program : t.programs) {
+            const QString id = MuScriptorTokens::instrumentIdForProgram(program, false);
+            shared << (id.isEmpty() ? tr("program %1").arg(program) : MuScriptorTokens::instrumentLabel(id));
+        }
+        text += QLatin1Char('\n') + tr("More instruments than MIDI channels: %1 share the track \"%2\", which plays "
+                                       "them all with one sound.").arg(shared.join(QStringLiteral(", ")), t.name);
     }
     if (!r.instrumentsFound.isEmpty()) {
         QStringList labels;
@@ -663,6 +711,9 @@ void TranscribeWidget::onFinished() {
     }
     if (r.unfinishedChunks > 0)
         text += QLatin1Char('\n') + tr("%n passage(s) were too dense for the model to finish.", nullptr, r.unfinishedChunks);
+    if (r.invalidChunks > 0)
+        text += QLatin1Char('\n') + tr("%n passage(s) gave the model no usable numbers and have no notes - the audio "
+                                       "file may be damaged there.", nullptr, r.invalidChunks);
     if (!r.deviceNote.isEmpty()) text += QLatin1Char('\n') + r.deviceNote;
     // everything on the piano although the model was free to choose: the list helps
     if (r.request.instruments.isEmpty() && r.tracks.size() == 1 && !r.tracks.first().drums && r.tracks.first().program == 0)
@@ -706,21 +757,38 @@ void TranscribeWidget::selectUnsure() {
     TranscribeMidi::Options written;
     written.readings = r.mergedReadings;
     const int full = TranscribeMidi::velocityFor(r.mergedReadings, written);   // what every reading had
+    // the unsure notes the editor can select: one on a hidden channel or track is skipped
+    // by the selection (and said so), so it is not counted as selected
     QList<MidiEvent *> unsure;
+    int hidden = 0;
     for (int channel = 0; channel < 16; ++channel) {
         const QMultiMap<int, MidiEvent *> *events = file->channel(channel)->eventMap();
         for (auto it = events->constBegin(); it != events->constEnd(); ++it) {
             NoteOnEvent *note = dynamic_cast<NoteOnEvent *>(it.value());
-            if (note && note->velocity() < full) unsure << note;
+            if (!note || note->velocity() >= full) continue;
+            if (!ChannelVisibilityManager::instance().isChannelVisible(note->channel())
+                || (note->track() && note->track()->hidden())) {
+                ++hidden;
+                continue;
+            }
+            unsure << note;
         }
+    }
+    if (unsure.isEmpty()) {
+        // nothing to select: no undo step either (a new one would drop the redo history
+        // and mark the document changed for nothing)
+        setStatus(hidden > 0 ? tr("The %n unsure note(s) are on hidden channels or tracks - show them to select "
+                                  "them.", nullptr, hidden)
+                             : tr("No note of the transcription is below full velocity (%1) any more.").arg(full));
+        return;
     }
     file->protocol()->startNewAction(tr("Select unsure notes"));
     EventTool::batchSelectEvents(unsure);
     file->protocol()->endAction();
-    setStatus(unsure.isEmpty()
-                  ? tr("No note of the transcription is below full velocity (%1) any more.").arg(full)
-                  : tr("%n unsure note(s) selected (velocity below %1) - play them, look at them in the velocity "
-                       "lane, or ask MidiPilot about \"the selected notes\".", nullptr, int(unsure.size())).arg(full));
+    QString text = tr("%n unsure note(s) selected (velocity below %1) - play them, look at them in the velocity "
+                      "lane, or ask MidiPilot about \"the selected notes\".", nullptr, int(unsure.size())).arg(full);
+    if (hidden > 0) text += QLatin1Char(' ') + tr("%n more on hidden channels or tracks were left out.", nullptr, hidden);
+    setStatus(text);
 }
 
 void TranscribeWidget::showEvent(QShowEvent *event) {

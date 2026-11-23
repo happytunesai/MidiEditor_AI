@@ -52,6 +52,13 @@ QString settingsKey(const char *name) {
     return QStringLiteral("Generator/") + QLatin1String(name);
 }
 
+/** What Cancel does for a run of a model that runs on this PC or on a Space. */
+QString cancelTip(bool onThisPc) {
+    return onThisPc ? MidiCreatorWidget::tr("Stops the run on this PC at its next step.")
+                    : MidiCreatorWidget::tr("Stops waiting. The Space finishes the run anyway and it still counts "
+                                            "against the GPU quota.");
+}
+
 } // namespace
 
 MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
@@ -59,6 +66,7 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
     buildUi();
     loadSettings();
     updateModeUi();
+    updateModelUi();
 
     // The jobs belong to GeneratorService: this tab also follows the runs
     // MidiPilot or an MCP client starts.
@@ -166,6 +174,7 @@ void MidiCreatorWidget::buildUi() {
         // MidiPilot's Creator mode and the generator tools run the model this
         // list shows.
         ModelChoice::setChosen(ModelChoice::Purpose::Generate, _model->currentData().toString());
+        updateModelUi();
         updateSourceInfo();
     });
     root->addLayout(modelForm);
@@ -174,9 +183,16 @@ void MidiCreatorWidget::buildUi() {
     _modeContinue = new QRadioButton(tr("Continue"), content);
     _modeCompose = new QRadioButton(tr("Compose new"), content);
     _modeRepitch = new QRadioButton(tr("Re-pitch"), content);
-    _modeRepitch->setToolTip(tr("New pitches for the selected notes, chosen by Orpheus on this PC from "
-                                "the music around them: rhythm, lengths, velocities and instruments "
-                                "stay (a native Orpheus model)."));
+    if (NativeBackend::available()) {
+        _modeRepitch->setToolTip(tr("New pitches for the selected notes, chosen by Orpheus on this PC from "
+                                    "the music around them: rhythm, lengths, velocities and instruments "
+                                    "stay (a native Orpheus model)."));
+    } else {
+        // re-pitching runs only with a model on this PC
+        _modeRepitch->setEnabled(false);
+        _modeRepitch->setToolTip(tr("Re-pitching needs an Orpheus model running on this PC, and this build has no "
+                                    "ONNX Runtime to run one."));
+    }
     auto *modeGroup = new QButtonGroup(this);
     modeGroup->addButton(_modeContinue);
     modeGroup->addButton(_modeCompose);
@@ -337,8 +353,7 @@ void MidiCreatorWidget::buildUi() {
     auto *buttonRow = new QHBoxLayout();
     _generateButton = new QPushButton(tr("Generate"), content);
     _cancelButton = new QPushButton(tr("Cancel"), content);
-    _cancelButton->setToolTip(tr("Stops waiting. The Space finishes the run anyway and "
-                                 "it still counts against the GPU quota."));
+    // (its tool tip follows the chosen model: updateModelUi())
     buttonRow->addWidget(_generateButton, 1);
     buttonRow->addWidget(_cancelButton);
     root->addLayout(buttonRow);
@@ -420,9 +435,10 @@ void MidiCreatorWidget::loadSettings() {
     // (the server addresses are edited on the Settings page; GeneratorService reads them)
     _serverUrl = s->value(settingsKey("space_url")).toString().trimmed();
     const QString savedMode = s->value(settingsKey("mode")).toString();
-    (savedMode == QLatin1String("compose")   ? _modeCompose
-     : savedMode == QLatin1String("repitch") ? _modeRepitch
-                                             : _modeContinue)->setChecked(true);
+    // (re-pitching is not there without the runtime for a model on this PC)
+    (savedMode == QLatin1String("compose")                                     ? _modeCompose
+     : savedMode == QLatin1String("repitch") && NativeBackend::available() ? _modeRepitch
+                                                                               : _modeContinue)->setChecked(true);
     _contextBars->setValue(s->value(settingsKey("repitch_context_bars"), 8).toInt());
     _bars->setValue(s->value(settingsKey("bars"), 8).toInt());
     _length->setValue(s->value(settingsKey("gen_events"), 256).toInt());
@@ -707,12 +723,14 @@ void MidiCreatorWidget::rebuildModels(bool preferSaved) {
     if (NativeBackend::available()) {
         for (const NativeModels::Model &m : NativeModels::generators()) {
             _model->addItem(m.name, m.name);
+            // (processor or graphics card: the Settings page "MIDI Models" decides)
             const QString what = m.family == NativeModels::Family::Orpheus
-                                     ? tr("Orpheus Music Transformer inside the editor on this PC's processor: "
-                                          "10 variants, the strongest continuation; no Python, no server, no "
-                                          "quota; top-k does not apply.")
-                                     : tr("Runs inside the editor on this PC's processor: 8 variants, no Python, "
-                                          "no server, no quota.");
+                                     ? tr("Orpheus Music Transformer inside the editor on this PC (processor or "
+                                          "graphics card, as set in Settings > MIDI Models): 10 variants, the "
+                                          "strongest continuation; no Python, no server, no quota; top-k does not "
+                                          "apply.")
+                                     : tr("Runs inside the editor on this PC (processor or graphics card, as set in "
+                                          "Settings > MIDI Models): 8 variants, no Python, no server, no quota.");
             _model->setItemData(_model->count() - 1, what + QLatin1Char('\n') + QDir::toNativeSeparators(m.folder),
                                 Qt::ToolTipRole);
             _model->setItemData(_model->count() - 1, m.family == NativeModels::Family::Orpheus, kNativeOrpheusRole);
@@ -738,6 +756,51 @@ void MidiCreatorWidget::rebuildModels(bool preferSaved) {
     }
     if (index < 0 && schema.valid) index = _model->findData(schema.defaultModel);
     _model->setCurrentIndex(qMax(0, index));
+    updateModelUi(); // (the signal is blocked here)
+}
+
+void MidiCreatorWidget::updateModelUi() {
+    if (!_model || !_temperature || !_topK || !_seed || !_cancelButton) {
+        return; // the list is filled before the knobs exist
+    }
+    const QString model = _model->currentData().toString();
+    const bool orpheus = OrpheusBackend::isOrpheusModel(model);
+    const bool onThisPc = ModelChoice::runsOnThisPc(model);
+    // Orpheus chooses from the likeliest events by top-p alone: top-k does
+    // nothing there. Its Space takes no seed either; on this PC it does.
+    _topK->setEnabled(!orpheus);
+    _topK->setToolTip((orpheus ? tr("Orpheus does not use top-k: it chooses by top-p alone.")
+                               : tr("Only this many of the most likely next events are considered."))
+                      + QLatin1Char('\n') + KnobWidget::usageHint());
+    const bool seedApplies = !orpheus || onThisPc;
+    _seed->setEnabled(seedApplies);
+    _seed->setToolTip(seedApplies ? tr("The same seed with the same settings and prompt repeats a run; random = a "
+                                       "new one every time.")
+                                  : tr("The Orpheus Space chooses its own seed: a run cannot be repeated with it."));
+    // Orpheus takes temperatures up to 1.0 (Space and this PC alike): a knob
+    // that went further would promise wilder runs that never come. A higher
+    // value the user set comes back with a model that takes it.
+    const double cap = orpheus ? 1.0 : 1.2;
+    if (orpheus && _temperature->value() > cap + 1e-9) {
+        _temperatureAboveCap = _temperature->value();
+    }
+    _temperature->setRange(0.1, cap);
+    if (!orpheus && _temperatureAboveCap > 0.0) {
+        if (qAbs(_temperature->value() - 1.0) < 1e-9) {
+            _temperature->setValue(_temperatureAboveCap); // left where the cap put it
+        }
+        _temperatureAboveCap = -1.0;
+    }
+    QString temperatureTip = tr("How freely the model chooses: lower stays closer to the prompt and the style, "
+                                "higher takes more chances.");
+    if (orpheus) {
+        temperatureTip += QLatin1Char(' ');
+        temperatureTip += tr("Orpheus takes at most 1.0.");
+    }
+    _temperature->setToolTip(temperatureTip + QLatin1Char('\n') + KnobWidget::usageHint());
+    if (!GeneratorService::instance()->isBusy()) {
+        _cancelButton->setToolTip(cancelTip(onThisPc)); // (while a job runs, its model decides: onJobStarted)
+    }
 }
 
 void MidiCreatorWidget::fillChoices() {
@@ -779,6 +842,10 @@ bool MidiCreatorWidget::selectNativeOrpheus() {
 }
 
 void MidiCreatorWidget::prepareRepitchSelection() {
+    if (!NativeBackend::available()) {
+        setStatus(_modeRepitch->toolTip(), true); // no model can run on this PC in this build
+        return;
+    }
     _modeRepitch->setChecked(true);
     const bool wasOrpheus = currentIsNativeOrpheus();
     if (!selectNativeOrpheus()) {
@@ -855,6 +922,12 @@ void MidiCreatorWidget::updateSourceInfo() {
         _sourceInfo->setText(notes > 0
             ? tr("The %1 selected notes are the prompt; the model continues after them.").arg(notes)
             : tr("Select the notes to continue (the selection is read when you click Generate)."));
+        return;
+    }
+    if (_file->cursorTick() <= 0) {
+        // nothing before the very start: said now, not only after Generate
+        _sourceInfo->setText(tr("The cursor is at the very start: there is nothing before it to continue. Move it "
+                                "after the music (or right-click the ruler there)."));
         return;
     }
     int barStart = 0, barEnd = 0;
@@ -1031,6 +1104,10 @@ void MidiCreatorWidget::onJobStarted(int jobId) {
     _variantList->clear();
     setBusy(true);
     const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    if (job) {
+        // what Cancel does depends on where this run is, whoever started it
+        _cancelButton->setToolTip(cancelTip(ModelChoice::runsOnThisPc(job->request.model)));
+    }
     if (job && job->source != tr("the MidiCreator tab")) {
         setStatus(tr("%1 started a generation (job #%2)...").arg(job->source).arg(jobId));
     }
@@ -1243,6 +1320,10 @@ void MidiCreatorWidget::fillChoicesAfterJob() {
 void MidiCreatorWidget::setBusy(bool busy) {
     _generateButton->setEnabled(!busy);
     _cancelButton->setEnabled(busy);
+    if (!busy) {
+        // nothing runs: Cancel would stop a run of the chosen model
+        _cancelButton->setToolTip(cancelTip(ModelChoice::runsOnThisPc(_model->currentData().toString())));
+    }
     _progress->setVisible(busy);
     if (busy) {
         _progress->setRange(0, 0);

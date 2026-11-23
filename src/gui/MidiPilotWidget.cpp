@@ -1558,13 +1558,36 @@ bool MidiPilotWidget::prepareCreatorPrompt(const QString &draft, const QString &
     if (creator < 0 || !isConfigured() || _client->isBusy() || (_agentRunner && _agentRunner->isRunning())) {
         return false;
     }
-    if (_modeCombo->currentIndex() != creator) {
-        _modeCombo->setCurrentIndex(creator); // a chat of the other mode starts anew
+    const int previousMode = _modeCombo->currentIndex();
+    if (previousMode != creator) {
+        _modeCombo->setCurrentIndex(creator); // a chat of the other mode starts anew (asked first)
+        if (!_conversationHistory.isEmpty()) {
+            // The user kept the chat: the Creator would go on in the other
+            // mode's conversation. The mode stays what it was.
+            const QSignalBlocker block(_modeCombo);
+            _modeCombo->setCurrentIndex(previousMode);
+            AppPaths::settings()->setValue(QStringLiteral("AI/mode"), currentMode());
+            return false;
+        }
     }
     if (!hint.isEmpty()) {
         addChatBubble(QStringLiteral("system"), hint);
     }
-    _inputField->setPlainText(draft);
+    // An unsent text in the input is the user's: kept behind the draft, not
+    // replaced. Only an earlier draft of these entries that was not touched
+    // since (or the draft part in front of what the user typed after it) is
+    // replaced by the new one.
+    static const char *kDraftProperty = "creatorDraft";
+    const QString unsent = _inputField->toPlainText();
+    const QString lastDraft = _inputField->property(kDraftProperty).toString();
+    QString text = draft;
+    if (!lastDraft.isEmpty() && unsent.startsWith(lastDraft)) {
+        text += unsent.mid(lastDraft.size());
+    } else if (!unsent.trimmed().isEmpty()) {
+        text += unsent;
+    }
+    _inputField->setProperty(kDraftProperty, draft);
+    _inputField->setPlainText(text);
     QTextCursor cursor = _inputField->textCursor();
     cursor.movePosition(QTextCursor::End);
     _inputField->setTextCursor(cursor);

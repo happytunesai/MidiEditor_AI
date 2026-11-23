@@ -102,6 +102,10 @@ private:
     /** The model list: the Space's (or its default), Orpheus, the installed
      *  native models; keeps the current choice unless \a preferSaved. */
     void rebuildModels(bool preferSaved);
+    /** The controls and texts that depend on where and with what the chosen
+     *  model runs: Orpheus has no top-k and takes temperatures up to 1.0, its
+     *  Space no seed; Cancel stops a run on this PC but not on a Space. */
+    void updateModelUi();
     void updateModeUi();
     void updateSourceInfo();
     void takeInstrumentsFromDocument();
@@ -147,6 +151,9 @@ private:
     int _startNoteJob = 0;
     /// The job whose variants the list shows (GeneratorService keeps the data).
     int _shownJobId = 0;
+    /// The temperature the user set above Orpheus' 1.0, given back when a
+    /// model that takes it is chosen again (-1 = none).
+    double _temperatureAboveCap = -1.0;
 
     // UI
     QLabel *_spaceStatus = nullptr;

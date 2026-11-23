@@ -9,7 +9,9 @@
  *     are cut there, one track per channel in channel order with the program
  *     in effect, tempo/meter/key at tick 0; the SMF loads back into MidiFile.
  *  3. build(): whole bars are dropped from the front to fit the event budget.
- *  4. build(): selection-only and muted tracks.
+ *  4. build(): selection-only and muted tracks; "nothing audible" told apart
+ *     from the other failures; skipMuted off hears muted and solo-silenced
+ *     channels too.
  *  5. plan(): prompt notes found and left out, output channels mapped back by
  *     prompt-note votes and by track order, an unmappable channel dropped,
  *     notes only; targetTick() rescales and offsets; TrackImport::apply puts
@@ -312,6 +314,58 @@ private slots:
         QVERIFY2(unmuted.ok, qPrintable(unmuted.error));
         QCOMPARE(unmuted.channels, QList<int>({0}));
         QCOMPARE(unmuted.notes.size(), 16);
+    }
+
+    // Only "no note in the window" is nothingAudible - the one failure after
+    // which a caller may look further back or write new material; a prompt
+    // too dense for the model is a failure of its own. With skipMuted off (the
+    // Song Builder: a build hears the song it wrote) muted tracks and a
+    // channel a solo silences still play in the prompt.
+    void build_nothingAudibleAndSkipMuted() {
+        Song s = makeSong();
+        MidiSnippet::Options rest;
+        rest.startTick = 4 * 768; // bars 5-6: no note starts there
+        rest.endTick = 6 * 768;
+        const MidiSnippet::Result silent = MidiSnippet::build(s.f, rest);
+        QVERIFY(!silent.ok);
+        QVERIFY(silent.nothingAudible);
+
+        MidiSnippet::Options all;
+        all.startTick = 0;
+        all.endTick = 4 * 768;
+        all.maxEvents = 3; // not even the last bar fits
+        const MidiSnippet::Result tooDense = MidiSnippet::build(s.f, all);
+        QVERIFY(!tooDense.ok);
+        QVERIFY(!tooDense.nothingAudible);
+        all.maxEvents = 480;
+
+        // every track muted: nothing audible - unless muting is not asked for
+        s.melody->setMuted(true);
+        s.strings->setMuted(true);
+        const MidiSnippet::Result muted = MidiSnippet::build(s.f, all);
+        QVERIFY(!muted.ok);
+        QVERIFY(muted.nothingAudible);
+        all.skipMuted = false;
+        const MidiSnippet::Result heard = MidiSnippet::build(s.f, all);
+        QVERIFY2(heard.ok, qPrintable(heard.error));
+        QCOMPARE(heard.channels, QList<int>({0, 3}));
+        QCOMPARE(heard.notes.size(), 20);
+        s.melody->setMuted(false);
+        s.strings->setMuted(false);
+
+        // a solo on the strings mutes the melody's channel
+        s.f->protocol()->startNewAction(QStringLiteral("Solo"));
+        s.f->channel(3)->setSolo(true);
+        s.f->protocol()->endAction();
+        all.skipMuted = true;
+        const MidiSnippet::Result soloed = MidiSnippet::build(s.f, all);
+        QVERIFY2(soloed.ok, qPrintable(soloed.error));
+        QCOMPARE(soloed.channels, QList<int>({3}));
+        all.skipMuted = false;
+        const MidiSnippet::Result whole = MidiSnippet::build(s.f, all);
+        QVERIFY2(whole.ok, qPrintable(whole.error));
+        QCOMPARE(whole.channels, QList<int>({0, 3}));
+        QCOMPARE(whole.notes.size(), 20);
     }
 
     void plan_mapsChannelsBackAndKeepsNewNotesOnly() {

@@ -12,9 +12,10 @@
  *    compose -> one generation with the section's instruments, placed at its
  *    bar; continue -> the last bars of the song continued; repeat -> a copy of
  *    an earlier section (no generation). Each section is one undo step (a
- *    variation too: the bars it takes over and the new part are joined); the
- *    section markers come last.
- * 3. Per section the 8 variants are scored (SongPlan::scoreVariant) and, if
+ *    variation too: the bars it takes over and the new part are joined), its
+ *    marker included - a stopped build keeps the markers of the sections it
+ *    built, and an undo takes back one section with its marker.
+ * 3. Per section the variants are scored (SongPlan::scoreVariant) and, if
  *    asked, the language model picks one from their summaries and the
  *    section's intent. Or the user picks (Song Plan tab): the build waits,
  *    each variant can be put into the song for listening (previewVariant(),
@@ -130,12 +131,38 @@ public:
         return double(qMax(0, prompt.endTick - prompt.startTick)) / double(qMax(1, prompt.ticksPerQuarter));
     }
 
+    /** What a continue or vary section does with the prompt built from the
+     *  bars before it (\a fromSongStart: the window already starts at the
+     *  song's first bar). */
+    enum class PromptOutcome {
+        Continue,         ///< the prompt is usable
+        LookFurtherBack,  ///< no note in the window (a rest): try from the song's start
+        Compose,          ///< no note in the whole song before it: new material
+        Fail              ///< any other failure (a prompt too dense for the model): the build stops
+    };
+    /** Only "nothing audible" turns a section into new material - and only
+     *  after the whole song before it was heard: a long rest before a section
+     *  is not a reason to forget the song. Pure. */
+    static PromptOutcome promptOutcome(const MidiSnippet::Result &prompt, bool fromSongStart) {
+        if (prompt.ok) {
+            return PromptOutcome::Continue;
+        }
+        if (!prompt.nothingAudible) {
+            return PromptOutcome::Fail;
+        }
+        return fromSongStart ? PromptOutcome::Compose : PromptOutcome::LookFurtherBack;
+    }
+
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
                const QString &source, QString *error);
     /** Continues a stopped or failed build at the section where it stopped. */
     bool resume(QString *error);
-    /** Stops after the current step (the running generation is cancelled). */
+    /** Stops at once: the section being generated (or picked by the language
+     *  model) is dropped, and resume() generates it again. A section whose
+     *  end is being filled keeps what it has (resume() goes on with the next
+     *  one); a waiting pick's variant leaves the song, and resume() offers
+     *  the same variants again. */
     void stop();
 
     bool isRunning() const;
@@ -175,8 +202,11 @@ signals:
     void songAboutToChange();
     /** A plan request went out: to \a model, what was asked for (the brief as
      *  sent, or - \a change - the change in words), by \a source (empty = the
-     *  Song Plan tab). */
-    void planRequested(const QString &model, const QString &request, bool change, const QString &source);
+     *  Song Plan tab). \a basePlanJson: the plan a change starts from - the
+     *  one that was sent, which an MCP client may have edited itself (empty
+     *  for a new plan). */
+    void planRequested(const QString &model, const QString &request, bool change, const QString &source,
+                       const QString &basePlanJson);
     /** A plan was asked for with \a brief by \a source (empty = the Song Plan
      *  tab): the tab takes over the fields of a request from elsewhere. */
     void planBrief(const SongPlan::Brief &brief, const QString &source);
@@ -244,9 +274,12 @@ private:
     QString variantLabel(int variant) const;
     /** The band channels a composed variant of \a section is placed on. */
     QSet<int> composeBand(const SongPlan::Section &section) const;
-    /** The channels of a continuation that are kept (the section's own band);
-     *  empty = all of them. What placeVariant() places is what is scored. */
+    /** The channels of a continuation that are kept (the section's own band,
+     *  a variation's the original's); empty = all of them. What
+     *  placeVariant() places is what is scored. */
     QSet<int> keptChannels() const;
+    /** The section's marker into its undo step (_sectionStep, started). */
+    void addSectionMarker(int tick, const QString &name);
     /** The song's tab was closed: the build ends (its job is cancelled). */
     void onSongGone();
     /** Ends waiting for a pick (stop, failure); \a keep: Resume offers it again. */
@@ -284,7 +317,7 @@ private:
     bool _composing = true;            ///< compose (also when continue had nothing to continue)
     int _varyFrom = -1;                ///< vary: where the original starts (song ticks); -1 = no vary
     int _varyKeepTicks = 0;            ///< vary: the original's bars taken over, in song ticks
-    QSet<int> _sectionChannels;        ///< continue with its own band: the channels that play
+    QSet<int> _sectionChannels;        ///< continue with its own band, vary: the channels that play
     int _runBars = 0;                  ///< bars one run fills when that is less than the section needs; 0 = enough
     int _runVoices = 0;                ///< voices the section's run was budgeted for (its density)
     QVector<double> _songProfile;      ///< pitch classes of the song so far (continuity score)

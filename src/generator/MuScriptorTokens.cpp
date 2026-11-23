@@ -244,13 +244,14 @@ void OpenNoteTracker::feed(int token, QList<Action> *actions) {
     }
 }
 
-void OpenNoteTracker::finish(QList<Action> *actions) {
+void OpenNoteTracker::finish(QList<Action> *actions, double endSeconds) {
     if (_chunkStarted && _inPrologue) {
         endAll(_seekTime, actions);
         return;
     }
     for (const auto &entry : _open)
-        actions->append({Action::End, entry.first.first, entry.first.second, entry.second + kMinNoteSeconds});
+        actions->append({Action::End, entry.first.first, entry.first.second,
+                         std::max(entry.second + kMinNoteSeconds, endSeconds)});
     _open.clear();
 }
 

@@ -71,8 +71,8 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
 
     auto *layout = new QVBoxLayout(this);
     auto *intro = new QLabel(
-        tr("Models that run inside the editor, on this PC's processor - no Python, no server, no quota, "
-           "nothing leaves the PC. You choose which: they come from their authors' Hugging Face pages "
+        tr("Models that run inside the editor, on this PC (processor or graphics card) - no Python, no server, "
+           "no quota, nothing leaves the PC. You choose which: they come from their authors' Hugging Face pages "
            "into %1, nothing is downloaded unasked. Sizes, licenses and availability are read live from "
            "Hugging Face. Any midi-composer ONNX export works: search for more, enter a repo id, or add "
            "a folder of your own. Orpheus, the transcription model MuScriptor and its beat tracker are "
@@ -145,8 +145,10 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     layout->addLayout(row1);
     auto *row2 = new QHBoxLayout();
     _addButton = new QPushButton(tr("Add folder..."), this);
-    _addButton->setToolTip(tr("A folder with model_base.onnx and model_token.onnx (and config.json) of a "
-                              "midi-composer-family model - e.g. a smaller quantised copy"));
+    _addButton->setToolTip(tr("A folder of an ONNX model export: midi-composer (model_base.onnx, model_token.onnx, "
+                              "config.json - e.g. a smaller quantised copy), Orpheus (orpheus.onnx), MuScriptor "
+                              "(frontend.onnx, decoder.onnx, muscriptor.json) or the beat tracker Beat This! "
+                              "(beat_frontend.onnx, beat_model.onnx, beat_this.json)"));
     _removeButton = new QPushButton(tr("Remove from list"), this);
     _removeButton->setToolTip(tr("Your own folder or a model you added - files on disk stay"));
     _folderButton = new QPushButton(tr("Open folder"), this);
@@ -580,11 +582,15 @@ void NativeModelsDialog::updateButtons() {
     // so a row that is still being asked about cannot be downloaded yet
     const bool downloadable = row && !row->own && !installed && !_infoError.contains(row->entry.repo.toLower())
                               && NativeModels::canDownload(row->entry, info);
-    _downloadButton->setEnabled(!busy && downloadable);
+    // A build without ONNX Runtime runs none of these: nothing is offered for download
+    // (hundreds of megabytes that could never run), and no folder is added for it.
+    const bool runnable = NativeRuntime::built();
+    _downloadButton->setEnabled(runnable && !busy && downloadable);
+    _downloadButton->setToolTip(runnable ? QString() : tr("This build of the editor cannot run models on this PC."));
     _cancelButton->setEnabled(busy);
     _deleteButton->setEnabled(!busy && row && !row->own && installed);
     _pageButton->setEnabled(row && !row->own);
-    _addButton->setEnabled(!busy);
+    _addButton->setEnabled(runnable && !busy);
     _removeButton->setEnabled(row && (row->own || row->found || (!row->entry.builtIn && !installed)));
     if (!row) {
         _details->clear();
@@ -605,12 +611,14 @@ void NativeModelsDialog::updateButtons() {
     }
     if (info.ok && !info.lastModified.isEmpty()) text += QLatin1Char(' ') + tr("Updated %1.").arg(info.lastModified.left(10));
     if (installed) text += QLatin1Char(' ') + tr("Folder: %1").arg(QDir::toNativeSeparators(row->folder));
+    if (!runnable)
+        text += QLatin1Char(' ') + tr("This build of the editor cannot run models on this PC, so it downloads none.");
     _details->setText(text);
 }
 
 void NativeModelsDialog::download() {
     const Row *row = currentRow();
-    if (!row || row->own || downloading()) return;
+    if (!row || row->own || downloading() || !NativeRuntime::built()) return;   // the button is off then
     const NativeModels::CatalogEntry entry = row->entry;
     const bool found = row->found;   // the row is gone once a dialog has run
     if (!NativeModels::canDownload(entry, _info.value(entry.repo.toLower()))) return;   // the button is off then
@@ -1064,7 +1072,9 @@ void NativeModelsDialog::deleteModel() {
 }
 
 void NativeModelsDialog::addFolder() {
-    const QString dir = QFileDialog::getExistingDirectory(this, tr("Folder of a midi-composer ONNX model"));
+    if (!NativeRuntime::built()) return;   // the button is off then
+    const QString dir = QFileDialog::getExistingDirectory(
+        this, tr("Folder of an ONNX model (midi-composer, Orpheus, MuScriptor, Beat This!)"));
     if (dir.isEmpty()) return;
     const QString why = NativeModels::instance()->addCustomFolder(dir);
     if (!why.isEmpty()) {

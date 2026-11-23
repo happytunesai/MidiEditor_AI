@@ -183,11 +183,17 @@ void TranscribeService::appendMono(const void *data, qsizetype frames, int chann
         break;
     }
     case QAudioFormat::Float: {
+        // A damaged float file can hold NaN or infinite samples. The resampler would
+        // spread one over its neighbours and the model would read a whole chunk of
+        // not-a-number: such a sample is silence instead.
         const auto *p = static_cast<const float *>(data);
         for (qsizetype i = 0; i < frames; ++i) {
             float sum = 0.0f;
-            for (int c = 0; c < channels; ++c) sum += *p++;
-            out[i] = sum * scale;
+            for (int c = 0; c < channels; ++c) {
+                const float v = *p++;
+                if (std::isfinite(v)) sum += v;
+            }
+            out[i] = std::isfinite(sum) ? sum * scale : 0.0f;
         }
         break;
     }
@@ -352,10 +358,20 @@ QStringList TranscribeService::foundInstruments(const Result &result) {
     if (!result.instrumentsFound.isEmpty()) return result.instrumentsFound;
     QStringList ids;
     for (const TranscribeMidi::Track &t : result.tracks) {
-        const QString id = MuScriptorTokens::instrumentIdForProgram(t.program, t.drums);
-        if (!id.isEmpty() && !ids.contains(id)) ids << id;
+        // the shared track holds several instruments: every one of them played
+        const QList<int> programs = t.programs.isEmpty() ? QList<int>{t.program} : t.programs;
+        for (int program : programs) {
+            const QString id = MuScriptorTokens::instrumentIdForProgram(program, t.drums);
+            if (!id.isEmpty() && !ids.contains(id)) ids << id;
+        }
     }
     return ids;
+}
+
+void TranscribeService::setResultDocument(QObject *document) {
+    if (_resultDocument.data() == document) return;
+    _resultDocument = document;
+    emit resultDocumentChanged();
 }
 
 int TranscribeService::unsureNotes(const Result &result) {
@@ -655,11 +671,13 @@ void TranscribeService::onDecoded() {
                         scoutNotes = notes;
                         // a reading that votes counts with the passages it could not finish
                         if (readings >= 3) r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
+                        r.invalidChunks = std::max(r.invalidChunks, one.invalidChunks);
                         continue;
                     }
                     scouting = false;   // nothing found to limit to: an ordinary reading
                 }
                 r.unfinishedChunks = std::max(r.unfinishedChunks, one.unfinishedChunks);
+                r.invalidChunks = std::max(r.invalidChunks, one.invalidChunks);
                 heard << notes;
             }
             if (ok) {
@@ -680,11 +698,6 @@ void TranscribeService::onDecoded() {
                 result.mergedReadings = merged;
                 result.agreement = need;
                 result.drumAgreement = needDrums;
-                if (merged > 1) {
-                    result.notesByVotes = QList<int>(merged, 0);
-                    for (const MuScriptorTokens::Note &n : r.notes)
-                        if (n.votes >= 1 && n.votes <= merged) ++result.notesByVotes[n.votes - 1];
-                }
             }
             if (ok && request.listenOnly) {
                 bool any = false;
@@ -699,7 +712,9 @@ void TranscribeService::onDecoded() {
                 options.title = result.title;
                 options.readings = result.mergedReadings > 1 && request.markUnsure ? result.mergedReadings : 0;
                 result.bpm = options.bpm;
-                result.beatsPerBar = 4;
+                // what the report says is what the file holds: the written notes (snapping
+                // can merge notes and reorder the instruments, and with them the channels)
+                QList<int> votes;
                 if (haveGrid) {
                     const BeatGrid::Options gridOptions = gridOptionsFor(request);
                     if (request.beatsPerBar > 0) {
@@ -708,6 +723,10 @@ void TranscribeService::onDecoded() {
                     }
                     const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed(r.notes, &grid, gridOptions);
                     result.midi = TranscribeMidi::writeTimed(timed, options);
+                    result.tracks = TranscribeMidi::layout(timed);
+                    result.notes = int(timed.notes.size());
+                    result.notesMergedBySnap = std::max(0, int(r.notes.size()) - result.notes);
+                    for (const TranscribeMidi::TimedNote &n : timed.notes) votes << n.votes;
                     result.tempoDetected = true;
                     result.bpm = timed.grid.bpm;
                     result.beatsPerBar = timed.beatsPerBar;
@@ -719,13 +738,31 @@ void TranscribeService::onDecoded() {
                     result.subdivision = timed.grid.subdivision;
                     result.quantized = request.quantize && timed.grid.subdivision > 0;
                 } else {
+                    // A time signature asked for along with "detect" holds when no beat
+                    // was found as well: the bars at the given tempo get that length.
+                    // (Fixed takes none: its file is the recording's own time.)
+                    const bool givenMeter = request.tempo == Request::Tempo::Detect && request.beatsPerBar > 0;
+                    options.beatsPerBar = givenMeter ? request.beatsPerBar : 4;
+                    result.beatsPerBar = options.beatsPerBar;
+                    if (givenMeter) {
+                        result.meterAgreement = 0.0;
+                        result.meterSure = true;
+                    }
                     result.midi = TranscribeMidi::write(r.notes, options);
+                    result.tracks = TranscribeMidi::layout(r.notes);   // write() keeps every note, in order
+                    result.notes = int(r.notes.size());
+                    for (const MuScriptorTokens::Note &n : r.notes) votes << n.votes;
                 }
-                result.tracks = TranscribeMidi::layout(r.notes);
-                result.notes = int(r.notes.size());
+                const int merged = result.mergedReadings;
+                if (merged > 1) {
+                    result.notesByVotes = QList<int>(merged, 0);
+                    for (int v : votes)
+                        if (v >= 1 && v <= merged) ++result.notesByVotes[v - 1];
+                }
                 result.tokens = r.tokens;
                 result.chunks = r.chunks;
                 result.unfinishedChunks = r.unfinishedChunks;
+                result.invalidChunks = r.invalidChunks;
                 if (r.notes.isEmpty()) {
                     ok = false;
                     error = tr("The model found no notes in this recording.");
@@ -758,6 +795,9 @@ void TranscribeService::onDecoded() {
             }
             _result = result;
             _result.elapsedSeconds = _timer.elapsed() / 1000.0;
+            // the tab an older result was opened as is not this one's: whoever opens
+            // this result (the tab, or the tool that started it) sets it again
+            setResultDocument(nullptr);
             emit progressChanged(100);
             emit finished();
         });

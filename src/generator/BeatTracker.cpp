@@ -79,6 +79,16 @@ std::vector<float> BeatTracker::aggregate(const std::vector<std::vector<float>> 
     return piece;
 }
 
+QString BeatTracker::configError(int nFft, int hop, int mels, int fps, int chunk, int border) {
+    if (hop <= 0) return QStringLiteral("hop must be a positive number");
+    if (nFft < hop) return QStringLiteral("n_fft must be at least the hop");
+    if (mels <= 0) return QStringLiteral("mels must be a positive number");
+    if (fps <= 0) return QStringLiteral("fps must be a positive number");
+    if (border < 0) return QStringLiteral("border_frames must not be negative");
+    if (chunk <= 2 * border) return QStringLiteral("chunk_frames must be longer than its two borders");
+    return QString();
+}
+
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
 
 struct BeatTracker::Private {
@@ -180,6 +190,20 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
         *error = QStringLiteral("\"%1\" does not describe a beat-this export for the editor.").arg(configPath(dir));
         return false;
     }
+    // A folder added by hand may hold any numbers: refused here, before the worker
+    // divides by them or plans its chunks with them.
+    const int nFft = cfg.value(QStringLiteral("n_fft")).toInt(1024);
+    const int hop = cfg.value(QStringLiteral("hop")).toInt(441);
+    const int mels = cfg.value(QStringLiteral("mels")).toInt(128);
+    const int fps = cfg.value(QStringLiteral("fps")).toInt(50);
+    const int chunk = cfg.value(QStringLiteral("chunk_frames")).toInt(1500);
+    const int border = cfg.value(QStringLiteral("border_frames")).toInt(6);
+    const QString badConfig = configError(nFft, hop, mels, fps, chunk, border);
+    if (!badConfig.isEmpty()) {
+        *error = QStringLiteral("\"%1\" does not describe a beat-this export for the editor: %2.")
+                     .arg(configPath(dir), badConfig);
+        return false;
+    }
     unload();
     d->deviceNote.clear();
     try {
@@ -223,12 +247,12 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
         d->wantedGpu = gpu;
         d->frontend = std::move(frontend);
         d->model = std::move(model);
-        d->nFft = cfg.value(QStringLiteral("n_fft")).toInt(1024);
-        d->hop = cfg.value(QStringLiteral("hop")).toInt(441);
-        d->mels = cfg.value(QStringLiteral("mels")).toInt(128);
-        d->fps = cfg.value(QStringLiteral("fps")).toInt(50);
-        d->chunk = cfg.value(QStringLiteral("chunk_frames")).toInt(1500);
-        d->border = cfg.value(QStringLiteral("border_frames")).toInt(6);
+        d->nFft = nFft;
+        d->hop = hop;
+        d->mels = mels;
+        d->fps = fps;
+        d->chunk = chunk;
+        d->border = border;
         d->folder = folder;
         return true;
     } catch (const std::exception &e) {
@@ -324,6 +348,13 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
             const int64_t shape[3] = {1, length, mels};
             Ort::Value in = Ort::Value::CreateTensor<float>(cpu, piece.data(), piece.size(), shape, 3);
             std::vector<Ort::Value> out = d->model->Run(runOptions, modelIn, &in, 1, modelOut, 2);
+            // one logit per frame in, as the front end's shape is checked: an export of
+            // another make must not have the copies read past its tensors
+            if (out.size() != 2 || out[0].GetTensorTypeAndShapeInfo().GetElementCount() != size_t(length)
+                || out[1].GetTensorTypeAndShapeInfo().GetElementCount() != size_t(length)) {
+                *error = QStringLiteral("The beat tracker's model returned an unexpected shape.");
+                return false;
+            }
             const float *b = out[0].GetTensorData<float>();
             const float *dn = out[1].GetTensorData<float>();
             beatChunks.emplace_back(b, b + length);

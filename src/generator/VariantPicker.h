@@ -43,6 +43,11 @@ public:
         QString discardText;      ///< e.g. "Keep None"; empty = one must be used
         QString discardTip;
         QString useTip;
+        /** The Close button's tool tip: where the hidden window comes back
+         *  from. Empty = the panel that asked opens it again. Close (and Esc,
+         *  and the window's X) only hide the window; the variants keep
+         *  waiting. */
+        QString closeTip;
     };
 
     virtual ~VariantPicker() = default;

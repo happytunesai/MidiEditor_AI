@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <future>
@@ -52,13 +53,27 @@ std::vector<qint64> MuScriptorGenerator::conditioningRows(const QList<int> &grou
     return rows;
 }
 
-int MuScriptorGenerator::pick(const float *logits, int vocab, const std::vector<char> &forbidden) {
+int MuScriptorGenerator::pick(const float *logits, int vocab, const std::vector<char> &forbidden, bool *invalid) {
     int best = -1;
+    bool allowed = false;
     for (int i = 0; i < vocab; ++i) {
         if (size_t(i) < forbidden.size() && forbidden[size_t(i)]) continue;
+        allowed = true;
+        // NaN compares false with everything: taken as the start it would win every
+        // step (padding, never the end), and the chunk would run to its token limit
+        if (std::isnan(logits[i])) continue;
         if (best < 0 || logits[i] > logits[best]) best = i;
     }
+    if (invalid) *invalid = best < 0 && allowed;
     return best < 0 ? kEos : best;
+}
+
+QString MuScriptorGenerator::configError(int chunkSamples, int frames, int maxTokens, int maxLen) {
+    if (chunkSamples <= 0) return QStringLiteral("chunk_samples must be a positive number");
+    if (frames <= 0) return QStringLiteral("frames must be a positive number");
+    if (maxTokens <= 0) return QStringLiteral("max_tokens must be a positive number");
+    if (maxLen <= frames + maxTokens) return QStringLiteral("max_len leaves no room for the frames and the tokens");
+    return QString();
 }
 
 int MuScriptorGenerator::chunkCount(qint64 samples, int chunkSamples) {
@@ -77,6 +92,9 @@ void MuScriptorGenerator::fillChunk(const std::vector<float> &samples, size_t le
     if (begin >= end) return;
     std::copy_n(samples.begin() + std::ptrdiff_t(begin - leadSilence), end - begin,
                 chunk->begin() + std::ptrdiff_t(begin - from));
+    // a sample that is no number would make every row of the chunk's prefix one
+    for (float &v : *chunk)
+        if (!std::isfinite(v)) v = 0.0f;
 }
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
@@ -110,6 +128,7 @@ struct MuScriptorGenerator::Private {
     int eos = kEos;
     int maxLen = 2560;
     int chunkSamples = 80000;
+    int frames = 501;         ///< mel frames the front end makes of a chunk
     int maxTokens = 2000;
     int datasetNullRow = 1;
     int instrumentRowOffset = 5;
@@ -294,6 +313,19 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         *error = QStringLiteral("\"%1\" does not describe a MuScriptor export for the editor.").arg(configPath(dir));
         return false;
     }
+    // The loop's sizes come from the file: a folder added by hand may hold any numbers,
+    // and one that is zero or does not fit would divide by nothing or read past a buffer.
+    const int maxLen = cfg.value(QStringLiteral("max_len")).toInt(2560);
+    const int chunkSamples = cfg.value(QStringLiteral("chunk_samples")).toInt(80000);
+    // (exports that predate the entry have the original's hop of 160 samples)
+    const int frames = cfg.value(QStringLiteral("frames")).toInt(chunkSamples > 0 ? chunkSamples / 160 + 1 : 0);
+    const int maxTokens = cfg.value(QStringLiteral("max_tokens")).toInt(2000);
+    const QString badConfig = configError(chunkSamples, frames, maxTokens, maxLen);
+    if (!badConfig.isEmpty()) {
+        *error = QStringLiteral("\"%1\" does not describe a MuScriptor export for the editor: %2.")
+                     .arg(configPath(dir), badConfig);
+        return false;
+    }
     unload();
     d->deviceNote.clear();
     try {
@@ -388,9 +420,10 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         d->vocab = kVocab;
         d->bos = cfg.value(QStringLiteral("bos")).toInt(kVocab);
         d->eos = cfg.value(QStringLiteral("eos")).toInt(kEos);
-        d->maxLen = cfg.value(QStringLiteral("max_len")).toInt(2560);
-        d->chunkSamples = cfg.value(QStringLiteral("chunk_samples")).toInt(80000);
-        d->maxTokens = cfg.value(QStringLiteral("max_tokens")).toInt(2000);
+        d->maxLen = maxLen;
+        d->chunkSamples = chunkSamples;
+        d->frames = frames;
+        d->maxTokens = maxTokens;
         d->datasetNullRow = cfg.value(QStringLiteral("dataset_null_row")).toInt(1);
         d->instrumentRowOffset = cfg.value(QStringLiteral("instrument_row_offset")).toInt(5);
         d->instrumentNullRow = cfg.value(QStringLiteral("instrument_null_row")).toInt(6);
@@ -448,7 +481,9 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
     }
     std::vector<qint64> rows =
         conditioningRows(groupsOf(instruments), d->datasetNullRow, d->instrumentRowOffset, d->instrumentNullRow);
-    const int prefixRows = d->chunkSamples / 160 + 1 + int(rows.size());
+    // the rows the front end makes (load() took the number from muscriptor.json); its
+    // output is checked against it before the transformer reads that many
+    const int prefixRows = d->frames + int(rows.size());
     if (prefixRows + 1 + d->maxTokens > d->maxLen) {
         *error = QStringLiteral("Too many instruments for the model's context.");
         return result;
@@ -500,10 +535,12 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
         // thread has ended before anything it reads is gone.
         std::future<std::vector<Ort::Value>> ahead;
 
+        // a chunk's length in seconds is the audio it was cut from
+        const double chunkSeconds = double(d->chunkSamples) / double(kSampleRate);
         for (int i = 0; i < chunks; ++i) {
-            const double seek = i * kChunkSeconds;
+            const double seek = i * chunkSeconds;
             QList<Action> actions;
-            tracker.beginChunk(seek, i + 1 < chunks ? (i + 1) * kChunkSeconds : -1.0, &actions);
+            tracker.beginChunk(seek, i + 1 < chunks ? (i + 1) * chunkSeconds : -1.0, &actions);
             // the notes still sounding are forced as this chunk's opening
             const QList<int> prompt = i > 0 ? tieSection(tracker.openKeys()) : QList<int>();
             if (int(prompt.size()) >= d->maxTokens) {
@@ -528,6 +565,17 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
                     // no thread to be had: the next chunk makes its prefix when its turn comes
                 }
             }
+            // as many rows as the transformer is told it reads, each of the model's width:
+            // an export of another make would have it read past the end of the buffer
+            const std::vector<int64_t> prefixShape = prefix[0].GetTensorTypeAndShapeInfo().GetShape();
+            if (prefixShape.size() != 3 || prefixShape[1] != prefixRows || prefixShape[2] != d->dim) {
+                d->cache.clear();
+                *error = QStringLiteral("The model's front end gave %1 rows where %2 were expected: the export does "
+                                        "not match its muscriptor.json.")
+                             .arg(prefixShape.size() == 3 ? qint64(prefixShape[1]) : qint64(-1))
+                             .arg(prefixRows);
+                return Result();
+            }
             const float *prefixData = prefix[0].GetTensorData<float>();
             // and before the chunk's longest run (the transformer reads the whole prefix)
             if (cancelled({i, chunks, assembler.count(), result.tokens}, true)) return Result();
@@ -538,9 +586,16 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             int length = prefixRows + int(ids.size());
             bool ended = false;
             const int budget = d->maxTokens - int(prompt.size());
+            bool invalid = false;
             for (int step = 0; step < budget; ++step) {
-                const int tok = pick(logits.data(), d->vocab, forbidden);
+                const int tok = pick(logits.data(), d->vocab, forbidden, &invalid);
                 ++result.tokens;
+                if (invalid) {
+                    // no number to pick from: no more steps of this chunk would be either
+                    ++result.invalidChunks;
+                    ended = true;
+                    break;
+                }
                 if (tok == d->eos) {
                     ended = true;
                     break;
@@ -557,8 +612,11 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             assembler.take(actions);
             if (cancelled({i + 1, chunks, assembler.count(), result.tokens}, true)) return Result();
         }
+        // The notes still sounding where the audio ends (it ended in the middle of them,
+        // or the last chunk ran out of tokens) end there - the original ends them 10 ms
+        // after they began, which cuts a chord held into the last second to a click.
         QList<Action> tail;
-        tracker.finish(&tail);
+        tracker.finish(&tail, double(qint64(leadSilence) + qint64(samples.size())) / double(kSampleRate));
         assembler.take(tail);
         d->cache.clear();
         result.notes = assembler.notes();

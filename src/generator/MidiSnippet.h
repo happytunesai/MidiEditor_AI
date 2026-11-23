@@ -18,7 +18,8 @@
  *   generated tracks can be mapped back to the document's channels.
  * - Tempo, meter and key in effect at the window start go to tick 0, changes
  *   inside the window follow at their positions.
- * - Muted tracks and channels stay out.
+ * - Muted tracks and channels stay out (Options::skipMuted; the Song Builder
+ *   turns it off - a build hears the song it wrote, not the listening setup).
  *
  * Read-only on the document: no events are cloned, nothing touches the
  * Protocol or MidiFile::save().
@@ -48,6 +49,7 @@ struct Options {
     QList<MidiEvent *> onlyEvents;
     /** Non-empty: only notes of these tracks feed the prompt. */
     QList<MidiTrack *> onlyTracks;
+    /** Muted tracks and channels (a solo mutes every other channel) stay out. */
     bool skipMuted = true;
     /** Event budget of the model's prompt (notes + program changes + meta). */
     int maxEvents = 480;
@@ -61,6 +63,11 @@ struct Options {
 struct Result {
     bool ok = false;
     QString error;
+    /** Failed because no note sounds in the window (a rest, or everything in
+     *  it muted or left out) - the one failure after which there is nothing
+     *  to continue; every other one (a prompt too dense, an empty range, no
+     *  document) is an error of its own. */
+    bool nothingAudible = false;
     QByteArray smf;
     int startTick = 0;          ///< absolute source tick of snippet tick 0
     int endTick = 0;            ///< absolute source tick of the window end

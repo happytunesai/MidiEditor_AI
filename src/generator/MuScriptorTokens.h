@@ -102,8 +102,12 @@ public:
      *  the last chunk, no limit). */
     void beginChunk(double seekTime, double nextSeekTime, QList<Action> *actions);
     void feed(int token, QList<Action> *actions);
-    /** The end of the audio: whatever is still open ends. */
-    void finish(QList<Action> *actions);
+    /** The end of the audio: whatever is still open ends - at \a endSeconds
+     *  (but never sooner than kMinNoteSeconds after it began). \a endSeconds
+     *  < 0: kMinNoteSeconds after it began, as the original ends it. The
+     *  generator passes where the audio ends, a deliberate difference: the
+     *  original cuts a chord held into the end to a click. */
+    void finish(QList<Action> *actions, double endSeconds = -1.0);
     /** The notes held open, sorted by program and pitch. */
     QList<Key> openKeys() const;
 

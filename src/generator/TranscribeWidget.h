@@ -90,6 +90,8 @@ private:
     QProgressBar *_progress = nullptr;
     QLabel *_status = nullptr;
     QLabel *_noModel = nullptr;
+    QPushButton *_models = nullptr;     ///< "Models...": off in a build that cannot run models
+    QLabel *_noRuntime = nullptr;       ///< says so in such a build
 };
 
 #endif // TRANSCRIBEWIDGET_H

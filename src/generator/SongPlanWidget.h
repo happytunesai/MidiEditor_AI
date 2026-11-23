@@ -44,6 +44,7 @@ class SongPlanWidget : public QWidget {
 
 public:
     explicit SongPlanWidget(MainWindow *mainWindow, QWidget *parent = nullptr);
+    ~SongPlanWidget() override;
 
 protected:
     void showEvent(QShowEvent *event) override;
@@ -56,14 +57,23 @@ private:
     /** The MIDI model: the plan's choice, midi-composer's variants (once its
      *  schema is read), Orpheus' models. */
     void fillMidiModels();
-    /** Keeps \a planJson (when it parses) in the recent plans - a plan that
-     *  a new one or a mirrored build replaces is never lost. */
-    void remember(const QString &planJson);
+    /** Keeps \a texts in the recent plans, the last one newest, in one write -
+     *  a plan that a new one or a mirrored build replaces is never lost; a
+     *  text that does not parse (an edit not finished) is kept as it is. */
+    void remember(const QStringList &texts);
     void fillRecent();
-    /** Replaces the plan in the editor (the old one goes to the recent plans). */
+    /** Replaces the plan in the editor (the old text goes to the recent plans). */
     void replacePlan(const QString &planJson);
     void loadSettings();
+    /** Stores the brief, the knobs, the picker and the plan text. */
     void saveSettings();
+    /** Stores the plan text only (a plan that came from elsewhere: the
+     *  user's own brief and choices stay what is stored). */
+    void savePlan();
+    /** A change of the user's that waits for the save timer is stored now. */
+    void flushSettings();
+    /** Puts back the brief a request from MidiPilot or an MCP client replaced. */
+    void restoreBrief();
     SongPlan::Brief brief() const;
     void createPlan();
     void refinePlan();
@@ -73,11 +83,17 @@ private:
     void showSections(const SongPlan::Plan &plan, bool writing);
     QString sectionHow(const SongPlan::Plan &plan, const SongPlan::Section &s) const;
     // ---- the planner's conversation ----
-    void plannerRequest(const QString &model, const QString &request, bool change, const QString &source);
+    void plannerRequest(const QString &model, const QString &request, bool change, const QString &source,
+                        const QString &basePlanJson);
     void plannerWriting();
     void plannerThinking(const QString &delta);
-    /** Lists the sections of \a plan not listed yet (a change: only what differs). */
-    void plannerAnnounce(const SongPlan::Plan &plan);
+    /** The thinking text into its bubble (at most every 120 ms). */
+    void renderThinking();
+    /** Lists the sections of \a plan not listed yet (a change: only what
+     *  differs) and its header once its fields are all there
+     *  (SongPlan::headerReadable: \a fieldsRead of a partial plan, or
+     *  \a complete). */
+    void plannerAnnounce(const SongPlan::Plan &plan, const QStringList &fieldsRead, bool complete);
     /** Adds a bubble: "user" (right), "planner", "thinking" (left) or "note" (centred). */
     QLabel *plannerBubble(const QString &role, const QString &caption, const QString &html);
     /** Keeps the newest in view (\a force: also when the user scrolled up). */
@@ -125,16 +141,24 @@ private:
     QStringList _answerLines;
     QString _answerFoot;
     QLabel *_plannerState = nullptr;    ///< "Thinking... 12 s", "Writing: 6 sections"
+    QToolButton *_clearButton = nullptr; ///< empties the conversation (not while the planner writes)
     QTimer *_plannerClock = nullptr;
     QTimer *_writingTimer = nullptr;    ///< the streamed text is read at most every 120 ms
+    QTimer *_thinkingTimer = nullptr;   ///< the thinking text is shown at most every 120 ms
     qint64 _plannerStarted = 0;         ///< ms since epoch the request went out
     QString _writing;                   ///< the planner's answer so far
-    SongPlan::Plan _planBefore;         ///< a change: the plan it starts from
+    SongPlan::Plan _planBefore;         ///< a change: the plan it starts from (the one that was sent)
     bool _refining = false;
     bool _thinkingOpen = false;
     int _announced = 0;                 ///< sections listed in the conversation so far
-    bool _headerAnnounced = false;
+    bool _headerDecided = false;        ///< the header's fields were all read: shown or found unchanged
+    bool _headerAnnounced = false;      ///< the header is shown (a change: it differs)
     int _changedSections = 0;
+    SongPlan::Brief _ownBrief;          ///< the user's brief a request from elsewhere replaced
+    bool _hasOwnBrief = false;
+    QStringList _mirroredWords;         ///< style, song, exclude of the last brief from elsewhere
+    QPointer<QLabel> _restoreNote;      ///< the note that offers it back
+    QTimer *_saveTimer = nullptr;       ///< the user's edits are stored a second after the last one
     QLabel *_planHeader = nullptr;
     QTreeWidget *_sections = nullptr;
     QLabel *_warnings = nullptr;

@@ -554,6 +554,42 @@ def build_version_html(
     return "\n".join(out)
 
 
+# Passages a site page names a version in on purpose sit between an "off" and an
+# "on" marker (see main()). Spaces inside a marker are free; anything else that
+# looks like one is a typing mistake that would silently end the protection.
+VERSION_REF_MARKER = re.compile(r"<!--\s*version-refs:\s*(off|on)\b.*?-->", re.DOTALL | re.IGNORECASE)
+VERSION_REF_LOOSE = re.compile(r"<!--(?:(?!-->).)*?version[-_ ]?refs?(?:(?!-->).)*?-->", re.DOTALL | re.IGNORECASE)
+
+
+def version_ref_problems(text: str) -> list:
+    """What is wrong with the version-ref markers of one page: a marker that is
+    misspelt, an "on" without an "off" before it, an "off" inside a protected
+    passage, an "off" that is never closed. Empty when they pair up."""
+    problems = []
+
+    def line_of(pos):
+        return text.count("\n", 0, pos) + 1
+
+    strict = {m.start() for m in VERSION_REF_MARKER.finditer(text)}
+    for m in VERSION_REF_LOOSE.finditer(text):
+        if m.start() not in strict:
+            problems.append(f"line {line_of(m.start())}: not a version-refs marker: {m.group(0)[:60]}")
+    open_at = None
+    for m in VERSION_REF_MARKER.finditer(text):
+        kind = m.group(1).lower()
+        if kind == "off":
+            if open_at is not None:
+                problems.append(f"line {line_of(m.start())}: \"off\" while the one of line {open_at} is still open")
+            open_at = line_of(m.start())
+        else:
+            if open_at is None:
+                problems.append(f"line {line_of(m.start())}: \"on\" without an \"off\" before it")
+            open_at = None
+    if open_at is not None:
+        problems.append(f"line {open_at}: \"off\" is never closed by an \"on\"")
+    return problems
+
+
 def main():
     input_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_INPUT
     output_path = Path(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_OUTPUT
@@ -605,7 +641,21 @@ def main():
     # the release checklist) - sit between these markers and are left alone, so
     # running this script before the next release is dated does not turn the
     # new card's heading back into the last release's number.
-    PROTECTED = re.compile(r"(<!-- version-refs: off.*?-->.*?<!-- version-refs: on -->)", re.DOTALL)
+    PROTECTED = re.compile(r"(<!--\s*version-refs:\s*off\b.*?-->.*?<!--\s*version-refs:\s*on\b.*?-->)",
+                           re.DOTALL | re.IGNORECASE)
+
+    # Markers that do not pair up would protect too little (the card's version is
+    # rewritten to the last release's) or too much (a download button keeps an old
+    # one) without a word: such a page stops the run, before any page is touched.
+    marker_errors = []
+    for page in ("index.html", "download.html", "docs-index.html"):
+        filepath = manual_dir / page
+        if filepath.exists():
+            marker_errors += [f"{page}: {p}" for p in version_ref_problems(filepath.read_text(encoding="utf-8"))]
+    if marker_errors:
+        for e in marker_errors:
+            print(f"Error: version-refs markers - {e}", file=sys.stderr)
+        sys.exit(1)
 
     def sub_outside(pattern, repl, text):
         parts = PROTECTED.split(text)

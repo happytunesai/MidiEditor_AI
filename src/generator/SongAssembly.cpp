@@ -319,10 +319,10 @@ QVector<double> SongAssembly::pitchClassProfile(MidiFile *song, int from, int to
     return any ? profile : QVector<double>();
 }
 
-void SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers,
-                              const QString &label) {
+int SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers,
+                             const QString &label) {
     if (!song || markers.isEmpty() || !song->track(0)) {
-        return;
+        return 0;
     }
     MidiChannel *meta = song->channel(16);
     song->protocol()->startNewAction(label);
@@ -337,6 +337,7 @@ void SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &
     }
     meta->protocol(snapshot, meta);
     song->protocol()->endAction();
+    return int(markers.size());
 }
 
 int SongAssembly::notesStartingIn(MidiFile *song, int from, int to, const QSet<int> &onlyChannels) {

@@ -68,26 +68,58 @@ QByteArray timeSignature(int beatsPerBar) {
     return meter;
 }
 
-QList<Track> layoutOf(const QList<TimedNote> &notes) {
+struct Layout {
     QList<Track> tracks;
-    QMap<int, int> indexOf;  // track key -> index
-    QList<int> free{0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15};
+    QMap<int, int> trackOf;  ///< track key -> index in tracks
+};
+
+Layout layoutOf(const QList<TimedNote> &notes) {
+    // the instruments in the order they first play, with their note counts
+    QList<int> keys;
+    QMap<int, int> count;
     for (const TimedNote &n : notes) {
         const int key = trackKey(n.drum, n.program);
-        auto it = indexOf.find(key);
-        if (it == indexOf.end()) {
-            Track t;
-            t.drums = key == MuScriptorTokens::kDrumProgram;
+        if (!count.contains(key)) keys << key;
+        ++count[key];
+    }
+    // One channel sounds one program at a time: past the fifteen channels the
+    // instruments with the fewest notes share one track (and its program) rather
+    // than tracks of their own whose program changes clash on a shared channel.
+    QList<int> ranked;
+    for (int key : keys)
+        if (key != MuScriptorTokens::kDrumProgram) ranked << key;
+    QList<int> shared;
+    if (ranked.size() > kPitchedChannels) {
+        std::stable_sort(ranked.begin(), ranked.end(), [&count](int a, int b) { return count.value(a) > count.value(b); });
+        shared = ranked.mid(kPitchedChannels - 1);
+    }
+    Layout layout;
+    QList<int> free{0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15};
+    int sharedIndex = -1;
+    for (int key : keys) {
+        const bool inShared = shared.contains(key);
+        if (inShared && sharedIndex >= 0) {
+            layout.trackOf.insert(key, sharedIndex);
+            continue;
+        }
+        Track t;
+        t.drums = key == MuScriptorTokens::kDrumProgram;
+        t.channel = t.drums ? 9 : (free.isEmpty() ? 15 : free.takeFirst());
+        if (inShared) {
+            t.program = shared.first();   // the one with the most notes sounds
+            t.programs = shared;
+            t.name = sharedTrackName();
+            sharedIndex = int(layout.tracks.size());
+        } else {
             t.program = t.drums ? 0 : key;
-            t.channel = t.drums ? 9 : (free.isEmpty() ? 15 : free.takeFirst());
             const QString id = MuScriptorTokens::instrumentIdForProgram(key, t.drums);
             t.name = id.isEmpty() ? QStringLiteral("Program %1").arg(key) : MuScriptorTokens::instrumentLabel(id);
-            it = indexOf.insert(key, int(tracks.size()));
-            tracks << t;
         }
-        ++tracks[it.value()].notes;
+        layout.trackOf.insert(key, int(layout.tracks.size()));
+        layout.tracks << t;
     }
-    return tracks;
+    for (auto it = count.constBegin(); it != count.constEnd(); ++it) layout.tracks[layout.trackOf.value(it.key())].notes += it.value();
+    return layout;
 }
 
 /** The file of notes in ticks; drum hits are written as 32nd notes, cut where
@@ -96,10 +128,9 @@ QList<Track> layoutOf(const QList<TimedNote> &notes) {
 QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair<int, int>> &tempoChanges,
                       const std::vector<std::pair<int, int>> &meters, const QStringList &markers,
                       const Options &options) {
-    const QList<Track> tracks = layoutOf(notes);
-    QMap<int, int> indexOf;
-    for (const TimedNote &n : notes)
-        if (!indexOf.contains(trackKey(n.drum, n.program))) indexOf.insert(trackKey(n.drum, n.program), int(indexOf.size()));
+    const Layout layout = layoutOf(notes);
+    const QList<Track> &tracks = layout.tracks;
+    const QMap<int, int> &indexOf = layout.trackOf;
 
     QByteArray file("MThd");
     appendBE(file, 6, 4);
@@ -147,7 +178,9 @@ QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair
             const int pitch = qBound(0, n.pitch, 127);
             const int on = std::max(0, n.on);
             const int off = info.drums ? on + drumTicks : std::max(on + 1, n.off);
-            if (info.drums) {
+            // a drum hit, or in the shared track another instrument's note of the same
+            // pitch: one channel cannot hold the key twice, the earlier note ends
+            if (info.drums || !info.programs.isEmpty()) {
                 const auto prev = lastDrumOff.constFind(pitch);
                 if (prev != lastDrumOff.constEnd() && messages[prev.value()].tick > on) {
                     const int prevOn = messages[prev.value() - 1].tick;
@@ -226,12 +259,17 @@ QList<Track> layout(const QList<Note> &notes) {
     QList<TimedNote> timed;
     timed.reserve(notes.size());
     for (const Note &n : notes) timed.append({n.drum, n.program, n.pitch, 0, 0, 0});
-    return layoutOf(timed);
+    return layoutOf(timed).tracks;
+}
+
+QList<Track> layout(const Timed &timed) {
+    return layoutOf(timed.notes).tracks;
 }
 
 QByteArray write(const QList<Note> &notes, const Options &options) {
     const int tempo = int(std::nearbyint(60000000.0 / std::max(1.0, options.bpm)));
-    return writeTicks(fixedTicks(notes, options), {{0, tempo}}, {{0, 4}}, QStringList(), options);
+    const int beatsPerBar = options.beatsPerBar > 0 ? options.beatsPerBar : 4;
+    return writeTicks(fixedTicks(notes, options), {{0, tempo}}, {{0, beatsPerBar}}, QStringList(), options);
 }
 
 Timed layoutTimed(const QList<Note> &notesIn, const BeatGrid::Grid *detected, const BeatGrid::Options &gridOptions,

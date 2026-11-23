@@ -279,7 +279,10 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     return p;
 }
 
-SongPlan::Plan SongPlan::parsePartial(const QString &text) {
+SongPlan::Plan SongPlan::parsePartial(const QString &text, QStringList *fieldsRead) {
+    if (fieldsRead) {
+        fieldsRead->clear();
+    }
     const int open = text.indexOf(QLatin1Char('{'));
     if (open < 0) {
         return Plan();
@@ -330,7 +333,68 @@ SongPlan::Plan SongPlan::parsePartial(const QString &text) {
     if (cut < 0) {
         return Plan();
     }
-    return parse(text.mid(open, cut - open) + closers);
+    const QString complete = text.mid(open, cut - open) + closers;
+    if (fieldsRead) {
+        // what the cut really holds: a field after the last closed container
+        // is not in it, and parse() gives it its default
+        *fieldsRead = QJsonDocument::fromJson(complete.toUtf8()).object().keys();
+    }
+    return parse(complete);
+}
+
+namespace {
+
+// The fields of a plan's header line (parse() defaults each one).
+const QStringList kHeaderFields = {"title", "bpm", "timeSignature", "key", "band", "drumKit", "lead"};
+
+} // namespace
+
+bool SongPlan::headerReadable(const QStringList &fieldsRead, bool complete) {
+    if (complete) {
+        return true;
+    }
+    return std::all_of(kHeaderFields.cbegin(), kHeaderFields.cend(),
+                       [&fieldsRead](const QString &field) { return fieldsRead.contains(field); });
+}
+
+bool SongPlan::headerDiffers(const Plan &plan, const Plan &before) {
+    return plan.title != before.title || plan.bpm != before.bpm || plan.key != before.key
+           || plan.timeSignature != before.timeSignature || plan.band != before.band
+           || plan.drumKit != before.drumKit || plan.lead != before.lead;
+}
+
+SongPlan::SectionBand SongPlan::sectionBand(const Plan &plan, int index) {
+    SectionBand band;
+    if (index < 0 || index >= plan.sections.size()) {
+        return band;
+    }
+    const Section &s = plan.sections.at(index);
+    if (s.source == Source::Compose
+        || (s.source != Source::Repeat && !s.instruments.isEmpty())) {
+        band.programs = s.instruments.isEmpty() ? plan.band : s.instruments;
+        band.drums = s.drums && plan.hasDrums();
+        band.keepsOnly = true;
+        return band;
+    }
+    if (s.source == Source::Continue) {
+        return band; // whoever plays goes on
+    }
+    // repeat / vary: the original's band (parse() made sure it is earlier)
+    int original = -1;
+    for (int i = 0; i < index; ++i) {
+        if (plan.sections.at(i).name == s.repeatOf) original = i;
+    }
+    if (original < 0) {
+        return band; // no original: it goes on like a continue
+    }
+    band = sectionBand(plan, original);
+    if (!band.keepsOnly) {
+        // an original that let whoever played go on: the whole band
+        band.programs = plan.band;
+        band.drums = plan.sections.at(original).drums && plan.hasDrums();
+        band.keepsOnly = true;
+    }
+    return band;
 }
 
 QString SongPlan::toJson(const Plan &plan) {
@@ -359,8 +423,9 @@ QString SongPlan::toJson(const Plan &plan) {
                 so[QStringLiteral("keep")] = s.keep;
             }
             so[QStringLiteral("bars")] = s.bars;
-            if (s.source == Source::Compose
-                || (s.source == Source::Continue && !s.instruments.isEmpty())) {
+            // a variation's own band too: the builder plays it, so a plan that
+            // went through here builds as the one written by hand
+            if (s.source == Source::Compose || !s.instruments.isEmpty()) {
                 QJsonArray instruments;
                 for (int p : s.instruments) instruments.append(p);
                 so[QStringLiteral("instruments")] = instruments;
@@ -408,6 +473,12 @@ QString SongPlan::describe(const Plan &plan) {
             }
         } else if (s.source == Source::Vary) {
             line += QStringLiteral("variation of %1 (its first %2 bars, then new)").arg(s.repeatOf).arg(s.keep);
+            if (!s.instruments.isEmpty()) {
+                QStringList names;
+                for (int p : s.instruments) names << instrumentName(p);
+                line += QStringLiteral(" with %1%2").arg(names.join(QStringLiteral(", ")),
+                                                        s.drums ? QStringLiteral(" + drums") : QString());
+            }
         } else {
             QStringList names;
             for (int p : (s.instruments.isEmpty() ? plan.band : s.instruments)) names << instrumentName(p);
@@ -506,7 +577,7 @@ Rules:
   minor keys, 150-190 bpm; jig parts in 6/8 are possible but keep ONE meter per song.
 - temperature 0.8-0.9 for calm or tight sections, 0.95-1.05 for energetic ones.
 - "intent" describes the musical role in a few words (it is used to choose
-  between 8 generated variants).
+  between the variants the MIDI model generates).
 - Never invent other keys or fields.)PLAN");
 }
 

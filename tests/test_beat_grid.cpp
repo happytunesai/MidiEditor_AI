@@ -5,7 +5,7 @@
  * of MuScriptor's utils/beats.py and utils/midi.py and of beat-this' chunking
  * and peak picking against a golden file made with the Python originals
  * (tests/golden/muscriptor/beats.json, written by
- * MidiGenerators/native/tools/make_beat_golden.py).
+ * tests/golden/tools/make_beat_golden.py).
  *
  *  1. The tracker's chunk layout for several piece lengths.
  *  2. Beats and downbeats picked from frame logits (a real excerpt, plateaus,
@@ -489,6 +489,67 @@ private slots:
             QCOMPARE(int(starts.size()), 78);
             for (int j = 0; j < 78; ++j) QVERIFY(qAbs(starts[size_t(j)] - (960 + 240 * j)) <= 1);
         }
+    }
+
+    void tracksOfTheSnappedFile() {
+        // What the report says about a snapped transcription must be what the file holds.
+        // A bass note just before an eighth and a piano note just after it both land on
+        // it, and the file sorts the piano (the lower program) first - so it gets the
+        // earlier track and channel. Two guitar notes of one pitch on one eighth merge.
+        std::vector<double> beats;
+        for (int k = 0; k < 40; ++k) beats.push_back(0.6 + 0.5 * k);
+        BeatGrid::Grid grid;
+        QString error;
+        QVERIFY(BeatGrid::detect(beats, {}, &grid, &error));
+        QList<Note> notes;
+        for (int j = 0; j < 78; ++j) {
+            const double onset = 0.6 + 0.25 * j + 0.005;
+            notes.append({false, 24, 48 + j % 24, onset, onset + 0.2});
+        }
+        notes.append({false, 33, 40, 1.08, 1.3});    // the bass, first by the recording
+        notes.append({false, 0, 72, 1.12, 1.3});     // the piano
+        notes.append({false, 24, 90, 2.105, 2.12});  // one guitar key twice on one eighth
+        notes.append({false, 24, 90, 2.13, 2.3});
+        std::sort(notes.begin(), notes.end(), [](const Note &a, const Note &b) { return a.onset < b.onset; });
+
+        const QList<TranscribeMidi::Track> heard = TranscribeMidi::layout(notes);
+        QCOMPARE(int(heard.size()), 3);
+        QCOMPARE(heard[1].program, 33);
+        QCOMPARE(heard[0].notes, 80);
+
+        BeatGrid::Options options;
+        options.quantize = true;
+        options.strength = 1.0;
+        const TranscribeMidi::Timed timed = TranscribeMidi::layoutTimed(notes, &grid, options);
+        QVERIFY(timed.grid.subdivision > 0);
+        const QList<TranscribeMidi::Track> written = TranscribeMidi::layout(timed);
+        QCOMPARE(int(written.size()), 3);
+        QCOMPARE(written[0].program, 24);
+        QCOMPARE(written[0].notes, 79);   // the merged pair is one note in the file
+        QCOMPARE(written[1].program, 0);
+        QCOMPARE(written[1].channel, 1);
+        QCOMPARE(written[2].program, 33);
+        QCOMPARE(written[2].channel, 2);
+        int total = 0;
+        for (const TranscribeMidi::Track &t : written) total += t.notes;
+        QCOMPARE(total, int(timed.notes.size()));
+        // the file agrees: the piano's program change on the second channel, the bass's on the third
+        const QByteArray smf = TranscribeMidi::writeTimed(timed, TranscribeMidi::Options());
+        QVERIFY(smf.contains(QByteArray::fromHex("00c100")));
+        QVERIFY(smf.contains(QByteArray::fromHex("00c221")));
+    }
+
+    void trackerConfigIsChecked() {
+        // The numbers of beat_this.json drive divisions and loops: a folder added by hand
+        // with a hop of 0 would divide by zero, and a chunk no longer than its two borders
+        // would never advance through the piece.
+        QVERIFY(BeatTracker::configError(1024, 441, 128, 50, 1500, 6).isEmpty());
+        QVERIFY(!BeatTracker::configError(1024, 0, 128, 50, 1500, 6).isEmpty());
+        QVERIFY(!BeatTracker::configError(256, 441, 128, 50, 1500, 6).isEmpty());   // a window shorter than the hop
+        QVERIFY(!BeatTracker::configError(1024, 441, 0, 50, 1500, 6).isEmpty());
+        QVERIFY(!BeatTracker::configError(1024, 441, 128, 0, 1500, 6).isEmpty());
+        QVERIFY(!BeatTracker::configError(1024, 441, 128, 50, 12, 6).isEmpty());
+        QVERIFY(!BeatTracker::configError(1024, 441, 128, 50, 1500, -1).isEmpty());
     }
 
     void oneTempoSitsOnTheFittedBeats() {

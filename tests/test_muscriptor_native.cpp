@@ -121,6 +121,12 @@ private slots:
         std::vector<float> chunk(size, 7.0f);
         MuScriptorGenerator::fillChunk({}, 5, 0, &chunk);
         QVERIFY(chunk == std::vector<float>(size, 0.0f));
+        // a sample that is not a finite number (a damaged float file) is silence too: one
+        // would turn the chunk's whole prefix into not-a-number
+        const std::vector<float> damaged{0.5f, std::nanf(""), INFINITY, -INFINITY, -0.25f};
+        std::vector<float> read(size, 7.0f);
+        MuScriptorGenerator::fillChunk(damaged, 0, 0, &read);
+        QVERIFY(read == (std::vector<float>{0.5f, 0.0f, 0.0f, 0.0f, -0.25f, 0.0f, 0.0f, 0.0f}));
     }
 
     // ---- always: what load() and transcribe() refuse ---------------------------
@@ -174,10 +180,25 @@ private slots:
         const QString name = QFileInfo(audio).completeBaseName();
         for (const QJsonValue &s : QJsonDocument::fromJson(golden.readAll()).object().value(QStringLiteral("streams")).toArray()) {
             if (s.toObject().value(QStringLiteral("name")).toString() != name) continue;
-            for (const QJsonValue &n : s.toObject().value(QStringLiteral("notes")).toArray()) {
-                const QJsonArray w = n.toArray();
-                _want.append({w.at(0).toInt() != 0, w.at(1).toInt(), w.at(2).toInt(), w.at(3).toDouble(), w.at(4).toDouble()});
+            // The reference's tokens, read the editor's way: the notes still sounding where
+            // the audio ends end there (the original ends them 10 ms after they began, as
+            // the stream's own notes have it). The tokens are the model's part.
+            OpenNoteTracker tracker;
+            NoteAssembler assembler;
+            for (const QJsonValue &c : s.toObject().value(QStringLiteral("chunks")).toArray()) {
+                const QJsonObject chunk = c.toObject();
+                const QJsonValue next = chunk.value(QStringLiteral("next"));
+                QList<Action> actions;
+                tracker.beginChunk(chunk.value(QStringLiteral("seek")).toDouble(), next.isNull() ? -1.0 : next.toDouble(),
+                                   &actions);
+                for (const QJsonValue &t : chunk.value(QStringLiteral("tokens")).toArray()) tracker.feed(t.toInt(), &actions);
+                assembler.take(actions);
             }
+            QList<Action> tail;
+            tracker.finish(&tail, double(_audio.size()) / double(MuScriptorGenerator::kSampleRate));
+            assembler.take(tail);
+            _want = assembler.notes();
+            QCOMPARE(int(_want.size()), int(s.toObject().value(QStringLiteral("notes")).toArray().size()));
         }
         QVERIFY2(!_want.isEmpty(), "no golden stream named like the reference audio");
     }

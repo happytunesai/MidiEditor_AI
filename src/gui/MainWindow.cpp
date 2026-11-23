@@ -159,6 +159,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "../generator/GeneratorService.h"
 #include "../generator/MidiCreatorWidget.h"
 #include "../generator/MidiModelsSettingsWidget.h"
+#include "../generator/NativeRuntime.h"
 #include "../generator/ResourceMonitorWidget.h"
 #include "../generator/SongBuilder.h"
 #include "../generator/SongPlanWidget.h"
@@ -4062,6 +4063,53 @@ void MainWindow::showMidiCreatorAtTick(int tick) {
     _midiPilotDock->raise();
     _midiPilotTabs->setCurrentWidget(_midiCreatorWidget);
     _midiCreatorWidget->prepareContinueFromTick(tick);
+    activeViewContainer()->update(); // the cursor line where it was moved to
+}
+
+bool MainWindow::creatorPickWaiting(MidiFile *document) const {
+    CreatorSession *creator = CreatorSession::instance();
+    return creator->isBusy() && (!document || creator->document() == document);
+}
+
+void MainWindow::showCreatorPickWindow() {
+    if (!CreatorSession::instance()->showPickWindow()) {
+        statusBar()->showMessage(tr("No variants of MidiPilot's Creator wait for a pick."), 6000);
+    }
+}
+
+QString MainWindow::localModelRefusal() const {
+    return NativeRuntime::built()
+        ? QString()
+        : tr("This build has no ONNX Runtime, so it cannot run models on this PC: re-pitching needs an Orpheus "
+             "model running here.");
+}
+
+bool MainWindow::creatorPromptReady(const QString &draft, const QString &hint) {
+    // Said by its real reason, not one sentence for all of them.
+    if (!isMidiPilotUsable()) {
+        statusBar()->showMessage(tr("MidiPilot has no AI provider yet - set one up in Settings > MidiPilot AI."),
+                                 8000);
+        return false;
+    }
+    if (_midiPilotWidget->isAgentRunning()) {
+        if (CreatorSession::instance()->isBusy()) {
+            // the Creator's run waits for the variants or the pick: that window first
+            showCreatorPickWindow();
+            statusBar()->showMessage(tr("MidiPilot's Creator still works on other bars - pick a variant (or keep "
+                                        "none) first."),
+                                     8000);
+        } else {
+            statusBar()->showMessage(tr("MidiPilot is still answering - wait for it, or click Stop."), 6000);
+        }
+        return false;
+    }
+    if (!_midiPilotWidget->prepareCreatorPrompt(draft, hint)) {
+        statusBar()->showMessage(tr("MidiPilot stays in its current chat (the Creator mode starts a new one), or it "
+                                    "is busy."),
+                                 6000);
+        return false;
+    }
+    return true;
 }
 
 void MainWindow::regenerateWithMidiPilot() {
@@ -4091,13 +4139,11 @@ void MainWindow::regenerateWithMidiPilot() {
     _midiPilotDock->raise();
     if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
     const QString bars = firstBar == lastBar ? tr("bar %1").arg(firstBar) : tr("bars %1-%2").arg(firstBar).arg(lastBar);
-    if (!_midiPilotWidget->prepareCreatorPrompt(
-            tr("Write %1 anew: ").arg(bars),
-            tr("Creator mode: say how %1 should sound - e.g. \"more drive\", \"calmer, only the melody\", "
-               "\"like before but wilder\". The MIDI model writes variants; you listen and keep one or none.")
-                .arg(bars))) {
-        statusBar()->showMessage(tr("MidiPilot is busy or has no AI provider yet."), 6000);
-    }
+    creatorPromptReady(tr("Write %1 anew: ").arg(bars),
+                       tr("Creator mode: say how %1 should sound - e.g. \"more drive\", \"calmer\", \"like before "
+                          "but wilder\". With only some instruments' notes selected, only those are written anew; "
+                          "the MIDI model writes variants, you listen and keep one or none.")
+                           .arg(bars));
 }
 
 void MainWindow::continueWithMidiPilotAtTick(int tick) {
@@ -4109,18 +4155,27 @@ void MainWindow::continueWithMidiPilotAtTick(int tick) {
         statusBar()->showMessage(refusal, 8000);
         return;
     }
+    // "Here" is the nearest bar line, as for "Continue from Here with
+    // MidiCreator" on the same menu: a click in the second half of a bar
+    // continues after it instead of rewriting it.
     int s = 0, e = 0;
-    const int bar = file->measure(qMax(0, tick), &s, &e);
-    file->setCursorTick(s); // "from here": the cursor's bar
+    file->measure(qMax(0, tick), &s, &e);
+    const int lineTick = qMax(0, tick) - s <= e - qMax(0, tick) ? s : e;
+    int lineStart = 0, lineEnd = 0;
+    const int bar = file->measure(lineTick, &lineStart, &lineEnd);
     _midiPilotDock->setVisible(true);
     _midiPilotDock->raise();
     if (_midiPilotTabs) _midiPilotTabs->setCurrentWidget(_midiPilotWidget);
-    if (!_midiPilotWidget->prepareCreatorPrompt(
-            tr("From bar %1, write 8 bars: ").arg(bar),
-            tr("Creator mode: say what should come from bar %1 on - e.g. \"a calm interlude\", \"4 bars, build up "
-               "to the chorus\". The MIDI model continues the music before it; you listen and keep one or none.")
-                .arg(bar))) {
-        statusBar()->showMessage(tr("MidiPilot is busy or has no AI provider yet."), 6000);
+    // The draft names the bar and the length: write_passage gets both as
+    // numbers, so notes still selected elsewhere do not decide the range.
+    if (creatorPromptReady(tr("From bar %1, write 8 bars: ").arg(bar),
+                           tr("Creator mode: say what should come from bar %1 on - e.g. \"a calm interlude\", "
+                              "\"4 bars, build up to the chorus\". The MIDI model continues the music before it; you "
+                              "listen and keep one or none.")
+                               .arg(bar))) {
+        // moved only once MidiPilot took the request: a refusal leaves it where it was
+        file->setCursorTick(lineStart);
+        activeViewContainer()->update();
     }
 }
 
@@ -4152,6 +4207,11 @@ void MainWindow::showMidiCreatorRepitch() {
     const QString refusal = generatorRefusal();
     if (!refusal.isEmpty()) {
         statusBar()->showMessage(refusal, 8000);
+        return;
+    }
+    const QString noRuntime = localModelRefusal();
+    if (!noRuntime.isEmpty()) {
+        statusBar()->showMessage(noRuntime, 8000);
         return;
     }
     _midiPilotDock->setVisible(true);
@@ -10287,6 +10347,12 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     transcribeAction->setStatusTip(tr("Turn a recording (wav, mp3, ...) into MIDI on this PC"));
     Appearance::setActionIcon(transcribeAction, ":/run_environment/graphics/tool/noicon.png");
     connect(transcribeAction, &QAction::triggered, this, [this]() { showTranscribe(); });
+    if (!NativeRuntime::built()) {
+        // the transcription model runs inside the editor: a build without its runtime cannot
+        transcribeAction->setEnabled(false);
+        transcribeAction->setStatusTip(tr("This build of the editor cannot run models on this PC, so it cannot "
+                                          "transcribe recordings"));
+    }
     fileMB->addAction(transcribeAction);
 #endif
 

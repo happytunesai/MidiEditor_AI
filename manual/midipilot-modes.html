@@ -264,17 +264,37 @@ in Creator mode directly.</p>
 <ol>
 <li>Describe what you want, for example <i>bars 9-16 again, but with more drive</i>, <i>from bar 17,
 eight bars of a calm interlude</i>, or <i>only the melody of the selected bars anew</i>. Selected notes
-and the cursor tell MidiPilot which bars you mean when you do not name them.</li>
+and the cursor tell MidiPilot which bars you mean when you do not name them. When you select the notes
+of only some instruments and ask for those bars anew, only those instruments are written; the others
+keep their notes.</li>
 <li>MidiPilot chooses the bars, the channels that are written and how adventurous the model is, says
-what it set, and starts the model. The <b>Pick a Variant</b> window opens and shows the progress.</li>
+what it set, and starts the model. The <b>Pick a Variant</b> window opens and shows the progress. It
+comes up without taking the keyboard from the window you are typing in; the taskbar entry flashes
+instead.</li>
 <li>When the variants are there, each one you select is placed in the document right away, exactly as
 it would stay: the old notes of those bars on the written channels go out, the variant's notes come
 in. <b>Play Alone</b> plays only those bars; <b>Play in Context</b> plays bars of the piece before
 them and, where the piece goes on, after them.</li>
-<li><b>Use This Variant</b> keeps it, <b>Keep None</b> (or closing the window) leaves the bars as they
-were, <b>Generate Again</b> asks for new variants. MidiPilot hears what you decided and answers
-briefly - after <b>Keep None</b> it asks what should be different.</li>
+<li><b>Use This Variant</b> keeps it, <b>Keep None</b> leaves the bars as they were, <b>Generate
+Again</b> asks for new variants. MidiPilot hears what you decided and answers briefly - after
+<b>Keep None</b> it asks what should be different.</li>
 </ol>
+
+<p>
+<b>Close</b> (also Esc or the window's close button) only hides the pick window: the variants keep
+waiting, and the selected one stays in the bars for listening. To bring the window back, right-click
+the timeline or the selected notes and choose <b>Show Pick Window (MidiPilot Creator)</b>. Stop in
+MidiPilot ends the pick without keeping a variant.
+</p>
+
+<p>
+The model continues the music as it is written: channels you muted and a solo you left on while
+listening do not change what it hears. When nothing plays in the bars right before the range, it
+looks further back across the rest to the music before it. Only when nothing plays there either -
+at the start of a piece - the bars are composed new in the document's tempo, meter and key. When the
+bars before cannot be read for another reason (for example, too many notes for the model), MidiPilot
+says so instead of composing something unrelated.
+</p>
 
 <p>
 More bars than one run of the model writes are written in parts: the variants cover the first
@@ -332,9 +352,19 @@ how well their harmony fits them, so the best fitting ones come first - listen t
 <ul>
 <li><b>Regenerate These Bars with MidiPilot...</b> - right-click selected notes. MidiPilot opens in
 Creator mode with the bars of the selection in the input; add how they should sound and send.</li>
-<li><b>Continue from Here with MidiPilot...</b> - right-click the timeline. The cursor moves to the
-clicked bar, and the input starts with "From bar ..., write 8 bars:"; add what should come.</li>
+<li><b>Continue from Here with MidiPilot...</b> - right-click the timeline. The input starts with
+"From bar ..., write 8 bars:" for the bar line nearest to the click - a click in the second half of a
+bar names the bar after it, as <b>Continue from Here with MidiCreator...</b> does - and the cursor
+moves there; add what should come.</li>
+<li><b>Show Pick Window (MidiPilot Creator)</b> - on the same menus while the model writes or its
+variants wait: brings the pick window back.</li>
 </ul>
+
+<p>
+The two MidiPilot entries are offered once an AI provider is set up for MidiPilot. Text you had already
+typed into the input stays: the entry puts its words in front of it. When the chat is in another mode,
+switching to Creator mode starts a new chat; if you keep the current chat instead, nothing changes.
+</p>
 
 <h3>What to keep in mind</h3>
 

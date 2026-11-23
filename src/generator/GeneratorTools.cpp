@@ -217,23 +217,25 @@ QJsonArray GeneratorTools::schemas() {
         p["topP"] = nullable(QJsonObject{{"type", "number"}}, "0.1-1.0 (default 0.95).");
         p["topK"] = nullable(QJsonObject{{"type", "integer"}}, "1-128 (default 20).");
         p["seed"] = nullable(QJsonObject{{"type", "integer"}},
-                             "Reproducibility: the same seed + settings + prompt give the same 8 "
-                             "variants. null = random (the result reports the seed used).");
+                             "Reproducibility: the same seed + settings + prompt give the same "
+                             "variants (the Orpheus Space takes no seed: its runs differ every time). "
+                             "null = random (the result reports the seed used).");
         tools.append(makeTool(
             kGenerate,
-            "MidiCreator: generate 8 variants with a MIDI-generation model (not a "
+            "MidiCreator: generate variants (8; Orpheus 10) with a MIDI-generation model (not a "
             "language model - it has NO text input). Steer it with the music you give it "
             "(mode continue) or the frame (mode compose), following the MidiCreator guide "
-            "(MidiPilot: get_midicreator_guide; MCP: resource midi://midicreator-guide). Takes "
-            "about 6-30 s and spends the "
-            "user's GPU quota - inspect the variants before running it again. Returns jobId, "
-            "seed and a summary per variant; nothing is changed in the document.",
+            "(MidiPilot: get_midicreator_guide; MCP: resource midi://midicreator-guide). A run on a "
+            "Hugging Face Space takes about 6-60 s and spends the user's GPU quota; a model on this PC "
+            "spends none but can take minutes on the processor - inspect the variants before running it "
+            "again. Returns jobId, seed and a summary per variant; nothing is changed in the document.",
             p));
     }
     {
         QJsonObject p;
         p["jobId"] = QJsonObject{{"type", "integer"}, {"description", "From generate_midi."}};
-        p["variant"] = QJsonObject{{"type", "integer"}, {"description", "1-8."}};
+        p["variant"] = QJsonObject{{"type", "integer"},
+                                   {"description", "1 to the job's number of variants (8; Orpheus 10)."}};
         p["maxNotes"] = nullable(QJsonObject{{"type", "integer"}}, "Default 200.");
         tools.append(makeTool(
             kGetVariant,
@@ -245,7 +247,8 @@ QJsonArray GeneratorTools::schemas() {
     {
         QJsonObject p;
         p["jobId"] = QJsonObject{{"type", "integer"}, {"description", "From generate_midi."}};
-        p["variant"] = QJsonObject{{"type", "integer"}, {"description", "1-8."}};
+        p["variant"] = QJsonObject{{"type", "integer"},
+                                   {"description", "1 to the job's number of variants (8; Orpheus 10)."}};
         p["mode"] = QJsonObject{
             {"type", "string"}, {"enum", QJsonArray{"insert", "new_document"}},
             {"description", "insert (continue jobs): the new notes become new tracks of the prompt's "
@@ -261,9 +264,9 @@ QJsonArray GeneratorTools::schemas() {
     }
     {
         QJsonObject p;
-        p["style"] = QJsonObject{{"type", "string"},
-                                 {"description", "Genre, instruments and feel, e.g. \"pirate metal, accordion and "
-                                                 "fiddle, fast shanty feel\" (may be empty when song is given)."}};
+        p["style"] = nullable(QJsonObject{{"type", "string"}},
+                              "Genre, instruments and feel, e.g. \"pirate metal, accordion and fiddle, fast shanty "
+                              "feel\" (empty or null when song says it all).");
         p["song"] = QJsonObject{{"type", "string"},
                                 {"description", "What happens in the song: mood, story, form wishes, e.g. \"a "
                                                 "lonely accordion intro, a big singalong chorus, a heavy breakdown "
@@ -790,9 +793,14 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             } else {
                 result = GeneratorService::jobSummary(job);
                 result[QStringLiteral("success")] = true;
-                result[QStringLiteral("next")] = QStringLiteral(
-                    "Check promising variants with get_generated_variant, then "
-                    "apply_generated_variant(jobId, variant, \"insert\" or \"new_document\").");
+                // insert is for continue jobs: a compose variant has no place in a document yet
+                result[QStringLiteral("next")] =
+                    job.mode == MidiComposerBackend::Mode::Continue
+                        ? QStringLiteral("Check promising variants with get_generated_variant, then "
+                                         "apply_generated_variant(jobId, variant, \"insert\" or \"new_document\").")
+                        : QStringLiteral("Check promising variants with get_generated_variant, then "
+                                         "apply_generated_variant(jobId, variant, \"new_document\") - a compose "
+                                         "variant opens as a new tab (insert is for continue jobs).");
             }
             done(result);
         },

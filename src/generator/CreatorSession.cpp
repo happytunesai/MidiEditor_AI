@@ -23,6 +23,7 @@
 #include <QJsonArray>
 #include <QMap>
 #include <QSettings>
+#include <QStatusBar>
 #include <QTimer>
 
 #include <algorithm>
@@ -32,6 +33,9 @@ namespace {
 
 // The most bars write_passage asks for (GeneratorTools::passageRange).
 constexpr int kMostBars = 32;
+// How far before the prompt window a rest may reach back to the music the
+// model continues; a longer silence starts something new (composed).
+constexpr int kLookBackBars = 32;
 
 QJsonObject failure(const QString &error) {
     return QJsonObject{{"success", false}, {"error", error}};
@@ -71,6 +75,25 @@ QSet<int> scaleAt(MidiFile *file, int tick) {
     QSet<int> scale;
     for (int step : {0, 2, 4, 5, 7, 9, 11}) scale.insert((tonic + step) % 12);
     return scale;
+}
+
+/** The start of the last note before \a tick on any of the 16 channels
+ *  (muted ones included); -1 when none starts before it. */
+int lastNoteBefore(MidiFile *file, int tick) {
+    int last = -1;
+    for (int ch = 0; ch < 16; ++ch) {
+        const QMultiMap<int, MidiEvent *> *map = file->channel(ch)->eventMap();
+        auto it = map->lowerBound(tick);
+        while (it != map->constBegin()) {
+            --it;
+            if (it.key() <= last) break;
+            if (dynamic_cast<NoteOnEvent *>(it.value())) {
+                last = it.key();
+                break;
+            }
+        }
+    }
+    return last;
 }
 
 /** The tempo in force at \a tick, in beats per minute (120 without one). */
@@ -132,6 +155,10 @@ CreatorSession::CreatorSession(QObject *parent) : QObject(parent) {
 
 bool CreatorSession::isBusy() const {
     return _active;
+}
+
+MidiFile *CreatorSession::document() const {
+    return _active ? _document.data() : nullptr;
 }
 
 bool CreatorSession::isWaitingForPick() const {
@@ -243,14 +270,41 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     GeneratorService::PromptSpec spec;
     spec.source = GeneratorService::PromptSpec::Source::Range;
     spec.endTick = request.startTick;
-    spec.startTick = qMax(0, request.startTick - (orpheus ? 16 : 8) * ticksPerBar);
+    // The song as it is written, not as it sounds right now: a channel the
+    // user muted or a solo left on while listening is still part of the music
+    // that is continued - and a muted written channel must reach the model.
+    spec.skipMuted = false;
+    // where the music the window reads ends: the range's start, or - after a
+    // rest longer than the window - the bar of the last note before it
+    int musicEnd = request.startTick;
+    auto windowStart = [&](int bars) { return qMax(0, musicEnd - bars * ticksPerBar); };
+    spec.startTick = windowStart(orpheus ? 16 : 8);
     spec.maxEvents = GeneratorService::promptBudget(model);
     // written channels silent there (a new track): announced, so the model may play them
-    for (int ch : request.channels) {
-        if (SongAssembly::notesStartingIn(doc, spec.startTick, spec.endTick, {ch}) == 0) spec.seedChannels << ch;
+    auto announceSilent = [&]() {
+        spec.seedChannels.clear();
+        for (int ch : request.channels) {
+            if (SongAssembly::notesStartingIn(doc, spec.startTick, spec.endTick, {ch}) == 0) spec.seedChannels << ch;
+        }
+        std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
+    };
+    announceSilent();
+    MidiSnippet::Result prompt = request.startTick > 0 ? GeneratorService::buildPrompt(doc, spec)
+                                                       : MidiSnippet::Result();
+    if (!prompt.ok && prompt.nothingAudible) {
+        // A rest longer than the window (a break before the chorus): the music
+        // before the rest is what goes on, not something unrelated composed in
+        // its place. The window reaches back to it, the rest stays in it.
+        const int last = lastNoteBefore(doc, spec.startTick);
+        if (last >= 0 && spec.startTick - last <= kLookBackBars * ticksPerBar) {
+            int barFrom = 0, barTo = 0;
+            doc->measure(last, &barFrom, &barTo);
+            musicEnd = barTo;
+            spec.startTick = windowStart(orpheus ? 16 : 8);
+            announceSilent();
+            prompt = GeneratorService::buildPrompt(doc, spec);
+        }
     }
-    std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
-    MidiSnippet::Result prompt = GeneratorService::buildPrompt(doc, spec);
     // (the notes decide: drums with a new track announced are still drums only)
     if (prompt.ok && orpheus && MidiSnippet::drumsOnly(prompt)) {
         // Orpheus needs a pitched note to go on from: midi-composer continues
@@ -262,14 +316,22 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
             return false;
         }
         model = companion.model;
-        spec.startTick = qMax(0, request.startTick - 8 * ticksPerBar);
+        spec.startTick = windowStart(8);
         spec.maxEvents = GeneratorService::promptBudget(model);
+        announceSilent();
         prompt = GeneratorService::buildPrompt(doc, spec);
     }
     int s = 0, e = 0;
     const int bar = doc->measure(request.startTick, &s, &e);
-    // nothing audible before the range (the start of a piece): composed instead
-    const bool compose = !prompt.ok;
+    // Nothing sounds before the range (the start of a piece, or a long
+    // silence): composed instead. Any other reason the bars before cannot be
+    // the prompt (too dense for the model, ...) is an error: composing would
+    // replace the bars with music that does not follow what came before.
+    const bool compose = request.startTick <= 0 || (!prompt.ok && prompt.nothingAudible);
+    if (!compose && !prompt.ok) {
+        *error = tr("The bars before bar %1 cannot be the model's prompt: %2").arg(bar).arg(prompt.error);
+        return false;
+    }
     QSet<int> channels = request.channels;
     if (channels.isEmpty()) {
         if (!compose) {
@@ -419,6 +481,11 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         _done = nullptr;
         return false;
     }
+    if (!_active) {
+        // the run ended already and the asker has its answer on the way: no
+        // window that would wait for variants that never come
+        return true;
+    }
     // closed meanwhile (by whoever): the session ends at once instead of
     // waiting for a pick that cannot be made
     disconnect(_documentWatch);
@@ -564,8 +631,10 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
                       "the end - MidiPilot hears which one.");
     }
     o.discardText = tr("Keep None");
-    o.discardTip = tr("Takes the variant back out: the bars are as they were. MidiPilot hears that none was kept "
-                      "(closing the window does the same).");
+    o.discardTip = tr("Takes the variant back out: the bars are as they were. MidiPilot hears that none was kept.");
+    o.closeTip = tr("Hides this window - the variants keep waiting and the selected one stays in the bars for "
+                    "listening. \"Show Pick Window\" (right-click the piano roll's ruler) opens it again; Keep None "
+                    "or MidiPilot's Stop ends the pick.");
     return o;
 }
 
@@ -576,19 +645,37 @@ void CreatorSession::showDialog(bool waiting, const QString &text) {
     if (!_dialog) {
         _dialog = new VariantPickDialog(_mainWindow, this, _mainWindow);
         _dialog->setWindowTitle(tr("Pick a Variant - MidiPilot Creator"));
-        // closing the window while variants wait: none is kept
+        // Close, Esc and the window's X only hide it: minutes of generation
+        // (and a Space's GPU quota) are not thrown away by a window closed to
+        // look at the piano roll. Said where the user looks next, with the
+        // way back.
         connect(_dialog, &QDialog::rejected, this, [this]() {
-            QString error;
-            if (isWaitingForPick()) discard(&error);
+            if (isWaitingForPick() && _mainWindow) {
+                _mainWindow->statusBar()->showMessage(
+                    tr("The variants keep waiting for your pick - right-click the piano roll's ruler: Show Pick "
+                       "Window. Keep None there, or Stop in MidiPilot, ends the pick."),
+                    10000);
+            }
         });
     }
     if (waiting) {
         _dialog->waitForNext(text);
-        _dialog->show();
-        _dialog->raise();
+        _dialog->present(false);
     } else {
         _dialog->showOffer();
     }
+}
+
+bool CreatorSession::showPickWindow() {
+    if (!_active || !_dialog) {
+        return false;
+    }
+    if (isWaitingForPick()) {
+        _dialog->showOffer(true); // asked for: it takes the keyboard
+    } else {
+        _dialog->present(true);   // still writing: the window says so
+    }
+    return true;
 }
 
 void CreatorSession::stopPlayback() {
@@ -795,6 +882,7 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
     spec.endTick = step.fromTick;
     spec.startTick = qMax(0, step.fromTick - (orpheus ? 16 : 8) * _ticksPerBar);
     spec.maxEvents = GeneratorService::promptBudget(model);
+    spec.skipMuted = false; // as for the range's own run: the song as written, not the listening setup
     for (int ch : sortedChannels(_channels)) {
         if (SongAssembly::notesStartingIn(doc, spec.startTick, spec.endTick, {ch}) == 0) spec.seedChannels << ch;
     }
@@ -803,6 +891,7 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
         // Orpheus needs a pitched note to go on from
         const ModelChoice::Companion companion = ModelChoice::companionFor(model);
         if (!companion.ok()) {
+            _kept[QStringLiteral("fillError")] = companion.refusal;
             return false;
         }
         model = companion.model;
@@ -811,6 +900,8 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
         prompt = GeneratorService::buildPrompt(doc, spec);
     }
     if (!prompt.ok) {
+        // the answer says why the end stayed empty
+        _kept[QStringLiteral("fillError")] = prompt.error;
         return false;
     }
     // the written channels that are silent in the gap (one that plays on keeps its bars)
@@ -1075,7 +1166,9 @@ bool CreatorSession::generateAgain(QString *error) {
         _waiting = true; // the old variants stay on offer
         return false;
     }
-    showDialog(true, tr("The MIDI model writes new variants for bars %1-%2...").arg(firstBar()).arg(lastBar()));
+    if (_active) { // (a run that ended already has closed the window with its answer)
+        showDialog(true, tr("The MIDI model writes new variants for bars %1-%2...").arg(firstBar()).arg(lastBar()));
+    }
     return true;
 }
 

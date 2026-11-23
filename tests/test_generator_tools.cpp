@@ -753,6 +753,57 @@ private slots:
         service->reloadSettings();
     }
 
+    // A backend that ends the run while its own start() is still running (a
+    // model that cannot load, a prompt it refuses) is heard only after
+    // GeneratorService::start() returned: the caller has its job id first, and
+    // done() is never called inside the call - once, with the backend's error.
+    void start_aBackendThatFailsInsideStartIsHeardAfterwards() {
+        auto s = AppPaths::settings();
+        // nobody answers there: what the backend asks after its refusal ends quietly
+        s->setValue(QStringLiteral("Generator/space_url"), QStringLiteral("http://127.0.0.1:9"));
+        GeneratorService *service = GeneratorService::instance();
+        service->reloadSettings();
+        QVERIFY(!service->isBusy());
+        MidiComposerBackend *backend = service->backend();
+        // the backend's first status line comes from inside its start(): it
+        // refuses right there, as its own fail() does
+        const QString refusal = QStringLiteral("refused inside start");
+        QMetaObject::Connection refuse =
+            connect(backend, &MidiComposerBackend::statusChanged, this, [backend, refusal]() {
+                backend->cancel();
+                emit backend->failed(refusal);
+            });
+        MidiComposerBackend::Request request;
+        request.mode = Mode::Compose;
+        bool insideStart = true;
+        bool calledInside = false;
+        int calls = 0;
+        GeneratorService::Job got;
+        QString error;
+        const int id = service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"),
+                                      [&](const GeneratorService::Job &job) {
+                                          if (insideStart) calledInside = true;
+                                          ++calls;
+                                          got = job;
+                                      },
+                                      &error);
+        insideStart = false;
+        disconnect(refuse);
+        QVERIFY2(id != 0, qPrintable(error));
+        QVERIFY(!calledInside);
+        QCOMPARE(calls, 0);
+        QTRY_COMPARE(calls, 1);
+        QCOMPARE(got.id, id);
+        QCOMPARE(got.error, refusal);
+        QVERIFY(!got.running);
+        QVERIFY(!service->isBusy());
+        // told once: nothing arrives for it later
+        QTest::qWait(50);
+        QCOMPARE(calls, 1);
+        s->remove(QStringLiteral("Generator/space_url"));
+        service->reloadSettings();
+    }
+
     // A finished job is described several times (the tab's list, a tool's
     // summary, the score, the language model's pick): its variants are
     // analysed once and the analysis is kept with the job - and made anew

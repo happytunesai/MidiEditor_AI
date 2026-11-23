@@ -218,7 +218,7 @@ void SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &sourc
     _planText.clear();
     const QString message = SongPlan::plannerUserMessage(brief);
     emit status(tr("Planning the song with %1...").arg(_ai->model()));
-    emit planRequested(_ai->model(), message, false, source);
+    emit planRequested(_ai->model(), message, false, source, QString());
     emit planBrief(brief, source);
     // A plan is a long answer: thinking and effort as MidiPilot has them, but
     // not its output limit - one chosen for chat answers cuts a plan in the
@@ -244,7 +244,8 @@ void SongBuilder::refinePlan(const QString &planJson, const QString &instruction
     _aiTask = AiTask::Plan;
     _planText.clear();
     emit status(tr("Changing the plan with %1...").arg(_ai->model()));
-    emit planRequested(_ai->model(), instruction.trimmed(), true, source);
+    // the plan the change is made to - the tab shows what changed against it
+    emit planRequested(_ai->model(), instruction.trimmed(), true, source, planJson);
     _ai->useTransientRequestSettings(_ai->thinkingEnabled(), QString(), 0); // as in requestPlan()
     _ai->setNextRequestPolicyOverride(false, QString()); // a pick's low effort is not a plan's
     _ai->sendStreamingRequest(SongPlan::plannerSystemPrompt(), QJsonArray(),
@@ -496,9 +497,15 @@ void SongBuilder::runSection() {
             // a copy of the song's bars: the original's filled end comes with
             // it, and so do bars that stayed empty
             r.emptyBarsAtEnd = original->emptyBarsAtEnd;
-            r.notes = SongAssembly::repeatSection(
-                _song, original->startTick, original->endTick, _tick, s.transpose,
-                tr("Song: %1 (repeat of %2)").arg(s.name, s.repeatOf));
+            const QString label = tr("Song: %1 (repeat of %2)").arg(s.name, s.repeatOf);
+            Protocol *protocol = _song->protocol();
+            const int depthBefore = protocol->stepsBack();
+            r.notes = SongAssembly::repeatSection(_song, original->startTick, original->endTick, _tick,
+                                                  s.transpose, label);
+            // the marker joins the copy's step: one undo takes back the section
+            _sectionStep.start(_song, label, protocol->stepsBack() > depthBefore);
+            addSectionMarker(r.startTick, s.name);
+            _sectionStep.clear();
             r.how = s.transpose ? tr("repeat of %1 (%2%3)").arg(s.repeatOf)
                                       .arg(s.transpose > 0 ? QStringLiteral("+") : QString())
                                       .arg(s.transpose)
@@ -524,34 +531,26 @@ void SongBuilder::runSection() {
     // the red thread: every variant is compared with the song so far
     _songProfile = SongAssembly::pitchClassProfile(_song, 0, _tick);
     // continue with its own band: the model hears the song so far, the new
-    // instruments are announced to it, only the section's band is kept
+    // instruments are announced to it, only the section's band is kept.
+    // A variation plays the original's band (or its own): announced like a
+    // continue's, so an instrument that enters only after the bars taken over
+    // (or that the section before left out - a breakdown) still reaches the
+    // model - and kept like one, since its prompt reaches back before the
+    // original and what played only there does not belong to it.
     _sectionChannels.clear();
-    if (s.source == SongPlan::Source::Continue && !s.instruments.isEmpty()) {
-        for (int program : s.instruments) {
-            const int ch = _layout.channelForProgram(program);
-            if (ch >= 0) _sectionChannels.insert(ch);
-        }
-        if (s.drums && _layout.drums) {
-            _sectionChannels.insert(9);
-        }
-    }
-    if (s.source == SongPlan::Source::Vary && _varyFrom >= 0) {
-        // a variation plays the original's band: announced like a continue's, so
-        // an instrument that enters only after the bars taken over (or that the
-        // section before left out - a breakdown) still reaches the model
-        const SongPlan::Section *original = nullptr;
-        for (const SongPlan::Section &o : _plan.sections) {
-            if (o.name == s.repeatOf) original = &o;
-        }
-        const QList<int> programs = !s.instruments.isEmpty()                         ? s.instruments
-                                    : original && !original->instruments.isEmpty() ? original->instruments
-                                                                                    : _plan.band;
-        for (int program : programs) {
-            const int ch = _layout.channelForProgram(program);
-            if (ch >= 0) _sectionChannels.insert(ch);
-        }
-        if ((original ? original->drums : s.drums) && _layout.drums) {
-            _sectionChannels.insert(9);
+    const bool varies = s.source == SongPlan::Source::Vary && _varyFrom >= 0;
+    const bool ownBand = (s.source == SongPlan::Source::Continue || s.source == SongPlan::Source::Vary)
+                         && !s.instruments.isEmpty();
+    if (varies || ownBand) {
+        const SongPlan::SectionBand band = SongPlan::sectionBand(_plan, _index);
+        if (band.keepsOnly) {
+            for (int program : band.programs) {
+                const int ch = _layout.channelForProgram(program);
+                if (ch >= 0) _sectionChannels.insert(ch);
+            }
+            if (band.drums && _layout.drums) {
+                _sectionChannels.insert(9);
+            }
         }
     }
 
@@ -577,7 +576,23 @@ void SongBuilder::runSection() {
         spec.maxEvents = GeneratorService::promptBudget(midiModel);
         spec.seedChannels = QList<int>(_sectionChannels.begin(), _sectionChannels.end());
         std::sort(spec.seedChannels.begin(), spec.seedChannels.end());
-        prompt = GeneratorService::buildPrompt(_song, spec);
+        // The build hears the song it wrote, not the user's listening setup:
+        // a channel muted or soloed in the song's tab (to audition a pick, say)
+        // still goes into the prompt - otherwise it would drop out of every
+        // section after this one.
+        spec.skipMuted = false;
+        // A window that holds no note (a rest before the section) is not the
+        // end of the song: the song from its start is heard instead, and the
+        // prompt budget drops bars from its front.
+        auto buildWindow = [this, &spec]() {
+            MidiSnippet::Result result = GeneratorService::buildPrompt(_song, spec);
+            if (promptOutcome(result, spec.startTick == 0) == PromptOutcome::LookFurtherBack) {
+                spec.startTick = 0;
+                result = GeneratorService::buildPrompt(_song, spec);
+            }
+            return result;
+        };
+        prompt = buildWindow();
         // (the notes decide, not the announced channels: drums with a new
         // instrument announced are still drums only)
         if (prompt.ok && orpheus && MidiSnippet::drumsOnly(prompt)) {
@@ -591,12 +606,22 @@ void SongBuilder::runSection() {
             request.model = companion.model;
             spec.startTick = qMax(0, spec.endTick - 8 * tpb);
             spec.maxEvents = GeneratorService::promptBudget(request.model);
-            prompt = GeneratorService::buildPrompt(_song, spec);
+            prompt = buildWindow();
         }
-        if (!prompt.ok) {
-            _composing = true; // nothing audible to continue - compose with the whole band
+        switch (promptOutcome(prompt, spec.startTick == 0)) {
+        case PromptOutcome::Continue:
+            break;
+        case PromptOutcome::Compose:
+        case PromptOutcome::LookFurtherBack: // (the window starts at the song's start by now)
+            _composing = true; // nothing audible in the whole song before it - compose with the whole band
             _varyFrom = -1;
             _varyKeepTicks = 0;
+            break;
+        case PromptOutcome::Fail:
+            // not "nothing to continue": a new idea in the middle of the song
+            // would break its red thread without a word
+            fail(tr("%1: %2").arg(s.name, prompt.error));
+            return;
         }
     }
     if (_composing) {
@@ -1022,7 +1047,8 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
             notes = SongAssembly::repeatSection(_song, _varyFrom, _varyFrom + _varyKeepTicks, start, 0,
                                                 tr("Song: %1 (start of %2)").arg(s.name, s.repeatOf));
             notes += SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks,
-                                                     start + _varyKeepTicks, end, label, start - _varyFrom);
+                                                     start + _varyKeepTicks, end, label, start - _varyFrom,
+                                                     keptChannels());
         } else if (plan.ok) {
             notes = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks, start, end, label, 0,
                                                     keptChannels());
@@ -1046,9 +1072,21 @@ QSet<int> SongBuilder::composeBand(const SongPlan::Section &s) const {
 }
 
 QSet<int> SongBuilder::keptChannels() const {
-    // a variation plays every channel (its _sectionChannels only announce the
-    // original's band to the model)
-    return _varyFrom >= 0 ? QSet<int>() : _sectionChannels;
+    // a variation keeps the original's band too: its prompt reaches back
+    // before the original, and an instrument that played only there would
+    // otherwise be continued into it
+    return _sectionChannels;
+}
+
+void SongBuilder::addSectionMarker(int tick, const QString &name) {
+    if (!_song) {
+        return;
+    }
+    // joined with the section's step while that is the last one, else a step
+    // of its own - an edit made meanwhile is never swallowed
+    _sectionStep.add([this, tick, &name]() {
+        return SongAssembly::addMarkers(_song, {qMakePair(tick, name)}, tr("Song: %1 (marker)").arg(name));
+    });
 }
 
 QString SongBuilder::variantLabel(int variant) const {
@@ -1075,6 +1113,9 @@ void SongBuilder::completeSection(const GeneratorService::Job &job, int variant,
     _pending = r;
     _sectionModel = job.request.model;
     _sectionStep.start(_song, variantLabel(variant), stepIsLast);
+    // its marker now, in its own undo step: a stopped build keeps the markers
+    // of what it built, and an undo takes the section back with its marker
+    addSectionMarker(r.startTick, s.name);
     _fillsDone = 0;
     _fillNotes = -1;
     _fillRunsUsed = 0;
@@ -1146,6 +1187,7 @@ bool SongBuilder::startFill(const SongPlan::FillStep &step) {
     spec.maxEvents = GeneratorService::promptBudget(model);
     // the section's band is announced, as for its own run
     spec.seedChannels = sortedChannels(_composing ? composeBand(s) : _sectionChannels);
+    spec.skipMuted = false; // as for its own run: the song, not the listening setup
     MidiSnippet::Result prompt = GeneratorService::buildPrompt(_song, spec);
     if (prompt.ok && orpheus && MidiSnippet::drumsOnly(prompt)) {
         // Orpheus needs a pitched note to go on from
@@ -1653,11 +1695,7 @@ void SongBuilder::advance(const SectionResult &result) {
 }
 
 void SongBuilder::finishSong() {
-    QList<QPair<int, QString>> markers;
-    for (const SectionResult &r : _results) {
-        markers.append(qMakePair(r.startTick, r.name));
-    }
-    SongAssembly::addMarkers(_song, markers, tr("Song: section markers"));
+    // (every section brought its marker with its own undo step)
     _running = false;
     int bars = 0, endingEmpty = 0, filled = 0;
     for (const SectionResult &r : _results) {

@@ -130,9 +130,16 @@ The <b>Planner</b> area under the button shows the conversation with the languag
 happens, as chat bubbles: on the right your request exactly as it is sent; on the left the model's
 thinking when the provider sends a summary of it, and the planner's answer, which grows by every
 section as soon as the model has written it - the plan table fills at the same time.
-While the model thinks before it writes, a running time shows that it is still working. A change in
-words (see <a href="#change">Changing the plan</a>) shows your request and only the sections that
-changed, were added or were removed. <b>Planner</b> folds the area away, <b>Clear</b> empties it.
+While the model thinks before it writes, a running time shows that it is still working. The header
+line - title, tempo, meter, key, band, drum kit and lead - appears once the model has written all of
+it. A change in words (see <a href="#change">Changing the plan</a>) shows your request, the header
+line only when one of its fields changed, and only the sections that changed, were added or were
+removed - compared with the plan the change was made to. <b>Planner</b> folds the area away,
+<b>Clear</b> empties it; while the model is writing, <b>Clear</b> is not available.
+</p>
+
+<p>
+The fields are stored as you type, and the plan text as you edit it - closing the editor keeps them.
 </p>
 
 <hr>
@@ -150,12 +157,12 @@ tune. The table lists the sections in order with their length in bars and how ea
 <tr><td><b>compose</b></td><td>New material from the frame alone: tempo, meter, key, instruments. This is how the first section starts.</td></tr>
 <tr><td><b>continue</b></td><td>The model hears the last bars of the song and goes on. A section can change the band: instruments that join are announced to the model, the others fall silent.</td></tr>
 <tr><td><b>repeat</b></td><td>A copy of an earlier section, optionally transposed - every chorus that comes back. It needs no generation.</td></tr>
-<tr><td><b>vary</b></td><td>The first bars of an earlier section, then developed anew - a second verse, a reprise in the outro.</td></tr>
+<tr><td><b>vary</b></td><td>The first bars of an earlier section, then developed anew - a second verse, a reprise in the outro. It plays the instruments of that section (the whole band when that section names none) and no others; an <code>instruments</code> list of its own in the plan's JSON gives it another band.</td></tr>
 </table>
 
 <p>
-Under the table the panel says how many generator runs the plan needs: one for every compose and
-continue section, none for repeats.
+The tooltip of <b>Build song</b> says how many generator runs the plan needs: one for every compose,
+continue and vary section, none for repeats.
 </p>
 
 <h3 id="change">Changing the plan</h3>
@@ -167,7 +174,8 @@ updates.</li>
 <li><b>By hand</b> - <b>Plan as JSON (editable)</b> shows the plan as text. Edit it there; the table
 follows, and an error in the plan is named above it.</li>
 <li><b>Recent plans</b> - the last plans that were created, changed or built, here or by MidiPilot or
-an MCP client. Picking one loads it; the plan on screen is kept in the list.</li>
+an MCP client. Picking one loads it. Whenever another plan replaces the one on screen, that one is
+kept in the list - also an edit that is not a valid plan yet.</li>
 </ul>
 
 <hr>
@@ -194,15 +202,25 @@ ends - one run of a model does not always reach that far - a second run continue
 first empty bar and fills the missing bars, and a third one if needed; the <b>Result</b> line says how
 many bars were filled that way. A model that runs on this PC lets each variant stop as soon as
 it has passed the end of its section, so its runs rarely fall short and no time goes into music
-that would be cut away. Each section is one undo step (also a variation, and a section with
-its filled end), so a section can be taken back on its own. The tab is named with the MIDI
-model of the build, for example <i>Song - Sunlit Harbour.orpheus-medium-4bit.mid</i>, and <b>Save</b>
-suggests that name.
+that would be cut away. Each section is one undo step together with its marker (also a variation,
+and a section with its filled end), so a section can be taken back on its own. The tab is named
+with the MIDI model of the build, for example <i>Song - Sunlit Harbour.orpheus-medium-4bit.mid</i>,
+and <b>Save</b> suggests that name.
 </p>
 
 <p>
-<b>Stop</b> ends the build after the current step. <b>Resume</b> continues with the section that was
-being built - also after a stop caused by the connection or the GPU quota.
+Each continue and variation hears the song as it was written: channels muted or soloed in the song's
+tab - to listen to one instrument, for example - are still part of what the next sections continue.
+When the bars right before a section are silent, the model hears the song from its start instead;
+a section becomes new material only when nothing plays before it at all.
+</p>
+
+<p>
+<b>Stop</b> ends the build at once: the section being generated is dropped, and <b>Resume</b>
+generates it again (a run on a Space that is stopped still counts against the GPU quota). A section
+whose end is being filled keeps what it has, and <b>Resume</b> goes on with the next one. Sections
+that were finished stay in the song with their markers. <b>Resume</b> also continues after a stop
+caused by the connection or the GPU quota.
 </p>
 
 <h3 id="pick">Picking the variants yourself</h3>
@@ -228,7 +246,7 @@ and places the new one.
 <tr><td><b>Stop</b></td><td>Stops playing. <kbd>Space</kbd> plays again (as the last Play button) or stops.</td></tr>
 <tr><td><b>Use This Variant</b></td><td>Keeps the selected variant for the section. The build goes on, and the next section is built on it. <kbd>Enter</kbd> does the same.</td></tr>
 <tr><td><b>Generate Again</b></td><td>New variants for the same section.</td></tr>
-<tr><td><b>Let the Score Pick the Rest</b></td><td>The score picks this section and all that follow; the build no longer waits. With the language model's suggestions on, the language model picks them.</td></tr>
+<tr><td><b>Let the Score Pick the Rest</b> / <b>Let the Language Model Pick the Rest</b></td><td>The score picks this section and all that follow; the build no longer waits. With <b>You pick - the language model suggests</b> the button reads <b>Let the Language Model Pick the Rest</b>, and the language model picks them.</td></tr>
 </table>
 
 <p>
@@ -260,9 +278,13 @@ out of the song; <b>Resume</b> offers the same variants again.
 <h2 id="after">After the build</h2>
 
 <p>
-The result is an ordinary document: play it, edit it, hand it to MidiPilot. To replace a single
-passage, select it and use the <a href="midicreator.html">MidiCreator</a> tab - <b>Continue</b> for a
-new continuation from that point, <b>Re-pitch</b> for new notes on the same rhythm.
+The result is an ordinary document: play it, edit it, hand it to MidiPilot. To write a passage anew,
+select its notes, right-click and choose <b>Regenerate These Bars with MidiPilot...</b> - MidiPilot's
+<a href="midipilot-modes.html#creator-mode">Creator mode</a> has the MIDI model write those bars again,
+and you keep one of its variants. For new notes on the same rhythm, right-click the selection and
+choose <b>Re-pitch Selection with Orpheus...</b> (<a href="midicreator.html#repitch">Re-pitch</a> in the
+MidiCreator tab). <b>Continue</b> in the <a href="midicreator.html">MidiCreator</a> tab does not replace
+bars: it adds new tracks after the selection, to extend a piece.
 </p>
 
 <p>
@@ -271,7 +293,9 @@ MidiPilot's Agent mode and MCP clients can do the same when the generator tools 
 plan - it shows here in the <b>Planner</b> area under the client's name - and <code>build_song</code>
 builds it, with the same choices for picking the variants. The fields of this tab then show what
 the client asked for - description, length, weirdness, accuracy, who picks - so a build started here
-runs with the same settings. See
+runs with the same settings. They are not stored as yours until you change something in the tab
+yourself. A description you had typed and not sent yet is not lost - a note in the <b>Planner</b>
+area offers <b>Restore your description</b>. See
 <a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>.
 </p>
 

@@ -184,7 +184,7 @@ The MIDI-generation models read no text. You steer them with the music you give 
 | **Compose new** | A frame: instruments, drum kit, tempo, meter, key | Variants of a new piece inside that frame |
 | **Re-pitch** | The selected notes and the music around them | The same notes with new pitches - rhythm, lengths and instruments stay |
 
-Right-click the ruler (**Continue from Here with MidiCreator...**) or a selection (**Continue Selection with MidiCreator...**) to start from a position. The models run on their public Hugging Face Spaces or, as **(native)** models, inside the editor.
+Right-click the ruler (**Continue from Here with MidiCreator...**) or a selection (**Continue Selection with MidiCreator...**, **Re-pitch Selection with Orpheus...**) to start from a position. The models run on their public Hugging Face Spaces or, as **(native)** models, inside the editor.
 
 **Creator mode in MidiPilot** - describe bars in words instead of setting knobs: "bars 9-16 again, but with more drive", "from bar 17, a calm interlude". MidiPilot picks the bars and settings, the MIDI model writes the variants, and a pick window places each one in the document to listen to - on its own or in context - until you keep one or none. Right-click **Regenerate These Bars with MidiPilot...** or **Continue from Here with MidiPilot...** to start from the piano roll.
 

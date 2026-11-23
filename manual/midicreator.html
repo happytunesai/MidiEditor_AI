@@ -94,9 +94,10 @@ steer them with the music you give them and with the settings on the panel.
 
 <div class="highlight-box">
 <p>&#x1F4A1; <b>Find it in:</b> the tab <b>MidiCreator</b> of the MidiPilot dock, next to <b>MidiPilot</b>,
-<b>Song Plan</b>, <b>Transcribe</b> and <b>Monitor</b>. Two right-click entries lead there with the
-position already set: <b>Continue from Here with MidiCreator&hellip;</b> on the ruler and
-<b>Continue Selection with MidiCreator&hellip;</b> on selected notes.</p>
+<b>Song Plan</b>, <b>Transcribe</b> and <b>Monitor</b>. Three right-click entries lead there with the
+position already set: <b>Continue from Here with MidiCreator&hellip;</b> on the ruler, and
+<b>Continue Selection with MidiCreator&hellip;</b> and <b>Re-pitch Selection with Orpheus&hellip;</b> on
+selected notes.</p>
 </div>
 
 <div class="screenshot-single">
@@ -204,7 +205,8 @@ own lists and says what it does not accept.
 <b>Re-pitch</b> keeps a passage and changes only its notes' pitches. Select the notes, choose a native
 Orpheus model, and click <b>Generate</b>: Orpheus hears the bars before the selection and everything
 that plays along with it, and proposes new pitches for exactly the selected notes. Rhythm, lengths,
-velocities and instruments stay as they are.
+velocities and instruments stay as they are. The right-click entry <b>Re-pitch Selection with
+Orpheus&hellip;</b> on selected notes opens the tab with Re-pitch and the selection already set.
 </p>
 
 <p>
@@ -257,7 +259,8 @@ to. The tab is named with the model that wrote it, for example
 <li><b>Insert into source</b> adds the new notes of a Continue variant to the document the prompt came
 from, as new tracks named after the tracks they continue. It is one undo step:
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> removes the variant again.</li>
-<li><b>Apply to source</b> gives the selected notes the pitches of a Re-pitch variant - one undo step,
+<li><b>Apply to source</b> gives the notes the Re-pitch run was made for - the ones selected when it
+started, whatever is selected now - the pitches of a Re-pitch variant. It is one undo step:
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> restores the old pitches.</li>
 </ul>
 

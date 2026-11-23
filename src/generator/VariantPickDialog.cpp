@@ -7,9 +7,12 @@
 #include "../gui/MainWindow.h"
 #include "../midi/MidiFile.h"
 
+#include <QAbstractButton>
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFont>
+#include <QScreen>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QHideEvent>
@@ -101,28 +104,37 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *pick
     _again->setToolTip(tr("New variants for the same range"));
     _handOver = new QPushButton(this);
     _discard = new QPushButton(this);
-    auto *close = new QPushButton(tr("Close"), this);
-    close->setAutoDefault(false);
-    close->setToolTip(tr("Hides this window - the variants keep waiting; the panel that asked opens it again."));
+    _close = new QPushButton(tr("Close"), this);
+    _close->setAutoDefault(false);
+    _close->setToolTip(tr("Hides this window - the variants keep waiting; the panel that asked opens it again."));
     buttons->addWidget(_use);
     buttons->addWidget(_again);
     buttons->addWidget(_handOver);
     buttons->addWidget(_discard);
     buttons->addStretch(1);
-    buttons->addWidget(close);
+    buttons->addWidget(_close);
     root->addLayout(buttons);
     for (QPushButton *b : {_playAlone, _playContext, _stop, _again, _handOver, _discard}) {
         b->setAutoDefault(false); // Enter is "Use This Variant"
     }
 
-    connect(_playAlone, &QPushButton::clicked, this, [this]() { play(false); });
-    connect(_playContext, &QPushButton::clicked, this, [this]() { play(true); });
+    // Only these two clicks choose what auto-play, Space and a double-click
+    // repeat: a range without music around it plays alone without that being
+    // taken for the user's choice.
+    connect(_playAlone, &QPushButton::clicked, this, [this]() {
+        rememberPlayChoice(false);
+        play(false);
+    });
+    connect(_playContext, &QPushButton::clicked, this, [this]() {
+        rememberPlayChoice(true);
+        play(true);
+    });
     connect(_stop, &QPushButton::clicked, this, []() { VariantPreview::instance()->stop(); });
     connect(_use, &QPushButton::clicked, this, &VariantPickDialog::useSelected);
     connect(_again, &QPushButton::clicked, this, &VariantPickDialog::generateAgain);
     connect(_handOver, &QPushButton::clicked, this, &VariantPickDialog::handOver);
     connect(_discard, &QPushButton::clicked, this, &VariantPickDialog::discard);
-    connect(close, &QPushButton::clicked, this, &VariantPickDialog::reject);
+    connect(_close, &QPushButton::clicked, this, &VariantPickDialog::reject);
     auto *space = new QShortcut(QKeySequence(Qt::Key_Space), this);
     connect(space, &QShortcut::activated, this, &VariantPickDialog::togglePlay);
 
@@ -153,12 +165,56 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *pick
     updateUi();
 }
 
-void VariantPickDialog::showOffer() {
+void VariantPickDialog::showOffer(bool activate) {
     fill();
-    show();
-    raise();
-    activateWindow();
-    _list->setFocus();
+    present(activate || isActiveWindow() || openedByClick());
+}
+
+bool VariantPickDialog::openedByClick() const {
+    QWidget *focus = QApplication::focusWidget();
+    return focus && qobject_cast<QAbstractButton *>(focus) && focus->window() != this;
+}
+
+void VariantPickDialog::present(bool activate) {
+    if (!_placementChecked) {
+        _placementChecked = true;
+        keepOnMainWindowScreen();
+    }
+    setAttribute(Qt::WA_ShowWithoutActivating, !activate);
+    if (isMinimized()) {
+        showNormal();
+    } else {
+        show();
+    }
+    if (activate) {
+        raise();
+        activateWindow();
+        _list->setFocus();
+    } else if (!isActiveWindow()) {
+        // (owned by the main window, it stays above it without being raised -
+        // raising could hand it the focus)
+        QApplication::alert(this); // the taskbar entry flashes: variants wait
+    }
+}
+
+void VariantPickDialog::keepOnMainWindowScreen() {
+    QWidget *anchor = _mainWindow ? static_cast<QWidget *>(_mainWindow) : parentWidget();
+    QScreen *screen = anchor ? anchor->screen() : this->screen();
+    if (!screen) {
+        return;
+    }
+    const QRect area = screen->availableGeometry();
+    const QRect frame = frameGeometry();
+    const QRect inside = area.intersected(frame);
+    if (frame.isValid() && qint64(inside.width()) * inside.height() * 2 >= qint64(frame.width()) * frame.height()) {
+        return; // where the user left it, on the main window's screen
+    }
+    resize(size().boundedTo(area.size()));
+    QRect placed(QPoint(0, 0), frameGeometry().size().boundedTo(area.size()));
+    placed.moveCenter(anchor && anchor->isVisible() ? anchor->frameGeometry().center() : area.center());
+    placed.moveLeft(qBound(area.left(), placed.left(), qMax(area.left(), area.right() - placed.width() + 1)));
+    placed.moveTop(qBound(area.top(), placed.top(), qMax(area.top(), area.bottom() - placed.height() + 1)));
+    move(placed.topLeft());
 }
 
 void VariantPickDialog::reject() {
@@ -241,6 +297,9 @@ void VariantPickDialog::fill() {
     _handOver->setToolTip(_offer.handOverTip);
     _discard->setText(_offer.discardText);
     _discard->setToolTip(_offer.discardTip);
+    _close->setToolTip(_offer.closeTip.isEmpty()
+                           ? tr("Hides this window - the variants keep waiting; the panel that asked opens it again.")
+                           : _offer.closeTip);
     // the first one goes into the document at once (seen in the piano roll), without playing
     preview(false);
 }
@@ -304,10 +363,10 @@ void VariantPickDialog::play(bool inContext) {
     }
     const bool contextThere = _offer.startTick > 0 || _offer.musicAfter;
     if (inContext && !contextThere) {
-        inContext = false; // the first section of a song: nothing around it
+        // the first section of a song: nothing around it - for this play only,
+        // the remembered choice stays for the next range
+        inContext = false;
     }
-    _lastInContext = inContext;
-    AppPaths::settings()->setValue(key("last_lead_in"), inContext);
     const int bars = _context->currentData().toInt();
     int from = _offer.startTick;
     int to = _offer.endTick;
@@ -331,6 +390,11 @@ void VariantPickDialog::play(bool inContext) {
     activateWindow();
     _list->setFocus();
     updateUi();
+}
+
+void VariantPickDialog::rememberPlayChoice(bool inContext) {
+    _lastInContext = inContext;
+    AppPaths::settings()->setValue(key("last_lead_in"), inContext);
 }
 
 void VariantPickDialog::togglePlay() {

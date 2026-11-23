@@ -320,11 +320,33 @@ GeneratorService::GeneratorService(QObject *parent)
                 emit jobProgress(_runningId, percent);
             }
         });
+        // A backend may end a run while its start() is still on the stack (a
+        // model that cannot load, a prompt it refuses). That end is delivered
+        // after start() has returned: every caller learns its job id first and
+        // never sees done() inside the call - a pick window opened after a
+        // successful start() would otherwise wait for a job that is already
+        // over. The job id ties the late answer to its own job.
         connect(backend, &Backend::finished, this,
                 [this](const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed) {
+                    if (_starting) {
+                        const int id = _runningId;
+                        QMetaObject::invokeMethod(this, [this, id, variants, elapsedMs, seed]() {
+                            if (id && _runningId == id) onBackendFinished(variants, elapsedMs, seed);
+                        }, Qt::QueuedConnection);
+                        return;
+                    }
                     onBackendFinished(variants, elapsedMs, seed);
                 });
-        connect(backend, &Backend::failed, this, [this](const QString &error) { onBackendFailed(error); });
+        connect(backend, &Backend::failed, this, [this](const QString &error) {
+            if (_starting) {
+                const int id = _runningId;
+                QMetaObject::invokeMethod(this, [this, id, error]() {
+                    if (id && _runningId == id) onBackendFailed(error);
+                }, Qt::QueuedConnection);
+                return;
+            }
+            onBackendFailed(error);
+        });
     };
     wire(_backend);
     wire(_orpheus);
@@ -600,6 +622,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     MidiSnippet::Options options;
     options.maxEvents = spec.maxEvents > 0 ? spec.maxEvents : kPromptEventBudget;
     options.seedChannels = spec.seedChannels;
+    options.skipMuted = spec.skipMuted;
     for (int t : spec.trackIndexes) {
         MidiTrack *track = t >= 0 ? file->track(t) : nullptr;
         if (!track) {
@@ -828,6 +851,8 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     if (_orpheusJob || nativeJob) {
         r.instrumentPrograms = programs;
     }
+    // (an end the backend reports from inside its start() arrives queued)
+    _starting = true;
     if (_orpheusJob) {
         _orpheus->start(r);
     } else if (nativeJob) {
@@ -835,6 +860,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     } else {
         _backend->start(r);
     }
+    _starting = false;
     return job.id;
 }
 

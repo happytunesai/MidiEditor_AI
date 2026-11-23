@@ -76,6 +76,10 @@ public:
      *  later one. \a chunks[i] = the logits of BeatGrid::splitPiece()[i]. */
     static std::vector<float> aggregate(const std::vector<std::vector<float>> &chunks, int frames, int chunk = 1500,
                                         int border = 6);
+    /** Empty when the numbers of a beat_this.json can drive track(), else what
+     *  is wrong (a hop of 0 divides by zero, a chunk no longer than its two
+     *  borders never moves on). */
+    static QString configError(int nFft, int hop, int mels, int fps, int chunk, int border);
 
 private:
     struct Private;

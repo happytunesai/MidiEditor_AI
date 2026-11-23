@@ -187,6 +187,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     }
     if (notes.isEmpty()) {
         r.error = tr("There are no audible notes in the prompt range.");
+        r.nothingAudible = true;
         return r;
     }
 

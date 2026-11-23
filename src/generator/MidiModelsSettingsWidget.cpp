@@ -297,7 +297,8 @@ MidiModelsSettingsWidget::MidiModelsSettingsWidget(QWidget *parent)
         box->setContentsMargins(0, 0, 0, 0);
         box->addWidget(headerLabel(tr("AI tools"), section));
         _aiTools = new QCheckBox(tr("Let MidiPilot and MCP clients use the generator and the transcriber"), section);
-        _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant, apply_generated_variant and "
+        _aiTools->setToolTip(tr("Adds the tools generate_midi, get_generated_variant, apply_generated_variant, "
+                                "plan_song, change_song_plan (they use the Song Plan tab's language model) and "
                                 "build_song, and for recordings transcribe_audio, compare_with_recording and "
                                 "get_transcription_options, plus a steering guide for MidiPilot's agent mode and "
                                 "MCP clients."));

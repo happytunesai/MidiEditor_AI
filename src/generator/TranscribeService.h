@@ -114,18 +114,22 @@ public:
     struct Result {
         QByteArray midi;
         QString title;             ///< the recording's file name without its ending
-        QList<TranscribeMidi::Track> tracks;
-        int notes = 0;
+        QList<TranscribeMidi::Track> tracks;   ///< as written (after snapping)
+        int notes = 0;             ///< in the file
+        int notesMergedBySnap = 0; ///< notes snapping put onto the next one of the same key
         int tokens = 0;
         int chunks = 0;
         int unfinishedChunks = 0;
+        /** Passages the model's output was not a number for (in any reading):
+         *  ended without notes - see MuScriptorGenerator::Result. */
+        int invalidChunks = 0;
         double audioSeconds = 0.0;
         double elapsedSeconds = 0.0;
         bool gpu = false;
         QString deviceNote;        ///< why the graphics card was not used although asked for
         bool tempoDetected = false;
         double bpm = 120.0;        ///< the tempo written (the average one of a tempo map)
-        int beatsPerBar = 0;       ///< 0 = no time signature could be told
+        int beatsPerBar = 0;       ///< the time signature written; 0 = none could be told (a beat grid without a meter)
         double meterAgreement = 0.0;  ///< share of the bars that have beatsPerBar beats (0 = given by hand or unknown)
         bool meterSure = true;     ///< false: beatsPerBar is the most common bar length, but under nine in ten bars
         bool steady = true;        ///< false: a tempo map follows the performance
@@ -169,7 +173,9 @@ public:
     /** The document the last result was opened as (the tab or a tool opens it);
      *  null when there is none or it was closed. */
     QObject *resultDocument() const { return _resultDocument.data(); }
-    void setResultDocument(QObject *document) { _resultDocument = document; }
+    /** Emits resultDocumentChanged(). A new result clears it: the tab of an
+     *  older one is not this one's. */
+    void setResultDocument(QObject *document);
     /** The notes of a result with several readings that not every reading had
      *  are written quieter: this many, 0 when nothing was marked. */
     static int unsureNotes(const Result &result);
@@ -253,6 +259,8 @@ signals:
     void statusChanged(const QString &text);
     void progressChanged(int percent);
     void finished();
+    /** resultDocument() was set or cleared (the tab's "Select Unsure" follows it). */
+    void resultDocumentChanged();
     /** A listenOnly job is done: evidence() is its recording's. */
     void listened();
     void failed(const QString &error);

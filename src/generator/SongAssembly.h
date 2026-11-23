@@ -91,8 +91,10 @@ QVector<double> pitchClassProfile(MidiFile *song, int from, int to, const QSet<i
  *  channels); pitched notes transposed by \a transpose semitones. */
 int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const QString &label);
 
-/** Section markers (tick, name) on the first track, one undo step. */
-void addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label);
+/** Section markers (tick, name) on the first track, one undo step; returns
+ *  how many (0: no step recorded). The Song Builder adds each section's
+ *  marker into that section's own undo step (GrowingUndoStep). */
+int addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label);
 
 /** Removes the notes (channels 0-15, or only \a onlyChannels) that START in
  *  [from, to) - their note-offs go with them; a note that ends at \a from
