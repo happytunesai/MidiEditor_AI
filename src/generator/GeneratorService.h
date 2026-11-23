@@ -307,6 +307,15 @@ public:
     bool tentativePreviewIsOnlyChange(const MidiFile *file) const;
     /** Tests only: adopts a finished job (no network) and returns its id. */
     int addJobForTests(Job job);
+    /** Tests only: \a run receives every run that start() would hand to a
+     *  server or a model (nullptr = the real backends again). The test ends
+     *  the run the way a backend does - by emitting backend()'s finished,
+     *  failed, statusChanged or progressChanged, also from inside \a run -
+     *  so the job's state machine and its callers run without a network or
+     *  a model. Every check start() makes before a backend is called stays. */
+    void setRunOverrideForTests(std::function<void(const MidiComposerBackend::Request &request)> run) {
+        _runOverride = std::move(run);
+    }
 
     /** GeneratedSplice::analyze() of one variant of \a job - of a continue
      *  job against its prompt - made once per job and variant
@@ -393,6 +402,8 @@ private:
     Done _done;
     std::function<QString()> _blocker;
     std::function<bool()> _liveSession;
+    /** Tests only (setRunOverrideForTests): takes the runs instead of the backends. */
+    std::function<void(const MidiComposerBackend::Request &)> _runOverride;
 };
 
 #endif // GENERATORSERVICE_H

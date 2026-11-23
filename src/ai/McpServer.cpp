@@ -395,10 +395,29 @@ void McpServer::processHttpRequest(QTcpSocket *socket, const HttpRequest &req) {
 
         // Handle notifications (no id = notification, no response needed)
         if (!rpcRequest.contains("id")) {
+            const QString clientName = session->clientName;
             // Notifications like "notifications/initialized" - just acknowledge
             // Don't send a response for notifications per JSON-RPC 2.0 spec
             socket->write("HTTP/1.1 202 Accepted\r\nContent-Length: 0\r\n\r\n");
             socket->flush();
+            // A client that gives up on a tool call it still waits for says so
+            // with notifications/cancelled: the long job that call started
+            // stops, as cancel_job would stop it - never another session's,
+            // and not by the id of a call that was already answered (the
+            // client may use that id again; cancel_job names such a job).
+            if (method == QLatin1String("notifications/cancelled")) {
+                const QJsonValue requestId =
+                    rpcRequest.value(QStringLiteral("params")).toObject().value(QStringLiteral("requestId"));
+                const int jobId = _jobs.jobOfOpenCall(sessionId, requestId);
+                const McpAsyncJobs::Job *job = jobId > 0 ? _jobs.find(jobId, sessionId) : nullptr;
+                if (job) {
+                    const QString tool = job->tool;
+                    cancelJob(jobId, sessionId,
+                              QStringLiteral("Cancelled by the MCP client (notifications/cancelled)."));
+                    emit toolCalled(sessionId, clientName, McpAsyncJobs::cancelToolName(), true,
+                                    QStringLiteral("%1 (task %2, notifications/cancelled)").arg(tool).arg(jobId));
+                }
+            }
             return;
         }
 
@@ -990,7 +1009,8 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         // (McpAsyncJobs). The waiter is there before the tool starts: a tool
         // that refuses at once answers within the call below.
         connectJobProgress();
-        const int jobId = _jobs.start(sessionId, toolName, QDateTime::currentMSecsSinceEpoch());
+        // with the call's request id: notifications/cancelled names the call
+        const int jobId = _jobs.start(sessionId, toolName, QDateTime::currentMSecsSinceEpoch(), reply.id);
         waitForJob(jobId, reply, McpAsyncJobs::kDefaultWaitSeconds, false, clientName);
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
         SongBuilder *builder = SongBuilder::instance();
@@ -1426,6 +1446,11 @@ void McpServer::answerJobWaiters(int jobId) {
 }
 
 void McpServer::answerJobWaiter(const JobWaiter &waiter) {
+    if (!waiter.statusTool) {
+        // the call that started the job is over (answered now, or its client
+        // gone): its request id no longer names the job for a cancellation
+        _jobs.callAnswered(waiter.jobId);
+    }
     // The client may have given up meanwhile: the job keeps its result.
     if (!waiter.reply.socket || waiter.reply.socket->state() != QAbstractSocket::ConnectedState) {
         return;

@@ -790,16 +790,6 @@ private slots:
         QVERIFY(TranscribeCompare::likelyOffset({}, {heard}).pairs == 0);
         QVERIFY(TranscribeCompare::likelyOffset(late, {}).pairs == 0);
     }
-
-    void monoMix() {
-        const std::vector<float> stereo{1.0f, 0.0f, 0.5f, -0.5f, 0.25f, 0.75f};
-        const std::vector<float> mono = AudioResample::toMono(stereo, 2);
-        QCOMPARE(int(mono.size()), 3);
-        QCOMPARE(mono[0], 0.5f);
-        QCOMPARE(mono[1], 0.0f);
-        QCOMPARE(mono[2], 0.5f);
-        QCOMPARE(AudioResample::toMono(stereo, 1) == stereo, true);
-    }
 };
 
 QTEST_APPLESS_MAIN(TestMuScriptorTokens)

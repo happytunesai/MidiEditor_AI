@@ -12,6 +12,7 @@
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QStringList>
+#include <QTimer>
 #include <QUrlQuery>
 
 #include <memory>
@@ -55,7 +56,27 @@ QString answerTooLarge() {
         .arg(kMaxBodyBytes / (1024 * 1024));
 }
 
+// How a failed reply failed, for GradioClient::failureStatus(): the HTTP
+// status, 0 without one (connection, timeout), -1 for an answer that grew
+// over the limit - the same file would grow over it again.
+int failureStatusOf(QNetworkReply *reply) {
+    if (!reply->property(kTooLarge).toString().isEmpty()) {
+        return -1;
+    }
+    return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+}
+
 } // namespace
+
+struct GradioClient::DownloadBatch {
+    QList<QUrl> urls;
+    QList<QByteArray> files;
+    QList<bool> arrived;
+    int left = 0;
+    int lost = 0;
+    QString firstError;
+    FilesCallback done;
+};
 
 GradioClient::GradioClient(QObject *parent)
     : QObject(parent), _nam(new QNetworkAccessManager(this)) {
@@ -147,6 +168,68 @@ void GradioClient::cancel() {
     }
 }
 
+void GradioClient::later(int delayMs, std::function<void()> step) {
+    const int gen = _generation;
+    QTimer::singleShot(qMax(0, delayMs), this, [this, gen, step = std::move(step)]() {
+        if (gen == _generation && step) {
+            step();
+        }
+    });
+}
+
+void GradioClient::noteFailure(int status) {
+    _failureStatus = status;
+    _failureWaited = false;
+}
+
+int GradioClient::failureStatus() const {
+    return _failureStatus;
+}
+
+bool GradioClient::failureIsTransient() const {
+    return isTransientStatus(_failureStatus) && !_failureWaited;
+}
+
+bool GradioClient::isTransientStatus(int status) {
+    return status == 0 || (status >= 500 && status <= 599);
+}
+
+int GradioClient::retryDelayMs(int attempt) {
+    // a hiccup of the connection or the proxy is over after a moment
+    static const int delays[] = {1000, 3000};
+    return attempt >= 0 && attempt < int(sizeof(delays) / sizeof(delays[0])) ? delays[attempt] : -1;
+}
+
+int GradioClient::startingRetryDelayMs(int attempt) {
+    // 71 s in all: a Space that wakes from sleep needs about a minute
+    static const int delays[] = {3000, 6000, 12000, 20000, 30000};
+    return attempt >= 0 && attempt < int(sizeof(delays) / sizeof(delays[0])) ? delays[attempt] : -1;
+}
+
+bool GradioClient::waitOutStarting(int attempt, std::function<void()> again) {
+    if (_failureStatus != 503) {
+        return false;
+    }
+    const int delay = startingRetryDelayMs(attempt);
+    if (delay < 0) {
+        // waited long enough here: the caller's own repeat must not wait it out again
+        _failureWaited = true;
+        return false;
+    }
+    qCInfo(generatorLog).noquote() << "space: HTTP 503 from" << _root.host() << "(starting) - try" << attempt + 2
+                                   << "in" << delay << "ms";
+    // scheduled before the signal: a Cancel that a listener gives right away
+    // drops the repeat like any other
+    later(delay, std::move(again));
+    const int seconds = delay / 1000;
+    // (Gradio itself answers 503 when its queue is full - nothing was queued
+    // then either, so the same wait fits)
+    emit retrying(isHuggingFaceHost(_root)
+                      ? tr("The Space is starting (or its queue is full) - trying again in %1 s...").arg(seconds)
+                      : tr("The server is starting (or its queue is full) - trying again in %1 s...").arg(seconds));
+    return true;
+}
+
 QString GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray &body) {
     // Our own cancel() never gets here (the generation check drops it): an
     // abort is the transfer timeout or a download that grew too large.
@@ -224,11 +307,14 @@ void GradioClient::getJson(const QUrl &url, JsonCallback done) {
         }
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            done(false, QJsonObject(), describeReplyError(reply, body));
+            const QString error = describeReplyError(reply, body);
+            noteFailure(failureStatusOf(reply));
+            done(false, QJsonObject(), error);
             return;
         }
         const QJsonDocument doc = QJsonDocument::fromJson(body);
         if (!doc.isObject()) {
+            noteFailure(-1);
             done(false, QJsonObject(), tr("The server did not answer with JSON."));
             return;
         }
@@ -248,12 +334,25 @@ void GradioClient::fetchConfig(JsonCallback done) {
         const int gen = _generation;
         QMetaObject::invokeMethod(this, [this, gen, done, error]() {
             if (gen == _generation) {
+                noteFailure(-1);
                 done(false, QJsonObject(), error);
             }
         }, Qt::QueuedConnection);
         return;
     }
-    getJson(QUrl(baseOf(_root) + QStringLiteral("/config")), done);
+    fetchConfigAttempt(0, std::move(done));
+}
+
+void GradioClient::fetchConfigAttempt(int attempt, JsonCallback done) {
+    getJson(QUrl(baseOf(_root) + QStringLiteral("/config")),
+            [this, attempt, done](bool ok, const QJsonObject &config, const QString &error) {
+                // A waking Space answers 503 until its app is up: the run waits
+                // for it instead of failing on the first answer.
+                if (!ok && waitOutStarting(attempt, [this, attempt, done]() { fetchConfigAttempt(attempt + 1, done); })) {
+                    return;
+                }
+                done(ok, config, error);
+            });
 }
 
 void GradioClient::fetchSpaceInfo(const QString &spaceId, JsonCallback done) {
@@ -261,6 +360,10 @@ void GradioClient::fetchSpaceInfo(const QString &spaceId, JsonCallback done) {
 }
 
 void GradioClient::upload(const QByteArray &bytes, const QString &fileName, UploadCallback done) {
+    uploadAttempt(bytes, fileName, 0, std::move(done));
+}
+
+void GradioClient::uploadAttempt(const QByteArray &bytes, const QString &fileName, int attempt, UploadCallback done) {
     auto *multi = new QHttpMultiPart(QHttpMultiPart::FormDataType);
     QHttpPart part;
     part.setHeader(QNetworkRequest::ContentDispositionHeader,
@@ -274,24 +377,40 @@ void GradioClient::upload(const QByteArray &bytes, const QString &fileName, Uplo
     limitBody(reply, answerTooLarge());
     trackReply(reply);
     const int gen = _generation;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, gen, done]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gen, bytes, fileName, attempt, done]() {
         reply->deleteLater();
         if (gen != _generation) {
             return;
         }
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            done(false, QString(), describeReplyError(reply, body));
+            const QString error = describeReplyError(reply, body);
+            noteFailure(failureStatusOf(reply));
+            // refused by a starting Space: nothing was stored, the same upload goes again
+            if (waitOutStarting(attempt, [this, bytes, fileName, attempt, done]() {
+                    uploadAttempt(bytes, fileName, attempt + 1, done);
+                })) {
+                return;
+            }
+            done(false, QString(), error);
             return;
         }
         QString error;
         const QString path = parseUploadResponse(body, &error);
+        if (path.isEmpty()) {
+            noteFailure(-1);
+        }
         done(!path.isEmpty(), path, error);
     });
 }
 
 void GradioClient::predict(int fnIndex, const QJsonArray &data, const QString &sessionHash,
                            MessageCallback onMessage, PredictCallback done) {
+    joinAttempt(fnIndex, data, sessionHash, 0, std::move(onMessage), std::move(done));
+}
+
+void GradioClient::joinAttempt(int fnIndex, const QJsonArray &data, const QString &sessionHash, int attempt,
+                               MessageCallback onMessage, PredictCallback done) {
     QJsonObject body;
     body[QStringLiteral("data")] = data;
     body[QStringLiteral("event_data")] = QJsonValue::Null;
@@ -306,20 +425,30 @@ void GradioClient::predict(int fnIndex, const QJsonArray &data, const QString &s
     trackReply(reply);
     const int gen = _generation;
     connect(reply, &QNetworkReply::finished, this,
-            [this, reply, gen, sessionHash, onMessage, done]() {
+            [this, reply, gen, fnIndex, data, sessionHash, attempt, onMessage, done]() {
         reply->deleteLater();
         if (gen != _generation) {
             return;
         }
         const QByteArray answer = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            done(false, QJsonArray(), describeReplyError(reply, answer));
+            const QString error = describeReplyError(reply, answer);
+            noteFailure(failureStatusOf(reply));
+            // A join refused with 503 queued nothing: the same call joins again
+            // once the Space is up - no GPU time is spent twice.
+            if (waitOutStarting(attempt, [this, fnIndex, data, sessionHash, attempt, onMessage, done]() {
+                    joinAttempt(fnIndex, data, sessionHash, attempt + 1, onMessage, done);
+                })) {
+                return;
+            }
+            done(false, QJsonArray(), error);
             return;
         }
         const QString eventId =
             QJsonDocument::fromJson(answer).object().value(QStringLiteral("event_id")).toString();
         if (eventId.isEmpty()) {
             const QString said = serverText(QString::fromUtf8(answer.left(kMaxServerTextBytes)));
+            noteFailure(-1);
             done(false, QJsonArray(),
                  said.isEmpty() ? tr("The Space did not accept the request.")
                                 : tr("The Space did not accept the request. %1").arg(said));
@@ -364,6 +493,13 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
             const Completion c = interpretMessage(msg, eventId);
             if (c.finished) {
                 state->finished = true;
+                if (!c.ok) {
+                    // A stream that was closed or a server that stopped has not
+                    // answered; an error the app reported is its answer.
+                    const QString kind = msg.value(QStringLiteral("msg")).toString();
+                    noteFailure(kind == QLatin1String("close_stream") || kind == QLatin1String("server_stopped")
+                                    ? 0 : -1);
+                }
                 done(c.ok, c.data, c.error);
                 // The server closes the stream after close_stream anyway; drop
                 // it now so the connection is free for the next call.
@@ -380,6 +516,7 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         if (state->buffer.size() > kMaxBodyBytes) {
             state->finished = true;
             state->buffer.clear();
+            noteFailure(-1);
             done(false, QJsonArray(),
                  tr("The server sent more than %1 MB without completing a message.")
                      .arg(kMaxBodyBytes / (1024 * 1024)));
@@ -431,12 +568,16 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         state->finished = true;
         if (reply->error() != QNetworkReply::NoError
                 && reply->error() != QNetworkReply::OperationCanceledError) {
-            done(false, QJsonArray(), describeReplyError(reply, errorBody));
+            const QString error = describeReplyError(reply, errorBody);
+            noteFailure(failureStatusOf(reply));
+            done(false, QJsonArray(), error);
         } else if (reply->error() == QNetworkReply::OperationCanceledError) {
+            noteFailure(0);
             done(false, QJsonArray(),
                  tr("The connection to the Space timed out (no data for %1 s).")
                      .arg(kStreamInactivityMs / 1000));
         } else {
+            noteFailure(0);
             done(false, QJsonArray(), tr("The Space closed the connection before the result arrived."));
         }
     });
@@ -457,6 +598,7 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
                 .trimmed(); // an empty address leaves nothing to quote
         QMetaObject::invokeMethod(this, [this, gen, done, error]() {
             if (gen == _generation) {
+                noteFailure(-1);
                 done(false, QByteArray(), error);
             }
         }, Qt::QueuedConnection);
@@ -477,10 +619,65 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
         }
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            done(false, QByteArray(), describeReplyError(reply, body));
+            const QString error = describeReplyError(reply, body);
+            noteFailure(failureStatusOf(reply));
+            done(false, QByteArray(), error);
             return;
         }
         done(true, body, QString());
+    });
+}
+
+void GradioClient::downloadAll(const QList<QUrl> &urls, FilesCallback done) {
+    auto batch = std::make_shared<DownloadBatch>();
+    batch->urls = urls;
+    batch->files = QList<QByteArray>(urls.size());
+    batch->arrived = QList<bool>(urls.size(), false);
+    batch->left = int(urls.size());
+    batch->done = std::move(done);
+    if (urls.isEmpty()) {
+        // never from inside the call, like every other answer
+        later(0, [batch]() { batch->done(QList<QByteArray>(), 0, QString()); });
+        return;
+    }
+    for (int i = 0; i < urls.size(); ++i) {
+        fetchForBatch(batch, i, 0);
+    }
+}
+
+void GradioClient::fetchForBatch(const std::shared_ptr<DownloadBatch> &batch, int index, int attempt) {
+    download(batch->urls.at(index), [this, batch, index, attempt](bool ok, const QByteArray &bytes,
+                                                                 const QString &error) {
+        if (!ok) {
+            // The files were made already (a run's GPU time is spent): a
+            // download that failed in passing is worth another try.
+            const int delay = failureIsTransient() ? retryDelayMs(attempt) : -1;
+            if (delay >= 0) {
+                qCInfo(generatorLog).noquote() << "space: download" << index + 1 << "of" << batch->urls.size()
+                                               << "failed (status" << failureStatus() << ") - try" << attempt + 2
+                                               << "in" << delay << "ms";
+                later(delay, [this, batch, index, attempt]() { fetchForBatch(batch, index, attempt + 1); });
+                return;
+            }
+            ++batch->lost;
+            if (batch->firstError.isEmpty()) {
+                batch->firstError = error;
+            }
+        } else {
+            batch->files[index] = bytes;
+            batch->arrived[index] = true;
+        }
+        if (--batch->left > 0) {
+            return;
+        }
+        QList<QByteArray> files;
+        for (int i = 0; i < batch->files.size(); ++i) {
+            if (batch->arrived.at(i)) {
+                files.append(batch->files.at(i));
+            }
+        }
+        const FilesCallback done = batch->done;
+        done(files, batch->lost, batch->firstError);
     });
 }
 

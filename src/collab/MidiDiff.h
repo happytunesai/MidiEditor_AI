@@ -58,6 +58,32 @@ public:
                               int ticksPerQuarter);
 
     /**
+     * \brief Move a live-sync baseline forward by the change an apply made.
+     *
+     * A live session sends its local edits as compute(baseline, document).
+     * When a peer's hunks are applied to the document in between, the
+     * baseline has to take in that change and nothing else, so the next
+     * diff still carries every local edit not sent yet. Taking the new
+     * baseline from the document instead would absorb those edits, and
+     * they would never reach the peers.
+     *
+     * \a before and \a after are snapshots of the document right before and
+     * right after the apply; \a appliedHunks are the hunks that were applied
+     * (their removed and modified-before events name what the peer no longer
+     * has, also where a local edit had already taken the event out of the
+     * document). Where an apply replaced a local edit the peers never saw
+     * (PrApply falls back to the event with the same identity), the peers'
+     * version of that event leaves the baseline too, so both sides end on
+     * the applied state. Returns the new baseline; with nothing changed it
+     * equals \a baseline.
+     */
+    static QJsonArray advanceBaseline(const QJsonArray &baseline,
+                                      const QJsonArray &before,
+                                      const QJsonArray &after,
+                                      const QJsonArray &appliedHunks,
+                                      int ticksPerQuarter);
+
+    /**
      * \brief True when \a a and \a b have identical observable state.
      *
      * Compares all fields except `id` (which is a per-call sequence

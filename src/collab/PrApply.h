@@ -12,7 +12,10 @@
  *   - `modified` entries are applied as remove-old + insert-new, which
  *     keeps NoteOn/Off pairing correct (the existing event-creation code
  *     handles the pair).
- *   - `added` events are deserialized via MidiEventSerializer.
+ *   - `added` events are deserialized via MidiEventSerializer. With
+ *     skipPresent, an addition whose exact event is already in the file is
+ *     left out, so re-applying hunks the file already holds leaves it
+ *     unchanged instead of doubling every note.
  *
  * The result struct gives the caller enough info for a status message
  * ("Merged 12 added, 0 removed, 2 modified — 1 skipped").
@@ -36,6 +39,10 @@ public:
         int removedCount = 0;
         int modifiedCount = 0;
         int skippedCount = 0;
+        /** With skipPresent: additions (and modifications) whose exact event
+         *  the file already held, so nothing was inserted; neither applied
+         *  nor skipped. */
+        int alreadyPresentCount = 0;
         QStringList warnings;
         bool success = false;
     };
@@ -54,12 +61,22 @@ public:
      *                Protocol step + event-author tag for highlight
      *                still happen — only the file-save is skipped.
      *                Default false (legacy PR-merge behavior).
+     * \param skipPresent When true, an addition whose exact event is
+     *                already in the file is not inserted again, and neither
+     *                is the "after" of a modification whose exact "before"
+     *                is gone while that "after" is already there. For hunks
+     *                the file may already hold: a returning peer gets its
+     *                own commits back in the merge result. Default false:
+     *                hunks are deltas, and an addition identical to an
+     *                existing event can be a deliberate second copy (a
+     *                stacked duplicate) that has to arrive as one.
      */
     static Result apply(MidiFile *file,
                         const QList<QJsonObject> &hunks,
                         const QString &author,
                         const QString &message,
-                        bool silent = false);
+                        bool silent = false,
+                        bool skipPresent = false);
 
     /**
      * \brief Find a single live MidiEvent matching the identity of a

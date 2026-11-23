@@ -267,6 +267,26 @@ private slots:
         QVERIFY(!tooDense.error.isEmpty());
     }
 
+    // A first bar denser than the budget followed by empty bars: dropping the
+    // dense bar leaves no note in the window. That is no prompt to continue -
+    // sent as one, the model gets an empty song and "continues" nothing.
+    void build_noNoteLeftAfterDroppingBarsIsNoPrompt() {
+        MidiFile *f = new MidiFile(); // 192 per quarter, 4/4
+        MidiTrack *melody = f->track(1);
+        melody->assignChannel(0);
+        for (int i = 0; i < 12; ++i) {
+            f->channel(0)->insertNote(60 + i, i * 64, i * 64 + 60, 90, melody, false); // bar 1 only
+        }
+        MidiSnippet::Options o;
+        o.startTick = 0;
+        o.endTick = 4 * 768;
+        o.maxEvents = 8; // bar 1 alone has 12 notes
+        const MidiSnippet::Result r = MidiSnippet::build(f, o);
+        QVERIFY2(!r.ok, qPrintable(QStringLiteral("ok with %1 notes, %2 bars dropped")
+                                       .arg(r.notes.size()).arg(r.barsDropped)));
+        QVERIFY(r.error.contains(QStringLiteral("too dense")));
+    }
+
     // A tempo curve puts its tempo events into the prompt's conductor: they
     // count against the budget like notes (the model reads the first n events).
     void build_tempoCurveCountsAgainstTheBudget() {
@@ -530,6 +550,60 @@ private slots:
         for (const GeneratedSplice::NoteInfo &n : a.notes) analysed[n.channel]++;
         QCOMPARE(analysed.value(10), 1);
         QCOMPARE(analysed.value(9), 1);
+    }
+
+    // Two instruments in unison (the same pitches at the same ticks): each
+    // prompt note is found on its own channel's output track, so the votes
+    // never swap the instruments - also when midi-composer's renumbering
+    // (drums and a channel above 9) puts the drum track last.
+    void plan_unisonKeepsEachInstrumentOnItsOwnTrack() {
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.startTick = 0;
+        prompt.channels = {2, 9, 12};
+        prompt.programs = {{2, 40}, {9, 0}, {12, 41}};
+        for (int i = 0; i < 4; ++i) {
+            prompt.notes.append({i * 480, 12, 60 + i});
+            prompt.notes.append({i * 480, 2, 60 + i});
+            prompt.notes.append({i * 480, 9, 36});
+        }
+        // the answer in the model's order: violin (2 -> 0), viola (12 -> 1), drums;
+        // after the prompt each plays a note of its own
+        QList<RawEvent> violin, viola, drums;
+        for (int i = 0; i < 4; ++i) {
+            violin.append({i * 480, 2, note(0, 60 + i, true)});
+            violin.append({i * 480 + 400, 1, note(0, 60 + i, false)});
+            viola.append({i * 480, 2, note(1, 60 + i, true)});
+            viola.append({i * 480 + 400, 1, note(1, 60 + i, false)});
+            drums.append({i * 480, 2, note(9, 36, true)});
+            drums.append({i * 480 + 30, 1, note(9, 36, false)});
+        }
+        violin.append({1920, 2, note(0, 76, true)});
+        violin.append({2300, 1, note(0, 76, false)});
+        viola.append({1920, 2, note(1, 52, true)});
+        viola.append({2300, 1, note(1, 52, false)});
+        QList<QList<RawEvent>> tracks;
+        tracks.append(QList<RawEvent>());
+        tracks << violin << viola << drums;
+        const QByteArray smf = MidiSnippet::writeSmf(480, tracks);
+        MidiFile *generated = load(smf);
+        QVERIFY(generated);
+        const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.promptNotesMissing, 0);
+        QHash<int, QList<int>> pitches; // document channel -> new pitches
+        for (const TrackImport::Track &t : p.tracks) {
+            for (MidiEvent *ev : t.events) pitches[t.assignedChannel] << dynamic_cast<NoteOnEvent *>(ev)->note();
+        }
+        QCOMPARE(pitches.value(2), QList<int>({76}));
+        QCOMPARE(pitches.value(12), QList<int>({52}));
+        // the summaries read the same mapping
+        const GeneratedSplice::Analysis a = GeneratedSplice::analyze(smf, &prompt);
+        QHash<int, QList<int>> analysed;
+        for (const GeneratedSplice::NoteInfo &n : a.notes) analysed[n.channel] << n.pitch;
+        QCOMPARE(analysed.value(2), QList<int>({76}));
+        QCOMPARE(analysed.value(12), QList<int>({52}));
     }
 
     // A continuation's track names never stack the marks of the ones before.

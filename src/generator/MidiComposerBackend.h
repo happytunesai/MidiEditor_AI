@@ -20,6 +20,12 @@
  * null). The Space can change them any time, so the schema is checked against
  * /config before every session; choices (models, instruments, drum kits,
  * meters, keys) are read from there too.
+ *
+ * After the GPU step nothing costs quota any more: finish_run and each file
+ * download are tried again after a failure in passing, and a run whose files
+ * arrive only in part ends with the variants that did (saying how many were
+ * lost) instead of throwing the spent run away. A waking Space's 503 is
+ * waited out by the client (GradioClient).
  */
 
 #include <QElapsedTimer>
@@ -162,7 +168,8 @@ signals:
     void progressChanged(int percent);
     /** \a seed = the seed the Space actually used (also for "random"), or
      *  -1 when it did not report one: same seed + same settings + same
-     *  prompt = the same 8 variants. */
+     *  prompt = the same 8 variants. Fewer than 8 when some downloads failed
+     *  even when tried again - the last status line says how many. */
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
     void failed(const QString &error);
 
@@ -171,6 +178,11 @@ private:
     void readSchema(GradioClient *client, std::function<void(bool ok, const QString &error)> done);
     void fail(const QString &error);
     void onQueueMessage(const QJsonObject &msg);
+    /** finish_run after the GPU step: asked again (\a attempt counts) when it
+     *  fails in passing, then the files are downloaded. */
+    void collectVariants(const QString &model, int attempt);
+    /** The variants' files, fetched together; ends the run with those that
+     *  arrived (failed() only when none did). */
     void downloadAll(const QList<QUrl> &urls);
 
     GradioClient *_client = nullptr;   ///< the runs

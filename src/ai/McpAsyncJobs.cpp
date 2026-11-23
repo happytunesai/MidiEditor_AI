@@ -5,12 +5,18 @@
 #include <climits>
 #include <cmath>
 
-int McpAsyncJobs::start(const QString &sessionId, const QString &tool, qint64 nowMs) {
+int McpAsyncJobs::start(const QString &sessionId, const QString &tool, qint64 nowMs, const QJsonValue &requestId) {
     Job job;
     job.id = _nextId++;
     job.sessionId = sessionId;
     job.tool = tool;
     job.startedMs = nowMs;
+    // JSON-RPC ids are numbers or strings; a call without one has nothing a
+    // cancellation could name
+    if (requestId.isDouble() || requestId.isString()) {
+        job.requestId = requestId;
+        job.callOpen = true;
+    }
     _jobs.append(job);
     // old finished ones go; a running job is never dropped
     int finished = 0;
@@ -60,6 +66,33 @@ bool McpAsyncJobs::cancel(int id, const QString &sessionId, const QJsonObject &r
     j->doneMs = nowMs;
     j->result = result;
     return true;
+}
+
+void McpAsyncJobs::callAnswered(int id) {
+    for (Job &j : _jobs) {
+        if (j.id == id) {
+            j.callOpen = false;
+            return;
+        }
+    }
+}
+
+int McpAsyncJobs::jobOfOpenCall(const QString &sessionId, const QJsonValue &requestId) const {
+    if (!requestId.isDouble() && !requestId.isString()) {
+        return 0;
+    }
+    // A number and a string never name the same request ("7" is not the id
+    // 7); numbers compare by value, however the client wrote them.
+    const auto sameId = [&requestId](const QJsonValue &id) {
+        if (id.isDouble() && requestId.isDouble()) return id.toDouble() == requestId.toDouble();
+        return id.isString() && requestId.isString() && id.toString() == requestId.toString();
+    };
+    for (const Job &j : _jobs) {
+        if (!j.done && j.callOpen && j.sessionId == sessionId && sameId(j.requestId)) {
+            return j.id;
+        }
+    }
+    return 0;
 }
 
 QList<int> McpAsyncJobs::runningFor(const QString &sessionId) const {

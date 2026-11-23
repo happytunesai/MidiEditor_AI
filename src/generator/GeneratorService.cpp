@@ -396,10 +396,12 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     if (job->mode == MidiComposerBackend::Mode::Inpaint) {
         job->pitches = _orpheus->lastPitches();
     }
-    // A model on this PC says with its last status what it could not be told
-    // (a key, a meter) and where its variants stopped - after the progress,
-    // right before the end. A Space's last line is only where it was.
-    if (runsOnThisPc(job->request.model) && _statusAfterProgress && !_lastStatus.trimmed().isEmpty()) {
+    // A backend's line after its final progress, right before the end, says
+    // what the run did differently than asked: what a model on this PC could
+    // not be told (a key, a meter) or where its variants stopped, and how many
+    // variants a Space run could not download. Every backend reports progress
+    // 100 right before that line, so a Space's "where it was" line never counts.
+    if (_statusAfterProgress && !_lastStatus.trimmed().isEmpty()) {
         job->modelNote = _lastStatus.trimmed();
     }
     if (job->request.model.isEmpty() && _backend->schema().valid) {
@@ -904,7 +906,9 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     _statusAfterProgress = false;
     // (an end the backend reports from inside its start() arrives queued)
     _starting = true;
-    if (_orpheusJob) {
+    if (_runOverride) {
+        _runOverride(r);  // tests only: a scripted run instead of a server or a model
+    } else if (_orpheusJob) {
         _orpheus->start(r);
     } else if (nativeJob) {
         _native->start(r);

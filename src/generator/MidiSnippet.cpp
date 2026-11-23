@@ -273,6 +273,14 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     notes.erase(std::remove_if(notes.begin(), notes.end(),
                                [start](const Note &n) { return n.tick < start; }),
                 notes.end());
+    if (notes.isEmpty()) {
+        // dense bars followed by empty ones: what fits holds no note, and a
+        // prompt of empty bars would let the model start from nothing
+        r.error = tr("The prompt is too dense: its bars with notes have more than %1 events, "
+                     "and the bars after them are empty.")
+                      .arg(options.maxEvents);
+        return r;
+    }
 
     // Conductor: tempo, meter and key in effect at the start + changes inside.
     QList<QList<RawEvent>> tracks;

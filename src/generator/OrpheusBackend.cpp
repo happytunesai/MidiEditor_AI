@@ -1,5 +1,6 @@
 #include "OrpheusBackend.h"
 
+#include "GeneratorLog.h"
 #include "GradioClient.h"
 #include "NativeDevice.h"
 #include "NativeModels.h"
@@ -68,6 +69,13 @@ OrpheusBackend::OrpheusBackend(QObject *parent)
       _lane(std::make_unique<OrtShared::Lane>(this)) {
     _client->setRootUrl(QUrl(QString::fromLatin1(kUrl)));
     _lane->onStopped([this]() { emit stoppingFinished(); });
+    // a run that waits for a waking Space says so; a lookup on the same
+    // client (no run) must not write into another job's status line
+    connect(_client, &GradioClient::retrying, this, [this](const QString &text) {
+        if (_running) {
+            emit statusChanged(text);
+        }
+    });
 }
 
 OrpheusBackend::~OrpheusBackend() {
@@ -494,34 +502,32 @@ void OrpheusBackend::onQueueMessage(const QJsonObject &msg) {
 
 void OrpheusBackend::downloadAll(const QList<QUrl> &urls) {
     // The ten files are small and independent: fetched together (the network
-    // layer spreads them over its connections), kept in their order. The
-    // first failure ends the run; fail() aborts the rest, whose answers are
-    // dropped.
-    struct Pending {
-        QList<QByteArray> files;
-        int left = 0;
-    };
-    auto pending = std::make_shared<Pending>();
-    pending->files.resize(urls.size());
-    pending->left = int(urls.size());
-    for (int i = 0; i < urls.size(); ++i) {
-        _client->download(urls.at(i), [this, pending, i](bool ok, const QByteArray &bytes, const QString &error) {
-            if (!_running) {
-                return;
-            }
-            if (!ok) {
-                fail(tr("Download failed: %1").arg(error));
-                return;
-            }
-            pending->files[i] = bytes;
-            if (--pending->left == 0) {
-                convertAndFinish(pending->files);
-            }
-        });
-    }
+    // layer spreads them over its connections), each tried again after a
+    // failure in passing, kept in their order. The GPU step is paid for by
+    // now: when only some arrive, the run ends with those.
+    const int wanted = int(urls.size());
+    _client->downloadAll(urls, [this, wanted](const QList<QByteArray> &files, int lost, const QString &firstError) {
+        if (!_running) {
+            return;
+        }
+        if (files.isEmpty()) {
+            fail(tr("Download failed: %1").arg(firstError));
+            return;
+        }
+        QString note;
+        if (lost > 0) {
+            qCWarning(generatorLog).noquote() << "space (Orpheus):" << lost << "of" << wanted
+                                              << "variant downloads failed -" << firstError.left(200);
+            // one pass: a "%" in the server's error text must not take a number meant for the sentence
+            note = tr("%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
+                       .arg(QString::number(lost), QString::number(wanted), firstError,
+                            QString::number(files.size()));
+        }
+        convertAndFinish(files, note);
+    });
 }
 
-void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw) {
+void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw, const QString &note) {
     QList<QByteArray> variants;
     QString firstError;
     for (const QByteArray &bytes : raw) {
@@ -539,6 +545,9 @@ void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw) {
     }
     _running = false;
     emit progressChanged(100);
+    if (!note.isEmpty()) {
+        emit statusChanged(note); // after the progress: the run's last word
+    }
     emit finished(variants, _timer.elapsed(), _seedUsed);
 }
 
@@ -717,8 +726,9 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 emit failed(error.isEmpty() ? tr("The native Orpheus model returned no variants.") : error);
                 return;
             }
-            if (!stopNote.isEmpty()) emit statusChanged(stopNote);
-            convertAndFinish(raw);
+            // the note goes out after the progress reaches 100, so the job keeps it as
+            // its last word (the summary a caller reads)
+            convertAndFinish(raw, stopNote);
         });
     });
 }

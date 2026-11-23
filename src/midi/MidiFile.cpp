@@ -2036,6 +2036,27 @@ static bool writeWholeFile(const QString &path, const QByteArray &bytes) {
 bool MidiFile::save(QString path, bool skipMutedTrackEvents,
                     const QHash<QString, int> &drumProgramByTrackName,
                     bool markSaved) {
+    const QByteArray data = toSmf(skipMutedTrackEvents, drumProgramByTrackName);
+
+    // A full disk or a vanished network share is not a save: the document
+    // stays dirty.
+    if (!writeWholeFile(path, data)) {
+        return false;
+    }
+
+    // Only a save of the document itself may clear the dirty flag. A temp or
+    // backup write (audio export, auto-save, clone) that marks the document
+    // saved makes the close prompt and the auto-save skip it, so the pending
+    // edits are dropped without asking.
+    if (markSaved) {
+        _saved = true;
+    }
+
+    return true;
+}
+
+QByteArray MidiFile::toSmf(bool skipMutedTrackEvents,
+                           const QHash<QString, int> &drumProgramByTrackName) {
     // All Events are stored in allEvents. This is because the data has to be
     // saved by tracks and not by channels
     QMultiMap<int, MidiEvent *> allEvents = QMultiMap<int, MidiEvent *>();
@@ -2168,21 +2189,7 @@ bool MidiFile::save(QString path, bool skipMutedTrackEvents,
         }
     }
 
-    // A full disk or a vanished network share is not a save: the document
-    // stays dirty.
-    if (!writeWholeFile(path, data)) {
-        return false;
-    }
-
-    // Only a save of the document itself may clear the dirty flag. A temp or
-    // backup write (audio export, auto-save, clone) that marks the document
-    // saved makes the close prompt and the auto-save skip it, so the pending
-    // edits are dropped without asking.
-    if (markSaved) {
-        _saved = true;
-    }
-
-    return true;
+    return data;
 }
 
 QByteArray MidiFile::writeDeltaTime(int time) {

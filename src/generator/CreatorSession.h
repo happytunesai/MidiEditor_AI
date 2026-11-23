@@ -36,7 +36,8 @@
  * Composing, the model writes one part per instrument: of written channels
  * that share one program only the first is written (the others keep their
  * notes, and the answer says so). "Keep None" also takes back an empty track
- * that add_instrument_track made for these bars.
+ * that add_instrument_track made for these bars - and so do a run that fails
+ * and MidiPilot's Stop; a track that holds notes is never removed.
  *
  * A range longer than one run of the model writes is written in parts: the
  * user picks from the first run's variants as above, and when the kept one
@@ -95,7 +96,9 @@ public:
      *  (never synchronously). False with \a error when it cannot start. */
     bool start(const Request &request, MainWindow *mainWindow, Done done, QString *error);
     /** The asker stopped: the generation is cancelled, a variant placed for
-     *  listening goes again, no answer is given. */
+     *  listening goes again, no answer is given. An empty track
+     *  add_instrument_track made for the bars is removed (the status bar
+     *  says so). */
     void cancel();
     /** A session runs (generating or waiting for the pick). */
     bool isBusy() const;
@@ -159,9 +162,13 @@ private:
     int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error);
     /** The answer for the kept variant, with the bars as the document holds them now. */
     void finishKept();
-    /** Keep None: the written channels' tracks that add_instrument_track made
-     *  and that hold no note are removed (one undo step); their names. */
+    /** Keep None, a failed run, Stop: the written channels' tracks that
+     *  add_instrument_track made and that hold no note are removed (one undo
+     *  step); their names. */
     QStringList removeAddedEmptyTracks();
+    /** removeAddedEmptyTracks() for an answer: \a result (when given) lists
+     *  the removed tracks and its note says so. */
+    QStringList dropAddedEmptyTracks(QJsonObject *result);
     /** The names of the instruments \a programs (parts left out). */
     static QJsonArray instrumentNames(const QList<int> &programs);
 

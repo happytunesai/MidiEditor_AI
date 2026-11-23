@@ -274,7 +274,6 @@ bool TranscribeService::start(const Request &request, QString *error) {
                 if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
                 fail(text);
             });
-    _decoder->setSource(QUrl::fromLocalFile(file.absoluteFilePath()));
     // the format and the size, not the name: the log may be attached to a report
     qCInfo(generatorLog).noquote() << "transcribe:" << (request.listenOnly ? "listening for a comparison" : "job started")
                                    << "- model" << QFileInfo(modelFolder).fileName() << "- a" << file.suffix().toLower()
@@ -285,7 +284,17 @@ bool TranscribeService::start(const Request &request, QString *error) {
     emit started();
     emit statusChanged(tr("Reading %1...").arg(file.fileName()));
     emit progressChanged(0);
-    _decoder->start();
+    // The decoder opens the file from the event loop: an unreadable file reports
+    // its error at once, and callers answer "started" before they hear how a job
+    // ended - so no failure may arrive inside this call. A cancel in between
+    // moves the generation on, and the decoder is not started at all.
+    const int generation = _generation;
+    const QString source = file.absoluteFilePath();
+    QMetaObject::invokeMethod(this, [this, generation, source]() {
+        if (generation != _generation || !_decoding || !_decoder) return;
+        _decoder->setSource(QUrl::fromLocalFile(source));
+        _decoder->start();
+    }, Qt::QueuedConnection);
     return true;
 }
 

@@ -23,9 +23,6 @@ namespace AudioResample {
 std::vector<float> resample(const std::vector<float> &input, int oldRate, int newRate,
                             const std::function<bool(double)> &keepGoing = {});
 
-/** Interleaved frames to one channel: the mean of the channels. */
-std::vector<float> toMono(const std::vector<float> &interleaved, int channels);
-
 } // namespace AudioResample
 
 #endif // AUDIORESAMPLE_H

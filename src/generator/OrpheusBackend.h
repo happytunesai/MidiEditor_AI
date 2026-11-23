@@ -223,8 +223,12 @@ private:
                       const OrpheusGenerator::Settings &settings);
     void generate(const MidiComposerBackend::Request &request, const QString &promptPath);
     void onQueueMessage(const QJsonObject &msg);
+    /** The Space's files, fetched together (each tried again after a failure
+     *  in passing); the run ends with those that arrived. */
     void downloadAll(const QList<QUrl> &urls);
-    void convertAndFinish(const QList<QByteArray> &raw);
+    /** \a note (optional): said in the status line once the run is done -
+     *  e.g. how many of the Space's files could not be downloaded. */
+    void convertAndFinish(const QList<QByteArray> &raw, const QString &note = QString());
     void fail(const QString &error);
 
     GradioClient *_client = nullptr;

@@ -28,6 +28,12 @@
  * waits for or cancels it - another client never receives someone else's
  * result as its own.
  *
+ * A client that gives up on a tool call it is still waiting for sends
+ * notifications/cancelled with that call's request id: the job the call
+ * started stops as with cancel_job. Once the call was answered (with the
+ * result or with "running"), its id no longer names the job - a client may
+ * use the id again for a new request - and cancel_job is the way.
+ *
  * This class is the bookkeeping, without sockets or timers (McpServer has
  * those): which jobs there are, how far they are, their results. Times are
  * passed in as milliseconds so it can be tested.
@@ -58,6 +64,8 @@ public:
          *  the lines of its tool reach it (setProgress()). */
         QString tag;
         std::function<void()> canceller;  ///< what stops it in the editor
+        QJsonValue requestId;  ///< the JSON-RPC id of the tools/call that started it
+        bool callOpen = false; ///< that call has not been answered yet
     };
 
     /** How long a call waits for the end before it reports "running": under
@@ -68,8 +76,18 @@ public:
     /** Finished jobs kept for a later get_job_status. */
     static constexpr int kKeepFinished = 8;
 
-    /** A new job; returns its number (1, 2, ...). */
-    int start(const QString &sessionId, const QString &tool, qint64 nowMs);
+    /** A new job; returns its number (1, 2, ...). \a requestId: the JSON-RPC
+     *  id of the call that started it (a number or a string; anything else =
+     *  none), whose answer is still to come. */
+    int start(const QString &sessionId, const QString &tool, qint64 nowMs,
+              const QJsonValue &requestId = QJsonValue());
+    /** The call that started job \a id got its answer (the result, or
+     *  "running"): from now on its request id no longer names the job. */
+    void callAnswered(int id);
+    /** The running job whose starting call \a requestId is still waiting for
+     *  its answer in \a sessionId - what notifications/cancelled means; 0 =
+     *  none (unknown, already answered, another session's, or ended). */
+    int jobOfOpenCall(const QString &sessionId, const QJsonValue &requestId) const;
     /** The job is done - with a result or an error, both are its result. */
     void finish(int id, const QJsonObject &result, qint64 nowMs);
     /** What stops the running job \a id (the tool's cancel handle). */

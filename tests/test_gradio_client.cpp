@@ -23,17 +23,78 @@
  *     positional inputs and the outputs it reads (a changed Space is
  *     refused; only file outputs are fetched), buildRunData() for
  *     both modes, progressPercent() for the full and the sse_v3 diff form.
+ *  5. Repeats, against a small server on this computer: which failures are
+ *     worth another try, a download that fails in passing fetched again and
+ *     the files that arrived kept, a 503 of a starting Space waited out
+ *     (said for the status line), Cancel ending every wait.
  */
 
 #include <QtTest/QtTest>
+#include <QHash>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkProxy>
 #include <QObject>
+#include <QPair>
 #include <QRegularExpression>
+#include <QTcpServer>
+#include <QTcpSocket>
+
+#include <functional>
+#include <memory>
 
 #include "../src/generator/GradioClient.h"
 #include "../src/generator/MidiComposerBackend.h"
+
+namespace {
+
+/** A tiny HTTP server on this computer: every request is answered by
+ *  \a answer(path, how often that path was asked for, from 1) with a status
+ *  and a body, and the connection is closed after it. Enough to watch the
+ *  client's repeats without a network. */
+struct LocalServer {
+    QTcpServer server;
+    QHash<QString, int> hits;
+    std::function<QPair<int, QByteArray>(const QString &path, int hit)> answer;
+
+    bool listen() {
+        QObject::connect(&server, &QTcpServer::newConnection, &server, [this]() {
+            while (QTcpSocket *socket = server.nextPendingConnection()) {
+                auto buffer = std::make_shared<QByteArray>();
+                QObject::connect(socket, &QTcpSocket::readyRead, socket, [this, socket, buffer]() {
+                    *buffer += socket->readAll();
+                    if (buffer->indexOf("\r\n\r\n") < 0) {
+                        return; // the request's head is not complete yet (GET: no body)
+                    }
+                    const QList<QByteArray> line = buffer->left(buffer->indexOf("\r\n")).split(' ');
+                    buffer->clear();
+                    const QString path = line.size() > 1 ? QString::fromLatin1(line.at(1)) : QString();
+                    const int hit = ++hits[path];
+                    const QPair<int, QByteArray> a = answer(path, hit);
+                    QByteArray response = "HTTP/1.1 " + QByteArray::number(a.first) + " Answer\r\n";
+                    response += "Content-Type: application/octet-stream\r\n";
+                    response += "Content-Length: " + QByteArray::number(a.second.size()) + "\r\n";
+                    response += "Connection: close\r\n\r\n";
+                    response += a.second;
+                    socket->write(response);
+                    socket->disconnectFromHost();
+                });
+                QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        return server.listen(QHostAddress::LocalHost);
+    }
+    QUrl root() const {
+        return QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    }
+    QUrl url(const QString &path) const {
+        return QUrl(root().toString() + path);
+    }
+};
+
+} // namespace
 
 class TestGradioClient : public QObject {
     Q_OBJECT
@@ -609,6 +670,163 @@ private slots:
         QCOMPARE(a.size(), 11);
         QVERIFY(QRegularExpression("^[0-9a-z]{11}$").match(a).hasMatch());
         QVERIFY(a != GradioClient::newSessionHash());
+    }
+
+    // ---- repeats ----------------------------------------------------------------
+
+    // What is worth repeating: no answer, or a failure of the server's own. A
+    // client error gets the same answer again. Short pauses for a hiccup, a
+    // growing wait for a Space that wakes up - neither goes on forever.
+    void retryRules() {
+        QVERIFY(GradioClient::isTransientStatus(0));
+        for (int status : {500, 502, 503, 504}) {
+            QVERIFY2(GradioClient::isTransientStatus(status), qPrintable(QString::number(status)));
+        }
+        for (int status : {-1, 200, 301, 400, 401, 403, 404, 429}) {
+            QVERIFY2(!GradioClient::isTransientStatus(status), qPrintable(QString::number(status)));
+        }
+        QVERIFY(GradioClient::retryDelayMs(0) > 0);
+        QVERIFY(GradioClient::retryDelayMs(1) > GradioClient::retryDelayMs(0));
+        QCOMPARE(GradioClient::retryDelayMs(2), -1);
+        QCOMPARE(GradioClient::retryDelayMs(-1), -1);
+        int total = 0;
+        int attempt = 0;
+        for (int last = 0; GradioClient::startingRetryDelayMs(attempt) >= 0; ++attempt) {
+            const int delay = GradioClient::startingRetryDelayMs(attempt);
+            QVERIFY(delay > last); // growing
+            last = delay;
+            total += delay;
+        }
+        QVERIFY(attempt >= 3);
+        // about the minute a sleeping Space needs - not much longer
+        QVERIFY2(total >= 45000 && total <= 120000, qPrintable(QString::number(total)));
+    }
+
+    // A repeat waits on this thread and ends with the run: cancel() drops it.
+    void later_droppedByCancel() {
+        GradioClient client;
+        int runs = 0;
+        client.later(10, [&runs]() { ++runs; });
+        QCOMPARE(runs, 0); // never from inside the call
+        QTRY_COMPARE(runs, 1);
+        client.later(10, [&runs]() { ++runs; });
+        client.cancel();
+        QTest::qWait(60);
+        QCOMPARE(runs, 1);
+    }
+
+    // After the GPU step the files are all that is left of a run: a download
+    // that fails in passing is fetched again, one a client error refuses is
+    // not, and what arrived is handed over in order - with the count lost.
+    void downloadAll_repeatsAndKeepsWhatArrived() {
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+        LocalServer server;
+        server.answer = [](const QString &path, int hit) -> QPair<int, QByteArray> {
+            if (path == QLatin1String("/file=a.mid")) return {200, QByteArray("AAA")};
+            if (path == QLatin1String("/file=b.mid")) {
+                return hit == 1 ? QPair<int, QByteArray>{502, QByteArray("bad gateway")}
+                                : QPair<int, QByteArray>{200, QByteArray("BBB")};
+            }
+            return {404, QByteArray("{\"detail\":\"Not Found\"}")};
+        };
+        QVERIFY(server.listen());
+        GradioClient client;
+        client.setRootUrl(server.root());
+        bool called = false;
+        QList<QByteArray> files;
+        int lost = -1;
+        QString firstError;
+        client.downloadAll({server.url(QStringLiteral("/file=a.mid")), server.url(QStringLiteral("/file=c.mid")),
+                            server.url(QStringLiteral("/file=b.mid"))},
+                           [&](const QList<QByteArray> &f, int l, const QString &e) {
+                               QVERIFY(!called); // once
+                               called = true;
+                               files = f;
+                               lost = l;
+                               firstError = e;
+                           });
+        QTRY_VERIFY_WITH_TIMEOUT(called, 15000);
+        QCOMPARE(files, QList<QByteArray>({QByteArray("AAA"), QByteArray("BBB")}));
+        QCOMPARE(lost, 1);
+        QVERIFY2(firstError.startsWith(QStringLiteral("HTTP 404")), qPrintable(firstError));
+        QCOMPARE(server.hits.value(QStringLiteral("/file=a.mid")), 1);
+        QCOMPARE(server.hits.value(QStringLiteral("/file=b.mid")), 2); // the 502 was tried again
+        QCOMPARE(server.hits.value(QStringLiteral("/file=c.mid")), 1); // the 404 was not
+
+        // nothing to fetch: an answer all the same, never from inside the call
+        bool empty = false;
+        client.downloadAll({}, [&](const QList<QByteArray> &f, int l, const QString &) {
+            empty = f.isEmpty() && l == 0;
+        });
+        QVERIFY(!empty);
+        QTRY_VERIFY(empty);
+    }
+
+    // A Space that wakes up answers 503: /config is read again after a pause,
+    // and the status line hears why the run waits. Another error is not
+    // waited for, and Cancel ends the waiting.
+    void fetchConfig_waitsForAStartingSpace() {
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+        LocalServer server;
+        server.answer = [](const QString &, int hit) -> QPair<int, QByteArray> {
+            return hit == 1 ? QPair<int, QByteArray>{503, QByteArray("<html>starting</html>")}
+                            : QPair<int, QByteArray>{200, QByteArray("{\"version\":\"5.9.1\"}")};
+        };
+        QVERIFY(server.listen());
+        GradioClient client;
+        client.setRootUrl(server.root());
+        QStringList said;
+        connect(&client, &GradioClient::retrying, this, [&said](const QString &text) { said << text; });
+        int calls = 0;
+        bool ok = false;
+        QJsonObject config;
+        client.fetchConfig([&](bool o, const QJsonObject &c, const QString &) {
+            ++calls;
+            ok = o;
+            config = c;
+        });
+        QTRY_COMPARE_WITH_TIMEOUT(calls, 1, 20000);
+        QVERIFY(ok);
+        QCOMPARE(config.value(QStringLiteral("version")).toString(), QStringLiteral("5.9.1"));
+        QCOMPARE(server.hits.value(QStringLiteral("/config")), 2);
+        QCOMPARE(said.size(), 1);
+        QVERIFY2(said.first().contains(QStringLiteral("starting")), qPrintable(said.first()));
+
+        // only a 503 is waited for
+        LocalServer missing;
+        missing.answer = [](const QString &, int) -> QPair<int, QByteArray> { return {404, QByteArray()}; };
+        QVERIFY(missing.listen());
+        GradioClient other;
+        other.setRootUrl(missing.root());
+        int otherCalls = 0;
+        bool otherOk = true;
+        other.fetchConfig([&](bool o, const QJsonObject &, const QString &) {
+            ++otherCalls;
+            otherOk = o;
+        });
+        QTRY_COMPARE_WITH_TIMEOUT(otherCalls, 1, 10000);
+        QVERIFY(!otherOk);
+        QCOMPARE(other.failureStatus(), 404);
+        QVERIFY(!other.failureIsTransient());
+        QCOMPARE(missing.hits.value(QStringLiteral("/config")), 1);
+
+        // Cancel while it waits: no answer, no further request
+        LocalServer sleeping;
+        sleeping.answer = [](const QString &, int) -> QPair<int, QByteArray> { return {503, QByteArray()}; };
+        QVERIFY(sleeping.listen());
+        GradioClient stopped;
+        stopped.setRootUrl(sleeping.root());
+        bool waiting = false;
+        connect(&stopped, &GradioClient::retrying, this, [&waiting, &stopped](const QString &) {
+            waiting = true;
+            stopped.cancel();
+        });
+        int stoppedCalls = 0;
+        stopped.fetchConfig([&stoppedCalls](bool, const QJsonObject &, const QString &) { ++stoppedCalls; });
+        QTRY_VERIFY_WITH_TIMEOUT(waiting, 10000);
+        QTest::qWait(GradioClient::startingRetryDelayMs(0) + 400); // past the first pause
+        QCOMPARE(stoppedCalls, 0);
+        QCOMPARE(sleeping.hits.value(QStringLiteral("/config")), 1);
     }
 
     // ---- midi-composer --------------------------------------------------------

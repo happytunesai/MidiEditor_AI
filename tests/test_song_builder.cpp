@@ -44,7 +44,8 @@
  *     listening: one undo step; taken back by undo (nothing left to redo, an
  *     unmodified document unmodified again) or, after anything else happened,
  *     note by note - an edit made meanwhile stays, also one made while the
- *     model was writing; an undo by hand is noticed; a document closed
+ *     model was writing, and a held note the variant ended early gets its
+ *     end back; an undo by hand is noticed; a document closed
  *     meanwhile; taking back per document. And the generated variant itself:
  *     read from memory and freed with its events. GrowingUndoStep: the runs
  *     that fill a section's end join its undo step, an edit in between is
@@ -1750,6 +1751,33 @@ private slots:
         QCOMPARE(SongAssembly::tracksByChannel(song, 0, 1920).value(5), band.value(1));
     }
 
+    // add_instrument_track's channel in a song without drums: 9 is free for a
+    // drum track, and once every other channel is taken a pitched track gets
+    // none (never the drum channel). Bars to ticks follow a meter change.
+    void freeChannelAndBarsAcrossAMeterChange() {
+        MidiFile *f = new MidiFile(); // 192 per quarter, 4/4
+        QCOMPARE(SongAssembly::freeChannel(f, true), 9);
+        for (int ch = 0; ch < 16; ++ch) {
+            if (ch == 9) continue;
+            f->addTrack();
+            f->tracks()->last()->assignChannel(ch);
+        }
+        QCOMPARE(SongAssembly::freeChannel(f, false), -1);
+        QCOMPARE(SongAssembly::freeChannel(f, true), 9);
+        f->addTrack();
+        f->tracks()->last()->assignChannel(9);
+        QCOMPARE(SongAssembly::freeChannel(f, true), -1);
+
+        // 3/4 from bar 3: a bar is 576 ticks from there on
+        f->protocol()->startNewAction(QStringLiteral("meter"));
+        f->channel(18)->insertEvent(new TimeSignatureEvent(18, 3, 2, 24, 8, f->track(0)), 2 * 768);
+        f->protocol()->endAction();
+        QCOMPARE(SongAssembly::tickOfBar(f, 2), 768);
+        QCOMPARE(SongAssembly::tickOfBar(f, 3), 2 * 768);
+        QCOMPARE(SongAssembly::tickOfBar(f, 4), 2 * 768 + 576);
+        QCOMPARE(SongAssembly::tickOfBar(f, 6), 2 * 768 + 3 * 576);
+    }
+
     void voiceMetrics_loopsDrumsDoublings() {
         // a 4-note harp loop, a 2-note bass, one repeated note, a real tune
         QList<GeneratedSplice::NoteInfo> harp, bass, tune, octave, drums;
@@ -1837,6 +1865,33 @@ private slots:
                  qPrintable(QStringLiteral("%1 - %2 vs %3").arg(firstEight.total).arg(firstFour.total).arg(laterGap)));
         QVERIFY2(firstFour.reason.contains("first section: the lead has only 4 pitches"), qPrintable(firstFour.reason));
         QVERIFY2(!firstEight.reason.contains("first section"), qPrintable(firstEight.reason));
+    }
+
+    // Swing (a long-short pair of eighths, 2:1) is a triplet feel: no straight
+    // grid is found, and its off-beats sit on the triplet grid - only a song
+    // on sixteenths counts them off the grid. Compound and odd meters keep the
+    // sixteenth grid (480 per quarter).
+    void grid_swingAndCompoundOrOddMeters() {
+        QList<int> swing;
+        for (int beat = 0; beat < 16; ++beat) swing << beat * 480 << beat * 480 + 320;
+        QCOMPARE(MidiSnippet::gridOf(swing, 480), 0);
+        QCOMPARE(MidiSnippet::offGrid(swing, 480, 0), 0.0);
+        QCOMPARE(MidiSnippet::offGrid(swing, 480, 4), 0.5);
+        // 6/8: two dotted quarters of eighths per bar
+        QList<int> sixEight;
+        for (int bar = 0; bar < 4; ++bar) {
+            for (int eighth = 0; eighth < 6; ++eighth) sixEight << bar * 1440 + eighth * 240;
+        }
+        QCOMPARE(MidiSnippet::gridOf(sixEight, 480), 4);
+        QCOMPARE(MidiSnippet::offGrid(sixEight, 480, 4), 0.0);
+        // 7/8 with a sixteenth pick-up into every bar
+        QList<int> sevenEight;
+        for (int bar = 0; bar < 4; ++bar) {
+            for (int eighth = 0; eighth < 7; ++eighth) sevenEight << bar * 1680 + eighth * 240;
+            sevenEight << bar * 1680 + 1560;
+        }
+        QCOMPARE(MidiSnippet::gridOf(sevenEight, 480), 4);
+        QCOMPARE(MidiSnippet::offGrid(sevenEight, 480, 4), 0.0);
     }
 
     // ---- ranking: which variant must beat which --------------------------------------------
@@ -2114,6 +2169,44 @@ private slots:
         QVERIFY(!song->saved()); // the user's edit is in it
         song->protocol()->undo(false);
         QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 70, 74}));
+    }
+
+    // A note of the document that still sounds where the variant strikes its
+    // pitch again ends there. Taken back note by note (something was recorded
+    // in between), its end comes back as an undo would bring it - unless the
+    // user changed that end meanwhile.
+    void tentative_takeBackAfterAnEdit_restoresAHeldNotesEnd() {
+        const Band b = songWithFiddle();
+        QVERIFY(b.song);
+        MidiFile *song = b.song;
+        NoteOnEvent *held = song->channel(1)->insertNote(74, 960, 2400, 90, b.tracks.value(1), false);
+        const QString label = QStringLiteral("Creator: bars 2-3 (v1)");
+        TentativePlacement placement;
+        QCOMPARE(placement.place(song, 0, label, kStart, kEnd, {1}, fillWith(b, {74, 76}, label)), 2);
+        QCOMPARE(held->offEvent()->midiTime(), kStart); // ended where the variant strikes 74 again
+        userStep(b);
+        QVERIFY(placement.takeBack());
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 64, 65, 67, 74}));
+        QVERIFY(notesOn(song, 1).contains(held));
+        QCOMPARE(held->offEvent()->midiTime(), 2400);
+        // the take-back is one undo step: undone, the variant and the shortened end are back
+        song->protocol()->undo(false);
+        QCOMPARE(held->offEvent()->midiTime(), kStart);
+        QCOMPARE(pitchesOn(song, 1), QList<int>({62, 65, 74, 74, 76}));
+
+        // an end the user changed meanwhile is the user's: it stays
+        const Band c = songWithFiddle();
+        QVERIFY(c.song);
+        NoteOnEvent *cut = c.song->channel(1)->insertNote(74, 960, 2400, 90, c.tracks.value(1), false);
+        TentativePlacement other;
+        QCOMPARE(other.place(c.song, 0, label, kStart, kEnd, {1}, fillWith(c, {74, 76}, label)), 2);
+        QCOMPARE(cut->offEvent()->midiTime(), kStart);
+        c.song->protocol()->startNewAction(QStringLiteral("user"));
+        cut->offEvent()->setMidiTime(kStart - 240, true);
+        c.song->protocol()->endAction();
+        QVERIFY(other.takeBack());
+        QCOMPARE(cut->offEvent()->midiTime(), kStart - 240);
+        QCOMPARE(pitchesOn(c.song, 1), QList<int>({62, 64, 65, 67, 74}));
     }
 
     void tentative_editsMadeWhileTheModelWrote_survive() {

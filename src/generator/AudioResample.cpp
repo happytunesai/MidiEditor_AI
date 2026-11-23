@@ -101,15 +101,4 @@ std::vector<float> resample(const std::vector<float> &input, int oldRate, int ne
     return out;
 }
 
-std::vector<float> toMono(const std::vector<float> &interleaved, int channels) {
-    if (channels <= 1) return interleaved;
-    std::vector<float> mono(interleaved.size() / size_t(channels));
-    for (size_t i = 0; i < mono.size(); ++i) {
-        float sum = 0.0f;
-        for (int c = 0; c < channels; ++c) sum += interleaved[i * size_t(channels) + size_t(c)];
-        mono[i] = sum / float(channels);
-    }
-    return mono;
-}
-
 } // namespace AudioResample

@@ -1605,6 +1605,80 @@ if(WIN32)
 endif()
 
 # -----------------------------------------------------------------------------
+# test_live_sync
+# -----------------------------------------------------------------------------
+# Live-sync engine (src/collab/LanLiveSession) at the seams below it: the
+# baseline across an incoming frame (MidiDiff::advanceBaseline with two real
+# documents), PrApply skipPresent for a returning peer's merge result,
+# MidiFile::toSmf for the joiner's copy, and the end-tick rules
+# (LiveSyncRules.h, header-only). Same midi core + ODR shims as
+# test_collab_history_file plus PrApply.cpp; the test defines the lanLog
+# category itself (LanDiscovery.cpp is not built here).
+add_executable(test_live_sync
+    test_live_sync.cpp
+    ../src/collab/PrApply.cpp
+    ../src/collab/CollabHistoryFile.cpp
+    ../src/collab/CollabService.cpp
+    ../src/collab/CollabIdentity.cpp
+    ../src/collab/MidiDiff.cpp
+    ../src/collab/MidiHash.cpp
+    ../src/collab/MidiSnapshot.cpp
+    ../src/ai/MidiEventSerializer.cpp
+    ../src/AppPaths.cpp
+    ../src/midi/MidiFile.cpp
+    ../src/midi/MidiChannel.cpp
+    ../src/midi/MidiTrack.cpp
+    ../src/midi/LyricManager.cpp
+    ../src/midi/InstrumentDefinitions.cpp
+    ../src/converter/SrtParser.cpp
+    ../src/protocol/Protocol.cpp
+    ../src/protocol/ProtocolEntry.cpp
+    ../src/protocol/ProtocolItem.cpp
+    ../src/protocol/ProtocolStep.cpp
+    ../src/gui/ChannelVisibilityManager.cpp
+    ../src/gui/GraphicObject.cpp
+    ../src/MidiEvent/MidiEvent.cpp
+    ../src/MidiEvent/NoteOnEvent.cpp
+    ../src/MidiEvent/OffEvent.cpp
+    ../src/MidiEvent/OnEvent.cpp
+    ../src/MidiEvent/ControlChangeEvent.cpp
+    ../src/MidiEvent/ProgChangeEvent.cpp
+    ../src/MidiEvent/PitchBendEvent.cpp
+    ../src/MidiEvent/ChannelPressureEvent.cpp
+    ../src/MidiEvent/KeyPressureEvent.cpp
+    ../src/MidiEvent/TempoChangeEvent.cpp
+    ../src/MidiEvent/TimeSignatureEvent.cpp
+    ../src/MidiEvent/KeySignatureEvent.cpp
+    ../src/MidiEvent/TextEvent.cpp
+    ../src/MidiEvent/SysExEvent.cpp
+    ../src/MidiEvent/UnknownEvent.cpp
+)
+target_include_directories(test_live_sync PRIVATE
+    ../src
+    ../src/collab
+    ../src/ai
+    ../src/MidiEvent
+    ../src/midi
+    ../src/protocol
+    ../src/gui
+    ../src/converter
+)
+target_link_libraries(test_live_sync PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Test
+)
+add_test(NAME LiveSync COMMAND test_live_sync)
+
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(LiveSync PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
 # test_logging_config
 # -----------------------------------------------------------------------------
 # Validates src/LoggingConfig (Phase 9.6f): coarse log-level mapping to Qt
@@ -2399,6 +2473,21 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     )
     add_test(NAME GradioClient COMMAND test_gradio_client)
 
+    # The Gradio client against a small HTTP server on 127.0.0.1 (config,
+    # the queue's event stream in chunks, upload, download, cancel, token).
+    add_executable(test_gradio_server
+        test_gradio_server.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiComposerBackend.cpp
+    )
+    target_include_directories(test_gradio_server PRIVATE ../src/generator)
+    target_link_libraries(test_gradio_server PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME GradioServer COMMAND test_gradio_server)
+
     # Prompt export (MidiSnippet) and the splice of a generated continuation
     # (GeneratedSplice + TrackImport). Real MidiFile stack.
     add_executable(test_midi_snippet
@@ -2547,6 +2636,111 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         Qt6::Test
     )
     add_test(NAME GeneratorTools COMMAND test_generator_tools)
+
+    # The generator's multi-step flows with a scripted run in place of a
+    # server or a model (GeneratorService::setRunOverrideForTests): the Song
+    # Builder's picks, fills, Stop/Resume and reservation, and MidiPilot's
+    # Creator (pick, Keep None, a failed Generate Again). The same sources as
+    # test_generator_tools plus CreatorSession; the pick window and the
+    # preview player are shimmed in the test (their headers only for moc).
+    add_executable(test_generator_flows
+        test_generator_flows.cpp
+        ../src/generator/CreatorSession.cpp
+        ../src/generator/VariantPickDialog.h
+        ../src/generator/VariantPreview.h
+        ../src/generator/GeneratorTools.cpp
+        ../src/generator/TranscribeTools.cpp
+        ../src/generator/TranscribeService.cpp
+        ../src/generator/TranscribeCheck.cpp
+        ../src/generator/TranscribeCompare.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/AudioResample.cpp
+        ../src/generator/GeneratorService.cpp
+        ../src/generator/ComposeFrame.cpp # the built-in compose frame (GM names -> programs)
+        ../src/generator/ModelChoice.cpp # which model a run uses
+        ../src/generator/GeneratorAccount.cpp
+        ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeBackend.cpp
+        ../src/generator/NativeGenerator.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/generator/MidiTokenizer.cpp
+        ../src/generator/SongBuilder.cpp
+        ../src/generator/SongAssembly.cpp
+        ../src/generator/TentativePlacement.cpp # the builder's variant placed for listening
+        ../src/generator/SongPlan.cpp
+        ../src/ai/AiClient.cpp
+        ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
+        ../src/ai/ChatAttachments.cpp
+        ../src/ai/ModelListCache.cpp
+        ../src/ai/ModelFavorites.cpp
+        ../src/ai/ProviderProfileStore.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/tool/Selection.cpp
+        ../src/AppPaths.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_generator_flows PRIVATE
+        ../src/generator
+        ../src/ai
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+        ../src/tool
+    )
+    target_compile_definitions(test_generator_flows PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    target_link_libraries(test_generator_flows PRIVATE Qt6::Multimedia)
+    target_link_libraries(test_generator_flows PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    if(WIN32)
+        target_link_libraries(test_generator_flows PRIVATE dxgi)
+    endif()
+    add_test(NAME GeneratorFlows COMMAND test_generator_flows)
 
     # Song Builder (pure parts): the plan parser, keys, budgets, the variant
     # score and the assembly on real MidiFiles (empty song, compose placed by
@@ -3096,7 +3290,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeGenerator NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
+        set_tests_properties(GradioClient GradioServer GeneratorFlows MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeGenerator NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
         # The tests on a real model may use the graphics card: they need the
         # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line

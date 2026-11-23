@@ -12,12 +12,16 @@
  *
  * It works by identity, not by range: it remembers exactly the notes it put
  * in and the notes it took out (the latter also as values, with their track,
- * read at the moment of the placement). Taking back undoes its own step while
- * that is still the last one - and drops the redo entry, so Redo cannot bring
- * the variant back underneath the next one. After anything else happened
- * (an edit, a selection, an undo by hand) it removes the notes it put in that
- * are still there and puts back the notes it took out that are missing, as one
- * undo step. Notes anyone else wrote into the same bars are never touched.
+ * read at the moment of the placement), and the notes of the document it
+ * ended early because one of the variant's notes strikes their pitch again
+ * while they still sound (with both ends). Taking back undoes its own step
+ * while that is still the last one - and drops the redo entry, so Redo cannot
+ * bring the variant back underneath the next one. After anything else
+ * happened (an edit, a selection, an undo by hand) it removes the notes it put
+ * in that are still there, puts back the notes it took out that are missing
+ * and gives the notes it ended early their end back (while that end is still
+ * where it left it), as one undo step. Notes anyone else wrote into the same
+ * bars are never touched.
  *
  * A document that was unmodified before the placement is unmodified again
  * after a take-back that left it with what it held before.
@@ -106,6 +110,16 @@ private:
         int note = 0;
         int velocity = 100;
     };
+    /** A note of the document the placement ended early (a note of the
+     *  variant starts on its pitch while it sounds). */
+    struct Shortened {
+        MidiEvent *event = nullptr; ///< its note-on - dereferenced only once found in a channel's map
+        int channel = 0;
+        int tick = 0;
+        int note = 0;
+        int endBefore = 0;          ///< its end before the placement
+        int endAfter = 0;           ///< where the placement ended it
+    };
 
     bool stepOnTop() const;
     bool isOnlyChange() const;
@@ -118,6 +132,7 @@ private:
     QString _label;
     QList<MidiEvent *> _inserted;   ///< the notes put in (note-ons; for comparing with the channel maps)
     QList<Original> _removed;       ///< the notes taken out
+    QList<Shortened> _shortened;    ///< the document's notes it ended early
     ProtocolStep *_step = nullptr;  ///< its undo step (compared, together with the label)
     int _depth = 0;                 ///< undo steps right after the placement
     bool _savedBefore = false;      ///< the document was unmodified before the placement

@@ -564,6 +564,8 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
             r[QStringLiteral("model")] = job.modelName;
         }
         r[QStringLiteral("backend")] = job.backend;
+        // nothing was written: an empty track made for these bars goes again
+        dropAddedEmptyTracks(&r);
         finish(r);
         return;
     }
@@ -574,8 +576,10 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     if (barGrid(_document) != _barGrid) {
         // e.g. measures inserted or deleted: the range would hold other music
         // than the model continued, and the variants would land in it
-        finish(failure(tr("The document's bars changed while the model was writing (its length or its meter) - "
-                          "nothing was placed. Ask again for the bars as they are now.")));
+        QJsonObject r = failure(tr("The document's bars changed while the model was writing (its length or its "
+                                   "meter) - nothing was placed. Ask again for the bars as they are now."));
+        dropAddedEmptyTracks(&r);
+        finish(r);
         return;
     }
     _job = job;
@@ -1202,24 +1206,32 @@ bool CreatorSession::discard(QString *error) {
     r[QStringLiteral("lastBar")] = lastBar();
     r[QStringLiteral("model")] = modelText();
     r[QStringLiteral("backend")] = _job.backend;
-    QString note = tr("The user listened to the variants and kept none - bars %1-%2 are as they were. Ask what "
-                      "should be different (other bars, other channels, calmer or wilder) before writing again.")
-                       .arg(firstBar()).arg(lastBar());
+    r[QStringLiteral("note")] = tr("The user listened to the variants and kept none - bars %1-%2 are as they were. "
+                                   "Ask what should be different (other bars, other channels, calmer or wilder) "
+                                   "before writing again.")
+                                    .arg(firstBar()).arg(lastBar());
     // "Keep None leaves everything as it was": an empty track made for this
     // part goes too
-    const QStringList removed = removeAddedEmptyTracks();
-    if (!removed.isEmpty()) {
-        QJsonArray names;
-        for (const QString &name : removed) names.append(name);
-        r[QStringLiteral("removedEmptyTracks")] = names;
-        note += tr(" The empty track(s) %1 made for this part were removed again (one undo step brings them back); "
-                   "add_instrument_track makes one anew before another try.")
-                    .arg(removed.join(QStringLiteral(", ")));
-    }
-    r[QStringLiteral("note")] = note;
+    dropAddedEmptyTracks(&r);
     qCInfo(generatorLog) << "creator session" << _run << "- none kept";
     finish(r);
     return true;
+}
+
+QStringList CreatorSession::dropAddedEmptyTracks(QJsonObject *result) {
+    const QStringList removed = removeAddedEmptyTracks();
+    if (removed.isEmpty() || !result) {
+        return removed;
+    }
+    QJsonArray names;
+    for (const QString &name : removed) names.append(name);
+    (*result)[QStringLiteral("removedEmptyTracks")] = names;
+    const QString said = tr("The empty track(s) %1 made for this part were removed again (one undo step brings "
+                            "them back); add_instrument_track makes one anew before another try.")
+                             .arg(removed.join(QStringLiteral(", ")));
+    const QString note = result->value(QStringLiteral("note")).toString();
+    (*result)[QStringLiteral("note")] = note.isEmpty() ? said : note + QLatin1Char(' ') + said;
+    return removed;
 }
 
 void CreatorSession::noteAddedTrack(MidiFile *file, MidiTrack *track) {
@@ -1266,6 +1278,7 @@ QStringList CreatorSession::removeAddedEmptyTracks() {
     if (empty.isEmpty() || doc->numTracks() - int(empty.size()) < 1) {
         return names;
     }
+    stopPlayback(); // no edit under a playing preview or the playing document
     const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
     doc->protocol()->startNewAction(tr("%1 Creator: remove empty track").arg(actor));
     for (MidiTrack *track : empty) {
@@ -1336,6 +1349,21 @@ void CreatorSession::cancel() {
     }
     _jobId = 0;
     takeBackPreview();
+    // An empty track add_instrument_track made for these bars goes again, as
+    // with Keep None (one undo step); a track that holds notes - a kept
+    // variant's too - stays. Nobody waits for an answer any more, so the
+    // status bar says it.
+    const QStringList removed = removeAddedEmptyTracks();
+    if (!removed.isEmpty()) {
+        qCInfo(generatorLog) << "creator session" << _run << "- stopped, removed" << removed.size()
+                             << "empty track(s) it had added";
+        if (_mainWindow) {
+            _mainWindow->statusBar()->showMessage(
+                tr("MidiPilot's Creator stopped: the empty track(s) %1 made for this part were removed again "
+                   "(Undo brings them back).").arg(removed.join(QStringLiteral(", "))),
+                10000);
+        }
+    }
     // a kept variant and the end written so far are the user's: they stay
     _keptStep.clear();
     _filling = false;

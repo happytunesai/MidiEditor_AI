@@ -204,6 +204,17 @@ public:
               bool markSaved = true);
 
     /**
+     * \brief The Standard MIDI File bytes save() would write, built in memory.
+     *
+     * Same content as save() with the same two options; nothing is written
+     * and the dirty flag stays as it is. For handing the document as it is
+     * right now (unsaved edits included) to someone else, e.g. a peer that
+     * joins a live session.
+     */
+    QByteArray toSmf(bool skipMutedTrackEvents = false,
+                     const QHash<QString, int> &drumProgramByTrackName = QHash<QString, int>());
+
+    /**
      * \brief Writes a delta time value to a byte array.
      * \param time The time value to encode
      * \return QByteArray containing the encoded delta time

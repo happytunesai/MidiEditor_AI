@@ -23,6 +23,16 @@
  * cancel() aborts everything in flight; the callbacks of aborted requests are
  * not called. A cancelled call keeps running on the server and still costs
  * GPU quota - Gradio has no cancel that reaches a running ZeroGPU job.
+ *
+ * A Space that is waking up answers 503 for a while (and so does a Gradio
+ * queue that is full): reading /config, an upload and joining the queue are
+ * repeated then, with a growing pause (startingRetryDelayMs(), retrying()
+ * says so for the status line), until the Space answers or the pauses are
+ * used up. Nothing has started on the server when such a request is refused,
+ * so repeating it cannot run anything twice.
+ * After a failure, failureStatus() / failureIsTransient() tell a caller
+ * whether repeating its own request may help; downloadAll() repeats each file
+ * itself and keeps what arrived.
  */
 
 #include <QByteArray>
@@ -36,6 +46,7 @@
 #include <QUrl>
 
 #include <functional>
+#include <memory>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -65,25 +76,66 @@ public:
 
     /** GET <root>/config - the app's components and event handlers. Fails
      *  right away for a root whose files could not be fetched later
-     *  (acceptsFileUrl()), before a run spends GPU time. */
+     *  (acceptsFileUrl()), before a run spends GPU time. A 503 of a starting
+     *  Space is waited out. */
     void fetchConfig(JsonCallback done);
     /** GET https://huggingface.co/api/spaces/<spaceId> - runtime.stage etc. */
     void fetchSpaceInfo(const QString &spaceId, JsonCallback done);
-    /** Uploads one file; \a done receives the server-side path. */
+    /** Uploads one file; \a done receives the server-side path. A 503 of a
+     *  starting Space is waited out. */
     void upload(const QByteArray &bytes, const QString &fileName, UploadCallback done);
     /** Runs event handler \a fnIndex with \a data (every input, State slots as
      *  null) in session \a sessionHash. \a onMessage sees every queue message
-     *  of this event (estimation, process_starts, process_generating, ...). */
+     *  of this event (estimation, process_starts, process_generating, ...).
+     *  Joining the queue waits out a 503 of a starting Space. */
     void predict(int fnIndex, const QJsonArray &data, const QString &sessionHash,
                  MessageCallback onMessage, PredictCallback done);
     /** Downloads one generated file. An address acceptsFileUrl() refuses is
      *  not requested at all: \a done gets the reason. */
     void download(const QUrl &url, BytesCallback done);
-    /** Aborts every request in flight; their callbacks are not called. */
+    /** \a files: the ones that arrived, in the order of the addresses (a lost
+     *  one is left out); \a lost: how many could not be fetched; \a firstError:
+     *  why the first of those failed (empty when none did). */
+    using FilesCallback = std::function<void(const QList<QByteArray> &files, int lost, const QString &firstError)>;
+    /** Downloads every file of \a urls at once (the network layer spreads
+     *  them over its connections). A file whose download fails in passing
+     *  (failureIsTransient()) is fetched again after a short pause, up to
+     *  twice (retryDelayMs()); a client error (4xx) or a refused address is
+     *  not repeated. \a done comes once, after the last file - also when some
+     *  are lost, so a caller can keep what arrived. */
+    void downloadAll(const QList<QUrl> &urls, FilesCallback done);
+    /** Aborts every request in flight; their callbacks are not called. A
+     *  repeat that waits for its pause (later()) is dropped too. */
     void cancel();
     bool busy() const;
+    /** Runs \a step after \a delayMs on this thread - unless cancel() comes
+     *  first: a repeat a run waits for ends together with the run. */
+    void later(int delayMs, std::function<void()> step);
+    /** Inside a failure callback of this client: how that request failed. The
+     *  HTTP status the server answered with (4xx, 5xx); 0 when no answer came
+     *  (the connection failed, timed out or broke off); -1 when repeating it
+     *  cannot help (an address that is not fetched, an answer over the size
+     *  limit, an error the app itself reported). The next request's end
+     *  changes it: read it in the callback. */
+    int failureStatus() const;
+    /** Inside a failure callback: repeating the request after a short pause
+     *  may help (isTransientStatus()) - and this client has not already
+     *  waited it out itself (a 503 while a Space starts). */
+    bool failureIsTransient() const;
 
     // ---- pure helpers (unit-tested, no network) ----------------------------
+
+    /** True for a failure worth repeating: no answer (0) or an error of the
+     *  server's own (5xx). A client error (4xx) is not - the same request
+     *  gets the same answer - and neither is -1 (see failureStatus()). */
+    static bool isTransientStatus(int status);
+    /** The pause before repeat \a attempt (0 = the first) of a request that
+     *  failed in passing: short, two repeats; -1 = no more. */
+    static int retryDelayMs(int attempt);
+    /** The pause before repeat \a attempt of a request a starting Space
+     *  answered with 503: growing, a little over a minute in all (a sleeping
+     *  Space takes about that long to wake up); -1 = no more. */
+    static int startingRetryDelayMs(int attempt);
 
     /** Random session id in the format the Gradio web client uses. */
     static QString newSessionHash();
@@ -181,13 +233,31 @@ public:
     /** \a root as a string without trailing slashes (the base for paths). */
     static QString baseOf(const QUrl &root);
 
+signals:
+    /** A request waits for its next try: \a text is for the status line
+     *  ("The Space is starting - trying again in 6 s..."). */
+    void retrying(const QString &text);
+
 private:
+    struct DownloadBatch;
+
     QNetworkRequest makeRequest(const QUrl &url) const;
     QUrl apiUrl(const QString &path) const;
     void trackReply(QNetworkReply *reply);
     void getJson(const QUrl &url, JsonCallback done);
+    void fetchConfigAttempt(int attempt, JsonCallback done);
+    void uploadAttempt(const QByteArray &bytes, const QString &fileName, int attempt, UploadCallback done);
+    void joinAttempt(int fnIndex, const QJsonArray &data, const QString &sessionHash, int attempt,
+                     MessageCallback onMessage, PredictCallback done);
     void openStream(int generation, const QString &sessionHash, const QString &eventId,
                     MessageCallback onMessage, PredictCallback done);
+    void fetchForBatch(const std::shared_ptr<DownloadBatch> &batch, int index, int attempt);
+    /** The failed request was refused with 503 by a starting server: \a again
+     *  runs after the pause for \a attempt (and true is returned) - false
+     *  when the answer was another one or the pauses are used up. */
+    bool waitOutStarting(int attempt, std::function<void()> again);
+    /** Records how the request whose failure callback comes next failed. */
+    void noteFailure(int status);
     static QString describeReplyError(QNetworkReply *reply, const QByteArray &body);
 
     QNetworkAccessManager *_nam = nullptr;
@@ -196,6 +266,8 @@ private:
     QString _prefix = QStringLiteral("/gradio_api");
     QList<QPointer<QNetworkReply>> _replies;
     int _generation = 0; ///< bumped by cancel(); older callbacks are dropped
+    int _failureStatus = -1;      ///< failureStatus()
+    bool _failureWaited = false;  ///< that failure's 503s were already waited out here
 };
 
 #endif // GRADIOCLIENT_H

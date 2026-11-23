@@ -12,6 +12,7 @@
 #include <QLoggingCategory>
 #include <QPair>
 #include <QString>
+#include <QVector>
 #include <algorithm>
 
 namespace {
@@ -52,6 +53,21 @@ int measureNumber(int tick, int ticksPerQuarter) {
     int ticksPerMeasure = ticksPerQuarter * kBeatsPerMeasure4_4;
     if (ticksPerMeasure <= 0) return 0;
     return tick / ticksPerMeasure;
+}
+
+// Event equality for matching across the baseline, the document and a
+// peer's hunks. The display-only labels (they follow each user's own
+// instrument definitions) do not say what the event is, so two peers'
+// copies of one event still match; eventsEqual drops the per-call id.
+QJsonObject withoutDisplayLabels(QJsonObject o) {
+    o.remove(QStringLiteral("programName"));
+    o.remove(QStringLiteral("controlName"));
+    o.remove(QStringLiteral("noteName"));
+    return o;
+}
+
+bool sameEvent(const QJsonObject &a, const QJsonObject &b) {
+    return MidiDiff::eventsEqual(withoutDisplayLabels(a), withoutDisplayLabels(b));
 }
 
 }
@@ -329,4 +345,120 @@ QJsonArray MidiDiff::compute(const QJsonArray &parent,
     }
 
     return hunks;
+}
+
+QJsonArray MidiDiff::advanceBaseline(const QJsonArray &baseline,
+                                     const QJsonArray &before,
+                                     const QJsonArray &after,
+                                     const QJsonArray &appliedHunks,
+                                     int ticksPerQuarter) {
+    // What the apply really changed in the document, in this side's own
+    // serialization - the same one the baseline was taken with.
+    QList<QJsonObject> left;
+    QList<QJsonObject> entered;
+    const QJsonArray delta = compute(before, after, ticksPerQuarter);
+    for (const QJsonValue &hv : delta) {
+        const QJsonObject h = hv.toObject();
+        for (const QJsonValue &v : h.value(QStringLiteral("removed")).toArray())
+            left.append(v.toObject());
+        for (const QJsonValue &v : h.value(QStringLiteral("added")).toArray())
+            entered.append(v.toObject());
+        for (const QJsonValue &v : h.value(QStringLiteral("modified")).toArray()) {
+            const QJsonObject pair = v.toObject();
+            left.append(pair.value(QStringLiteral("before")).toObject());
+            entered.append(pair.value(QStringLiteral("after")).toObject());
+        }
+    }
+    // What the peer says it no longer has.
+    QList<QJsonObject> peerLeft;
+    for (const QJsonValue &hv : appliedHunks) {
+        const QJsonObject h = hv.toObject();
+        for (const QJsonValue &v : h.value(QStringLiteral("removed")).toArray())
+            peerLeft.append(v.toObject());
+        for (const QJsonValue &v : h.value(QStringLiteral("modified")).toArray())
+            peerLeft.append(v.toObject().value(QStringLiteral("before")).toObject());
+    }
+    if (left.isEmpty() && entered.isEmpty() && peerLeft.isEmpty()) return baseline;
+
+    QHash<QString, QList<int>> baselineByKey;
+    baselineByKey.reserve(baseline.size());
+    for (int i = 0; i < baseline.size(); ++i) {
+        const QString key = identityKey(baseline.at(i).toObject());
+        if (!key.isEmpty()) baselineByKey[key].append(i);
+    }
+
+    // Whether an event was in the document before the apply. Indexed on
+    // first use only: the common case (no conflict) never needs it.
+    QHash<QString, QList<QJsonObject>> beforeByKey;
+    bool beforeIndexed = false;
+    auto inDocumentBefore = [&](const QString &key, const QJsonObject &e) {
+        if (!beforeIndexed) {
+            beforeByKey.reserve(before.size());
+            for (const QJsonValue &v : before) {
+                const QJsonObject o = v.toObject();
+                const QString k = identityKey(o);
+                if (!k.isEmpty()) beforeByKey[k].append(o);
+            }
+            beforeIndexed = true;
+        }
+        const auto it = beforeByKey.constFind(key);
+        if (it == beforeByKey.cend()) return false;
+        for (const QJsonObject &o : *it) {
+            if (sameEvent(o, e)) return true;
+        }
+        return false;
+    };
+
+    QVector<bool> dropped(baseline.size(), false);
+    for (const QJsonObject &e : left) {
+        const QString key = identityKey(e);
+        if (key.isEmpty()) continue;
+        const auto it = baselineByKey.constFind(key);
+        if (it == baselineByKey.cend()) continue;
+        int pick = -1;
+        for (int idx : *it) {
+            if (!dropped[idx] && sameEvent(baseline.at(idx).toObject(), e)) {
+                pick = idx;
+                break;
+            }
+        }
+        if (pick < 0) {
+            // The apply took out a local edit the peers never saw (PrApply
+            // falls back to the event with the same identity when the exact
+            // one is gone). The peers' version of it - same identity, no
+            // longer in the document - has been replaced on their side too.
+            for (int idx : *it) {
+                if (dropped[idx]) continue;
+                if (!inDocumentBefore(key, baseline.at(idx).toObject())) {
+                    pick = idx;
+                    break;
+                }
+            }
+        }
+        if (pick >= 0) dropped[pick] = true;
+    }
+    for (const QJsonObject &e : peerLeft) {
+        // The peer dropped an event that a local edit had already taken out
+        // of the document, so the apply had nothing to change - but the
+        // peers do not have it any more either. One still in the document
+        // was handled through the delta above.
+        const QString key = identityKey(e);
+        if (key.isEmpty()) continue;
+        const auto it = baselineByKey.constFind(key);
+        if (it == baselineByKey.cend()) continue;
+        for (int idx : *it) {
+            if (dropped[idx]) continue;
+            const QJsonObject candidate = baseline.at(idx).toObject();
+            if (!sameEvent(candidate, e)) continue;
+            if (!inDocumentBefore(key, candidate)) dropped[idx] = true;
+            break;
+        }
+    }
+
+    QJsonArray out;
+    for (int i = 0; i < baseline.size(); ++i) {
+        if (!dropped[i]) out.append(baseline.at(i));
+    }
+    for (const QJsonObject &e : entered) out.append(e);
+    return out;
 }

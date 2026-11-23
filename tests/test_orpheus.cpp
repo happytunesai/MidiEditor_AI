@@ -612,6 +612,45 @@ private slots:
         QCOMPARE(bass.first().tick, qint64(8160));      // 9600 + 600 ms
     }
 
+    // A prompt whose tempo changes before its end: the new notes come after
+    // the end, so they are placed on the LAST tempo - 500 ms behind the join
+    // at 60 BPM is half a quarter, not the whole quarter it would be at the
+    // first tempo (120 BPM).
+    void continuation_placedOnTheTempoAtThePromptsEnd() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(500000)}, {0, 0, meter44()}, {3840, 0, tempo(1000000)}});  // 60 BPM from bar 3
+        QList<RawEvent> acc{{0, 0, program(0, 21)}};
+        const int line[] = {62, 65, 69, 67, 65, 64, 62, 60};
+        for (int i = 0; i < 32; ++i) note(acc, 0, line[i % 8], i * 240, 220);  // eighths, bars 1-4
+        tracks.append(acc);
+        tracks.append({{0, 0, program(2, 34)}});  // the bass is announced: the band joins on the bar line
+        const QByteArray original = MidiSnippet::writeSmf(480, tracks);
+        int added = 0;
+        const OrpheusConvert::Song sent = OrpheusConvert::read(OrpheusConvert::withJoinNotes(original, &added));
+        QCOMPARE(added, 2);
+        const OrpheusConvert::Song orig = OrpheusConvert::read(original);
+        // bars 1-2 take 4000 ms, bars 3-4 8000 ms: the join (tick 7680) sits at 12000 ms.
+        // Output time 0 = 8000 ms (bar 3), so the join comes at output 4000.
+        QCOMPARE(OrpheusConvert::msAt(sent, 7680.0), 12000.0);
+        const QByteArray out =
+            orpheusOutput(sent, 8000.0, {newNote(4500, 21, 74, 200), newNote(5000, 21, 76, 200)});
+        const OrpheusConvert::Converted c = OrpheusConvert::continuation(sent, orig, out);
+        QVERIFY2(c.ok, qPrintable(c.error));
+        QCOMPARE(c.newNotes, 2);
+        const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
+        QCOMPARE(r.tempos.size(), 2);  // the prompt's tempo map, both tempos
+        QCOMPARE(r.tempos.at(1).first, qint64(3840));
+        QCOMPARE(r.tempos.at(1).second, 1000000);
+        QList<Note> fresh;
+        for (const Note &n : notesOfChannel(r, 0))
+            if (n.tick >= 7680) fresh << n;
+        QCOMPARE(fresh.size(), 2);
+        QCOMPARE(fresh.at(0).pitch, 74);
+        QCOMPARE(fresh.at(0).tick, qint64(7920));  // 12000 + 500 ms at 60 BPM
+        QCOMPARE(fresh.at(1).pitch, 76);
+        QCOMPARE(fresh.at(1).tick, qint64(8160));  // 12000 + 1000 ms
+    }
+
     void repitch_neverAPitchTheChordStillHas() {
         // one piano chord G4 - E4 - C4 (a chord's order is not by pitch alone): E4 is
         // drawn anew, so neither G4 before it nor the known C4 after it may come out

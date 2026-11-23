@@ -90,10 +90,11 @@ void ReturningPeerDialog::onAcceptAll() {
 
 void ReturningPeerDialog::onReview() {
     // Open the existing PrReviewDialog (already shipped, see Phase
-    // 9.1e). It applies the host's selection to our local file and
-    // exposes the accept/reject lists via its accessors so we can
-    // forward them to the peer for convergence.
-    PrReviewDialog dlg(_bundle, _file, PrReviewDialog::Mode::PreApply, this);
+    // 9.1e) to pick the hunks. It only records the choice: the merge step
+    // below applies the accepted hunks to our file and forwards both lists
+    // to the peer. Letting the dialog apply them too put every accepted
+    // note into the host's file twice.
+    PrReviewDialog dlg(_bundle, _file, PrReviewDialog::Mode::SelectOnly, this);
     if (dlg.exec() != QDialog::Accepted) {
         // User cancelled the review — we leave the returning-peer
         // dialog open so they can pick another action.

@@ -545,8 +545,10 @@ shown in the host's Start dialog, and the join goes direct via TCP.
 The first time you join a session you confirm the file transfer in a
 modal. The host's <code>.mid</code> arrives as
 <code>&lt;name&gt;_shared.mid</code> next to the existing shared
-folder. From here on the editor edits the shared copy - if you had
-your own version of the file open, it stays untouched on disk.
+folder. It holds the song exactly as it stands in the session when you
+join, including every edit nobody has saved yet. From here on the
+editor edits the shared copy - if you had your own version of the file
+open, it stays untouched on disk.
 </p>
 
 <hr>
@@ -566,7 +568,10 @@ program changes).</li>
 <li><b>Meta events</b> (tempo, time signature, key signature, text,
 track name).</li>
 <li><b>File length</b> (end-tick) - insertions and deletions of
-empty measures propagate cleanly in both directions.</li>
+empty measures propagate cleanly in both directions. A shorter length
+from another peer never cuts off notes you have past it: your file
+stays long enough for them, and the other peers get that length
+back.</li>
 <li><b>Track structure</b> - new tracks created by one peer (e.g. via
 <a href="split-channels.html">Split Channels</a>) auto-extend on
 receivers.</li>

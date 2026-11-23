@@ -29,6 +29,7 @@
 #include "CollabIdentity.h"
 #include "CollabService.h"
 #include "HistoryReconciliation.h"
+#include "LiveSyncRules.h"
 #include "MidiDiff.h"
 #include "MidiSnapshot.h"
 #include "PrApply.h"
@@ -1538,7 +1539,11 @@ void LanLiveSession::handleClientSessionModeSwitch(const QJsonObject &obj) {
 // the hunks are sent (broadcast vs to-host).
 // ---------------------------------------------------------------------
 void LanLiveSession::onSyncTick() {
-    if (!_file) return;
+    syncLocalEdits(nullptr);
+}
+
+bool LanLiveSession::syncLocalEdits(IPeerLink *exclude) {
+    if (!_file) return true;
     // Plan §11.10p: don't broadcast our local snapshot while a
     // filetransfer-on-join is sitting in the modal dialog. Otherwise
     // the joiner's PRE-transfer file (which the host doesn't care
@@ -1547,7 +1552,7 @@ void LanLiveSession::onSyncTick() {
     // before re-extending. Visible in logs as
     //   "mirroring remote end tick: 208350 → 7680" (bogus shrink)
     //   "mirroring remote end tick: 7680 → 208350" (extend back)
-    if (_filetransferPending) return;
+    if (_filetransferPending) return true;
     QJsonArray now = MidiSnapshot::ofFile(_file);
     QJsonArray hunks = MidiDiff::compute(_lastSyncedSnapshot, now, _file->ticksPerQuarter());
 
@@ -1562,7 +1567,7 @@ void LanLiveSession::onSyncTick() {
         // baseline so a future tick that does have changes diffs against
         // current state, not a stale baseline.
         _lastSyncedSnapshot = now;
-        return;
+        return true;
     }
 
     // Phase 9.9c §15.2: Show-mode viewer guard. A viewer's local edits
@@ -1582,7 +1587,7 @@ void LanLiveSession::onSyncTick() {
         _lastSyncedSnapshot = now;
         _lastBroadcastEndTick = currentEndTick;
         _lastActionLabel.clear();
-        return;
+        return true;
     }
 
     qCInfo(lanLog) << "session: syncTick broadcast — hunks=" << hunks.size()
@@ -1613,8 +1618,13 @@ void LanLiveSession::onSyncTick() {
     // silently — divergence with no warning.
     bool sendOk = false;
     if (_role == Role::Hosting && _server) {
-        sendOk = _server->broadcast(payload);
-        if (sendOk) recordSent(payload.size(), _server->peerCount());
+        if (exclude) {
+            sendOk = _server->broadcastExcept(payload, exclude);
+            if (sendOk) recordSent(payload.size(), _server->peerCount() - 1);
+        } else {
+            sendOk = _server->broadcast(payload);
+            if (sendOk) recordSent(payload.size(), _server->peerCount());
+        }
     } else if (_role == Role::Joined && _client && _client->isConnected()) {
         sendOk = _client->sendMessage(payload);
         if (sendOk) recordSent(payload.size(), 1);
@@ -1660,6 +1670,15 @@ void LanLiveSession::onSyncTick() {
                               "to send. Save and split the change, or "
                               "leave the session and rejoin."));
     }
+    return sendOk;
+}
+
+void LanLiveSession::advanceSyncBaseline(const QJsonArray &before,
+                                         const QJsonArray &appliedHunks) {
+    if (!_file) return;
+    const QJsonArray after = MidiSnapshot::ofFile(_file);
+    _lastSyncedSnapshot = MidiDiff::advanceBaseline(_lastSyncedSnapshot, before, after,
+                                                    appliedHunks, _file->ticksPerQuarter());
 }
 
 // ---------------------------------------------------------------------
@@ -2237,12 +2256,21 @@ void LanLiveSession::onServerMessage(IPeerLink *peer, const QByteArray &payload)
                 break;
             }
         }
-        // Default path: ship file + sidecar (existing behavior).
+        // Default path: ship the document + sidecar.
+        //
+        // The joiner gets the document as it is in memory, edits not saved
+        // yet included - the file on disk can be far behind the session.
+        // Our own edits since the last sync tick go to the peers already in
+        // the session first (not to the joiner): its copy then matches what
+        // everybody else has, the sidecar shipped below already holds their
+        // commit, and our next tick does not send the joiner edits its copy
+        // already contains.
+        if (_file && !_file->path().isEmpty()) syncLocalEdits(peer);
 
         QString filename;
-        QByteArray bytes = readActiveFileBytes(&filename);
+        QByteArray bytes = activeDocumentBytes(&filename);
         if (bytes.isEmpty()) {
-            // Two reasons readActiveFileBytes returns empty: host has no
+            // Two reasons activeDocumentBytes returns empty: host has no
             // saved path (unsaved file), or the file exceeds the
             // ~24 MB transport budget. Tell the peer explicitly so
             // they don't sit waiting indefinitely, then drop the connection.
@@ -2263,9 +2291,8 @@ void LanLiveSession::onServerMessage(IPeerLink *peer, const QByteArray &payload)
             peer->sendMessage(encodeFileTransfer(filename, bytes));
 
             // Sidecar belongs to the file we just sent; ship it too so
-            // the peer adopts the same history. Snapshot is unnecessary
-            // — transferred bytes already match our on-disk state, and
-            // the sync timer reconciles any in-memory edits.
+            // the peer adopts the same history. No snapshot frame is
+            // needed: the transferred bytes are our live document.
             QJsonObject sidecar = CollabService::instance()->currentSidecarJson(_file);
             if (!sidecar.isEmpty()) {
                 peer->sendMessage(encodeCollabSync(sidecar));
@@ -2437,14 +2464,17 @@ QString LanLiveSession::handleIncomingHunks(const QString &author,
     QString applyLabel = actionLabel.isEmpty()
         ? QStringLiteral("Live sync from %1").arg(author)
         : QStringLiteral("%1 (from %2)").arg(actionLabel, author);
+    const QJsonArray before = MidiSnapshot::ofFile(_file);
     PrApply::Result r = PrApply::apply(_file, hunkList, author, applyLabel, /*silent=*/true);
     qCInfo(lanLog) << "session: apply result added=" << r.addedCount
                    << "removed=" << r.removedCount
                    << "modified=" << r.modifiedCount
                    << "skipped=" << r.skippedCount;
 
-    // Re-baseline so our next sync tick doesn't echo this back as a diff.
-    _lastSyncedSnapshot = MidiSnapshot::ofFile(_file);
+    // Take the peer's change into the baseline so our next sync tick
+    // doesn't echo it back - but only that change: local edits made since
+    // our last tick are still unsent and must stay in the next diff.
+    advanceSyncBaseline(before, hunks);
 
     applied = r.addedCount + r.removedCount + r.modifiedCount;
     _lastApplyApplied = applied;
@@ -2534,6 +2564,10 @@ void LanLiveSession::handleIncomingSnapshot(const QJsonArray &events) {
                    << "removed=" << r.removedCount
                    << "modified=" << r.modifiedCount
                    << "skipped=" << r.skippedCount;
+    // Unlike a hunks frame, a snapshot replaces the whole state: the diff
+    // above ran against the current document, so local edits not sent yet
+    // were turned back as well and the document now is the host's state.
+    // Nothing local is pending, so the baseline is the document.
     _lastSyncedSnapshot = MidiSnapshot::ofFile(_file);
 
     int applied = r.addedCount + r.removedCount + r.modifiedCount;
@@ -2685,7 +2719,16 @@ QByteArray LanLiveSession::encodeHunks(const QJsonArray &hunks,
     // Host-assigned sidecar commit hash for this frame (absent on frames
     // a joined peer sends - the host assigns it and relays / acks it).
     if (!commitHash.isEmpty()) o.insert(QStringLiteral("commitHash"), commitHash);
-    if (_file) o.insert(QStringLiteral("fileMaxTick"), _file->endTick());
+    if (_file) {
+        o.insert(QStringLiteral("fileMaxTick"), _file->endTick());
+        // The length the peers had before this frame. A receiver that sees
+        // fileMaxTick equal to it knows this frame did not change the length
+        // and leaves its own alone - fileMaxTick alone cannot tell a change
+        // from an old value repeated. Receivers that don't know the field
+        // ignore it.
+        if (_lastBroadcastEndTick >= 0)
+            o.insert(QStringLiteral("fileMaxTickPrev"), _lastBroadcastEndTick);
+    }
     // Plan §11.10p: include the most recent finished `Protocol` action
     // description so the receiver can label the resulting commit with
     // the actual tool that ran (e.g. "Chord Explode") instead of the
@@ -2782,13 +2825,15 @@ QByteArray LanLiveSession::encodeMergeResult(const QString &baseHead,
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
-QByteArray LanLiveSession::readActiveFileBytes(QString *outFilename) const {
+QByteArray LanLiveSession::activeDocumentBytes(QString *outFilename) const {
     if (!_file) return QByteArray();
     QString path = _file->path();
     if (path.isEmpty()) return QByteArray();
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return QByteArray();
-    QByteArray bytes = f.readAll();
+    // The document in memory, not the file on disk: nothing saves during a
+    // session, so the disk copy lacks every edit since the last save, and
+    // the hunks that follow (built against the live document) would not
+    // match the joiner's copy.
+    QByteArray bytes = _file->toSmf();
     // LanTransport caps a single frame at 32 MB; base64 expands ~133%, so
     // raw .mid larger than ~24 MB cannot be shipped without the transport
     // killing the connection. Reject up-front with a clear log so the
@@ -2817,92 +2862,59 @@ void LanLiveSession::applyFileMaxTickFromFrame(const QJsonObject &frame) {
                           "(remote may be running an older build)";
         return;
     }
-    int incoming = raw.toInt(-1);
-    int current = _file->endTick();
-    if (incoming < 0 || incoming == current) {
-        qCDebug(lanLog) << "session: incoming fileMaxTick" << incoming
-                        << "matches local — no-op (sync tracker)";
-        // Even when the value matches our local state, sync our
-        // last-broadcast tracking to the peer's so the next syncTick
-        // doesn't echo the same value back.
-        _lastBroadcastEndTick = incoming;
-        return;
+    const int incoming = raw.toInt(-1);
+    const QJsonValue prevRaw = frame.value(QStringLiteral("fileMaxTickPrev"));
+    const int incomingPrev = prevRaw.isDouble() ? prevRaw.toInt(-1) : -1;
+    const int current = _file->endTick();
+
+    // The last event we hold, note ends included (an OffEvent sits at its
+    // own tick). Channels 0..18: 0-15 audio, 16 text/key-sig meta, 17
+    // tempo, 18 time-sig (Plan §11.10j).
+    int lastEventTick = 0;
+    for (int ch = 0; ch < 19; ++ch) {
+        MidiChannel *channel = _file->channel(ch);
+        if (!channel || !channel->eventMap() || channel->eventMap()->isEmpty()) continue;
+        lastEventTick = qMax(lastEventTick, channel->eventMap()->lastKey());
     }
-    // Plan §11.10j: mirror the remote file-length in BOTH directions.
-    // Earlier versions only allowed grow ("never shrink locally") to
-    // avoid orphaning local events past the new end, but that broke
-    // delete-measures sync — host trims tail measures, peer keeps the
-    // old length and the change appears one-sided. Events past the
-    // shrunk end are not removed by setEndTick (it only updates the
-    // length metadata); they remain in the channel maps and would
-    // surface in the next snapshot diff if they're real.
-    qCInfo(lanLog) << "session: mirroring remote end tick:"
-                   << current << "→" << incoming;
-    QString actionLabel = (incoming > current)
-        ? tr("Sync: extend file length")
-        : tr("Sync: shrink file length");
-    const bool shrinking = (incoming < current);
-    if (_file->protocol()) {
-        _file->protocol()->startNewAction(actionLabel);
-        _file->setEndTick(incoming);
-        // BUG-COLLAB-022: setEndTick only updates the length metadata;
-        // events past the new end stay in the channel maps, get
-        // re-snapshotted on the next sync tick, and either re-broadcast
-        // back (oscillation loop) or just leak as ghost notes that play
-        // beyond the visible end. When the host shrinks the file we
-        // remove our orphaned events too, in the SAME Protocol action,
-        // so undo restores both pieces atomically.
-        if (shrinking) {
-            int removed = 0;
-            int clamped = 0;
-            // Channels 0..18: 0–15 audio, 16 text/key-sig meta, 17 tempo,
-            // 18 time-sig (Plan §11.10j). All carry events that shouldn't
-            // exceed the file length.
-            for (int ch = 0; ch < 19; ++ch) {
-                MidiChannel *channel = _file->channel(ch);
-                if (!channel) continue;
-                QList<MidiEvent *> toRemove;
-                QList<OffEvent *> toClamp;
-                QMultiMap<int, MidiEvent *> *map = channel->eventMap();
-                for (auto it = map->begin(); it != map->end(); ++it) {
-                    if (it.key() <= incoming) continue;
-                    // OffEvents are keyed under their OWN tick. Removing a
-                    // bare off whose note starts before the new end leaves
-                    // the NoteOn behind with no Note Off (hanging note on
-                    // save/playback), so such spanning notes are shortened
-                    // to the new end instead - same as deleteMeasures(). An
-                    // off whose note also starts past the end is dropped
-                    // together with its on by removeEvent().
-                    OffEvent *off = dynamic_cast<OffEvent *>(it.value());
-                    if (off && off->onEvent()) {
-                        if (off->onEvent()->midiTime() <= incoming)
-                            toClamp.append(off);
-                        continue;
-                    }
-                    toRemove.append(it.value());
-                }
-                for (MidiEvent *ev : toRemove) {
-                    channel->removeEvent(ev);
-                    ++removed;
-                }
-                for (OffEvent *off : toClamp) {
-                    off->setMidiTime(incoming);
-                    ++clamped;
-                }
-            }
-            if (removed > 0 || clamped > 0) {
-                qCInfo(lanLog) << "session: shrink removed" << removed
-                               << "orphan event(s) and clamped" << clamped
-                               << "spanning note(s) to new end-tick"
-                               << incoming;
-            }
+
+    // Plan §11.10j mirrors the remote file length in both directions, so
+    // a peer's measure deletion at the end reaches us. But every frame
+    // carries the sender's whole length: one built before the sender saw
+    // our extension says the old, shorter end, and cutting to it deleted
+    // the notes we had just written past it. decideRemoteEndTick ignores
+    // frames that did not change the sender's length, keeps an extension
+    // of ours that has not gone out yet, and never cuts below our last
+    // event - a peer that really shortened the song removed its tail
+    // events with the hunks applied just before this, so nothing past the
+    // new end is left to delete (and a hanging-note clamp is never
+    // needed).
+    const LiveSession::RemoteEndTick d = LiveSession::decideRemoteEndTick(
+        incoming, incomingPrev, current, _lastBroadcastEndTick, lastEventTick);
+    if (d.setTo >= 0 && d.setTo != current) {
+        qCInfo(lanLog) << "session: applying remote end tick:"
+                       << current << "→" << d.setTo
+                       << "(frame" << incomingPrev << "→" << incoming
+                       << ", last local event" << lastEventTick << ")";
+        QString actionLabel = (d.setTo > current)
+            ? tr("Sync: extend file length")
+            : tr("Sync: shrink file length");
+        if (_file->protocol()) {
+            _file->protocol()->startNewAction(actionLabel);
+            _file->setEndTick(d.setTo);
+            _file->protocol()->endAction();
+        } else {
+            _file->setEndTick(d.setTo);
         }
-        _file->protocol()->endAction();
-    } else {
-        _file->setEndTick(incoming);
+    } else if (incoming != current) {
+        qCInfo(lanLog) << "session: remote end tick" << incoming
+                       << "(previously" << incomingPrev << ") left alone - local"
+                       << current << ", last synced" << _lastBroadcastEndTick
+                       << ", last local event" << lastEventTick;
     }
-    // Track this so onSyncTick doesn't echo it back as a "changed".
-    _lastBroadcastEndTick = incoming;
+    // Remember the peer's value as the synced length so onSyncTick does
+    // not echo it back - and does send ours when it ended up different
+    // (our events past the peer's end need the longer length there too).
+    if (d.adoptAsSynced) _lastBroadcastEndTick = incoming;
 }
 
 void LanLiveSession::handleIncomingHunksAck(const QString &ackBy,
@@ -3107,12 +3119,14 @@ void LanLiveSession::handleIncomingHistoryBundle(const QJsonArray &commits,
     }
 
     // Client side: host is fast-forwarding us. Apply each commit's
-    // hunks via PrApply, in order. Re-baseline so the next sync tick
-    // sees a clean diff.
+    // hunks via PrApply, in order, then take exactly that change into the
+    // sync baseline (local edits not sent yet stay in the next diff).
     if (!_file) {
         qCWarning(lanLog) << "session: history bundle dropped — no file";
         return;
     }
+    const QJsonArray before = MidiSnapshot::ofFile(_file);
+    QJsonArray appliedHunks;
     int totalApplied = 0;
     for (const QJsonValue &v : commits) {
         QJsonObject c = v.toObject();
@@ -3121,7 +3135,10 @@ void LanLiveSession::handleIncomingHistoryBundle(const QJsonArray &commits,
         QJsonArray hunks = c.value(QStringLiteral("hunks")).toArray();
         QList<QJsonObject> hunkList;
         hunkList.reserve(hunks.size());
-        for (const QJsonValue &h : hunks) hunkList.append(h.toObject());
+        for (const QJsonValue &h : hunks) {
+            hunkList.append(h.toObject());
+            appliedHunks.append(h);
+        }
         PrApply::Result r = PrApply::apply(_file, hunkList, author, message,
                                            /*silent=*/true);
         // BUG-COLLAB-016: only record per-commit if THIS commit applied
@@ -3146,7 +3163,7 @@ void LanLiveSession::handleIncomingHistoryBundle(const QJsonArray &commits,
                 QStringLiteral("Fast-forward: %1").arg(message), hunks, hostHash);
         }
     }
-    _lastSyncedSnapshot = MidiSnapshot::ofFile(_file);
+    advanceSyncBaseline(before, appliedHunks);
     QString hostName = _hostDisplayName.isEmpty()
         ? QStringLiteral("host") : _hostDisplayName;
     emit welcomeBackOffered(hostName, totalApplied, /*rejected=*/0,
@@ -3194,6 +3211,10 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
     QString hostName = _hostDisplayName.isEmpty()
         ? QStringLiteral("host") : _hostDisplayName;
 
+    // Both steps below are the host's decision, not local edits: the sync
+    // baseline takes them in afterwards (see advanceSyncBaseline).
+    const QJsonArray before = MidiSnapshot::ofFile(_file);
+
     // Un-apply rejected hunks first so we converge to the host's
     // chosen state (the host applied only the accepted subset).
     int reverted = 0;
@@ -3210,8 +3231,10 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
 
     // Apply host's accepted hunks. Most are no-ops on the peer side
     // because the peer's file already has them (they came from the
-    // peer's own commits); PrApply silently skips events that already
-    // match. The rare case where it matters is when the host's
+    // peer's own commits): skipPresent keeps PrApply from inserting an
+    // addition whose exact event is already there - plain inserts put
+    // every offline note in twice - and removals of events already gone
+    // are skipped. The rare case where it matters is when the host's
     // cherry-pick included hunks the peer hasn't seen yet (e.g. host
     // edits made between our hello and the merge dialog confirm).
     QList<QJsonObject> applyList;
@@ -3220,9 +3243,9 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
     PrApply::Result r = PrApply::apply(
         _file, applyList, hostName,
         QStringLiteral("Merge result from %1").arg(hostName),
-        /*silent=*/true);
+        /*silent=*/true, /*skipPresent=*/true);
     int applied = r.addedCount + r.removedCount + r.modifiedCount;
-    _lastSyncedSnapshot = MidiSnapshot::ofFile(_file);
+    advanceSyncBaseline(before, acceptedHunks);
 
     if (applied + reverted > 0) {
         CollabService::instance()->recordRemoteLiveSync(
@@ -3270,23 +3293,33 @@ void LanLiveSession::acceptReturningPeerMerge(const QString &peerToken,
                    << "(" << rejectedHunks.size() << "rejected hunks,"
                    << rejectedCommitHashes.size() << "rejected commits)";
 
-    // Apply the host's selection to our own file so we converge.
+    // Apply the host's selection to our own file so we converge. This is
+    // the only place the selection is applied on the host (the Review
+    // path only picks it), and the other peers get it through the frames
+    // below - so it goes into the sync baseline, not out as a local edit.
+    QString mergeCommitHash;
     if (_file && !acceptedHunks.isEmpty()) {
         QList<QJsonObject> hunkList;
         hunkList.reserve(acceptedHunks.size());
         for (const QJsonValue &h : acceptedHunks) hunkList.append(h.toObject());
+        const QJsonArray before = MidiSnapshot::ofFile(_file);
         PrApply::Result r = PrApply::apply(
             _file, hunkList, pm.peerName,
             QStringLiteral("Merge from %1 (returning peer)").arg(pm.peerName),
             /*silent=*/true);
-        _lastSyncedSnapshot = MidiSnapshot::ofFile(_file);
+        advanceSyncBaseline(before, acceptedHunks);
         if (r.addedCount + r.removedCount + r.modifiedCount > 0) {
-            CollabService::instance()->recordRemoteLiveSync(
+            // The other peers record this commit from the hunks frame below,
+            // under the same hash; the returning peer gets the whole history
+            // at the end - so no full-sidecar broadcast to everyone here.
+            _suppressSidecarBroadcast = true;
+            mergeCommitHash = CollabService::instance()->recordRemoteLiveSync(
                 _file, pm.peerName, QString(),
                 QStringLiteral("Merge from %1: %2 change(s) (host-cherry-picked)")
                     .arg(pm.peerName)
                     .arg(r.addedCount + r.removedCount + r.modifiedCount),
                 acceptedHunks);
+            _suppressSidecarBroadcast = false;
         }
     }
 
@@ -3295,7 +3328,20 @@ void LanLiveSession::acceptReturningPeerMerge(const QString &peerToken,
                                          acceptedHunks, rejectedHunks,
                                          rejectedCommitHashes);
     pm.peer->sendMessage(frame);
-    if (_server) _server->broadcastExcept(frame, pm.peer.data());
+    // The merge result is for the returning peer only: its rejected hunks are
+    // that peer's offline edits, which a peer that stayed never had - undoing
+    // them there could delete a matching note of its own, and it would get a
+    // "welcome back" summary and a _diverged.mid copy for a session it never
+    // left. The others get the accepted changes as an ordinary live frame
+    // (2.5.x peers read it as well).
+    if (_server && !acceptedHunks.isEmpty() && _server->peerCount() > 1) {
+        const QString pendingLabel = _lastActionLabel;
+        _lastActionLabel = QStringLiteral("Merge from %1").arg(pm.peerName);
+        const QByteArray relay = encodeHunks(acceptedHunks, mergeCommitHash);
+        _lastActionLabel = pendingLabel;  // a local edit's label still goes with its own frame
+        if (_server->broadcastExcept(relay, pm.peer.data()))
+            recordSent(relay.size(), _server->peerCount() - 1);
+    }
 
     // Converge the peer's history onto ours: its unmerged commits (and the
     // "Merge from host" entry it records on the result) carry local hashes,
@@ -3334,7 +3380,13 @@ PrBundle LanLiveSession::pendingReviewBundle() const {
 void LanLiveSession::acknowledgeReviewApplied() {
     if (_file) {
         // Re-baseline so the next sync tick doesn't see the
-        // just-applied hunks as a local delta to broadcast.
+        // just-applied hunks as a local delta to broadcast. The apply
+        // happened in the caller, so there is no snapshot from before it
+        // to advance the baseline by (advanceSyncBaseline). Taking the
+        // whole file loses nothing in practice: the review dialog is
+        // modal and the sync timer keeps ticking in its event loop, so
+        // local edits made before it opened go out while the user looks
+        // at the hunks, and the dialog itself blocks editing.
         _lastSyncedSnapshot = MidiSnapshot::ofFile(_file);
     }
     if (_pendingReviewHunks.isEmpty()) return;

@@ -14,6 +14,8 @@
  *     older name, numbers out of range), and the status tool's schema.
  *  4. cancel_job: the job ends as cancelled, its cancel handle is handed out
  *     (not called inside the bookkeeping), only its own session may.
+ *     notifications/cancelled: the request id of a call still waiting for
+ *     its answer names the job that call started.
  *  5. Progress by origin: a job tagged with its plan request or build gets
  *     only those lines, also the one sent before it was tagged.
  */
@@ -204,6 +206,36 @@ private slots:
         // a generation's result carries the generator's jobId: the answer says which id is which
         QVERIFY(McpAsyncJobs::doneJson(*jobs.find(other)).value(QStringLiteral("note")).toString()
                     .contains(QStringLiteral("apply_generated_variant")));
+    }
+
+    // notifications/cancelled names the tools/call a client gives up on by its
+    // request id: the job that call started - only while the call still waits
+    // for its answer, only in its own session, only while the job runs.
+    void aCancelledCallNamesItsJob() {
+        McpAsyncJobs jobs;
+        const int byNumber = jobs.start(QStringLiteral("s1"), QStringLiteral("transcribe_audio"), 0, QJsonValue(7));
+        const int byText = jobs.start(QStringLiteral("s1"), QStringLiteral("build_song"), 0,
+                                      QJsonValue(QStringLiteral("call-8")));
+        const int noId = jobs.start(QStringLiteral("s1"), QStringLiteral("generate_midi"), 0);
+        QVERIFY(jobs.find(byNumber)->callOpen);
+        QVERIFY(!jobs.find(noId)->callOpen);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(7)), byNumber);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(7.0)), byNumber);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(QStringLiteral("call-8"))), byText);
+        // a text is not the number, another session not this one, no id names nothing
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(QStringLiteral("7"))), 0);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s2"), QJsonValue(7)), 0);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue()), 0);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(99)), 0);
+        // answered ("running"): the id is free for the client's next request
+        jobs.callAnswered(byNumber);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(7)), 0);
+        QVERIFY(!jobs.find(byNumber)->done); // the job itself goes on
+        // an ended job is not named any more
+        jobs.finish(byText, QJsonObject{{QStringLiteral("success"), true}}, 5);
+        QCOMPARE(jobs.jobOfOpenCall(QStringLiteral("s1"), QJsonValue(QStringLiteral("call-8"))), 0);
+        jobs.callAnswered(42); // no such job: nothing happens
+        QCOMPARE(jobs.count(), 3);
     }
 
     // The Song Builder is shared: a job tagged with its own plan request or

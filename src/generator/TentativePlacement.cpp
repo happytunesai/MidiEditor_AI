@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QMap>
 #include <QMultiMap>
+#include <QPair>
 
 namespace {
 
@@ -33,8 +34,9 @@ void notifyChanged(MidiFile *file) {
     }
 }
 
-/** Every event in the maps of the note channels (0-15). */
-QSet<MidiEvent *> eventsOf(MidiFile *file) {
+/** Every event in the maps of the note channels (0-15), and in \a noteEnds
+ *  where each whole note ends (its note-on -> its note-off's tick). */
+QSet<MidiEvent *> eventsOf(MidiFile *file, QHash<MidiEvent *, int> *noteEnds) {
     QSet<MidiEvent *> out;
     for (int ch = 0; ch < 16; ++ch) {
         MidiChannel *channel = file->channel(ch);
@@ -44,6 +46,10 @@ QSet<MidiEvent *> eventsOf(MidiFile *file) {
         }
         for (auto it = map->constBegin(); it != map->constEnd(); ++it) {
             out.insert(it.value());
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(it.value());
+            if (on && on->offEvent()) {
+                noteEnds->insert(on, on->offEvent()->midiTime());
+            }
         }
     }
     return out;
@@ -117,6 +123,7 @@ void TentativePlacement::clearRecord() {
     _label.clear();
     _inserted.clear();
     _removed.clear();
+    _shortened.clear();
     _step = nullptr;
     _depth = 0;
     _savedBefore = false;
@@ -194,7 +201,10 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
     Protocol *protocol = file->protocol();
     const bool savedBefore = file->saved();
     const int depthBefore = protocol->stepsBack();
-    const QSet<MidiEvent *> before = eventsOf(file);
+    // where the document's notes end now: a note the fill ends early (one of
+    // its pitch starts while it still sounds) is found by its end
+    QHash<MidiEvent *, int> endsBefore;
+    const QSet<MidiEvent *> before = eventsOf(file, &endsBefore);
 
     const int notes = fill();
     if (notes <= 0) {
@@ -215,13 +225,35 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
     }
 
     // What came in: every event of the note channels that was not there
-    // before (a note-off travels with its note-on).
+    // before (a note-off travels with its note-on). And the document's notes
+    // the fill ended early at a new onset of their pitch: undo gives them
+    // their end back, so a take-back note by note must do the same.
     QList<MidiEvent *> inserted;
+    QList<Shortened> shortened;
     for (int ch = 0; ch < 16; ++ch) {
         const QMultiMap<int, MidiEvent *> *map = file->channel(ch)->eventMap();
         for (auto it = map->constBegin(); it != map->constEnd(); ++it) {
-            if (!before.contains(it.value()) && !dynamic_cast<OffEvent *>(it.value())) {
-                inserted.append(it.value());
+            if (!before.contains(it.value())) {
+                if (!dynamic_cast<OffEvent *>(it.value())) {
+                    inserted.append(it.value());
+                }
+                continue;
+            }
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(it.value());
+            if (!on || !on->offEvent()) {
+                continue;
+            }
+            const int endBefore = endsBefore.value(on, -1);
+            const int endAfter = on->offEvent()->midiTime();
+            if (endBefore > endAfter) {
+                Shortened s;
+                s.event = on;
+                s.channel = ch;
+                s.tick = on->midiTime();
+                s.note = on->note();
+                s.endBefore = endBefore;
+                s.endAfter = endAfter;
+                shortened.append(s);
             }
         }
     }
@@ -248,7 +280,8 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
                 o.channel = ch;
                 o.track = on->track();
                 o.tick = on->midiTime();
-                o.endTick = on->offEvent()->midiTime();
+                // the end it had before the fill: a take-back puts the note back as it was
+                o.endTick = endsBefore.value(on, on->offEvent()->midiTime());
                 o.note = on->note();
                 o.velocity = on->velocity();
                 removed.append(o);
@@ -257,6 +290,13 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
             }
         }
         if (!all.isEmpty()) {
+            // a note that goes out comes back whole: it is no shortened one any more
+            const QSet<MidiEvent *> out(all.begin(), all.end());
+            for (int i = int(shortened.size()) - 1; i >= 0; --i) {
+                if (out.contains(shortened.at(i).event)) {
+                    shortened.removeAt(i);
+                }
+            }
             protocol->startNewAction(label);
             dropFromSelection(file, all);
             // one snapshot per channel, not one per note
@@ -281,6 +321,7 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
     _label = _step ? _step->description() : label; // a single step keeps the name it was recorded with
     _inserted = inserted;
     _removed = removed;
+    _shortened = shortened;
     _depth = protocol->stepsBack();
     _savedBefore = savedBefore;
     _marks = file->changeMarks();
@@ -361,7 +402,43 @@ bool TentativePlacement::takeBack() {
             }
         }
 
-        if (outAll.isEmpty() && missing == 0) {
+        // The document's notes it ended early get their end back - only while
+        // they are as it left them (an end changed since is the user's), and
+        // only up to the next onset of their pitch that stays.
+        QSet<MidiEvent *> heldSet;
+        for (const Shortened &s : _shortened) {
+            heldSet.insert(s.event);
+        }
+        const QHash<MidiEvent *, int> held = findInDocument(file, heldSet);
+        QMap<int, QList<QPair<OffEvent *, int>>> ends;
+        int stretched = 0;
+        for (const Shortened &s : _shortened) {
+            const auto found = held.constFind(s.event);
+            if (found == held.constEnd() || found.value() != s.channel) {
+                continue; // deleted (or moved to another channel) since
+            }
+            // found in a channel's map: the note exists
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(s.event);
+            OffEvent *off = on ? on->offEvent() : nullptr;
+            if (!off || on->midiTime() != s.tick || on->note() != s.note || off->midiTime() != s.endAfter) {
+                continue;
+            }
+            int end = s.endBefore;
+            const QMultiMap<int, MidiEvent *> *map = file->channel(s.channel)->eventMap();
+            for (auto m = map->lowerBound(s.endAfter); m != map->constEnd() && m.key() < end; ++m) {
+                NoteOnEvent *other = dynamic_cast<NoteOnEvent *>(m.value());
+                if (other && other != on && other->note() == s.note && !present.contains(other)) {
+                    end = m.key(); // a note of its pitch that is not the variant's starts there
+                    break;
+                }
+            }
+            if (end > s.endAfter) {
+                ends[s.channel].append(qMakePair(off, end));
+                ++stretched;
+            }
+        }
+
+        if (outAll.isEmpty() && missing == 0 && stretched == 0) {
             // Undone by hand: its step waits on the redo stack. It goes from
             // there with everything that was recorded on top of it (undone
             // before it, in front of it in the list); what was recorded before
@@ -384,7 +461,7 @@ bool TentativePlacement::takeBack() {
             protocol->startNewAction(tr("%1 - taken back").arg(_label));
             dropFromSelection(file, outAll);
             QList<int> channels = out.keys();
-            for (int ch : in.keys()) {
+            for (int ch : in.keys() + ends.keys()) {
                 if (!channels.contains(ch)) {
                     channels.append(ch);
                 }
@@ -397,6 +474,12 @@ bool TentativePlacement::takeBack() {
                 }
                 for (const Original &o : in.value(ch)) {
                     channel->insertNote(o.note, o.tick, o.endTick, o.velocity, o.track, false);
+                }
+                // Each moved note-off records its own undo item: the channel
+                // snapshot restores the map, the item the event's tick (the
+                // same pairing the import that shortened it uses).
+                for (const QPair<OffEvent *, int> &end : ends.value(ch)) {
+                    end.first->setMidiTime(end.second, true);
                 }
                 channel->protocol(snapshot, channel);
             }

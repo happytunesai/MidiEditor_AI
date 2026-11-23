@@ -1,5 +1,6 @@
 #include "MidiComposerBackend.h"
 
+#include "GeneratorLog.h"
 #include "GradioClient.h"
 
 #include <QJsonDocument>
@@ -70,6 +71,12 @@ MidiComposerBackend::MidiComposerBackend(QObject *parent)
     : QObject(parent), _client(new GradioClient(this)), _lookup(new GradioClient(this)) {
     _client->setRootUrl(QUrl(QString::fromLatin1(kDefaultUrl)));
     _lookup->setRootUrl(_client->rootUrl());
+    // a run that waits for a waking Space says so instead of looking stuck
+    connect(_client, &GradioClient::retrying, this, [this](const QString &text) {
+        if (_running) {
+            emit statusChanged(text);
+        }
+    });
 }
 
 void MidiComposerBackend::setRootUrl(const QUrl &root) {
@@ -410,26 +417,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                     _seed = qint64(runData.at(seedAt).toDouble());
                 }
                 emit statusChanged(tr("Collecting the variants..."));
-                const QString model = request.model.isEmpty() ? _schema.defaultModel : request.model;
-                _client->predict(
-                    _schema.fnFinish, QJsonArray{model, QJsonValue::Null}, _session, nullptr,
-                    [this](bool ok2, const QJsonArray &data, const QString &error2) {
-                        if (!_running) {
-                            return;
-                        }
-                        if (!ok2) {
-                            fail(error2);
-                            return;
-                        }
-                        const QList<QUrl> urls = resultFiles(data, _schema, _client->rootUrl(),
-                                                             _client->apiPrefix());
-                        if (urls.isEmpty()) {
-                            fail(tr("The Space returned no MIDI files."));
-                            return;
-                        }
-                        emit statusChanged(tr("Downloading %1 variants...").arg(urls.size()));
-                        downloadAll(urls);
-                    });
+                collectVariants(request.model.isEmpty() ? _schema.defaultModel : request.model, 0);
             });
     };
 
@@ -469,6 +457,44 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                         }
                         setModeThenRun(path);
                     });
+}
+
+void MidiComposerBackend::collectVariants(const QString &model, int attempt) {
+    _client->predict(
+        _schema.fnFinish, QJsonArray{model, QJsonValue::Null}, _session, nullptr,
+        [this, model, attempt](bool ok, const QJsonArray &data, const QString &error) {
+            if (!_running) {
+                return;
+            }
+            if (!ok) {
+                // The GPU step is done and its quota spent; finish_run only
+                // hands over what the session holds. A failure in passing (no
+                // answer, a 5xx) is worth another try - a client error or an
+                // error the Space itself reports is not.
+                const int delay = _client->failureIsTransient() ? GradioClient::retryDelayMs(attempt) : -1;
+                if (delay >= 0) {
+                    qCInfo(generatorLog).noquote() << "space: finish_run failed (status" << _client->failureStatus()
+                                                   << ") - try" << attempt + 2 << "in" << delay << "ms";
+                    emit statusChanged(tr("Collecting the variants failed - trying again in %1 s...")
+                                           .arg(qMax(1, delay / 1000)));
+                    _client->later(delay, [this, model, attempt]() {
+                        if (_running) {
+                            collectVariants(model, attempt + 1);
+                        }
+                    });
+                    return;
+                }
+                fail(error);
+                return;
+            }
+            const QList<QUrl> urls = resultFiles(data, _schema, _client->rootUrl(), _client->apiPrefix());
+            if (urls.isEmpty()) {
+                fail(tr("The Space returned no MIDI files."));
+                return;
+            }
+            emit statusChanged(tr("Downloading %1 variants...").arg(urls.size()));
+            downloadAll(urls);
+        });
 }
 
 void MidiComposerBackend::onQueueMessage(const QJsonObject &msg) {
@@ -522,34 +548,30 @@ QList<QUrl> MidiComposerBackend::resultFiles(const QJsonArray &data, const Schem
 
 void MidiComposerBackend::downloadAll(const QList<QUrl> &urls) {
     // The files are small and independent: they are fetched together (the
-    // network layer spreads them over its connections) and kept in their
-    // order. The first failure ends the run; fail() aborts the others, whose
-    // answers are then dropped.
-    struct Pending {
-        QList<QByteArray> files;
-        int left = 0;
-    };
-    auto pending = std::make_shared<Pending>();
-    pending->files.resize(urls.size());
-    pending->left = int(urls.size());
-    for (int i = 0; i < urls.size(); ++i) {
-        _client->download(urls.at(i), [this, pending, i](bool ok, const QByteArray &bytes, const QString &error) {
-            if (!_running) {
-                return;
-            }
-            if (!ok) {
-                fail(tr("Download failed: %1").arg(error));
-                return;
-            }
-            pending->files[i] = bytes;
-            if (--pending->left > 0) {
-                return;
-            }
-            _running = false;
-            emit progressChanged(100);
-            emit finished(pending->files, _timer.elapsed(), _seed);
-        });
-    }
+    // network layer spreads them over its connections), each tried again
+    // after a failure in passing, and kept in their order. The run's GPU time
+    // is spent by now: when only some arrive, the run ends with those.
+    const int wanted = int(urls.size());
+    _client->downloadAll(urls, [this, wanted](const QList<QByteArray> &files, int lost, const QString &firstError) {
+        if (!_running) {
+            return;
+        }
+        if (files.isEmpty()) {
+            fail(tr("Download failed: %1").arg(firstError));
+            return;
+        }
+        _running = false;
+        emit progressChanged(100);
+        if (lost > 0) {
+            qCWarning(generatorLog).noquote() << "space:" << lost << "of" << wanted
+                                              << "variant downloads failed -" << firstError.left(200);
+            // one pass: a "%" in the server's error text must not take a number meant for the sentence
+            emit statusChanged(tr("%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
+                                   .arg(QString::number(lost), QString::number(wanted), firstError,
+                                        QString::number(files.size())));
+        }
+        emit finished(files, _timer.elapsed(), _seed);
+    });
 }
 
 void MidiComposerBackend::fail(const QString &error) {
