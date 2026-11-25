@@ -114,6 +114,9 @@ private:
 
     HttpRequest parseHttpRequest(const QByteArray &data);
     void handleClient(QTcpSocket *socket);
+    /** Handles the first complete request in \a socket's buffer, if there is one.
+     *  \return true when it did and more bytes follow (a pipelined next request). */
+    bool takeRequest(QTcpSocket *socket);
     void processHttpRequest(QTcpSocket *socket, const HttpRequest &req);
 
     // HTTP responses
@@ -208,6 +211,14 @@ private:
 
     static const int MAX_RATE_PER_MINUTE = 100;
     static const int SESSION_TIMEOUT_SECS = 3600;  // 1 hour
+    /** Sessions held at once. A client that calls initialize again and again
+     *  (every call opened a session that lived for an hour) pushes out the one
+     *  idle longest instead of growing the table without bound. */
+    static const int MAX_SESSIONS = 32;
+
+    /** Before a new session: expired ones go, then - while the table is still
+     *  full - the one idle longest (its jobs keep running, as on expiry). */
+    void makeRoomForSession();
 };
 
 #endif // MCPSERVER_H

@@ -89,6 +89,11 @@ public:
      *  returns them (with their SSE sockets) for the caller. */
     QList<Removed> expire(const QDateTime &now, int timeoutSecs);
 
+    /** Removes the session that has been idle longest, preferring one without an
+     *  open SSE stream (a client that listens is in use). \return false when the
+     *  table is empty; otherwise \p removed is filled as by remove(). */
+    bool evictLeastRecent(Removed &removed);
+
     /** Removes every session and returns all open SSE sockets for the caller. */
     QList<QTcpSocket *> clear();
 

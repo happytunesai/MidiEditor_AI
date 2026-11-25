@@ -4006,7 +4006,7 @@ void MainWindow::cloneCurrentDocument() {
     MidiFile *clone = new MidiFile(tmp, &loadOk, &log);
     QFile::remove(tmp);
     if (!loadOk) {
-        delete clone;
+        MidiFile::destroyDetached(clone);
         QMessageBox::warning(this, tr("Clone Tab"),
                              tr("Could not duplicate the current document."));
         return;
@@ -6160,7 +6160,7 @@ void MainWindow::openFile(QString filePath) {
     if (useAutoSave) {
         mf = new MidiFile(autoPath, &ok);
         if (!ok || !mf) {
-            delete mf;
+            MidiFile::destroyDetached(mf);
             mf = nullptr;
             ok = true;
             useAutoSave = false;
@@ -10212,11 +10212,12 @@ bool MainWindow::checkAutoSaveRecovery() {
         bool ok = true;
         MidiFile *mf = new MidiFile(b.path, &ok);
         if (!ok) {
-            // NB: like openFile(), a failed MidiFile is not deleted - a load
-            // that failed early leaves its channels uninitialised. The backup
-            // cannot be read and would be offered at every start: it goes.
-            // (Backups are written whole or not at all, so this is a damaged
-            // file, not one cut off by the crash.)
+            // A failed load is freed with what it read so far: a plain delete
+            // leaves its events (and the protocol) behind. The backup cannot be
+            // read and would be offered at every start: it goes. (Backups are
+            // written whole or not at all, so this is a damaged file, not one
+            // cut off by the crash.)
+            MidiFile::destroyDetached(mf);
             _untitledBackups->removeOrphan(b);
             ++unreadable;
             continue;

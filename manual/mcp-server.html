@@ -531,7 +531,7 @@ even though they add nothing to the Protocol panel.
     <tr><td><b>Origin validation</b></td><td>Rejects requests with non-local Origin headers (DNS rebinding protection)</td></tr>
     <tr><td><b>Auth token</b></td><td>Optional Bearer token authentication - generate one in Settings</td></tr>
     <tr><td><b>Rate limiting</b></td><td>100 tool calls per minute per session</td></tr>
-    <tr><td><b>Session management</b></td><td>Sessions expire after 1 hour of inactivity</td></tr>
+    <tr><td><b>Session management</b></td><td>Sessions expire after 1 hour of inactivity; at most 32 sessions are kept, and a new one closes the session idle longest</td></tr>
 </table>
 
 <p>

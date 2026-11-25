@@ -13,6 +13,7 @@
 #include <QAudioDecoder>
 #include <QAudioFormat>
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QMediaFormat>
@@ -47,7 +48,11 @@ TranscribeService *TranscribeService::instance() {
 }
 
 TranscribeService::TranscribeService(QObject *parent)
-    : QObject(parent), _generator(std::make_shared<MuScriptorGenerator>()) {}
+    : QObject(parent), _generator(std::make_shared<MuScriptorGenerator>()), _relay(new QObject, [](QObject *relay) {
+          // the last reference may go on the worker thread
+          if (relay->thread() == QThread::currentThread()) delete relay;
+          else relay->deleteLater();
+      }) {}
 
 TranscribeService::~TranscribeService() {
     if (_cancel) _cancel->store(true);
@@ -56,7 +61,11 @@ TranscribeService::~TranscribeService() {
 }
 
 void TranscribeService::waitForWorker() {
-    if (_worker) _worker->wait();
+    // Bounded, as the generator backends do it: the stop request ends a model run in
+    // flight, but a model that is still being loaded cannot be stopped, and the editor
+    // must not hang at quit for it. A worker that takes longer ends on its own and
+    // reports to nobody - it posts through the relay, and the owner is looked up there.
+    if (_worker) _worker->wait(QDeadlineTimer(qint64(OrtShared::kShutdownWaitMs)));
 }
 
 QStringList TranscribeService::endingsFor(const QList<int> &decodableFormats) {
@@ -601,16 +610,21 @@ void TranscribeService::onDecoded() {
         tr("%1:%2 min").arg(int(audioSeconds) / 60).arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0'));
     emit statusChanged(tr("Preparing %1 of audio...").arg(audioLength));
 
-    // The destructor waits for the worker, so `this` outlives it; results come
-    // back to this thread through queued calls (dropped when stale).
+    // The worker may outlive this service (the destructor waits only briefly), so it
+    // touches nothing of it: results come back to this thread through queued calls on
+    // the relay, run only while the service still exists (and dropped when stale).
     qCInfo(generatorLog).noquote() << "transcribe: audio decoded," << QString::number(audioSeconds, 'f', 1)
                                    << "s at" << sampleRate << "Hz; readings" << request.readings
                                    << (gpu ? "- graphics card asked for" : "- processor");
-    QThread *worker = QThread::create([this, generation, request, folder, gpu, sampleRate, audio, cancelFlag, stop,
-                                       generator, audioSeconds, audioLength, previous]() {
-        const auto post = [this, generation](std::function<void()> f) {
-            QMetaObject::invokeMethod(this, [this, generation, f]() {
-                if (generation == _generation) f();
+    const std::shared_ptr<QObject> relay = _relay;
+    const QPointer<TranscribeService> owner(this);
+    // `this` is captured for the calls handed to post() only: they run in this thread,
+    // and only while `owner` still exists.
+    QThread *worker = QThread::create([this, relay, owner, generation, request, folder, gpu, sampleRate, audio,
+                                       cancelFlag, stop, generator, audioSeconds, audioLength, previous]() {
+        const auto post = [relay, owner, generation](std::function<void()> f) {
+            QMetaObject::invokeMethod(relay.get(), [owner, generation, f]() {
+                if (owner && generation == owner->_generation) f();
             }, Qt::QueuedConnection);
         };
         QString error;

@@ -328,6 +328,10 @@ private:
      *  so a cancel ends a model run that is in flight. */
     std::shared_ptr<OrtShared::Interrupt> _stop;
     std::shared_ptr<MuScriptorGenerator> _generator;
+    /** What the worker posts its results to: it belongs to the worker as much as
+     *  to the service, so a worker that outlives the service (quit during a model
+     *  load) always has an object to post to - the call then finds no owner. */
+    std::shared_ptr<QObject> _relay;
     std::function<QString()> _blocker;
     std::function<void()> _beforeStart;
 };

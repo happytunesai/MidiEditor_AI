@@ -81,6 +81,28 @@ QList<McpSessionTable::Removed> McpSessionTable::expire(const QDateTime &now, in
     return expired;
 }
 
+bool McpSessionTable::evictLeastRecent(Removed &removed) {
+    QMutexLocker lock(&_mutex);
+    auto victim = _sessions.end();
+    for (auto it = _sessions.begin(); it != _sessions.end(); ++it) {
+        if (victim == _sessions.end()) {
+            victim = it;
+            continue;
+        }
+        const bool itListens = it->sseSocket != nullptr;
+        const bool victimListens = victim->sseSocket != nullptr;
+        if (itListens != victimListens) {
+            if (!itListens) victim = it;
+            continue;
+        }
+        if (it->lastActivity < victim->lastActivity) victim = it;
+    }
+    if (victim == _sessions.end()) return false;
+    removed = {victim.key(), victim->sseSocket};
+    _sessions.erase(victim);
+    return true;
+}
+
 QList<QTcpSocket *> McpSessionTable::clear() {
     QList<QTcpSocket *> streams;
     QMutexLocker lock(&_mutex);

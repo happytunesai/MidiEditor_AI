@@ -239,7 +239,22 @@ void McpServer::onNewConnection() {
 void McpServer::handleClient(QTcpSocket *socket) {
     // Accumulate data (HTTP request may arrive in multiple chunks)
     _pendingData[socket].append(socket->readAll());
-    QByteArray &buf = _pendingData[socket];
+    // HTTP/1.1 lets a client send its next request before the answer to the one
+    // before has arrived (pipelining): the bytes after a complete request are that
+    // next request, and they are handled in turn instead of being dropped. A request
+    // may run a tool that spins the event loop, so the socket is looked up again
+    // every time (it may have disconnected meanwhile).
+    QPointer<QTcpSocket> guard(socket);
+    while (guard && takeRequest(socket)) {
+    }
+}
+
+bool McpServer::takeRequest(QTcpSocket *socket) {
+    auto entry = _pendingData.find(socket);
+    if (entry == _pendingData.end()) {
+        return false;
+    }
+    QByteArray &buf = entry.value();
 
     // Check if we have a complete HTTP request (headers + body)
     int headerEnd = buf.indexOf("\r\n\r\n");
@@ -250,7 +265,7 @@ void McpServer::handleClient(QTcpSocket *socket) {
             sendErrorResponse(socket, 431, "Request header fields too large");
             _pendingData.remove(socket);
         }
-        return;  // Wait for more data
+        return false;  // Wait for more data
     }
 
     // Parse Content-Length to determine if body is complete
@@ -258,7 +273,7 @@ void McpServer::handleClient(QTcpSocket *socket) {
     if (!req.valid) {
         sendErrorResponse(socket, 400, "Bad Request");
         _pendingData.remove(socket);
-        return;
+        return false;
     }
 
     // Check if we have the full body. An unreadable length is a broken
@@ -268,25 +283,32 @@ void McpServer::handleClient(QTcpSocket *socket) {
     if (!lengthOk) {
         sendErrorResponse(socket, 400, "Bad Request");
         _pendingData.remove(socket);
-        return;
+        return false;
     }
 
     // Reject oversized requests (MCP-006) - 1 MB limit
     if (contentLength < 0 || contentLength > 1048576) {
         sendErrorResponse(socket, 413, "Request body too large");
         _pendingData.remove(socket);
-        return;
+        return false;
     }
 
     int bodyStart = headerEnd + 4;
     if (buf.size() - bodyStart < contentLength)
-        return;  // Wait for more body data
+        return false;  // Wait for more body data
 
     // Extract the actual body
     req.body = buf.mid(bodyStart, contentLength);
-    _pendingData.remove(socket);
+    // Only the bytes of this request are consumed; what follows is kept.
+    const QByteArray rest = buf.mid(bodyStart + contentLength);
+    if (rest.isEmpty()) {
+        _pendingData.erase(entry);
+    } else {
+        entry.value() = rest;
+    }
 
     processHttpRequest(socket, req);
+    return !rest.isEmpty();
 }
 
 McpServer::HttpRequest McpServer::parseHttpRequest(const QByteArray &data) {
@@ -379,6 +401,7 @@ void McpServer::processHttpRequest(QTcpSocket *socket, const HttpRequest &req) {
 
         // initialize doesn't need a session yet
         if (method == "initialize") {
+            makeRoomForSession();
             Session newSession;
             newSession.id = createSession();
             newSession.created = QDateTime::currentDateTime();
@@ -1746,5 +1769,22 @@ void McpServer::cleanupStaleSessions() {
             session.sseSocket->close();
         }
         emit logMessage(QString("Session expired: %1").arg(session.id));
+    }
+}
+
+void McpServer::makeRoomForSession() {
+    if (_sessions.count() < MAX_SESSIONS) {
+        return;
+    }
+    cleanupStaleSessions();
+    McpSessionTable::Removed evicted;
+    while (_sessions.count() >= MAX_SESSIONS && _sessions.evictLeastRecent(evicted)) {
+        // Same discipline as removeSession(): the table released its lock.
+        if (evicted.sseSocket && evicted.sseSocket->isOpen()) {
+            evicted.sseSocket->close();
+        }
+        emit logMessage(QString("Session limit (%1) reached - closed the session idle longest: %2")
+                            .arg(MAX_SESSIONS)
+                            .arg(evicted.id));
     }
 }
