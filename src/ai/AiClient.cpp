@@ -1,5 +1,6 @@
 #include "AiClient.h"
 #include "ChatAttachments.h"
+#include "ChatGptCredentials.h"
 #include "ModelListCache.h"
 #include "SecretRedactor.h"
 #include "../AppPaths.h"
@@ -12,6 +13,7 @@
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSet>
@@ -168,6 +170,19 @@ AiClient::AiClient(QObject *parent)
     _maxTokensEnabled = _settings->value(QStringLiteral("AI/max_token_enabled"), false).toBool();
     _maxTokensLimit = _settings->value(QStringLiteral("AI/max_token_limit"), 16384).toInt();
     connect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
+
+    // Every client - the panel's, Song Builder's, the Settings probe - stops its plan
+    // request when the user signs out. Registered through the header-only contract, so
+    // this class stays free of the sign-in code; removed again when the client dies.
+    const QPointer<AiClient> self(this);
+    const quint64 signOutId = ChatGpt::addSignOutListener([self]() {
+        if (self)
+            QMetaObject::invokeMethod(self.data(), [self]() {
+                if (self)
+                    self->onChatGptSignedOut();
+            }, Qt::AutoConnection);
+    });
+    connect(this, &QObject::destroyed, [signOutId]() { ChatGpt::removeSignOutListener(signOutId); });
 }
 
 static QString logFilePath()
@@ -175,6 +190,9 @@ static QString logFilePath()
     return AppPaths::dataFilePath(QStringLiteral("midipilot_api.log"));
 }
 
+// Writes request BODIES and events only - never request headers. That is what
+// keeps the API key and the ChatGPT bearer token out of this plaintext file:
+// both travel only in the Authorization / x-api-key header. Keep it that way.
 static void logApi(const QString &entry)
 {
     QFile f(logFilePath());
@@ -265,6 +283,13 @@ void AiClient::clearLog()
 
 bool AiClient::isConfigured() const
 {
+    // The ChatGPT plan has no key: it is configured while an account is
+    // signed in with plan usage granted and a plan model is chosen.
+    if (isChatGptProvider(_provider)) {
+        const ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+        return cred && cred->isSignedIn() && cred->hasPlanScope()
+               && !_model.trimmed().isEmpty();
+    }
     // Local providers (Ollama) need no API key; everyone else does.
     return !apiKey().isEmpty() || !providerRequiresKey();
 }
@@ -300,6 +325,10 @@ QString AiClient::normalizedBaseUrl(const QString &baseUrl)
 
 QString AiClient::redactForOutput(const QString &text) const
 {
+    // The live ChatGPT tokens are redacted for every provider: a text that
+    // reaches the log after a switch may still quote the previous request.
+    if (const ChatGpt::CredentialProvider *cred = ChatGpt::credentials())
+        return AiSecrets::redactSecrets(text, apiKey(), cred->secretsForRedaction());
     return AiSecrets::redactSecrets(text, apiKey());
 }
 
@@ -345,6 +374,9 @@ bool AiClient::providerRequiresKey(const QString &provider, const QString &baseU
     const QString p = provider.trimmed().toLower();
     if (p == QStringLiteral("ollama"))
         return false;
+    // The ChatGPT plan authenticates with the signed-in account, never a key.
+    if (isChatGptProvider(p))
+        return false;
     // A custom endpoint on this machine (llama.cpp, LM Studio, a keyless
     // provider profile) authenticates by locality, not by key - treating it
     // like a cloud provider would flip MidiPilot to "Not configured" the
@@ -361,6 +393,11 @@ bool AiClient::providerRequiresKey() const
 
 void AiClient::applyAuthHeader(QNetworkRequest &request) const
 {
+    // Fail closed: the plan's bearer is set only by postChatGpt(), on a request
+    // to ChatGpt::apiBaseUrl(). An API key (a stale AI/api_key) must never ride
+    // along with a plan request, and no API-key builder may run for it.
+    if (isChatGptProvider(_provider))
+        return;
     const QString key = apiKey();
     if (key.isEmpty())
         return;
@@ -527,7 +564,9 @@ bool AiClient::isGeminiThinkingModel() const
 
 bool AiClient::isBusy() const
 {
-    return _currentReply != nullptr;
+    // A plan request waiting for its access token (or a backoff) has no reply
+    // in flight yet, but it is in progress.
+    return _currentReply != nullptr || _awaitingChatGptToken;
 }
 
 void AiClient::cancelRequest()
@@ -537,6 +576,11 @@ void AiClient::cancelRequest()
     // abort below alone would not stop the pending re-post.
     _sendGeneration++;
     _userCancelled = true; // silence the OperationCanceled "timed out" toast
+    // A plan request waiting for its token or a backoff: the bumped generation
+    // drops the pending step; this ends the request itself.
+    _awaitingChatGptToken = false;
+    if (_cg.active)
+        _cg = ChatGptRequest();
     if (_currentReply) {
         QNetworkReply *reply = _currentReply;
         _currentReply = nullptr;
@@ -701,6 +745,14 @@ void AiClient::sendMessagesInternal(const QJsonArray &messages,
                                     const QJsonArray &tools,
                                     bool allowGeminiNativeToolsPath)
 {
+    // The ChatGPT plan first: it has its own configuration texts and its own
+    // transport (always streamed, never Chat Completions). The answer still
+    // arrives as one responseReceived, as callers of sendMessages expect.
+    if (isChatGptProvider(_provider)) {
+        sendChatGpt(messages, tools, ChatGptEmit::ResponseReceived, /*liveSignals=*/false);
+        return;
+    }
+
     if (!isConfigured()) {
         emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
         return;
@@ -974,6 +1026,13 @@ void AiClient::sendMessagesWithRequestSnapshot(const QJsonArray &messages,
 
 void AiClient::testConnection()
 {
+    // The plan's test lists the models: it proves the sign-in and the plan
+    // scope without spending any plan usage.
+    if (isChatGptProvider(_provider)) {
+        chatGptTestConnection();
+        return;
+    }
+
     if (!isConfigured()) {
         emit connectionTestResult(false, tr("No API key configured."));
         return;
@@ -1330,6 +1389,7 @@ static int parseRetryAfterMs(QNetworkReply *reply)
 static QString providerDisplayName(const QString &id)
 {
     if (id == QStringLiteral("openai"))     return QStringLiteral("OpenAI");
+    if (id == QStringLiteral("chatgpt"))    return QStringLiteral("ChatGPT plan");
     if (id == QStringLiteral("openrouter")) return QStringLiteral("OpenRouter");
     if (id == QStringLiteral("gemini"))     return QStringLiteral("Google Gemini");
     if (id == QStringLiteral("anthropic"))  return QStringLiteral("Claude");
@@ -1746,6 +1806,8 @@ bool AiClient::streamingBlockedForSession(const QString &provider,
                                           bool withTools)
 {
     if (model.isEmpty()) return false;
+    // The plan has no non-streamed transport to fall back to.
+    if (isChatGptProvider(provider)) return false;
     const QString key = sessionStreamingBlockKey(provider, model, withTools);
     if (sessionStreamingBlocklist().contains(key)) return true;
     // Honor a transient block only while it is still fresh; an expired one means
@@ -1797,6 +1859,9 @@ void AiClient::markStreamingUnsupported(const QString &provider,
                                         bool transient)
 {
     if (model.isEmpty()) return;
+    // Plan requests must stream ("stream": true is required), so the plan is
+    // never put on the streaming blocklist.
+    if (isChatGptProvider(provider)) return;
     const QString key = sessionStreamingBlockKey(provider, model, withTools);
     if (transient) {
         // Brief throttle/outage: skip streaming for this one request but let it
@@ -1968,6 +2033,11 @@ bool AiClient::errorIndicatesNoToolSupport(const QString &error)
 void AiClient::armStreamingRetryAgent(const QJsonArray &messages,
                                        const QJsonArray &tools)
 {
+    // Never armed for the plan: there is no non-streamed plan request.
+    if (isChatGptProvider(_provider)) {
+        clearStreamingRetryContext();
+        return;
+    }
     _streamRetryArmed = true;
     _streamRetrySimpleMode = false;
     _streamRetryMessages = messages;
@@ -1985,6 +2055,10 @@ void AiClient::armStreamingRetrySimple(const QString &systemPrompt,
                                         const QJsonArray &history,
                                         const QJsonValue &userMessage)
 {
+    if (isChatGptProvider(_provider)) {
+        clearStreamingRetryContext();
+        return;
+    }
     _streamRetryArmed = true;
     _streamRetrySimpleMode = true;
     _streamRetryMessages = QJsonArray();
@@ -2034,6 +2108,20 @@ bool AiClient::shouldFallbackToNonStreaming(int httpStatus,
 bool AiClient::tryStreamingFallback(const QString &reason, bool transient)
 {
     if (!_streamRetryArmed) return false;
+    // The plan never falls back: a non-streamed request is not allowed for
+    // it, and the fallback's Chat Completions route would carry the request
+    // to the API-key transport. The context is never armed for the plan, so
+    // this is a stream of another provider that failed after the connection
+    // was switched to the plan. Callers ignore the return value once they
+    // decided to fall back, so the request is ended here with an error -
+    // returning without one would leave the UI waiting forever.
+    if (isChatGptProvider(_provider) || isChatGptProvider(_streamRetryProvider)) {
+        clearStreamingRetryContext();
+        emit errorOccurred(tr("Streaming failed (%1) and the AI connection changed to the "
+                              "ChatGPT plan meanwhile. Please send the request again.")
+                               .arg(reason));
+        return true;
+    }
     // Snapshot + clear context BEFORE re-dispatching: the non-streaming send
     // path may itself fail and we don't want to bounce around forever.
     bool wasSimple = _streamRetrySimpleMode;
@@ -2082,6 +2170,13 @@ bool AiClient::tryStreamingFallback(const QString &reason, bool transient)
 
 void AiClient::sendStreamingMessages(const QJsonArray &messages, const QJsonArray &tools)
 {
+    // The ChatGPT plan before the blocklist and every OpenAI route below: it
+    // has exactly one transport (the streamed Responses API).
+    if (isChatGptProvider(_provider)) {
+        sendChatGpt(messages, tools, ChatGptEmit::ResponseReceived, /*liveSignals=*/true);
+        return;
+    }
+
     // Auto-blocklist: a previous streaming attempt for this provider/model in
     // Agent Mode failed silently or with HTTP error. Skip the streaming code
     // path so the user doesn't have to wait through it twice. Note: scoped
@@ -2351,6 +2446,19 @@ void AiClient::sendStreamingRequest(const QString &systemPrompt,
                                      const QJsonArray &conversationHistory,
                                      const QJsonValue &userMessage)
 {
+    if (isChatGptProvider(_provider)) {
+        // The leading system message becomes the request's "instructions".
+        QJsonArray messages;
+        messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("system")},
+                                    {QStringLiteral("content"), systemPrompt}});
+        for (const QJsonValue &msg : conversationHistory)
+            messages.append(msg);
+        messages.append(QJsonObject{{QStringLiteral("role"), QStringLiteral("user")},
+                                    {QStringLiteral("content"), userMessage}});
+        sendChatGpt(messages, QJsonArray(), ChatGptEmit::StreamFinished, /*liveSignals=*/true);
+        return;
+    }
+
     if (!isConfigured()) {
         emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
         return;
@@ -4212,4 +4320,717 @@ void AiClient::onAnthropicStreamDataAvailable()
             }
         }
     }
+}
+
+// =============================================================================
+// ChatGPT plan ("chatgpt") - the streamed Responses API with the account's token
+// =============================================================================
+//
+// The wire format lives in ChatGptResponses; this part does the network side.
+// Rules that set it apart from the API-key OpenAI path:
+//   * always POST <ChatGpt::apiBaseUrl()>/responses with "stream": true - the
+//     configurable base URL is never used, so the bearer cannot reach another
+//     host; no Chat Completions, no non-streamed fallback, no streaming
+//     blocklist;
+//   * the bearer comes from ChatGpt::credentials() for every attempt (refreshed
+//     there when due); it is set only in the Authorization header and is never
+//     logged;
+//   * success only on response.completed; response.failed (also mid-stream),
+//     response.incomplete and a stream without a terminal event are failures;
+//   * HTTP 401 refreshes once and replays; the usage limit pauses the plan and
+//     is never retried; nothing is replayed once output reached the UI.
+
+void AiClient::sendChatGpt(const QJsonArray &messages, const QJsonArray &tools,
+                           ChatGptEmit mode, bool liveSignals)
+{
+    if (_currentReply || _awaitingChatGptToken) {
+        emit errorOccurred(tr("A request is already in progress."));
+        return;
+    }
+
+    ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+    if (!cred || !cred->isSignedIn()) {
+        emit errorOccurred(ChatGptResponses::planErrorPrefix()
+                           + tr("not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
+        return;
+    }
+    if (!cred->hasPlanScope()) {
+        emit errorOccurred(ChatGptResponses::planErrorPrefix()
+                           + tr("plan usage was not granted for this sign-in. Grant access "
+                                "in Settings > MidiPilot AI."));
+        return;
+    }
+    if (_model.trimmed().isEmpty()) {
+        emit errorOccurred(tr("No model selected for the ChatGPT plan. Pick one of your "
+                              "plan's models in Settings > MidiPilot AI."));
+        return;
+    }
+    if (cred->planPaused()) {
+        // Paused after the usage limit until the user resumes: no request
+        // goes out, and the panel offers its actions again.
+        const ChatGptResponses::ErrorInfo limit = ChatGptResponses::classify(
+            429, QJsonObject{{QStringLiteral("code"),
+                              QStringLiteral("subscription_sharing_usage_limit_exceeded")}});
+        logApi(QStringLiteral("[CHATGPT-PAUSED] plan paused after the usage limit - not sent"));
+        emit planEvent(static_cast<int>(ChatGpt::PlanEvent::LimitReached), QStringLiteral("paused"));
+        emit errorOccurred(limit.userText);
+        return;
+    }
+
+    _sendGeneration++; // supersedes any pending auto-retry
+    _isTestRequest = false;
+    _useResponsesApi = false;
+    _useAnthropicApi = false;
+    _hasToolsInRequest = !tools.isEmpty();
+    _retryCount = 0;
+    _userCancelled = false;
+    clearStreamingRetryContext();
+
+    ChatGptResponses::Options options;
+    options.model = _model;
+    // Only families known to reason get a reasoning object; an unknown plan
+    // slug gets none rather than a field it might reject.
+    if (isOpenAiReasoningFamily(_model)) {
+        QString effort;
+        if (!_nextReasoningEffortOverride.isEmpty())
+            effort = _nextReasoningEffortOverride; // Phase 31 one-shot override
+        else if (_thinkingEnabled)
+            effort = _reasoningEffort;
+        else
+            effort = tools.isEmpty() ? QStringLiteral("low") : QStringLiteral("medium");
+        options.effort = reasoningEffortForModel(_model, effort);
+    }
+    options.sequentialTools = _nextForceSequentialTools;
+    options.promptCacheKey = promptCacheKeyForRequest(_model, !tools.isEmpty());
+
+    _cg = ChatGptRequest();
+    _cg.active = true;
+    _cg.generation = _sendGeneration;
+    _cg.body = ChatGptResponses::requestBody(messages, tools, options);
+    _cg.mode = mode;
+    _cg.liveSignals = liveSignals;
+    _cg.hasTools = !tools.isEmpty();
+
+    logInstructionProfileState(QStringLiteral("CHATGPT"), _model, messages);
+    logAttachmentSummary(QStringLiteral("CHATGPT-REQ"), messages);
+    requestChatGptToken();
+}
+
+void AiClient::requestChatGptToken()
+{
+    ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+    if (!cred) {
+        failChatGpt(ChatGptResponses::planErrorPrefix()
+                    + tr("not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
+        return;
+    }
+    const quint64 gen = _cg.generation;
+    _awaitingChatGptToken = true;
+    // Delivered queued and dropped with this object; a cancel or a new send
+    // meanwhile bumps the generation and the token is not used.
+    cred->requestAccessToken(this, [this, gen](const ChatGpt::TokenResult &result) {
+        if (!_cg.active || gen != _cg.generation || gen != _sendGeneration)
+            return;
+        _awaitingChatGptToken = false;
+        if (result.accessToken.isEmpty()) {
+            logApi(QStringLiteral("[CHATGPT-TOKEN] no access token (reauth=%1)")
+                       .arg(result.reauthRequired ? QStringLiteral("yes") : QStringLiteral("no")));
+            if (result.reauthRequired) {
+                failChatGpt(ChatGptResponses::planErrorPrefix()
+                                + tr("your sign-in has expired. Sign in again in Settings > "
+                                     "MidiPilot AI."),
+                            static_cast<int>(ChatGpt::PlanEvent::ReauthRequired),
+                            QStringLiteral("token"));
+            } else {
+                failChatGpt(result.error.isEmpty()
+                                ? tr("Couldn't reach the ChatGPT sign-in service. Please check "
+                                     "your internet connection.")
+                                : result.error);
+            }
+            return;
+        }
+        postChatGpt(result.accessToken);
+    });
+}
+
+void AiClient::postChatGpt(const QString &accessToken)
+{
+    _cg.tokenUsed = accessToken;
+    const QByteArray data = QJsonDocument(_cg.body).toJson(QJsonDocument::Compact);
+
+    QNetworkRequest request{QUrl(ChatGpt::apiBaseUrl() + QStringLiteral("/responses"))};
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    request.setRawHeader("Accept", "text/event-stream");
+    // The bearer lives only in this header - never in a URL, the log or a text.
+    request.setRawHeader("Authorization", QByteArray("Bearer ") + accessToken.toUtf8());
+    // An inactivity timeout: reasoning models can think for minutes between events.
+    request.setTransferTimeout(600000);
+    // Never follow a redirect: it would carry the bearer to whatever host the
+    // Location names. A 3xx is reported as an error in onChatGptFinished().
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
+
+    logApi(QStringLiteral("[CHATGPT-REQ] model=%1 tools=%2 retry=%3 refreshed=%4 degraded=%5 body=%6")
+               .arg(_cg.body.value(QStringLiteral("model")).toString(),
+                    _cg.hasTools ? QStringLiteral("yes") : QStringLiteral("no"),
+                    QString::number(_cg.retryCount),
+                    _cg.did401Retry ? QStringLiteral("yes") : QStringLiteral("no"),
+                    _cg.dropRetryDone ? QStringLiteral("yes") : QStringLiteral("no"),
+                    QString::fromUtf8(data.left(4000))));
+
+    _isStreaming = true;
+    _streamHasTools = _cg.hasTools;
+    _streamBuffer.clear();
+    _streamContent.clear();
+    _streamReasoning.clear();
+    _streamToolCalls.clear();
+    _cgStream = ChatGptResponses::StreamAccumulator();
+    _userCancelled = false; // a new request supersedes any earlier Stop
+
+    _currentReply = _manager->post(request, data);
+    disconnect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
+    QNetworkReply *reply = _currentReply;
+    // Plain member functions behind lambdas (not slots): test targets that shim
+    // AiClient's slots need no new shims.
+    connect(reply, &QNetworkReply::readyRead, this, [this, reply]() {
+        if (_currentReply == reply)
+            onChatGptStreamData();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() { onChatGptFinished(reply); });
+}
+
+void AiClient::onChatGptStreamData()
+{
+    QNetworkReply *reply = _currentReply;
+    if (!reply)
+        return;
+
+    _streamBuffer += reply->readAll();
+    // An HTTP error answers with one JSON object, not SSE, and a redirect is
+    // not followed - the finished handler reads either from the buffer.
+    if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() >= 300)
+        return;
+    const bool finished = reply->isFinished();
+
+    while (true) {
+        // Events end with a blank line; tolerate CRLF like the other parsers.
+        int idx = _streamBuffer.indexOf("\n\n");
+        int sep = 2;
+        const int crIdx = _streamBuffer.indexOf("\r\n\r\n");
+        if (crIdx >= 0 && (idx < 0 || crIdx < idx)) {
+            idx = crIdx;
+            sep = 4;
+        }
+        QByteArray chunk;
+        if (idx < 0) {
+            if (!finished || _streamBuffer.trimmed().isEmpty())
+                break;
+            chunk = _streamBuffer;
+            _streamBuffer.clear();
+        } else {
+            chunk = _streamBuffer.left(idx);
+            _streamBuffer.remove(0, idx + sep);
+        }
+
+        QString eventType;
+        QByteArray payload;
+        for (const QByteArray &line : chunk.split('\n')) {
+            const QByteArray t = line.trimmed();
+            if (t.startsWith("event:")) {
+                eventType = QString::fromUtf8(t.mid(6).trimmed());
+            } else if (t.startsWith("data:")) {
+                if (!payload.isEmpty())
+                    payload += '\n';
+                payload += t.mid(5).trimmed();
+            }
+        }
+        if (payload.isEmpty() || payload == "[DONE]")
+            continue;
+        const QJsonDocument doc = QJsonDocument::fromJson(payload);
+        if (!doc.isObject())
+            continue;
+
+        const QList<ChatGptResponses::StreamEvent> events = _cgStream.consume(eventType, doc.object());
+        for (const ChatGptResponses::StreamEvent &e : events) {
+            switch (e.kind) {
+            case ChatGptResponses::StreamEvent::Text:
+                _streamContent += e.text;
+                if (_cg.liveSignals) {
+                    emit streamDelta(e.text);
+                    if (_streamHasTools)
+                        emit streamAssistantTextDelta(e.text);
+                }
+                break;
+            case ChatGptResponses::StreamEvent::Reasoning:
+                _streamReasoning += e.text;
+                if (_cg.liveSignals)
+                    emit streamReasoningDelta(e.text);
+                break;
+            case ChatGptResponses::StreamEvent::ToolStarted:
+                if (_cg.liveSignals)
+                    emit streamToolCallStarted(e.id, e.text);
+                break;
+            case ChatGptResponses::StreamEvent::ToolArgs:
+                if (_cg.liveSignals)
+                    emit streamToolCallArgsDelta(e.id, e.text);
+                break;
+            case ChatGptResponses::StreamEvent::ToolDone:
+                if (_cg.liveSignals)
+                    emit streamToolCallArgsDone(e.id);
+                break;
+            }
+            // WHY: a slot reached from these signals can cancel this request
+            // or start the next one; nothing more of this stream may reach it.
+            if (_currentReply != reply)
+                return;
+        }
+    }
+}
+
+void AiClient::onChatGptFinished(QNetworkReply *sentReply)
+{
+    // Drain the socket and parse a last event that arrived without its
+    // closing blank line.
+    if (_currentReply == sentReply)
+        onChatGptStreamData();
+    QNetworkReply *reply = _currentReply;
+    // WHY: cancelRequest() takes, disconnects and deletes the reply; a slot
+    // reached from the last events may even have started the next request.
+    if (!reply || reply != sentReply)
+        return;
+    _currentReply = nullptr;
+    _isStreaming = false;
+    connect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished,
+            Qt::UniqueConnection);
+
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QNetworkReply::NetworkError netError = reply->error();
+    const QString netErrorString = reply->errorString();
+    const int retryAfterMs = parseRetryAfterMs(reply);
+    QByteArray raw = _streamBuffer;
+    raw += reply->readAll();
+    _streamBuffer.clear();
+    reply->deleteLater();
+
+    if (netError == QNetworkReply::OperationCanceledError) {
+        logApi(QStringLiteral("[CHATGPT-CANCEL]"));
+        _cg = ChatGptRequest();
+        _awaitingChatGptToken = false;
+        _streamHasTools = false;
+        emitStreamTransferTimeout(); // STREAMSILENT-001
+        return;
+    }
+
+    if (status >= 400) {
+        QJsonObject errorBody;
+        const QJsonDocument errDoc = QJsonDocument::fromJson(raw.trimmed());
+        if (errDoc.isObject())
+            errorBody = errDoc.object();
+        const ChatGptResponses::ErrorInfo info = ChatGptResponses::classify(status, errorBody);
+        logApi(QStringLiteral("[CHATGPT-ERR] http=%1 error_code=%2 param=%3 body=%4")
+                   .arg(status)
+                   .arg(redactForOutput(info.code), redactForOutput(info.param),
+                        redactForOutput(QString::fromUtf8(raw.left(800)))));
+        handleChatGptError(info, retryAfterMs, /*sawOutput=*/false);
+        return;
+    }
+    if (status >= 300) {
+        // Redirects are not followed (the bearer must stay on the API host),
+        // and the API does not redirect: report it, never retry it.
+        logApi(QStringLiteral("[CHATGPT-ERR] http=%1 redirect not followed").arg(status));
+        failChatGpt(tr("The ChatGPT plan API answered with an unexpected redirect (HTTP %1). "
+                       "The request was not sent on.").arg(status));
+        return;
+    }
+
+    const bool sawOutput = _cgStream.sawOutput();
+    if (netError != QNetworkReply::NoError) {
+        logApi(QStringLiteral("[CHATGPT-NETERR] http=%1 output=%2 reply=%3")
+                   .arg(status)
+                   .arg(sawOutput ? QStringLiteral("yes") : QStringLiteral("no"),
+                        redactForOutput(netErrorString)));
+        if (sawOutput) {
+            // Text or a tool call may already be on screen: the agent loop or
+            // MidiPilot's self-heal decide about a replay, not this client.
+            failChatGpt(ChatGptResponses::interruptedText());
+            return;
+        }
+        const bool transientNet = netError == QNetworkReply::TimeoutError
+                                  || netError == QNetworkReply::TemporaryNetworkFailureError
+                                  || netError == QNetworkReply::ProxyTimeoutError
+                                  || netError == QNetworkReply::RemoteHostClosedError
+                                  || netError == QNetworkReply::NetworkSessionFailedError;
+        if (transientNet && scheduleChatGptRetry(1000, -1, QStringLiteral("network")))
+            return;
+        if (netError == QNetworkReply::HostNotFoundError
+            || netError == QNetworkReply::ConnectionRefusedError) {
+            failChatGpt(tr("Unable to connect to the ChatGPT plan API. Please check your "
+                           "internet connection."));
+        } else {
+            failChatGpt(tr("Network error talking to the ChatGPT plan API: %1")
+                            .arg(redactForOutput(netErrorString)));
+        }
+        return;
+    }
+
+    const ChatGptResponses::Result r = _cgStream.finish();
+    if (!_streamReasoning.isEmpty()) {
+        logApi(QStringLiteral("[CHATGPT-REASONING] %1 chars: %2")
+                   .arg(_streamReasoning.size())
+                   .arg(_streamReasoning));
+    }
+    logApi(QStringLiteral("[CHATGPT-DONE] completed=%1 failed=%2 incomplete=%3 chars=%4 "
+                          "toolCalls=%5 in=%6 out=%7 error_code=%8 reason=%9")
+               .arg(r.completed ? QStringLiteral("yes") : QStringLiteral("no"),
+                    r.failed ? QStringLiteral("yes") : QStringLiteral("no"),
+                    r.incomplete ? QStringLiteral("yes") : QStringLiteral("no"))
+               .arg(r.text.size())
+               .arg(r.toolCalls)
+               .arg(r.usage.value(QStringLiteral("input_tokens")).toInt())
+               .arg(r.usage.value(QStringLiteral("output_tokens")).toInt())
+               .arg(redactForOutput(r.failureCode), r.incompleteReason));
+
+    if (r.failed) {
+        // response.failed or an error event - the usage limit may arrive this
+        // way mid-stream.
+        QJsonObject e;
+        e[QStringLiteral("code")] = r.failureCode;
+        e[QStringLiteral("message")] = r.failureMessage;
+        if (!r.failureParam.isEmpty())
+            e[QStringLiteral("param")] = r.failureParam;
+        handleChatGptError(ChatGptResponses::classify(0, e), -1, sawOutput);
+        return;
+    }
+    if (r.incomplete) {
+        QString text;
+        if (r.incompleteReason == QStringLiteral("max_output_tokens"))
+            text = anthropicTokenLimitMessage(!_cg.hasTools);
+        else if (r.incompleteReason == QStringLiteral("content_filter"))
+            text = tr("The model stopped its answer (content filter).");
+        else
+            text = tr("The ChatGPT plan answer ended incomplete (%1).")
+                       .arg(r.incompleteReason.isEmpty() ? tr("no reason given")
+                                                         : r.incompleteReason);
+        failChatGpt(text);
+        return;
+    }
+    if (!r.completed) {
+        // Neither completed nor failed: the connection closed early.
+        if (!sawOutput && scheduleChatGptRetry(1000, -1, QStringLiteral("interrupted")))
+            return;
+        failChatGpt(ChatGptResponses::interruptedText());
+        return;
+    }
+    if (r.text.isEmpty() && r.toolCalls == 0) {
+        failChatGpt(tr("The ChatGPT plan answer ended without output - the model returned "
+                       "no text and no tool call."));
+        return;
+    }
+
+    // Local counters of this app only (today / this week in the account card).
+    if (ChatGpt::CredentialProvider *cred = ChatGpt::credentials()) {
+        cred->recordUsage(r.usage.value(QStringLiteral("input_tokens")).toVariant().toLongLong(),
+                          r.usage.value(QStringLiteral("output_tokens")).toVariant().toLongLong());
+    }
+    const QJsonObject message = r.response.value(QStringLiteral("choices")).toArray()
+                                    .first().toObject().value(QStringLiteral("message")).toObject();
+    for (const QJsonValue &tcVal : message.value(QStringLiteral("tool_calls")).toArray()) {
+        const QJsonObject fn = tcVal.toObject().value(QStringLiteral("function")).toObject();
+        logApi(QStringLiteral("[CHATGPT-TOOLCALL] id=%1 name=%2 args=%3")
+                   .arg(tcVal.toObject().value(QStringLiteral("id")).toString(),
+                        fn.value(QStringLiteral("name")).toString(),
+                        fn.value(QStringLiteral("arguments")).toString()));
+    }
+
+    // WHY: see sendStreamingMessages() - the emit re-enters AgentRunner, which
+    // may send the next turn synchronously, so the request state is reset and
+    // everything needed is copied out before emitting.
+    const ChatGptEmit mode = _cg.mode;
+    const bool live = _cg.liveSignals;
+    const QString finalContent = r.text;
+    const QJsonObject responseObj = r.response;
+    const QString reasoning = r.reasoning;
+    _cg = ChatGptRequest();
+    _awaitingChatGptToken = false;
+    _streamHasTools = false;
+
+    if (!live && !reasoning.isEmpty())
+        emit streamReasoningDelta(reasoning); // as the non-streamed path does
+    if (mode == ChatGptEmit::StreamFinished)
+        emit streamFinished(finalContent, responseObj);
+    else
+        emit responseReceived(finalContent, responseObj);
+}
+
+void AiClient::handleChatGptError(const ChatGptResponses::ErrorInfo &info, int retryAfterMs,
+                                  bool sawOutput)
+{
+    using Kind = ChatGptResponses::ErrorKind;
+    ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+
+    switch (info.kind) {
+    case Kind::Unauthorized:
+        // Several parallel 401s with the same token cause one refresh:
+        // reportUnauthorized() invalidates only a token that is still current.
+        if (!_cg.did401Retry && !sawOutput && cred) {
+            _cg.did401Retry = true;
+            cred->reportUnauthorized(_cg.tokenUsed);
+            _cg.tokenUsed.clear();
+            logApi(QStringLiteral("[CHATGPT-401] access token rejected - refreshing once"));
+            requestChatGptToken();
+            return;
+        }
+        if (cred)
+            cred->reportPlanEvent(ChatGpt::PlanEvent::ReauthRequired, QStringLiteral("401"));
+        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::ReauthRequired),
+                    QStringLiteral("401"));
+        return;
+
+    case Kind::Unsupported:
+        // One logged drop-and-resend for an optional field the plan does not
+        // take; anything else is reported.
+        if (!_cg.dropRetryDone && !sawOutput && ChatGptResponses::dropParam(_cg.body, info.param)) {
+            _cg.dropRetryDone = true;
+            logApi(QStringLiteral("[CHATGPT-DEGRADE] dropping unsupported field \"%1\" and "
+                                  "sending once more").arg(info.param));
+            requestChatGptToken();
+            return;
+        }
+        if (cred)
+            cred->reportPlanEvent(ChatGpt::PlanEvent::Unsupported, info.param);
+        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::Unsupported), info.param);
+        return;
+
+    case Kind::PlanLimit:
+        // Pause plan-funded requests until the user resumes; no reset time is
+        // inferred and nothing switches to the API key on its own.
+        if (cred) {
+            // Report first: the account may pause itself on the event, and the
+            // explicit pause then changes nothing (one state change, one signal).
+            cred->reportPlanEvent(ChatGpt::PlanEvent::LimitReached, info.code);
+            cred->setPlanPaused(true);
+        }
+        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::LimitReached), info.code);
+        return;
+
+    case Kind::NotEligible:
+        if (cred)
+            cred->reportPlanEvent(ChatGpt::PlanEvent::NotEligible, info.code);
+        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::NotEligible), info.code);
+        return;
+
+    case Kind::PlanUnavailable:
+    case Kind::RateLimited:
+    case Kind::Transient:
+        if (!sawOutput && scheduleChatGptRetry(info.baseDelayMs, retryAfterMs, info.code))
+            return;
+        if (info.kind == Kind::PlanUnavailable) {
+            if (cred)
+                cred->reportPlanEvent(ChatGpt::PlanEvent::Unavailable, info.code);
+            failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::Unavailable), info.code);
+            return;
+        }
+        failChatGpt(info.userText);
+        return;
+
+    case Kind::Interrupted:
+    case Kind::Incomplete:
+    case Kind::Other:
+        break;
+    }
+    failChatGpt(info.userText);
+}
+
+bool AiClient::scheduleChatGptRetry(int baseDelayMs, int retryAfterMs, const QString &why)
+{
+    // Same budget as the non-streamed path: three retries, a Retry-After
+    // honoured up to 20 s - a longer wait is reported instead of sat through.
+    const int kMaxRetries = 3;
+    const int kMaxAutoRetryDelayMs = 20000;
+    if (_cg.retryCount >= kMaxRetries)
+        return false;
+    int delayMs = qMax(250, baseDelayMs) << _cg.retryCount;
+    if (retryAfterMs >= 0)
+        delayMs = retryAfterMs;
+    if (delayMs > kMaxAutoRetryDelayMs)
+        return false;
+    delayMs += static_cast<int>(QRandomGenerator::global()->bounded(400)); // jitter
+
+    _cg.retryCount++;
+    _awaitingChatGptToken = true; // still in progress during the wait
+    const int waitSec = (delayMs + 999) / 1000;
+    logApi(QStringLiteral("[CHATGPT-RETRY] %1/%2 in %3ms (%4)")
+               .arg(_cg.retryCount).arg(kMaxRetries).arg(delayMs)
+               .arg(redactForOutput(why)));
+    const quint64 gen = _cg.generation;
+    QTimer::singleShot(delayMs, this, [this, gen]() {
+        if (!_cg.active || gen != _cg.generation || gen != _sendGeneration)
+            return;
+        requestChatGptToken();
+    });
+    emit retrying(tr("ChatGPT plan busy - retrying in %1 s (%2/%3)...")
+                      .arg(waitSec).arg(_cg.retryCount).arg(kMaxRetries));
+    return true;
+}
+
+void AiClient::failChatGpt(const QString &message, int planEventKind, const QString &detail)
+{
+    // Reset BEFORE emitting: a receiver may send the next request at once.
+    _cg = ChatGptRequest();
+    _awaitingChatGptToken = false;
+    _streamHasTools = false;
+    const QString text = redactForOutput(message);
+    logApi(QStringLiteral("[CHATGPT-FAIL] ") + text);
+    if (planEventKind >= 0)
+        emit planEvent(planEventKind, redactForOutput(detail));
+    emit errorOccurred(text);
+}
+
+void AiClient::onChatGptSignedOut()
+{
+    // Only a request that runs on the plan; anything else is not affected.
+    const bool planRequest = _cg.active || (isChatGptProvider(_provider) && isBusy());
+    if (!planRequest)
+        return;
+    const bool wasTest = _isTestRequest && !_cg.active;
+    cancelRequest();
+    logApi(QStringLiteral("[CHATGPT-SIGNOUT] request stopped - signed out"));
+    // The prefix marks the error as terminal: nothing retries it.
+    if (wasTest)
+        emit connectionTestResult(false, tr("Signed out of ChatGPT - the test was stopped."));
+    else
+        emit errorOccurred(ChatGptResponses::planErrorPrefix()
+                           + tr("the request was stopped because you signed out of ChatGPT."));
+}
+
+void AiClient::chatGptTestConnection()
+{
+    ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+    if (!cred || !cred->isSignedIn()) {
+        emit connectionTestResult(false, tr("Not signed in with ChatGPT. Use \"Continue with "
+                                            "ChatGPT\" first."));
+        return;
+    }
+    if (!cred->hasPlanScope()) {
+        emit connectionTestResult(false, tr("Signed in, but plan usage was not granted for "
+                                            "MidiEditor AI. Grant access in the account card."));
+        return;
+    }
+    if (_currentReply || _awaitingChatGptToken) {
+        emit connectionTestResult(false, tr("A request is already in progress."));
+        return;
+    }
+
+    _sendGeneration++; // supersedes any pending auto-retry
+    _isTestRequest = true;
+    _userCancelled = false;
+    const quint64 gen = _sendGeneration;
+    _awaitingChatGptToken = true;
+    cred->requestAccessToken(this, [this, gen](const ChatGpt::TokenResult &result) {
+        if (gen != _sendGeneration)
+            return;
+        _awaitingChatGptToken = false;
+        if (result.accessToken.isEmpty()) {
+            emit connectionTestResult(false, result.reauthRequired
+                ? tr("Your ChatGPT sign-in has expired. Sign in again.")
+                : (result.error.isEmpty() ? tr("Couldn't reach the ChatGPT sign-in service.")
+                                          : redactForOutput(result.error)));
+            return;
+        }
+        chatGptProbeModels(result.accessToken, false);
+    });
+}
+
+void AiClient::chatGptProbeModels(const QString &accessToken, bool after401)
+{
+    QNetworkRequest request{QUrl(ChatGpt::apiBaseUrl() + QStringLiteral("/models"))};
+    request.setRawHeader("Authorization", QByteArray("Bearer ") + accessToken.toUtf8());
+    request.setTransferTimeout(15000);
+    // The bearer must not follow a redirect to another host; a 3xx fails the test.
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
+    logApi(QStringLiteral("[CHATGPT-TEST] listing the plan's models"));
+
+    const quint64 gen = _sendGeneration;
+    // Like the streamed paths: this reply is finished by its own handler, so
+    // the manager-wide onReplyFinished stays out of it.
+    _isStreaming = true;
+    _userCancelled = false;
+    _currentReply = _manager->get(request);
+    disconnect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
+    QNetworkReply *reply = _currentReply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, accessToken, after401, gen]() {
+        if (_currentReply != reply)
+            return; // cancelled: cancelRequest() restored the state
+        _currentReply = nullptr;
+        _isStreaming = false;
+        connect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished,
+                Qt::UniqueConnection);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QNetworkReply::NetworkError netError = reply->error();
+        const QString netErrorString = reply->errorString();
+        const QByteArray body = reply->readAll();
+        reply->deleteLater();
+
+        if (netError == QNetworkReply::OperationCanceledError) {
+            if (!_userCancelled)
+                emit connectionTestResult(false, tr("Connection test timed out."));
+            _userCancelled = false;
+            return;
+        }
+        if (status == 401 && !after401) {
+            if (ChatGpt::CredentialProvider *cred = ChatGpt::credentials()) {
+                cred->reportUnauthorized(accessToken);
+                _awaitingChatGptToken = true;
+                cred->requestAccessToken(this, [this, gen](const ChatGpt::TokenResult &result) {
+                    if (gen != _sendGeneration)
+                        return;
+                    _awaitingChatGptToken = false;
+                    if (result.accessToken.isEmpty()) {
+                        emit connectionTestResult(false,
+                            tr("Your ChatGPT sign-in has expired. Sign in again."));
+                        return;
+                    }
+                    chatGptProbeModels(result.accessToken, true);
+                });
+                return;
+            }
+        }
+        if (status >= 400) {
+            QJsonObject errorBody;
+            const QJsonDocument doc = QJsonDocument::fromJson(body);
+            if (doc.isObject())
+                errorBody = doc.object();
+            const ChatGptResponses::ErrorInfo info = ChatGptResponses::classify(status, errorBody);
+            logApi(QStringLiteral("[CHATGPT-TEST] http=%1 error_code=%2")
+                       .arg(status).arg(redactForOutput(info.code)));
+            emit connectionTestResult(false, redactForOutput(info.userText));
+            return;
+        }
+        if (status >= 300) {
+            logApi(QStringLiteral("[CHATGPT-TEST] http=%1 redirect not followed").arg(status));
+            emit connectionTestResult(false, tr("The ChatGPT plan API answered with an unexpected "
+                                                "redirect (HTTP %1).").arg(status));
+            return;
+        }
+        if (netError != QNetworkReply::NoError) {
+            emit connectionTestResult(false, tr("Unable to reach the ChatGPT plan API: %1")
+                                                 .arg(redactForOutput(netErrorString)));
+            return;
+        }
+
+        const QJsonObject root = QJsonDocument::fromJson(body).object();
+        const QJsonArray models = root.contains(QStringLiteral("models"))
+            ? root.value(QStringLiteral("models")).toArray()
+            : root.value(QStringLiteral("data")).toArray();
+        int listed = 0;
+        for (const QJsonValue &v : models) {
+            if (v.toObject().value(QStringLiteral("visibility")).toString() == QStringLiteral("list"))
+                ++listed;
+        }
+        logApi(QStringLiteral("[CHATGPT-TEST] ok models=%1").arg(listed));
+        emit connectionTestResult(true, listed > 0
+            ? tr("Signed in - %1 models available on your plan.").arg(listed)
+            : tr("Signed in, but your plan lists no models for MidiEditor AI."));
+    });
 }

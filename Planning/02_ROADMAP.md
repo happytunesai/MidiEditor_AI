@@ -14908,6 +14908,58 @@ trip with attachments (save, reopen, continue, delete); manual section in midipi
 **Decisions:** all resolved on 2026-09-24 - no PDF rendering, no notation tool, attachments
 stored as separate files next to the conversation.
 
+## Phase 53: ChatGPT plan for MidiPilot - "Continue with ChatGPT" (3.0, started 2026-11-25)
+
+**Goal:** MidiPilot can use the user's ChatGPT plan instead of an OpenAI API key. OpenAI's
+"Sign in with ChatGPT" plan usage is self-serve for open-source apps that run locally (Preview since
+DevDay 2026-09-29); MidiEditor AI qualifies (GPL-3.0, local exe, requests from the user's PC).
+
+**What OpenAI provides - and what not:** OAuth 2.0 code + PKCE with a loopback callback on 127.0.0.1,
+dynamic client registration per account (`dynamic_agent_client` + a persisted host id), no secret;
+access token 1 h, rotating refresh token 30 days; inference ONLY through the Responses API
+(`stream:true`, `store:false`, `instructions` instead of system items, no `temperature` /
+`max_output_tokens`, function tools inside a namespace); models from `/v1/models` (visibility
+"list"). There is NO usage, limit or plan-type information for apps: no endpoint, no headers, no
+plan claim. The documented UI is a "Manage usage" link to chatgpt.com/settings/usage; the usage
+limit arrives as `subscription_sharing_usage_limit_exceeded` (429). The OpenAI devkit is
+Node/React/Electron under a noncommercial licence - nothing is taken from it; the client is built
+from the documented HTTP protocol.
+
+**Design (owner decisions 2026-11-25):**
+* Two internal provider ids - `openai` (API key, unchanged) and `chatgpt` (plan) - shown as ONE
+  "OpenAI" entry with a switch "ChatGPT plan | API key" in Settings and in the MidiPilot footer.
+  Both can be configured at once; the switch applies to the next request, never mid-run. Two ids
+  fail closed: no `provider == "openai"` path (Chat Completions, API-key model list, key header)
+  can ever see a plan token. Shared mapping in `src/ai/AiProviderIds.h`.
+* Always visible in the MidiPilot panel: "Using ChatGPT plan" (+ Manage usage) or "Using API key".
+  At the limit "Manage usage" is the primary action; switching to the API key is offered
+  explicitly, never done silently.
+* Account card in Settings: Continue with ChatGPT, name and verified email, plan access yes/no,
+  the plan's model list, this app's own request and token counts today / this week (labelled as
+  such - not plan limits), Manage usage, Sign out (revokes the session). First sign-in shows
+  OpenAI's welcome text once.
+* AiClient reaches the account only through `src/ai/ChatGptCredentials.h` (header-only); the wire
+  format lives in its own module (ChatGptResponses), like AnthropicMessages for Claude. The plan
+  path never falls back to Chat Completions or to the non-streamed request.
+
+**Security:** PKCE S256, fresh state and nonce per attempt; loopback listener on 127.0.0.1 only, random
+port, exactly one request on the exact path with the right state, 5-minute timeout; ID token verified
+against OpenAI's JWKS (RS256 via Windows CNG) plus iss / aud / exp / iat / nonce; tokens stored with
+DPAPI on Windows, memory-only elsewhere; refresh serialized process-wide, rotation stored atomically;
+tokens never in URLs, logs, the API log, error texts or crash-relevant settings; sign-out revokes and
+wipes; no silent billing switch.
+
+**Lanes:** A auth core (OAuth helpers, loopback server, JWT verify, token store, usage counter,
+ChatGptAuth singleton); B wire layer (ChatGptResponses, AiClient routing, model list, policy,
+redaction); C Settings (auth switch, account card, favourites and prompt-profile tabs); D MidiPilot
+panel and app wiring (footer switch, indicator, limit banner, deferred settings reload, MainWindow,
+manual). Each with tests for its pure seams (RFC 7636 PKCE vector, RFC 7515 RS256 example, callback
+judging, request shaping, error mapping, redaction, DPAPI round trip).
+
+**Open / degrade paths:** exact namespace tool shape (isolated in one function); Business workspace
+switches are not detectable (requests fail -> sign in again); macOS signs in per session; Linux hides
+the feature (no RS256 verifier).
+
 ## 2.5 scope (fixed 2026-09-24)
 
 * **Phase 51 (extended)** - document and file tools behind the AI gate (marked copies, no

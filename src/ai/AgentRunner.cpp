@@ -949,6 +949,12 @@ void AgentRunner::onApiError(const QString &error)
 
 AgentRunner::RetryKind AgentRunner::classifyError(const QString &error)
 {
+    // FIRST: a ChatGPT plan error that no retry can fix (usage limit, not
+    // eligible, unsupported capability, expired sign-in). Its text may well
+    // carry words the list below retries on, and a silent retry at the plan
+    // limit would only hammer the limit.
+    if (AiClient::errorIsTerminalPlanError(error))
+        return RetryKind::None;
     const QString lower = error.toLower();
     // TOOLJSON-500: must be checked BEFORE the generic HTTP-5xx branch below.
     // A local server rejecting an unparsable tool call answers 500, so the

@@ -281,6 +281,47 @@ private slots:
                  ProviderProfileStore::maxNameLength());
     }
 
+    // A ChatGPT sign-in is an account, not an endpoint plus key: it can be
+    // neither saved nor applied as a profile, so no profile (shared, imported
+    // or hand-edited) can ever switch the active connection onto the plan.
+    void chatGptPlanIsNeverAProfile() {
+        QVERIFY(!ProviderProfileStore::save(
+            makeProfile(QStringLiteral("My plan"), QStringLiteral("chatgpt"),
+                        QStringLiteral("https://api.openai.com/v1"),
+                        QStringLiteral("gpt-5.5")),
+            QString()));
+        QVERIFY(!ProviderProfileStore::save(
+            makeProfile(QStringLiteral("My plan"), QStringLiteral(" ChatGPT "),
+                        QString(), QString()),
+            QString()));
+        QVERIFY(ProviderProfileStore::profileNames().isEmpty());
+
+        // An entry that got into the settings some other way is refused on apply.
+        auto s = AppPaths::settings();
+        s->setValue(QStringLiteral("AI/provider"), QStringLiteral("openai"));
+        s->setValue(QStringLiteral("AI/api_key"), QStringLiteral("openai-key"));
+        QVERIFY(ProviderProfileStore::save(
+            makeProfile(QStringLiteral("Smuggled"), QStringLiteral("openai"),
+                        QStringLiteral("https://api.openai.com/v1"), QString()),
+            QStringLiteral("k")));
+        // Rewrite its provider behind the store's back, as a hand edit would.
+        const QStringList keys = s->allKeys();
+        bool rewritten = false;
+        for (const QString &k : keys) {
+            if (k.startsWith(QStringLiteral("AI/providerProfiles/"))
+                && k.endsWith(QStringLiteral("/provider"))) {
+                s->setValue(k, QStringLiteral("chatgpt"));
+                rewritten = true;
+            }
+        }
+        QVERIFY(rewritten);
+        QString error;
+        QVERIFY(!ProviderProfileStore::apply(QStringLiteral("Smuggled"), &error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(s->value(QStringLiteral("AI/provider")).toString(), QStringLiteral("openai"));
+        QCOMPARE(s->value(QStringLiteral("AI/api_key")).toString(), QStringLiteral("openai-key"));
+    }
+
     // --- 3. apply() semantics --------------------------------------------
 
     void applySetsTheFourActiveKeysAndProviderMemory() {

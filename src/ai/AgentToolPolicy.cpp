@@ -21,7 +21,10 @@ bool isGpt55Model(const QString &model, const QString &provider)
     if (!nameMatches)
         return false;
 
-    if (p.isEmpty() || p == QStringLiteral("openai") || p == QStringLiteral("openrouter"))
+    // "chatgpt" is OpenAI through the ChatGPT plan: the same models on the same
+    // native Responses API, so the same mitigations apply.
+    if (p.isEmpty() || p == QStringLiteral("openai") || p == QStringLiteral("chatgpt")
+        || p == QStringLiteral("openrouter"))
         return true;
 
     return false;
@@ -29,8 +32,11 @@ bool isGpt55Model(const QString &model, const QString &provider)
 
 bool isOpenAiNative(const QString &provider)
 {
+    // The ChatGPT plan talks to OpenAI's own /v1/responses as well, so the
+    // Responses-API body fields (parallel_tool_calls, the effort override)
+    // are safe there. Used only for those body fields - never for routing.
     const QString p = provider.toLower();
-    return p.isEmpty() || p == QStringLiteral("openai");
+    return p.isEmpty() || p == QStringLiteral("openai") || p == QStringLiteral("chatgpt");
 }
 
 AgentToolPolicy buildPolicyFor(const QString &model,

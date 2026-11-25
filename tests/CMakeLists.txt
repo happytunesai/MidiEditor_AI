@@ -885,6 +885,7 @@ option(MIDIPILOT_ENABLE_LIVE_API_TESTS "Register live provider API smoke tests" 
 add_executable(test_provider_matrix
     test_provider_matrix.cpp
     ../src/ai/AiClient.cpp
+    ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
     ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
@@ -916,6 +917,7 @@ endif()
 add_executable(test_streaming_fallback
     test_streaming_fallback.cpp
     ../src/ai/AiClient.cpp
+    ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
     ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
@@ -2118,6 +2120,68 @@ target_link_libraries(test_anthropic_messages PRIVATE
 )
 add_test(NAME AnthropicMessages COMMAND test_anthropic_messages)
 
+# -----------------------------------------------------------------------------
+# test_chatgpt_responses
+# -----------------------------------------------------------------------------
+# The "ChatGPT plan" wire format (src/ai/ChatGptResponses): request shaping
+# (instructions from the leading system messages, stream/store, no forbidden
+# fields, tools inside a namespace, echoed function calls, attachments), the
+# SSE stream accumulator (text, reasoning, namespaced calls, completed with
+# usage, incomplete, failed mid-stream, truncated), the error table for every
+# subscription_sharing_* code plus 401/429/503/5xx, and the drop-and-resend
+# field set. Pure Qt Core, no network.
+add_executable(test_chatgpt_responses
+    test_chatgpt_responses.cpp
+    ../src/ai/ChatGptResponses.cpp
+    ../src/ai/ChatAttachments.cpp
+)
+target_include_directories(test_chatgpt_responses PRIVATE ../src/ai)
+target_link_libraries(test_chatgpt_responses PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME ChatGptResponses COMMAND test_chatgpt_responses)
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(ChatGptResponses PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
+# The ChatGPT sign-in core (OAuth helpers, loopback server, JWT verify, token
+# store, usage counter) keeps its test targets in their own file.
+include(${CMAKE_CURRENT_SOURCE_DIR}/chatgpt_auth_tests.cmake OPTIONAL)
+
+# The pure rules of the MidiPilot panel for the OpenAI auth switch (header-only helpers).
+add_executable(test_midipilot_auth_helpers
+    test_midipilot_auth_helpers.cpp
+)
+target_include_directories(test_midipilot_auth_helpers PRIVATE ../src ../src/gui ../src/ai)
+target_link_libraries(test_midipilot_auth_helpers PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME MidiPilotAuthHelpers COMMAND test_midipilot_auth_helpers)
+
+# The Settings page's provider id for the OpenAI entry and the stored auth mode.
+add_executable(test_openai_auth_mode
+    test_openai_auth_mode.cpp
+)
+target_include_directories(test_openai_auth_mode PRIVATE ../src ../src/gui ../src/ai)
+target_link_libraries(test_openai_auth_mode PRIVATE
+    Qt6::Core
+    Qt6::Widgets
+    Qt6::Test
+)
+add_test(NAME OpenAiAuthMode COMMAND test_openai_auth_mode)
+
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(MidiPilotAuthHelpers OpenAiAuthMode ChatGptResponses PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
 # Make Qt DLLs visible to the tests at runtime on Windows.
 if(WIN32)
     get_target_property(_qmake_exe Qt6::qmake IMPORTED_LOCATION)
@@ -2574,6 +2638,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/TentativePlacement.cpp # the builder's variant placed for listening
         ../src/generator/SongPlan.cpp
         ../src/ai/AiClient.cpp
+        ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
         ../src/ai/ChatAttachments.cpp
         ../src/ai/ModelListCache.cpp
@@ -2678,6 +2743,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/TentativePlacement.cpp # the builder's variant placed for listening
         ../src/generator/SongPlan.cpp
         ../src/ai/AiClient.cpp
+        ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
         ../src/ai/ChatAttachments.cpp
         ../src/ai/ModelListCache.cpp

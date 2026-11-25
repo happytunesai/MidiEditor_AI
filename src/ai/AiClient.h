@@ -12,7 +12,11 @@
 #include <QHash>
 #include <QSet>
 
+#include "AiProviderIds.h"
 #include "AnthropicMessages.h"
+#include "ChatGptResponses.h"
+
+class TestStreamingFallback;
 
 /**
  * \class AiClient
@@ -26,6 +30,9 @@
  */
 class AiClient : public QObject {
     Q_OBJECT
+    // The unit test reaches the private guards that keep plan tokens and API
+    // keys apart (auth header, streaming fallback, redaction).
+    friend class TestStreamingFallback;
 
 public:
     explicit AiClient(QObject *parent = nullptr);
@@ -53,7 +60,9 @@ public:
 
     /**
      * \brief Checks whether an API key is configured.
-     * \return true if an API key is set
+     * \return true if an API key is set (or the endpoint is keyless). For the
+     *         ChatGPT plan: an account is signed in with plan usage granted
+     *         and a model is chosen - an API key never counts there.
      */
     bool isConfigured() const;
 
@@ -327,6 +336,33 @@ public:
         {
             return provider.trimmed().compare(QLatin1String("anthropic"),
                                               Qt::CaseInsensitive) == 0;
+        }
+
+        /**
+        * \brief True for OpenAI through the signed-in ChatGPT plan ("chatgpt"),
+        *        which speaks only the streamed Responses API with a bearer
+        *        token from ChatGpt::credentials() - never Chat Completions,
+        *        never the non-streamed fallback, never the configured base
+        *        URL. Inline for the same reason as isAnthropicProvider().
+        */
+        static bool isChatGptProvider(const QString &provider)
+        {
+            return AiProviderIds::isChatGpt(provider.trimmed().toLower());
+        }
+
+        /**
+        * \brief True for an error text after which repeating the same request
+        *        cannot help: the ChatGPT plan's usage limit, an account that
+        *        is not eligible, an unsupported capability, a sign-in that has
+        *        to be renewed. These texts all start with
+        *        ChatGptResponses::planErrorPrefix(). AgentRunner's and
+        *        MidiPilot's retry classifiers check this FIRST - their word
+        *        lists ("429", "connection", ...) would otherwise retry a plan
+        *        limit silently. Inline so the AgentRunner test links nothing new.
+        */
+        static bool errorIsTerminalPlanError(const QString &message)
+        {
+            return message.startsWith(ChatGptResponses::planErrorPrefix());
         }
 
         /**
@@ -697,6 +733,18 @@ signals:
      */
     void retrying(const QString &message);
 
+    /**
+     * \brief Something happened to the ChatGPT plan: the usage limit was
+     *        reached, plan usage is unavailable, the account is not eligible,
+     *        a capability is unsupported, or the sign-in must be renewed.
+     *        Emitted BEFORE the matching errorOccurred, so the panel can show
+     *        its banner (Manage usage, an explicit switch to the API key)
+     *        next to the error. Never emitted for other providers.
+     * \param kind  A ChatGpt::PlanEvent value.
+     * \param detail Short machine detail (error code or param), never a token.
+     */
+    void planEvent(int kind, const QString &detail);
+
 private slots:
     void onReplyFinished(QNetworkReply *reply);
     void onStreamDataAvailable();
@@ -854,7 +902,9 @@ private:
     /// out of text on its way to the plaintext API log or to a chat error
     /// bubble. Gemini's native streaming URL carries the key in its query, so
     /// QNetworkReply::errorString() and several provider error bodies quote it
-    /// verbatim. Output filter only - never applied to request payloads.
+    /// verbatim. Also strips the live ChatGPT tokens (secretsForRedaction())
+    /// and Bearer / JWT-shaped values. Output filter only - never applied to
+    /// request payloads.
     QString redactForOutput(const QString &text) const;
 
     // Internal helpers for the streaming-fallback path.
@@ -892,6 +942,53 @@ private:
     // Emits a `retrying(...)` signal first. Returns true when a retry was
     // dispatched.
     bool tryStreamingFallback(const QString &reason, bool transient = false);
+
+    // === ChatGPT plan ("chatgpt") ===
+    //
+    // One logical request: the body is built once and replayed unchanged for a
+    // refresh after HTTP 401, a backoff retry and the single drop-and-resend
+    // of an unsupported optional field. The generation ties every asynchronous
+    // step (token delivery, timers) to the request that started it; a cancel
+    // or a new send bumps _sendGeneration and the step is dropped.
+    enum class ChatGptEmit { ResponseReceived, StreamFinished };
+    struct ChatGptRequest {
+        bool active = false;
+        quint64 generation = 0;
+        QJsonObject body;
+        ChatGptEmit mode = ChatGptEmit::ResponseReceived;
+        bool liveSignals = false;  ///< stream deltas to the UI while they arrive
+        bool hasTools = false;
+        QString tokenUsed;         ///< for reportUnauthorized(); never logged
+        bool did401Retry = false;
+        bool dropRetryDone = false;
+        int retryCount = 0;
+    };
+    ChatGptRequest _cg;
+    ChatGptResponses::StreamAccumulator _cgStream;
+    /// Waiting for an access token or a backoff timer: the request is still
+    /// in progress although no reply is in flight (isBusy()).
+    bool _awaitingChatGptToken = false;
+
+    void sendChatGpt(const QJsonArray &messages, const QJsonArray &tools,
+                     ChatGptEmit mode, bool liveSignals);
+    void requestChatGptToken();
+    void postChatGpt(const QString &accessToken);
+    void onChatGptStreamData();
+    void onChatGptFinished(QNetworkReply *sentReply);
+    /// What an HTTP error or a mid-stream failure leads to: one refresh after
+    /// 401, one drop-and-resend, a pause at the usage limit, a backoff retry,
+    /// or the end of the request. Nothing is replayed once output was shown.
+    void handleChatGptError(const ChatGptResponses::ErrorInfo &info, int retryAfterMs,
+                            bool sawOutput);
+    /// Retry with backoff when the budget allows; false when it is exhausted.
+    bool scheduleChatGptRetry(int baseDelayMs, int retryAfterMs, const QString &why);
+    /// Ends the request with an error (plan event first, when given).
+    void failChatGpt(const QString &message, int planEventKind = -1,
+                     const QString &detail = QString());
+    void chatGptTestConnection();
+    void chatGptProbeModels(const QString &accessToken, bool after401);
+    /// The ChatGPT session ended (sign-out): stop a plan request in flight and report it.
+    void onChatGptSignedOut();
 
     static const QString API_URL;
     static const QString RESPONSES_API_URL;

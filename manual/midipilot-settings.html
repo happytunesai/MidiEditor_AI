@@ -121,9 +121,9 @@ Configure your AI connection from <b>Settings &rarr; MidiPilot AI</b>. Select a 
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
 <tr><td><b>Provider profile</b></td><td>Fills provider, base URL, API key and model from a <a href="#provider-profiles">saved endpoint</a>. <b>Save as&hellip;</b> stores the current four fields under a name - it is also how a profile is edited, since it offers the name of the profile on screen. <b>Delete</b> removes the selected profile and is available only while one is selected.</td></tr>
-<tr><td><b>Provider</b></td><td>OpenAI, OpenRouter, Google Gemini, <a href="#claude">Anthropic Claude</a>, Ollama (local), or Custom - and below a separator, every saved <a href="#provider-profiles">provider profile</a> as its own entry, whichever provider it was saved with. <b>Custom</b> is the unsaved, ad-hoc endpoint: picking it loads the custom base URL you last worked with (empty if there is none) rather than keeping the previous entry's URL and key.</td></tr>
+<tr><td><b>Provider</b></td><td>OpenAI, OpenRouter, Google Gemini, <a href="#claude">Anthropic Claude</a>, Ollama (local), or Custom - and below a separator, every saved <a href="#provider-profiles">provider profile</a> as its own entry, whichever provider it was saved with. <b>Custom</b> is the unsaved, ad-hoc endpoint: picking it loads the custom base URL you last worked with (empty if there is none) rather than keeping the previous entry's URL and key. With <b>OpenAI</b> selected, a <b>Use:</b> row below offers <b>ChatGPT plan</b> or <b>API key</b> - see <a href="#chatgpt-plan">ChatGPT plan</a>.</td></tr>
 <tr><td><b>Base URL</b></td><td>Filled in for you by the provider entry. <b>Ollama (local)</b> and <b>Custom</b> keep it editable so you can point at another host, port or OpenAI-compatible server.</td></tr>
-<tr><td><b>API Key</b></td><td>Your provider API key - get one from <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>, <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google Gemini</a>, or the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>. Not needed for <a href="#ollama">Ollama (local)</a>, and not needed for a <b>Custom</b> base URL that points at this machine: the field then says so instead of showing the <code>sk-&hellip;</code> hint, and the connection counts as configured with the key left empty.</td></tr>
+<tr><td><b>API Key</b></td><td>Your provider API key - get one from <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>, <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google Gemini</a>, or the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>. Not needed for <a href="#ollama">Ollama (local)</a>, and not needed for a <b>Custom</b> base URL that points at this machine: the field then says so instead of showing the <code>sk-&hellip;</code> hint, and the connection counts as configured with the key left empty. With OpenAI set to <b>ChatGPT plan</b>, the Base URL and API Key rows are replaced by the <a href="#chatgpt-plan">ChatGPT account card</a>; your OpenAI API key stays stored and is used again when you switch back to <b>API key</b>.</td></tr>
 <tr><td><b>Model</b></td><td>Editable dropdown populated from the active provider's cached model list. If no cache exists, MidiPilot falls back to a small built-in starter list.</td></tr>
 <tr><td><b>Refresh Models</b></td><td>Fetches the live provider model list from <code>/models</code>, normalizes provider-specific fields, filters obvious non-chat models, and stores the result in <code>&lt;userdata&gt;/midipilot_models.json</code>.</td></tr>
 <tr><td><b>Manage favourites&hellip;</b></td><td>Pick the models that should stay visible per provider, and per <a href="#provider-profiles">custom provider profile</a>. If no favourites are selected, all cached chat-capable models are shown.</td></tr>
@@ -181,6 +181,7 @@ If a model fails live streaming but still works without streaming, MidiPilot ret
 <table>
 <tr><th>Provider</th><th>Base URL</th><th>API Key</th><th>Free Tier</th></tr>
 <tr><td><b>OpenAI</b></td><td>api.openai.com/v1</td><td><a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">Get API Key &rarr;</a></td><td>Limited</td></tr>
+<tr><td><b><a href="#chatgpt-plan">OpenAI - ChatGPT plan</a></b></td><td>api.openai.com/v1 (fixed)</td><td>None - <b>Continue with ChatGPT</b> signs in with your ChatGPT account</td><td>Uses your ChatGPT plan's usage</td></tr>
 <tr><td><b>OpenRouter</b></td><td>openrouter.ai/api/v1</td><td><a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Get API Key &rarr;</a></td><td>Free models available</td></tr>
 <tr><td><b>Google Gemini</b></td><td>generativelanguage.googleapis.com/v1beta/openai</td><td><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get API Key &rarr;</a></td><td>15 RPM, 1M TPM</td></tr>
 <tr><td><b><a href="#claude">Anthropic Claude</a></b></td><td>api.anthropic.com/v1</td><td><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Get API Key &rarr;</a></td><td>Monthly API credits with a Claude Max or Team plan</td></tr>
@@ -222,6 +223,130 @@ them.</li>
 request, Anthropic answers it with another Claude model instead. A request no model answers is
 reported in the chat together with its category.</li>
 <li><b>Attachments</b> - images go to Claude as images, PDFs as documents.</li>
+</ul>
+
+<h3 id="chatgpt-plan">ChatGPT plan (Continue with ChatGPT)</h3>
+
+<p>
+If you have a ChatGPT plan, MidiPilot can use it instead of an OpenAI API key. You sign in with your
+ChatGPT account once, and MidiPilot's requests then count toward your plan's usage rather than being
+billed to an API account. The requests go to OpenAI's own API, in Simple and in Agent Mode.
+</p>
+
+<ul>
+<li><b>Who can use it</b> - OpenAI offers plan usage to apps like MidiEditor AI as a preview. It is
+available for ChatGPT Plus and Pro, and according to OpenAI's help pages also for Go and Business. In a
+Business workspace the admin decides whether apps may use the plan. An account that can't use its plan
+here is told so after signing in, with the option to use an API key instead.</li>
+<li><b>Where</b> - on Windows and macOS. On macOS the sign-in is kept only while MidiEditor AI runs, so
+you sign in again after restarting it.</li>
+</ul>
+
+<h4>Switching between the plan and the API key</h4>
+
+<p>
+OpenAI is one entry in the provider list. With OpenAI selected, the <b>Use:</b> row in
+<b>Settings &rarr; MidiPilot AI</b> switches between <b>ChatGPT plan</b> and <b>API key</b>, and the
+MidiPilot footer has the same switch next to the provider list. Both can be set up at once: your API key
+stays stored while the plan is in use, and the plan stays signed in while you use the key. A switch
+applies to your next request - never to a request or Agent run that is already running, which is why the
+switch is locked while one runs.
+</p>
+
+<p>
+Choosing <b>ChatGPT plan</b> in the footer while you are not signed in opens Settings at the account card
+instead; choosing <b>API key</b> without a stored key opens Settings at the key field. The footer only
+switches once the mode it switches to can work.
+</p>
+
+<p>
+The MidiPilot footer always shows how the next request is paid for: <b>Using ChatGPT plan</b> with a
+<b>Manage usage</b> link, or <b>Using API key</b> (<b>Local endpoint</b> for Ollama and other servers
+that need no key). It reads <b>ChatGPT sign-in needed</b> with a <b>Sign in</b> link when the plan is
+selected but not signed in, and <b>ChatGPT plan limit reached</b> after the limit was hit.
+</p>
+
+<p>
+A <a href="#presets">per-file AI preset</a> stores only "OpenAI" for both modes. Opening a file with a
+preset keeps the mode you chose, so a shared file can never move you from your plan to your API key or
+back. A ChatGPT sign-in can't be saved as a <a href="#provider-profiles">provider profile</a>.
+</p>
+
+<h4>Signing in and the account card</h4>
+
+<p>
+With <b>ChatGPT plan</b> selected, the Base URL and API Key rows are replaced by the account card. Click
+<b>Continue with ChatGPT</b>: your browser opens ChatGPT's sign-in page, and after you confirm, the
+browser tab says you can return to MidiEditor AI. While the browser is open the card shows
+<b>Waiting for your browser...</b> with <b>Cancel</b> and a link to open the sign-in page again. The first
+time you sign in, OpenAI's short welcome note is shown once. Card actions take effect immediately -
+<b>Cancel</b> on the Settings dialog does not undo a sign-in or a sign-out.
+</p>
+
+<p>Once signed in, the card shows:</p>
+
+<ul>
+<li><b>Your account</b> - your name, and your email address when ChatGPT has verified it.</li>
+<li><b>Plan usage</b> - <b>granted</b>, or <b>not granted</b> with a <b>Grant access</b> button that asks
+for the permission again. MidiPilot uses the plan only when this permission was granted.</li>
+<li><b>Models</b> - the models your plan offers, loaded from your account, with a refresh button. The
+model list in Settings and in the footer shows exactly these models.</li>
+<li><b>Used by MidiEditor AI on this computer</b> - how many requests and tokens MidiEditor AI itself
+sent on your plan today and this week. These are this app's own counts on this computer, kept locally
+and approximate - not your plan's limits and not what is left of them.</li>
+<li><b>Manage usage</b> - opens ChatGPT's usage settings in your browser. OpenAI gives apps no figures
+about your plan's usage or limits, so MidiEditor AI can't show them; that page is where you see your
+usage and can set a limit for this app.</li>
+<li><b>Use another account</b> - signs in with a different ChatGPT account.</li>
+<li><b>Sign out</b> - see below.</li>
+</ul>
+
+<p>
+<b>Test Connection</b> checks the sign-in by loading your plan's model list, which uses none of your
+plan's usage. The <b>Token Limit</b> setting is not used with the ChatGPT plan, and live streaming is
+always on for it.
+</p>
+
+<h4>When the plan's usage runs out</h4>
+
+<p>
+When your plan's usage for MidiEditor AI is used up for now, the request stops with a message in the
+chat: <b>Manage usage</b> opens ChatGPT's usage page. If an OpenAI API key is stored, <b>Use API key
+instead</b> switches MidiPilot to that key for your next request and says so in the chat - the request
+that hit the limit is not sent again, and nothing is switched without that click. Without a stored key,
+<b>Add an API key...</b> opens Settings. <b>Try plan again</b> lets your next request use the plan
+again. MidiPilot does not guess when the limit resets; ChatGPT's usage page shows it.
+</p>
+
+<p>
+If the account or workspace can't use its plan here, the chat says so and offers the same choices
+except trying again. If the sign-in has expired - for example after you disconnected MidiEditor AI in
+your ChatGPT settings - the chat asks you to sign in again, and <b>Sign in again</b> opens the account
+card. A model or attachment the plan doesn't support is named in the error message, so you can pick
+another model or remove the attachment.
+</p>
+
+<h4>Signing out</h4>
+
+<p>
+<b>Sign out</b> asks for confirmation, stops a MidiPilot request that is running on the plan, tells
+OpenAI to end the session and deletes the sign-in from this computer. If OpenAI can't be reached, the
+sign-in is still removed from this computer and the card tells you how to disconnect MidiEditor AI in
+your ChatGPT settings to be sure.
+</p>
+
+<h4>Security</h4>
+
+<ul>
+<li>MidiEditor AI never sees your ChatGPT password: you sign in on ChatGPT's own page in your browser,
+which hands the sign-in back to MidiEditor AI on this computer only.</li>
+<li>On Windows the sign-in is stored encrypted with Windows' data protection (DPAPI) for your Windows
+user account, in your own user profile - not in the program folder, so a copied or shared program
+folder never carries it. Another user or another computer can't read it; a portable copy keeps it
+next to the program, and on another computer you simply sign in again. On macOS it is kept in memory
+only.</li>
+<li>The sign-in tokens are never written to the settings, the <a href="#api-log">API log</a>, error
+messages or any other log, and they are only ever sent to OpenAI.</li>
 </ul>
 
 <h3 id="provider-profiles">Provider profiles (saved endpoints)</h3>
@@ -523,8 +648,8 @@ Different MIDI files may need different AI settings. A 16-track orchestral arran
 <h3>What&rsquo;s Saved</h3>
 
 <ul>
-<li><b>Provider</b> - OpenAI, OpenRouter, Gemini, Claude, Ollama (local), or Custom</li>
-<li><b>Model</b> - e.g., gpt-5.4, gemini-2.5-flash</li>
+<li><b>Provider</b> - OpenAI, OpenRouter, Gemini, Claude, Ollama (local), or Custom. OpenAI is stored without the <a href="#chatgpt-plan">ChatGPT plan / API key</a> choice: the file keeps whichever you use.</li>
+<li><b>Model</b> - e.g., gpt-5.4, gemini-2.5-flash. On the ChatGPT plan the preset's model is used only when your plan offers it.</li>
 <li><b>Provider profile name</b> - the name of the active <a href="#provider-profiles">provider profile</a>, if one is in use. Only the name is stored, never a URL or an API key; a machine that has a profile of that name reconnects to the same endpoint, and every other machine uses the provider and model above.</li>
 <li><b>Mode</b> - Simple or Agent</li>
 <li><b>FFXIV mode</b> - On or off</li>
@@ -627,6 +752,13 @@ MidiPilot tracks token usage per API call and per session, with automatic normal
 <li><b>Limit</b> - Only shown when a max token limit is enabled (&#x2702; scissors icon)</li>
 </ul>
 
+<p>
+With the <a href="#chatgpt-plan">ChatGPT plan</a>, the counter works the same way. The account card in
+Settings additionally adds up the requests and tokens MidiEditor AI sent on your plan today and this
+week. Both are this app's own counts on this computer - OpenAI provides no figures about your plan's
+usage or limits; <b>Manage usage</b> opens ChatGPT's page that shows them.
+</p>
+
 <h3>Context Window Management</h3>
 
 <p>
@@ -671,6 +803,12 @@ MidiPilot writes every API request and response to a log file for debugging and 
 
 <p>
 If the AI produces unexpected results, open the log to inspect the raw JSON sent to and received from the provider. This is especially useful for debugging tool-call sequences in Agent mode.
+</p>
+
+<p>
+The log holds request and response bodies only - never request headers, so no API key and no
+<a href="#chatgpt-plan">ChatGPT sign-in</a> token is written to it. The ChatGPT sign-in itself is not
+logged either: neither its browser address nor what OpenAI sends back.
 </p>
 
 <hr>

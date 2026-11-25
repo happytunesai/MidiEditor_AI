@@ -12,14 +12,16 @@ class QTabWidget;
 class QListWidget;
 class QPushButton;
 class QLabel;
+class ModelListFetcher;
 
 /**
  * \class ModelFavoritesDialog
  *
  * \brief Lets the user pick favourite models per endpoint via checkbox list.
  *
- * One tab per built-in provider (openai / openrouter / gemini / ollama /
- * custom), followed by one tab per stored Custom provider profile. Each tab
+ * One tab per built-in provider (openai / chatgpt / openrouter / gemini /
+ * anthropic / ollama / custom), followed by one tab per stored Custom provider
+ * profile. Each tab
  * shows the cached, chat-only model list (\ref ModelFavorites::isLikelyChatModel
  * applied) with a checkbox per row. Checked rows are persisted as that tab's
  * favourite set (\ref ModelFavorites::setFavorites) under its scope
@@ -36,7 +38,8 @@ class QLabel;
  *
  * If the cache for a tab is empty, the tab shows a hint. Profile tabs can be
  * filled without switching the application's connection: \b Refresh fetches
- * the model list straight from that profile's endpoint.
+ * the model list straight from that profile's endpoint. The "OpenAI (ChatGPT
+ * plan)" tab refreshes the same way with the signed-in ChatGPT account.
  */
 class ModelFavoritesDialog : public QDialog {
     Q_OBJECT
@@ -66,6 +69,11 @@ private:
     QSet<QString> checkedIds(const Tab &tab) const;
     int indexOfScope(const QString &scope) const;
     void updateRefreshButton();
+    /** The plan tab's refresh: an access token from the signed-in account,
+     *  then GET /v1/models on OpenAI's API (spends no plan usage). */
+    void refreshChatGptTab(const Tab &tab);
+    /** Wire a fetcher's result into the cache, the tab and the status line. */
+    void connectFetcher(ModelListFetcher *fetcher);
 
     QTabWidget *_tabs;
     QVector<Tab> _tabMeta;  ///< parallel to the tab index

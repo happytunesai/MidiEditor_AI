@@ -15,6 +15,8 @@
  *
  * Per-provider endpoints:
  *  - openai     GET https://api.openai.com/v1/models
+ *  - chatgpt    GET https://api.openai.com/v1/models with the ChatGPT plan's
+ *               access token (models[] with visibility "list")
  *  - openrouter GET https://openrouter.ai/api/v1/models  (no auth needed)
  *  - gemini     GET https://generativelanguage.googleapis.com/v1beta/models?key=...
  *  - anthropic  GET https://api.anthropic.com/v1/models?limit=1000  (x-api-key)
@@ -32,8 +34,10 @@ public:
 
     /**
      * \brief Starts the fetch.
-     * \param provider one of "openai" / "openrouter" / "gemini" / "anthropic" / "ollama" / "custom"
-     * \param apiKey Bearer key (Gemini uses ?key=, others use Authorization header)
+     * \param provider one of "openai" / "chatgpt" / "openrouter" / "gemini" / "anthropic" / "ollama" / "custom"
+     * \param apiKey Bearer key (Gemini uses ?key=, others use Authorization header).
+     *        For "chatgpt" the plan's access token; when empty the fetcher asks
+     *        ChatGpt::credentials() for one first (signed out: \c failed).
      * \param baseUrl Used for the "custom" provider; ignored otherwise.
      * \param scope Cache/favourites scope the result belongs to
      *        (ProviderProfileStore::modelScopeId). Empty means "the provider
@@ -70,6 +74,15 @@ public:
      *        (ASTRA-001). Uses no instance state.
      */
     QJsonArray normaliseOpenAi(const QJsonArray &raw) const;
+
+    /**
+     * \brief Normalise the ChatGPT plan's /v1/models `models` array: only
+     *        entries with visibility "list", id = slug (id as fallback),
+     *        displayName = display_name, server order kept, tools on,
+     *        reasoning by family (o-series, gpt-5*, gpt-6*). Static + public
+     *        for test_model_list_fetcher. Uses no instance state.
+     */
+    static QJsonArray normaliseChatGpt(const QJsonArray &raw);
 
     /** Best-effort context-window guess from the model id (used as a fallback
      *  when the provider response does not declare one). */

@@ -186,6 +186,8 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "AppearanceSettingsWidget.h"
 
 #include "../ai/McpServer.h"
+#include "../ai/ChatGptAuth.h"
+#include "../ai/ChatGptCredentials.h"
 #include "../ai/AiFileNaming.h"
 #include "../ai/FfxivVoiceAnalyzer.h"
 #include "../ai/MidiEventSerializer.h"
@@ -1267,6 +1269,13 @@ MainWindow::MainWindow(QString initFile)
 
     setCentralWidget(central);
 
+    // ChatGPT plan: the sign-in is one process-wide object (every AI client -
+    // MidiPilot, Song Builder, the settings probe - shares its serialized token
+    // refresh). Created here, on the GUI thread and after QApplication, and
+    // registered as the credential provider BEFORE the MidiPilot panel exists:
+    // the panel connects to it and its client reads the slot on every request.
+    ChatGpt::setCredentials(ChatGptAuth::instance());
+
     // === MidiPilot Dock Widget (must be created before setupActions because View menu references it) ===
     _midiPilotWidget = new MidiPilotWidget(this);
     _midiPilotDock = new QDockWidget(tr("MidiPilot"), this);
@@ -1764,6 +1773,13 @@ MainWindow::~MainWindow() {
     // stay unless closeEvent() removed them (every document was asked about).
     delete _untitledBackups;
     _untitledBackups = nullptr;
+
+    // ChatGPT plan: no client may reach the sign-in any more (the slot is read per
+    // request), then it goes while QApplication still lives - it aborts its own
+    // network replies and zeroes the tokens it holds in memory. The requests
+    // themselves were stopped in beginShutdown().
+    ChatGpt::setCredentials(nullptr);
+    ChatGptAuth::destroyInstance();
 
     // Clean up shared clipboard resources
     SharedClipboard::instance()->cleanup();

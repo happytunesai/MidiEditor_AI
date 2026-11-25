@@ -190,6 +190,7 @@ MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar p
 <li>Select your <b>Provider</b> (Google Gemini is a great free option)</li>
 <li>Enter your <b>API Key</b> (get one from <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>, <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google Gemini</a>, or the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>)</li>
 <li>Choose a <b>Model</b> (e.g., gemini-2.5-flash)</li>
+<li>Have a ChatGPT plan? Select <b>OpenAI</b>, set <b>Use:</b> to <b>ChatGPT plan</b> and click <b>Continue with ChatGPT</b> instead of entering a key - see <a href="midipilot-settings.html#chatgpt-plan">ChatGPT plan</a></li>
 <li>Click <b>Test Connection</b> to verify everything works</li>
 <li>Close settings and open the <b>MidiPilot</b> panel from the sidebar</li>
 <li>Type a prompt and press Enter:</li>
@@ -239,6 +240,8 @@ The input bar at the bottom provides quick access to everything you need:
 <li><b>New Chat</b> - Start a fresh conversation (previous one is auto-saved to history)</li>
 <li><b>History</b> - Browse and resume past conversations</li>
 <li><b>FFXIV checkbox</b> - Enable FFXIV Bard Performance constraints</li>
+<li><b>Provider dropdown</b> - Switch the provider, or a saved provider profile. With <b>OpenAI</b> selected, a second dropdown next to it switches between <b>ChatGPT plan</b> and <b>API key</b> for your next request (locked while a request runs) - see <a href="midipilot-settings.html#chatgpt-plan">ChatGPT plan</a></li>
+<li><b>Billing indicator</b> - Always shows how the next request is paid for: <b>Using ChatGPT plan</b> with a <b>Manage usage</b> link to ChatGPT's usage page, <b>Using API key</b>, or <b>Local endpoint</b>. When the plan's usage runs out, the chat offers <b>Manage usage</b> and - only if an OpenAI API key is stored - <b>Use API key instead</b>; MidiPilot never switches to your API key on its own</li>
 <li><b>Model dropdown</b> - Switch models on the fly without opening settings</li>
 <li><b>Reasoning level</b> - Adjust thinking effort (when supported by the model)</li>
 <li><b>Token counter</b> - Shows session usage vs. context window size</li>

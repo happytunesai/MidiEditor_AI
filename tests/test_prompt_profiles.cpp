@@ -225,6 +225,30 @@ private slots:
         QVERIFY(resolved.builtin);
     }
 
+    // The ChatGPT plan ("chatgpt") runs OpenAI's own models: the built-in bound
+    // to "openai:gpt-5.5*" applies to the same model on the plan, a profile
+    // that names "chatgpt:" itself wins, and other providers get no fallback.
+    void resolve_chatGptPlanFallsBackToOpenAiBindings()
+    {
+        wipeAllProfilesFromSettings();
+        PromptProfileStore store;
+        store.ensureBuiltinsSeeded(/*force=*/true);
+
+        QCOMPARE(store.resolveForModel(QStringLiteral("chatgpt"), QStringLiteral("gpt-5.5")).id,
+                 QString::fromLatin1(kBuiltinId));
+        QVERIFY(store.resolveForModel(QStringLiteral("chatgpt"), QStringLiteral("gpt-4o")).id.isEmpty());
+        QVERIFY(store.resolveForModel(QStringLiteral("custom"), QStringLiteral("gpt-5.5")).id.isEmpty());
+
+        PromptProfile own = makeProfile(tag(QStringLiteral("Plan")),
+                                        {QStringLiteral("chatgpt:gpt-5.5*")},
+                                        QStringLiteral("PLAN-RULES"), /*append=*/false);
+        store.upsert(own);
+        QCOMPARE(store.resolveForModel(QStringLiteral("chatgpt"), QStringLiteral("gpt-5.5")).id, own.id);
+        // The API-key entry is unaffected by a plan-only profile.
+        QCOMPARE(store.resolveForModel(QStringLiteral("openai"), QStringLiteral("gpt-5.5")).id,
+                 QString::fromLatin1(kBuiltinId));
+    }
+
     void resolve_disabledProfileIsIgnored()
     {
         wipeAllProfilesFromSettings();

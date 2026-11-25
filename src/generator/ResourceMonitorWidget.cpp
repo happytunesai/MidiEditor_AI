@@ -7,6 +7,8 @@
 #include "TranscribeService.h"
 
 #include "../AppPaths.h"
+#include "../ai/AiProviderIds.h"
+#include "../ai/ChatGptCredentials.h"
 #include "../ai/ProviderProfileStore.h"
 
 #include <QApplication>
@@ -58,6 +60,7 @@ double share(qint64 part, qint64 whole) {
 // The same names the MidiPilot footer shows for its fixed providers.
 QString providerName(const QString &provider) {
     if (provider == QLatin1String("openai")) return QStringLiteral("OpenAI");
+    if (AiProviderIds::isChatGpt(provider)) return QStringLiteral("OpenAI (ChatGPT plan)");
     if (provider == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
     if (provider == QLatin1String("gemini")) return QStringLiteral("Gemini");
     if (provider == QLatin1String("anthropic")) return QStringLiteral("Claude");
@@ -437,6 +440,11 @@ void ResourceMonitorWidget::reloadEndpoints() {
     QString base = s->value(QStringLiteral("AI/api_base_url")).toString().trimmed();
     if (provider == QLatin1String("ollama") && base.isEmpty()) {
         base = QStringLiteral("http://localhost:11434/v1");
+    }
+    // Plan requests never use the configurable base URL (see ChatGptCredentials.h),
+    // so the monitor names the endpoint they really go to.
+    if (AiProviderIds::isChatGpt(provider)) {
+        base = ChatGpt::apiBaseUrl();
     }
     Endpoint pilot;
     pilot.id = QStringLiteral("midipilot");

@@ -866,6 +866,8 @@ if(PLAT_LINUX)
 elseif(PLAT_WINDOWS)
     target_compile_definitions(MidiEditorAI PRIVATE __WINDOWS_MM__)
     target_link_libraries(MidiEditorAI PRIVATE winmm dwmapi)
+    # ChatGPT sign-in: RS256 ID-token verification (CNG) and the DPAPI session store.
+    target_link_libraries(MidiEditorAI PRIVATE bcrypt crypt32)
 
     # Add Windows resource file if it exists
     if(EXISTS "${CMAKE_SOURCE_DIR}/midieditor.rc")
@@ -885,6 +887,8 @@ elseif(PLAT_MACOSX)
             "-framework CoreAudio"
             "-framework CoreFoundation"
     )
+    # ChatGPT sign-in: RS256 ID-token verification (SecKeyVerifySignature).
+    target_link_libraries(MidiEditorAI PRIVATE "-framework Security")
     
     set(MACOSX_ICON "${CMAKE_SOURCE_DIR}/MidiEditorAI.icns")
     set_source_files_properties(${MACOSX_ICON} PROPERTIES

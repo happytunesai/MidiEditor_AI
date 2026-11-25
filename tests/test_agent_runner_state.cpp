@@ -408,6 +408,61 @@ private slots:
         QVERIFY(!local.sanitizeRejectionGuidance);
     }
 
+    // ChatGPT plan: a terminal plan error (usage limit, not eligible,
+    // unsupported, expired sign-in) must never be retried, even when its text
+    // carries words the retry list reacts to. An interrupted plan stream is a
+    // dropped connection and keeps the normal transient retry.
+    void chatGptTerminalPlanErrorsAreNeverRetried()
+    {
+        const QString prefix = ChatGptResponses::planErrorPrefix();
+        const QStringList terminal = {
+            prefix + QStringLiteral("the usage available to MidiEditor AI is used up for now. "
+                                    "Manage usage in your ChatGPT settings, or switch MidiPilot "
+                                    "to your OpenAI API key."),
+            prefix + QStringLiteral("this account or workspace can't use its plan in MidiEditor AI."),
+            prefix + QStringLiteral("not supported for this request: input_file."),
+            prefix + QStringLiteral("your sign-in has expired. Sign in again in Settings > MidiPilot AI."),
+            // Words that alone would classify as Network / MaxTokens.
+            prefix + QStringLiteral("HTTP 429 connection network timeout truncated"),
+        };
+        for (const QString &t : terminal) {
+            QVERIFY(AiClient::errorIsTerminalPlanError(t));
+            QCOMPARE(AgentRunner::classifyError(t), AgentRunner::RetryKind::None);
+        }
+
+        QVERIFY(!AiClient::errorIsTerminalPlanError(QStringLiteral("Rate limit reached for OpenAI.")));
+        QVERIFY(!AiClient::errorIsTerminalPlanError(QString()));
+        // The wording of ChatGptResponses::interruptedText().
+        const QString interrupted = QStringLiteral(
+            "The ChatGPT plan stream was interrupted before it completed (connection closed).");
+        QVERIFY(!AiClient::errorIsTerminalPlanError(interrupted));
+        QCOMPARE(AgentRunner::classifyError(interrupted), AgentRunner::RetryKind::Network);
+        // A busy plan service after the client's own backoff keeps the usual path.
+        QCOMPARE(AgentRunner::classifyError(QStringLiteral(
+                     "The ChatGPT plan service is busy or temporarily unavailable (HTTP 503). "
+                     "Please try again in a moment.")),
+                 AgentRunner::RetryKind::Network);
+    }
+
+    // The plan talks to OpenAI's native /v1/responses, so gpt-5.5 there gets
+    // the same mitigations as on the API key, body fields included.
+    void chatGptPlanGetsTheOpenAiNativePolicy()
+    {
+        QVERIFY(AiClient::isChatGptProvider(QStringLiteral("chatgpt")));
+        QVERIFY(AiClient::isChatGptProvider(QStringLiteral(" ChatGPT ")));
+        QVERIFY(!AiClient::isChatGptProvider(QStringLiteral("openai")));
+        QVERIFY(AgentToolPolicyUtil::isOpenAiNative(QStringLiteral("chatgpt")));
+        const AgentToolPolicy plan = AgentToolPolicyUtil::buildPolicyFor(
+            QStringLiteral("gpt-5.5"), QStringLiteral("chatgpt"), /*isCompositionOrEdit=*/true);
+        QVERIFY(plan.forceSequentialTools);
+        QVERIFY(plan.overrideReasoningEffortLow);
+        QVERIFY(!plan.allowPitchBendEvents);
+        // OpenRouter still gets no body fields.
+        QVERIFY(!AgentToolPolicyUtil::buildPolicyFor(QStringLiteral("openai/gpt-5.5"),
+                                                     QStringLiteral("openrouter"), true)
+                     .forceSequentialTools);
+    }
+
     void genuineOutageStillRetriesSilently()
     {
         const AgentRunner::RetryKind kind = AgentRunner::classifyError(

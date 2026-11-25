@@ -204,6 +204,44 @@ private slots:
     void emptyInput_emptyOutput() {
         QCOMPARE(ModelListFetcher::normaliseOllama(QJsonArray{}).size(), 0);
     }
+
+    // The ChatGPT plan's list: only visibility "list", slug as id (id as the
+    // fallback), display_name shown, server order kept, duplicates dropped,
+    // reasoning by family - nothing hardcoded, nothing from the API catalogue.
+    void chatGpt_listVisibleModelsInServerOrder() {
+        auto model = [](const QString &slug, const QString &display, const QString &visibility) {
+            QJsonObject m;
+            if (!slug.isEmpty()) m[QStringLiteral("slug")] = slug;
+            if (!display.isEmpty()) m[QStringLiteral("display_name")] = display;
+            if (!visibility.isEmpty()) m[QStringLiteral("visibility")] = visibility;
+            return m;
+        };
+        QJsonObject byIdOnly{{QStringLiteral("id"), QStringLiteral("o4-mini")},
+                             {QStringLiteral("visibility"), QStringLiteral("list")}};
+        QJsonArray raw{model(QStringLiteral("gpt-5.5"), QStringLiteral("GPT-5.5"), QStringLiteral("list")),
+                       model(QStringLiteral("gpt-5.5-internal"), QStringLiteral("Internal"), QStringLiteral("hide")),
+                       model(QStringLiteral("gpt-4.1"), QString(), QStringLiteral("list")),
+                       model(QStringLiteral("no-visibility"), QString(), QString()),
+                       model(QString(), QStringLiteral("No slug"), QStringLiteral("list")),
+                       byIdOnly,
+                       model(QStringLiteral("gpt-5.5"), QStringLiteral("dup"), QStringLiteral("list"))};
+
+        const QJsonArray out = ModelListFetcher::normaliseChatGpt(raw);
+        QCOMPARE(out.size(), 3);
+        QCOMPARE(out[0].toObject().value("id").toString(), QStringLiteral("gpt-5.5"));
+        QCOMPARE(out[0].toObject().value("displayName").toString(), QStringLiteral("GPT-5.5"));
+        QCOMPARE(out[0].toObject().value("supportsReasoning").toBool(), true);
+        QCOMPARE(out[0].toObject().value("supportsTools").toBool(), true);
+        QCOMPARE(out[0].toObject().value("contextWindow").toInt(),
+                 ModelListFetcher::contextWindowFromId(QStringLiteral("gpt-5.5")));
+        QCOMPARE(out[1].toObject().value("id").toString(), QStringLiteral("gpt-4.1"));
+        QCOMPARE(out[1].toObject().value("displayName").toString(), QStringLiteral("gpt-4.1"));
+        QCOMPARE(out[1].toObject().value("supportsReasoning").toBool(), false);
+        QCOMPARE(out[2].toObject().value("id").toString(), QStringLiteral("o4-mini"));
+        QCOMPARE(out[2].toObject().value("supportsReasoning").toBool(), true);
+
+        QCOMPARE(ModelListFetcher::normaliseChatGpt(QJsonArray{}).size(), 0);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestModelListFetcher)
