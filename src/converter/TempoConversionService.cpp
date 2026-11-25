@@ -337,6 +337,7 @@ TempoConversionResult TempoConversionService::convert(
     protocol->startNewAction(actionLabel);
 
     int affected = 0;
+    const int oldEndTick = file->endTick();
     int tempoRemoved = 0;
     int tempoInserted = 0;
 
@@ -433,6 +434,12 @@ TempoConversionResult TempoConversionService::convert(
         }
     }
 
+    // The file's own length is scaled with the whole project as well: left as it
+    // was, the tail after the last note kept its ticks and changed its time, so
+    // the song no longer lasted as long as before (one undo step with the rest).
+    if (options.scope == TempoConversionScope::WholeProject) {
+        file->setEndTick(static_cast<int>(scaledTick(oldEndTick, scale)));
+    }
     file->calcMaxTime();
     protocol->endAction();
 

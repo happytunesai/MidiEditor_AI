@@ -34,7 +34,7 @@ double detectSourceBpm(MidiFile *file) {
         return 120.0;
     }
     int bestTick = -1;
-    int bpm = 120;
+    double bpm = 120.0;
     for (auto it = events->begin(); it != events->end(); ++it) {
         if (it.key() < 0) {
             continue;
@@ -42,11 +42,14 @@ double detectSourceBpm(MidiFile *file) {
         if (bestTick < 0 || it.key() < bestTick) {
             if (auto *tc = dynamic_cast<TempoChangeEvent *>(it.value())) {
                 bestTick = it.key();
-                bpm = tc->beatsPerQuarter();
+                // the exact stored tempo, not the truncated whole-number BPM
+                // (666667 us is 89.99996 and shows as 90.00, not 89)
+                const int us = tc->microsPerQuarter();
+                bpm = us > 0 ? 60000000.0 / us : double(tc->beatsPerQuarter());
             }
         }
     }
-    return static_cast<double>(bpm);
+    return bpm;
 }
 
 } // namespace

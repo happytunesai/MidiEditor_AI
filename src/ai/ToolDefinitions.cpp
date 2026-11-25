@@ -3518,25 +3518,30 @@ QJsonObject ToolDefinitions::execConvertTempoPreserveDuration(const QJsonObject 
     } else {
         QMultiMap<int, MidiEvent *> *tempoMap = file->tempoEvents();
         int bestTick = -1;
-        int bpm = 0;
+        double bpm = 0.0;
         if (tempoMap) {
             for (auto it = tempoMap->begin(); it != tempoMap->end(); ++it) {
                 if (it.key() < 0) continue;
                 if (bestTick < 0 || it.key() < bestTick) {
                     if (auto *tc = dynamic_cast<TempoChangeEvent *>(it.value())) {
                         bestTick = it.key();
-                        bpm = tc->beatsPerQuarter();
+                        // the exact stored tempo: the whole-number BPM is truncated
+                        // (666667 us is 89.99996, not 89), and the conversion factor
+                        // built from it stretched the piece by over one percent
+                        const int us = tc->microsPerQuarter();
+                        bpm = us > 0 ? qRound64(60000000.0 / us * 10000.0) / 10000.0
+                                     : double(tc->beatsPerQuarter());
                     }
                 }
             }
         }
-        if (bpm <= 0) {
+        if (bpm <= 0.0) {
             result["success"] = false;
             result["error"] = QStringLiteral("Could not auto-detect the source tempo (no tempo "
                                              "event found) - pass sourceBpm explicitly.");
             return result;
         }
-        opts.sourceBpm = static_cast<double>(bpm);
+        opts.sourceBpm = bpm;
         result["detectedSourceBpm"] = opts.sourceBpm;
     }
 

@@ -99,6 +99,10 @@
 .video-embed iframe { border: 1px solid var(--border); border-radius: 8px; max-width: 100%; }
 .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
 .video-grid .video-embed { margin: 0; }
+.example { margin: 0 0 2.25rem; }
+.builds-on { font-size: 0.85em; color: var(--text-muted); margin: 0.1rem 0 0.2rem; }
+.builds-on a { color: var(--accent); }
+.example-video { width: 100%; max-width: 1200px; height: auto; display: block; margin: 0 auto; background: #000; border: 1px solid var(--border); border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -147,7 +151,7 @@
 <h1 id="prompt-examples">Prompt Examples</h1>
 
 <p>
-Real-world examples showing what MidiPilot can do. Each prompt below has been tested with actual AI models. Copy them, adapt them, or use them as inspiration for your own creations.
+Real examples of what MidiPilot does with a prompt. Every example below was run in MidiPilot&rsquo;s Agent mode with OpenAI&rsquo;s gpt-6.1-sol at medium reasoning effort: the clip shows the run (sped up where it took longer), and the MIDI file and the audio are what it produced. Many examples build on the one before - each says which. Copy the prompts, adapt them, or use them as a starting point for your own.
 </p>
 
 <div class="category-grid">
@@ -183,60 +187,51 @@ Real-world examples showing what MidiPilot can do. Each prompt below has been te
 
 <hr>
 
-<!-- ------------------- FEATURED EXAMPLE ------------------- -->
+<!-- ------------------- FEATURED ------------------- -->
 
 <h2 id="featured">&#x2B50; Featured: Metal Mozart</h2>
 
 <p>
-This example demonstrates MidiPilot&rsquo;s Agent mode at full power - composing a complete multi-track arrangement from a single prompt using Gemini 2.5 Flash.
+One prompt, a complete multi-track arrangement: MidiPilot&rsquo;s Agent mode plans the song, creates a track per instrument, sets the tempo and writes every part step by step. The follow-up prompts keep working on the same file.
 </p>
 
+<div class="example" id="ex-metal-mozart">
 <div class="prompt-box">
-<span class="label">Prompt</span>
-<blockquote>Create a metal version of Mozart&rsquo;s Eine kleine Nachtmusik with shredding guitars, bass, strings, and a drum kit. Make it 20 measures long, with a guitar solo in the middle.</blockquote>
+<span class="label">Full arrangement</span>
+<blockquote>Create a metal version of Mozart's Eine kleine Nachtmusik with shredding guitars, bass, strings, and a drum kit. Make it 20 measures long, with a guitar solo in the middle.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<video autoplay loop muted playsinline loading="lazy" width="900" aria-label="MidiPilot Agent mode composing Metal Mozart">
-    <source src="screenshots/MidiPilot_Agent_run.webm" type="video/webm">
-    <img src="screenshots/MidiPilot_Agent_run.gif" alt="MidiPilot Agent mode composing Metal Mozart" width="900" loading="lazy">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Full arrangement">
+  <source src="screenshots/prompt-examples/metal-mozart.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/metal-mozart.webm">Download the clip</a>
 </video>
-<div class="caption">Agent mode: multi-step composition with Gemini 2.5 Flash - creating tracks, setting tempo, inserting notes</div>
+<div class="caption">A 20-bar metal arrangement at 164 BPM: Mozart's theme on distorted lead guitar, a shred solo in bars 9-12, power-chord rhythm guitar, metal bass, orchestral strings and a double-kick drum kit - five tracks from one prompt.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/metal-mozart.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/metal-mozart.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/metal-mozart.mp3">Download MP3</a></div>
+</div>
 </div>
 
-<p>
-The AI executes multiple tool calls iteratively - creating tracks for each instrument, setting tempo to 160+ BPM, inserting note patterns, and building the arrangement step by step. The status bar shows real-time progress with tool call counts.
-</p>
-
-<div class="screenshot-row">
-<img src="screenshots/midipilot-promt-example.png" alt="Non-streaming Agent run for the Metal Mozart prompt" width="420">
-<img src="screenshots/midipilot-example.png" alt="Second non-streaming Agent run for the Metal Mozart prompt" width="420">
+<div class="example" id="ex-metal-mozart-harmony">
+<div class="prompt-box">
+<span class="label">Follow-up: harmony and outro</span>
+<div class="builds-on">Continues <a href="#ex-metal-mozart">Full arrangement</a></div>
+<blockquote>Add a second lead guitar on its own track that harmonizes the guitar solo a third above, and end the song with a two-bar outro: a final power chord with a cymbal crash, held to the end.</blockquote>
 </div>
-<div class="caption">Two non-streaming Agent-mode captures of the same Metal Mozart prompt, showing the prompt bubble, completed tool checklist, and generated piano-roll arrangement.</div>
-
-<h3>&#x1F3AC; Video: Full Agent Run</h3>
-<p>Watch the complete agent run from prompt to finished composition:</p>
-<div class="video-embed">
-<iframe width="560" height="315" src="https://www.youtube.com/embed/WHIBkxMWnIo?si=iMgloosJ3gzAQiF1" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Follow-up: harmony and outro">
+  <source src="screenshots/prompt-examples/metal-mozart-harmony.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/metal-mozart-harmony.webm">Download the clip</a>
+</video>
+<div class="caption">A second lead guitar harmonizes the shred solo a diatonic third above, and the ending grows into a two-bar G5 power-chord outro with a cymbal crash.</div>
 </div>
-<div class="caption">Full agent run: single prompt &rarr; 5 tracks &rarr; 20 measures of Metal Mozart</div>
-
-<h3>&#x1F50A; Audio Preview</h3>
-<p>Hear the result - the MIDI output played back through GM instruments:</p>
-<div class="video-embed">
-<iframe width="560" height="315" src="https://www.youtube.com/embed/CISOpY56lIA?si=9Dn09rXFBo9Y3w_8" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/metal-mozart-harmony.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/metal-mozart-harmony.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/metal-mozart-harmony.mp3">Download MP3</a></div>
 </div>
-
-<h3>&#x1F3B8; Follow-Up: Adding a Guitar Solo</h3>
-<p>After the initial composition, a follow-up prompt adds a shredding guitar solo in the middle section:</p>
-<div class="video-embed">
-<iframe width="560" height="315" src="https://www.youtube.com/embed/D84VBzjHMAQ?si=Nfp4Y5wm5JPC77WW" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-</div>
-
-<h3>&#x1F3B6; Follow-Up: Adding Harmony</h3>
-<p>Another follow-up prompt enriches the arrangement with additional harmony parts:</p>
-<div class="video-embed">
-<iframe width="560" height="315" src="https://www.youtube.com/embed/K9vzuNST82A?si=gk4thBBcJ3Y5Qsbr" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 </div>
 
 <div class="tip">
@@ -251,54 +246,99 @@ The AI executes multiple tool calls iteratively - creating tracks for each instr
 
 <p>MidiPilot can compose full pieces from scratch. Be specific about tempo, key, instruments, length, and style for best results.</p>
 
+<div class="example" id="ex-piano-melody-c">
 <div class="prompt-box">
 <span class="label">Basic composition</span>
 <blockquote>Compose a 4-bar piano melody in C major at 120 BPM</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/midipilot-compose-piano.png" alt="4-bar piano melody composed by MidiPilot" width="900">
-<div class="caption">Result: 4-bar C major melody at 120 BPM composed with Gemini 3.1 Pro</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Basic composition">
+  <source src="screenshots/prompt-examples/piano-melody-c.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-melody-c.webm">Download the clip</a>
+</video>
+<div class="caption">A 4-bar C major melody at 120 BPM with a rising phrase and a resolved ending on C.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-melody-c.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-melody-c.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-melody-c.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-jazz-waltz">
 <div class="prompt-box">
 <span class="label">Multi-instrument</span>
 <blockquote>Create an 8-bar jazz waltz in Bb major with piano, upright bass, and brushed drums. Use a I-vi-ii-V progression.</blockquote>
 </div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Multi-instrument">
+  <source src="screenshots/prompt-examples/jazz-waltz.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/jazz-waltz.webm">Download the clip</a>
+</video>
+<div class="caption">An 8-bar jazz waltz in 3/4: piano with jazz voicings, upright bass and brushed drums over Bbmaj7 - Gm7 - Cm7 - F7, played twice.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/jazz-waltz.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/jazz-waltz.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/jazz-waltz.mp3">Download MP3</a></div>
+</div>
+</div>
 
+<div class="example" id="ex-lofi-beat">
 <div class="prompt-box">
 <span class="label">Genre-specific</span>
 <blockquote>Write a 16-bar lo-fi hip hop beat at 85 BPM with jazzy piano chords, a mellow bass, and vinyl-style drums. Add a Rhodes pad for atmosphere.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/midipilot-lofi.png" alt="Lo-fi hip hop beat composed by MidiPilot" width="900">
-<div class="caption">Result: 16-bar lo-fi beat with jazzy piano, bass, drums, and atmospheric pad</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Genre-specific">
+  <source src="screenshots/prompt-examples/lofi-beat.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/lofi-beat.webm">Download the clip</a>
+</video>
+<div class="caption">A 16-bar lo-fi beat at 85 BPM: jazzy piano chords in C minor, mellow bass, a Rhodes pad and swung vinyl-style drums with a resolving ending.</div>
 </div>
-
 <div class="audio-box">
 <div class="audio-label">&#x1F50A; Listen</div>
-<audio controls preload="none"><source src="wav/MidiEditro_AI-lo-fi.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/MidiEditro_AI-lo-fi.mid">Download MIDI</a> &middot; <a href="wav/MidiEditro_AI-lo-fi.wav">Download WAV</a></div>
+<audio controls preload="none"><source src="wav/prompt-examples/lofi-beat.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/lofi-beat.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/lofi-beat.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-baroque-invention">
 <div class="prompt-box">
 <span class="label">Classical</span>
 <blockquote>Compose a 12-bar Baroque-style invention for two voices (right hand and left hand) in D minor. Use counterpoint with imitation at the octave.</blockquote>
 </div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Classical">
+  <source src="screenshots/prompt-examples/baroque-invention.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/baroque-invention.webm">Download the clip</a>
+</video>
+<div class="caption">A 12-bar two-voice invention in D minor: the opening theme is imitated an octave lower one bar later, with a closing cadence - right and left hand on separate tracks.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/baroque-invention.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/baroque-invention.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/baroque-invention.mp3">Download MP3</a></div>
+</div>
+</div>
 
+<div class="example" id="ex-chiptune">
 <div class="prompt-box">
 <span class="label">Game music</span>
 <blockquote>Create a retro 8-bit game soundtrack: 16 bars at 140 BPM in E minor with a square-wave lead melody, arpeggiated chords, and a simple bass line. Use channels 0-2.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/8-bit-game-soundtrack.png" alt="8-bit game soundtrack composed by MidiPilot" width="900">
-<div class="caption">Result: 16-bar retro game soundtrack with lead, arpeggiated chords, and bass line</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Game music">
+  <source src="screenshots/prompt-examples/chiptune.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/chiptune.webm">Download the clip</a>
+</video>
+<div class="caption">A 16-bar 8-bit soundtrack at 140 BPM in E minor: square-wave lead, arpeggiated chords and bass on channels 0-2.</div>
 </div>
-
-<div class="tip">
-<b>Download:</b> <a href="midi/8-bit-game-soundtrack.mid">MIDI file</a> - This file is also used in the editing examples below.
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/chiptune.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/chiptune.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/chiptune.mp3">Download MP3</a></div>
+</div>
 </div>
 
 <hr>
@@ -307,95 +347,145 @@ The AI executes multiple tool calls iteratively - creating tracks for each instr
 
 <h2 id="editing">&#x270F;&#xFE0F; Editing &amp; Transforming</h2>
 
-<p>Transform existing MIDI data with natural language. MidiPilot can read the current file state and apply targeted modifications.</p>
+<p>Transform existing MIDI data with natural language. MidiPilot reads the current file and applies targeted changes. The examples below continue the 8-bit soundtrack and the Metal Mozart arrangement from above, and start a small piano piece that the next sections build on.</p>
 
+<div class="example" id="ex-chiptune-lift">
 <div class="prompt-box">
-<span class="label">Transpose</span>
-<blockquote>Transpose all notes on Track 1 up by a perfect fifth</blockquote>
+<span class="label">Transpose a passage</span>
+<div class="builds-on">Continues <a href="#ex-chiptune">Game music</a></div>
+<blockquote>Transpose the lead melody in bars 9-16 up a perfect fifth so the second half lifts. Leave the chords and the bass as they are.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/8-bit-game-soundtrack_fifth.png" alt="Transposed track up by a perfect fifth" width="900">
-<div class="caption">Result: Lead melody transposed up by a perfect fifth (+7 semitones)</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Transpose a passage">
+  <source src="screenshots/prompt-examples/chiptune-lift.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/chiptune-lift.webm">Download the clip</a>
+</video>
+<div class="caption">The lead melody of bars 9-16 moves up a perfect fifth (+7 semitones); chords, bass and bars 1-8 stay as they were.</div>
 </div>
-
-<div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (after transpose)</div>
-<audio controls preload="none"><source src="wav/8-bit-game-soundtrack_fith.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/8-bit-game-soundtrack_fith.mid">Download MIDI</a> &middot; <a href="wav/8-bit-game-soundtrack_fith.wav">Download WAV</a></div>
-</div>
-
-<div class="prompt-box">
-<span class="label">Transpose &amp; fit into range</span>
-<blockquote>The lead guitar sits too high to be playable. Move the whole track down one octave, and fold anything that is still outside C3-C6 back into that range by octaves. Tell me if any note had to stay where it was.</blockquote>
-</div>
-
-<div class="prompt-box">
-<span class="label">Velocity</span>
-<blockquote>Set all note velocities on the drum track to 100, except hi-hats which should be 70</blockquote>
-</div>
-
-<div class="screenshot-single">
-<img src="screenshots/8-bit-game-soundtrack_velocities.png" alt="Drum velocities adjusted" width="900">
-<div class="caption">Result: Drum velocities set to 100, hi-hats at 70</div>
-</div>
-
-<div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (after velocity edit)</div>
-<audio controls preload="none"><source src="wav/8-bit-game-soundtrack_velocities.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/8-bit-game-soundtrack_velocities.mid">Download MIDI</a> &middot; <a href="wav/8-bit-game-soundtrack_velocities.wav">Download WAV</a></div>
-</div>
-
-<div class="prompt-box">
-<span class="label">Restructure</span>
-<blockquote>Copy measures 1-4 and paste them at measure 9. Then copy measures 5-8 and paste at measure 13 to create an AABB form.</blockquote>
-</div>
-
-<div class="screenshot-single">
-<img src="screenshots/8-bit-game-soundtrack_measures.png" alt="AABB form restructured" width="900">
-<div class="caption">Result: Song restructured into AABB form - measures duplicated and rearranged</div>
-</div>
-
-<div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (AABB form)</div>
-<audio controls preload="none"><source src="wav/8-bit-game-soundtrack_measures.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/8-bit-game-soundtrack_measures.mid">Download MIDI</a> &middot; <a href="wav/8-bit-game-soundtrack_measures.wav">Download WAV</a></div>
-</div>
-
-<div class="prompt-box">
-<span class="label">Humanize</span>
-<blockquote>Add slight timing and velocity variations to the piano part to make it sound more human. Keep it subtle - no more than &plusmn;10 ticks and &plusmn;15 velocity.</blockquote>
-</div>
-
-<div class="screenshot-single">
-<img src="screenshots/piano_velocity_variations.png" alt="Humanized piano with velocity variations" width="900">
-<div class="caption">Result: Subtle timing offsets and velocity variations applied to the piano part</div>
-</div>
-
 <div class="audio-box">
 <div class="audio-label">&#x1F50A; Listen</div>
-<audio controls preload="none"><source src="wav/midieditor_ai_piano_piece.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/midieditor_ai_piano_piece.mid">Download MIDI</a> &middot; <a href="wav/midieditor_ai_piano_piece.wav">Download WAV</a></div>
+<audio controls preload="none"><source src="wav/prompt-examples/chiptune-lift.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/chiptune-lift.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/chiptune-lift.mp3">Download MP3</a></div>
+</div>
 </div>
 
-<div class="tip">
-<b>Download:</b> <a href="midi/piano_velocity_variations.mid">MIDI file</a> (humanized)
+<div class="example" id="ex-chiptune-drums">
+<div class="prompt-box">
+<span class="label">Add drums with velocities</span>
+<div class="builds-on">Continues <a href="#ex-chiptune-lift">Transpose a passage</a></div>
+<blockquote>Add a chiptune drum track on channel 9: kick on 1 and 3, snare on 2 and 4, closed hi-hat on every eighth note. Then set all drum velocities to 100, except the hi-hats, which should be 70.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Add drums with velocities">
+  <source src="screenshots/prompt-examples/chiptune-drums.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/chiptune-drums.webm">Download the clip</a>
+</video>
+<div class="caption">A chiptune drum track on channel 9 across all 16 bars: kick and snare at velocity 100, closed hi-hats at 70.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/chiptune-drums.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/chiptune-drums.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/chiptune-drums.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-chiptune-aabb">
+<div class="prompt-box">
+<span class="label">Restructure</span>
+<div class="builds-on">Continues <a href="#ex-chiptune-drums">Add drums with velocities</a></div>
+<blockquote>Rearrange the song into a 32-bar AABB form: play bars 1-8 twice, then bars 9-16 twice. Keep every track in step.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Restructure">
+  <source src="screenshots/prompt-examples/chiptune-aabb.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/chiptune-aabb.webm">Download the clip</a>
+</video>
+<div class="caption">The song becomes a 32-bar AABB form: bars 1-8 twice, then bars 9-16 twice, with lead, arpeggios, bass and drums in step.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/chiptune-aabb.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/chiptune-aabb.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/chiptune-aabb.mp3">Download MP3</a></div>
+</div>
+</div>
+
+<div class="example" id="ex-metal-mozart-range">
+<div class="prompt-box">
+<span class="label">Fit into a playable range</span>
+<div class="builds-on">Continues <a href="#ex-metal-mozart-harmony">Follow-up: harmony and outro</a></div>
+<blockquote>The lead guitars sit too high to be playable. Fold every guitar note that is outside E2-E6 back into that range by octaves, and tell me which notes you moved.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Fit into a playable range">
+  <source src="screenshots/prompt-examples/metal-mozart-range.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/metal-mozart-range.webm">Download the clip</a>
+</video>
+<div class="caption">MidiPilot folds 100 guitar notes into E2-E6 by octaves and lists every note it moved, per guitar track.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/metal-mozart-range.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/metal-mozart-range.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/metal-mozart-range.mp3">Download MP3</a></div>
+</div>
+</div>
+
+<div class="example" id="ex-piano-g">
+<div class="prompt-box">
+<span class="label">The starting melody</span>
+<blockquote>Compose an 8-bar piano melody in G major at 90 BPM for the right hand only, singable, with a clear question-and-answer phrase.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: The starting melody">
+  <source src="screenshots/prompt-examples/piano-g.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g.webm">Download the clip</a>
+</video>
+<div class="caption">An 8-bar right-hand melody in G major at 90 BPM: a question phrase ending on D, an answer resolving to G.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g.mp3">Download MP3</a></div>
+</div>
+</div>
+
+<div class="example" id="ex-piano-g-human">
+<div class="prompt-box">
+<span class="label">Humanize</span>
+<div class="builds-on">Continues <a href="#ex-piano-g">The starting melody</a></div>
+<blockquote>Add slight timing and velocity variations to the piano part to make it sound more human. Keep it subtle - no more than +/-10 ticks and +/-15 velocity.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Humanize">
+  <source src="screenshots/prompt-examples/piano-g-human.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-human.webm">Download the clip</a>
+</video>
+<div class="caption">Subtle humanizing: timing shifts of -4 to +7 ticks and velocity changes of -4 to +5; pitches, lengths and tempo unchanged.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-human.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-human.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-human.mp3">Download MP3</a></div>
+</div>
+</div>
+
+<div class="example" id="ex-piano-g-extend">
 <div class="prompt-box">
 <span class="label">Extend</span>
-<blockquote>The melody on Track 1 is 8 bars. Extend it to 16 bars by developing the existing motifs - vary the rhythm and add passing tones in the second half.</blockquote>
+<div class="builds-on">Continues <a href="#ex-piano-g-human">Humanize</a></div>
+<blockquote>The melody is 8 bars. Extend it to 16 bars by developing the existing motifs - vary the rhythm and add passing tones in the second half.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/piano_extend.png" alt="Extended melody from 8 to 16 bars" width="900">
-<div class="caption">Result: Melody extended from 8 to 16 bars with rhythmic variation and passing tones</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Extend">
+  <source src="screenshots/prompt-examples/piano-g-extend.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-extend.webm">Download the clip</a>
+</video>
+<div class="caption">The melody grows to 16 bars: the first eight stay, the new half develops the motifs with varied rhythms, passing tones and a higher climax.</div>
 </div>
-
 <div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (extended to 16 bars)</div>
-<audio controls preload="none"><source src="wav/piano_extend.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/piano_extend.mid">Download MIDI</a> &middot; <a href="wav/piano_extend.wav">Download WAV</a></div>
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-extend.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-extend.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-extend.mp3">Download MP3</a></div>
+</div>
 </div>
 
 <hr>
@@ -404,64 +494,81 @@ The AI executes multiple tool calls iteratively - creating tracks for each instr
 
 <h2 id="harmony">&#x1F3B6; Harmony &amp; Theory</h2>
 
-<p>Let the AI analyze your music and add harmonically correct parts.</p>
+<p>Let the AI analyze your music and add harmonically fitting parts. Every example here works on the 16-bar G major melody from the editing section.</p>
 
-<div class="prompt-box">
-<span class="label">Chord analysis</span>
-<blockquote>Analyze the chord progression on the piano track and tell me the roman numeral analysis in the key of G major</blockquote>
-</div>
-
-<div class="screenshot-single">
-<img src="screenshots/Chord_analysis.png" alt="Chord progression analysis by MidiPilot" width="900">
-<div class="caption">Result: Roman numeral analysis of the piano chord progression in G major</div>
-</div>
-
+<div class="example" id="ex-piano-g-chords">
 <div class="prompt-box">
 <span class="label">Add chords</span>
-<blockquote>Add block chords to accompany the melody on Track 1. Use a new track called "Chords" on Channel 1. Follow standard voice leading.</blockquote>
+<div class="builds-on">Continues <a href="#ex-piano-g-extend">Extend</a></div>
+<blockquote>Add block chords to accompany the melody. Use a new track called "Chords" on channel 1 with a piano sound, and follow standard voice leading.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/piano_add_chords.png" alt="Block chords added to accompany melody" width="900">
-<div class="caption">Result: Block chord accompaniment with smooth voice leading on a new Chords track</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Add chords">
+  <source src="screenshots/prompt-examples/piano-g-chords.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-chords.webm">Download the clip</a>
+</video>
+<div class="caption">Block chords on a new Chords track (channel 1, piano) follow the melody's G major harmony with smooth inversions and shared tones.</div>
 </div>
-
 <div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (with added chords)</div>
-<audio controls preload="none"><source src="wav/piano_add_chords.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/piano_add_chords.mid">Download MIDI</a> &middot; <a href="wav/piano_add_chords.wav">Download WAV</a></div>
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-chords.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-chords.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-chords.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-piano-g-analysis">
 <div class="prompt-box">
-<span class="label">Reharmonize</span>
-<blockquote>Reharmonize the melody using jazz substitutions - try tritone subs, chromatic approach chords, and secondary dominants where appropriate</blockquote>
+<span class="label">Chord analysis</span>
+<div class="builds-on">Continues <a href="#ex-piano-g-chords">Add chords</a></div>
+<blockquote>Analyze the chord progression on the Chords track and give me the Roman numeral analysis in G major, bar by bar.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/piano_Reharmonize.png" alt="Reharmonized melody with jazz substitutions" width="900">
-<div class="caption">Result: Jazz reharmonization with tritone subs, secondary dominants, and chromatic approach chords</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Chord analysis">
+  <source src="screenshots/prompt-examples/piano-g-analysis.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-analysis.webm">Download the clip</a>
+</video>
+<div class="caption">MidiPilot answers with a bar-by-bar Roman numeral table of the Chords track - inversions included - and notes on the voicings. The document is not changed.</div>
+</div>
 </div>
 
-<div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (reharmonized)</div>
-<audio controls preload="none"><source src="wav/piano_Reharmonize.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/piano_Reharmonize.mid">Download MIDI</a> &middot; <a href="wav/piano_Reharmonize.wav">Download WAV</a></div>
-</div>
-
+<div class="example" id="ex-piano-g-counter">
 <div class="prompt-box">
 <span class="label">Countermelody</span>
-<blockquote>Write a countermelody for the existing melody on Track 1. Put it on a new track, stay in the same key, and use contrary motion where possible.</blockquote>
+<div class="builds-on">Continues <a href="#ex-piano-g-chords">Add chords</a></div>
+<blockquote>Write a countermelody for the main melody on a new track with a flute sound. Stay in the same key and use contrary motion where possible.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/piano_Countermelodys.png" alt="Countermelody with contrary motion" width="900">
-<div class="caption">Result: Countermelody on a new track using contrary motion against the main melody</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Countermelody">
+  <source src="screenshots/prompt-examples/piano-g-counter.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-counter.webm">Download the clip</a>
+</video>
+<div class="caption">A flute countermelody on its own track moves mostly against the piano melody, with softer dynamics so the tune stays in front.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-counter.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-counter.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-counter.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-piano-g-reharm">
+<div class="prompt-box">
+<span class="label">Reharmonize</span>
+<div class="builds-on">Continues <a href="#ex-piano-g-chords">Add chords</a></div>
+<blockquote>Reharmonize the Chords track using jazz substitutions - try tritone subs, chromatic approach chords, and secondary dominants where appropriate. Keep the melody unchanged.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Reharmonize">
+  <source src="screenshots/prompt-examples/piano-g-reharm.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-reharm.webm">Download the clip</a>
+</video>
+<div class="caption">The Chords track is reharmonized with Ab7 tritone substitutions, secondary dominants (B7 to Em, E7 to Am), chromatic approach chords and 9th/13th voicings; the melody is unchanged.</div>
+</div>
 <div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (with countermelody)</div>
-<audio controls preload="none"><source src="wav/piano_Countermelody.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/piano_Countermelody.mid">Download MIDI</a> &middot; <a href="wav/piano_Countermelody.wav">Download WAV</a></div>
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-reharm.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-reharm.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-reharm.mp3">Download MP3</a></div>
+</div>
 </div>
 
 <hr>
@@ -470,58 +577,106 @@ The AI executes multiple tool calls iteratively - creating tracks for each instr
 
 <h2 id="arrangement">&#x1F3BC; Arrangement &amp; Orchestration</h2>
 
-<p>Build up arrangements from existing parts or create full orchestrations.</p>
+<p>Build up arrangements from existing parts or turn a piece into something else.</p>
 
+<div class="example" id="ex-piano-g-bass">
 <div class="prompt-box">
-<span class="label">Add accompaniment</span>
-<blockquote>Add a walking bass line on a new track following the chord progression of the piano part. Use Channel 1 with acoustic bass (Program 32).</blockquote>
+<span class="label">Walking bass</span>
+<div class="builds-on">Continues <a href="#ex-piano-g-counter">Countermelody</a></div>
+<blockquote>Add a walking bass line on a new track following the chord progression. Use channel 3 with acoustic bass (program 32).</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/piano_accompaniment.png" alt="Walking bass line added" width="900">
-<div class="caption">Result: Walking bass line following the chord progression on a new track</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Walking bass">
+  <source src="screenshots/prompt-examples/piano-g-bass.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-bass.webm">Download the clip</a>
+</video>
+<div class="caption">A walking acoustic bass (channel 3, program 32) follows the chord progression with quarter notes, chromatic approaches and a held final G.</div>
 </div>
-
 <div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (with walking bass)</div>
-<audio controls preload="none"><source src="wav/piano_accompaniment.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/piano_accompaniment.mid">Download MIDI</a> &middot; <a href="wav/piano_accompaniment.wav">Download WAV</a></div>
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-bass.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-bass.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-bass.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-piano-g-drums">
 <div class="prompt-box">
-<span class="label">Drum pattern</span>
-<blockquote>Create a drum track on Channel 9 with a standard rock beat: kick on 1 and 3, snare on 2 and 4, hi-hat eighths. Add a crash on beat 1 of every 4th measure.</blockquote>
+<span class="label">Drum groove</span>
+<div class="builds-on">Continues <a href="#ex-piano-g-bass">Walking bass</a></div>
+<blockquote>Create a drum track on channel 9 with a light brushed groove that fits the walking bass. Add a crash on beat 1 of every 4th bar.</blockquote>
 </div>
-
 <div class="screenshot-single">
-<img src="screenshots/piano_drum.png" alt="Drum track added with rock beat" width="900">
-<div class="caption">Result: Drum track with kick, snare, hi-hat pattern and crash accents</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Drum groove">
+  <source src="screenshots/prompt-examples/piano-g-drums.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-drums.webm">Download the clip</a>
+</video>
+<div class="caption">A light brushed groove on channel 9 with soft snare, light kick and hi-hat accents; crashes on beat 1 of bars 4, 8, 12 and 16.</div>
 </div>
-
 <div class="audio-box">
-<div class="audio-label">&#x1F50A; Listen (with drums)</div>
-<audio controls preload="none"><source src="wav/piano_drum.wav" type="audio/wav"></audio>
-<div class="audio-links"><a href="midi/piano_drum.mid">Download MIDI</a> &middot; <a href="wav/piano_drum.wav">Download WAV</a></div>
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-drums.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-drums.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-drums.mp3">Download MP3</a></div>
+</div>
 </div>
 
-<div class="prompt-box">
-<span class="label">Double a part</span>
-<blockquote>Copy the melody from the Flute track onto a new track called Violin, then transpose that copy down an octave so the two play the same line in octaves. Leave the original untouched.</blockquote>
-</div>
-
+<div class="example" id="ex-piano-g-voices">
 <div class="prompt-box">
 <span class="label">Chords into separate voices</span>
-<blockquote>The piano track plays three-note chords. Split it voice by voice onto separate tracks - highest note first - so each line can be played by a single instrument, and name the new tracks after what they are.</blockquote>
+<div class="builds-on">Continues <a href="#ex-piano-g-chords">Add chords</a></div>
+<blockquote>The Chords track plays block chords. Split it voice by voice onto separate tracks - highest note first - so each line can be played by a single instrument, and name the new tracks after what they are.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Chords into separate voices">
+  <source src="screenshots/prompt-examples/piano-g-voices.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-voices.webm">Download the clip</a>
+</video>
+<div class="caption">The 21 block chords are split into three monophonic tracks - upper, middle and bass voice - each on its own channel, with pitches, timing and velocities kept.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-voices.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-voices.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-voices.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-piano-g-strings">
 <div class="prompt-box">
-<span class="label">Full orchestration</span>
-<blockquote>Take the piano melody on Track 1 and orchestrate it for strings: violins play the melody, violas play a harmony a third below, cellos play a simplified bass line, and double bass plays pedal tones on the root.</blockquote>
+<span class="label">Orchestrate for strings</span>
+<div class="builds-on">Continues <a href="#ex-piano-g-extend">Extend</a></div>
+<blockquote>Take the piano melody and orchestrate it for strings: violins play the melody, violas play a harmony a third below, cellos play a simplified bass line, and double bass plays pedal tones on the root.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Orchestrate for strings">
+  <source src="screenshots/prompt-examples/piano-g-strings.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-strings.webm">Download the clip</a>
+</video>
+<div class="caption">The melody is orchestrated for strings: violins on the melody, violas a diatonic third below, cellos on a simplified bass line, double basses on G pedal tones.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-strings.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-strings.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-strings.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-piano-g-bossa">
 <div class="prompt-box">
 <span class="label">Style transformation</span>
-<blockquote>Convert this classical piece into a bossa nova arrangement. Change the tempo to 130 BPM, add a bossa rhythm guitar pattern, a syncopated bass, and a light drum groove.</blockquote>
+<div class="builds-on">Continues <a href="#ex-piano-g-chords">Add chords</a></div>
+<blockquote>Turn this piece into a bossa nova arrangement. Change the tempo to 130 BPM, add a bossa rhythm guitar pattern, a syncopated bass, and a light drum groove.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Style transformation">
+  <source src="screenshots/prompt-examples/piano-g-bossa.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-bossa.webm">Download the clip</a>
+</video>
+<div class="caption">A bossa nova version at 130 BPM: a syncopated nylon-string guitar pattern, an acoustic bass on root and fifth, and a light hi-hat, cross-stick and kick groove under the original melody.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-bossa.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-bossa.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-bossa.mp3">Download MP3</a></div>
+</div>
 </div>
 
 <hr>
@@ -530,31 +685,50 @@ The AI executes multiple tool calls iteratively - creating tracks for each instr
 
 <h2 id="conversion">&#x1F504; MIDI Conversion &amp; Cleanup</h2>
 
-<p>Fix, reorganize, and clean up MIDI files.</p>
+<p>Fix, reorganize, and convert MIDI files.</p>
 
+<div class="example" id="ex-piano-g-180">
 <div class="prompt-box">
 <span class="label">Re-tempo without changing the sound</span>
-<blockquote>This part was written at 90 BPM but the project runs at 180. Move it to 180 BPM so the bars line up again, while it still takes exactly as long to play as it does now. Show me what would change before you touch anything.</blockquote>
+<div class="builds-on">Continues <a href="#ex-piano-g-extend">Extend</a></div>
+<blockquote>This piece runs at 90 BPM but has to join a project at 180 BPM. Move it to 180 BPM so the bars line up with the project, while it still takes exactly as long to play as it does now. Show me what would change before you touch anything.</blockquote>
+</div>
+<div class="prompt-box followup">
+<span class="label">Your answer to its question</span>
+<blockquote>Yes, apply it.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Re-tempo without changing the sound">
+  <source src="screenshots/prompt-examples/piano-g-180.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/piano-g-180.webm">Download the clip</a>
+</video>
+<div class="caption">MidiPilot first shows a preview - 90 to 180 BPM, 158 events with doubled positions and lengths, the playback length unchanged at 42.701 seconds - and applies it after the yes, as one undo step.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/piano-g-180.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/piano-g-180.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/piano-g-180.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-jazz-waltz-channels">
 <div class="prompt-box">
 <span class="label">Channel remap</span>
-<blockquote>Move all notes from Channel 0 to Channel 2, and reassign the drums from Channel 5 to Channel 9</blockquote>
+<div class="builds-on">Continues <a href="#ex-jazz-waltz">Multi-instrument</a></div>
+<blockquote>Move every part to a new channel: the piano to channel 4, the bass to channel 5, and keep the drums on channel 9. Keep each part's instrument.</blockquote>
 </div>
-
-<div class="prompt-box">
-<span class="label">Track split</span>
-<blockquote>This file has all notes on a single track. Split them into separate tracks by channel - one track per channel, named by their GM instrument.</blockquote>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Channel remap">
+  <source src="screenshots/prompt-examples/jazz-waltz-channels.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/jazz-waltz-channels.webm">Download the clip</a>
+</video>
+<div class="caption">The piano moves to channel 4 and the bass to channel 5, each keeping its instrument; the drums stay on channel 9. Notes, timing and velocities are unchanged.</div>
 </div>
-
-<div class="prompt-box">
-<span class="label">Cleanup</span>
-<blockquote>Remove all notes shorter than 10 ticks (ghost notes) and delete any empty tracks</blockquote>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/jazz-waltz-channels.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/jazz-waltz-channels.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/jazz-waltz-channels.mp3">Download MP3</a></div>
 </div>
-
-<div class="prompt-box">
-<span class="label">Range limit</span>
-<blockquote>Clamp all notes to the range C2-C7. Transpose any notes outside this range by octaves until they fit.</blockquote>
 </div>
 
 <hr>
@@ -564,36 +738,71 @@ The AI executes multiple tool calls iteratively - creating tracks for each instr
 <h2 id="ffxiv">&#x1F3AE; FFXIV Bard Performance</h2>
 
 <p>
-Enable the <b>FFXIV</b> checkbox before sending these prompts. MidiPilot will enforce Final Fantasy XIV Bard Performance rules: C3-C6 range, monophonic, max 8 tracks, tonal drum mapping. In Agent mode you can also just say what you want - MidiPilot can switch the mode on itself when a request is clearly about a bard performance.
+Enable the <b>FFXIV</b> checkbox before sending these prompts. MidiPilot then follows the Final Fantasy XIV Bard Performance rules: C3-C6 range, monophonic parts, at most 8 tracks, tonal drum mapping. In Agent mode you can also just say what you want - MidiPilot can switch the mode on itself when a request is clearly about a bard performance. These examples were recorded with the FFXIV SoundFont mode on, and their audio uses the FFXIV SoundFont.
 </p>
 
+<div class="example" id="ex-ffxiv-octet">
 <div class="prompt-box">
-<span class="label">Convert existing song</span>
-<blockquote>Convert this song into FFXIV Bard Performance Octet. Please add the following instruments: Flute, Violin, Harp, Lute, Piano, Snare Drum, Bass Drum, Cymbal.</blockquote>
+<span class="label">Convert an existing song</span>
+<div class="builds-on">Continues <a href="#ex-piano-g-drums">Drum groove</a></div>
+<blockquote>Convert this song into an FFXIV Bard Performance octet. Use these instruments: Flute, Violin, Harp, Lute, Piano, Snare Drum, Bass Drum, Cymbal.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Convert an existing song">
+  <source src="screenshots/prompt-examples/ffxiv-octet.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/ffxiv-octet.webm">Download the clip</a>
+</video>
+<div class="caption">The song becomes an eight-performer octet: Violin on the melody, Flute on the countermelody an octave lower, Harp and Piano sharing the harmony, Lute on the walking bass, and Snare Drum, Bass Drum and Cymbal as separate percussion parts - every note in C3-C6, no collisions, a peak voice load of 8 of 16.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/ffxiv-octet.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/ffxiv-octet.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/ffxiv-octet.mp3">Download MP3</a></div>
+</div>
 </div>
 
+<div class="example" id="ex-ffxiv-compose">
 <div class="prompt-box">
 <span class="label">Compose for FFXIV</span>
-<blockquote>Compose an 8-bar FFXIV bard-ready piece in A minor with harp melody, lute chords, and flute countermelody</blockquote>
+<blockquote>Compose an 8-bar FFXIV bard-ready piece in A minor with a harp melody, lute chords, and a flute countermelody.</blockquote>
 </div>
-
-<div class="prompt-box">
-<span class="label">Validate &amp; fix</span>
-<blockquote>Validate this file for FFXIV compliance and fix any issues you find</blockquote>
-</div>
-
 <div class="screenshot-single">
-<img src="screenshots/midipilot-ffxiv-validate.png" alt="FFXIV validation and auto-fix" width="900">
-<div class="caption">Agent mode validating FFXIV compliance - channel remapping, program changes, range verification</div>
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Compose for FFXIV">
+  <source src="screenshots/prompt-examples/ffxiv-compose.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/ffxiv-compose.webm">Download the clip</a>
+</video>
+<div class="caption">An 8-bar A minor piece at 108 BPM: a harp melody, two-note lute chords and a flute countermelody, with the FFXIV instruments and channels set up and every note in range.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/ffxiv-compose.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/ffxiv-compose.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/ffxiv-compose.mp3">Download MP3</a></div>
+</div>
 </div>
 
-<div class="tip">
-<b>Tip:</b> The FFXIV system prompt automatically configures the AI to follow all Bard Performance constraints. You don&rsquo;t need to repeat the rules in every prompt - just enable the checkbox.
+<div class="example" id="ex-ffxiv-validate">
+<div class="prompt-box">
+<span class="label">Validate & fix</span>
+<div class="builds-on">Continues <a href="#ex-ffxiv-octet">Convert an existing song</a></div>
+<blockquote>Validate this file for FFXIV compliance and fix any issues you find.</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Validate &amp; fix">
+  <source src="screenshots/prompt-examples/ffxiv-validate.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/ffxiv-validate.webm">Download the clip</a>
+</video>
+<div class="caption">The validator checks the octet - eight tracks with valid instrument names, every note in C3-C6, no collisions or stacked duplicates, a peak voice load of 8 of 16 - and finds nothing to fix, so the file stays as it is.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/prompt-examples/ffxiv-validate.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/prompt-examples/ffxiv-validate.mid">Download MIDI</a> &middot; <a href="wav/prompt-examples/ffxiv-validate.mp3">Download MP3</a></div>
+</div>
 </div>
 
 <hr>
 
-<!-- ------------------- EDITOR HELP ------------------- -->
+<!-- ------------------- EDITOR-HELP ------------------- -->
 
 <h2 id="editor-help">&#x2753; Questions About the Editor</h2>
 
@@ -604,19 +813,46 @@ page it used - so you can open that page and read on. Use plain &ldquo;how do I&
 language; you do not need to know what a feature is called.
 </p>
 
+<div class="example" id="ex-help-drum-split">
 <div class="prompt-box">
 <span class="label">How do I &hellip;</span>
 <blockquote>How do I split a GM drum kit into separate FFXIV drum tracks?</blockquote>
 </div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: How do I …">
+  <source src="screenshots/prompt-examples/help-drum-split.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/help-drum-split.webm">Download the clip</a>
+</video>
+<div class="caption">MidiPilot reads the FFXIV Drum Split page and walks through the dialog step by step, with a link to the page it used.</div>
+</div>
+</div>
 
+<div class="example" id="ex-help-voice-load">
 <div class="prompt-box">
 <span class="label">What does this do</span>
 <blockquote>What does the voice-load lane show me, and what should I do about a red peak in it?</blockquote>
 </div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: What does this do">
+  <source src="screenshots/prompt-examples/help-voice-load.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/help-voice-load.webm">Download the clip</a>
+</video>
+<div class="caption">The answer explains the lane's colours and marks and how to thin a red peak, citing the voice-load and Auto-Fit pages.</div>
+</div>
+</div>
 
+<div class="example" id="ex-help-theme">
 <div class="prompt-box">
 <span class="label">Where is the setting</span>
 <blockquote>Where do I change the colours of the editor, and can I make my own theme?</blockquote>
+</div>
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="MidiPilot running: Where is the setting">
+  <source src="screenshots/prompt-examples/help-theme.webm" type="video/webm">
+  <a href="screenshots/prompt-examples/help-theme.webm">Download the clip</a>
+</video>
+<div class="caption">MidiPilot points to Settings - Appearance, lists what can be changed there and says what the manual does not cover.</div>
+</div>
 </div>
 
 <div class="tip">
