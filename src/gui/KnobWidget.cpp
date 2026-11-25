@@ -30,6 +30,19 @@ double ringWidthFor(int knobSize) {
     return std::max(2.5, knobSize / 13.0);
 }
 
+// The caption's font: a little smaller than the value's. A font given in pixels
+// (a style sheet's "font-size: 12px") has no point size (-1), so it is scaled
+// in pixels instead of falling to the smallest size.
+QFont captionFont(const QFont &base) {
+    QFont small = base;
+    if (base.pointSizeF() > 0.0) {
+        small.setPointSizeF(std::max(6.5, base.pointSizeF() * 0.86));
+    } else if (base.pixelSize() > 0) {
+        small.setPixelSize(std::max(9, int(std::lround(base.pixelSize() * 0.86))));
+    }
+    return small;
+}
+
 #if QT_CONFIG(accessibility)
 // What assistive technology sees of a knob: a slider with its value, range
 // and step that can also be set - what the spin boxes and sliders the knobs
@@ -92,7 +105,8 @@ KnobWidget::KnobWidget(QWidget *parent) : QWidget(parent) {
 }
 
 QString KnobWidget::usageHint() {
-    return tr("Drag up or down, or use the wheel. Shift: finer. Double-click: default. Enter: type a value.");
+    // Shift belongs to the drag: a wheel step is already the smallest step a knob has
+    return tr("Drag up or down (Shift: finer), or use the wheel. Double-click: default. Enter: type a value.");
 }
 
 KnobWidget::KnobWidget(const QString &label, QWidget *parent) : KnobWidget(parent) {
@@ -101,6 +115,9 @@ KnobWidget::KnobWidget(const QString &label, QWidget *parent) : KnobWidget(paren
 
 double KnobWidget::snapped(double value, double minimum, double maximum, double step) {
     if (maximum < minimum) std::swap(minimum, maximum);
+    // NaN survives every step below (std::min/std::max hand it back): it would
+    // become the knob's value and stay through every later step
+    if (std::isnan(value)) return minimum;
     if (step > 0.0) value = minimum + std::round((value - minimum) / step) * step;
     return std::min(std::max(value, minimum), maximum);
 }
@@ -175,6 +192,9 @@ QString KnobWidget::valueText() const {
 }
 
 void KnobWidget::setValue(double value) {
+    // "nan" typed into the value field (or set from outside) is no number: the
+    // value stays as it is
+    if (std::isnan(value)) return;
     const double v = snapped(value, _min, _max, _step);
     if (v == _value) return;
     _value = v;
@@ -202,9 +222,7 @@ void KnobWidget::updateAccessible() {
 
 QSize KnobWidget::sizeHint() const {
     const QFontMetrics fm(font());
-    QFont small = font();
-    small.setPointSizeF(std::max(6.5, font().pointSizeF() * 0.86));
-    const QFontMetrics fs(small);
+    const QFontMetrics fs(captionFont(font()));
     // the widest value: the ends of the range and the special text
     int textWidth = std::max(fm.horizontalAdvance(QLocale().toString(_max, 'f', _decimals) + _suffix),
                              fm.horizontalAdvance(QLocale().toString(_min, 'f', _decimals) + _suffix));
@@ -298,8 +316,7 @@ void KnobWidget::paintEvent(QPaintEvent *) {
     p.setPen(text);
     if (!_edit) p.drawText(valueRect, Qt::AlignHCenter | Qt::AlignVCenter, valueText());
     if (!_label.isEmpty()) {
-        QFont small = font();
-        small.setPointSizeF(std::max(6.5, font().pointSizeF() * 0.86));
+        const QFont small = captionFont(font());
         p.setFont(small);
         QColor caption = text;
         caption.setAlphaF(isEnabled() ? 0.70 : 0.45);
@@ -369,8 +386,10 @@ void KnobWidget::wheelEvent(QWheelEvent *event) {
     }
     // A touchpad or a smooth wheel sends many events of a fraction of a notch:
     // they add up to full steps, the rest waits for the next event. A turn the
-    // other way starts counting anew.
-    const int delta = event->angleDelta().y();
+    // other way starts counting anew. macOS turns a wheel held with Shift into a
+    // sideways one: a purely sideways turn counts like an upright one.
+    const QPoint angle = event->angleDelta();
+    const int delta = angle.y() != 0 ? angle.y() : angle.x();
     if ((delta > 0 && _wheelRemainder < 0) || (delta < 0 && _wheelRemainder > 0)) {
         _wheelRemainder = 0;
     }
@@ -443,8 +462,10 @@ bool KnobWidget::eventFilter(QObject *watched, QEvent *event) {
             // field just closes. Its own context menu or another application
             // in front keep it for when the user comes back.
             const Qt::FocusReason reason = static_cast<QFocusEvent *>(event)->reason();
+            // A knob that is being disabled (a run starts) takes nothing: the
+            // field loses the focus then, but the user did not confirm a number.
             if (reason != Qt::PopupFocusReason && reason != Qt::ActiveWindowFocusReason) {
-                endEdit(_edit->isModified());
+                endEdit(isEnabled() && _edit->isModified());
             }
         }
     }
@@ -568,6 +589,12 @@ void KnobWidget::leaveEvent(QEvent *event) {
 }
 
 void KnobWidget::changeEvent(QEvent *event) {
+    if (event->type() == QEvent::EnabledChange && !isEnabled()) {
+        // A disabled knob gets no mouse release and takes no typed value: a drag
+        // in progress ends here and an open value field closes without writing.
+        _dragging = false;
+        endEdit(false);
+    }
     if (event->type() == QEvent::EnabledChange || event->type() == QEvent::PaletteChange
         || event->type() == QEvent::FontChange) {
         updateGeometry();

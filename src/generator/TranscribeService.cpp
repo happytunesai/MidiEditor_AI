@@ -148,6 +148,10 @@ size_t TranscribeService::samplesToReserve(qint64 milliseconds, int sampleRate) 
     return size_t(seconds) * size_t(sampleRate);
 }
 
+bool TranscribeService::isUsableSampleRate(int hertz) {
+    return hertz >= kMinSampleRate && hertz <= kMaxSampleRate;
+}
+
 void TranscribeService::appendMono(const void *data, qsizetype frames, int channels, int sampleFormat,
                                    std::vector<float> *mono) {
     if (!data || frames <= 0 || channels <= 0) return;
@@ -309,7 +313,9 @@ void TranscribeService::releaseDecoder() {
 }
 
 bool TranscribeService::isWindingDown() const {
-    return !_busy && _worker && _worker->isRunning();
+    // A worker whose result has been delivered only frees its memory (the model was
+    // unloaded before): a job started in answer to that result must not be refused.
+    return !_busy && _worker && _worker->isRunning() && !_workerReported;
 }
 
 void TranscribeService::onDurationKnown(qint64 milliseconds) {
@@ -341,6 +347,14 @@ void TranscribeService::onBufferReady() {
             const QAudioFormat format = buffer.format();
             if (_sampleRate == 0) {
                 _sampleRate = format.sampleRate();
+                if (_sampleRate > 0 && !isUsableSampleRate(_sampleRate)) {
+                    fail(tr("The recording's sample rate of %1 Hz is not one a recording has (%2 to %3 Hz) - the "
+                            "file may be damaged.")
+                             .arg(_sampleRate)
+                             .arg(kMinSampleRate)
+                             .arg(kMaxSampleRate));
+                    return;
+                }
                 // the sample rate was the missing half of the room to make (and a decoder
                 // may know the length without having said so)
                 onDurationKnown(_durationMs > 0 ? _durationMs : _decoder->duration());
@@ -390,7 +404,13 @@ QStringList TranscribeService::foundInstruments(const Result &result) {
 
 void TranscribeService::setResultDocument(QObject *document) {
     if (_resultDocument.data() == document) return;
+    if (_resultDocument)
+        disconnect(_resultDocument.data(), &QObject::destroyed, this, &TranscribeService::resultDocumentChanged);
     _resultDocument = document;
+    // Its tab closed: whoever follows the document hears it then, not at its next click.
+    // (Queued: the document is still being torn down when it says so.)
+    if (document)
+        connect(document, &QObject::destroyed, this, &TranscribeService::resultDocumentChanged, Qt::QueuedConnection);
     emit resultDocumentChanged();
 }
 
@@ -668,8 +688,8 @@ void TranscribeService::onDecoded() {
                 haveGrid = ok && found;
                 if (ok && !found) {
                     result.tempoNote = tr("%1 Written at %2 BPM in the recording's own time.")
-                                           .arg(why.isEmpty() ? tr("No beat was found.") : why)
-                                           .arg(request.bpm, 0, 'f', 1);
+                                           .arg(why.isEmpty() ? tr("No beat was found.") : why,
+                                                QString::number(request.bpm, 'f', 1));
                 }
             }
         }
@@ -876,6 +896,7 @@ void TranscribeService::onDecoded() {
         generator->setInterrupt(nullptr);   // the next job brings its own
         post([this, ok, error, result, evidence]() {
             _busy = false;
+            _workerReported = true;
             if (!ok) {
                 const QString why = error.isEmpty() ? tr("The transcription failed.") : error;
                 qCWarning(generatorLog).noquote() << "transcribe: failed -" << why;
@@ -904,5 +925,6 @@ void TranscribeService::onDecoded() {
     });
     connect(worker, &QThread::finished, worker, &QObject::deleteLater);
     _worker = worker;
+    _workerReported = false;
     worker->start(QThread::LowPriority);
 }

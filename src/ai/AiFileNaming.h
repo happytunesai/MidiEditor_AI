@@ -73,6 +73,12 @@ bool offersOverwrite(const QString &documentPath, const QString &mark);
 /// True when two paths name the same file (cleaned; case-insensitive on Windows).
 bool samePath(const QString &a, const QString &b);
 
+/// True for a path on another machine or a device path (\\server\share,
+/// //server/share, \\?\..., \\.\...), judged as text only. Asking the file
+/// system about such a path makes Windows log on to that machine with the
+/// user's account, so a path a language model passed is refused before that.
+bool isNetworkOrDevicePath(const QString &path);
+
 /// The user's side of "overwrite or copy" for one document (per tab).
 struct ExistingFileDecision {
     QString askedPath;    ///< the file the question was last put for

@@ -161,13 +161,17 @@ public:
     /** The longest recording taken (minutes). */
     static constexpr int kMaxMinutes = 60;
     static constexpr int kMaxReadings = 4;
+    /** The sample rates a recording may have (Hz). */
+    static constexpr int kMinSampleRate = 4000;
+    static constexpr int kMaxSampleRate = 384000;
 
     static TranscribeService *instance();
     ~TranscribeService() override;
 
     bool isBusy() const { return _busy; }
     /** A cancelled job's worker is still at its last step (a model that loads
-     *  cannot be interrupted): nothing else should start on the device yet. */
+     *  cannot be interrupted): nothing else should start on the device yet.
+     *  (A worker that has delivered its result is not winding down.) */
     bool isWindingDown() const;
     /** Starts a job; false with \a error when it cannot (busy, no model, no file). */
     bool start(const Request &request, QString *error);
@@ -277,6 +281,9 @@ public:
      *  \a milliseconds (0 when either is not known) - never more than ten
      *  minutes of it; a longer recording grows the buffer as it is read. */
     static size_t samplesToReserve(qint64 milliseconds, int sampleRate);
+    /** A recording of \a hertz is taken? Rates past any recording format's
+     *  come from a damaged file - and cost the resampler minutes of work. */
+    static bool isUsableSampleRate(int hertz);
 
 signals:
     void started();
@@ -313,6 +320,9 @@ private:
     QPointer<QObject> _resultDocument;
     QElapsedTimer _timer;
     QPointer<QThread> _worker;
+    /** The worker's result has arrived: it only frees its memory now, and
+     *  the next job need not wait for it. */
+    bool _workerReported = false;
     std::shared_ptr<std::atomic<bool>> _cancel;
     /** The job's stop request: the transcriber and the beat tracker have it,
      *  so a cancel ends a model run that is in flight. */

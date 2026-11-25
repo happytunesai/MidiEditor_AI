@@ -84,8 +84,7 @@ private:
     bool _hostActive = false;   ///< setActive(): the dock is open
     bool _shown = false;        ///< between a show and a hide event
     bool _active = false;       ///< both: the timer runs
-    bool _waiting = false;
-    QElapsedTimer _waitClock;
+    bool _waiting = false;      ///< a sample was asked for and has not answered yet
     QElapsedTimer _pauseClock;  ///< valid while no samples are taken
     int _ticks = 0;
     qint64 _vramScale = 0;  ///< graph scale when the GPU's total memory is unknown

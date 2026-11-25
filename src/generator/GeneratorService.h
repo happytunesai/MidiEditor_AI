@@ -339,7 +339,9 @@ public:
      *  \a asNewTracks into one new track per channel. One note per channel,
      *  pitch and onset (TrackImport::Options::oneNotePerOnset). \a actor
      *  prefixes the Protocol entry ("MidiPilot", "MidiPilotMCP (...)"; empty =
-     *  the MidiCreator tab). */
+     *  the MidiCreator tab). Refused for a job whose caller places its
+     *  variants itself (Job::owner) and during a live session (so is
+     *  applyRepitch(); openVariant() during a live session only). */
     QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks = false);
     /** Re-pitch jobs: the variant's new pitches on the selected notes of the
      *  origin document, one undo step (notes changed since are left alone).

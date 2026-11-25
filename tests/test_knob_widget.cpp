@@ -26,6 +26,10 @@
 #include <QObject>
 #include <QSignalSpy>
 #include <QStyleFactory>
+#include <QWheelEvent>
+
+#include <cmath>
+#include <limits>
 
 #include "../src/gui/KnobWidget.h"
 
@@ -426,6 +430,101 @@ private slots:
         // the field is closed by that Return and the knob has the focus again
         QTRY_VERIFY(knob->hasFocus());
         QTRY_VERIFY(!knob->findChild<QLineEdit *>());
+    }
+
+    void notANumberIsNoValue() {
+        // "nan" passes the number parsers: it must not become the value (it would
+        // stay through every later step and reach every listener)
+        QVERIFY(KnobWidget::snapped(std::nan(""), 1.0, 128.0, 1.0) == 1.0);
+        KnobWidget knob(QStringLiteral("Top-k"), nullptr);
+        knob.setRange(1, 128);
+        knob.setValue(20);
+        QSignalSpy changed(&knob, &KnobWidget::valueChanged);
+        knob.setValue(std::nan(""));
+        QCOMPARE(int(changed.size()), 0);
+        QCOMPARE(knob.value(), 20.0);
+        knob.setDefaultValue(std::nan(""));
+        QCOMPARE(knob.defaultValue(), 1.0);
+        // infinities are clamped to the ends of the range
+        knob.setValue(std::numeric_limits<double>::infinity());
+        QCOMPARE(knob.value(), 128.0);
+        knob.setValue(-std::numeric_limits<double>::infinity());
+        QCOMPARE(knob.value(), 1.0);
+
+        // typed into the value field
+        knob.setValue(20);
+        knob.resize(knob.sizeHint());
+        knob.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&knob));
+        knob.setFocus();
+        QTest::keyClick(&knob, Qt::Key_F2);
+        auto *edit = knob.findChild<QLineEdit *>();
+        QVERIFY(edit);
+        edit->setText(QStringLiteral("nan"));
+        QTest::keyClick(edit, Qt::Key_Return);
+        QCOMPARE(knob.value(), 20.0);
+        QTRY_VERIFY(!knob.findChild<QLineEdit *>());
+        knob.setValue(knob.value() + 1.0);   // steps still work
+        QCOMPARE(knob.intValue(), 21);
+    }
+
+    void sidewaysWheel() {
+        // a wheel turned with Shift arrives sideways on macOS: it still turns the knob
+        KnobWidget knob(QStringLiteral("A"), nullptr);
+        knob.setValue(10);
+        knob.resize(knob.sizeHint());
+        knob.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&knob));
+        knob.setFocus();
+        QTRY_VERIFY(knob.hasFocus());
+        QWheelEvent e(QPointF(knob.rect().center()), knob.mapToGlobal(QPointF(knob.rect().center())), QPoint(),
+                      QPoint(120, 0), Qt::NoButton, Qt::ShiftModifier, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(&knob, &e);
+        QVERIFY(e.isAccepted());
+        QCOMPARE(knob.intValue(), 11);
+    }
+
+    void disablingClosesTheValueField() {
+        // a knob disabled while a value is typed (a run starts) closes the field
+        // and takes nothing; a drag in progress ends
+        QWidget panel;
+        auto *layout = new QHBoxLayout(&panel);
+        auto *knob = new KnobWidget(QStringLiteral("Length"), &panel);
+        knob->setRange(0, 100);
+        knob->setValue(20);
+        auto *other = new QLineEdit(&panel);
+        layout->addWidget(knob);
+        layout->addWidget(other);
+        panel.show();
+        panel.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&panel));
+        knob->setFocus();
+        QTRY_VERIFY(knob->hasFocus());
+        QTest::keyClick(knob, Qt::Key_F2);
+        auto *edit = knob->findChild<QLineEdit *>();
+        QVERIFY(edit);
+        QTRY_VERIFY(edit->hasFocus());
+        QTest::keyClicks(edit, QStringLiteral("42"));
+        knob->setEnabled(false);
+        QTRY_VERIFY(!knob->findChild<QLineEdit *>());
+        QCOMPARE(knob->intValue(), 20);
+        knob->setEnabled(true);
+        QCOMPARE(knob->intValue(), 20);
+    }
+
+    void captionFollowsAPixelFont() {
+        // a font given in pixels has no point size: the caption is scaled in pixels
+        // instead of dropping to the smallest size
+        KnobWidget knob(QStringLiteral("Temperature"), nullptr);
+        QFont font = knob.font();
+        font.setPixelSize(30);
+        knob.setFont(font);
+        const QFontMetrics fm(font);
+        QFont caption = font;
+        caption.setPixelSize(26);
+        const int expected = 40 + 4 + fm.height() + QFontMetrics(caption).height();
+        QVERIFY2(knob.sizeHint().height() >= expected,
+                 qPrintable(QStringLiteral("%1 < %2").arg(knob.sizeHint().height()).arg(expected)));
     }
 
     void preview() {

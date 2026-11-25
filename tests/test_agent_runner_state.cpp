@@ -910,6 +910,66 @@ private slots:
         runner.cancel();
     }
 
+    // A call cut off at the output limit has arguments that are no JSON
+    // object: it must not run with {} (all-optional tools would act on their
+    // defaults). An empty argument string is a call without arguments.
+    void truncatedArguments_areRefusedAndNeverRun()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        QJsonObject reply = response({QStringLiteral("a_tool"), QStringLiteral("b_tool")});
+        QJsonObject message = reply.value(QStringLiteral("choices")).toArray().at(0).toObject()
+                                  .value(QStringLiteral("message")).toObject();
+        QJsonArray calls = message.value(QStringLiteral("tool_calls")).toArray();
+        const QStringList argTexts{QStringLiteral("{\"name\": \"Lead"), QString()};
+        for (int i = 0; i < calls.size(); ++i) {
+            QJsonObject call = calls.at(i).toObject();
+            QJsonObject fn = call.value(QStringLiteral("function")).toObject();
+            fn[QStringLiteral("arguments")] = argTexts.at(i);
+            call[QStringLiteral("function")] = fn;
+            calls[i] = call;
+        }
+        message[QStringLiteral("tool_calls")] = calls;
+        reply[QStringLiteral("choices")] = QJsonArray{QJsonObject{{QStringLiteral("message"), message}}};
+        emit client.responseReceived(QString(), reply);
+
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("b_tool")}));
+        QCOMPARE(completed.count(), 2);
+        const QJsonObject refused = completed.at(0).at(2).toJsonObject();
+        QCOMPARE(refused.value(QStringLiteral("success")).toBool(true), false);
+        QVERIFY(refused.value(QStringLiteral("error")).toString()
+                    .contains(QStringLiteral("not a valid JSON object")));
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        runner.cancel();
+    }
+
+    // A tool name the label table does not know is shown capped and without
+    // line breaks - it is the model's raw text.
+    void unknownToolName_stepLabelIsCleaned()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy started(&runner, &AgentRunner::stepStarted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        const QString wild = QStringLiteral("evil\nname") + QString(200, QLatin1Char('x'));
+        emit client.responseReceived(QString(), response({wild, QStringLiteral("a_tool")}));
+        QCOMPARE(started.count(), 2);
+        const QString label = started.at(0).at(1).toString();
+        QVERIFY(!label.contains(QLatin1Char('\n')));
+        QVERIFY(label.size() <= 90);
+        QCOMPARE(started.at(1).at(1).toString(), QStringLiteral("a_tool"));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool")}));
+        runner.cancel();
+    }
+
     void unlistedAsyncTool_isRefusedBeforeItStarts()
     {
         g_agentTools = {QStringLiteral("a_tool")}; // slow_tool is asynchronous, but not offered

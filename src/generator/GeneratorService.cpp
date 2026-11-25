@@ -858,6 +858,14 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
             return 0;
         }
     }
+    // Names and numbers together can come to more than the 15 pitched
+    // channels a prompt has: refused as the tools and the tab refuse it,
+    // instead of the extra instruments being dropped without a word.
+    if (programs.size() > 15) {
+        *error = tr("At most 15 instruments (%1 were asked for, names and program numbers together).")
+                     .arg(programs.size());
+        return 0;
+    }
 
     Job job;
     job.id = _nextId++;
@@ -890,6 +898,12 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         r.promptEvents = 512;
     }
     emit jobStarted(job.id);
+    if (_runningId != job.id) {
+        // a listener cancelled it from inside jobStarted (cancel() has ended
+        // the job): no backend is started for a job that no longer runs - its
+        // end would be taken for the next job's
+        return job.id;
+    }
     _orpheusJob = orpheusJob;
     if (_orpheusJob || nativeJob) {
         r.instrumentPrograms = programs;
@@ -1114,6 +1128,18 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
         return failure(tr("Variant %1 does not exist (the job has %2 variants).")
                            .arg(variantIndex + 1).arg(j->variants.size()));
     }
+    if (j->owner) {
+        // The Song Plan's build or MidiPilot's Creator placed its variant
+        // itself: inserting one again places a section twice or breaks a pick.
+        return failure(tr("Job %1 belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself - "
+                          "open the variant as a new document to look at it.").arg(jobId));
+    }
+    // During a live session every edit reaches the peers, and a viewer's
+    // insert would change only its own copy (the tab's Insert refuses too).
+    const QString live = liveSessionRefusal();
+    if (!live.isEmpty()) {
+        return failure(live);
+    }
     if (j->mode == MidiComposerBackend::Mode::Inpaint) {
         return applyRepitch(jobId, variantIndex, actor);
     }
@@ -1224,6 +1250,14 @@ QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QS
     if (j->mode != MidiComposerBackend::Mode::Inpaint || variantIndex < 0 || variantIndex >= j->pitches.size()) {
         return failure(tr("Variant %1 of job %2 has no new pitches.").arg(variantIndex + 1).arg(jobId));
     }
+    if (j->owner) {
+        return failure(tr("Job %1 belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself.")
+                           .arg(jobId));
+    }
+    const QString live = liveSessionRefusal(); // as insertVariant()
+    if (!live.isEmpty()) {
+        return failure(live);
+    }
     MidiFile *origin = j->origin;
     if (!origin) {
         return failure(tr("The source document of job %1 was closed - open the variant as a new "
@@ -1263,20 +1297,33 @@ QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QS
     for (const auto &c : changes) {
         finalPitch.insert(c.first, c.second);
     }
-    QList<QPair<NoteOnEvent *, int>> applied;
+    // Repeated until nothing changes: a note left out keeps its old pitch,
+    // which may be the new pitch of a note accepted before it (60->64 accepted,
+    // then 64->67 left out: both would sound 64).
     int collisions = 0;
-    for (const auto &c : changes) {
-        const int tick = c.first->midiTime();
-        QMultiMap<int, MidiEvent *> *map = origin->channel(c.first->channel())->eventMap();
-        bool clash = false;
-        for (auto it = map->find(tick); it != map->end() && it.key() == tick && !clash; ++it) {
-            NoteOnEvent *other = dynamic_cast<NoteOnEvent *>(it.value());
-            clash = other && other != c.first && finalPitch.value(other, other->note()) == c.second;
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (const auto &c : changes) {
+            if (!finalPitch.contains(c.first)) {
+                continue; // left out already
+            }
+            const int tick = c.first->midiTime();
+            QMultiMap<int, MidiEvent *> *map = origin->channel(c.first->channel())->eventMap();
+            bool clash = false;
+            for (auto it = map->find(tick); it != map->end() && it.key() == tick && !clash; ++it) {
+                NoteOnEvent *other = dynamic_cast<NoteOnEvent *>(it.value());
+                clash = other && other != c.first && finalPitch.value(other, other->note()) == c.second;
+            }
+            if (clash) {
+                finalPitch.remove(c.first);
+                ++collisions;
+                changed = true;
+            }
         }
-        if (clash) {
-            finalPitch.remove(c.first);
-            ++collisions;
-        } else {
+    }
+    QList<QPair<NoteOnEvent *, int>> applied;
+    for (const auto &c : changes) {
+        if (finalPitch.contains(c.first)) {
             applied.append(c);
         }
     }
@@ -1345,6 +1392,12 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
     }
     if (!mainWindow) {
         return failure(tr("Main window not available."));
+    }
+    // a live session keeps the editor on its one document: no new tab (the
+    // tab's Open refuses too)
+    const QString live = liveSessionRefusal();
+    if (!live.isEmpty()) {
+        return failure(live);
     }
     const QString title = tr("MidiCreator #%1 v%2").arg(jobId).arg(variantIndex + 1);
     QString error;

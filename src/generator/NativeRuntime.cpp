@@ -92,11 +92,13 @@ const HostedCommit kHostedCommits[] = {
 // gMutex guards the state below and is held only for a moment, so the window's questions
 // (status(), installed()) never wait. gLoadMutex keeps two loads apart - a load hashes up
 // to 290 MB, and nothing else waits for it.
-QMutex gMutex;
-QMutex gLoadMutex;
+// Never destroyed (made once, left at the end): a load that is still hashing when the editor
+// quits goes on on its worker thread while the static objects are torn down.
+QMutex &gMutex = *new QMutex;
+QMutex &gLoadMutex = *new QMutex;
 bool gLoaded = false;
 Kind gLoadedKind = Kind::None;
-QString gLoadedFolder;
+QString &gLoadedFolder = *new QString;
 
 /** One file of a package as it is on the disk now. */
 struct Stamp {
@@ -110,7 +112,7 @@ struct Damage {
     QList<Stamp> stamps;
     QString why;
 };
-QHash<QString, Damage> gDamaged;   // by folder key (guarded by gMutex)
+QHash<QString, Damage> &gDamaged = *new QHash<QString, Damage>;   // by folder key (guarded by gMutex); never destroyed
 
 QString kindName(Kind kind) {
     return kind == Kind::Gpu ? QStringLiteral("gpu") : QStringLiteral("cpu");

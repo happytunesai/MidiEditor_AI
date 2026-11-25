@@ -39,6 +39,9 @@ static const int JSONRPC_METHOD_NOT_FOUND = -32601;
 static const int JSONRPC_INVALID_PARAMS = -32602;
 static const int JSONRPC_INTERNAL_ERROR = -32603;
 
+// Largest header block accepted before its blank line arrives.
+static const int kMaxHeaderBytes = 64 * 1024;
+
 // ---------------------------------------------------------------------------
 // Construction / Destruction
 // ---------------------------------------------------------------------------
@@ -240,8 +243,15 @@ void McpServer::handleClient(QTcpSocket *socket) {
 
     // Check if we have a complete HTTP request (headers + body)
     int headerEnd = buf.indexOf("\r\n\r\n");
-    if (headerEnd < 0)
+    if (headerEnd < 0) {
+        // WHY: the body has its 1 MB limit below, but a client that never
+        // ends its header block made this buffer grow without bound.
+        if (buf.size() > kMaxHeaderBytes) {
+            sendErrorResponse(socket, 431, "Request header fields too large");
+            _pendingData.remove(socket);
+        }
         return;  // Wait for more data
+    }
 
     // Parse Content-Length to determine if body is complete
     HttpRequest req = parseHttpRequest(buf);
@@ -251,8 +261,15 @@ void McpServer::handleClient(QTcpSocket *socket) {
         return;
     }
 
-    // Check if we have the full body
-    int contentLength = req.headers.value("content-length", "0").toInt();
+    // Check if we have the full body. An unreadable length is a broken
+    // request, not an empty body.
+    bool lengthOk = false;
+    int contentLength = req.headers.value("content-length", "0").toInt(&lengthOk);
+    if (!lengthOk) {
+        sendErrorResponse(socket, 400, "Bad Request");
+        _pendingData.remove(socket);
+        return;
+    }
 
     // Reject oversized requests (MCP-006) - 1 MB limit
     if (contentLength < 0 || contentLength > 1048576) {
@@ -290,6 +307,10 @@ McpServer::HttpRequest McpServer::parseHttpRequest(const QByteArray &data) {
 
     // Parse headers
     for (int i = 1; i < lines.size(); ++i) {
+        // WHY: a bare CR or LF left inside a line would travel on in the
+        // value - the Origin header is echoed into the response headers.
+        if (lines[i].contains(QLatin1Char('\r')) || lines[i].contains(QLatin1Char('\n')))
+            return req;
         int colonPos = lines[i].indexOf(':');
         if (colonPos > 0) {
             QString key = lines[i].left(colonPos).trimmed().toLower();
@@ -764,7 +785,14 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         }
     }
 
-    if (!_file) {
+    // The window-level document tools below need no loaded document - opening
+    // or creating one is how a window without one gets it back.
+    const bool documentWindowTool = toolName == QStringLiteral("new_document")
+                                 || toolName == QStringLiteral("open_document")
+                                 || toolName == QStringLiteral("close_document")
+                                 || toolName == QStringLiteral("list_documents")
+                                 || toolName == QStringLiteral("switch_document");
+    if (!_file && !documentWindowTool) {
         QJsonObject result;
         QJsonArray content;
         QJsonObject textContent;
@@ -1432,11 +1460,16 @@ void McpServer::waitForJob(int jobId, const ReplyContext &reply, int seconds, bo
 }
 
 void McpServer::answerJobWaiters(int jobId) {
+    // WHY: taken out of the list before any is answered - writing an answer
+    // can drop its connection synchronously, and what runs from there must
+    // not find this loop half way through the list.
+    QList<JobWaiter> due;
     for (int i = int(_jobWaiters.size()) - 1; i >= 0; --i) {
-        if (_jobWaiters[i].jobId != jobId) {
-            continue;
+        if (_jobWaiters[i].jobId == jobId) {
+            due.append(_jobWaiters.takeAt(i));
         }
-        const JobWaiter waiting = _jobWaiters.takeAt(i);
+    }
+    for (const JobWaiter &waiting : due) {
         if (waiting.timer) {
             waiting.timer->stop();
             waiting.timer->deleteLater();

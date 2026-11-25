@@ -46,6 +46,7 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *pick
     root->addWidget(_title);
     _suggestion = new QLabel(this);
     _suggestion->setWordWrap(true);
+    _suggestion->setTextFormat(Qt::PlainText); // the language model's own words, never markup
     _suggestion->setVisible(false);
     root->addWidget(_suggestion);
 
@@ -415,8 +416,12 @@ void VariantPickDialog::useSelected() {
         setStatus(error, true);
         updateRow(variant);
         updateUi();
+        return;
     }
-    // done: the owner switches the window to waiting or hides it
+    // Kept: nothing waits for a pick any more - also while more runs fill
+    // the kept variant's end before the owner switches the window to waiting
+    // (or hides it), its buttons are off.
+    updateUi();
 }
 
 void VariantPickDialog::generateAgain() {

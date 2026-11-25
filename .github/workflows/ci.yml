@@ -204,6 +204,17 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "- [x] **Build** - Release" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: "\U0001F50E Check hosted ONNX Runtime files"
+        if: steps.detect.outputs.is_release == 'true'
+        shell: pwsh
+        run: |
+          # A release brings no ONNX Runtime: the model manager downloads the
+          # version the exe is built against. Every hosted file of that version
+          # must answer before the release goes out (same check as release.bat).
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check_runtime_assets.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "- [x] **Runtime** - hosted ONNX Runtime files answer" >> $env:GITHUB_STEP_SUMMARY
+
       # ── Package ────────────────────────────────────────
 
       - name: "\U0001F4CB Deploy Qt + \U0001F4E6 Package"
@@ -218,6 +229,8 @@ jobs:
           # QMediaPlayer/QMediaRecorder, so the ffmpeg media plugin is dead
           # weight. Verified: SID playback (SF2 + Emulation) and WAV/OGG/FLAC/MP3
           # export all work without it. The small windowsmediaplugin stays.
+          # Transcribe reads audio through QAudioDecoder; without this plugin it
+          # offers the formats Windows Media Foundation decodes (MP3, WAV, ...).
           Remove-Item build\bin\multimedia\ffmpegmediaplugin.dll -ErrorAction SilentlyContinue
           "- [x] **Trim** - removed unused Qt FFmpeg media backend (~15 MB)" >> $env:GITHUB_STEP_SUMMARY
 

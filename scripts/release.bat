@@ -72,9 +72,9 @@ REM --- CMake Build ---
 echo [3/6] Building Release...
 %CMAKE_EXE% --build build --config Release
 set BUILD_RESULT=%ERRORLEVEL%
-call :restore_build_settings
 if %BUILD_RESULT% neq 0 (
     echo ERROR: Build failed!
+    call :restore_build_settings
     popd
     pause
     exit /b 1
@@ -85,9 +85,15 @@ REM A release brings no ONNX Runtime: the model manager downloads the version th
 REM exe is built against from the project's releases. Every file of that version
 REM in kHosted (src\generator\NativeRuntime.cpp) has to answer there, or the
 REM download would only fail on a user's PC. Uses curl.exe (Windows 10 and later).
+REM The check reads the ONNX Runtime version from build\'s compile flags, so it runs
+REM before build\ gets its previous settings back: putting back a configuration
+REM without the generator rewrites those flags without the version, and the check
+REM would then pass without looking at anything.
 echo Checking the hosted ONNX Runtime downloads...
 powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\check_runtime_assets.ps1"
-if %ERRORLEVEL% neq 0 (
+set CHECK_RESULT=%ERRORLEVEL%
+call :restore_build_settings
+if %CHECK_RESULT% neq 0 (
     echo ERROR: Not every hosted ONNX Runtime file answers - publish all files of kHosted for this version first.
     popd
     pause

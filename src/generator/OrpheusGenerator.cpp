@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <string>
@@ -48,6 +49,22 @@ int OrpheusGenerator::sample(const float *logits, int vocab, float temperature, 
     if (idx.empty()) {
         idx.resize(size_t(vocab));
         std::iota(idx.begin(), idx.end(), 0);
+    }
+    if (idx.empty()) return 0;
+    // A logit that is not a finite number (an overflow in half precision) breaks
+    // the order the sorts below rely on and turns the softmax into NaN: an
+    // infinitely likely token is taken as it is, one that is not a number is
+    // never drawn. Finite logits go through untouched.
+    std::vector<float> finite;
+    for (int i : idx) {
+        if (std::isfinite(logits[i])) continue;
+        for (int k : idx)
+            if (logits[k] == INFINITY) return k;
+        finite.assign(logits, logits + vocab);
+        for (float &x : finite)
+            if (!std::isfinite(x)) x = std::numeric_limits<float>::lowest();
+        logits = finite.data();
+        break;
     }
     auto byLogit = [logits](int a, int c) { return logits[a] > logits[c]; };
     size_t keep = idx.size();
@@ -493,7 +510,8 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     // The graphics card's window is for the card: a model that runs on the
     // processor (also one that fell back there when it was loaded) reads the
     // processor's - the cache of ten variants and every step grow with it.
-    const int window = d->cuda ? s.window : qMin(s.window, int(kWindow));
+    // (never more than the model's reach: the start token and one token to write must fit too)
+    const int window = qMin(d->cuda ? s.window : qMin(s.window, int(kWindow)), kMaxLen - 2);
     const QVector<int> prime = windowed(primeIn.isEmpty() ? QVector<int>{kStart} : primeIn, qMax(16, window));
     const int B = qMax(1, s.batch), V = d->vocab;
     int T = qBound(1, s.tokens, kMaxLen - int(prime.size()) - 1);
@@ -596,8 +614,12 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
     const int B = qMax(1, s.batch);
     QVector<Masked> masked;
     for (const Masked &m : maskedIn)
-        if (m.index > 0 && m.index < tokens.size() && m.first <= m.last) masked << m;
-    std::sort(masked.begin(), masked.end(), [](const Masked &a, const Masked &c) { return a.index < c.index; });
+        if (m.index > 0 && m.index < tokens.size() && m.first >= 0 && m.first <= m.last && m.last < kVocab) masked << m;
+    std::stable_sort(masked.begin(), masked.end(), [](const Masked &a, const Masked &c) { return a.index < c.index; });
+    // one draw per position: a second entry for it would never be reached, nor any after it
+    masked.erase(std::unique(masked.begin(), masked.end(),
+                             [](const Masked &a, const Masked &c) { return a.index == c.index; }),
+                 masked.end());
     if (masked.isEmpty()) return QVector<QVector<int>>(B, tokens);
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->session) {

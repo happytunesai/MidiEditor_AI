@@ -107,6 +107,10 @@ QString GradioClient::apiPrefix() const {
 }
 
 bool GradioClient::busy() const {
+    // a repeat that waits for its pause is work in progress too
+    if (_waiting > 0) {
+        return true;
+    }
     for (const QPointer<QNetworkReply> &r : _replies) {
         if (r && r->isRunning()) {
             return true;
@@ -118,14 +122,13 @@ bool GradioClient::busy() const {
 QNetworkRequest GradioClient::makeRequest(const QUrl &url) const {
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("MidiEditor AI"));
+    // A redirect stays on the server's own origin: no request (the prompt
+    // upload included) and no token is led on to another host, port or scheme.
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::NoLessSafeRedirectPolicy);
+                         QNetworkRequest::SameOriginRedirectPolicy);
     request.setTransferTimeout(kJsonTimeoutMs);
     if (!_token.isEmpty() && sendsTokenTo(url, _root)) {
         request.setRawHeader("Authorization", "Bearer " + _token.toUtf8());
-        // and never on to another host
-        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                             QNetworkRequest::SameOriginRedirectPolicy);
     }
     return request;
 }
@@ -138,10 +141,15 @@ bool GradioClient::sendsTokenTo(const QUrl &url, const QUrl &root) {
         return false;
     }
     // The configured Space itself and the Hub's own API - not a host a server
-    // names in its answer (a file URL on another Space would get the token).
+    // names in its answer (a file URL on another Space would get the token),
+    // and not another port of the same host.
     const QString host = url.host().toLower();
-    return host == QLatin1String("huggingface.co")
-        || (root.scheme() == https && isHuggingFaceHost(root) && host == root.host().toLower());
+    const int port = url.port(443);
+    if (host == QLatin1String("huggingface.co")) {
+        return port == 443;
+    }
+    return root.scheme() == https && isHuggingFaceHost(root) && host == root.host().toLower()
+        && port == root.port(443);
 }
 
 QUrl GradioClient::apiUrl(const QString &path) const {
@@ -159,6 +167,7 @@ void GradioClient::trackReply(QNetworkReply *reply) {
 
 void GradioClient::cancel() {
     ++_generation;
+    _waiting = 0; // their timers still fire, but run nothing
     const QList<QPointer<QNetworkReply>> replies = _replies;
     _replies.clear();
     for (const QPointer<QNetworkReply> &r : replies) {
@@ -170,8 +179,13 @@ void GradioClient::cancel() {
 
 void GradioClient::later(int delayMs, std::function<void()> step) {
     const int gen = _generation;
+    ++_waiting;
     QTimer::singleShot(qMax(0, delayMs), this, [this, gen, step = std::move(step)]() {
-        if (gen == _generation && step) {
+        if (gen != _generation) {
+            return; // cancel() has forgotten it already
+        }
+        --_waiting;
+        if (step) {
             step();
         }
     });
@@ -484,6 +498,9 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         if (generation != _generation || state->finished) {
             return;
         }
+        // A message handler may cancel the call, or end the client: then no
+        // further event of this piece is looked at.
+        const QPointer<GradioClient> alive(this);
         for (const QByteArray &payload : takeSseData(state->buffer)) {
             const QJsonDocument doc = QJsonDocument::fromJson(payload);
             if (!doc.isObject()) {
@@ -500,14 +517,19 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
                     noteFailure(kind == QLatin1String("close_stream") || kind == QLatin1String("server_stopped")
                                     ? 0 : -1);
                 }
-                done(c.ok, c.data, c.error);
                 // The server closes the stream after close_stream anyway; drop
-                // it now so the connection is free for the next call.
+                // it now so the connection is free for the next call. Queued
+                // before done(): what done() sets off may end this client and
+                // its replies (a queued call to a deleted reply is dropped).
                 QMetaObject::invokeMethod(reply, "abort", Qt::QueuedConnection);
+                done(c.ok, c.data, c.error);
                 return;
             }
             if (msg.value(QStringLiteral("event_id")).toString() == eventId && onMessage) {
                 onMessage(msg);
+                if (!alive || generation != _generation) {
+                    return;
+                }
             }
         }
         // The complete events are gone: what is left is ONE unfinished event.
@@ -517,10 +539,10 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
             state->finished = true;
             state->buffer.clear();
             noteFailure(-1);
+            QMetaObject::invokeMethod(reply, "abort", Qt::QueuedConnection);
             done(false, QJsonArray(),
                  tr("The server sent more than %1 MB without completing a message.")
                      .arg(kMaxBodyBytes / (1024 * 1024)));
-            QMetaObject::invokeMethod(reply, "abort", Qt::QueuedConnection);
         }
     };
     connect(reply, &QNetworkReply::readyRead, this, [reply, state, pump]() {
@@ -532,6 +554,11 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
             // the finished handler gives, never fed to the event parser
             const QByteArray more = reply->readAll();
             state->buffer += more.left(qMax(qsizetype(0), qsizetype(kMaxServerTextBytes) - state->buffer.size()));
+            if (state->buffer.size() >= kMaxServerTextBytes) {
+                // all of it the message can use: the rest is not waited for
+                // (an endless error body would keep the call open for good)
+                QMetaObject::invokeMethod(reply, "abort", Qt::QueuedConnection);
+            }
             return;
         }
         state->buffer += reply->readAll();
@@ -550,25 +577,36 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         if (generation != _generation || state->finished) {
             return;
         }
-        state->buffer += reply->readAll();
-        // readyRead has moved an error answer's body into the buffer, and the
-        // pump below takes everything out that is not an event: what the
-        // server said about the failure ("Session not found") is kept first.
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QByteArray errorBody = status >= 400 ? state->buffer.left(kMaxServerTextBytes) : QByteArray();
-        if (status >= 400)
+        if (status >= 400) {
+            // readyRead has kept the start of the error answer's body: what
+            // the server said about the failure ("Session not found"). It is
+            // no stream - an event in it must not stand in for the answer.
+            state->buffer += reply->readAll();
+            const QByteArray errorBody = state->buffer.left(kMaxServerTextBytes);
             qCWarning(generatorLog).noquote() << "space: stream HTTP" << status << "-"
                                               << QString::fromUtf8(errorBody.left(200)).simplified();
+            state->finished = true;
+            noteFailure(status);
+            // (the reply may have been aborted once that start was in: the status
+            // is the answer, not the abort)
+            done(false, QJsonArray(),
+                 errorText(status, reply->errorString(), errorBody, reply->request().hasRawHeader("Authorization")));
+            return;
+        }
+        state->buffer += reply->readAll();
         // A last event without its trailing blank line still counts.
         state->buffer += "\n\n";
+        const QPointer<GradioClient> alive(this);
         pump();
-        if (state->finished) {
+        if (!alive || generation != _generation || state->finished) {
             return;
         }
         state->finished = true;
         if (reply->error() != QNetworkReply::NoError
                 && reply->error() != QNetworkReply::OperationCanceledError) {
-            const QString error = describeReplyError(reply, errorBody);
+            // no HTTP error (that is answered above): the connection failed
+            const QString error = describeReplyError(reply, QByteArray());
             noteFailure(failureStatusOf(reply));
             done(false, QJsonArray(), error);
         } else if (reply->error() == QNetworkReply::OperationCanceledError) {
@@ -892,8 +930,10 @@ QUrl GradioClient::fileUrl(const QJsonValue &fileData, const QUrl &root, const Q
 
 QString GradioClient::baseOf(const QUrl &root) {
     // QUrl::StripTrailingSlash keeps the "/" of a bare host URL
-    // ("https://x.hf.space/"), which made "...hf.space//gradio_api".
-    QString base = root.toString();
+    // ("https://x.hf.space/"), which made "...hf.space//gradio_api". A query
+    // or fragment of an address copied from the browser
+    // ("https://x.hf.space/?__theme=dark") would end up in front of the path.
+    QString base = root.adjusted(QUrl::RemoveQuery | QUrl::RemoveFragment).toString();
     while (base.endsWith(QLatin1Char('/'))) {
         base.chop(1);
     }
@@ -949,7 +989,10 @@ bool GradioClient::acceptsFileUrl(const QUrl &address, const QUrl &root) {
     if (localRoot && isLoopbackHost(url)) {
         return true;
     }
-    return url.host().toLower() == root.host().toLower();
+    // the server itself: its host, and its port - another port of the host
+    // is another server
+    const auto portOf = [](const QUrl &u) { return u.port(u.scheme() == QLatin1String("http") ? 80 : 443); };
+    return url.host().toLower() == root.host().toLower() && portOf(url) == portOf(root);
 }
 
 QUrl GradioClient::spaceRootOf(const QUrl &page) {

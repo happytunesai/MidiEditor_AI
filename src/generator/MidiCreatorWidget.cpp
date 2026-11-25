@@ -133,6 +133,7 @@ void MidiCreatorWidget::buildUi() {
 
     auto *spaceRow = new QHBoxLayout();
     _spaceStatus = new QLabel(tr("Space: not checked"), content);
+    _spaceStatus->setTextFormat(Qt::PlainText);  // carries a server's error text: never markup
     _spaceStatus->setWordWrap(true);
     auto *checkButton = new QPushButton(tr("Check"), content);
     checkButton->setToolTip(tr("Check whether the Space is running and read its models"));
@@ -1142,7 +1143,7 @@ void MidiCreatorWidget::onJobStarted(int jobId) {
         _cancelButton->setToolTip(cancelTip(ModelChoice::runsOnThisPc(job->request.model)));
     }
     if (job && job->source != tr("the MidiCreator tab")) {
-        setStatus(tr("%1 started a generation (job #%2)...").arg(job->source).arg(jobId));
+        setStatus(tr("%1 started a generation (job #%2)...").arg(job->source, QString::number(jobId)));
     }
 }
 

@@ -335,7 +335,27 @@ private:
     /** Stops a preview (and the song's playback): no edit under a playing song. */
     void stopPlayback();
     void finishSong();
+    /** Ends the build with \a error - after a "Generate Again" that could
+     *  not start its run, the waiting variants are offered again instead. */
     void fail(const QString &error);
+    /** What runSection() sets up for the section's run. "Generate Again"
+     *  keeps it: the waiting variants are placed with the setup they were
+     *  made with when they come back. */
+    struct SectionSetup {
+        bool composing = true;
+        int varyFrom = -1;
+        int varyKeepTicks = 0;
+        QSet<int> sectionChannels;
+        int runBars = 0;
+        int runVoices = 0;
+        QVector<double> songProfile;
+    };
+    SectionSetup sectionSetup() const;
+    void restoreSectionSetup(const SectionSetup &setup);
+    /** After a "Generate Again" that failed or could not start: the variants
+     *  that waited go back on offer with their setup (\a error is said);
+     *  false when there is nothing to offer (the build then ends). */
+    bool offerWaitingVariantsAgain(const QString &error);
     void onPlanResponse(const QString &content);
     void onPlanError(const QString &error);
     void onPickResponse(const QString &content);
@@ -385,6 +405,8 @@ private:
 
     bool _waitingForDevice = false;    ///< the section's run waits for this PC's processor or graphics card
     bool _regenerating = false;        ///< "Generate Again" runs: a failure offers the waiting variants again
+    SectionSetup _beforeRegenerate;    ///< the setup the waiting variants were made with
+    QString _regenerateError;          ///< why the last "Generate Again" brought them back
 
     // the user's pick
     bool _waitingForPick = false;

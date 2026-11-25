@@ -15,9 +15,10 @@ namespace {
 constexpr double kDrumHitBeats = 1.0 / 32.0;   // the original's length of a drum hit
 
 /** The key a note's track is made for: its program, drums as their own. A
- *  pitched note on the drum "program" belongs to the drums as well. */
+ *  pitched note on the drum "program" belongs to the drums as well; one on the
+ *  model's program past it (129) stays a pitched note, as the notes have it. */
 int trackKey(bool drum, int program) {
-    return drum || program >= MuScriptorTokens::kDrumProgram ? MuScriptorTokens::kDrumProgram : program;
+    return drum || program == MuScriptorTokens::kDrumProgram ? MuScriptorTokens::kDrumProgram : program;
 }
 
 void appendVarLen(QByteArray &out, quint32 value) {
@@ -184,6 +185,14 @@ QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair
                 const auto prev = lastDrumOff.constFind(pitch);
                 if (prev != lastDrumOff.constEnd() && messages[prev.value()].tick > on) {
                     const int prevOn = messages[prev.value() - 1].tick;
+                    if (prevOn == on) {
+                        // struck twice at once: one note on the key, as long and as loud as
+                        // the longer and the louder of the two (a cut would leave one tick)
+                        messages[prev.value()].tick = std::max(messages[prev.value()].tick, off);
+                        messages[prev.value() - 1].velocity =
+                            std::max(messages[prev.value() - 1].velocity, velocityFor(n.votes, options));
+                        continue;
+                    }
                     messages[prev.value()].tick = std::max(prevOn + 1, on);
                 }
                 lastDrumOff[pitch] = int(messages.size()) + 1;
@@ -202,7 +211,8 @@ QByteArray writeTicks(const QList<TimedNote> &notes, const std::vector<std::pair
         if (!info.drums) {
             appendVarLen(track, 0);
             track.append(char(0xC0 | info.channel));
-            track.append(char(qBound(0, info.program, 127)));
+            // a program past General MIDI's (the model's 129) sounds as a piano, not as the last one
+            track.append(char(info.program >= 0 && info.program <= 127 ? info.program : 0));
         }
         int at = 0;
         for (const Message &m : messages) {

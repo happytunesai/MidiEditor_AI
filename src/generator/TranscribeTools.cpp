@@ -608,6 +608,12 @@ std::function<void()> TranscribeTools::startComparison(const Comparison &given, 
     const int wanted = comparison.readings;
     const auto check = [document, options, wanted, actor, service](bool reused) {
         if (!document) return failure(QStringLiteral("The document was closed meanwhile."));
+        // A live session that began while the readings were made: the edits would reach
+        // its peers all the same. (The readings stay and are used again after the session.)
+        if (options.removeHeardByFewerThan > 0 || options.addHeardByAtLeast > 0) {
+            const QString liveNow = GeneratorService::instance()->liveSessionRefusal();
+            if (!liveNow.isEmpty()) return failure(liveNow);
+        }
         // as many readings as were asked for, also when more exist (the edit thresholds
         // were checked against that number) - the free ones first, and with each one the
         // instruments it could write: a limited reading says nothing about the others
@@ -697,6 +703,12 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
     if (error.isEmpty()) request.model = resolveModel(request.model, &error);
     if (!error.isEmpty()) return deliverLater(failure(error));
     request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;   // the tab does not open this job's result
+    // its result opens as a tab, which a live session refuses: said now rather than
+    // after minutes of work
+    if (openAsTab) {
+        const QString live = GeneratorService::instance()->liveSessionRefusal();
+        if (!live.isEmpty()) return deliverLater(failure(live));
+    }
 
     TranscribeService *service = TranscribeService::instance();
     auto pending = std::make_shared<bool>(true);
@@ -707,17 +719,20 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
         for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
         done(result);
     };
+    // the service outlives the window: the result may arrive when it is gone
+    const QPointer<MainWindow> window(mainWindow);
     connections->append(QObject::connect(service, &TranscribeService::finished, service,
-        [service, mainWindow, openAsTab, finish]() {
+        [service, window, openAsTab, finish]() {
             const TranscribeService::Result &result = service->lastResult();
             QJsonObject r = resultJson(result);
-            if (openAsTab && mainWindow) {
+            if (openAsTab && window) {
+                MainWindow *opener = window.data();
                 QString openError;
-                MidiFile *doc = mainWindow->openGeneratedDocument(result.midi, result.title, &openError,
-                                                                  result.request.model);
+                MidiFile *doc = opener->openGeneratedDocument(result.midi, result.title, &openError,
+                                                              result.request.model);
                 if (doc) {
                     service->setResultDocument(doc);   // the tab's "Select Unsure" works on it
-                    const int index = mainWindow->documentListIndexOf(doc);
+                    const int index = opener->documentListIndexOf(doc);
                     r[QStringLiteral("documentIndex")] = index;
                     // Opening the tab binds nobody to it, and the two kinds of caller bind
                     // differently: an agent run with switch_document, an MCP session only

@@ -194,6 +194,14 @@ void VariantPreview::watch(int run) {
     // playerStopped comes from the player thread, queued: one of an earlier run
     // may arrive after this one started - the run number tells them apart
     _stopConnection = connect(MidiPlayer::playerThread(), &PlayerThread::playerStopped, this, [this, run]() { ended(run); });
+    // The thread was started before this connection existed: a run that ended
+    // at once (nothing left to play) sent its playerStopped to nobody. Asked
+    // once the event loop turns - by then such a thread has finished.
+    QMetaObject::invokeMethod(this, [this, run]() {
+        if (run == _run && _playing && !MidiPlayer::playerThread()->isRunning()) {
+            ended(run);
+        }
+    }, Qt::QueuedConnection);
 }
 
 void VariantPreview::ended(int run) {

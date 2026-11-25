@@ -195,7 +195,9 @@ QString CreatorSession::channelText() const {
     std::sort(channels.begin(), channels.end());
     for (int ch : channels) {
         MidiTrack *t = _tracks.value(ch, nullptr);
-        const QString name = t ? t->name() : QString();
+        // a track removed meanwhile is not named (it is no longer the song's)
+        const bool there = t && _document && _document->tracks()->contains(t);
+        const QString name = there ? t->name() : QString();
         names << (name.isEmpty() ? tr("channel %1").arg(ch) : name);
     }
     return names.join(QStringLiteral(", "));
@@ -266,6 +268,23 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     int barStart = 0, barEnd = 0;
     doc->measure(request.startTick, &barStart, &barEnd);
     const int ticksPerBar = qMax(1, barEnd - barStart);
+    // Every bar count of the session (the range's bars, its empty end, the
+    // runs that fill it) is in bars of one length: a meter change inside the
+    // range is refused instead of being written with the wrong bar lines.
+    for (int tick = barEnd; tick < request.endTick;) {
+        int from = 0, to = 0;
+        doc->measure(tick, &from, &to);
+        if (to - from != ticksPerBar) {
+            int s = 0, e = 0;
+            *error = tr("The meter changes inside these bars (at bar %1) - write the bars before and after the change "
+                        "separately.").arg(doc->measure(tick, &s, &e));
+            return false;
+        }
+        if (to <= tick) {
+            break;
+        }
+        tick = to;
+    }
     const bool orpheus = OrpheusBackend::isOrpheusModel(model);
 
     // the bars before the range: what the model continues (Orpheus reads more of it)
@@ -542,9 +561,13 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     const bool regenerated = _regenerating;
     _regenerating = false;
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
-        const QString error = job.error.isEmpty() ? tr("The model returned no variants.") : job.error;
+        // A live session that began meanwhile cancelled the run: the pick ends
+        // with it (the session refuses every pick), the asker hears why.
+        const QString live = GeneratorService::instance()->liveSessionRefusal();
+        const QString error = !live.isEmpty() ? live
+                              : job.error.isEmpty() ? tr("The model returned no variants.") : job.error;
         qCWarning(generatorLog).noquote() << "creator session" << _run << "- no variants:" << error.left(300);
-        if (regenerated && _document && !_previousJob.variants.isEmpty()) {
+        if (regenerated && _document && !_previousJob.variants.isEmpty() && live.isEmpty()) {
             // A failed "Generate Again" (a quota, a queue): the variants that
             // were on offer come back, the user can still keep one of them.
             _job = _previousJob;
@@ -652,7 +675,7 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
     const QString what = _request.description.trimmed().isEmpty() ? tr("new bars") : _request.description.trimmed();
     o.title = tr("<b>MidiPilot Creator: %1</b> - bars %2-%3 (%4)%5. Listen to the variants, then use one or keep "
                  "none.")
-                  .arg(what.toHtmlEscaped()).arg(firstBar()).arg(lastBar()).arg(channelText().toHtmlEscaped(),
+                  .arg(what.toHtmlEscaped(), QString::number(firstBar()), QString::number(lastBar()), channelText().toHtmlEscaped(),
                        _compose ? tr(", composed new (nothing plays before)") : QString());
     const int count = int(qMin(_job.variants.size(), _scores.size()));
     QList<int> order = SongPlan::candidates(_scores.mid(0, count), count);
@@ -768,7 +791,8 @@ QString CreatorSession::modelText() const {
 
 QString CreatorSession::variantLabel(int variant) const {
     const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
-    return tr("%1 Creator: bars %2-%3 (v%4)").arg(actor).arg(firstBar()).arg(lastBar()).arg(variant + 1);
+    return tr("%1 Creator: bars %2-%3 (v%4)")
+        .arg(actor, QString::number(firstBar()), QString::number(lastBar()), QString::number(variant + 1));
 }
 
 int CreatorSession::fillVariant(int variant, QString *error) {
@@ -793,10 +817,12 @@ int CreatorSession::fillVariant(int variant, QString *error) {
     const QString label = variantLabel(variant);
     QList<int> leftOut;
     const int notes = _compose
+        // (the placement takes the range's old notes on these channels out
+        // right after: they are no reason to leave a new note out)
         ? SongAssembly::placeComposed(doc, generated, _layout, tracks, _request.startTick, _request.endTick, label,
-                                      _entryTicks.value(variant, 0), _channels, &leftOut)
+                                      _entryTicks.value(variant, 0), _channels, &leftOut, true)
         : SongAssembly::placeContinuation(doc, plan, _prompt, tracks, _request.startTick, _request.endTick, label, 0,
-                                          _channels);
+                                          _channels, true);
     _leftOut.insert(variant, leftOut); // parts no written channel takes: said with the answer
     // the document holds copies: the variant's own events go with its file
     // (the plan points at them and is not used from here on)
@@ -824,6 +850,16 @@ int CreatorSession::previewVariant(int variant, QString *error) {
     const QString live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live; // a variant placed for listening would reach every peer
+        return -1;
+    }
+    if (barGrid(_document).mid(2) != _barGrid.mid(2)) {
+        // The meter changed (or moved with inserted or deleted bars) while the
+        // window was open: the range holds other music than the variants
+        // continue. The length is not compared - every variant placed for
+        // listening may change it, and so does any edit at the song's end.
+        *error = tr("The document's meter changed since the variants were made - they no longer fit bars %1-%2. "
+                    "Keep None, then ask again for the bars as they are now.")
+                     .arg(firstBar()).arg(lastBar());
         return -1;
     }
     // One undo step: the variant in, the range's old notes on the written
@@ -874,6 +910,17 @@ bool CreatorSession::choose(int variant, QString *error) {
     const bool stepIsLast = _placement.stepIsLast();
     _placement.keep(); // from here on it is the user's: its one undo step stays
     _waiting = false;
+    // A track that got a kept part is the song's now: a later Keep None or
+    // failed run must not remove it as "the empty track made for this part",
+    // even after its notes were deleted by hand.
+    QList<MidiTrack *> written;
+    for (int ch : _channels) written << _tracks.value(ch, nullptr);
+    for (int i = int(_addedTracks.size()) - 1; i >= 0; --i) {
+        const auto &entry = _addedTracks.at(i);
+        if (entry.first == _document.data() && written.contains(entry.second)) {
+            _addedTracks.removeAt(i);
+        }
+    }
     // what the run wrote, for the next budgets of this model
     GeneratorService::recordRunDensity(_job, variant, _compose ? _entryTicks.value(variant, 0) : _request.startTick,
                                        rangeBars(), barQuarters(), _runVoices);
@@ -979,7 +1026,9 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
     // the written channels that are silent in the gap (one that plays on keeps its bars)
     QSet<int> channels;
     for (int ch : sortedChannels(_channels)) {
-        if (_tracks.contains(ch) && SongAssembly::notesStartingIn(doc, step.fromTick, _request.endTick, {ch}) == 0) {
+        // (a track removed meanwhile takes nothing - placeFill() would drop its part)
+        if (_tracks.contains(ch) && doc->tracks()->contains(_tracks.value(ch))
+            && SongAssembly::notesStartingIn(doc, step.fromTick, _request.endTick, {ch}) == 0) {
             channels.insert(ch);
         }
     }
@@ -1144,8 +1193,9 @@ int CreatorSession::placeFill(const GeneratorService::Job &job, int variant, con
     if (plan.ok) {
         const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
         notes = SongAssembly::placeContinuation(doc, plan, job.prompt, tracks, _fillFrom, _request.endTick,
-                                                tr("%1 Creator: bars %2-%3 (end, v%4)").arg(actor).arg(firstBar())
-                                                    .arg(lastBar()).arg(variant + 1),
+                                                tr("%1 Creator: bars %2-%3 (end, v%4)")
+                                                    .arg(actor, QString::number(firstBar()),
+                                                         QString::number(lastBar()), QString::number(variant + 1)),
                                                 0, channels);
     }
     // the document holds copies: the variant's own events go with its file

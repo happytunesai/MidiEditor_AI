@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -140,7 +141,14 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
     for (int ch : channelMap) {
         claimed.insert(ch);
     }
-    for (int outCh : outChannels) {
+    // In channel order on both sides: of two channels with the same program,
+    // which one gets which must not follow the hash order (it differs from
+    // run to run, and two variants would split the same parts differently).
+    QList<int> outOrder(outChannels.cbegin(), outChannels.cend());
+    std::sort(outOrder.begin(), outOrder.end());
+    QList<int> promptOrder = prompt.programs.keys();
+    std::sort(promptOrder.begin(), promptOrder.end());
+    for (int outCh : outOrder) {
         if (channelMap.contains(outCh)) {
             continue;
         }
@@ -148,9 +156,9 @@ MatchStats matchAndMap(QList<OutNote> &out, const MidiSnippet::Result &prompt, i
         if (outCh == 9) {
             if (prompt.channels.contains(9) && !claimed.contains(9)) target = 9;
         } else if (outPrograms.contains(outCh)) {
-            for (auto p = prompt.programs.constBegin(); p != prompt.programs.constEnd(); ++p) {
-                if (p.key() != 9 && p.value() == outPrograms.value(outCh) && !claimed.contains(p.key())) {
-                    target = p.key();
+            for (int ch : promptOrder) {
+                if (ch != 9 && prompt.programs.value(ch) == outPrograms.value(outCh) && !claimed.contains(ch)) {
+                    target = ch;
                     break;
                 }
             }
@@ -243,6 +251,9 @@ ParsedSmf parseSmf(const QByteArray &smf) {
             int delta = 0;
             if (!readVlq(delta)) {
                 break;
+            }
+            if (delta > std::numeric_limits<int>::max() - tick) {
+                break; // a broken file's ticks would run past int
             }
             tick += delta;
             if (i >= end) {

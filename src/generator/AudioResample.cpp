@@ -38,6 +38,10 @@ std::vector<float> resample(const std::vector<float> &input, int oldRate, int ne
     std::vector<Kernel> kernels(static_cast<size_t>(newSr));
     std::vector<float> full(static_cast<size_t>(span));
     for (int i = 0; i < newSr; ++i) {
+        // Rates without a large common divisor (44101 to 16000) need thousands of
+        // kernels of tens of thousands of taps each: seconds of work that a cancel
+        // must be able to end too.
+        if (keepGoing && (i & 63) == 0 && !keepGoing(0.0)) return {};
         const float phase = float(-double(i) / double(newSr));
         double sum = 0.0;
         for (int k = 0; k < span; ++k) {

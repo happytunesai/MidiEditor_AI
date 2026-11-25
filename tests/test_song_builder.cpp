@@ -1535,8 +1535,9 @@ private slots:
                   {0, 2, note(0, 76, true)}, {100, 1, note(0, 76, false)}});
         MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
         QVERIFY(variant);
+        // (as a Creator pick places it: the range's own notes are taken out right after)
         const int placed = SongAssembly::placeComposed(song, variant, layout, tracks, 1920, 3840,
-                                                       QStringLiteral("Song: Verse (v1)"));
+                                                       QStringLiteral("Song: Verse (v1)"), 0, {}, nullptr, true);
         QCOMPARE(placed, 2); // the 76 the range held does not keep the new one out: the caller replaces it
         QList<QPair<int, int>> fiddle74;
         for (NoteOnEvent *on : notesOn(song, 1)) {
@@ -1607,6 +1608,110 @@ private slots:
                                                          QStringLiteral("Song: Bridge (v1)"), 15360, {0, 9});
         QCOMPARE(none, 0);
         QCOMPARE(notesOn(song, 1).size(), 4);
+    }
+
+    // The Song Builder does not clear a section's bars: a note written there
+    // by hand stays, and a new note on its key and onset is left out. Only a
+    // caller that takes the range's notes out right after (a Creator pick)
+    // passes rangeReplaced.
+    void placeContinuation_keepsWhatTheRangeHolds() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        song->channel(1)->insertNote(64, 1920, 2100, 90, tracks.value(1), false); // written by hand
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 480;
+        prompt.startTick = 0;
+        prompt.endTick = 1920;
+        prompt.channels = {1};
+        prompt.trackNames = {{1, QStringLiteral("Fiddle")}};
+        prompt.notes = {{0, 1, 62}};
+        QList<QList<RawEvent>> t;
+        t.append(QList<RawEvent>());
+        t.append({{0, 2, note(0, 62, true)}, {400, 1, note(0, 62, false)},       // the prompt note
+                  {1920, 2, note(0, 64, true)}, {2300, 1, note(0, 64, false)},   // the hand-written key
+                  {2880, 2, note(0, 67, true)}, {3200, 1, note(0, 67, false)}});
+        MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
+        QVERIFY(variant);
+        const GeneratedSplice::Plan plan = GeneratedSplice::plan(variant, prompt, QStringLiteral("v1"));
+        QVERIFY2(plan.ok, qPrintable(plan.error));
+        const int placed = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920, 3840,
+                                                           QStringLiteral("Song: Verse (v1)"));
+        QCOMPARE(placed, 1);
+        int sixtyFours = 0;
+        for (NoteOnEvent *on : notesOn(song, 1)) {
+            if (on->midiTime() == 1920 && on->note() == 64) ++sixtyFours;
+        }
+        QCOMPARE(sixtyFours, 1); // never two notes on one key at one onset
+        song->protocol()->undo(false);
+        // the range is replaced right after: its own notes are no reason to leave one out
+        const int replacing = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920, 3840,
+                                                              QStringLiteral("Creator (v1)"), 0, {}, true);
+        QCOMPARE(replacing, 2);
+    }
+
+    // A variation's first bars play its own band: repeatSection() copies only
+    // the channels asked for.
+    void repeatSection_onlyTheChannelsAskedFor() {
+        SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        MidiFile *song = load(SongAssembly::emptySongSmf(p, layout));
+        const QHash<int, MidiTrack *> tracks = SongAssembly::bandTracks(song, layout);
+        song->channel(1)->insertNote(62, 0, 400, 90, tracks.value(1), false);
+        song->channel(9)->insertNote(36, 0, 30, 100, tracks.value(9), false);
+        const int copied = SongAssembly::repeatSection(song, 0, 1920, 3840, 0, QStringLiteral("Song: Verse 2"), {1});
+        QCOMPARE(copied, 1);
+        QCOMPARE(notesOn(song, 1).size(), 2);
+        QCOMPARE(notesOn(song, 9).size(), 1);
+    }
+
+    // A channel without a program change plays program 0: a wanted Acoustic
+    // Grand Piano is there. Drums alone have no pitch classes - the song's
+    // harmony is not judged on them ("fits the song 0%").
+    void scoreVariant_defaultProgramAndDrumsOnly() {
+        GeneratedSplice::Analysis piano;
+        piano.ok = true;
+        piano.ticksPerQuarter = 480;
+        for (int i = 0; i < 16; ++i) piano.notes << ni(i * 480, 0, 60 + (i % 5) * 2, 400); // no program change
+        SongPlan::ScoreInput in;
+        in.ticksPerBar = 1920;
+        in.sectionBars = 4;
+        in.wantedPrograms = {0};
+        const SongPlan::Score s = SongPlan::scoreVariant(piano, in);
+        QVERIFY2(s.reason.contains("1/1 instruments"), qPrintable(s.reason));
+
+        GeneratedSplice::Analysis beat;
+        beat.ok = true;
+        beat.ticksPerQuarter = 480;
+        for (int i = 0; i < 16; ++i) {
+            beat.notes << ni(i * 480, 9, i % 2 ? 38 : 36, 30);
+            beat.notes << ni(i * 480 + 240, 9, 42, 30);
+        }
+        SongPlan::ScoreInput drums;
+        drums.ticksPerBar = 1920;
+        drums.sectionBars = 4;
+        drums.wantDrums = true;
+        drums.placedOnly = true;
+        drums.placedChannels = {9};
+        drums.wantedChannels = {9};
+        drums.songProfile = {1, 0, 6, 0, 2, 4, 0, 2, 0, 5, 2, 0};
+        const SongPlan::Score d = SongPlan::scoreVariant(beat, drums);
+        QVERIFY2(!d.reason.contains("fits the song"), qPrintable(d.reason));
+        drums.songProfile.clear();
+        QCOMPARE(SongPlan::scoreVariant(beat, drums).total, d.total); // the same with or without a song so far
+    }
+
+    // A variation with "bars": null has the original's length, as one without bars.
+    void parse_varyWithNullBarsTakesTheOriginalsLength() {
+        const SongPlan::Plan p = SongPlan::parse(QStringLiteral(
+            "{\"title\": \"T\", \"bpm\": 120, \"key\": \"C\", \"band\": [0], \"sections\": ["
+            "{\"name\": \"A\", \"bars\": 12, \"source\": \"compose\"},"
+            "{\"name\": \"B\", \"bars\": null, \"source\": \"vary\", \"of\": \"A\"}]}"));
+        QVERIFY2(p.ok, qPrintable(p.error));
+        QCOMPARE(p.sections[1].source, Source::Vary);
+        QCOMPARE(p.sections[1].bars, 12);
     }
 
     void pitchClassProfile_ofTheSongSoFar() {

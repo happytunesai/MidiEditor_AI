@@ -53,6 +53,7 @@
 #include <QPixmap>
 #include <QToolButton>
 #include <QUrl>
+#include <QDesktopServices>
 
 #include <cmath>
 #include <algorithm>
@@ -323,6 +324,9 @@ public:
         bool dark = Appearance::shouldUseDarkMode();
         QLabel *lbl = new QLabel(
             QString("\xE2\x8F\xB3 %1").arg(label), _stepsContainer);  // ⏳
+        // The label text comes from the model (tool names, track names): a
+        // name that looks like markup must show as written.
+        lbl->setTextFormat(Qt::PlainText);
         lbl->setStyleSheet(
             QString("color: %1; font-size: 11px; padding: 1px 2px;")
                 .arg(dark ? "#CC9944" : "#CC7700"));
@@ -1575,7 +1579,10 @@ void MidiPilotWidget::syncStepsPanelHeight() {
 bool MidiPilotWidget::prepareCreatorPrompt(const QString &draft, const QString &hint) {
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     const int creator = _modeCombo->findData(QStringLiteral("creator"));
-    if (creator < 0 || !isConfigured() || _client->isBusy() || (_agentRunner && _agentRunner->isRunning())) {
+    // A Show-mode viewer cannot send, and a simple-mode retry waiting on its
+    // backoff is a request in flight: the mode switch below would stop it.
+    if (creator < 0 || !isConfigured() || _showModeLocked || _simpleRetryPending
+        || _client->isBusy() || (_agentRunner && _agentRunner->isRunning())) {
         return false;
     }
     const int previousMode = _modeCombo->currentIndex();
@@ -1683,6 +1690,9 @@ void MidiPilotWidget::setConnectionControlsEnabled(bool enabled) {
     if (_modelCombo) _modelCombo->setEnabled(enabled);
     if (_refreshModelsButton) _refreshModelsButton->setEnabled(enabled);
     if (_effortCombo) _effortCombo->setEnabled(enabled);
+    // The mode as well: a switch starts a new chat, which mid-request only
+    // stops the request and leaves the old chat under the new mode.
+    if (_modeCombo) _modeCombo->setEnabled(enabled);
 }
 
 void MidiPilotWidget::setShowModeLocked(bool locked) {
@@ -3895,7 +3905,18 @@ void MidiPilotWidget::addChatBubble(const QString &role, const QString &text) {
     // it themselves and system messages are short status strings.
     if (role == QStringLiteral("assistant")) {
         bubble->setTextFormat(Qt::MarkdownText);
-        bubble->setOpenExternalLinks(true);
+        // WHY: the reply is model text, and a link in it can name any scheme
+        // - a file: link to a program or script runs it through the shell on
+        // a click. Only web links are opened.
+        bubble->setOpenExternalLinks(false);
+        bubble->setTextInteractionFlags(bubble->textInteractionFlags()
+                                        | Qt::LinksAccessibleByMouse);
+        connect(bubble, &QLabel::linkActivated, this, [](const QString &link) {
+            const QUrl url(link);
+            const QString scheme = url.scheme().toLower();
+            if (url.isValid() && (scheme == QLatin1String("http") || scheme == QLatin1String("https")))
+                QDesktopServices::openUrl(url);
+        });
     } else {
         bubble->setTextFormat(Qt::PlainText);
     }

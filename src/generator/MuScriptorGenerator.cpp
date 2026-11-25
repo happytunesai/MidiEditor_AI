@@ -74,7 +74,7 @@ QString MuScriptorGenerator::configError(int chunkSamples, int frames, int maxTo
     if (chunkSamples <= 0) return QStringLiteral("chunk_samples must be a positive number");
     if (frames <= 0) return QStringLiteral("frames must be a positive number");
     if (maxTokens <= 0) return QStringLiteral("max_tokens must be a positive number");
-    if (maxLen <= frames + maxTokens) return QStringLiteral("max_len leaves no room for the frames and the tokens");
+    if (qint64(maxLen) <= qint64(frames) + qint64(maxTokens)) return QStringLiteral("max_len leaves no room for the frames and the tokens");
     return QString();
 }
 
@@ -538,8 +538,10 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             }
             // as many rows as the transformer is told it reads, each of the model's width:
             // an export of another make would have it read past the end of the buffer
-            const std::vector<int64_t> prefixShape = prefix[0].GetTensorTypeAndShapeInfo().GetShape();
-            if (prefixShape.size() != 3 || prefixShape[1] != prefixRows || prefixShape[2] != d->dim) {
+            const Ort::TensorTypeAndShapeInfo prefixInfo = prefix[0].GetTensorTypeAndShapeInfo();
+            const std::vector<int64_t> prefixShape = prefixInfo.GetShape();
+            if (prefixShape.size() != 3 || prefixShape[0] != 1 || prefixShape[1] != prefixRows
+                || prefixShape[2] != d->dim || prefixInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
                 *error = QStringLiteral("The model's front end gave %1 rows where %2 were expected: the export does "
                                         "not match its muscriptor.json.")
                              .arg(prefixShape.size() == 3 ? qint64(prefixShape[1]) : qint64(-1))

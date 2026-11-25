@@ -86,7 +86,7 @@ QString BeatTracker::configError(int nFft, int hop, int mels, int fps, int chunk
     if (mels <= 0) return QStringLiteral("mels must be a positive number");
     if (fps <= 0) return QStringLiteral("fps must be a positive number");
     if (border < 0) return QStringLiteral("border_frames must not be negative");
-    if (chunk <= 2 * border) return QStringLiteral("chunk_frames must be longer than its two borders");
+    if (qint64(chunk) <= 2 * qint64(border)) return QStringLiteral("chunk_frames must be longer than its two borders");
     return QString();
 }
 
@@ -323,8 +323,10 @@ bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<doubl
             Ort::Value in =
                 Ort::Value::CreateTensor<float>(cpu, const_cast<float *>(window), size_t(count), shape, 2);
             std::vector<Ort::Value> out = d->frontend->Run(runOptions, frontIn, &in, 1, frontOut, 1);
-            const auto got = out[0].GetTensorTypeAndShapeInfo().GetShape();
-            if (got.size() != 3 || got[1] != b - a || got[2] != mels) {
+            const Ort::TensorTypeAndShapeInfo gotInfo = out[0].GetTensorTypeAndShapeInfo();
+            const auto got = gotInfo.GetShape();
+            if (got.size() != 3 || got[0] != 1 || got[1] != b - a || got[2] != mels
+                || gotInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
                 *error = QStringLiteral("The beat tracker's front end returned an unexpected shape.");
                 return false;
             }

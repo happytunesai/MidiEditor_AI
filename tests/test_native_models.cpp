@@ -372,6 +372,24 @@ private slots:
         NativeModels::instance()->removeCustomFolder(b);
     }
 
+    // Blanks around a model's name (a tool call's argument) keep it a model on this PC: it
+    // is never taken for a Space's model, and it finds its folder.
+    void names_blanksAroundStayOnThisPc() {
+        QVERIFY(NativeModels::isNativeName(QStringLiteral("Orpheus medium (native) ")));
+        QVERIFY(NativeModels::isNativeName(QStringLiteral("  my4bit (native, own)\n")));
+        QVERIFY(NativeModels::isNativeName(QString::fromLatin1(NativeModels::kLegacyName) + QLatin1Char(' ')));
+        QVERIFY(!NativeModels::isNativeName(QStringLiteral(" Orpheus Large Fine-Tuned Model ")));
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString folder = dir.filePath(QStringLiteral("blank4bit"));
+        QVERIFY(QDir().mkpath(folder));
+        touch(QDir(folder).filePath(QStringLiteral("orpheus.onnx")));
+        QCOMPARE(NativeModels::instance()->addCustomFolder(folder), QString());
+        QVERIFY(QDir(NativeModels::folderFor(QStringLiteral(" blank4bit (native, own) "))) == QDir(folder));
+        QVERIFY(NativeModels::isOrpheusName(QStringLiteral("blank4bit (native, own) ")));
+        NativeModels::instance()->removeCustomFolder(folder);
+    }
+
     // Which models also run online on a Space - the "Also as Space" column.
     void startingList_alsoOnASpace() {
         QHash<QString, QString> space, model;

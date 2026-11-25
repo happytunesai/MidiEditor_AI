@@ -91,9 +91,10 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     connect(service, &TranscribeService::resultDocumentChanged, this, [this]() { updateUi(); });
     connect(service, &TranscribeService::listened, this, [this, service]() {
         // a tool listened to a recording to compare a document with it: nothing to open
+        // (one call: a "%2" in the file name would take the count of a chained arg())
         setStatus(tr("Listened to %1 (%2 readings) for a comparison.")
-                      .arg(QFileInfo(service->evidence().audioPath).fileName())
-                      .arg(service->evidence().readings.size()));
+                      .arg(QFileInfo(service->evidence().audioPath).fileName(),
+                           QString::number(service->evidence().readings.size())));
         updateUi();
     });
     connect(service, &TranscribeService::failed, this, [this](const QString &error) {
@@ -621,7 +622,7 @@ void TranscribeWidget::start() {
 void TranscribeWidget::onFinished() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     QStringList names;
-    for (const TranscribeMidi::Track &t : r.tracks) names << tr("%1 (%2)").arg(t.name).arg(t.notes);
+    for (const TranscribeMidi::Track &t : r.tracks) names << tr("%1 (%2)").arg(t.name, QString::number(t.notes));
     QString text = tr("%1 notes on %2 tracks in %3 s (%4 s of audio, %5): %6")
                        .arg(r.notes)
                        .arg(r.tracks.size())
@@ -811,6 +812,9 @@ void TranscribeWidget::showEvent(QShowEvent *event) {
     // what the check found the first time; looked for again after "Models..."
     // and by "Check again" in the Settings - not on every visit of the tab
     updateDeviceInfo();
+    // the buttons that depend on the open document: the tab was built before the first
+    // one was loaded, and nothing here hears a document open or close
+    updateUi();
 }
 
 void TranscribeWidget::updateDeviceInfo() {

@@ -1,5 +1,6 @@
 #include "McpAsyncJobs.h"
 
+#include <QHash>
 #include <QJsonArray>
 
 #include <climits>
@@ -18,16 +19,21 @@ int McpAsyncJobs::start(const QString &sessionId, const QString &tool, qint64 no
         job.callOpen = true;
     }
     _jobs.append(job);
-    // old finished ones go; a running job is never dropped
-    int finished = 0;
-    for (const Job &j : _jobs) finished += j.done ? 1 : 0;
-    for (int i = 0; i < _jobs.size() && finished > kKeepFinished;) {
-        if (_jobs[i].done) {
+    // Old finished ones go, counted per session: another client's jobs must
+    // not push a session's results out before it asked for them. Past a
+    // ceiling for all sessions together the oldest go as well - sessions that
+    // ended leave theirs behind. A running job is never dropped.
+    QHash<QString, int> keptOfSession;
+    int keptTotal = 0;
+    for (int i = int(_jobs.size()) - 1; i >= 0; --i) {
+        if (!_jobs[i].done) continue;
+        int &kept = keptOfSession[_jobs[i].sessionId];
+        if (kept >= kKeepFinished || keptTotal >= kKeepFinishedTotal) {
             _jobs.removeAt(i);
-            --finished;
-        } else {
-            ++i;
+            continue;
         }
+        ++kept;
+        ++keptTotal;
     }
     return job.id;
 }
@@ -172,7 +178,10 @@ int McpAsyncJobs::waitSeconds(const QJsonValue &value, int fallback) {
 }
 
 int McpAsyncJobs::requestedId(const QJsonObject &args, QString *error) {
-    const QString name = args.contains(QStringLiteral("taskId")) ? QStringLiteral("taskId") : QStringLiteral("jobId");
+    // A null taskId names nothing: a jobId sent beside it is the job meant,
+    // not "the latest" (cancel_job would stop another job than asked).
+    const QJsonValue task = args.value(QStringLiteral("taskId"));
+    const QString name = !task.isUndefined() && !task.isNull() ? QStringLiteral("taskId") : QStringLiteral("jobId");
     const QJsonValue v = args.value(name);
     if (v.isUndefined() || v.isNull()) {
         return 0;

@@ -106,11 +106,14 @@ void setExtension(const Extension &extension);
  *  Empty string = fine, else the error for the caller. */
 QString requestFromArgs(const QJsonObject &args, MidiComposerBackend::Request *request,
                         GeneratorService::PromptSpec *spec);
+/** The last bar write_passage may start at (passageRange). */
+constexpr int kLastPassageBar = 9999;
 /** write_passage's bars (MidiPilot's Creator mode): fromBar and bars from
  *  \a args, else the selected notes' bars (\a selectionFirstBar 0 = none
- *  selected), else the cursor's bar and 8 bars; 1-based, 1-32 bars. */
-void passageRange(const QJsonObject &args, int selectionFirstBar, int selectionLastBar, int cursorBar,
-                  int *firstBar, int *bars);
+ *  selected), else the cursor's bar and 8 bars; 1-based, 1-32 bars. Returns
+ *  why \a args cannot be used (a fromBar past kLastPassageBar), else empty. */
+QString passageRange(const QJsonObject &args, int selectionFirstBar, int selectionLastBar, int cursorBar,
+                     int *firstBar, int *bars);
 /** What the user has selected in \a file, as the Creator's agent needs it:
  *  {notes, firstBar, lastBar, channels, tracks} - empty when no note is
  *  selected. The same selection write_passage reads for its default bars. The

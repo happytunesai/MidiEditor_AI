@@ -158,6 +158,16 @@ int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QStrin
             byChannel[targetChannel(ev)].append(qMakePair(ev, dstTracks[i]));
         }
     }
+    // What goes into each channel is decided first (Options::oneNotePerOnset
+    // reads only that channel's map), so the end and the undo records below
+    // follow the notes that are really inserted.
+    struct ChannelPlan {
+        QSet<MidiEvent *> skip;
+        QHash<MidiEvent *, int> offAt;
+        QHash<OffEvent *, int> shorten;
+    };
+    QMap<int, ChannelPlan> plans;
+    int skipped = 0;
     // The document's end moves ONCE, to the last tick the import reaches. An
     // event inserted past the end otherwise moves it by itself
     // (MidiEvent::setMidiTime): a continuation at the end of a song then
@@ -165,11 +175,20 @@ int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QStrin
     // nearly every note. Inside the action, so undo takes the length back.
     int lastTick = 0;
     for (auto it = byChannel.constBegin(); it != byChannel.constEnd(); ++it) {
+        ChannelPlan &plan = plans[it.key()];
+        if (options.oneNotePerOnset) {
+            resolveSamePitch(dst->channel(it.key()), it.value(), targetTick, options, &plan.skip, &plan.offAt,
+                             &plan.shorten);
+            skipped += int(plan.skip.size());
+        }
         for (const auto &pair : it.value()) {
+            if (plan.skip.contains(pair.first)) {
+                continue; // left out: it must not make the document longer
+            }
             lastTick = qMax(lastTick, targetTick(pair.first->midiTime()));
             OnEvent *on = dynamic_cast<OnEvent *>(pair.first);
             if (on && on->offEvent()) {
-                lastTick = qMax(lastTick, targetTick(on->offEvent()->midiTime()));
+                lastTick = qMax(lastTick, plan.offAt.value(pair.first, targetTick(on->offEvent()->midiTime())));
             }
         }
     }
@@ -177,15 +196,20 @@ int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QStrin
         dst->setMaxLengthMs(dst->msOfTick(lastTick) + 100);
     }
 
-    int skipped = 0;
     for (auto it = byChannel.begin(); it != byChannel.end(); ++it) {
         MidiChannel *channel = dst->channel(it.key());
-        QSet<MidiEvent *> skip;
-        QHash<MidiEvent *, int> offAt;
-        QHash<OffEvent *, int> shorten;
-        if (options.oneNotePerOnset) {
-            resolveSamePitch(channel, it.value(), targetTick, options, &skip, &offAt, &shorten);
-            skipped += int(skip.size());
+        const ChannelPlan &plan = plans[it.key()];
+        const QSet<MidiEvent *> &skip = plan.skip;
+        const QHash<MidiEvent *, int> &offAt = plan.offAt;
+        const QHash<OffEvent *, int> &shorten = plan.shorten;
+        // A channel whose every new note was left out records nothing: an
+        // undo step that changes nothing would stay behind otherwise.
+        bool writes = !shorten.isEmpty();
+        for (const auto &pair : it.value()) {
+            writes = writes || !skip.contains(pair.first);
+        }
+        if (!writes) {
+            continue;
         }
         ProtocolEntry *snapshot = channel->copy();
         for (const auto &pair : it.value()) {

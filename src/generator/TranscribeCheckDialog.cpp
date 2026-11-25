@@ -176,7 +176,15 @@ void TranscribeCheckDialog::buildUi() {
 
 void TranscribeCheckDialog::setTarget(MidiFile *document, int fromMeasure, int toMeasure, int trackIndex) {
     if (isRunning()) return;
+    if (_document) disconnect(_document.data(), &QObject::destroyed, this, nullptr);
     _document = document;
+    // Its tab closed while the window is open: said at once, and Check goes off. (Queued:
+    // the document is still being torn down when it says so.)
+    if (document)
+        connect(document, &QObject::destroyed, this, [this]() {
+            if (!isRunning()) setStatus(tr("The document was closed."), true);
+            updateUi();
+        }, Qt::QueuedConnection);
     _from->setValue(qMax(0, fromMeasure));
     _to->setValue(qMax(0, toMeasure));
     fillTracks(trackIndex);
@@ -324,11 +332,11 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
     const QJsonObject missing = r.value(QStringLiteral("missing")).toObject();
     const int readings = r.value(QStringLiteral("readings")).toInt();
     QString html;
+    // one call: a "%3" in a file name would take the next value of a chained arg()
     html += tr("<p><b>%1</b> checked against <b>%2</b> - %3 reading(s)%4.</p>")
                 .arg(esc(r.value(QStringLiteral("documentName")).toString()),
-                     esc(r.value(QStringLiteral("recording")).toString()))
-                .arg(readings)
-                .arg(r.value(QStringLiteral("readingsReused")).toBool() ? tr(", used again") : QString());
+                     esc(r.value(QStringLiteral("recording")).toString()), QString::number(readings),
+                     r.value(QStringLiteral("readingsReused")).toBool() ? tr(", used again") : QString());
 
     // the edits first: they are what changed
     if (r.contains(QStringLiteral("removed")) || r.contains(QStringLiteral("added"))) {
@@ -382,11 +390,11 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
         for (const QJsonValue &v : tracks) {
             const QJsonObject t = v.toObject();
             html += tr("%1 %2: %3 / %4 / %5")
-                        .arg(t.value(QStringLiteral("trackIndex")).toInt())
-                        .arg(esc(t.value(QStringLiteral("name")).toString()))
-                        .arg(t.value(QStringLiteral("notes")).toInt())
-                        .arg(t.value(QStringLiteral("heardByNoReading")).toInt())
-                        .arg(t.value(QStringLiteral("heardByAllReadings")).toInt())
+                        .arg(QString::number(t.value(QStringLiteral("trackIndex")).toInt()),
+                             esc(t.value(QStringLiteral("name")).toString()),
+                             QString::number(t.value(QStringLiteral("notes")).toInt()),
+                             QString::number(t.value(QStringLiteral("heardByNoReading")).toInt()),
+                             QString::number(t.value(QStringLiteral("heardByAllReadings")).toInt()))
                     + QStringLiteral("<br>");
         }
         html += QStringLiteral("</p>");
@@ -426,8 +434,8 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
         for (const QJsonValue &v : lacking) {
             const QJsonObject n = v.toObject();
             list << noteText(n) + tr(" (%1, heard by %2)")
-                                      .arg(esc(n.value(QStringLiteral("instrument")).toString()))
-                                      .arg(n.value(QStringLiteral("heardBy")).toInt());
+                                      .arg(esc(n.value(QStringLiteral("instrument")).toString()),
+                                           QString::number(n.value(QStringLiteral("heardBy")).toInt()));
         }
         html += tr("<p><b>Missing notes</b> (most readings first): %1").arg(list.join(QStringLiteral("; ")));
         if (r.value(QStringLiteral("notesMissingNotListed")).toInt() > 0)

@@ -428,6 +428,49 @@ private slots:
         QCOMPARE(p.targetPath, path(QStringLiteral("mozart-octet.midipilot.mid")));
         QVERIFY(!p.nameIgnored);
     }
+
+    // Paths on another machine and device paths, in either slash form, judged
+    // as text; drive paths, bare names and relative paths are not.
+    void isNetworkOrDevicePath_onlyTwoLeadingSlashes() {
+        for (const QString &p : {QStringLiteral("\\\\server\\share\\x.mid"),
+                                 QStringLiteral("//server/share/x.mid"),
+                                 QStringLiteral("\\/server/share"),
+                                 QStringLiteral("\\\\?\\C:\\x.mid"),
+                                 QStringLiteral("\\\\.\\pipe\\x"),
+                                 QStringLiteral("  \\\\server\\share")}) {
+            QVERIFY2(isNetworkOrDevicePath(p), qPrintable(p));
+        }
+        for (const QString &p : {QStringLiteral("C:\\Music\\x.mid"), QStringLiteral("C:/Music/x.mid"),
+                                 QStringLiteral("x.mid"), QStringLiteral("sub\\x.mid"),
+                                 QStringLiteral("\\Music\\x.mid"), QStringLiteral("/home/x.mid"),
+                                 QString()}) {
+            QVERIFY2(!isNetworkOrDevicePath(p), qPrintable(p));
+        }
+    }
+
+    // A network or device path passed as the name is refused before any
+    // candidate is looked at - also for save_document_as from a titled document.
+    void planSave_networkOrDevicePath_isRefused() {
+        touch(QStringLiteral("mozart.mid"));
+        int asked = 0;
+        const auto counting = [&asked](const QString &) { ++asked; return false; };
+        for (const QString &n : {QStringLiteral("\\\\server\\share\\x.mid"),
+                                 QStringLiteral("//server/share/x"),
+                                 QStringLiteral("\\\\?\\C:\\x.mid")}) {
+            const SavePlan untitled = planSave(QString(), n, QStringLiteral("mcp"), false,
+                                               _dir.path(), counting);
+            QVERIFY2(!untitled.ok, qPrintable(n));
+            QVERIFY2(untitled.error.contains(QStringLiteral("network")), qPrintable(untitled.error));
+            const SavePlan saveAs = planSave(path(QStringLiteral("mozart.mid")), n,
+                                             QStringLiteral("mcp"), true, _dir.path(), counting);
+            QVERIFY2(!saveAs.ok, qPrintable(n));
+        }
+        QCOMPARE(asked, 0);
+        // The document's own folder stays usable for a bare name.
+        const SavePlan bare = planSave(path(QStringLiteral("mozart.mid")), QStringLiteral("octet"),
+                                       QStringLiteral("mcp"), true, QString(), takenBy({}));
+        QVERIFY2(bare.ok, qPrintable(bare.error));
+    }
 };
 
 QTEST_APPLESS_MAIN(TestAiFileNaming)

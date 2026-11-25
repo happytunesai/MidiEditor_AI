@@ -107,6 +107,7 @@ public:
     /** Aborts every request in flight; their callbacks are not called. A
      *  repeat that waits for its pause (later()) is dropped too. */
     void cancel();
+    /** A request is in flight, or a repeat waits for its pause (later()). */
     bool busy() const;
     /** Runs \a step after \a delayMs on this thread - unless cancel() comes
      *  first: a repeat a run waits for ends together with the run. */
@@ -186,7 +187,7 @@ public:
     static QUrl fileUrl(const QJsonValue &fileData, const QUrl &root, const QString &prefix);
     /** True when a generated file may be fetched from \a url: over https, or
      *  over http when \a root is a server on this computer, and only from
-     *  \a root's own host (an http address on an https root's host is judged in
+     *  \a root's own host and port (an http address on an https root's host is judged in
      *  its https form, secureFileUrl()). Every other scheme (file, qrc, data, ...) and every
      *  other host is refused - a server must not make the editor open local
      *  files, network shares or machines in the local network. */
@@ -220,8 +221,9 @@ public:
     /** True for Hugging Face hosts (*.hf.space, huggingface.co). */
     static bool isHuggingFaceHost(const QUrl &url);
     /** True when a request to \a url carries the token: only over https, and
-     *  only to the configured Space (\a root, an https Hugging Face host) or
-     *  huggingface.co itself - never another host a server's answer points to. */
+     *  only to the configured Space (\a root, an https Hugging Face host, on its
+     *  port) or huggingface.co itself (port 443) - never another host or port
+     *  a server's answer points to. */
     static bool sendsTokenTo(const QUrl &url, const QUrl &root);
     /** \a text from a server for an error message: one line, at most 500
      *  characters, without control or invisible characters, marked as the
@@ -230,7 +232,8 @@ public:
      *  the results of the AI tools, so a server must not get unlimited or
      *  unmarked text in there. */
     static QString serverText(const QString &text);
-    /** \a root as a string without trailing slashes (the base for paths). */
+    /** \a root as a string without query, fragment and trailing slashes (the
+     *  base for paths). */
     static QString baseOf(const QUrl &root);
 
 signals:
@@ -266,6 +269,7 @@ private:
     QString _prefix = QStringLiteral("/gradio_api");
     QList<QPointer<QNetworkReply>> _replies;
     int _generation = 0; ///< bumped by cancel(); older callbacks are dropped
+    int _waiting = 0;    ///< steps later() waits to run in this generation (busy())
     int _failureStatus = -1;      ///< failureStatus()
     bool _failureWaited = false;  ///< that failure's 503s were already waited out here
 };

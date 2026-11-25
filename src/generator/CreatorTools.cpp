@@ -1,6 +1,7 @@
 #include "CreatorTools.h"
 
 #include "CreatorSession.h"
+#include "GeneratorService.h"
 #include "GeneratorTools.h"
 #include "SongAssembly.h"
 
@@ -174,6 +175,12 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     if (!file) {
         return failure(QStringLiteral("No document is open."));
     }
+    // The track is made for write_passage, which a live session refuses: it
+    // would stay behind empty (and reach every peer).
+    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) {
+        return failure(live);
+    }
     const QString name = args.value(QStringLiteral("name")).toString().trimmed().left(60);
     const bool drums = args.value(QStringLiteral("drums")).toBool(false);
     const QJsonValue programValue = args.value(QStringLiteral("program"));
@@ -251,7 +258,11 @@ std::function<void()> CreatorTools::executeAsync(const QString &toolName, const 
     int s = 0, e = 0;
     const int cursorBar = file->measure(qMax(0, file->cursorTick()), &s, &e);
     int firstBar = 1, bars = 8;
-    GeneratorTools::passageRange(args, selectionFirst, selectionLast, cursorBar, &firstBar, &bars);
+    const QString rangeError = GeneratorTools::passageRange(args, selectionFirst, selectionLast, cursorBar, &firstBar,
+                                                            &bars);
+    if (!rangeError.isEmpty()) {
+        return fail(rangeError);
+    }
 
     CreatorSession::Request request;
     request.document = file;

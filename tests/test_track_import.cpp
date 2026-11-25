@@ -309,6 +309,34 @@ private slots:
         TrackImport::apply(dst, {t}, QStringLiteral("import"), [](int tick) { return tick; });
         QCOMPARE(notesOn(dst, 3).size(), 3 + 7);
     }
+
+    // Every new note left out by oneNotePerOnset: nothing is recorded - no
+    // undo step that changes nothing, and the end does not move for a note
+    // that never went in.
+    void apply_allNotesLeftOutRecordsNothing() {
+        MidiFile *src = new MidiFile();
+        MidiTrack *lead = src->track(1);
+        lead->assignChannel(3);
+        const QList<MidiEvent *> events{src->channel(3)->insertNote(60, 960, 200000, 90, lead, false)};
+        MidiFile *dst = new MidiFile();
+        MidiTrack *home = dst->track(1);
+        home->assignChannel(3);
+        dst->channel(3)->insertNote(60, 960, 1100, 90, home, false); // the same onset and key
+        const int stepsBefore = dst->protocol()->stepsBack();
+        const int endBefore = dst->endTick();
+        TrackImport::Track t;
+        t.existing = home;
+        t.events = events;
+        int skipped = -1;
+        TrackImport::Options options;
+        options.oneNotePerOnset = true;
+        options.skippedNotes = &skipped;
+        TrackImport::apply(dst, {t}, QStringLiteral("insert"), [](int tick) { return tick; }, {}, {}, options);
+        QCOMPARE(skipped, 1);
+        QCOMPARE(dst->protocol()->stepsBack(), stepsBefore);
+        QCOMPARE(dst->endTick(), endBefore);
+        QCOMPARE(notesOn(dst, 3).size(), 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestTrackImport)

@@ -830,6 +830,9 @@ private:
     QString _streamRetryProvider;
     QString _streamRetryModel;
     QString _streamRetryApiBaseUrl;
+    // The key the stream was sent with: the fallback rebuilds its request for
+    // the snapshot endpoint, while apiKey() reads the CURRENT settings.
+    QString _streamRetryApiKey;
 
     // === Phase 31 — one-shot per-request policy overrides ===
     // Populated by AgentRunner via setNextRequestPolicyOverride() right

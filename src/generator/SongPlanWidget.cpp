@@ -207,9 +207,10 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         if (source != tr("the Song Plan tab")) {
             // a build MidiPilot or an MCP client started: its settings show here
             // (a build started here then runs with them) - but the user's own
-            // knobs and picker stay the stored ones
+            // knobs, picker and MIDI model stay the stored ones (the model's
+            // change signal would store the build's model as the user's choice)
             const SongBuilder::Options &o = SongBuilder::instance()->options();
-            const QSignalBlocker s1(_weirdness), s2(_accuracy), s3(_picker);
+            const QSignalBlocker s1(_weirdness), s2(_accuracy), s3(_picker), s4(_midiModel);
             _weirdness->setValue(int(std::lround(o.weirdness * 100.0)));
             _accuracy->setValue(int(std::lround(o.accuracy * 100.0)));
             const int picker = o.userPicks ? (o.aiPicks ? 3 : 2) : (o.aiPicks ? 1 : 0);
@@ -680,8 +681,9 @@ namespace {
 // The name of a recent plan in the list (stored with it: the list is not
 // made by parsing every plan again).
 QString recentLabel(const SongPlan::Plan &plan) {
-    return SongPlanWidget::tr("%1 - %2 sections, %3 bars").arg(plan.title).arg(plan.sections.size())
-        .arg(plan.totalBars());
+    // one arg() for all: a "%2" in the title must stay text
+    return SongPlanWidget::tr("%1 - %2 sections, %3 bars")
+        .arg(plan.title, QString::number(plan.sections.size()), QString::number(plan.totalBars()));
 }
 
 } // namespace
@@ -1017,9 +1019,12 @@ void SongPlanWidget::showPlan() {
 }
 
 QString SongPlanWidget::sectionHow(const SongPlan::Plan &plan, const SongPlan::Section &s) const {
+    // Section names, titles and the like come from the language model: they go
+    // into one arg() call with everything else, so that a "%2" in them stays
+    // text instead of being filled by the next arg().
     if (s.source == SongPlan::Source::Repeat) {
-        return s.transpose ? tr("repeat %1 (%2%3)").arg(s.repeatOf)
-                                 .arg(s.transpose > 0 ? QStringLiteral("+") : QString()).arg(s.transpose)
+        return s.transpose ? tr("repeat %1 (%2%3)").arg(s.repeatOf, s.transpose > 0 ? QStringLiteral("+") : QString(),
+                                                        QString::number(s.transpose))
                            : tr("repeat %1").arg(s.repeatOf);
     }
     if (s.source == SongPlan::Source::Continue) {
@@ -1029,9 +1034,10 @@ QString SongPlanWidget::sectionHow(const SongPlan::Plan &plan, const SongPlan::S
     }
     if (s.source == SongPlan::Source::Vary) {
         return s.instruments.isEmpty()
-            ? tr("vary %1 (first %2 bars)").arg(s.repeatOf).arg(s.keep)
-            : tr("vary %1 (first %2 bars): %3%4").arg(s.repeatOf).arg(s.keep)
-                  .arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
+            ? tr("vary %1 (first %2 bars)").arg(s.repeatOf, QString::number(s.keep))
+            : tr("vary %1 (first %2 bars): %3%4").arg(s.repeatOf, QString::number(s.keep),
+                                                      instrumentList(s.instruments),
+                                                      s.drums ? tr(" + drums") : QString());
     }
     return tr("compose: %1%2").arg(instrumentList(s.instruments.isEmpty() ? plan.band : s.instruments),
                                    s.drums ? tr(" + drums") : QString());
@@ -1045,16 +1051,15 @@ void SongPlanWidget::showSections(const SongPlan::Plan &plan, bool writing) {
     if (writing) {
         _planHeader->setText(tr("<b>Writing the plan...</b> %1 - %2 BPM, %3, key %4, %5 section(s) so far"
                                 "<br>Band: %6")
-                                 .arg(plan.title.toHtmlEscaped()).arg(plan.bpm)
-                                 .arg(plan.timeSignature, plan.key).arg(plan.sections.size()).arg(band));
+                                 .arg(plan.title.toHtmlEscaped(), QString::number(plan.bpm), plan.timeSignature,
+                                      plan.key, QString::number(plan.sections.size()), band));
         _warnings->setVisible(false);
     } else {
         const int seconds = int(std::lround(plan.seconds()));
         _planHeader->setText(tr("<b>%1</b> - %2 BPM, %3, key %4, %5 bars, about %6:%7<br>Band: %8")
-                                 .arg(plan.title.toHtmlEscaped()).arg(plan.bpm)
-                                 .arg(plan.timeSignature, plan.key).arg(plan.totalBars())
-                                 .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'))
-                                 .arg(band));
+                                 .arg(plan.title.toHtmlEscaped(), QString::number(plan.bpm), plan.timeSignature,
+                                      plan.key, QString::number(plan.totalBars()), QString::number(seconds / 60),
+                                      QString::number(seconds % 60).rightJustified(2, QLatin1Char('0')), band));
     }
     for (int i = 0; i < plan.sections.size(); ++i) {
         const SongPlan::Section &s = plan.sections.at(i);
@@ -1093,6 +1098,7 @@ QLabel *SongPlanWidget::plannerBubble(const QString &role, const QString &captio
     const bool user = role == QLatin1String("user");
     if (!caption.isEmpty()) {
         auto *label = new QLabel(caption, _plannerChat);
+        label->setTextFormat(Qt::PlainText);  // names a client and a model: text, never markup
         label->setStyleSheet(QStringLiteral("color: %1; font-size: 10px; padding: 0px 4px; background: transparent;")
                                  .arg(dark ? QStringLiteral("#AAA") : QStringLiteral("#888")));
         label->setAlignment(user ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
@@ -1192,7 +1198,7 @@ void SongPlanWidget::plannerRequest(const QString &model, const QString &request
     delete _placeholder.data();
     // the request of an MCP client or MidiPilot shows who sent it
     const QString who = source.isEmpty() ? tr("You") : source;
-    plannerBubble(QStringLiteral("user"), timeCaption(tr("%1 %2 %3").arg(who).arg(QChar(0x2192)).arg(model)),
+    plannerBubble(QStringLiteral("user"), timeCaption(tr("%1 %2 %3").arg(who, QString(QChar(0x2192)), model)),
                   request.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>")));
     _plannerState->setVisible(true);
     _plannerClock->start();
@@ -1258,8 +1264,8 @@ void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan, const QStringLi
         if (!_refining || SongPlan::headerDiffers(plan, _planBefore)) {
             _headerAnnounced = true;
             _answerHead = tr("<b>%1</b> - %2 BPM, %3, key %4<br>Band: %5%6")
-                              .arg(plan.title.toHtmlEscaped()).arg(plan.bpm).arg(plan.timeSignature, plan.key)
-                              .arg(instrumentList(plan.band).toHtmlEscaped(),
+                              .arg(plan.title.toHtmlEscaped(), QString::number(plan.bpm), plan.timeSignature,
+                                   plan.key, instrumentList(plan.band).toHtmlEscaped(),
                                    (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
                                        + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
                                                          : QString()));
@@ -1283,8 +1289,8 @@ void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan, const QStringLi
             ++_changedSections;
         }
         _answerLines << tr("%1%2. <b>%3</b> - %4 bars, %5%6")
-                            .arg(mark).arg(i + 1).arg(s.name.toHtmlEscaped()).arg(s.bars)
-                            .arg(how.toHtmlEscaped(),
+                            .arg(mark, QString::number(i + 1), s.name.toHtmlEscaped(), QString::number(s.bars),
+                                 how.toHtmlEscaped(),
                                  s.intent.isEmpty() ? QString()
                                                     : QStringLiteral("<br>&nbsp;&nbsp;&nbsp;&nbsp;<i>%1</i>")
                                                           .arg(s.intent.toHtmlEscaped()));

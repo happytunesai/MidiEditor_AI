@@ -132,7 +132,9 @@ public:
     const Schema &schema() const;
     /** Fetches /config and validates the handlers' inputs and outputs - a
      *  lookup (the tabs' Check, filling their lists): it runs on a client of
-     *  its own, so the end of a run does not drop it. */
+     *  its own, so the end of a run does not drop it. An answer that arrives
+     *  after setRootUrl() moved to another server is dropped (\a done is not
+     *  called, as for a cancelled request). */
     void loadSchema(std::function<void(bool ok, const QString &error)> done);
     /** Starts one generation (8 variants). Emits finished() or failed(). */
     void start(const Request &request);

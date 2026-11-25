@@ -55,6 +55,8 @@
 #include <QTimer>
 #include <QObject>
 
+#include <algorithm>
+
 #include "../src/AppPaths.h"
 #include "../src/ai/AiClient.h"
 #include "../src/ai/ProviderProfileStore.h"
@@ -271,6 +273,14 @@ private slots:
         GeneratorTools::passageRange(QJsonObject{{"bars", 500}, {"fromBar", 0}}, 0, 0, 0, &first, &bars);
         QCOMPARE(first, 1);
         QCOMPARE(bars, 32);
+        // a start no piece reaches is refused (not walked to bar by bar, not read as the cursor)
+        QVERIFY(GeneratorTools::passageRange(QJsonObject{{"fromBar", 17}}, 0, 0, 3, &first, &bars).isEmpty());
+        QVERIFY(GeneratorTools::passageRange(QJsonObject{{"fromBar", GeneratorTools::kLastPassageBar}}, 0, 0, 3, &first,
+                                             &bars).isEmpty());
+        for (double huge : {double(GeneratorTools::kLastPassageBar) + 1.0, 2147483647.0, 1.0e12}) {
+            const QString refused = GeneratorTools::passageRange(QJsonObject{{"fromBar", huge}}, 0, 0, 3, &first, &bars);
+            QVERIFY2(refused.contains(QStringLiteral("fromBar")), qPrintable(QString::number(huge)));
+        }
     }
 
     // What a Creator message carries about the selection instead of every
@@ -1196,6 +1206,87 @@ private slots:
         delete origin;
     }
 
+    // A note left out keeps its old pitch - which may be the new pitch of a
+    // note accepted before it: 60 -> 64 looks free while the 64 goes to 67,
+    // but that 64 stays (the chord has a 67), so the 60 must stay a 60 too.
+    void repitch_aNoteLeftOutKeepsItsKeyFree() {
+        MidiFile *origin = makeSong();
+        MidiTrack *track = origin->track(1);
+        origin->channel(5)->insertNote(60, 3072, 3200, 90, track, false);
+        origin->channel(5)->insertNote(64, 3072, 3200, 90, track, false);
+        origin->channel(5)->insertNote(67, 3072, 3200, 90, track, false); // not selected
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 3072;
+        GeneratorService::Job job;
+        job.mode = Mode::Inpaint;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.request.mode = Mode::Inpaint;
+        job.request.model = QStringLiteral("orpheus-medium (native, own)");
+        job.request.repitch = {{0, 5, 60}, {0, 5, 64}};
+        job.pitches = {{64, 67}};
+        GeneratorService *service = GeneratorService::instance();
+        const int id = service->addJobForTests(job);
+        const int steps = origin->protocol()->stepsBack();
+        const QJsonObject r = service->applyRepitch(id, 0, QStringLiteral("MidiPilot"));
+        QVERIFY2(r.value("success").toBool(), qPrintable(r.value("error").toString()));
+        QCOMPARE(r.value("changedNotes").toInt(), 0);
+        QCOMPARE(r.value("duplicatesLeftOut").toInt(), 2);
+        QList<int> pitches;
+        for (NoteOnEvent *on : notesOn(origin, 5)) {
+            if (on->midiTime() == 3072) pitches << on->note();
+        }
+        std::sort(pitches.begin(), pitches.end());
+        QCOMPARE(pitches, (QList<int>{60, 64, 67})); // never two notes on one key
+        QCOMPARE(origin->protocol()->stepsBack(), steps); // nothing changed, no undo step
+        delete origin;
+    }
+
+    // A job the Song Plan or the Creator placed itself is not inserted again
+    // by a tool, and during a live session nothing is inserted or opened.
+    void insertVariant_refusedForOwnedJobsAndLiveSessions() {
+        MidiFile *origin = makeSong();
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 768;
+        GeneratorService::Job job;
+        job.mode = Mode::Inpaint;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.request.mode = Mode::Inpaint;
+        job.request.model = QStringLiteral("orpheus-medium (native, own)");
+        job.request.repitch = {{0, 0, 64}};
+        job.pitches = {{70}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 2, note(0, 70, true)}, {180, 1, note(0, 70, false)}});
+        job.variants = {MidiSnippet::writeSmf(192, tracks)};
+        GeneratorService *service = GeneratorService::instance();
+        QObject owner;
+        GeneratorService::Job owned = job;
+        owned.owner = &owner;
+        const int ownedId = service->addJobForTests(owned);
+        const int steps = origin->protocol()->stepsBack();
+        QVERIFY(!service->insertVariant(ownedId, 0, QStringLiteral("MidiPilot")).value("success").toBool());
+        QVERIFY(!service->applyRepitch(ownedId, 0, QStringLiteral("MidiPilot")).value("success").toBool());
+        QCOMPARE(origin->protocol()->stepsBack(), steps);
+
+        const int id = service->addJobForTests(job);
+        service->setLiveSessionCheck([]() { return true; });
+        const QJsonObject live = service->insertVariant(id, 0, QStringLiteral("MidiPilot"));
+        const QJsonObject opened = service->openVariant(id, 0, nullptr);
+        service->setLiveSessionCheck(nullptr);
+        QVERIFY(!live.value("success").toBool());
+        QVERIFY(live.value("error").toString().contains(QStringLiteral("live collaboration session")));
+        QCOMPARE(origin->protocol()->stepsBack(), steps);
+        QVERIFY(!opened.value("success").toBool());
+        // after the session the same insert works
+        QVERIFY(service->insertVariant(id, 0, QStringLiteral("MidiPilot")).value("success").toBool());
+        delete origin;
+    }
+
     // A continuation goes into the track that plays its channel in the
     // prompt's bars - growing a piece step by step adds no track per step -
     // or, asked for, into a new one; never two notes on one key at one onset.
@@ -2102,6 +2193,34 @@ private slots:
                     .value(QStringLiteral("error")).toString().contains(QStringLiteral("no notes")));
         QCOMPARE(TranscribeCheck::noteName(60), QStringLiteral("C4"));
         QCOMPARE(TranscribeCheck::noteName(42), QStringLiteral("F#2"));
+        delete song;
+    }
+
+    // The recording starts later than the document (a negative shift): a note
+    // heard before the point the document begins at has no place in it - it is
+    // neither counted as missing at the first tick nor added there.
+    void compare_notesBeforeTheDocumentAreLeftOut() {
+        MidiFile *song = makeSong();
+        QList<QList<MuScriptorTokens::Note>> readings = readingsOf(song, -0.5); // all of it 0.5 s later
+        for (int reading = 0; reading < 3; ++reading) {
+            readings[reading].append({false, 0, 90, 0.2, 0.4}); // 0.3 s before the document's start
+        }
+        TranscribeCheck::Options options;
+        options.hasOffset = true;
+        options.offsetSeconds = -0.5;
+        options.addHeardByAtLeast = 1;
+        const QJsonObject r = TranscribeCheck::run(song, readings, options, QStringLiteral("MidiPilot"));
+        QCOMPARE(r.value(QStringLiteral("success")).toBool(), true);
+        // the two notes the document lacks (readingsOf), not the one before its start
+        QCOMPARE(r.value(QStringLiteral("missing")).toObject().value(QStringLiteral("notes")).toInt(), 2);
+        for (const QJsonValue &v : r.value(QStringLiteral("notesMissing")).toArray()) {
+            QVERIFY(v.toObject().value(QStringLiteral("pitch")).toInt() != 90);
+        }
+        for (int ch = 0; ch < 16; ++ch) {
+            for (NoteOnEvent *on : notesOn(song, ch)) {
+                QVERIFY2(on->note() != 90, "a note heard before the document's start was added");
+            }
+        }
         delete song;
     }
 

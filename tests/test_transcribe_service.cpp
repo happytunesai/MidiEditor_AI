@@ -342,6 +342,10 @@ private slots:
         QVERIFY(!service->resultDocument());
         service->setResultDocument(nullptr);   // already gone: no news either
         QCOMPARE(int(changed.size()), 1);
+        // ... but that it went is news of its own, once it is gone (a closed tab turns
+        // "Select Unsure" off at once)
+        QTRY_COMPARE(int(changed.size()), 2);
+        QVERIFY(!service->resultDocument());
     }
 
     void audioFiles() {
@@ -482,6 +486,19 @@ private slots:
         QCOMPARE(TranscribeService::samplesToReserve(limit, 96000), most);
         QCOMPARE(TranscribeService::samplesToReserve(50 * limit, 96000), most);
         QVERIFY(TranscribeService::samplesToReserve(9 * minute, 96000) < most);
+    }
+
+    void sampleRatesOfARecording() {
+        // every rate a recording format uses ...
+        for (int hertz : {8000, 11025, 16000, 22050, 32000, 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000})
+            QVERIFY2(TranscribeService::isUsableSampleRate(hertz), qPrintable(QString::number(hertz)));
+        QVERIFY(TranscribeService::isUsableSampleRate(TranscribeService::kMinSampleRate));
+        // ... but none a damaged header makes up: it would cost the resampler minutes
+        QVERIFY(!TranscribeService::isUsableSampleRate(0));
+        QVERIFY(!TranscribeService::isUsableSampleRate(-44100));
+        QVERIFY(!TranscribeService::isUsableSampleRate(TranscribeService::kMinSampleRate - 1));
+        QVERIFY(!TranscribeService::isUsableSampleRate(TranscribeService::kMaxSampleRate + 1));
+        QVERIFY(!TranscribeService::isUsableSampleRate(2000000000));
     }
 
     void startRefusals() {

@@ -986,6 +986,61 @@ private slots:
         QCOMPARE(MidiComposerBackend::progressPercent(QJsonArray{1, 2, 3, "[]"}), -1);
         QCOMPARE(MidiComposerBackend::progressPercent(QJsonArray{1}), -1);
     }
+
+    // A count far beyond int when multiplied by 100 is still a percentage.
+    void progressPercent_hugeCounts() {
+        const QString js = QStringLiteral("[{\"name\":\"progress\",\"data\":[2000000000,2147483647]}]");
+        QCOMPARE(MidiComposerBackend::progressPercent(QJsonArray{QJsonValue(), QJsonValue(), 0, js}), 93);
+    }
+
+    // The token goes to the Space's own port and to the Hub on 443 only;
+    // a file address on another port of the server's host is another server.
+    void tokenAndFilesStayOnThePort() {
+        const QUrl space("https://skytnt-midi-composer.hf.space");
+        QVERIFY(GradioClient::sendsTokenTo(QUrl("https://skytnt-midi-composer.hf.space:443/config"), space));
+        QVERIFY(!GradioClient::sendsTokenTo(QUrl("https://skytnt-midi-composer.hf.space:8443/file=a.mid"), space));
+        QVERIFY(!GradioClient::sendsTokenTo(QUrl("https://huggingface.co:8443/api/spaces/a/b"), space));
+        QVERIFY(GradioClient::sendsTokenTo(QUrl("https://huggingface.co:443/api/spaces/a/b"), space));
+
+        QVERIFY(GradioClient::acceptsFileUrl(QUrl("https://skytnt-midi-composer.hf.space:443/file=a.mid"), space));
+        QVERIFY(!GradioClient::acceptsFileUrl(QUrl("https://skytnt-midi-composer.hf.space:8443/file=a.mid"), space));
+        const QUrl tls("https://gradio.example.com:8443");
+        QVERIFY(GradioClient::acceptsFileUrl(QUrl("https://gradio.example.com:8443/file=a.mid"), tls));
+        QVERIFY(!GradioClient::acceptsFileUrl(QUrl("https://gradio.example.com/file=a.mid"), tls));
+        // an http name on the default port is the root's own (secureFileUrl())
+        QVERIFY(GradioClient::acceptsFileUrl(QUrl("http://gradio.example.com/file=a.mid"), tls));
+        QVERIFY(!GradioClient::acceptsFileUrl(QUrl("http://gradio.example.com:7860/file=a.mid"), tls));
+        // a server on this computer may name itself under any of its loopback names and ports
+        QVERIFY(GradioClient::acceptsFileUrl(QUrl("http://localhost:7861/file=a.mid"), QUrl("http://127.0.0.1:7860")));
+    }
+
+    // An address copied from the browser keeps its query or fragment out of the paths.
+    void baseOf_dropsQueryAndFragment() {
+        QCOMPARE(GradioClient::baseOf(QUrl("https://x.hf.space/?__theme=dark")), QStringLiteral("https://x.hf.space"));
+        QCOMPARE(GradioClient::baseOf(QUrl("https://x.hf.space/app/#top")), QStringLiteral("https://x.hf.space/app"));
+        QCOMPARE(GradioClient::baseOf(QUrl("http://127.0.0.1:7860?x=1")), QStringLiteral("http://127.0.0.1:7860"));
+        const QUrl root = GradioClient::rootFromUserInput(QStringLiteral("https://x.hf.space/?__theme=dark"));
+        QCOMPARE(GradioClient::fileUrl(QJsonObject{{"path", "/tmp/a.mid"}}, root, QStringLiteral("/gradio_api")),
+                 QUrl("https://x.hf.space/gradio_api/file=/tmp/a.mid"));
+    }
+
+    // A repeat that waits for its pause keeps the client busy; cancel() ends that too.
+    void busy_whileARepeatWaits() {
+        GradioClient client;
+        int runs = 0;
+        client.later(30, [&runs]() { ++runs; });
+        QVERIFY(client.busy());
+        QTRY_COMPARE(runs, 1);
+        QVERIFY(!client.busy());
+
+        client.later(30, [&runs]() { ++runs; });
+        QVERIFY(client.busy());
+        client.cancel();
+        QVERIFY(!client.busy());
+        QTest::qWait(80);
+        QCOMPARE(runs, 1);
+        QVERIFY(!client.busy());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestGradioClient)

@@ -59,10 +59,13 @@ QStringList choicesOf(const QJsonObject &component) {
     return out;
 }
 
+// A slider's maximum from the server's /config; one below 1 is not the
+// Space's (the requests are bounded by it, from 1 up): the fallback stands in.
 int maximumOf(const QJsonObject &component, int fallback) {
     const QJsonValue v =
         component.value(QStringLiteral("props")).toObject().value(QStringLiteral("maximum"));
-    return v.isDouble() ? v.toInt(fallback) : fallback;
+    const int m = v.isDouble() ? v.toInt(fallback) : fallback;
+    return m >= 1 ? m : fallback;
 }
 
 } // namespace
@@ -262,7 +265,9 @@ int MidiComposerBackend::progressPercent(const QJsonArray &generatingData) {
             const QJsonArray d = o.value(QStringLiteral("data")).toArray();
             const int total = d.at(1).toInt();
             if (total > 0) {
-                percent = qBound(0, d.at(0).toInt() * 100 / total, 100);
+                // (in 64 bits: the server's count times 100 may not fit an int)
+                const qint64 scaled = qint64(d.at(0).toInt()) * 100 / total;
+                percent = int(qBound(qint64(0), scaled, qint64(100)));
             }
         }
     }
@@ -346,7 +351,14 @@ void MidiComposerBackend::loadSchema(std::function<void(bool, const QString &)> 
 }
 
 void MidiComposerBackend::readSchema(GradioClient *client, std::function<void(bool, const QString &)> done) {
-    client->fetchConfig([this, client, done](bool ok, const QJsonObject &config, const QString &error) {
+    const QUrl asked = client->rootUrl();
+    client->fetchConfig([this, client, asked, done](bool ok, const QJsonObject &config, const QString &error) {
+        if (client->rootUrl() != asked) {
+            // The server was changed while its configuration was on the way:
+            // the old server's schema must not stand for the new one. Dropped
+            // like a cancelled request - a read of the new server reports.
+            return;
+        }
         if (!ok) {
             done(false, tr("Could not read the Space's configuration: %1").arg(error));
             return;

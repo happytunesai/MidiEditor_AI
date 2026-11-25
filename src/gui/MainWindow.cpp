@@ -3321,18 +3321,11 @@ void MainWindow::closeGroup1() {
     // playing MidiFile on its own thread - stop the transport before anything can
     // be freed under it.
     stop();
-    // Snapshot the MidiFile* list UP FRONT, before any modal save prompt. The
-    // files are only ever deleted by closeDocumentFile (never during a modal
-    // prompt), so this list stays valid even if the Document handles were to
-    // change - we delete exactly these files at the end.
-    const QList<Document *> docs = _group1Docs->documents();
-    QList<MidiFile *> files;
     bool anyDirty = false;
-    for (Document *d : docs) {
+    for (Document *d : _group1Docs->documents()) {
         // A variant that is only placed for listening goes out before the
         // saved state is read: it must neither be saved nor cause a prompt.
         if (d->file()) takeBackListeningVariants(d->file());
-        files.append(d->file());
         if (d->file() && !d->file()->saved()) {
             anyDirty = true;
         }
@@ -3345,29 +3338,60 @@ void MainWindow::closeGroup1() {
     // Prompt to save each dirty document (saveBeforeClose acts on the active
     // file, so make each one active in the secondary group first). Abort the
     // whole close if the user cancels any prompt.
-    for (Document *d : docs) {
-        MidiFile *f = d->file();
-        if (f && !f->saved()) {
-            _activeView = _compareMatrixWidget;
-            if (_compareFile != f) {
-                _compareMatrixWidget->setFile(f);
-                _compareFile = f;
+    //
+    // WHY the group is looked at anew for every prompt instead of from one
+    // list taken up front: each prompt runs the event loop, and meanwhile an
+    // MCP client or MidiPilot can save and close a tab of this group (its
+    // Document handle is deleted) or a finished job can open a new, unsaved
+    // one here - a fixed list read freed handles, deleted a closed file a
+    // second time and dropped the new tab without asking.
+    QSet<MidiFile *> discarded;
+    for (;;) {
+        if (!_group1Docs || !_compareMatrixWidget) {
+            return; // the group went away while a prompt was open
+        }
+        int idx = -1;
+        MidiFile *f = nullptr;
+        for (int i = 0; i < _group1Docs->count(); ++i) {
+            Document *d = _group1Docs->at(i);
+            MidiFile *candidate = d ? d->file() : nullptr;
+            if (candidate && !candidate->saved() && !discarded.contains(candidate)) {
+                idx = i;
+                f = candidate;
+                break;
             }
-            const int idx = _group1Docs->indexOf(d);
-            _group1Docs->setActiveIndex(idx);
-            if (idx >= 0 && _group1TabBar) {
-                _suppressGroup1TabSignals = true;
-                _group1TabBar->setCurrentIndex(idx);
-                _suppressGroup1TabSignals = false;
-            }
-            setActiveDocument(f);
-            if (!saveBeforeClose()) {
-                return; // user cancelled -> keep the group open
-            }
+        }
+        if (!f) {
+            break;
+        }
+        _activeView = _compareMatrixWidget;
+        if (_compareFile != f) {
+            _compareMatrixWidget->setFile(f);
+            _compareFile = f;
+        }
+        _group1Docs->setActiveIndex(idx);
+        if (_group1TabBar) {
+            _suppressGroup1TabSignals = true;
+            _group1TabBar->setCurrentIndex(idx);
+            _suppressGroup1TabSignals = false;
+        }
+        setActiveDocument(f);
+        if (!saveBeforeClose()) {
+            return; // user cancelled -> keep the group open
+        }
+        // Still unsaved after a "go on": closed without saving, not asked again.
+        if (isDocumentOpen(f) && !f->saved()) {
+            discarded.insert(f);
         }
     }
 
-    // Tear the group's view/bar/manager down, then delete the snapshot files.
+    // The files the group holds now - every one of them was asked about.
+    QList<MidiFile *> files;
+    for (Document *d : _group1Docs->documents()) {
+        if (d->file()) files.append(d->file());
+    }
+
+    // Tear the group's view/bar/manager down, then delete its files.
     // (tearDownGroup1 deletes the Document handles, not the MidiFiles.)
     _compareFile = nullptr;
     tearDownGroup1();
@@ -3686,9 +3710,22 @@ void MainWindow::onGroup1TabCloseRequested(int index) {
         _group1TabBar->setCurrentIndex(index);
         _suppressGroup1TabSignals = false;
         setActiveDocument(f);
+        // The event loop runs under the modal prompt: tabs can be saved,
+        // closed or opened meanwhile (MCP, MidiPilot, a finished job), so the
+        // index and the group are looked up again afterwards.
+        const QPointer<MidiFile> closing(f);
         if (!saveBeforeClose()) {
             restoreFocusedGroup(); // undo the focus switch made for the prompt
             return;                // user cancelled
+        }
+        if (!closing || !_group1Docs || !_group1TabBar || !_compareMatrixWidget) {
+            restoreFocusedGroup(); // closed meanwhile, or the group went away
+            return;
+        }
+        index = _group1Docs->indexOfFile(f);
+        if (index < 0) {
+            restoreFocusedGroup(); // moved to the other group meanwhile
+            return;
         }
     }
 
@@ -4646,8 +4683,20 @@ void MainWindow::onDocumentTabCloseRequested(int index) {
             _documentManager->setActiveIndex(index);
             activateDocument(f);
         }
+        // The prompt is modal, but the event loop keeps running under it: an
+        // MCP client or MidiPilot can save and close tabs, and a finished job
+        // can open one. The index asked for may name another tab afterwards,
+        // and the closing document may be gone already.
+        const QPointer<MidiFile> closing(f);
         if (!saveBeforeClose()) {
             return; // user cancelled
+        }
+        if (!closing || !_documentManager || !_documentTabBar) {
+            return; // closed meanwhile by another path
+        }
+        index = _documentManager->indexOfFile(f);
+        if (index < 0 || _documentManager->count() <= 1) {
+            return; // moved away, or the last tab now: it stays
         }
     }
 
@@ -5071,6 +5120,15 @@ QJsonObject MainWindow::aiOpenDocument(const QString &path, const QString &sourc
     }
     if (requested.isEmpty()) {
         r["error"] = QStringLiteral("No path was given.");
+        return r;
+    }
+    // Judged as text, before the file system is asked: looking up a path on
+    // another machine makes Windows log on there with the user's account, and
+    // what the model was told to open may come from a document or a web page.
+    if (AiFileNaming::isNetworkOrDevicePath(requested)) {
+        r["error"] = QStringLiteral("Only files on a drive of this PC are opened: network and device "
+                                    "paths (\\\\server\\share, \\\\?\\...) are not taken. Ask the user "
+                                    "to open the file from File > Open.");
         return r;
     }
     QFileInfo fi(QDir::fromNativeSeparators(requested));
@@ -6455,8 +6513,17 @@ bool MainWindow::saveBeforeClose() {
                        "file stays untouched."));
                 return saveas();
             }
-            if (QFile(file->path()).exists())
-                return file->save(file->path());
+            if (QFile(file->path()).exists()) {
+                // Through the same path as Save: it also drops the document's
+                // auto-save backups and records the save in the collaboration
+                // history - a bare MidiFile::save() did neither.
+                if (writeDocumentTo(file, file->path())) {
+                    return true;
+                }
+                // The close stops here; without a word the tab simply stayed open.
+                QMessageBox::warning(this, tr("Error"), QString(tr("The file could not be saved. Please make sure that the destination directory exists and that you have the correct access rights to write into this directory.")));
+                return false;
+            }
             return saveas();
 
         case QMessageBox::RejectRole:
@@ -6499,6 +6566,7 @@ bool MainWindow::promptSaveAllDirtyTabs() {
     // dirty document in turn. (We are closing, so the heavier per-view rebind of
     // setActiveDocument() is unnecessary - save() works on the MidiFile itself.)
     MidiFile *originalActive = file;
+    bool savedAnother = false;
     while (MidiFile *f = nextDirty()) {
         file = f;
         const bool proceed = saveBeforeClose();
@@ -6508,7 +6576,18 @@ bool MainWindow::promptSaveAllDirtyTabs() {
             // A tab that opened during the prompt is the active document now.
             originalActive = file;
         }
+        // A save gives the window title and its modified marker to the
+        // document it wrote, and here that need not be the active one.
+        if (f != file && isDocumentOpen(f) && f->saved()) {
+            savedAnother = true;
+        }
         if (!proceed) {
+            // The quit is off and the editor stays: the title shows the
+            // active document again.
+            if (savedAnother && file) {
+                setWindowTitle(QApplication::applicationName() + " v" + QApplication::applicationVersion() + " - " + file->path() + "[*]");
+                setWindowModified(!file->saved());
+            }
             return false; // user cancelled -> abort the quit
         }
         // Still unsaved after a "go on": closed without saving. Not asked
@@ -10040,6 +10119,20 @@ void MainWindow::cleanupAutoSaveFor(MidiFile *f, const QString &pathBeforeSave) 
     if (!f->path().isEmpty() && f->path() != pathBeforeSave) {
         QFile::remove(f->path() + ".autosave");
     }
+    // A sidecar belongs to the FILE (see discardAutoSaveBackup): a second tab
+    // on one of these paths with unsaved changes of its own just lost its
+    // backup with it - written again for it at once.
+    for (DocumentManager *m : {_documentManager, _group1Docs}) {
+        for (int i = 0; m && i < m->count(); ++i) {
+            Document *d = m->at(i);
+            MidiFile *other = d ? d->file() : nullptr;
+            if (!other || other == f || other->saved() || other->path().isEmpty()) continue;
+            if (AiFileNaming::samePath(other->path(), pathBeforeSave)
+                || AiFileNaming::samePath(other->path(), f->path())) {
+                checkpointAutoSave(other);
+            }
+        }
+    }
 
     if (!_autoSave) return;
     auto anyDirty = [](DocumentManager *m) {
@@ -10091,6 +10184,7 @@ bool MainWindow::checkAutoSaveRecovery() {
     }
 
     int recovered = 0;
+    int unreadable = 0;
     for (const UntitledBackupStore::Backup &b : backups) {
         bool ok = true;
         MidiFile *mf = new MidiFile(b.path, &ok);
@@ -10098,7 +10192,10 @@ bool MainWindow::checkAutoSaveRecovery() {
             // NB: like openFile(), a failed MidiFile is not deleted - a load
             // that failed early leaves its channels uninitialised. The backup
             // cannot be read and would be offered at every start: it goes.
+            // (Backups are written whole or not at all, so this is a damaged
+            // file, not one cut off by the crash.)
             _untitledBackups->removeOrphan(b);
+            ++unreadable;
             continue;
         }
         stop();
@@ -10117,6 +10214,11 @@ bool MainWindow::checkAutoSaveRecovery() {
         markEditedFor(mf);
     }
 
+    if (unreadable > 0) {
+        // The prompt listed them all: say why fewer tabs opened.
+        QMessageBox::warning(this, tr("Auto-Save Recovery"),
+                             tr("%n backup(s) could not be read and were deleted.", nullptr, unreadable));
+    }
     if (recovered > 0) {
         statusBar()->showMessage(tr("Recovered %n document(s) from auto-save backups", nullptr, recovered),
                                  8000);

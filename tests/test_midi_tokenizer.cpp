@@ -202,6 +202,21 @@ private slots:
         QVERIFY(!ten.contains(9));
     }
 
+    void composePrompt_atMostFifteenInstruments() {
+        // channels 0-8 and 10-15: a sixteenth instrument has none, with drums or without
+        QVector<int> programs;
+        for (int p = 0; p < 17; ++p) programs << p;
+        QVector<int> channels;
+        const Rows rows = composePrompt(programs, 0, 0, QString(), QString(), &channels);
+        QCOMPARE(channels.size(), 16);   // 15 instruments and the drums
+        for (int c : channels) QVERIFY(c >= 0 && c <= 15);
+        QCOMPARE(channels.last(), 9);
+        int patches = 0;
+        for (const Row &row : rows)
+            if (row[0] == eventId(Type::PatchChange)) ++patches;
+        QCOMPARE(patches, 16);
+    }
+
     void writeScore_roundTrip() {
         const Rows golden = readRows(dataDir() + QStringLiteral("/e2e_storm_shanty.mcp.tokens.txt"));
         const Score s = detokenize(golden);

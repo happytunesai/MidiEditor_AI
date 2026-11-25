@@ -264,7 +264,9 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
                 }
                 if (type == 0x51 && data.size() == 3) {
                     const int us = (uchar(data[0]) << 16) | (uchar(data[1]) << 8) | uchar(data[2]);
-                    s.tempos.append({tick, us});
+                    // a tempo of 0 has no time per tick (tickAt() divides by it):
+                    // read as 120 BPM, as the editor reads it
+                    s.tempos.append({tick, us > 0 ? us : 500000});
                     s.conductor.append({int(tick), 0, meta(type, data)});
                 } else if (type == 0x58 && data.size() >= 2) {
                     if (!meterSeen) {
@@ -814,7 +816,9 @@ QByteArray OrpheusConvert::withJoinNotes(const QByteArray &prompt, int *added) {
             meterTick = e.tick;
         }
     }
-    const int beat = s.tpq * 4 / qMax(1, denominator);
+    // (a coarse division under a fine meter - 12 ticks a quarter in 3/64 - has
+    // less than a tick per beat: at least one, the bar is no division by zero)
+    const int beat = qMax(1, s.tpq * 4 / qMax(1, denominator));
     const qint64 bar = qint64(beat) * qMax(1, numerator);
     // the bar line after the last note
     const qint64 join = meterTick + ((s.endTick - meterTick + bar - 1) / bar) * bar;
@@ -864,7 +868,7 @@ QByteArray OrpheusConvert::withJoinNotes(const QByteArray &prompt, int *added) {
         }
         const int pitch = joinPitch.value(ch, 60);
         events.append({int(join), 2, noteOn(ch, pitch, ch == 9 ? 90 : 72)});
-        events.append({int(join + beat / 2), 1, noteOff(ch, pitch)});
+        events.append({int(join + qMax(1, beat / 2)), 1, noteOff(ch, pitch)});
         if (added) ++*added;
         tracks.append(events);
     }

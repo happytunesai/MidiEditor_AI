@@ -286,6 +286,36 @@ private slots:
         QCOMPARE(jobs.count(), finished + 1);
     }
 
+    // Another client's many jobs never push a session's finished result out;
+    // all sessions together still keep only so many.
+    void finishedJobsAreKeptPerSession() {
+        McpAsyncJobs jobs;
+        const int mine = jobs.start(QStringLiteral("a"), QStringLiteral("generate_midi"), 0);
+        jobs.finish(mine, QJsonObject{{QStringLiteral("success"), true}}, 1);
+        for (int i = 0; i < McpAsyncJobs::kKeepFinished * 2; ++i) {
+            const int id = jobs.start(QStringLiteral("b"), QStringLiteral("generate_midi"), 10 + i);
+            jobs.finish(id, QJsonObject{{QStringLiteral("n"), i}}, 11 + i);
+        }
+        QVERIFY(jobs.find(mine, QStringLiteral("a")));
+        QCOMPARE(jobs.latestFor(QStringLiteral("a"))->id, mine);
+
+        McpAsyncJobs many;
+        for (int s = 0; s < McpAsyncJobs::kKeepFinishedTotal * 2; ++s) {
+            const int id = many.start(QStringLiteral("s%1").arg(s), QStringLiteral("generate_midi"), s);
+            many.finish(id, QJsonObject{{QStringLiteral("success"), true}}, s + 1);
+        }
+        QVERIFY(many.count() <= McpAsyncJobs::kKeepFinishedTotal + 1);
+    }
+
+    // A null taskId beside a jobId: the jobId is the job meant, not the latest.
+    void aNullTaskIdLeavesTheJobId() {
+        QString error;
+        QCOMPARE(McpAsyncJobs::requestedId(QJsonObject{{QStringLiteral("taskId"), QJsonValue()},
+                                                       {QStringLiteral("jobId"), 3}}, &error), 3);
+        QCOMPARE(McpAsyncJobs::requestedId(QJsonObject{{QStringLiteral("taskId"), QJsonValue()},
+                                                       {QStringLiteral("jobId"), QJsonValue()}}, &error), 0);
+    }
+
     void waitSecondsAndTheSchema() {
         // what a client may send
         QCOMPARE(McpAsyncJobs::waitSeconds(QJsonValue()), McpAsyncJobs::kDefaultWaitSeconds);

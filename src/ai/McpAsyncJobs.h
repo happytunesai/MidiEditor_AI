@@ -73,8 +73,10 @@ public:
     static constexpr int kDefaultWaitSeconds = 45;
     /** The longest get_job_status waits when asked to. */
     static constexpr int kMaxWaitSeconds = 280;
-    /** Finished jobs kept for a later get_job_status. */
+    /** Finished jobs kept per session for a later get_job_status. */
     static constexpr int kKeepFinished = 8;
+    /** Finished jobs kept for all sessions together. */
+    static constexpr int kKeepFinishedTotal = 32;
 
     /** A new job; returns its number (1, 2, ...). \a requestId: the JSON-RPC
      *  id of the call that started it (a number or a string; anything else =

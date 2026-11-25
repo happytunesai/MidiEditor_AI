@@ -3818,6 +3818,15 @@ QJsonObject ToolDefinitions::execTransposeEvents(const QJsonObject &args, MidiFi
         result["error"] = QStringLiteral("semitones is 0 and foldToRange is false - nothing to do.");
         return result;
     }
+    // WHY: no larger shift can keep a note inside 0..127, and an unbounded
+    // one overflows note + semitones and turns the fold loops below into
+    // hundreds of millions of steps on the UI thread.
+    if (semitones < -127 || semitones > 127) {
+        result["success"] = false;
+        result["error"] = QStringLiteral("semitones must be between -127 and 127 (got %1).")
+                              .arg(semitones);
+        return result;
+    }
 
     int trackIndex = -1;
     if (args.contains("trackIndex") && !args.value("trackIndex").isNull()) {

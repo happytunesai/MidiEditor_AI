@@ -1123,8 +1123,18 @@ void AgentRunner::continueToolBatch()
         QString argsStr = function["arguments"].toString();
 
         // Parse arguments
-        QJsonDocument argsDoc = QJsonDocument::fromJson(argsStr.toUtf8());
+        QJsonParseError argsError;
+        QJsonDocument argsDoc = QJsonDocument::fromJson(argsStr.toUtf8(), &argsError);
         QJsonObject args = argsDoc.object();
+        // WHY: an empty string (or null) is how providers send a call without
+        // arguments, but anything else that is no JSON object is a broken
+        // call - typically one cut off at the output token limit. Run as {},
+        // a tool whose arguments are all optional (save_document) would act
+        // on its defaults instead of what the model asked for.
+        const QString argsTrimmed = argsStr.trimmed();
+        const bool argsMalformed = !argsTrimmed.isEmpty()
+            && argsTrimmed != QLatin1String("null")
+            && (argsError.error != QJsonParseError::NoError || !argsDoc.isObject());
 
         _currentStep++;
         emit stepStarted(_currentStep, decorateStepLabel(buildStepLabel(toolName, args)));
@@ -1138,6 +1148,13 @@ void AgentRunner::continueToolBatch()
         // so the conversation stays well-formed and the model can go on.
         QJsonObject result =
             AgentToolPolicyUtil::unlistedToolRefusal(toolName, _toolNames, caller());
+        if (result.isEmpty() && argsMalformed) {
+            result[QStringLiteral("success")] = false;
+            result[QStringLiteral("error")] = QStringLiteral(
+                "The tool call arguments are not a valid JSON object (the call may "
+                "have been cut off at the output limit). Nothing was executed. "
+                "Send the call again with complete arguments, or in smaller parts.");
+        }
         const bool isWriteTool = result.isEmpty()
                               && (toolName == QStringLiteral("insert_events")
                                   || toolName == QStringLiteral("replace_events"));
@@ -1361,7 +1378,19 @@ bool AgentRunner::finishToolCall(const QString &toolCallId, const QString &toolN
     emit stepCompleted(_currentStep, toolName, result);
 
     // Allow Qt event loop to process repaints so editor updates are visible live
+    const quint64 generation = _runGeneration;
+    QPointer<AgentRunner> self(this);
     QCoreApplication::processEvents();
+
+    // WHY: the pumped events can end this run and even start the next one
+    // (Stop and Send handled in the same pump) or delete the runner with its
+    // panel. _cancelled alone misses that: a new run resets it, and this frame
+    // would then append its stale tool result to the new run's conversation
+    // and send a second request beside the new run's own.
+    if (!self)
+        return false;
+    if (generation != _runGeneration || !_running)
+        return false;
 
     // Check cancellation after processing events (user may have cancelled during repaint)
     if (_cancelled) {
@@ -1654,7 +1683,9 @@ QString AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &
         int track = args["trackIndex"].toInt(-1);
         return QStringLiteral("Convert GM drums \u2014 Track %1").arg(track);
     }
-    return toolName;
+    // Any other name comes from the model as written, offered or not (the
+    // gate refuses it only after the step is shown): capped and cleaned.
+    return AgentToolPolicyUtil::safeToolName(toolName);
 }
 
 void AgentRunner::cleanup()

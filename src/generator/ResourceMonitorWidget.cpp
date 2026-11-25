@@ -489,7 +489,10 @@ void ResourceMonitorWidget::requestSample() {
         // (Queued before the sample below, so it comes first.)
         QMetaObject::invokeMethod(sampler, [sampler]() { sampler->restart(); }, Qt::QueuedConnection);
     }
-    if (_waiting && _waitClock.elapsed() < 5000) return;  // the last one is still running
+    // The last one is still running. Every sample answers, also a slow one, so
+    // nothing is lost by waiting; asking again would only queue samples behind a
+    // system call that hangs, to run back to back once it returns.
+    if (_waiting) return;
     if (_endpoints.isEmpty() || _ticks % kReloadTicks == 0) {
         reloadEndpoints();
     }
@@ -510,7 +513,6 @@ void ResourceMonitorWidget::requestSample() {
     self.counts = editorState(nullptr);
     watched << self;
     _waiting = true;
-    _waitClock.start();
     QMetaObject::invokeMethod(sampler, [sampler, watched]() { sampler->sample(watched); }, Qt::QueuedConnection);
 }
 
@@ -560,11 +562,16 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
     modelsCpu = std::min(100.0, modelsCpu);
 
     // A rate right after a start or a pause has no interval behind it yet:
-    // that point is left out instead of drawn as 0.
+    // that point is left out instead of drawn as 0, and its value is not
+    // written as 0% either.
     _cpu->setAvailable(sample.cpuValid || _ticks <= 1);
-    if (sample.cpuValid) _cpu->push(sample.cpu / 100.0, modelsCpu / 100.0, anyModel);
-    _cpu->setValueText(anyModel ? tr("%1 (models %2)").arg(percent(sample.cpu), percent(modelsCpu))
-                                : percent(sample.cpu));
+    if (sample.cpuValid) {
+        _cpu->push(sample.cpu / 100.0, modelsCpu / 100.0, anyModel);
+        _cpu->setValueText(anyModel ? tr("%1 (models %2)").arg(percent(sample.cpu), percent(modelsCpu))
+                                    : percent(sample.cpu));
+    } else {
+        _cpu->setValueText(QStringLiteral("..."));
+    }
 
     _memory->setAvailable(sample.memoryValid);
     _memory->push(share(sample.memoryUsed, sample.memoryTotal), share(modelsRam, sample.memoryTotal), anyModel);
@@ -585,9 +592,13 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
         const QString engine = sample.gpuEngine.isEmpty() || sample.gpu < 0.5
                                    ? QString()
                                    : QStringLiteral(" ") + ResourceStats::engineLabel(sample.gpuEngine);
-        _gpu->setValueText(anyModel ? tr("%1%2 (models %3)").arg(percent(sample.gpu), engine,
-                                                                 percent(sample.modelsGpu))
-                                    : percent(sample.gpu) + engine);
+        if (!sample.gpuRateValid) {
+            _gpu->setValueText(QStringLiteral("..."));   // no rate yet (or no engine counters): not 0%
+        } else {
+            _gpu->setValueText(anyModel ? tr("%1%2 (models %3)").arg(percent(sample.gpu), engine,
+                                                                     percent(sample.modelsGpu))
+                                        : percent(sample.gpu) + engine);
+        }
 
         qint64 vramTotal = sample.vramTotal;
         if (vramTotal <= 0) {
@@ -601,7 +612,11 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
         _vram->setValueText(anyModel ? tr("%1 (models %2)").arg(usedOfTotal(sample.vramUsed, sample.vramTotal),
                                                                  ResourceStats::formatBytes(modelsVram))
                                      : usedOfTotal(sample.vramUsed, sample.vramTotal));
-        _shared->push(share(sample.sharedUsed, sample.sharedTotal), 0.0, false);
+        // Without the card's own figure (no DXGI) the graph is drawn against the
+        // limit Windows sets for shared GPU memory, half of the RAM; the text
+        // then names only what is used.
+        const qint64 sharedTotal = sample.sharedTotal > 0 ? sample.sharedTotal : sample.memoryTotal / 2;
+        _shared->push(share(sample.sharedUsed, sharedTotal), 0.0, false);
         _shared->setValueText(usedOfTotal(sample.sharedUsed, sample.sharedTotal));
         QString adapter = sample.gpuName.isEmpty()
                               ? QString()
@@ -663,7 +678,8 @@ void ResourceMonitorWidget::pollOllama(const Endpoint &endpoint) {
 }
 
 QString ResourceMonitorWidget::usageHtml(const EndpointUse &use) const {
-    QString process = tr("%1, PID %2").arg(use.process.isEmpty() ? tr("process") : use.process).arg(use.pid);
+    QString process = tr("%1, PID %2").arg(use.process.isEmpty() ? tr("process") : use.process,
+                                           QString::number(use.pid));
     if (use.processCount > 1) {
         process += tr(" + %n child process(es)", nullptr, use.processCount - 1);
     }

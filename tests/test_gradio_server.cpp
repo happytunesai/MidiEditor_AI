@@ -322,6 +322,115 @@ private slots:
         QCOMPARE(calls, 2);
     }
 
+    // An error answer to the stream is no stream: a result event inside its
+    // body does not turn the error into a success, and an error body that
+    // never ends does not keep the call open.
+    void predict_errorStreamIsNoAnswer() {
+        FakeServer server;
+        QVERIFY(server.listen());
+        const QByteArray completed =
+            sseEvent(QJsonObject{{"msg", "process_completed"}, {"event_id", "E5"}, {"success", true},
+                              {"output", QJsonObject{{"data", QJsonArray{"fake.mid"}}}}});
+        bool endless = false;
+        server.respond = [&](QTcpSocket *socket, const Request &r) {
+            if (r.path == "/gradio_api/queue/join") {
+                answerJson(socket, 200, QJsonObject{{"event_id", "E5"}});
+            } else if (!endless) {
+                answer(socket, 500, "text/event-stream", completed);
+            } else {
+                socket->write("HTTP/1.1 500 Internal Server Error\r\nContent-Type: text/event-stream\r\n"
+                              "Transfer-Encoding: chunked\r\n\r\n");
+                const QByteArray piece = completed + QByteArray(300, 'x');
+                auto *timer = new QTimer(socket);
+                QObject::connect(timer, &QTimer::timeout, socket, [socket, piece]() {
+                    socket->write(QByteArray::number(piece.size(), 16) + "\r\n" + piece + "\r\n");
+                });
+                timer->start(10);
+            }
+        };
+        GradioClient client;
+        client.setRootUrl(server.root());
+        int calls = 0;
+        bool ok = true;
+        QString error;
+        auto done = [&](bool o, const QJsonArray &, const QString &e) {
+            ++calls;
+            ok = o;
+            error = e;
+        };
+        client.predict(0, QJsonArray(), QStringLiteral("s5"), nullptr, done);
+        QTRY_COMPARE(calls, 1);
+        QVERIFY(!ok);
+        QVERIFY2(error.contains(QStringLiteral("HTTP 500")), qPrintable(error));
+
+        endless = true;
+        client.predict(0, QJsonArray(), QStringLiteral("s6"), nullptr, done);
+        QTRY_COMPARE_WITH_TIMEOUT(calls, 2, 3000);
+        QVERIFY(!ok);
+        QVERIFY2(error.contains(QStringLiteral("HTTP 500")), qPrintable(error));
+        QTRY_VERIFY(!client.busy());
+    }
+
+    // A message handler that cancels the call: the result that arrived in the
+    // same piece of the stream is not handed on.
+    void cancel_fromTheMessageHandler() {
+        FakeServer server;
+        QVERIFY(server.listen());
+        server.respond = [&](QTcpSocket *socket, const Request &r) {
+            if (r.path == "/gradio_api/queue/join") {
+                answerJson(socket, 200, QJsonObject{{"event_id", "E7"}});
+            } else {
+                stream(socket,
+                       {sseEvent(QJsonObject{{"msg", "estimation"}, {"event_id", "E7"}, {"rank", 0}})
+                        + sseEvent(QJsonObject{{"msg", "process_completed"}, {"event_id", "E7"}, {"success", true},
+                                               {"output", QJsonObject{{"data", QJsonArray{"late.mid"}}}}})},
+                       10, true);
+            }
+        };
+        GradioClient client;
+        client.setRootUrl(server.root());
+        int messages = 0, calls = 0;
+        client.predict(0, QJsonArray(), QStringLiteral("s7"),
+                       [&](const QJsonObject &) {
+                           ++messages;
+                           client.cancel();
+                       },
+                       [&](bool, const QJsonArray &, const QString &) { ++calls; });
+        QTRY_COMPARE(messages, 1);
+        QTest::qWait(100);
+        QCOMPARE(calls, 0);
+        QCOMPARE(messages, 1);
+        QVERIFY(!client.busy());
+    }
+
+    // A redirect to another origin (here another port of this computer) is
+    // not followed: neither the request nor its body reaches that server.
+    void redirect_staysOnTheServersOrigin() {
+        FakeServer server;
+        FakeServer elsewhere;
+        QVERIFY(server.listen());
+        QVERIFY(elsewhere.listen());
+        server.respond = [&](QTcpSocket *socket, const Request &) {
+            socket->write("HTTP/1.1 307 Temporary Redirect\r\nLocation: " + elsewhere.root().toEncoded()
+                          + "/gradio_api/upload\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            socket->disconnectFromHost();
+        };
+        elsewhere.respond = [&](QTcpSocket *socket, const Request &) {
+            answerJson(socket, 200, QJsonArray{"/tmp/elsewhere.mid"});
+        };
+        GradioClient client;
+        client.setRootUrl(server.root());
+        bool called = false, ok = true;
+        client.upload(QByteArray("MThd"), QStringLiteral("prompt.mid"), [&](bool o, const QString &, const QString &) {
+            called = true;
+            ok = o;
+        });
+        QTRY_VERIFY(called);
+        QVERIFY(!ok);
+        QVERIFY(elsewhere.requests.isEmpty());
+        QCOMPARE(server.requests.size(), 1);
+    }
+
     // cancel() while the stream runs: nothing is called back, also not when
     // the server goes on sending (the result included).
     void cancel_midStreamCallsNothingBack() {

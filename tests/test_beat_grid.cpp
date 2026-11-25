@@ -43,6 +43,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <tuple>
 #include <vector>
 
@@ -959,6 +960,31 @@ private slots:
         offset = TranscribeCompare::likelyOffset(document, {reading});
         QVERIFY(std::fabs(offset.seconds - 1.3) < 0.011);
         QVERIFY(TranscribeCompare::isClearOffset(offset));
+    }
+
+    void timelineLooksUpOnlyBetweenItsKnots() {
+        // inside, between and beyond the knots as before
+        BeatGrid::Timeline t;
+        t.times = {1.0, 2.0, 4.0};
+        t.positions = {0.0, 2.0, 4.0};
+        QCOMPARE(t.beatsAt(1.5), 1.0);
+        QCOMPARE(t.beatsAt(3.0), 3.0);
+        QCOMPARE(t.beatsAt(5.0), 5.0);   // the last stretch's slope goes on
+        QCOMPARE(t.beatsAt(0.5), -1.0);
+        QCOMPARE(t.secondsAt(3.0), 3.0);
+        // a NaN fails every comparison: it takes the first end instead of reading past
+        // the last knot
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        QCOMPARE(t.beatsAt(nan), 0.0);
+        QCOMPARE(t.secondsAt(nan), 1.0);
+        // knots out of order give some value of theirs, never one from beyond the ends
+        BeatGrid::Timeline jumbled;
+        jumbled.times = {0.0, 3.0, 1.0, 2.0, 4.0};
+        jumbled.positions = {0.0, 10.0, 20.0, 30.0, 40.0};
+        for (double s = 0.25; s < 4.0; s += 0.25) {
+            const double b = jumbled.beatsAt(s);
+            QVERIFY2(std::isfinite(b) && b >= -40.0 && b <= 80.0, qPrintable(QString::number(s)));
+        }
     }
 };
 

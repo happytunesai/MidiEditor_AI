@@ -414,13 +414,16 @@ void ResourceSampler::sample(const QList<Watch> &watched) {
         endpoint.pids = tree;
         QSet<quint32> pids;
         for (const quint32 pid : tree) {
+            // Video memory and GPU engines come from the counters, which need no
+            // handle: a server that runs as a service under another account
+            // (OpenProcess refused) still counts there, only without CPU and RAM.
+            endpoint.vram += processVram.value(pid);
+            pids.insert(pid);
             double cpu = 0.0;
             qint64 ram = 0;
             if (!d->processUse(pid, s.cores, &cpu, &ram, &marks)) continue;
             endpoint.cpu += cpu;
             endpoint.ram += ram;
-            endpoint.vram += processVram.value(pid);
-            pids.insert(pid);
         }
         endpoint.cpu = std::min(100.0, endpoint.cpu);
         if (!engines.isEmpty() && !pids.isEmpty()) {

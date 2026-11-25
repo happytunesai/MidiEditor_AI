@@ -57,9 +57,24 @@ QStringList choicesOf(const QJsonObject &component) {
     return out;
 }
 
-int maximumOf(const QJsonObject &component, int fallback) {
+// A slider's maximum from the server's /config. A value that is no whole
+// number in int's range, or one below \a minimum (what is sent anyway), is
+// not the Space's: the fallback stands in for it.
+int maximumOf(const QJsonObject &component, int fallback, int minimum) {
     const QJsonValue v = propsOf(component).value(QStringLiteral("maximum"));
-    return v.isDouble() ? int(v.toDouble()) : fallback;
+    const int m = v.isDouble() ? v.toInt(fallback) : fallback;
+    return m >= minimum ? m : fallback;
+}
+
+// Names from the server's /config for an error text: a bounded piece of the
+// list, never all of an oversized one.
+QString listed(const QStringList &values) {
+    QString text = values.join(QStringLiteral(", ")).simplified();
+    if (text.size() > 500) {
+        text.truncate(500);
+        text += QStringLiteral("...");
+    }
+    return text;
 }
 
 } // namespace
@@ -172,8 +187,9 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
     }
     for (int i = 0; i < kInputs; ++i) {
         if (typeOf(inputs.at(i)) != QLatin1String(expected[i])) {
+            // the type name is the server's text: a short piece of it is enough
             s.error = tr("Input %1 of generate_music_and_state is a %2, expected a %3 - the Space has changed.")
-                          .arg(i).arg(typeOf(inputs.at(i)), QLatin1String(expected[i]));
+                          .arg(i).arg(typeOf(inputs.at(i)).simplified().left(40), QLatin1String(expected[i]));
             return s;
         }
     }
@@ -187,8 +203,8 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
         s.error = tr("generate_music_and_state returns no MIDI files - the Space has changed.");
         return s;
     }
-    s.maxPromptTokens = maximumOf(inputs.at(2), 6656);
-    s.maxGenerateTokens = maximumOf(inputs.at(3), 1024);
+    s.maxPromptTokens = maximumOf(inputs.at(2), 6656, 1);
+    s.maxGenerateTokens = maximumOf(inputs.at(3), 1024, 16); // buildGenerateData() sends 16 at least
     const QList<QJsonObject> modelInputs = GradioClient::inputComponentsOf(config, s.fnSetModel);
     if (!modelInputs.isEmpty()) {
         s.models = choicesOf(modelInputs.first());
@@ -395,8 +411,11 @@ bool OrpheusBackend::prepare(const MidiComposerBackend::Request &request, QByteA
 void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
     const QString model = spaceModel(request.model);
     if (!model.isEmpty() && !_schema.models.contains(model)) {
-        fail(tr("Unknown Orpheus model \"%1\". Models: %2.")
-                 .arg(request.model, QStringLiteral("Orpheus ") + _schema.models.join(QStringLiteral(", Orpheus "))));
+        QStringList ours;
+        for (const QString &m : _schema.models) {
+            ours << QStringLiteral("Orpheus ") + m;
+        }
+        fail(tr("Unknown Orpheus model \"%1\". Models: %2.").arg(request.model, listed(ours)));
         return;
     }
     _session = GradioClient::newSessionHash();
@@ -671,8 +690,9 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
         if (generator->load(folder, &error, gpu, deviceCheck)) {
             // load_midi(), the Space's prompt cut and its preview
             const OrpheusTokenizer::Tokenized tokenized = OrpheusTokenizer::tokenize(input);
-            QVector<int> prime = tokenized.tokens;
-            if (prime.size() > OrpheusTokenizer::kMaxPrime) prime.resize(OrpheusTokenizer::kMaxPrime);
+            // A prompt over the Space's window keeps its END - the bars the
+            // continuation follows, the join notes and the preview are there.
+            const QVector<int> prime = OrpheusGenerator::windowed(tokenized.tokens, OrpheusTokenizer::kMaxPrime);
             const QVector<int> preview = prime.mid(qMax(0, int(prime.size()) - kPreviewTokens));
             OrpheusGenerator::Settings run = settings;
             // the window of the device the model runs on now - a model that did
@@ -685,7 +705,9 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             // continuation ended in silence long before the section did.
             const int room = nativeMaxTokens(qMin(int(prime.size()), run.window));
             run.tokens = tokensFor(events, room);
-            run.stopAfterSteps = stopSteps(timeline, tokenized, int(prime.size()), stopFromTick, stopQuarters);
+            // the prime ends where the tokens end: its last note is the prompt's last
+            run.stopAfterSteps = stopSteps(timeline, tokenized, int(tokenized.tokens.size()), stopFromTick,
+                                           stopQuarters);
             const QString shortRun = shortRunNote(events, room);
             const QString note = generator->deviceNote();
             post([this, generation, composing, note, shortRun]() {
@@ -886,12 +908,16 @@ QByteArray OrpheusBackend::repitched(const QByteArray &smf, const QList<MidiComp
         }
         return v;
     };
-    int pos = 8 + int(u32(4));
+    // Chunk lengths are unsigned 32 bit: counted in 64 bits, a broken length
+    // can neither move the position before the buffer nor keep it in place.
+    qint64 pos = 8 + qint64(u32(4));
     while (pos + 8 <= n) {
-        const bool track = std::memcmp(b + pos, "MTrk", 4) == 0;
-        const int end = qMin(n, pos + 8 + int(u32(pos + 4)));
-        int i = pos + 8;
-        pos = end;
+        const int at = int(pos);
+        const bool track = std::memcmp(b + at, "MTrk", 4) == 0;
+        const qint64 next = pos + 8 + qint64(u32(at + 4));
+        const int end = int(qMin<qint64>(n, next));
+        int i = at + 8;
+        pos = next;
         if (!track) continue;
         // open notes per (channel, pitch): the new pitch of each, first in first out
         QHash<int, QList<int>> open;

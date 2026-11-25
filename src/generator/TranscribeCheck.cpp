@@ -100,7 +100,9 @@ double markedOffset(MidiFile *file, bool *found) {
         bool ok = false;
         if (!hasLater && t.startsWith(kMarker)) {
             const double seconds = t.mid(kMarker.size()).trimmed().toDouble(&ok);
-            if (ok && seconds >= 0.0 && seconds <= 600.0) {
+            // (below zero too: the recording may start a moment before the file does - the
+            // transcription's notes moved by their measured lag can put it there)
+            if (ok && std::abs(seconds) <= 600.0) {
                 later = seconds;
                 hasLater = true;
             }
@@ -306,6 +308,10 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
     };
     QList<Lacking> lacking;
     for (const Note &n : compared.missing) {
+        // Heard before the point of the recording the document begins at (a negative
+        // shift): no place in it. Moved to its start, every such note would pile up on
+        // the first tick.
+        if (n.onset + offset < -options.toleranceSeconds) continue;
         Lacking l;
         l.note = n;
         double on = file->tick(int(std::lround(std::max(0.0, n.onset + offset) * 1000.0)));
@@ -680,7 +686,7 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
                                     "documentLaterBySeconds if you know it.")
                          .arg(roundTo(unclearBest, 0.01)));
     }
-    if (judgedAll > 0 && (!linesUp || (inScope >= 20 && byReadings[0] * 10 > (inScope - notJudged) * 6))) {
+    if (judgedAll > 0 && (!linesUp || (inScope - notJudged >= 20 && byReadings[0] * 10 > (inScope - notJudged) * 6))) {
         hints.append(QStringLiteral("Most notes are in no reading. Is this the right document (documentName)? After "
                                     "transcribe_audio the new tab must be bound first (MidiPilot: switch_document; MCP: "
                                     "get_editor_state). Otherwise the "

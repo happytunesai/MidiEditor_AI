@@ -112,6 +112,13 @@ Ort::Value repeated(const Ort::Value &one, int batch) {
     return all;
 }
 
+// True when \a value is a float tensor of exactly \a count elements - what the
+// loop reads from it, nothing more and nothing less.
+bool floatsOf(const Ort::Value &value, size_t count) {
+    const Ort::TensorTypeAndShapeInfo info = value.GetTensorTypeAndShapeInfo();
+    return info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT && info.GetElementCount() == count;
+}
+
 } // namespace
 
 struct NativeGenerator::Private {
@@ -317,6 +324,9 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
     d->cuda = false;
     d->deviceNote.clear();
     bool cuda = false;
+    // A session's making fails on the processor only (one that fails on the card falls back):
+    // the memory that ran out is the card's only once both sessions stand there.
+    bool tokenOnCard = false;
     try {
         const QString basePath = QDir(folder).filePath(QStringLiteral("model_base.onnx"));
         const QString tokenPath = QDir(folder).filePath(QStringLiteral("model_token.onnx"));
@@ -324,7 +334,6 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
         QString note;
         std::unique_ptr<Ort::Session> base = OrtShared::makeSession(*env, basePath, gpu, &cuda, &note, stopped);
         if (!base || cancelled()) return false;
-        bool tokenOnCard = false;
         std::unique_ptr<Ort::Session> token = OrtShared::makeSession(*env, tokenPath, cuda, &tokenOnCard, &note, stopped);
         if (!token || cancelled()) return false;
         if (cuda && !tokenOnCard) {
@@ -339,6 +348,15 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
             || tokenIo.input("hidden") < 0 || tokenIo.output("y") < 0) {
             *error = QStringLiteral("The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
             return false;
+        }
+        // a cache input is [batch, heads, length, head size]: the empty cache of a run's start sets the length
+        for (const Io *io : {&baseIo, &tokenIo}) {
+            for (size_t i = 0; i < io->in.size(); ++i) {
+                if (io->pastFrom[i] >= 0 && io->inShape[i].size() < 3) {
+                    *error = QStringLiteral("The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
+                    return false;
+                }
+            }
         }
         const auto hidden = base->GetOutputTypeInfo(size_t(baseIo.output("hidden"))).GetTensorTypeAndShapeInfo().GetShape();
         d->embedding = hidden.size() == 3 && hidden[2] > 0 ? int(hidden[2]) : 1024;
@@ -356,7 +374,7 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
                                        << (cuda ? "graphics card" : "processor");
         return true;
     } catch (const std::exception &e) {
-        *error = OrtShared::loadError(e, cuda);
+        *error = OrtShared::loadError(e, cuda && tokenOnCard);
         return false;
     }
 #else
@@ -477,6 +495,12 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                 else in.push_back(std::move(bpast[i]));
             }
             std::vector<Ort::Value> out = runModel(*d->base, bio, in, cpu, shared ? nullptr : card, runOptions);
+            // the hidden states are read as [variants, rows, width]: a model of another make is refused, not read past
+            if (!floatsOf(out[size_t(bHidden)], size_t(xB) * rows * size_t(E))) {
+                *error = QStringLiteral("The model in \"%1\" gives hidden states of another size than a midi-composer "
+                                        "(v2) export.").arg(d->folder);
+                return {};
+            }
             const float *hid = out[size_t(bHidden)].GetTensorData<float>();
             std::vector<float> hiddenLast(size_t(B) * E);
             for (int b = 0; b < B; ++b)
@@ -519,6 +543,11 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                 tpast = nulls(tio.in.size());
                 for (size_t k = 0; k < tio.in.size(); ++k)
                     if (tio.pastFrom[k] >= 0) tpast[k] = std::move(tout[size_t(tio.pastFrom[k])]);
+                if (!floatsOf(tout[size_t(ty)], size_t(B) * size_t(V))) {
+                    *error = QStringLiteral("The model in \"%1\" gives logits of another size than a midi-composer "
+                                            "(v2) export.").arg(d->folder);
+                    return {};
+                }
                 const float *logits = tout[size_t(ty)].GetTensorData<float>();
 
                 for (int b = 0; b < B; ++b) {

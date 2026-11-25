@@ -288,7 +288,7 @@ bool msScore(const QByteArray &smf, Track *score, QVector<Source> *sources) {
     };
     if (u32(4) != 6) return false;
     const int tpq = (b[12] << 8) | b[13];
-    if (tpq <= 0) return false;
+    if (tpq <= 0 || (tpq & 0x8000)) return false;  // SMPTE timing has no quarter note to count in
     Track merged;
     int pos = 14;
     int trackIndex = 0;

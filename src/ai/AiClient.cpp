@@ -1978,6 +1978,7 @@ void AiClient::armStreamingRetryAgent(const QJsonArray &messages,
     _streamRetryProvider = _provider;
     _streamRetryModel = _model;
     _streamRetryApiBaseUrl = _apiBaseUrl;
+    _streamRetryApiKey = apiKey();
 }
 
 void AiClient::armStreamingRetrySimple(const QString &systemPrompt,
@@ -1994,6 +1995,7 @@ void AiClient::armStreamingRetrySimple(const QString &systemPrompt,
     _streamRetryProvider = _provider;
     _streamRetryModel = _model;
     _streamRetryApiBaseUrl = _apiBaseUrl;
+    _streamRetryApiKey = apiKey();
 }
 
 void AiClient::clearStreamingRetryContext()
@@ -2008,6 +2010,7 @@ void AiClient::clearStreamingRetryContext()
     _streamRetryProvider.clear();
     _streamRetryModel.clear();
     _streamRetryApiBaseUrl.clear();
+    _streamRetryApiKey.clear();
 }
 
 bool AiClient::shouldFallbackToNonStreaming(int httpStatus,
@@ -2042,9 +2045,20 @@ bool AiClient::tryStreamingFallback(const QString &reason, bool transient)
     QString retryProvider = _streamRetryProvider;
     QString retryModel = _streamRetryModel;
     QString retryApiBaseUrl = _streamRetryApiBaseUrl;
+    const bool keyChanged = apiKey() != _streamRetryApiKey;
     clearStreamingRetryContext();
 
     markStreamingUnsupported(retryProvider, retryModel, !wasSimple, reason, transient);
+    if (keyChanged) {
+        // WHY: the retry goes to the endpoint the stream used, but the auth
+        // header is built from the current settings. Another provider
+        // confirmed in Settings meanwhile would send its key to the old
+        // endpoint - end the request instead of re-posting it.
+        emit errorOccurred(tr("Streaming failed (%1) and the AI connection settings "
+                              "changed meanwhile. Please send the request again.")
+                               .arg(reason));
+        return true;
+    }
     emit retrying(tr("Streaming failed (%1) — retrying without streaming…").arg(reason));
 
     if (wasSimple) {
@@ -2205,10 +2219,17 @@ void AiClient::sendStreamingMessages(const QJsonArray &messages, const QJsonArra
     _currentReply = _manager->post(request, data);
     disconnect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
     connect(_currentReply, &QNetworkReply::readyRead, this, &AiClient::onStreamDataAvailable);
-    connect(_currentReply, &QNetworkReply::finished, this, [this]() {
+    connect(_currentReply, &QNetworkReply::finished, this, [this, sentReply = _currentReply]() {
         if (!_streamBuffer.isEmpty())
             onStreamDataAvailable();
         QNetworkReply *reply = _currentReply;
+        // WHY: a slot reached from the last stream events can cancel this
+        // request (cancelRequest() takes, disconnects and deletes the reply
+        // and restores the stream state) or even start the next one. Then
+        // there is nothing left to finish here, and the lines below would
+        // dereference null or take over the new request.
+        if (!reply || reply != sentReply)
+            return;
         _currentReply = nullptr;
         _isStreaming = false;
         connect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
@@ -2450,12 +2471,19 @@ void AiClient::sendStreamingRequest(const QString &systemPrompt,
     // Don't use finished signal for streaming — use readyRead instead
     disconnect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
     connect(_currentReply, &QNetworkReply::readyRead, this, &AiClient::onStreamDataAvailable);
-    connect(_currentReply, &QNetworkReply::finished, this, [this]() {
+    connect(_currentReply, &QNetworkReply::finished, this, [this, sentReply = _currentReply]() {
         // Process any remaining buffer
         if (!_streamBuffer.isEmpty()) {
             onStreamDataAvailable();
         }
         QNetworkReply *reply = _currentReply;
+        // WHY: a slot reached from the last stream events can cancel this
+        // request (cancelRequest() takes, disconnects and deletes the reply
+        // and restores the stream state) or even start the next one. Then
+        // there is nothing left to finish here, and the lines below would
+        // dereference null or take over the new request.
+        if (!reply || reply != sentReply)
+            return;
         _currentReply = nullptr;
         _isStreaming = false;
 
@@ -3138,10 +3166,17 @@ void AiClient::sendStreamingMessagesResponses(const QJsonArray &messages,
     _currentReply = _manager->post(request, data);
     disconnect(_manager, &QNetworkAccessManager::finished, this, &AiClient::onReplyFinished);
     connect(_currentReply, &QNetworkReply::readyRead, this, &AiClient::onResponsesStreamDataAvailable);
-    connect(_currentReply, &QNetworkReply::finished, this, [this]() {
+    connect(_currentReply, &QNetworkReply::finished, this, [this, sentReply = _currentReply]() {
         if (!_streamBuffer.isEmpty())
             onResponsesStreamDataAvailable();
         QNetworkReply *reply = _currentReply;
+        // WHY: a slot reached from the last stream events can cancel this
+        // request (cancelRequest() takes, disconnects and deletes the reply
+        // and restores the stream state) or even start the next one. Then
+        // there is nothing left to finish here, and the lines below would
+        // dereference null or take over the new request.
+        if (!reply || reply != sentReply)
+            return;
         _currentReply = nullptr;
         _isStreaming = false;
         _useResponsesApi = false;
@@ -3505,7 +3540,7 @@ void AiClient::sendStreamingMessagesGemini(const QJsonArray &messages,
                this, &AiClient::onReplyFinished);
     connect(_currentReply, &QNetworkReply::readyRead,
             this, &AiClient::onGeminiStreamDataAvailable);
-    connect(_currentReply, &QNetworkReply::finished, this, [this]() {
+    connect(_currentReply, &QNetworkReply::finished, this, [this, sentReply = _currentReply]() {
         // Drain anything still on the socket (some Qt versions don't fire
         // readyRead before finished for short responses).
         if (_currentReply)
@@ -3516,6 +3551,13 @@ void AiClient::sendStreamingMessagesGemini(const QJsonArray &messages,
         if (!_streamBuffer.isEmpty())
             onGeminiStreamDataAvailable();
         QNetworkReply *reply = _currentReply;
+        // WHY: a slot reached from the last stream events can cancel this
+        // request (cancelRequest() takes, disconnects and deletes the reply
+        // and restores the stream state) or even start the next one. Then
+        // there is nothing left to finish here, and the lines below would
+        // dereference null or take over the new request.
+        if (!reply || reply != sentReply)
+            return;
         _currentReply = nullptr;
         _isStreaming = false;
         connect(_manager, &QNetworkAccessManager::finished,
@@ -3923,12 +3965,19 @@ void AiClient::sendStreamingMessagesAnthropic(const QJsonArray &messages,
                this, &AiClient::onReplyFinished);
     connect(_currentReply, &QNetworkReply::readyRead,
             this, &AiClient::onAnthropicStreamDataAvailable);
-    connect(_currentReply, &QNetworkReply::finished, this, [this]() {
+    connect(_currentReply, &QNetworkReply::finished, this, [this, sentReply = _currentReply]() {
         // Drain the socket and parse a last event that arrived without its
         // closing blank line.
         if (_currentReply)
             onAnthropicStreamDataAvailable();
         QNetworkReply *reply = _currentReply;
+        // WHY: a slot reached from the last stream events can cancel this
+        // request (cancelRequest() takes, disconnects and deletes the reply
+        // and restores the stream state) or even start the next one. Then
+        // there is nothing left to finish here, and the lines below would
+        // dereference null or take over the new request.
+        if (!reply || reply != sentReply)
+            return;
         _currentReply = nullptr;
         _isStreaming = false;
         connect(_manager, &QNetworkAccessManager::finished,

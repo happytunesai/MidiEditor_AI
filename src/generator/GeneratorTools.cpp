@@ -12,6 +12,7 @@
 
 #include <QCoreApplication>
 #include <QJsonDocument>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
@@ -349,11 +350,20 @@ QJsonArray GeneratorTools::schemas() {
     return tools;
 }
 
-void GeneratorTools::passageRange(const QJsonObject &args, int selectionFirstBar, int selectionLastBar, int cursorBar,
-                                  int *firstBar, int *bars) {
+QString GeneratorTools::passageRange(const QJsonObject &args, int selectionFirstBar, int selectionLastBar,
+                                     int cursorBar, int *firstBar, int *bars) {
     const bool selection = selectionFirstBar > 0 && selectionLastBar >= selectionFirstBar;
     const QJsonValue from = args.value(QStringLiteral("fromBar"));
     const QJsonValue count = args.value(QStringLiteral("bars"));
+    // A start no piece reaches is refused, not walked to bar by bar (the tick
+    // of a bar is counted from the first one). Compared as a double: toInt()
+    // of 1e12 is 0, which would quietly mean "the cursor".
+    if (from.isDouble() && from.toDouble() > double(kLastPassageBar)) {
+        *firstBar = qMax(1, cursorBar);
+        *bars = 8;
+        return QStringLiteral("fromBar %1 is past bar %2 - no piece is that long.")
+            .arg(from.toDouble(), 0, 'g', 12).arg(kLastPassageBar);
+    }
     *firstBar = from.isDouble() && from.toInt() >= 1 ? from.toInt()
                 : selection                         ? selectionFirstBar
                                                     : qMax(1, cursorBar);
@@ -361,6 +371,7 @@ void GeneratorTools::passageRange(const QJsonObject &args, int selectionFirstBar
             : selection                           ? selectionLastBar - selectionFirstBar + 1
                                                   : 8;
     *bars = qBound(1, *bars, 32);
+    return QString();
 }
 
 QJsonObject GeneratorTools::selectionSummary(MidiFile *file) {
@@ -729,9 +740,12 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             }
             return r;
         };
+        // The builder outlives the main window: a build that ends after the
+        // window is gone reports without it.
+        const QPointer<MainWindow> window(mainWindow);
         connections->append(QObject::connect(builder, &SongBuilder::finished, builder,
-            [builder, mainWindow, warnings, finish, withBinding](const QString &summary) {
-                QJsonObject r = withBinding(builder->report(mainWindow));
+            [builder, window, warnings, finish, withBinding](const QString &summary) {
+                QJsonObject r = withBinding(builder->report(window.data()));
                 r[QStringLiteral("success")] = true;
                 r[QStringLiteral("summary")] = summary;
                 if (!warnings.isEmpty()) {
@@ -740,8 +754,8 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::failed, builder,
-            [builder, mainWindow, finish, withBinding](const QString &error) {
-                QJsonObject r = withBinding(builder->report(mainWindow));
+            [builder, window, finish, withBinding](const QString &error) {
+                QJsonObject r = withBinding(builder->report(window.data()));
                 r[QStringLiteral("success")] = false;
                 r[QStringLiteral("error")] = error;
                 r[QStringLiteral("note")] = QStringLiteral(
@@ -749,8 +763,8 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::stopped, builder,
-            [builder, mainWindow, finish, withBinding]() {
-                QJsonObject r = withBinding(builder->report(mainWindow));
+            [builder, window, finish, withBinding]() {
+                QJsonObject r = withBinding(builder->report(window.data()));
                 r[QStringLiteral("success")] = false;
                 r[QStringLiteral("error")] = QStringLiteral("The build was stopped.");
                 finish(r);

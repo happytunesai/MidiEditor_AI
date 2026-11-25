@@ -71,13 +71,16 @@ int ticksPerBar(MidiFile *song, const SongPlan::Plan &plan);
  *  program, one part per track (BandLayout::assign), drums to 9.
  *  \a entryTick (the variant's ticks, see SongPlan::entryTick) lands on
  *  \a start; notes before it are left out. Generated notes keep one note per
- *  channel, pitch and onset (TrackImport::Options::oneNotePerOnset; the
- *  range's own notes are not looked at - the caller replaces them).
+ *  channel, pitch and onset (TrackImport::Options::oneNotePerOnset), also
+ *  against the notes the range holds - unless \a rangeReplaced: the caller
+ *  takes the range's own notes out right after (a pick window that clears
+ *  the bars), so they are not looked at.
  *  \a leftOutPrograms (may be null) gets the programs of parts with notes in
  *  the section that no band track takes. Returns the notes placed. */
 int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                   const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
-                  int entryTick = 0, const QSet<int> &onlyChannels = {}, QList<int> *leftOutPrograms = nullptr);
+                  int entryTick = 0, const QSet<int> &onlyChannels = {}, QList<int> *leftOutPrograms = nullptr,
+                  bool rangeReplaced = false);
 
 /** The channels of a COMPOSE variant (its own numbers, as its analysis has
  *  them) that placeComposed() puts into the song with the same \a layout and
@@ -89,14 +92,15 @@ QSet<int> composedChannels(const GeneratedSplice::Analysis &variant, const BandL
 
 /** A CONTINUE variant's new notes (GeneratedSplice::plan, channels mapped
  *  back) whose start falls in [start, end), into the existing tracks - one
- *  note per channel, pitch and onset, as placeComposed() places them.
- *  \a shift moves them in the song (a variation continues an EARLIER
- *  section's first bars and lands at its own position); \a onlyChannels,
- *  when not empty, keeps the section's own band (the others fall silent). */
+ *  note per channel, pitch and onset, as placeComposed() places them (and
+ *  \a rangeReplaced as there). \a shift moves them in the song (a variation
+ *  continues an EARLIER section's first bars and lands at its own position);
+ *  \a onlyChannels, when not empty, keeps the section's own band (the others
+ *  fall silent). */
 int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                       const MidiSnippet::Result &prompt, const QHash<int, MidiTrack *> &tracks,
                       int start, int end, const QString &label, int shift = 0,
-                      const QSet<int> &onlyChannels = {});
+                      const QSet<int> &onlyChannels = {}, bool rangeReplaced = false);
 
 /** Pitch classes of the pitched notes (not channel 9, nor \a exceptChannels)
  *  sounding in [from, to), weighted by their duration inside the range - a
@@ -105,8 +109,10 @@ int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
 QVector<double> pitchClassProfile(MidiFile *song, int from, int to, const QSet<int> &exceptChannels = {});
 
 /** Copies the notes starting in [from, to) to \a at (same tracks and
- *  channels); pitched notes transposed by \a transpose semitones. */
-int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const QString &label);
+ *  channels); pitched notes transposed by \a transpose semitones.
+ *  \a onlyChannels, when not empty: the notes of these channels only. */
+int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const QString &label,
+                  const QSet<int> &onlyChannels = {});
 
 /** Section markers (tick, name) on the first track, one undo step; returns
  *  how many (0: no step recorded). The Song Builder adds each section's

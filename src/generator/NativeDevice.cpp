@@ -56,8 +56,10 @@ QString nvidiaGpu() {
     if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory)))) return QString();
     QString name;
     SIZE_T best = 0;
-    IDXGIAdapter1 *adapter = nullptr;
-    for (UINT i = 0; factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; ++i) {
+    for (UINT i = 0;; ++i) {
+        // any failure ends the list, not only "no more adapters": nothing is handed out then
+        IDXGIAdapter1 *adapter = nullptr;
+        if (FAILED(factory->EnumAdapters1(i, &adapter)) || !adapter) break;
         DXGI_ADAPTER_DESC1 desc;
         if (SUCCEEDED(adapter->GetDesc1(&desc)) && desc.VendorId == 0x10DE && desc.DedicatedVideoMemory >= best) {
             best = desc.DedicatedVideoMemory;
@@ -162,10 +164,15 @@ CudaStatus runCheck() {
         // by name binds to a module of that name already in the process. Loading
         // each one from the folder it was found in - what it needs before it -
         // makes the checked files the ones that run, whatever else is on PATH.
+        std::vector<HMODULE> loaded;
         for (const auto &dll : found) {
             const HMODULE handle = loadFrom(dll.second);
             if (!handle) {
                 const DWORD code = GetLastError();
+                // Not half a set: the ones loaded so far would bind every later import by
+                // name, also after the install was repaired, until the editor restarts.
+                for (auto it = loaded.rbegin(); it != loaded.rend(); ++it) FreeLibrary(*it);
+                cudart = nullptr;
                 s.missing << (dll.first.startsWith(QLatin1String("cudnn"))
                                   ? tr("cuDNN 9 for CUDA 12 (%1 does not load - Windows error %2)")
                                   : tr("CUDA 12 runtime (%1 does not load - Windows error %2)"))
@@ -173,6 +180,7 @@ CudaStatus runCheck() {
                                  .arg(code);
                 break;
             }
+            loaded.push_back(handle);
             if (dll.first.compare(QLatin1String("cudart64_12.dll"), Qt::CaseInsensitive) == 0) cudart = handle;
         }
     }

@@ -64,8 +64,9 @@ struct InstalledCache {
 };
 
 InstalledCache &installedCache() {
-    static InstalledCache cache;
-    return cache;
+    // never destroyed: a worker thread that is left running when the editor quits may still ask
+    static InstalledCache *cache = new InstalledCache;
+    return *cache;
 }
 
 constexpr qint64 kInstalledCacheMs = 2000;
@@ -88,6 +89,9 @@ const NativeModels::Model *modelNamed(const QList<NativeModels::Model> &models, 
         if (m.name == name) return &m;
     for (const NativeModels::Model &m : models)
         if (!m.alias.isEmpty() && m.alias == name) return &m;
+    // a name with blanks around it (typed, or from a tool call) stands for the same model
+    const QString trimmed = name.trimmed();
+    if (trimmed != name) return modelNamed(models, trimmed);
     return nullptr;
 }
 
@@ -731,7 +735,9 @@ QList<NativeModels::Model> NativeModels::transcribers() {
 }
 
 bool NativeModels::isNativeName(const QString &model) {
-    return model.endsWith(kSuffix) || model.endsWith(kOwnSuffix) || model == QLatin1String(kLegacyName);
+    // blanks around the name do not make it another model: such a name is never sent to a Space
+    const QString name = model.trimmed();
+    return name.endsWith(kSuffix) || name.endsWith(kOwnSuffix) || name == QLatin1String(kLegacyName);
 }
 
 QString NativeModels::folderFor(const QString &model) {

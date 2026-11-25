@@ -387,6 +387,41 @@ private slots:
         QCOMPARE(bass.first().tick, qint64(10560));
     }
 
+    // A coarse division under a fine meter (12 ticks a quarter, 3/64) has less
+    // than a tick per beat: the bar is still a bar, and the join note has a length.
+    void joinNotes_coarseDivisionFineMeter() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(500000)}, {0, 0, meta(0x58, QByteArray("\x03\x06\x18\x08", 4))}});
+        QList<RawEvent> acc{{0, 0, program(0, 21)}};
+        note(acc, 0, 62, 0, 10);
+        tracks.append(acc);
+        tracks.append({{0, 0, program(2, 34)}});
+        int added = 0;
+        const OrpheusConvert::Song s =
+            OrpheusConvert::read(OrpheusConvert::withJoinNotes(MidiSnippet::writeSmf(12, tracks), &added));
+        QVERIFY(s.ok);
+        QCOMPARE(added, 2);
+        const QList<Note> bass = notesOfChannel(s, 2);
+        QCOMPARE(bass.size(), 1);
+        QCOMPARE(bass.first().tick, qint64(12)); // the bar line (3 ticks a bar) after the note's end at 10
+        QCOMPARE(bass.first().endTick, qint64(13));
+    }
+
+    // A tempo of 0 has no time per tick: read as 120 BPM, as the editor reads it.
+    void read_tempoZeroIsTheDefault() {
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 0, tempo(0)}});
+        QList<RawEvent> t{{0, 0, program(0, 0)}};
+        note(t, 0, 60, 480, 240);
+        tracks.append(t);
+        const OrpheusConvert::Song s = OrpheusConvert::read(MidiSnippet::writeSmf(480, tracks));
+        QVERIFY(s.ok);
+        QCOMPARE(s.tempos.first().second, 500000);
+        QCOMPARE(s.notes.size(), 1);
+        QCOMPARE(s.notes.first().ms, 500.0);
+        QCOMPARE(OrpheusConvert::tickAt(s, 500.0), 480.0);
+    }
+
     void composeSeed_andComposition() {
         const OrpheusConvert::Seed seed = OrpheusConvert::composeSeed({21, 34, 73}, true, 150, 4, 4, "Dm");
         QCOMPARE(seed.downbeatTick, qint64(1920));
@@ -757,6 +792,61 @@ private slots:
         }
         // nothing to change: the file as it was
         QCOMPARE(OrpheusBackend::repitched(smf, chosen, {-1, -1, -1, -1, -1}), smf);
+    }
+
+    // Broken chunk lengths: a header length near 4 GB does not move the read
+    // position before the buffer, a track length near 4 GB does not keep it
+    // in place (both read as unsigned, in 64 bits).
+    void repitch_brokenChunkLengths() {
+        const QByteArray smf = prompt();
+        const int line[] = {62, 65, 69, 67, 65, 64, 62, 60};
+        QList<MidiComposerBackend::NoteRef> chosen;
+        for (int i = 4; i < 8; ++i) chosen.append({i * 240, 0, line[i % 8]});
+        const QList<int> pitches{70, 71, 72, 73};
+
+        QByteArray header = smf;
+        header.replace(4, 4, QByteArray("\xFF\xFF\xFF\xF0", 4));
+        QCOMPARE(OrpheusBackend::repitched(header, chosen, pitches), header);
+
+        QByteArray track = smf;
+        QCOMPARE(track.mid(14, 4), QByteArray("MTrk"));
+        track.replace(18, 4, QByteArray("\xFF\xFF\xFF\xF8", 4));
+        const QByteArray out = OrpheusBackend::repitched(track, chosen, pitches); // returns at all
+        QCOMPARE(out.size(), track.size());
+    }
+
+    // A /config whose sliders carry no usable maximum (beyond int, or below
+    // what is sent anyway) keeps the Space's known limits.
+    void backend_unusableSliderMaximum() {
+        auto comp = [](int id, const char *type, const QJsonObject &props = {}) {
+            return QJsonObject{{"id", id}, {"type", type}, {"props", props}};
+        };
+        auto config = [&comp](const QJsonValue &promptMax, const QJsonValue &generateMax) {
+            const QJsonArray components{
+                comp(1, "dropdown", QJsonObject{{"value", "Medium Base Model"},
+                                                {"choices", QJsonArray{QJsonArray{"Medium Base Model", "Medium Base Model"}}}}),
+                comp(2, "state"), comp(10, "file"), comp(11, "dropdown"),
+                comp(12, "slider", QJsonObject{{"maximum", promptMax}}),
+                comp(13, "slider", QJsonObject{{"maximum", generateMax}}),
+                comp(14, "slider"), comp(15, "slider"), comp(16, "checkbox"), comp(17, "checkbox"),
+                comp(18, "state"), comp(19, "state"), comp(20, "state"), comp(21, "checkbox")};
+            const QJsonArray deps{
+                QJsonObject{{"id", 3}, {"api_name", "update_state_from_dropdown"}, {"inputs", QJsonArray{1, 2}}},
+                QJsonObject{{"id", 4}, {"api_name", "generate_music_and_state"},
+                            {"inputs", QJsonArray{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 2, 21}}}};
+            return QJsonObject{{"api_prefix", "/gradio_api"}, {"components", components}, {"dependencies", deps}};
+        };
+        const OrpheusBackend::Schema huge = OrpheusBackend::parseSchema(config(1e30, 1e30));
+        QVERIFY2(huge.valid, qPrintable(huge.error));
+        QCOMPARE(huge.maxPromptTokens, 6656);
+        QCOMPARE(huge.maxGenerateTokens, 1024);
+        const OrpheusBackend::Schema tiny = OrpheusBackend::parseSchema(config(0, 4));
+        QCOMPARE(tiny.maxPromptTokens, 6656);
+        QCOMPARE(tiny.maxGenerateTokens, 1024);
+        QCOMPARE(OrpheusBackend::buildGenerateData("/tmp/p.mid", 5, 1.0, 1.0, tiny).at(3).toInt(), 16);
+        const OrpheusBackend::Schema own = OrpheusBackend::parseSchema(config(4096, 2048));
+        QCOMPARE(own.maxPromptTokens, 4096);
+        QCOMPARE(own.maxGenerateTokens, 2048);
     }
 
     void backend_modelsSchemaData() {

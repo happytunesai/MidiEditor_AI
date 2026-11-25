@@ -23,6 +23,8 @@
 #include <QFile>
 #include <QObject>
 
+#include <limits>
+
 #include "../src/generator/OrpheusGenerator.h"
 #include "../src/generator/OrpheusTokenizer.h"
 
@@ -188,6 +190,18 @@ private slots:
         }
     }
 
+    void smpteTiming_isNoQuarterNoteTiming() {
+        // one note in format 0; the division as ticks per quarter, then as SMPTE (25 fps, 40 ticks)
+        const auto file = [](const char *division) {
+            return QByteArray::fromHex(QByteArray("4d5468640000000600000001") + division
+                                       + "4d54726b0000000c00903c4060803c0000ff2f00");
+        };
+        QVERIFY(tokenize(file("01e0")).ok);
+        const Tokenized smpte = tokenize(file("e728"));
+        QVERIFY(!smpte.ok);
+        QCOMPARE(smpte.tokens, QVector<int>{kStart});
+    }
+
     void noNotes_givesTheStartToken() {
         const Tokenized t = tokenize(QByteArray("not a midi file"));
         QVERIFY(!t.ok);
@@ -224,6 +238,54 @@ private slots:
             QVERIFY(t >= 1 && t <= 3);
         }
         QCOMPARE(OrpheusGenerator::sample(logits, 6, 1.0f, 0.99f, 0.0, allowed), 3);
+    }
+
+    void infill_tokensOutsideTheVocabularyAreNeverAskedFor() {
+        // a range outside the vocabulary is no position to draw: without one the
+        // tokens come back as they are, without a model being needed
+        const QVector<int> tokens{kStart, 0, 1, 2, 3};
+        OrpheusGenerator::Settings settings;
+        settings.batch = 2;
+        OrpheusGenerator::Masked negative;
+        negative.index = 2;
+        negative.first = -5;
+        negative.last = 10;
+        OrpheusGenerator::Masked beyond;
+        beyond.index = 3;
+        beyond.first = kVocab - 2;
+        beyond.last = kVocab;
+        OrpheusGenerator gen;
+        QString error;
+        const QVector<QVector<int>> rows = gen.infill(tokens, {negative, beyond}, settings, {}, &error);
+        QCOMPARE(rows, QVector<QVector<int>>(2, tokens));
+        QVERIFY(error.isEmpty());
+    }
+
+    void sample_nonFiniteLogits_neverDrawNaNAndTakeInfinity() {
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const float inf = std::numeric_limits<float>::infinity();
+        // a token that is not a number is never drawn, by top-p or by top-k
+        float logits[20];
+        for (int i = 0; i < 20; ++i) logits[i] = float(i % 5);
+        logits[3] = nan;
+        logits[7] = nan;
+        for (double u : {0.0, 0.5, 0.999}) {
+            for (float topP : {0.9f, 1.0f}) {
+                const int t = OrpheusGenerator::sample(logits, 20, 1.0f, topP, u);
+                QVERIFY(t >= 0 && t < 20);
+                QVERIFY(t != 3 && t != 7);
+            }
+        }
+        // only NaN: still a token of the vocabulary
+        float allNaN[4] = {nan, nan, nan, nan};
+        const int any = OrpheusGenerator::sample(allNaN, 4, 1.0f, 0.9f, 0.5);
+        QVERIFY(any >= 0 && any < 4);
+        // an infinitely likely token is taken, also among the allowed ones only
+        const float withInf[6] = {1.0f, nan, 2.0f, inf, 0.5f, 3.0f};
+        for (double u : {0.0, 0.999}) QCOMPARE(OrpheusGenerator::sample(withInf, 6, 1.0f, 0.9f, u), 3);
+        QCOMPARE(OrpheusGenerator::sample(withInf, 6, 1.0f, 1.0f, 0.5, {0, 2, 3}), 3);
+        const int allowedOnly = OrpheusGenerator::sample(withInf, 6, 1.0f, 0.99f, 0.999, {0, 1, 2});
+        QVERIFY(allowedOnly == 0 || allowedOnly == 2);
     }
 
     void windowed_keepsTheStartAndTheEnd() {

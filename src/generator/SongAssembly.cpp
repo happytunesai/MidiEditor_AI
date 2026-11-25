@@ -123,6 +123,9 @@ QHash<int, int> SongAssembly::BandLayout::assign(const QMap<int, int> &variantPr
 }
 
 int SongAssembly::BandLayout::channelForProgram(int program) const {
+    if (program < 0) {
+        return -1; // (-1 / 8 is 0: no program would match the piano family)
+    }
     const int exact = programs.indexOf(program);
     if (exact >= 0) {
         return channels.at(exact);
@@ -219,7 +222,7 @@ int SongAssembly::ticksPerBar(MidiFile *song, const SongPlan::Plan &plan) {
 int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                                 const QHash<int, MidiTrack *> &tracks, int start, int end,
                                 const QString &label, int entryTick, const QSet<int> &onlyChannels,
-                                QList<int> *leftOutPrograms) {
+                                QList<int> *leftOutPrograms, bool rangeReplaced) {
     if (leftOutPrograms) {
         leftOutPrograms->clear();
     }
@@ -273,8 +276,10 @@ int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLay
     int skipped = 0;
     TrackImport::Options options;
     options.oneNotePerOnset = true;
-    options.ignoreFrom = start; // what the range held is replaced, not doubled
-    options.ignoreTo = end;
+    if (rangeReplaced) {
+        options.ignoreFrom = start; // what the range held is replaced, not doubled
+        options.ignoreTo = end;
+    }
     options.skippedNotes = &skipped;
     TrackImport::apply(
         song, entries, label,
@@ -313,7 +318,8 @@ QSet<int> SongAssembly::composedChannels(const GeneratedSplice::Analysis &varian
 int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                                     const MidiSnippet::Result &prompt,
                                     const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                    const QString &label, int shift, const QSet<int> &onlyChannels) {
+                                    const QString &label, int shift, const QSet<int> &onlyChannels,
+                                    bool rangeReplaced) {
     if (!song || !plan.ok || end <= start) {
         return 0;
     }
@@ -350,8 +356,10 @@ int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan 
     int skipped = 0;
     TrackImport::Options options;
     options.oneNotePerOnset = true;
-    options.ignoreFrom = start; // what the range held is replaced, not doubled
-    options.ignoreTo = end;
+    if (rangeReplaced) {
+        options.ignoreFrom = start; // what the range held is replaced, not doubled
+        options.ignoreTo = end;
+    }
     options.skippedNotes = &skipped;
     TrackImport::apply(
         song, entries, label, [=](int tick) { return qMin(end, toSong(tick)); },
@@ -360,13 +368,16 @@ int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan 
 }
 
 int SongAssembly::repeatSection(MidiFile *song, int from, int to, int at, int transpose,
-                                const QString &label) {
+                                const QString &label, const QSet<int> &onlyChannels) {
     if (!song || to <= from) {
         return 0;
     }
     QMap<MidiTrack *, TrackImport::Track> byTrack;
     int copied = 0;
     for (int ch = 0; ch < 16; ++ch) {
+        if (!onlyChannels.isEmpty() && !onlyChannels.contains(ch)) {
+            continue;
+        }
         for (NoteOnEvent *on : notesIn(song, ch, from, to)) {
             TrackImport::Track &t = byTrack[on->track()];
             t.existing = on->track();

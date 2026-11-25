@@ -174,6 +174,12 @@ bool samePath(const QString &a, const QString &b) {
                .compare(QDir::cleanPath(QFileInfo(b).absoluteFilePath()), cs) == 0;
 }
 
+bool isNetworkOrDevicePath(const QString &path) {
+    const QString p = path.trimmed();
+    const auto slash = [](QChar c) { return c == QLatin1Char('\\') || c == QLatin1Char('/'); };
+    return p.size() >= 2 && slash(p.at(0)) && slash(p.at(1));
+}
+
 ExistingFileSave resolveExistingFileSave(const QString &documentPath, const QString &mode,
                                          const ExistingFileDecision &decision,
                                          const QString &setting) {
@@ -236,6 +242,14 @@ SavePlan planSave(const QString &documentPath,
         dir = src.absolutePath();
         plan.nameIgnored = !name.isEmpty();
     } else if (!name.isEmpty()) {
+        // Before anything below asks the file system about the folder.
+        if (isNetworkOrDevicePath(name)) {
+            plan.error = QStringLiteral(
+                "The path must be a folder on a drive of this PC: network and device paths "
+                "(\\\\server\\share, \\\\?\\...) are not taken. Pass a bare name or a path "
+                "such as C:\\Music\\song.");
+            return plan;
+        }
         const QFileInfo requested(QDir::fromNativeSeparators(name));
         rawName = requested.fileName();
         if (requested.isAbsolute()) {

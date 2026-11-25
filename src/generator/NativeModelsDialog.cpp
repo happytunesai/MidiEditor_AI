@@ -453,7 +453,9 @@ void NativeModelsDialog::askAgain() {
 
 void NativeModelsDialog::search() {
     const QString text = _search->text().trimmed();
-    if (text.isEmpty() || _searchPending > 0) return;
+    // the button is off while a search runs - its listing included, which Enter in the search
+    // field would otherwise start a second time
+    if (text.isEmpty() || _searchPending > 0 || !_searchButton->isEnabled()) return;
     _searchAccepted = 0;
     _searchUnchecked = 0;
     _searchGated = 0;
@@ -756,7 +758,7 @@ bool NativeModelsDialog::takeLock(const QString &folder) {
 }
 
 void NativeModelsDialog::releaseLock() {
-    if (_lock) _lock->unlock();   // removes the lock file
+    // the last holder's QLockFile removes the lock file when it goes
     _lock.reset();
 }
 
@@ -1007,7 +1009,12 @@ void NativeModelsDialog::downloadNext() {
         if (reply != _reply.data() || !_answerChecked || _bodyAction != NativeModels::BodyAction::Append) return;
         const qint64 now = _bytesBefore + _fileOffset + received;
         _progress->setValue(int(qMin<qint64>(1000, now * 1000 / qMax<qint64>(1, _bytesTotal))));
-        _status->setText(tr("Downloading %1: %2 of %3").arg(_downloading.name, sizeText(now >> 20), sizeText(_bytesTotal >> 20)));
+        // sizeText() says "?" for an unknown size: less than a megabyte is known, just small
+        const auto amount = [](qint64 bytes, bool known) {
+            return known && bytes < (qint64(1) << 20) ? QStringLiteral("< 1 MB") : sizeText(bytes >> 20);
+        };
+        _status->setText(tr("Downloading %1: %2 of %3")
+                             .arg(_downloading.name, amount(now, true), amount(_bytesTotal, _bytesTotal > 0)));
     });
     connect(reply, &QNetworkReply::finished, this, [this, reply, part, expected, serial]() {
         reply->deleteLater();
@@ -1112,7 +1119,15 @@ void NativeModelsDialog::checkDownload() {
     _progress->setRange(0, 0);  // busy
     const std::shared_ptr<CheckState> state = std::make_shared<CheckState>();
     _check = state;
-    QThread *checker = QThread::create([state, files]() {
+    // The thread holds the folder's lock as well, until it has let go of every part: a window
+    // that closes meanwhile releases only its own hold, and no new download can start writing
+    // the parts this thread still reads or removes.
+    std::shared_ptr<QLockFile> lock = _lock;
+    QThread *checker = QThread::create([state, files, lock]() mutable {
+        struct Release {
+            std::shared_ptr<QLockFile> &lock;
+            ~Release() { lock.reset(); }   // at every return, not when the thread object goes later
+        } release{lock};
         // every file, not only up to the first bad one: the good ones are to be kept
         for (const NativeModels::DownloadFile &f : files) {
             const QString why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
@@ -1331,6 +1346,9 @@ void NativeModelsDialog::deleteModel() {
         != QMessageBox::Yes) {
         return;
     }
+    // asked again: while the question was open, a run (a tool call) or another window's
+    // download may have started on these files
+    if (NativeModels::isBeingDownloaded(folder) || modelsInUse(tr("Delete model"))) return;
     // A model that ran keeps its files open and its memory in use until it is let go: the
     // models inside the editor are released first (they load again on their next run).
     GeneratorService::instance()->releaseModels();
@@ -1350,6 +1368,12 @@ void NativeModelsDialog::deletePartial(const NativeModels::CatalogEntry &entry) 
                               tr("Delete the partly downloaded files of %1 (%2)? A later Download starts from the "
                                  "beginning.").arg(entry.name, sizeText(qMax<qint64>(1, folderMegabytes(folder)))))
         != QMessageBox::Yes) {
+        return;
+    }
+    // another window may have taken the download up again while the question was open
+    if (NativeModels::isBeingDownloaded(folder)) {
+        _status->setText(tr("%1 is being downloaded by another window - nothing was deleted.").arg(entry.name));
+        refresh();
         return;
     }
     _status->setText(QDir(folder).removeRecursively()
@@ -1408,7 +1432,8 @@ void NativeModelsDialog::removeFromList() {
                 .arg(entry.name, sizeText(qMax<qint64>(1, folderMegabytes(folder)))),
             QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::Yes);
         if (answer == QMessageBox::Cancel) return;
-        if (answer == QMessageBox::Yes) QDir(folder).removeRecursively();
+        // (not when another window took the download up again while the question was open)
+        if (answer == QMessageBox::Yes && !NativeModels::isBeingDownloaded(folder)) QDir(folder).removeRecursively();
     }
     // one click takes it out: a repo that was found and then saved would come back as a found row
     for (int i = int(_found.size()) - 1; i >= 0; --i)

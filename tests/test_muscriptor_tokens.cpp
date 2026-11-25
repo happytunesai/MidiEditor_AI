@@ -21,6 +21,7 @@
  */
 
 #include <QtTest/QtTest>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -789,6 +790,67 @@ private slots:
         QVERIFY(qAbs(offset.seconds - 0.95) > 0.2);
         QVERIFY(TranscribeCompare::likelyOffset({}, {heard}).pairs == 0);
         QVERIFY(TranscribeCompare::likelyOffset(late, {}).pairs == 0);
+    }
+
+    void writerStrikesAKeyOnceATick() {
+        // two hits of one drum on the same tick: one note - not a hit of a single tick
+        // followed by a second one
+        const QList<Note> twice = {{true, kDrumProgram, 36, 0.5, 0.51}, {true, kDrumProgram, 36, 0.5, 0.51}};
+        TranscribeMidi::Options options;
+        int division = 0, format = 0;
+        const QList<QList<ParsedEvent>> tracks = parse(TranscribeMidi::write(twice, options), &division, &format);
+        QCOMPARE(int(tracks.size()), 2);
+        QList<ParsedEvent> struck;
+        for (const ParsedEvent &e : tracks[1])
+            if ((e.status & 0xE0) == 0x80) struck << e;   // note-ons and note-offs
+        QCOMPARE(int(struck.size()), 2);
+        QCOMPARE(struck[0].status, 0x99);
+        QCOMPARE(struck[0].tick, 480);
+        QCOMPARE(struck[1].status, 0x89);
+        QCOMPARE(struck[1].tick, 480 + 60);   // a 32nd note
+        // a later hit still cuts the one before
+        const QList<Note> close = {{true, kDrumProgram, 36, 0.5, 0.51}, {true, kDrumProgram, 36, 0.52, 0.53}};
+        int ons = 0;
+        const QList<QList<ParsedEvent>> closeTracks = parse(TranscribeMidi::write(close, options), &division, &format);
+        QCOMPARE(int(closeTracks.size()), 2);
+        for (const ParsedEvent &e : closeTracks[1])
+            if (e.status == 0x99) ++ons;
+        QCOMPARE(ons, 2);
+    }
+
+    void programPastTheDrumsIsPitched() {
+        // the model's program after the drum "program" (129): its notes are pitched (as
+        // the notes have them), so they get a track of their own - not the drums - and,
+        // having no General MIDI program, the sound of a piano
+        const QList<Note> beyond = {{false, 129, 60, 0.5, 1.0}};
+        const QList<TranscribeMidi::Track> layout = TranscribeMidi::layout(beyond);
+        QCOMPARE(int(layout.size()), 1);
+        QVERIFY(!layout[0].drums);
+        QCOMPARE(layout[0].channel, 0);
+        QCOMPARE(layout[0].name, QStringLiteral("Program 129"));
+        TranscribeMidi::Options options;
+        int division = 0, format = 0;
+        const QList<QList<ParsedEvent>> tracks = parse(TranscribeMidi::write(beyond, options), &division, &format);
+        QCOMPARE(int(tracks.size()), 2);
+        bool programChange = false;
+        for (const ParsedEvent &e : tracks[1]) {
+            if (e.status == 0xC0) {
+                programChange = true;
+                QCOMPARE(e.a, 0);
+            }
+            QVERIFY(e.status == 0xFF || (e.status & 0x0F) != 9);   // nothing on the drum channel
+        }
+        QVERIFY(programChange);
+    }
+
+    void resamplerStopsWhileItBuildsItsFilters() {
+        // rates with no large common divisor need thousands of long filters: seconds of
+        // work before the first sample, which a cancel ends as well
+        const std::vector<float> input(1000, 0.25f);
+        QElapsedTimer timer;
+        timer.start();
+        QVERIFY(AudioResample::resample(input, 44101, 16000, [](double) { return false; }).empty());
+        QVERIFY2(timer.elapsed() < 1000, qPrintable(QString::number(timer.elapsed())));
     }
 };
 

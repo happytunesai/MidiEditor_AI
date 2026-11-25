@@ -198,7 +198,10 @@ private:
     QPointer<QNetworkReply> _reply;
     /// Held while this window downloads into a folder: another editor window
     /// of the same installation sees it and does not write into the same files.
-    std::unique_ptr<QLockFile> _lock;
+    /// The check of a complete download holds it too: the lock goes when the
+    /// last of the two lets go (a check that is still reading or removing parts
+    /// keeps a new download out of the folder until it is done).
+    std::shared_ptr<QLockFile> _lock;
     /// What the check of a complete download shares with its thread. The
     /// thread knows nothing else of the dialog, which may close meanwhile.
     struct CheckState;

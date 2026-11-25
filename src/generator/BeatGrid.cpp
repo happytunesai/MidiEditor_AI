@@ -43,9 +43,13 @@ double pyRound(double x) {
 /** np.interp: linear between the knots, the end values beyond them. */
 double interp(double x, const double *xp, const double *fp, size_t n) {
     if (n == 0) return 0.0;
-    if (x <= xp[0]) return fp[0];
+    // (written so that a NaN takes the first end: it fails every comparison and would
+    // otherwise send the search past the last knot)
+    if (!(x > xp[0])) return fp[0];
     if (x >= xp[n - 1]) return fp[n - 1];
-    const size_t j = size_t(std::upper_bound(xp, xp + n, x) - xp) - 1;   // xp[j] <= x < xp[j + 1]
+    // xp[j] <= x < xp[j + 1]; kept inside the knots for knots that are not in order
+    const size_t found = size_t(std::upper_bound(xp, xp + n, x) - xp);
+    const size_t j = std::min(std::max<size_t>(found, 1), n - 1) - 1;
     const double slope = (fp[j + 1] - fp[j]) / (xp[j + 1] - xp[j]);
     return slope * (x - xp[j]) + fp[j];
 }

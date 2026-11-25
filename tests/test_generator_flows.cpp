@@ -535,6 +535,70 @@ private slots:
         QCOMPARE(pitchesOn(song, 0), kTune);
     }
 
+    // "Generate Again" whose run cannot even start (here: a band track was
+    // removed): the build does not end and lose the variants that waited -
+    // they are offered again, and the call says why it did not start.
+    void build_generateAgainThatCannotStartKeepsTheOffer() {
+        const SongPlan::Plan plan = flowPlan(2);
+        SongBuilder *builder = SongBuilder::instance();
+        QSignalSpy wanted(builder, &SongBuilder::pickWanted);
+        QSignalSpy failed(builder, &SongBuilder::failed);
+        SongBuilder::Options options;
+        options.userPicks = true;
+        QString error;
+        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error));
+        MidiFile *song = builder->song();
+        QVERIFY(waitForRuns(1));
+        finishRun({shortVariant(), fullVariant()});
+        QTRY_COMPARE(wanted.count(), 1);
+
+        song->protocol()->startNewAction(QStringLiteral("remove a track"));
+        QVERIFY(song->removeTrack(song->track(2)));
+        song->protocol()->endAction();
+        error.clear();
+        QVERIFY(!builder->generateAgain(&error));
+        QVERIFY2(error.contains(QStringLiteral("earlier ones wait")), qPrintable(error));
+        QCOMPARE(_runs.size(), 1);
+        QCOMPARE(failed.count(), 0);
+        QVERIFY(builder->isRunning());
+        QVERIFY(builder->isWaitingForPick());
+        QCOMPARE(wanted.count(), 2);
+        QCOMPARE(builder->pickOffer().variants.size(), 2);
+    }
+
+    // Resume of a build whose variants waited for a pick, while someone else's
+    // run has the generator: refused like any other Resume - the build would
+    // take the generator back and its next run would find it busy.
+    void build_resumeOfAPickWaitsForAForeignRun() {
+        const SongPlan::Plan plan = flowPlan(2);
+        SongBuilder *builder = SongBuilder::instance();
+        QSignalSpy wanted(builder, &SongBuilder::pickWanted);
+        SongBuilder::Options options;
+        options.userPicks = true;
+        QString error;
+        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error));
+        QVERIFY(waitForRuns(1));
+        finishRun({fullVariant(), fullVariant(kOtherTune)});
+        QTRY_COMPARE(wanted.count(), 1);
+        builder->stop();
+        QVERIFY(builder->canResume());
+
+        MidiComposerBackend::Request foreign;
+        foreign.mode = Mode::Compose;
+        QVERIFY2(service()->start(foreign, MidiSnippet::Result(), nullptr, QStringLiteral("someone else"), nullptr,
+                                  &error),
+                 qPrintable(error));
+        error.clear();
+        QVERIFY(!builder->resume(&error));
+        QVERIFY2(error.contains(QStringLiteral("generation is running")), qPrintable(error));
+        QVERIFY(!builder->isRunning());
+        service()->cancel();
+
+        QVERIFY2(builder->resume(&error), qPrintable(error));
+        QTRY_COMPARE(wanted.count(), 2);
+        QCOMPARE(builder->pickOffer().variants.size(), 2);
+    }
+
     // ---- the generate_midi tool ---------------------------------------------------------
 
     // generate_midi answers when its run ends (with the job's summary), never
@@ -712,6 +776,38 @@ private slots:
         QTRY_VERIFY(answered);
         QCOMPARE(answer.value(QStringLiteral("kept")).toString(), QStringLiteral("v1"));
         QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kWritten);
+    }
+
+    // A live session that begins while "Generate Again" runs cancels the run
+    // (MainWindow::settleGeneratorForLiveSession): the earlier variants are not
+    // offered again - the session refuses every pick - and the asker hears why.
+    void creator_generateAgainCancelledByALiveSessionEnds() {
+        MidiFile *doc = melodySong();
+        QJsonObject answer;
+        bool answered = false;
+        QString error;
+        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error));
+        QVERIFY(waitForRuns(1));
+        const GeneratorService::Job *job = runningJob();
+        QVERIFY(job);
+        finishRun({rangeVariant(*job, kWritten), rangeVariant(*job, kWrittenToo)});
+        CreatorSession *session = CreatorSession::instance();
+        QTRY_VERIFY(session->isWaitingForPick());
+        QVERIFY2(session->generateAgain(&error), qPrintable(error));
+        QVERIFY(!session->isWaitingForPick());
+
+        service()->setLiveSessionCheck([]() { return true; });
+        service()->cancel();
+        const bool waiting = session->isWaitingForPick();
+        const bool busy = session->isBusy();
+        service()->setLiveSessionCheck(nullptr); // (the answer was made already; it arrives a turn later)
+        QTRY_VERIFY(answered);
+        QVERIFY(!waiting);
+        QVERIFY(!busy);
+        QVERIFY(!answer.value(QStringLiteral("success")).toBool(true));
+        QVERIFY2(answer.value(QStringLiteral("error")).toString().contains(QStringLiteral("live collaboration")),
+                 qPrintable(answer.value(QStringLiteral("error")).toString()));
+        QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kMelody); // the bars as they were
     }
 };
 

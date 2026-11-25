@@ -163,12 +163,18 @@ bool typeOfId(int id, Type *type) {
 }
 
 const QVector<ParamRange> &paramsOf(Type type) {
-    static QVector<ParamRange> ranges[kTypes];
-    QVector<ParamRange> &r = ranges[int(type)];
-    if (r.isEmpty()) {
-        for (Param p : paramList(type)) r.append({paramFirst(p), kParamSize[p]});
-    }
-    return r;
+    // Built once, all at a time: the GUI thread and a generation's worker thread
+    // both read these, and a local static is only initialised safely as a whole.
+    struct Table {
+        QVector<ParamRange> ranges[kTypes];
+    };
+    static const Table table = []() {
+        Table t;
+        for (int i = 0; i < kTypes; ++i)
+            for (Param p : paramList(Type(i))) t.ranges[i].append({paramFirst(p), kParamSize[p]});
+        return t;
+    }();
+    return table.ranges[int(type)];
 }
 
 bool eventRow(Type type, const QVector<int> &params, Row *row) {
@@ -913,6 +919,9 @@ Rows composePrompt(const QVector<int> &programs, int drumKit, int bpm, const QSt
     QVector<QPair<int, int>> patches;  // channel, program (insertion order)
     int ch = 0;
     for (int program : programs) {
+        // 15 instruments fill every channel but the drums': one more has no
+        // channel to go to (and would be listed as using one that does not exist)
+        if (ch > 15) break;
         patches.append({ch, program});
         ch = ch != 8 ? ch + 1 : 10;
     }

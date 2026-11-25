@@ -51,6 +51,7 @@
 #include <QSettings>
 #include <QMenu>
 #include <QContextMenuEvent>
+#include <QPointer>
 #include <climits>
 #include <cmath>
 
@@ -2525,10 +2526,13 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
                 QAction *unsureAct = transcriptionMenu.addAction(tr("Select Unsure Notes"));
                 connect(unsureAct, &QAction::triggered, hostWindow, &MainWindow::selectUnsureTranscribedNotes);
             }
-            MidiFile *document = file;
+            // Guarded: MCP requests run in the menu's event loop, and a
+            // close_document can delete the document before an entry is chosen.
+            const QPointer<MidiFile> document(file);
             QAction *checkAct = transcriptionMenu.addAction(tr("Check Against the Recording..."));
-            connect(checkAct, &QAction::triggered, hostWindow,
-                    [hostWindow, document]() { hostWindow->checkAgainstRecording(document); });
+            connect(checkAct, &QAction::triggered, hostWindow, [hostWindow, document]() {
+                if (document) hostWindow->checkAgainstRecording(document.data());
+            });
             checkAct->setEnabled(hostWindow->generatorRefusal().isEmpty());
             transcriptionMenu.exec(event->globalPos());
         }
@@ -2620,11 +2624,13 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             fromMeasure = file->measure(firstTick, &s, &e);
             toMeasure = file->measure(lastTick, &s, &e);
         }
-        MidiFile *document = file;
+        // Guarded like the menu above: the document can be closed while the
+        // menu is open.
+        const QPointer<MidiFile> document(file);
         const int scopeTrack = trackIndex < 0 ? -1 : trackIndex;
         QAction *checkAct = menu.addAction(tr("Check Selection Against the Recording..."));
         connect(checkAct, &QAction::triggered, mw, [mw, document, fromMeasure, toMeasure, scopeTrack]() {
-            mw->checkAgainstRecording(document, fromMeasure, toMeasure, scopeTrack);
+            if (document) mw->checkAgainstRecording(document.data(), fromMeasure, toMeasure, scopeTrack);
         });
         checkAct->setEnabled(generatorFree);
     }
@@ -2653,6 +2659,14 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
 
     menu.addSeparator();
 
+    // The track and channel entries carry INDEXES of this document, and the
+    // host applies them to its active document when one is chosen. MCP
+    // requests run in the menu's event loop: a close_document or
+    // switch_document can make another document the active one meanwhile,
+    // where the index names another track or none (a null track crashed
+    // the next repaint). Such an entry then does nothing.
+    const QPointer<MidiFile> menuFile(file);
+    auto stillMenuFile = [mw, menuFile]() { return menuFile && mw->getFile() == menuFile.data(); };
     // Move to Track submenu
     QMenu *trackMenu = menu.addMenu(tr("Move to Track"));
     // Eye icons indicate which tracks/channels are currently visible in the
@@ -2669,8 +2683,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = trackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->moveSelectedEventsToTrack(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->moveSelectedEventsToTrack(a);
         });
     }
 
@@ -2688,8 +2702,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = channelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->moveSelectedEventsToChannel(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->moveSelectedEventsToChannel(a);
         });
     }
 
@@ -2704,8 +2718,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = copyTrackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->copySelectedEventsToTrack(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->copySelectedEventsToTrack(a);
         });
     }
 
@@ -2722,8 +2736,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = copyChannelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->copySelectedEventsToChannel(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->copySelectedEventsToChannel(a);
         });
     }
 
