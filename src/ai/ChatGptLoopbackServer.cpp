@@ -10,10 +10,21 @@ QByteArray pageFor(const QString &message)
 {
     // Static text only: nothing from the request is ever reflected into the page.
     QByteArray html;
+    // Dark and centred like the sign-in pages the browser came from, so the hand-back
+    // reads as the last step of the same flow, not as a broken page.
     html += "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>MidiEditor AI</title>"
-            "<style>body{font-family:sans-serif;margin:3em;color:#222}</style></head><body><p>";
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            "<style>"
+            "html,body{height:100%;margin:0}"
+            "body{display:flex;align-items:center;justify-content:center;background:#0b1020;"
+            "color:#e6e9f2;font-family:'Segoe UI',system-ui,-apple-system,sans-serif}"
+            ".card{max-width:30em;padding:2.2em 2.6em;border:1px solid #2a3350;border-radius:14px;"
+            "background:#121933;text-align:center}"
+            "h1{margin:0 0 .6em;font-size:1.5em;font-weight:600}"
+            "p{margin:0;font-size:1.1em;line-height:1.5;color:#c3c9db}"
+            "</style></head><body><div class=\"card\"><h1>MidiEditor AI</h1><p>";
     html += message.toHtmlEscaped().toUtf8();
-    html += "</p></body></html>";
+    html += "</p></div></body></html>";
     return html;
 }
 

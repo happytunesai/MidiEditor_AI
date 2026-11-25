@@ -266,6 +266,11 @@ that need no key). It reads <b>ChatGPT sign-in needed</b> with a <b>Sign in</b> 
 selected but not signed in, and <b>ChatGPT plan limit reached</b> after the limit was hit.
 </p>
 
+<div class="screenshot-single">
+<a href="screenshots/chatgpt-plan_footer.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_footer.png" class="lightbox-thumb" style="max-width:760px; width:auto;" alt="The MidiPilot footer with Using ChatGPT plan and a Manage usage link, the provider OpenAI, the switch set to ChatGPT plan and a plan model" loading="lazy"></a>
+<p class="caption">The footer: the indicator says how the next request is paid for, the switch next to the provider chooses ChatGPT plan or API key.</p>
+</div>
+
 <p>
 A <a href="#presets">per-file AI preset</a> stores only "OpenAI" for both modes. Opening a file with a
 preset keeps the mode you chose, so a shared file can never move you from your plan to your API key or
@@ -275,13 +280,46 @@ back. A ChatGPT sign-in can't be saved as a <a href="#provider-profiles">provide
 <h4>Signing in and the account card</h4>
 
 <p>
-With <b>ChatGPT plan</b> selected, the Base URL and API Key rows are replaced by the account card. Click
-<b>Continue with ChatGPT</b>: your browser opens ChatGPT's sign-in page, and after you confirm, the
-browser tab says you can return to MidiEditor AI. While the browser is open the card shows
-<b>Waiting for your browser...</b> with <b>Cancel</b> and a link to open the sign-in page again. The first
-time you sign in, OpenAI's short welcome note is shown once. Card actions take effect immediately -
-<b>Cancel</b> on the Settings dialog does not undo a sign-in or a sign-out.
+With <b>ChatGPT plan</b> selected, the Base URL and API Key rows are replaced by the account card.
 </p>
+
+<div class="screenshot-single">
+<a href="screenshots/chatgpt-plan_settings-signed-out.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_settings-signed-out.png" class="lightbox-thumb" style="max-width:900px; width:auto;" alt="Settings - MidiPilot AI with the provider OpenAI, Use set to ChatGPT plan and the account card with the Continue with ChatGPT button" loading="lazy"></a>
+<p class="caption">Settings &rarr; MidiPilot AI: OpenAI with <b>ChatGPT plan</b> selected, before signing in.</p>
+</div>
+
+<ol>
+<li>Click <b>Continue with ChatGPT</b>. Your browser opens OpenAI's sign-in page (in your browser's language),
+and the card shows <b>Waiting for your browser...</b> with <b>Cancel</b> and a link to open the sign-in page
+again.</li>
+<li>Choose the ChatGPT account to use - or sign in to ChatGPT first if your browser isn't signed in.</li>
+<li>OpenAI shows what MidiEditor AI gets: your identity (name and email) and the use of your ChatGPT plan's
+usage. Confirm with <b>Continue</b>.</li>
+<li>The browser tab tells you to return to MidiEditor AI, where the card now shows your account. The first
+time you sign in, OpenAI's short welcome note is shown once.</li>
+</ol>
+
+<div class="screenshot-row">
+<a href="screenshots/chatgpt-plan_choose-account.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_choose-account.png" class="lightbox-thumb" width="340" alt="OpenAI's page Sign in to MidiEditor AI with ChatGPT, listing the ChatGPT accounts to choose from" loading="lazy"></a>
+<a href="screenshots/chatgpt-plan_allow-access.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_allow-access.png" class="lightbox-thumb" width="340" alt="OpenAI's page Connect MidiEditor AI with ChatGPT, asking for the identity and the ChatGPT plan, with Continue and Cancel" loading="lazy"></a>
+</div>
+<p class="caption">OpenAI's pages in the browser: choosing the account, then allowing MidiEditor AI your identity and the use of your plan (shown here in German; name and email replaced).</p>
+
+<div class="screenshot-row">
+<a href="screenshots/chatgpt-plan_waiting.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_waiting.png" class="lightbox-thumb" width="520" alt="The account card while waiting for the browser, with Cancel and Open the sign-in page again" loading="lazy"></a>
+<a href="screenshots/chatgpt-plan_welcome.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_welcome.png" class="lightbox-thumb" width="340" alt="The one-time note You're using your ChatGPT plan, with Manage usage and Got it" loading="lazy"></a>
+</div>
+<p class="caption">While the browser is open, and the welcome note after the first sign-in.</p>
+
+<p>
+Card actions take effect immediately - <b>Cancel</b> on the Settings dialog does not undo a sign-in or a
+sign-out.
+</p>
+
+<div class="screenshot-single">
+<a href="screenshots/chatgpt-plan_settings-signed-in.png" class="lightbox-link"><img src="screenshots/chatgpt-plan_settings-signed-in.png" class="lightbox-thumb" style="max-width:900px; width:auto;" alt="The account card signed in: name and email, Plan usage granted, the plan models, the requests and tokens MidiEditor AI used today and this week, Manage usage, Use another account and Sign out" loading="lazy"></a>
+<p class="caption">Signed in (name and email replaced): plan access, the plan&rsquo;s models and this app&rsquo;s own counts.</p>
+</div>
 
 <p>Once signed in, the card shows:</p>
 
@@ -329,7 +367,8 @@ another model or remove the attachment.
 <h4>Signing out</h4>
 
 <p>
-<b>Sign out</b> asks for confirmation, stops a MidiPilot request that is running on the plan, tells
+<b>Sign out</b> asks for confirmation, stops every request that is running on the plan (MidiPilot and the
+Song Plan alike), tells
 OpenAI to end the session and deletes the sign-in from this computer. If OpenAI can't be reached, the
 sign-in is still removed from this computer and the card tells you how to disconnect MidiEditor AI in
 your ChatGPT settings to be sure.
