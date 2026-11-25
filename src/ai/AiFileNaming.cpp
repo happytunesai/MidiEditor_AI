@@ -186,6 +186,11 @@ ExistingFileSave resolveExistingFileSave(const QString &documentPath, const QStr
     const bool answeredHere = samePath(decision.answeredPath, documentPath);
     if (mode == QLatin1String("copy"))
         return ExistingFileSave::Copy;
+    // "Always save a copy" is the user's standing rule: an "overwrite" relayed by
+    // the AI cannot be checked against what the user really answered, so it does
+    // not lift the setting (the setting itself is the way to allow overwriting).
+    if (setting == QLatin1String("copy"))
+        return ExistingFileSave::Copy;
     if (mode == QLatin1String("overwrite")) {
         const bool userSaidSo = samePath(decision.askedPath, documentPath)
             || (answeredHere && decision.answer == QLatin1String("overwrite"))

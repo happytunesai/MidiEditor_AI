@@ -168,6 +168,8 @@ public:
      * found by future lookups.
      */
     void registerEventAuthor(MidiEvent *event, const QString &author);
+    /** \brief Same, for an event of \a file (which need not be the active one). */
+    void registerEventAuthor(MidiFile *file, MidiEvent *event, const QString &author);
 
     /**
      * \brief Return the author tagged for \a event, or empty string.
@@ -383,7 +385,9 @@ private:
     // on file load/unload and in forgetFile(), kept across a tab switch.
     // Pointers are never dereferenced; a stale
     // pointer (deleted event) just won't be found by future lookups.
-    QHash<MidiEvent *, QString> _eventAuthor;
+    // Per document: a tab that opens, closes or reloads drops only its own
+    // marks, never those of the other open documents.
+    QHash<MidiFile *, QHash<MidiEvent *, QString>> _eventAuthor;
 
     // Phase 9.5i transport-agnostic sessionId → midi-path cache. Built
     // lazily on the first findFileBySessionId() call by scanning

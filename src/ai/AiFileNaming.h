@@ -98,6 +98,7 @@ enum class ExistingFileSave { Ask, Copy, Overwrite };
  * settings - an answer given for another file (another tab, the file before a
  * Save As) raises the question again. Without \a mode the remembered answer
  * for this path decides, then \a setting ("ask", "copy", "overwrite").
+ * The setting "copy" always wins over an "overwrite" relayed by the AI.
  */
 ExistingFileSave resolveExistingFileSave(const QString &documentPath, const QString &mode,
                                          const ExistingFileDecision &decision,

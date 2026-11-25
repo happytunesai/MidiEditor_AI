@@ -244,7 +244,7 @@ bool insertEvent(MidiFile *file, const QJsonObject &je,
     }
     if (ok && !author.isEmpty()) {
         for (MidiEvent *ev : created) {
-            CollabService::instance()->registerEventAuthor(ev, author);
+            CollabService::instance()->registerEventAuthor(file, ev, author);
         }
     }
     if (ok && createdOut) createdOut->append(created);

@@ -263,6 +263,24 @@ private slots:
                  == ExistingFileSave::Overwrite);
     }
 
+    // "Always save a copy" is a standing rule: an "overwrite" the AI relays -
+    // even as the answer to its own question or remembered for this file - does
+    // not lift it.
+    void resolve_copySetting_winsOverARelayedOverwrite() {
+        const QString doc = path(QStringLiteral("mozart.mid"));
+        ExistingFileDecision d;
+        d.askedPath = doc;
+        d.answeredPath = doc;
+        d.answer = QStringLiteral("overwrite");
+        QVERIFY(resolveExistingFileSave(doc, QStringLiteral("overwrite"), d, QStringLiteral("copy"))
+                 == ExistingFileSave::Copy);
+        QVERIFY(resolveExistingFileSave(doc, QString(), d, QStringLiteral("copy"))
+                 == ExistingFileSave::Copy);
+        // with "ask" the same answer still counts
+        QVERIFY(resolveExistingFileSave(doc, QStringLiteral("overwrite"), d, QStringLiteral("ask"))
+                 == ExistingFileSave::Overwrite);
+    }
+
     // The question was put for tab A; the answer arrives while tab B is bound:
     // B is asked about itself instead of being overwritten.
     void resolve_answerForAnotherFile_asksAgain() {

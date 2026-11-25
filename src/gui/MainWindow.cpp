@@ -5033,6 +5033,13 @@ QJsonObject MainWindow::aiSaveDocument(MidiFile *f, const QString &name,
     if (overwrote) {
         notes << QStringLiteral("The document's own file was overwritten, as the user chose; "
                                 "later saves of this file overwrite it again.");
+    } else if (mode == QLatin1String("overwrite") && !asNewCopy && !plan.inPlace
+               && _settings->value(QStringLiteral("AI/existing_file_save")).toString()
+                      == QLatin1String("copy")
+               && AiFileNaming::offersOverwrite(oldPath, mark)) {
+        notes << QStringLiteral("Overwriting is turned off: Settings > MidiPilot AI > \"AI saves "
+                                "your file\" is set to \"Always save a copy\", so a copy was "
+                                "saved. Only the user can change that setting.");
     } else if (mode == QLatin1String("overwrite") && !asNewCopy && !plan.inPlace) {
         // (In place = the AI's own marked copy was rewritten: nothing to explain.)
         notes << QStringLiteral("Overwriting was not possible - only a MIDI file the document "
