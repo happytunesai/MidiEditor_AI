@@ -250,6 +250,11 @@ HTML_HEAD = """\
         margin-bottom: .5rem;
     }
     .cl-hero p { color: var(--text-muted); }
+    .cl-hero-img {
+        display: block; width: 100%; max-width: 1100px; height: auto;
+        margin: 2rem auto 0; border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+    }
 
     /* ─ search / filter ─ */
     .cl-search {
@@ -439,6 +444,8 @@ HERO = """\
     <div class="container">
         <h1>&#x1F4DC; Changelog</h1>
         <p>Full release history - every version, feature, and bug fix.</p>
+        <img class="cl-hero-img" src="midieditor_ai_3.0_hero.png" width="2400" height="1260"
+             alt="MidiEditor AI 3.0 - MidiCreator, Song Plan and Transcribe: MIDI models on your PC, whole songs from a plan, recordings to MIDI, and your ChatGPT plan in MidiPilot">
     </div>
 </section>
 """

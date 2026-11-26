@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://midieditor-ai.de">
-    <img src="manual/midipilot_ai_OG.png" alt="MidiEditor AI - AI-powered MIDI editor with built-in MidiPilot copilot" width="100%">
+    <img src="manual/midieditor_ai_3.0_hero.png" alt="MidiEditor AI 3.0 - MidiCreator, Song Plan and Transcribe: MIDI models on your PC, whole songs from a plan, recordings to MIDI, and your ChatGPT plan in MidiPilot" width="100%">
   </a>
 </p>
 
