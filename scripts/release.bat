@@ -118,10 +118,10 @@ REM build copies there (they stay after a configure with OFF), what the model
 REM manager downloaded (models\, runtime\), the SoundFonts (soundfonts\, downloaded
 REM ones included, some of them not free to pass on), the logs (the MidiPilot log
 REM holds prompts and answers), the user's own system prompts and, after a start in
-REM portable mode, the settings with the API keys (config\, portable.txt). None of
-REM it belongs into a release - the editor fetches runtime, models and SoundFonts
-REM on demand.
-robocopy "build\bin" "%RELEASE_DIR%" /E /XF "onnxruntime*.dll" "*.log" "*.log.*" "*.log_*" "system_prompts.json" "portable.txt" /XD "%CD%\build\bin\models" "%CD%\build\bin\runtime" "%CD%\build\bin\soundfonts" "%CD%\build\bin\config" /NFL /NDL /NJH /NJS /NP >nul
+REM portable mode, the settings with the API keys (config\, portable.txt) and the
+REM ChatGPT sign-in (chatgpt_session.bin). None of it belongs into a release - the
+REM editor fetches runtime, models and SoundFonts on demand.
+robocopy "build\bin" "%RELEASE_DIR%" /E /XF "onnxruntime*.dll" "*.log" "*.log.*" "*.log_*" "system_prompts.json" "portable.txt" "chatgpt_session.bin" /XD "%CD%\build\bin\models" "%CD%\build\bin\runtime" "%CD%\build\bin\soundfonts" "%CD%\build\bin\config" /NFL /NDL /NJH /NJS /NP >nul
 REM robocopy: 0-7 are its ways of saying it worked, 8 and above are failures
 if %ERRORLEVEL% geq 8 (
     echo ERROR: Copying the build output failed.
@@ -137,6 +137,12 @@ if exist "%RELEASE_DIR%\onnxruntime*.dll" (
 )
 if exist "%RELEASE_DIR%\config" (
     echo ERROR: Portable settings in the release folder - a release must not carry them.
+    popd
+    pause
+    exit /b 1
+)
+if exist "%RELEASE_DIR%\chatgpt_session.bin" (
+    echo ERROR: A ChatGPT sign-in in the release folder - a release must not carry it.
     popd
     pause
     exit /b 1
