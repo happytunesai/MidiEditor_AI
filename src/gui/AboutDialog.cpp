@@ -98,6 +98,7 @@ AboutDialog::AboutDialog(QWidget *parent)
                                  "<p>"
                                  "AI-powered fork by happytunesai<br>"
                                  "GitHub: <a href=\"https://github.com/happytunesai/MidiEditor_AI\">github.com/happytunesai/MidiEditor_AI</a><br>"
+                                 "Hugging Face: <a href=\"https://huggingface.co/happytunesai\">huggingface.co/happytunesai</a> - the models converted for the editor and its ONNX Runtime<br>"
                                  "</p>"
                                  "<h3>Based on MidiEditor by Meowchestra</h3>"
                                  "<p>"

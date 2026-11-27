@@ -12,6 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/happytunesai/MidiEditor_AI?include_prereleases&label=release)](https://github.com/happytunesai/MidiEditor_AI/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows)](https://github.com/happytunesai/MidiEditor_AI/releases)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-happytunesai-yellow)](https://huggingface.co/happytunesai)
 
 **Version:** 3.0.0
 **Status:** Release
@@ -852,7 +853,7 @@ MidiEditor AI is built on the shoulders of these projects:
 | **ProMidEdit** | PROPHESSOR | [github.com/PROPHESSOR/ProMidEdit](https://github.com/PROPHESSOR/ProMidEdit) |
 | **jingkaimori fork** | jingkaimori | [github.com/jingkaimori/midieditor](https://github.com/jingkaimori/midieditor) |
 
-**Models** - all credit for the models belongs to their authors:
+**Models** - all credit for the models belongs to their authors (the copies converted to ONNX for the editor, and its ONNX Runtime, are on the project's Hugging Face account, [huggingface.co/happytunesai](https://huggingface.co/happytunesai)):
 
 | Model | Authors | Link |
 |-------|---------|------|
