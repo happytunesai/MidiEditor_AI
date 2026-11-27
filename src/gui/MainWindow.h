@@ -40,7 +40,7 @@
 #include "../collab/SessionMode.h"
 #endif
 
-// Forward declarations
+// Forward declarations
 class DropOverlay;
 class QProgressDialog;
 class QTabBar;

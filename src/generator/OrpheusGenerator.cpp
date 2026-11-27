@@ -252,15 +252,19 @@ struct OrpheusGenerator::Private {
         cache.clear();
     }
 
-    bool allocate(int b, int len, QString *error) {
+    bool allocate(int b, int len, QString *error, bool checkRoom = true) {
         releaseCache();
         batch = b;
         maxLen = len;
         if (cache.allocate(past.size(), size_t(b) * rowBytes())) {
             // The cache alone fitting is not enough: the run needs room beside it,
-            // and failing in the middle of it costs the work done so far.
+            // and failing in the middle of it costs the work done so far. The room is
+            // what the card has free plus what the session's pool holds unused - the
+            // pool hands that out first.
             size_t freeBytes = 0;
-            if (!cuda || !cardFreeMemory(&freeBytes) || freeBytes >= kRunReserveBytes) return true;
+            if (!checkRoom || !cuda || !cardFreeMemory(&freeBytes)) return true;
+            freeBytes += cache.idleBytes();
+            if (freeBytes >= kRunReserveBytes) return true;
             releaseCache();
             *error = QStringLiteral("Not enough graphics card memory: the cache of %1 variants takes %2 MB, and the "
                                     "run needs about %3 MB beside it, but only %4 MB are left. A shorter prompt "
@@ -324,7 +328,8 @@ struct OrpheusGenerator::Private {
         if (!session) return;
         try {
             QString ignored;
-            if (!allocate(1, 16, &ignored)) return;
+            // (no room check: this run is what gives the pool's memory back)
+            if (!allocate(1, 16, &ignored, false)) return;
             const Ort::RunOptions options = OrtShared::shrinkingRunOptions(cuda);
             std::vector<float> logits(static_cast<size_t>(vocab));
             run({int64_t(kStart)}, 1, 1, 0, logits.data(), &options);

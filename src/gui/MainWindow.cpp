@@ -2173,9 +2173,16 @@ bool MainWindow::opensAsDocument(const QString &path) {
     const QFileInfo info(path);
     if (info.isDir()) return false;
     const QString suffix = info.suffix().toLower();
-    // a file without an extension is tried as MIDI, as before (some come that way)
-    return suffix.isEmpty() || suffix == QLatin1String("mid") || suffix == QLatin1String("midi")
-           || suffix == QLatin1String("kar") || suffix == QLatin1String("smf") || ImportFormats::isImportOnly(path);
+    if (suffix == QLatin1String("mid") || suffix == QLatin1String("midi") || suffix == QLatin1String("kar")
+        || suffix == QLatin1String("smf") || ImportFormats::isImportOnly(path)) {
+        return true;
+    }
+    // Any other name - none, "Prelude No.1", "song.mid.bak", a .autosave copy: a
+    // Standard MIDI File says so in its first bytes (the loader reads no RIFF/RMID).
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) return false;
+    const QByteArray head = f.read(4);
+    return head == QByteArrayLiteral("MThd");
 }
 
 QString MainWindow::openableFilesText() {
@@ -5325,10 +5332,13 @@ QJsonObject MainWindow::aiOpenDocument(const QString &path, const QString &sourc
         mf = MsczImporter::loadFile(abs, &ok);
     } else {
         mf = new MidiFile(abs, &ok);
+        if (!ok) {
+            // freed with what it read so far (a plain delete leaves events and protocol)
+            MidiFile::destroyDetached(mf);
+            mf = nullptr;
+        }
     }
     if (!ok || !mf) {
-        // NB: like openFile(), a failed MidiFile is not deleted - a load that
-        // failed early leaves its channels uninitialised.
         r["error"] = QStringLiteral("The file could not be read: ") + QDir::toNativeSeparators(abs)
             + QStringLiteral(". It may be damaged or use an unsupported version.");
         return r;
@@ -6321,6 +6331,11 @@ void MainWindow::openFile(QString filePath) {
             QApplication::restoreOverrideCursor();
     } else {
         mf = new MidiFile(filePath, &ok);
+        if (!ok) {
+            // freed with what it read so far (a plain delete leaves events and protocol)
+            MidiFile::destroyDetached(mf);
+            mf = nullptr;
+        }
     }
 
     if (ok && mf) {

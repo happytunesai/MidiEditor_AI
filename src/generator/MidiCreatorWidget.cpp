@@ -34,6 +34,7 @@
 #include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QRadioButton>
 #include <QScrollArea>
 #include <QSettings>
@@ -311,9 +312,14 @@ void MidiCreatorWidget::buildUi() {
     });
     connect(fromDoc, &QPushButton::clicked, this, &MidiCreatorWidget::takeInstrumentsFromDocument);
     connect(clearInstruments, &QPushButton::clicked, this, [this]() {
-        for (int i = 0; i < _instruments->count(); ++i) {
-            _instruments->item(i)->setCheckState(Qt::Unchecked);
+        {
+            const QSignalBlocker block(_instruments);  // one save below, not one per item
+            for (int i = 0; i < _instruments->count(); ++i) {
+                _instruments->item(i)->setCheckState(Qt::Unchecked);
+            }
         }
+        updateInstrumentCount();
+        saveSettings();
     });
 
     // ---- Generation ----
@@ -539,6 +545,8 @@ QList<int> MidiCreatorWidget::checkedPrograms() const {
 void MidiCreatorWidget::resolvePendingInstruments() {
     const QStringList serverNames = GeneratorService::instance()->backend()->schema().instruments;
     QStringList unread;
+    // filled with the signals blocked (each tick would save); one save at the end
+    const QSignalBlocker block(_instruments);
     for (const QString &name : std::as_const(_pendingInstrumentNames)) {
         const int program = ComposeFrame::programOf(name, serverNames);
         if (QListWidgetItem *item = program >= 0 ? _instruments->item(program) : nullptr) {
@@ -547,7 +555,9 @@ void MidiCreatorWidget::resolvePendingInstruments() {
             unread << name;
         }
     }
+    const bool resolved = unread.size() != _pendingInstrumentNames.size();
     _pendingInstrumentNames = unread;
+    if (resolved) saveSettings();  // the names read now are kept as programs
 }
 
 void MidiCreatorWidget::saveSettings() {
@@ -556,9 +566,15 @@ void MidiCreatorWidget::saveSettings() {
     // Models" owns them, and a value this tab read earlier would overwrite a
     // newer one from there.
     s->remove(settingsKey("hf_token")); // the token lives in the Settings (MidiPilot AI) now
-    s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose   ? QStringLiteral("compose")
-                                     : mode() == MidiComposerBackend::Mode::Inpaint ? QStringLiteral("repitch")
-                                                                                    : QStringLiteral("continue"));
+    // A saved re-pitch shows as Continue where re-pitching is not there (no runtime
+    // for models on this PC): kept as it was unless another mode was chosen.
+    const bool keptRepitch = mode() == MidiComposerBackend::Mode::Continue && !NativeBackend::available()
+                             && s->value(settingsKey("mode")).toString() == QLatin1String("repitch");
+    if (!keptRepitch) {
+        s->setValue(settingsKey("mode"), mode() == MidiComposerBackend::Mode::Compose   ? QStringLiteral("compose")
+                                         : mode() == MidiComposerBackend::Mode::Inpaint ? QStringLiteral("repitch")
+                                                                                        : QStringLiteral("continue"));
+    }
     s->setValue(settingsKey("repitch_context_bars"), _contextBars->value());
     s->setValue(settingsKey("bars"), _bars->value());
     s->setValue(settingsKey("insert_new_tracks"), _insertNewTracks->isChecked());

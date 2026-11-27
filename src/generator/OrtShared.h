@@ -315,6 +315,23 @@ public:
         _data.clear();
         _bytes = 0;
     }
+    /** On the graphics card: what the session's memory pool holds without using
+     *  it (its statistics: TotalAllocated - InUse) - room a run gets without the
+     *  card giving anything more. 0 in main memory or when the pool does not say. */
+    size_t idleBytes() const {
+        if (!_cuda || !_gpu) return 0;
+        try {
+            const Ort::KeyValuePairs stats = _gpu->GetStats();
+            const char *total = stats.GetValue("TotalAllocated");
+            const char *inUse = stats.GetValue("InUse");
+            if (!total || !inUse) return 0;
+            const unsigned long long t = std::strtoull(total, nullptr, 10);
+            const unsigned long long u = std::strtoull(inUse, nullptr, 10);
+            return t > u ? size_t(t - u) : 0;
+        } catch (...) {
+            return 0;
+        }
+    }
     bool empty() const { return _data.empty(); }
     size_t count() const { return _data.size(); }
     size_t bytes() const { return _bytes; }

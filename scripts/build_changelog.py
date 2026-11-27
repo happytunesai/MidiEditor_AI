@@ -764,7 +764,10 @@ def count_fix_bullets(md_text: str) -> int:
             m = re.match(r"^#{3,4} (.+)$", line)
             if m:
                 title = m.group(1)
-                in_fix = bool(FIX_HEADING.search(title)) and "files" not in title.lower()
+                lowered = title.lower()
+                # "Deferred Bugs", "Known issues" ...: bugs that were NOT fixed
+                in_fix = (bool(FIX_HEADING.search(title)) and "files" not in lowered
+                          and not any(w in lowered for w in ("deferred", "known issue", "open issue")))
                 continue
             if in_fix and re.match(r"^\s{0,2}[*-] ", line):
                 total += 1

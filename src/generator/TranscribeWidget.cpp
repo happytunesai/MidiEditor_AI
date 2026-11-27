@@ -479,6 +479,8 @@ void TranscribeWidget::showRequest(const TranscribeService::Request &request) {
     _file->setText(QDir::toNativeSeparators(request.audioPath));
     if (!request.model.isEmpty()) {
         const int m = _model->findData(request.model);
+        // (blocked: a change of the combo is saved as the tab's model at once)
+        const QSignalBlocker block(_model);
         if (m >= 0) _model->setCurrentIndex(m);
     }
     const bool fixed = request.tempo == TranscribeService::Request::Tempo::Fixed;
