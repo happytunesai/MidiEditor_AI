@@ -52,7 +52,7 @@ Releases: https://github.com/happytunesai/MidiEditor_AI/releases
 
 ### Changed
 * **The MidiPilot dock** holds the tabs MidiPilot, Song Plan, MidiCreator, Transcribe and Monitor.
-* **Dropping files shows what happens** - a file dragged over the piano roll or the Transcribe tab gets a card over the frosted view: *Drop to open*, *Drop to transcribe*, or in red why it cannot be used. A file of a type the editor does not open (a PDF, a video) is no longer tried as a MIDI file - the status line names the formats it opens.
+* **[Dropping files shows what happens](https://midieditor-ai.de/supported-files.html#drop)** - a file dragged over the piano roll or the Transcribe tab gets a card over the frosted view: *Drop to open*, *Drop to transcribe*, or in red why it cannot be used. A file of a type the editor does not open (a PDF, a video) is no longer tried as a MIDI file - the status line names the formats it opens.
 * **[No step limit for the Agent by default](https://midieditor-ai.de/midipilot-settings.html#settings)** - the Agent works until the task is done (Stop ends it at any time). *Agent Max Steps* is now a checkbox: ticked, the Agent asks whether to continue after the number of steps set (1-999, was 5-100).
 * **Live collaboration sessions** - MidiCreator, Song Plan, Transcribe and Creator mode are not available while a session is running.
 * **[Links in rich text](https://midieditor-ai.de/themes.html#themes)** take the theme's accent colour.

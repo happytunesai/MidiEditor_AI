@@ -219,6 +219,27 @@ MidiEditor AI can natively open <b>six file-format families</b>: standard MIDI, 
 
 <hr>
 
+<h2 id="drop">&#x1F4E5; Opening a file by dropping it</h2>
+
+<p>
+Drag a file from your file manager onto the editor. While you drag, a card over the editor says what a drop
+does: <b>Drop to open</b> for a MIDI file or one of the formats above (it opens in a new tab),
+<b>Drop to transcribe</b> for a recording (it goes to the <a href="transcribe.html">Transcribe</a> tab), and a
+red card for a file the editor does not open - a PDF or a video, for example. Such a file is not opened;
+the status line names the formats the editor opens. With the editor split into two groups, the card covers
+the group the file opens in (see <a href="editor-groups.html">Editor Groups</a>). Only the first of several
+dropped files opens.
+</p>
+
+<div class="screenshot-row">
+<a href="screenshots/drop-card_open.png" class="lightbox-link"><img src="screenshots/drop-card_open.png" class="lightbox-thumb" width="420" alt="The drop card over the editor: Drop to open, a MIDI file, opens in a new tab" loading="lazy"></a>
+<a href="screenshots/drop-card_transcribe.png" class="lightbox-link"><img src="screenshots/drop-card_transcribe.png" class="lightbox-thumb" width="420" alt="The drop card over the editor: Drop to transcribe, a WAV file, the recording goes to the Transcribe tab" loading="lazy"></a>
+<a href="screenshots/drop-card_cannot-open.png" class="lightbox-link"><img src="screenshots/drop-card_cannot-open.png" class="lightbox-thumb" width="420" alt="The red drop card over the editor: This file type cannot be opened, a video file, with the formats the editor opens" loading="lazy"></a>
+</div>
+<p class="caption">A MIDI file opens in a new tab, a recording goes to Transcribe, and a video is turned down with the list of formats.</p>
+
+<hr>
+
 <h2 id="midi">&#x1F3B5; MIDI</h2>
 
 <p>The native format. Loaded and saved directly without conversion.</p>
