@@ -52,6 +52,7 @@ Releases: https://github.com/happytunesai/MidiEditor_AI/releases
 
 ### Changed
 * **The MidiPilot dock** holds the tabs MidiPilot, Song Plan, MidiCreator, Transcribe and Monitor.
+* **Dropping files shows what happens** - a file dragged over the piano roll or the Transcribe tab gets a card over the frosted view: *Drop to open*, *Drop to transcribe*, or in red why it cannot be used. A file of a type the editor does not open (a PDF, a video) is no longer tried as a MIDI file - the status line names the formats it opens.
 * **[No step limit for the Agent by default](https://midieditor-ai.de/midipilot-settings.html#settings)** - the Agent works until the task is done (Stop ends it at any time). *Agent Max Steps* is now a checkbox: ticked, the Agent asks whether to continue after the number of steps set (1-999, was 5-100).
 * **Live collaboration sessions** - MidiCreator, Song Plan, Transcribe and Creator mode are not available while a session is running.
 * **[Links in rich text](https://midieditor-ai.de/themes.html#themes)** take the theme's accent colour.
@@ -101,6 +102,7 @@ Releases: https://github.com/happytunesai/MidiEditor_AI/releases
 * `src/ai/McpAsyncJobs.h/.cpp` (new), `src/ai/McpServer.h/.cpp`, `src/ai/McpSessionTable.h/.cpp` - long jobs and `get_job_status`, header limits, pipelined requests, session limit
 * `src/ai/AgentStepLimit.h` (new), `src/gui/AiSettingsWidget.h/.cpp` - the Agent step limit as a checkbox, off by default
 * `src/ai/HelpDatabase.h/.cpp`, `src/ai/ToolDefinitions.cpp` - an empty anchor reads the page intro; the anchors of a page in the error
+* `src/gui/DropOverlay.h` (new), `src/gui/MainWindow.h/.cpp`, `src/generator/TranscribeWidget.h/.cpp` - the drop card; unknown file types are not read as MIDI
 * `src/gui/themes/*.qss` - checked and disabled check boxes; `src/generator/TranscribeWidget.h/.cpp`, `TranscribeService.h` - the tab shows a job a tool started
 * `src/ai/AgentRunner.h/.cpp`, `src/ai/ToolDefinitions.h/.cpp`, `src/gui/MidiPilotWidget.h/.cpp`, `src/ai/AiClient.h/.cpp` - the Creator mode and its tools; cut-off tool calls refused, the run guarded across the event pump, web-only links, the mode list locked during a request, the retry key
 * `src/gui/MainWindow.h/.cpp`, `src/gui/MatrixWidget.cpp` - the dock tabs and the right-click entries; tab and group close after the save question, saving from it, backups of a file open twice, unreadable backups, move/copy entries tied to their document

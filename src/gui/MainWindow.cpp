@@ -180,6 +180,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "C64ModeSwitchWidget.h"
 #include "C64Mode.h"
 #include "C64SoundFontHelper.h"
+#include "DropOverlay.h"
 #include "ImportOnlyFormats.h"
 #include "FfxivVoiceGaugeWidget.h"
 #include "AiSettingsWidget.h"
@@ -2014,6 +2015,7 @@ void MainWindow::loadInitFile() {
 
 void MainWindow::dropEvent(QDropEvent *ev) {
     highlightDropGroup(nullptr); // clear any drag-over highlight
+    hideFileDropOverlay();
 
     // Phase 28 (editor groups): a tab dragged out of a DocumentTabBar and
     // dropped on a pane's EDITOR AREA (i.e. not precisely on a tab bar, which
@@ -2068,6 +2070,13 @@ void MainWindow::dropEvent(QDropEvent *ev) {
                 break;
             }
 #endif
+            // a file of no type the editor opens (a PDF, a video): said, not read as MIDI
+            if (!opensAsDocument(newFile)) {
+                statusBar()->showMessage(tr("%1 cannot be opened. %2")
+                                             .arg(QFileInfo(newFile).fileName(), openableFilesText()),
+                                         8000);
+                break;
+            }
             MatrixWidget *previousView = _activeView;
             MidiFile *previousFile = file;
             if (target) {
@@ -2086,9 +2095,108 @@ void MainWindow::dropEvent(QDropEvent *ev) {
 
 void MainWindow::dragEnterEvent(QDragEnterEvent *ev) {
     ev->accept();
+    updateFileDropOverlay(ev->mimeData(), ev->position().toPoint());
+}
+
+QWidget *MainWindow::fileDropArea(const QPoint &windowPos) const {
+    // split: the group the file opens in; otherwise the whole editor area
+    if (MatrixWidget *target = viewAtWindowPos(windowPos)) {
+        return target == _compareMatrixWidget ? _group1Container : _group0Container;
+    }
+    return _group0Container ? _group0Container : centralWidget();
+}
+
+void MainWindow::updateFileDropOverlay(const QMimeData *mime, const QPoint &windowPos) {
+    // a tab moved between the groups has its own highlight; only files get the card
+    if (!mime || mime->hasFormat(DocumentTabBar::tabMimeType()) || !mime->hasUrls()) {
+        hideFileDropOverlay();
+        return;
+    }
+    QString path;
+    int files = 0;
+    for (const QUrl &url : mime->urls()) {
+        if (!url.isLocalFile()) continue;
+        ++files;
+        if (path.isEmpty()) path = url.toLocalFile();
+    }
+    if (path.isEmpty()) {
+        hideFileDropOverlay();
+        return;
+    }
+    QWidget *area = fileDropArea(windowPos);
+    if (!area) return;
+    if (_fileDropOverlay && _fileDropOverlay->isVisible() && area == _fileDropArea) return;  // unchanged
+
+    const QString name = QFileInfo(path).fileName();
+    const QString more = files > 1 ? QStringLiteral("\n") + tr("Only the first of the %1 files opens.").arg(files)
+                                   : QString();
+    QString title, detail;
+    bool ok = true;
+    if (_collabTabsLocked) {
+        title = tr("Tabs are locked");
+        detail = tr("The live collaboration session keeps the editor on one document.");
+        ok = false;
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    } else if (TranscribeService::isAudioFile(path)) {
+        const QString reason = TranscribeService::unreadableReason(path);
+        if (reason.isEmpty()) {
+            title = tr("Drop to transcribe");
+            detail = name + QStringLiteral("\n\n") + tr("The recording goes to the Transcribe tab.");
+        } else {
+            title = tr("This recording cannot be read");
+            detail = name + QStringLiteral("\n\n") + reason;
+            ok = false;
+        }
+#endif
+    } else {
+        const QString suffix = QFileInfo(path).suffix().toLower();
+        const bool midi = suffix == QLatin1String("mid") || suffix == QLatin1String("midi")
+                          || suffix == QLatin1String("kar");
+        const bool split = viewAtWindowPos(windowPos) != nullptr;
+        if (midi || ImportFormats::isImportOnly(path)) {
+            title = tr("Drop to open");
+            detail = name + QStringLiteral("\n\n")
+                     + (split ? tr("Opens in a new tab in this group.") : tr("Opens in a new tab."));
+        } else {
+            title = tr("This file type cannot be opened");
+            detail = name + QStringLiteral("\n\n") + openableFilesText();
+            ok = false;
+        }
+    }
+    if (!_fileDropOverlay) _fileDropOverlay = new DropOverlay(this);
+    // the area as it looks, before the card covers it
+    _fileDropOverlay->hide();
+    const QPixmap snapshot = area->grab();
+    _fileDropArea = area;
+    const QRect geometry(area->mapTo(this, QPoint(0, 0)), area->size());
+    _fileDropOverlay->present(geometry, snapshot, title, detail + more, ok);
+}
+
+bool MainWindow::opensAsDocument(const QString &path) {
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    return suffix == QLatin1String("mid") || suffix == QLatin1String("midi") || suffix == QLatin1String("kar")
+           || ImportFormats::isImportOnly(path);
+}
+
+QString MainWindow::openableFilesText() {
+    QString text = tr("The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and "
+                      "SID files");
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    text += tr(", and recordings for Transcribe");
+#endif
+    return text + QLatin1Char('.');
+}
+
+void MainWindow::hideFileDropOverlay() {
+    if (_fileDropOverlay) _fileDropOverlay->hide();
+    _fileDropArea = nullptr;
 }
 
 void MainWindow::dragMoveEvent(QDragMoveEvent *ev) {
+    // split: the card follows the group the file would open in
+    if (_fileDropOverlay && _fileDropOverlay->isVisible()) {
+        updateFileDropOverlay(ev->mimeData(), ev->position().toPoint());
+    }
     // Highlight the editor group the drop would go into (only meaningful when
     // split). Falls back to no highlight when there is a single group.
     if (_group1Container) {
@@ -2118,6 +2226,7 @@ void MainWindow::dragMoveEvent(QDragMoveEvent *ev) {
 
 void MainWindow::dragLeaveEvent(QDragLeaveEvent *ev) {
     highlightDropGroup(nullptr);
+    hideFileDropOverlay();
     if (DocumentTabBar *g0 = qobject_cast<DocumentTabBar *>(_documentTabBar)) {
         g0->clearDropIndicator();
     }

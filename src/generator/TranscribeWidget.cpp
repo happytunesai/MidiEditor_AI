@@ -13,6 +13,7 @@
 
 #include "../AppPaths.h"
 #include "../gui/ChannelVisibilityManager.h"
+#include "../gui/DropOverlay.h"
 #include "../gui/KnobWidget.h"
 #include "../gui/MainWindow.h"
 #include "../MidiEvent/NoteOnEvent.h"
@@ -27,6 +28,8 @@
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QResizeEvent>
 #include <QDropEvent>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -56,6 +59,14 @@ QString settingsKey(const char *name) {
 /** The recording among dropped files: the first one this installation reads,
  *  else the first that is audio by its name (it is answered with the formats
  *  that work, setAudioFile()). */
+/** The first local file among dropped ones, whatever it is (empty: none). */
+QString firstLocalFile(const QMimeData *mime) {
+    if (!mime || !mime->hasUrls()) return QString();
+    for (const QUrl &url : mime->urls())
+        if (url.isLocalFile()) return url.toLocalFile();
+    return QString();
+}
+
 QString firstAudioFile(const QMimeData *mime) {
     if (!mime || !mime->hasUrls()) return QString();
     QString other;
@@ -146,6 +157,8 @@ void TranscribeWidget::buildUi() {
     auto *fileRow = new QHBoxLayout();
     _file = new QLineEdit(content);
     _file->setPlaceholderText(tr("An audio file - or drop one here"));
+    // a file dragged over the field goes to the tab (its drop target), not into the text
+    _file->setAcceptDrops(false);
     // (its tool tip names the formats this installation reads: showEvent())
     connect(_file, &QLineEdit::textChanged, this, [this]() {
         // the two corrections of the beat tracker belong to the recording they were set
@@ -862,12 +875,63 @@ void TranscribeWidget::updateDeviceInfo() {
 }
 
 void TranscribeWidget::dragEnterEvent(QDragEnterEvent *event) {
-    if (!firstAudioFile(event->mimeData()).isEmpty()) event->acceptProposedAction();
+    // Any file is taken here, so that one this tab cannot use is answered on the
+    // card - it no longer travels on to the editor window, which tried to open it.
+    QString path = firstAudioFile(event->mimeData());
+    if (path.isEmpty()) path = firstLocalFile(event->mimeData());
+    if (path.isEmpty()) return;
+    event->acceptProposedAction();
+    showDropOverlay(path);
+}
+
+void TranscribeWidget::dragLeaveEvent(QDragLeaveEvent *event) {
+    hideDropOverlay();
+    QWidget::dragLeaveEvent(event);
 }
 
 void TranscribeWidget::dropEvent(QDropEvent *event) {
-    const QString path = firstAudioFile(event->mimeData());
-    if (path.isEmpty()) return;
+    hideDropOverlay();
+    QString path = firstAudioFile(event->mimeData());
+    if (path.isEmpty()) {
+        // not a recording: said in the status line, nothing else happens
+        path = firstLocalFile(event->mimeData());
+        if (path.isEmpty()) return;
+        event->acceptProposedAction();
+        setStatus(tr("%1 is not a recording - Transcribe takes audio files (%2).")
+                      .arg(QFileInfo(path).fileName(), TranscribeService::readableEndings().join(QStringLiteral(", "))),
+                  true);
+        return;
+    }
     setAudioFile(path);
     event->acceptProposedAction();
+}
+
+void TranscribeWidget::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    if (_dropOverlay && _dropOverlay->isVisible()) _dropOverlay->setGeometry(rect());
+}
+
+void TranscribeWidget::showDropOverlay(const QString &path) {
+    if (!_dropOverlay) _dropOverlay = new DropOverlay(this);
+    DropOverlay *overlay = _dropOverlay;
+    // the tab as it is, before the overlay covers it
+    const QPixmap snapshot = overlay->isVisible() ? QPixmap() : grab();
+    const QString reason = TranscribeService::unreadableReason(path);
+    const QString name = QFileInfo(path).fileName();
+    if (!reason.isEmpty()) {
+        const QString title = TranscribeService::isAudioFile(path) ? tr("This recording cannot be read")
+                                                                   : tr("Not a recording");
+        overlay->present(rect(), snapshot, title, name + QStringLiteral("\n\n") + reason, false);
+        return;
+    }
+    QString detail = name;
+    detail += QStringLiteral("\n\n");
+    detail += TranscribeService::instance()->isBusy()
+                  ? tr("A transcription is running - this recording is set for the next one.")
+                  : tr("Release to set it as the recording, then click Transcribe.");
+    overlay->present(rect(), snapshot, tr("Drop the recording here"), detail, true);
+}
+
+void TranscribeWidget::hideDropOverlay() {
+    if (_dropOverlay) _dropOverlay->hide();
 }

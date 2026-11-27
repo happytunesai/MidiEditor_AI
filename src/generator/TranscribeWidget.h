@@ -14,6 +14,7 @@
 #include <QString>
 #include <QWidget>
 
+class DropOverlay;
 class KnobWidget;
 class MainWindow;
 class QCheckBox;
@@ -47,7 +48,9 @@ public:
 protected:
     void showEvent(QShowEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     void buildUi();
@@ -58,6 +61,11 @@ private:
     void showRequest(const TranscribeService::Request &request);
     void saveSettings();
     void rebuildModels();
+    /** The drop target over the whole tab while a file is dragged over it: the tab
+     *  frosted behind it, the file's name, or why it cannot be read. */
+    void showDropOverlay(const QString &path);
+    void hideDropOverlay();
+    DropOverlay *_dropOverlay = nullptr;
     void updateUi();
     void start();
     void onFinished();

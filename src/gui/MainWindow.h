@@ -40,7 +40,8 @@
 #include "../collab/SessionMode.h"
 #endif
 
-// Forward declarations
+// Forward declarations
+class DropOverlay;
 class QProgressDialog;
 class QTabBar;
 class QToolButton;
@@ -1559,6 +1560,16 @@ private:
      * the pane under the cursor.
      */
     MatrixWidget *viewAtWindowPos(const QPoint &windowPos) const;
+    /** The file drop card over the editor area (or, split, the group a file opens in). */
+    void updateFileDropOverlay(const QMimeData *mime, const QPoint &windowPos);
+    void hideFileDropOverlay();
+    QWidget *fileDropArea(const QPoint &windowPos) const;
+    /** A file a drop opens as a tab: MIDI or one of the import formats. */
+    static bool opensAsDocument(const QString &path);
+    /** "The editor opens MIDI files ..." - for a file it does not open. */
+    static QString openableFilesText();
+    DropOverlay *_fileDropOverlay = nullptr;
+    QWidget *_fileDropArea = nullptr;  ///< where the card is shown now
 
     /** \brief Phase 28 (editor groups): highlight \a target group's container as
      *  the drop target (transparent border otherwise), or clear when nullptr.
