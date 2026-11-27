@@ -82,7 +82,11 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     // so tools that reach the transcriber without this tab follow it too.
     GeneratorService::coordinateLocalJobs();
     TranscribeTools::install();   // transcribe_audio & co. for MidiPilot's agent and MCP clients
-    connect(service, &TranscribeService::started, this, [this]() { updateUi(); });
+    connect(service, &TranscribeService::started, this, [this, service]() {
+        const TranscribeService::Request &request = service->currentRequest();
+        if (!request.source.isEmpty() && !request.listenOnly) showRequest(request);
+        updateUi();
+    });
     connect(service, &TranscribeService::statusChanged, this, [this](const QString &text) { setStatus(text); });
     connect(service, &TranscribeService::progressChanged, this, [this](int percent) { _progress->setValue(percent); });
     connect(service, &TranscribeService::finished, this, &TranscribeWidget::onFinished);
@@ -456,6 +460,35 @@ void TranscribeWidget::loadSettings() {
     _agreement->setCurrentIndex(qMax(0, _agreement->findData(s->value(settingsKey("agreement"), 0).toInt())));
     _markUnsure->setChecked(s->value(settingsKey("mark_unsure"), true).toBool());
     _scout->setChecked(s->value(settingsKey("find_instruments"), true).toBool());
+}
+
+void TranscribeWidget::showRequest(const TranscribeService::Request &request) {
+    _file->setText(QDir::toNativeSeparators(request.audioPath));
+    if (!request.model.isEmpty()) {
+        const int m = _model->findData(request.model);
+        if (m >= 0) _model->setCurrentIndex(m);
+    }
+    const bool fixed = request.tempo == TranscribeService::Request::Tempo::Fixed;
+    (fixed ? _fixed : _detect)->setChecked(true);
+    _bpm->setValue(request.bpm);
+    _tempoMode->setCurrentIndex(qMax(0, _tempoMode->findData(request.tempoMap)));
+    _snap->setValue(request.quantize ? qRound(request.quantizeStrength * 100.0) : 0);
+    _meter->setCurrentIndex(qMax(0, _meter->findData(request.beatsPerBar)));
+    _beatScale->setCurrentIndex(qMax(0, _beatScale->findData(request.beatScale)));
+    _barShift->setCurrentIndex(qMax(0, _barShift->findData(request.barShift)));
+    _readings->setValue(request.readings);
+    _agreement->setCurrentIndex(qMax(0, _agreement->findData(request.agreement)));
+    _markUnsure->setChecked(request.markUnsure);
+    _scout->setChecked(request.findInstruments);
+    const bool only = !request.instruments.isEmpty();
+    (only ? _only : _auto)->setChecked(true);
+    if (only) {
+        for (int i = 0; i < _instruments->count(); ++i) {
+            QListWidgetItem *item = _instruments->item(i);
+            item->setCheckState(request.instruments.contains(item->data(Qt::UserRole).toString()) ? Qt::Checked
+                                                                                                    : Qt::Unchecked);
+        }
+    }
 }
 
 void TranscribeWidget::saveSettings() {

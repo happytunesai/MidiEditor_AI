@@ -28,6 +28,12 @@
     border-radius: 0 8px 8px 0;
 }
 .highlight-box p { margin: 0; }
+.example-video { width: 100%; }
+.audio-box { background: #1a2332; border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; margin: 1rem 0; }
+.audio-box .audio-label { color: var(--accent); font-weight: 700; font-size: 0.85em; margin-bottom: 0.4rem; }
+.audio-box audio { width: 100%; height: 36px; border-radius: 6px; margin: 0.3rem 0; }
+.audio-box .audio-links { font-size: 0.85em; color: var(--text-muted); margin-top: 0.3rem; }
+.audio-box .audio-links a { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -272,6 +278,81 @@ Hugging Face Space goes on next to a transcription.
 Treat the result as a draft of the song: play it against the recording, remove tracks you do not need,
 join parts that were split over two instruments, and correct notes. The editing tools and
 <a href="midipilot.html">MidiPilot</a> work on it like on any other document.
+</p>
+
+<hr>
+
+<h2 id="example">Example: a whole song, two ways</h2>
+
+<p>
+<i>How the Grog Got Deadly</i> by Happy Tunes is a folk-metal song of 4:44 with vocals and a choir,
+violin, viola, strings, accordion, overdriven, distorted and clean electric guitars, bass and drums. It
+was transcribed twice with <b>MuScriptor medium</b> on the graphics card, both times with
+<b>Detect tempo, bars and time signature</b> and three readings - once letting the model decide which
+instruments play, once with the instruments named. Both found 153 BPM in 4/4 with a tempo that follows
+the band. The clips show the Transcribe tab while it works (sped up) and the first bars of the result
+playing; the recordings below play the whole MIDI file with the General MIDI sounds of the GeneralUser GS
+SoundFont.
+</p>
+
+<div class="audio-box">
+<div class="audio-label">&#x1F3A4; The original recording</div>
+<audio controls preload="none"><source src="wav/transcribe/how-the-grog-got-deadly.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="wav/transcribe/how-the-grog-got-deadly.mp3">Download MP3</a></div>
+</div>
+
+<h3 id="example-auto">The model decides</h3>
+
+<p>
+<b>Let the model decide</b> with <b>First find the instruments</b>: the first reading found the
+instruments, and the other two were limited to them. 7,900 notes on seven tracks in about five minutes:
+distorted electric guitar (3,178), drums (2,474), electric bass (760), voice (523), acoustic guitar (452),
+violin (362) and synth lead (151).
+</p>
+
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="Transcribing a whole song, the model decides the instruments">
+  <source src="screenshots/transcribe-example-auto.webm" type="video/webm">
+  <a href="screenshots/transcribe-example-auto.webm">Download the clip</a>
+</video>
+<div class="caption">Three readings with the instruments found by the first one, then the result playing: seven tracks, the bar lines on the song&rsquo;s downbeats.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/transcribe/how-the-grog-got-deadly.auto.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/transcribe/how-the-grog-got-deadly.auto.mid">Download MIDI</a> &middot; <a href="wav/transcribe/how-the-grog-got-deadly.auto.mp3">Download MP3</a></div>
+</div>
+
+<h3 id="example-listed">The instruments named</h3>
+
+<p>
+<b>Only these</b> with voice (vocals and choir), violin, viola, string ensemble, organ (the accordion's
+group), tenor sax, distorted and clean electric guitar, electric bass and drums. 7,062 notes on eight
+tracks in about four and a half minutes: drums (2,774), distorted electric guitar (1,960), voice (788),
+electric bass (685), violin (515), viola (137), string ensemble (110) and tenor sax (93). Organ and clean
+electric guitar got no notes - the model did not hear them in the mix.
+</p>
+
+<div class="screenshot-single">
+<video class="example-video" controls muted playsinline preload="metadata" aria-label="Transcribing a whole song with the instruments named">
+  <source src="screenshots/transcribe-example-listed.webm" type="video/webm">
+  <a href="screenshots/transcribe-example-listed.webm">Download the clip</a>
+</video>
+<div class="caption">The same song limited to the instruments that play: viola, strings and sax get tracks of their own.</div>
+</div>
+<div class="audio-box">
+<div class="audio-label">&#x1F50A; Listen</div>
+<audio controls preload="none"><source src="wav/transcribe/how-the-grog-got-deadly.listed.mp3" type="audio/mpeg"></audio>
+<div class="audio-links"><a href="midi/transcribe/how-the-grog-got-deadly.listed.mid">Download MIDI</a> &middot; <a href="wav/transcribe/how-the-grog-got-deadly.listed.mp3">Download MP3</a></div>
+</div>
+
+<p>
+Left alone, the model wrote parts it heard as instruments that do not play in the song - acoustic guitar
+and synth lead - and gave the violin fewer notes. Named, the instruments keep their own tracks: the viola,
+the strings and the sax appear, and the voice and violin get more of their notes. The free run has more
+notes in all, because some of them went to the wrong instruments. Naming what really plays is the
+strongest lever (see <a href="#instruments">Instruments</a>); <b>Use Found Instruments</b> starts from
+what a free run heard.
 </p>
 
 <hr>

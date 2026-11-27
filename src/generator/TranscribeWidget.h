@@ -9,6 +9,8 @@
  * panel.
  */
 
+#include "TranscribeService.h"
+
 #include <QString>
 #include <QWidget>
 
@@ -50,6 +52,10 @@ protected:
 private:
     void buildUi();
     void loadSettings();
+    /** A job a tool started (MidiPilot, an MCP client): the tab shows its recording,
+     *  model and options, as if they had been chosen here - not saved as the
+     *  tab's own settings unless Transcribe is pressed with them. */
+    void showRequest(const TranscribeService::Request &request);
     void saveSettings();
     void rebuildModels();
     void updateUi();

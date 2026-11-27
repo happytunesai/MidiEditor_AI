@@ -169,6 +169,8 @@ public:
     ~TranscribeService() override;
 
     bool isBusy() const { return _busy; }
+    /** The request of the job that runs (or ran last) - what started() announced. */
+    const Request &currentRequest() const { return _request; }
     /** A cancelled job's worker is still at its last step (a model that loads
      *  cannot be interrupted): nothing else should start on the device yet.
      *  (A worker that has delivered its result is not winding down.) */
