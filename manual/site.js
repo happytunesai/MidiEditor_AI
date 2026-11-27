@@ -84,26 +84,9 @@
             .catch(function () { return null; })
         : Promise.resolve(null);
 
-    // Dynamic bugfix count from changelog
-    var bugfixReady = (function loadBugfixCount() {
-        var el = document.getElementById('stat-bugfixes');
-        if (!el) return Promise.resolve();
-        return changelogDocReady.then(function (doc) {
-            if (!doc) return;
-            var timeline = doc.querySelector('.cl-timeline');
-            if (!timeline) return;
-            var text = timeline.textContent;
-            var re = /(\d+)\s+bug\s*fix/gi;
-            var total = 0, m;
-            while ((m = re.exec(text)) !== null) {
-                total += parseInt(m[1], 10);
-            }
-            if (total > 0) {
-                total = Math.ceil(total / 5) * 5;
-                el.setAttribute('data-target', total);
-            }
-        });
-    })();
+    // The bugfix count is written into index.html by scripts/build_changelog.py
+    // (the fix entries of every release); nothing to fetch for it here.
+    var bugfixReady = null;
 
     // Dynamic "What's New" card from changelog (latest version)
     (function populateWhatsNew() {

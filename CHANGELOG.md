@@ -5,7 +5,7 @@ Releases: https://github.com/happytunesai/MidiEditor_AI/releases
 
 ---
 
-## [3.0.0] - Unreleased - MidiCreator, Song Plan & Transcribe
+## [3.0.0] - 2026-11-28 - MidiCreator, Song Plan & Transcribe
 
 ### Summary
 * **[MidiCreator](https://midieditor-ai.de/midicreator.html)** - MIDI-generation models write the notes themselves: midi-composer and the Orpheus Music Transformer continue a passage of your music, compose inside a frame of instruments, tempo, meter and key, or give a selection new pitches on the same rhythm. Every run returns several variants to play, compare, insert or open as a tab.

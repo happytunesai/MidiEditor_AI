@@ -2149,11 +2149,8 @@ void MainWindow::updateFileDropOverlay(const QMimeData *mime, const QPoint &wind
         }
 #endif
     } else {
-        const QString suffix = QFileInfo(path).suffix().toLower();
-        const bool midi = suffix == QLatin1String("mid") || suffix == QLatin1String("midi")
-                          || suffix == QLatin1String("kar");
         const bool split = viewAtWindowPos(windowPos) != nullptr;
-        if (midi || ImportFormats::isImportOnly(path)) {
+        if (opensAsDocument(path)) {
             title = tr("Drop to open");
             detail = name + QStringLiteral("\n\n")
                      + (split ? tr("Opens in a new tab in this group.") : tr("Opens in a new tab."));
@@ -2173,9 +2170,12 @@ void MainWindow::updateFileDropOverlay(const QMimeData *mime, const QPoint &wind
 }
 
 bool MainWindow::opensAsDocument(const QString &path) {
-    const QString suffix = QFileInfo(path).suffix().toLower();
-    return suffix == QLatin1String("mid") || suffix == QLatin1String("midi") || suffix == QLatin1String("kar")
-           || ImportFormats::isImportOnly(path);
+    const QFileInfo info(path);
+    if (info.isDir()) return false;
+    const QString suffix = info.suffix().toLower();
+    // a file without an extension is tried as MIDI, as before (some come that way)
+    return suffix.isEmpty() || suffix == QLatin1String("mid") || suffix == QLatin1String("midi")
+           || suffix == QLatin1String("kar") || suffix == QLatin1String("smf") || ImportFormats::isImportOnly(path);
 }
 
 QString MainWindow::openableFilesText() {

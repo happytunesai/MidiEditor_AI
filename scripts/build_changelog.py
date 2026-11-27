@@ -744,6 +744,48 @@ def main():
     if update_count == 0:
         print("Version references already up to date.")
 
+    # ── 3. The bug-fix count on the start page ──
+    update_bugfix_stat(md_text, manual_dir / "index.html")
+
+
+FIX_HEADING = re.compile(r"fix|bug|crash|critical|leak", re.IGNORECASE)
+
+
+def count_fix_bullets(md_text: str) -> int:
+    """Bullets under the fix headings (### / ####: Bug Fixes, Fixed, Critical ...)
+    of every RELEASED entry - an "Unreleased" one is not on the site yet."""
+    total = 0
+    for part in re.split(r"^## \[", md_text, flags=re.MULTILINE)[1:]:
+        header = part.split("\n", 1)[0]
+        if re.search(r"\]\s*-\s*unrel", header, re.IGNORECASE):
+            continue
+        in_fix = False
+        for line in part.splitlines():
+            m = re.match(r"^#{3,4} (.+)$", line)
+            if m:
+                title = m.group(1)
+                in_fix = bool(FIX_HEADING.search(title)) and "files" not in title.lower()
+                continue
+            if in_fix and re.match(r"^\s{0,2}[*-] ", line):
+                total += 1
+    return total
+
+
+def update_bugfix_stat(md_text: str, index_path: Path) -> None:
+    """index.html's "Bugfixes" figure: the fix bullets, rounded down to five
+    (shown with a "+"). Written here so the page needs no script for it."""
+    if not index_path.exists():
+        return
+    count = count_fix_bullets(md_text)
+    shown = max(5, count // 5 * 5)
+    content = index_path.read_text(encoding="utf-8")
+    updated = re.sub(r'(id="stat-bugfixes"[^>]*data-target=")\d+(")', r"\g<1>%d\g<2>" % shown, content)
+    if updated != content:
+        index_path.write_text(updated, encoding="utf-8")
+        print(f"Bugfix count on the start page: {shown}+ ({count} fix entries)")
+    else:
+        print(f"Bugfix count already {shown}+ ({count} fix entries)")
+
 
 def _format_date(iso_date: str) -> str:
     """Convert 2026-04-09 to 'April 9, 2026'."""
