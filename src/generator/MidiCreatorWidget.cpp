@@ -112,6 +112,9 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
 }
 
 MidiCreatorWidget::~MidiCreatorWidget() {
+    // What was set without a run since (bars, knobs, kit, meter, key) stays for
+    // the next start, as the instruments do.
+    saveSettings();
 }
 
 void MidiCreatorWidget::buildUi() {
@@ -299,7 +302,13 @@ void MidiCreatorWidget::buildUi() {
             item->setHidden(!text.isEmpty() && !item->text().contains(text, Qt::CaseInsensitive));
         }
     });
-    connect(_instruments, &QListWidget::itemChanged, this, [this]() { updateInstrumentCount(); });
+    connect(_instruments, &QListWidget::itemChanged, this, [this]() {
+        updateInstrumentCount();
+        // Kept the moment it changes: the choice was only written by Generate or
+        // Check, so instruments ticked and left were gone at the next start.
+        // (loadSettings() fills the list with the signals blocked.)
+        saveSettings();
+    });
     connect(fromDoc, &QPushButton::clicked, this, &MidiCreatorWidget::takeInstrumentsFromDocument);
     connect(clearInstruments, &QPushButton::clicked, this, [this]() {
         for (int i = 0; i < _instruments->count(); ++i) {

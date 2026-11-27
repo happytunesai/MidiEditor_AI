@@ -302,7 +302,7 @@ private:
     QStringList _toolNames;
     AgentWorkingState _workingState;
 
-    int _maxSteps;
+    int _maxSteps;  ///< 0 = no limit (AgentStepLimit)
     int _currentStep;
     bool _running;
     bool _cancelled;

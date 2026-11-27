@@ -5,6 +5,7 @@
 #include "PromptProfilesDialog.h"
 #include "../ai/PromptProfileStore.h"
 #include "../ai/ProviderProfileStore.h"
+#include "../ai/AgentStepLimit.h"
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
 #include "../generator/GeneratorAccount.h"
 #include "../generator/MidiModelsSettingsWidget.h"
@@ -574,14 +575,28 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
 
     layout->addWidget(separator(), row++, 0, 1, 3);
 
-    // Agent max steps
+    // Agent step limit: off = the Agent works until it is done (or Stop)
     layout->addWidget(new QLabel("Agent Max Steps:"), row, 0);
-    _agentMaxStepsSpin = new QSpinBox(this);
-    _agentMaxStepsSpin->setRange(5, 100);
-    _agentMaxStepsSpin->setValue(_settings->value("AI/agent_max_steps", 50).toInt());
-    _agentMaxStepsSpin->setToolTip("Maximum number of tool calls the Agent can make per request.\n"
-                                   "Higher values allow more complex tasks but take longer.");
-    layout->addWidget(_agentMaxStepsSpin, row, 1);
+    {
+        auto *box = new QWidget(this);
+        auto *h = new QHBoxLayout(box);
+        h->setContentsMargins(0, 0, 0, 0);
+        _agentLimitStepsCheck = new QCheckBox("Limit steps per request", box);
+        _agentLimitStepsCheck->setChecked(AgentStepLimit::enabled(*_settings));
+        _agentLimitStepsCheck->setToolTip("Off: the Agent keeps working until the task is done - Stop in the panel\n"
+                                          "ends a run at any time. On: at the number set, the Agent asks whether\n"
+                                          "to continue.");
+        _agentMaxStepsSpin = new QSpinBox(box);
+        _agentMaxStepsSpin->setRange(AgentStepLimit::kMinSteps, AgentStepLimit::kMaxSteps);
+        _agentMaxStepsSpin->setValue(AgentStepLimit::steps(*_settings));
+        _agentMaxStepsSpin->setToolTip("Steps (rounds of tool calls) per request before the Agent asks whether\n"
+                                       "to continue (1-999).");
+        _agentMaxStepsSpin->setEnabled(_agentLimitStepsCheck->isChecked());
+        connect(_agentLimitStepsCheck, &QCheckBox::toggled, _agentMaxStepsSpin, &QWidget::setEnabled);
+        h->addWidget(_agentLimitStepsCheck);
+        h->addWidget(_agentMaxStepsSpin, 1);
+        layout->addWidget(box, row, 1);
+    }
     row++;
 
     // What an AI save does with a MIDI file the user opened (MidiPilot and MCP)
@@ -823,7 +838,8 @@ bool AiSettingsWidget::accept() {
     _settings->setValue("AI/streaming_mode",
         _streamingCheck->isChecked() ? "on" : "off");
     _settings->setValue("AI/context_measures", _contextMeasuresSpin->value());
-    _settings->setValue("AI/agent_max_steps", _agentMaxStepsSpin->value());
+    _settings->setValue(AgentStepLimit::enabledKey(), _agentLimitStepsCheck->isChecked());
+    _settings->setValue(AgentStepLimit::stepsKey(), _agentMaxStepsSpin->value());
     _settings->setValue("AI/existing_file_save", _existingFileSaveCombo->currentData().toString());
     _settings->setValue("AI/ffxiv_mode", _ffxivCheck->isChecked());
     // Automatic keeps the last chosen step in AI/max_token_limit.

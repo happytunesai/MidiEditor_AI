@@ -4185,9 +4185,16 @@ QJsonObject ToolDefinitions::execGetHelpSection(const QJsonObject &args) {
     const HelpDatabase::Section *s = db.section(page, anchor);
     if (!s) {
         result["success"] = false;
-        result["error"] = QStringLiteral(
-            "No section '%1#%2' - use the page/anchor values a search_help "
-            "result returned.").arg(page, anchor);
+        const QStringList anchors = db.anchorsOf(page);
+        if (anchors.isEmpty()) {
+            result["error"] = QStringLiteral(
+                "No manual page '%1' - use the page value a search_help result returned.").arg(page);
+        } else {
+            // The page exists: name what it holds, so the next call can be right.
+            result["error"] = QStringLiteral(
+                "No section '%1' on %2. Its sections: %3 (an empty anchor reads the intro).")
+                .arg(anchor, page, anchors.join(QStringLiteral(", ")));
+        }
         return result;
     }
     result["success"] = true;

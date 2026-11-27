@@ -2047,6 +2047,20 @@ add_test(NAME McpSessionTable COMMAND test_mcp_session_table)
 set_tests_properties(McpSessionTable PROPERTIES TIMEOUT 60)
 
 # -----------------------------------------------------------------------------
+# test_agent_step_limit
+# -----------------------------------------------------------------------------
+# The Agent's step limit setting: off unless ticked, the number bounded to 1-999.
+add_executable(test_agent_step_limit
+    test_agent_step_limit.cpp
+)
+target_link_libraries(test_agent_step_limit PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME AgentStepLimit COMMAND test_agent_step_limit)
+set_tests_properties(AgentStepLimit PROPERTIES TIMEOUT 30)
+
+# -----------------------------------------------------------------------------
 # test_mcp_async_jobs
 # -----------------------------------------------------------------------------
 # Long tool calls over MCP: a transcription or a song build outlasts a client's
@@ -2248,6 +2262,7 @@ if(WIN32)
         AutoSaveScheduler
         DpiEnvOverrides
         McpSessionTable
+        AgentStepLimit
         McpAsyncJobs
         AiFileNaming
         ChatAttachments

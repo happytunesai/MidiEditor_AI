@@ -145,7 +145,7 @@ Agent mode is the powerhouse for complex compositions and large-scale edits. Ins
 <li>The model responds with one or more <b>tool calls</b> (e.g., <code>create_track</code>, <code>insert_events</code>, <code>get_editor_state</code>)</li>
 <li>MidiEditor executes each tool call and sends the results back to the model</li>
 <li>The model reviews the results, decides the next step, and issues more tool calls</li>
-<li>This loop continues until the model decides the task is complete (or the <b>max steps</b> limit is reached)</li>
+<li>This loop continues until the model decides the task is complete, you click <b>Stop</b>, or - when you set one - the step limit is reached</li>
 </ol>
 
 <h3>Why This Matters</h3>
@@ -186,7 +186,7 @@ During an Agent run, a collapsible <b>Agent Steps</b> panel appears below the ch
 
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
-<tr><td><b>Agent Max Steps</b></td><td>Maximum tool calls per request (5-100, default 50). Increase for very large compositions.</td></tr>
+<tr><td><b>Agent Max Steps</b></td><td>Off by default: the Agent works until the task is done. Tick <b>Limit steps per request</b> and set a number (1-999) to have it ask whether to continue when it gets there.</td></tr>
 <tr><td><b>Token Limit</b></td><td>Optional output cap. Agent mode is less sensitive to this since each call is smaller, but very low limits can still truncate individual steps.</td></tr>
 </table>
 

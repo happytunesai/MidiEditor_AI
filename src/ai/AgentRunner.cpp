@@ -1,4 +1,5 @@
 #include "AgentRunner.h"
+#include "AgentStepLimit.h"
 
 #include "AiClient.h"
 #include "EditorContext.h"
@@ -504,7 +505,7 @@ AgentRunner::AgentRunner(AiClient *client, QObject *parent)
       _client(client),
       _file(nullptr),
       _widget(nullptr),
-      _maxSteps(15),
+      _maxSteps(0),
       _currentStep(0),
       _running(false),
       _cancelled(false),
@@ -613,9 +614,8 @@ void AgentRunner::run(const QString &systemPrompt,
     // Read configurable step limit from settings
     auto settingsPtr = AppPaths::settings();
     QSettings &settings = *settingsPtr;
-    _maxSteps = settings.value("AI/agent_max_steps", 50).toInt();
-    if (_maxSteps < 5) _maxSteps = 5;
-    if (_maxSteps > 100) _maxSteps = 100;
+    // 0 = no limit (the default); with the limit on, the run asks at that step
+    _maxSteps = AgentStepLimit::configured(settings);
     _maxRetries = settings.value("AI/agent_max_retries", 3).toInt();
     if (_maxRetries < 0) _maxRetries = 0;
     if (_maxRetries > 10) _maxRetries = 10;
@@ -765,8 +765,9 @@ bool AgentRunner::isRunning() const
 void AgentRunner::continueRunning(int additionalSteps)
 {
     if (!_running) return;
-    _maxSteps += additionalSteps;
-    if (_maxSteps > 500) _maxSteps = 500;
+    if (_maxSteps > 0) {
+        _maxSteps = qMin(_maxSteps + qMax(1, additionalSteps), AgentStepLimit::kMaxAfterContinue);
+    }
     sendNextRequest();
 }
 
@@ -784,7 +785,7 @@ void AgentRunner::sendNextRequest()
         return;
     }
 
-    if (_currentStep >= _maxSteps) {
+    if (_maxSteps > 0 && _currentStep >= _maxSteps) {
         emit stepLimitReached(_currentStep, _maxSteps);
         return;
     }

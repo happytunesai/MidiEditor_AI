@@ -292,6 +292,7 @@ private:
     QPushButton *_toggleKeyButton = nullptr;
     QSpinBox *_contextMeasuresSpin;
     QLabel *_contextEstimateLabel;
+    QCheckBox *_agentLimitStepsCheck = nullptr;  ///< AI/agent_limit_steps (off = no limit)
     QSpinBox *_agentMaxStepsSpin;
     /** \brief AI/existing_file_save - what an AI save does with a file the
      *  user opened: ask (default), always copy, always overwrite. Shared by
