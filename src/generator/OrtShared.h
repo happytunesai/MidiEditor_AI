@@ -179,14 +179,23 @@ inline Ort::SessionOptions sessionOptions() {
     return options;
 }
 
-/** Puts the graphics card in front of \a options. Its memory pool grows by
- *  what a run asks for rather than to the next power of two, so a pool that
- *  is given back after a run (shrinkingRunOptions) leaves no oversized block
- *  behind. Throws when the CUDA provider cannot be used. */
+/** The memory pool's growth on the graphics card: 0 = to the next power of two
+ *  (the runtime's default), 1 = by exactly what a request asks for. */
+constexpr int kCudaArenaExtendStrategy = 0;
+
+/** Puts the graphics card in front of \a options. Its memory pool keeps the
+ *  runtime's default growth, to the next power of two: grown by exactly what a
+ *  request asks for, every token of a long generation - whose attention works
+ *  over one more position each step - asked a little more than the step before,
+ *  no block given back by the previous step was large enough, and the pool laid
+ *  out a new one each time. Over a few thousand tokens that piled up gigabytes
+ *  beside the cache until the card ran out (Orpheus large, ten variants, 15 of
+ *  16 GB). What a run leaves unused is still given back after it
+ *  (shrinkingRunOptions). Throws when the CUDA provider cannot be used. */
 inline void appendCuda(Ort::SessionOptions &options) {
     OrtCUDAProviderOptions cuda;
     cuda.device_id = 0;
-    cuda.arena_extend_strategy = 1;  // kSameAsRequested
+    cuda.arena_extend_strategy = kCudaArenaExtendStrategy;
     options.AppendExecutionProvider_CUDA(cuda);
 }
 

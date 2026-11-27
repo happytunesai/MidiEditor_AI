@@ -184,6 +184,28 @@ CardCopy cardCopy() {
     return fn;
 }
 
+// The graphics card's free memory as its runtime counts it (cudaMemGetInfo),
+// asked of the library already in the process. False when it cannot be asked.
+bool cardFreeMemory(size_t *freeBytes) {
+#ifdef Q_OS_WIN
+    using MemGetInfo = int (*)(size_t *free, size_t *total);
+    if (const HMODULE cudart = GetModuleHandleW(L"cudart64_12.dll")) {
+        if (const auto info = reinterpret_cast<MemGetInfo>(GetProcAddress(cudart, "cudaMemGetInfo"))) {
+            size_t total = 0;
+            return info(freeBytes, &total) == 0;
+        }
+    }
+#else
+    Q_UNUSED(freeBytes);
+#endif
+    return false;
+}
+
+// What a run needs on the card beside its cache: reading the prompt, the work of
+// each step and the logits. Measured well below this; the rest is a margin for
+// what other programs take while the run goes on.
+constexpr size_t kRunReserveBytes = size_t(1024) * 1024 * 1024;
+
 } // namespace
 
 struct OrpheusGenerator::Private {
@@ -234,7 +256,22 @@ struct OrpheusGenerator::Private {
         releaseCache();
         batch = b;
         maxLen = len;
-        if (cache.allocate(past.size(), size_t(b) * rowBytes())) return true;
+        if (cache.allocate(past.size(), size_t(b) * rowBytes())) {
+            // The cache alone fitting is not enough: the run needs room beside it,
+            // and failing in the middle of it costs the work done so far.
+            size_t freeBytes = 0;
+            if (!cuda || !cardFreeMemory(&freeBytes) || freeBytes >= kRunReserveBytes) return true;
+            releaseCache();
+            *error = QStringLiteral("Not enough graphics card memory: the cache of %1 variants takes %2 MB, and the "
+                                    "run needs about %3 MB beside it, but only %4 MB are left. A shorter prompt "
+                                    "would fit. %5")
+                         .arg(b)
+                         .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0)
+                         .arg(double(kRunReserveBytes) / 1048576.0, 0, 'f', 0)
+                         .arg(double(freeBytes) / 1048576.0, 0, 'f', 0)
+                         .arg(NativeRuntime::memoryHint(true));
+            return false;
+        }
         // (the variants are always ten: only the prompt's length can make it smaller)
         *error = OrtShared::cacheMemoryError(cuda, double(rowBytes()) * b * double(past.size()) / 1048576.0,
                                              QStringLiteral("a shorter prompt would fit."));
