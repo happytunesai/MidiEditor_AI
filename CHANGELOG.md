@@ -7,6 +7,8 @@ Releases: https://github.com/happytunesai/MidiEditor_AI/releases
 
 ## [3.0.0] - 2026-11-28 - MidiCreator, Song Plan & Transcribe
 
+> Re-released on the evening of 2026-11-28 (UTC): the first package of that day closed the editor when an MP3 with a cover picture was transcribed. Transcribe now reads recordings with Windows' own decoder (WAV, MP3, FLAC, M4A, AAC, WMA), which takes such files. If your download or update is from before that evening, download the package again - the version number is the same.
+
 ### Summary
 * **[MidiCreator](https://midieditor-ai.de/midicreator.html)** - MIDI-generation models write the notes themselves: midi-composer and the Orpheus Music Transformer continue a passage of your music, compose inside a frame of instruments, tempo, meter and key, or give a selection new pitches on the same rhythm. Every run returns several variants to play, compare, insert or open as a tab.
 * **[Song Plan](https://midieditor-ai.de/song-plan.html)** - describe a song in words: a language model plans tempo, key, band, lead and sections - visible live in the tab - and the MIDI model builds it section by section into a new tab. A score, the language model or you pick each section's variant; you listen first, alone or in context.

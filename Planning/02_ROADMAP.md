@@ -15209,6 +15209,20 @@ the feature (no RS256 verifier).
   screenshots that show the UI before the tab bar; an .autosave file opened as a document next to
   its original (RR-07).
 
+**3.0.0 re-released the same evening (2026-11-28) - same version, the tag moved to the fixed commit**
+* COVER-MP3-001 (owner report, hours after the release): transcribing an MP3 with a cover picture closed
+  the editor, in the released package as well. Qt's FFmpeg decoder reports "Cannot create codec" for the
+  picture from inside its start, and TranscribeService stopped it inside that signal. The decoder is now
+  stopped and deleted from the event loop; on Windows the editor selects Qt Multimedia's Windows backend,
+  which reads such files (and offers WAV, MP3, FLAC, M4A, AAC, WMA - no Ogg, Opus, AIFF); test with a
+  1 KB MP3 that carries a cover. Owner decision: no 3.0.1 - the 3.0.0 entry and its image stay on top;
+  who installed the first package gets no update notice and has to download again (noted in the entry).
+* Found with it: the release package has always carried Qt's FFmpeg plugin. The build deploys Qt's
+  plugins into `plugins\` (the folder the editor adds to its plugin path), the CI package step runs
+  windeployqt a second time next to the exe and strips the plugin only there. Open: remove it in both
+  places (about 15 MB, and a second set of plugins next to the exe), or keep it as the way back to the
+  FFmpeg decoder (`QT_MEDIA_BACKEND=ffmpeg`).
+
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
 * Attachments: a size cap over the whole conversation that is sent (today 14 MB per message).
