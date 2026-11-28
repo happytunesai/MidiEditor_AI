@@ -268,7 +268,24 @@ if(NOT FLUIDSYNTH_FOUND)
     # Fallback: pkg-config (Linux/macOS system install)
     find_package(PkgConfig QUIET)
     if(PkgConfig_FOUND)
+        # Homebrew's fluidsynth.pc (2.6 and later) names readline, which Homebrew keeps
+        # out of the default search path (keg-only): without readline.pc pkg-config
+        # "finds" FluidSynth but returns no libraries, and the link fails.
+        if(APPLE)
+            foreach(_readline_pc /opt/homebrew/opt/readline/lib/pkgconfig /usr/local/opt/readline/lib/pkgconfig)
+                if(EXISTS "${_readline_pc}")
+                    set(ENV{PKG_CONFIG_PATH} "${_readline_pc}:$ENV{PKG_CONFIG_PATH}")
+                endif()
+            endforeach()
+        endif()
         pkg_check_modules(FLUIDSYNTH IMPORTED_TARGET fluidsynth)
+        # Found by name, but its libraries could not be resolved (the .pc file of a
+        # dependency is missing): not usable - the search below links the library itself.
+        if(FLUIDSYNTH_FOUND AND NOT FLUIDSYNTH_LINK_LIBRARIES)
+            message(STATUS "pkg-config found fluidsynth but not its libraries - searching for the library itself")
+            set(FLUIDSYNTH_FOUND FALSE)
+            set(FLUIDSYNTH_PKGCONFIG_UNUSABLE TRUE)
+        endif()
     endif()
 endif()
 
@@ -286,7 +303,7 @@ if(FLUIDSYNTH_FOUND)
     target_compile_definitions(MidiEditorAI PRIVATE FLUIDSYNTH_SUPPORT)
     # Pass define to MOC so it processes headers inside #ifdef FLUIDSYNTH_SUPPORT
     set_property(TARGET MidiEditorAI APPEND PROPERTY AUTOMOC_MOC_OPTIONS "-DFLUIDSYNTH_SUPPORT")
-    if(TARGET PkgConfig::FLUIDSYNTH)
+    if(TARGET PkgConfig::FLUIDSYNTH AND NOT FLUIDSYNTH_PKGCONFIG_UNUSABLE)
         target_link_libraries(MidiEditorAI PRIVATE PkgConfig::FLUIDSYNTH)
     elseif(FLUIDSYNTH_LIBRARY)
         target_include_directories(MidiEditorAI PRIVATE ${FLUIDSYNTH_INCLUDE_DIR})
