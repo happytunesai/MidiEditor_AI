@@ -461,6 +461,66 @@ private slots:
         QCOMPARE(messages, 1);
     }
 
+    // A transfer that breaks off after a good header (the connection drops
+    // inside the body) is a failed connection, not an answer "HTTP 200": it
+    // may be tried again, and the piece that arrived is no server message.
+    void brokenOffAfterAGoodHeader_isAConnectionFailure() {
+        FakeServer server;
+        QVERIFY(server.listen());
+        server.respond = [&](QTcpSocket *socket, const Request &r) {
+            if (r.path == "/gradio_api/queue/join") {
+                answerJson(socket, 200, QJsonObject{{"event_id", "E7"}});
+            } else if (r.path.startsWith("/gradio_api/file=")) {
+                // 1000 bytes announced, 14 sent
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: audio/midi\r\nContent-Length: 1000\r\n\r\n");
+                socket->write(QByteArray("MThd\x00\x00\x00\x06\x00\x01\x00\x01\x01\xe0", 14));
+                socket->flush();
+                QTimer::singleShot(30, socket, [socket]() { socket->abort(); });
+            } else {
+                // a chunked stream cut inside a chunk
+                socket->write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                              "Transfer-Encoding: chunked\r\n\r\n40\r\ndata: {\"msg\":");
+                socket->flush();
+                QTimer::singleShot(30, socket, [socket]() { socket->abort(); });
+            }
+        };
+        GradioClient client;
+        client.setRootUrl(server.root());
+
+        bool called = false, ok = true, transient = false;
+        int status = -2;
+        QString error;
+        client.download(QUrl(server.root().toString() + QStringLiteral("/gradio_api/file=/tmp/cut.mid")),
+                        [&](bool o, const QByteArray &, const QString &e) {
+                            called = true;
+                            ok = o;
+                            error = e;
+                            status = client.failureStatus();
+                            transient = client.failureIsTransient();
+                        });
+        QTRY_VERIFY(called);
+        QVERIFY(!ok);
+        QCOMPARE(status, 0);
+        QVERIFY(transient);
+        QVERIFY2(!error.contains(QStringLiteral("HTTP 200")), qPrintable(error));
+        QVERIFY2(!error.contains(QStringLiteral("MThd")), qPrintable(error));
+
+        called = false;
+        ok = true;
+        status = -2;
+        client.predict(0, QJsonArray(), QStringLiteral("s1"), nullptr,
+                       [&](bool o, const QJsonArray &, const QString &e) {
+                           called = true;
+                           ok = o;
+                           error = e;
+                           status = client.failureStatus();
+                       });
+        QTRY_VERIFY(called);
+        QVERIFY(!ok);
+        QCOMPARE(status, 0);
+        QVERIFY2(!error.contains(QStringLiteral("HTTP 200")), qPrintable(error));
+    }
+
     // The prompt goes up as multipart form data ("files"), the server's path
     // comes back; a generated file comes down as bytes, a missing one as an
     // error. A token set for the Space is never sent to a server on this

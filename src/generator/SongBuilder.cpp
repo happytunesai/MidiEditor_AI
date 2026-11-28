@@ -907,8 +907,8 @@ bool SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
             if (!_waitingForDevice) {
                 _waitingForDevice = true;
                 emit status(tr("Section %1/%2: %3 - waits until this PC's processor or graphics card is free (%4)")
-                                .arg(_index + 1).arg(_plan.sections.size()).arg(_plan.sections.at(_index).name)
-                                .arg(device));
+                                .arg(QString::number(_index + 1), QString::number(_plan.sections.size()),
+                                     _plan.sections.at(_index).name, device));
             }
             QTimer::singleShot(1000, this, [this, generation, request, prompt]() {
                 if (generation == _generation && _running) {
@@ -938,8 +938,8 @@ bool SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
         if (fill) {
             // the section is in the song already: it stays as it is
             emit status(tr("Section %1/%2: %3 - the run for its last bars could not start (%4).")
-                            .arg(_index + 1).arg(_plan.sections.size()).arg(_plan.sections.at(_index).name)
-                            .arg(error));
+                            .arg(QString::number(_index + 1), QString::number(_plan.sections.size()),
+                                 _plan.sections.at(_index).name, error));
         } else {
             fail(error);
         }
@@ -1348,7 +1348,7 @@ void SongBuilder::addSectionMarker(int tick, const QString &name) {
 }
 
 QString SongBuilder::variantLabel(int variant) const {
-    return tr("Song: %1 (v%2)").arg(_plan.sections.at(_index).name).arg(variant + 1);
+    return tr("Song: %1 (v%2)").arg(_plan.sections.at(_index).name, QString::number(variant + 1));
 }
 
 void SongBuilder::completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why,
@@ -1643,8 +1643,8 @@ int SongBuilder::placeFill(const GeneratorService::Job &job, int variant, const 
     const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, job.prompt, QStringLiteral("v%1").arg(variant + 1));
     if (plan.ok) {
         notes = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks, _fillFrom, sectionEnd(),
-                                                tr("Song: %1 (end, v%2)").arg(_plan.sections.at(_index).name)
-                                                    .arg(variant + 1),
+                                                tr("Song: %1 (end, v%2)")
+                                                    .arg(_plan.sections.at(_index).name, QString::number(variant + 1)),
                                                 0, channels);
     }
     // the song holds copies: the variant's own events go with its file

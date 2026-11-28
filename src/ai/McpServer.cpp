@@ -256,6 +256,16 @@ bool McpServer::takeRequest(QTcpSocket *socket) {
     }
     QByteArray &buf = entry.value();
 
+    // A request of this connection is answered later (a job it started or waits
+    // for): HTTP answers go in request order, so what the client sent after it
+    // stays here until that answer is out (resumeRequests()).
+    if (answerPending(socket)) {
+        if (buf.size() > kMaxHeaderBytes + 1048576) {
+            socket->abort();  // (its disconnected handler drops the buffer)
+        }
+        return false;
+    }
+
     // Check if we have a complete HTTP request (headers + body)
     int headerEnd = buf.indexOf("\r\n\r\n");
     if (headerEnd < 0) {
@@ -1474,6 +1484,7 @@ void McpServer::waitForJob(int jobId, const ReplyContext &reply, int seconds, bo
             }
             const JobWaiter waiting = _jobWaiters.takeAt(i);
             answerJobWaiter(waiting);
+            resumeRequests(waiting.reply.socket);
             break;
         }
         timer->deleteLater();
@@ -1498,7 +1509,31 @@ void McpServer::answerJobWaiters(int jobId) {
             waiting.timer->deleteLater();
         }
         answerJobWaiter(waiting);
+        resumeRequests(waiting.reply.socket);
     }
+}
+
+bool McpServer::answerPending(const QTcpSocket *socket) const {
+    for (const JobWaiter &waiting : _jobWaiters) {
+        if (waiting.reply.socket == socket) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void McpServer::resumeRequests(QTcpSocket *socket) {
+    if (!socket || !_pendingData.contains(socket)) {
+        return;
+    }
+    // Queued: a tool that refuses at once is answered inside its own call, and
+    // the next request must not start within that one.
+    const QPointer<QTcpSocket> waiting(socket);
+    QMetaObject::invokeMethod(this, [this, waiting]() {
+        if (waiting && waiting->state() == QAbstractSocket::ConnectedState) {
+            handleClient(waiting);
+        }
+    }, Qt::QueuedConnection);
 }
 
 void McpServer::answerJobWaiter(const JobWaiter &waiter) {

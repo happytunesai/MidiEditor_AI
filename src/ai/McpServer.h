@@ -192,6 +192,11 @@ private:
     void waitForJob(int jobId, const ReplyContext &reply, int seconds, bool statusTool, const QString &clientName);
     void answerJobWaiters(int jobId);
     void answerJobWaiter(const JobWaiter &waiter);
+    /** A request on \a socket is still waiting for its job: what the client
+     *  sent after it is answered only then (answers go in request order). */
+    bool answerPending(const QTcpSocket *socket) const;
+    /** Handles what \a socket sent while one of its requests waited. */
+    void resumeRequests(QTcpSocket *socket);
     /** The tool get_job_status. */
     QJsonObject jobStatusCall(const QJsonObject &args, Session &session);
     /** The tool cancel_job. */

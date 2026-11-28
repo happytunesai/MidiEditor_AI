@@ -354,8 +354,12 @@ bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<doubl
             std::vector<Ort::Value> out = d->model->Run(runOptions, modelIn, &in, 1, modelOut, 2);
             // one logit per frame in, as the front end's shape is checked: an export of
             // another make must not have the copies read past its tensors
-            if (out.size() != 2 || out[0].GetTensorTypeAndShapeInfo().GetElementCount() != size_t(length)
-                || out[1].GetTensorTypeAndShapeInfo().GetElementCount() != size_t(length)) {
+            const auto floatsOf = [length](const Ort::Value &value) {
+                const Ort::TensorTypeAndShapeInfo info = value.GetTensorTypeAndShapeInfo();
+                return info.GetElementCount() == size_t(length)
+                       && info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+            };
+            if (out.size() != 2 || !floatsOf(out[0]) || !floatsOf(out[1])) {
                 *error = QStringLiteral("The beat tracker's model returned an unexpected shape.");
                 return false;
             }

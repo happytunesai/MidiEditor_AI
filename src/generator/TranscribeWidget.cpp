@@ -56,9 +56,6 @@ QString settingsKey(const char *name) {
     return QStringLiteral("Generator/transcribe_") + QLatin1String(name);
 }
 
-/** The recording among dropped files: the first one this installation reads,
- *  else the first that is audio by its name (it is answered with the formats
- *  that work, setAudioFile()). */
 /** The first local file among dropped ones, whatever it is (empty: none). */
 QString firstLocalFile(const QMimeData *mime) {
     if (!mime || !mime->hasUrls()) return QString();
@@ -67,6 +64,9 @@ QString firstLocalFile(const QMimeData *mime) {
     return QString();
 }
 
+/** The recording among dropped files: the first one this installation reads,
+ *  else the first that is audio by its name (it is answered with the formats
+ *  that work, setAudioFile()). */
 QString firstAudioFile(const QMimeData *mime) {
     if (!mime || !mime->hasUrls()) return QString();
     QString other;

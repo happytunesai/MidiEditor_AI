@@ -110,12 +110,17 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
     connect(service, &GeneratorService::aiToolsChanged, this, [this]() { updateConnectionLine(); });
     setBusy(service->isBusy());
     updateConnectionLine();
+    _storedState = settingsState();
 }
 
 MidiCreatorWidget::~MidiCreatorWidget() {
     // What was set without a run since (bars, knobs, kit, meter, key) stays for
-    // the next start, as the instruments do.
-    saveSettings();
+    // the next start, as the instruments do. Only when something was set here:
+    // a tab nobody touched would write what it read at its start over what a
+    // second editor window stored since.
+    if (settingsState() != _storedState) {
+        saveSettings();
+    }
 }
 
 void MidiCreatorWidget::buildUi() {
@@ -560,6 +565,17 @@ void MidiCreatorWidget::resolvePendingInstruments() {
     if (resolved) saveSettings();  // the names read now are kept as programs
 }
 
+QVariantList MidiCreatorWidget::settingsState() const {
+    QVariantList programs;
+    for (int program : checkedPrograms()) {
+        programs << program;
+    }
+    return {int(mode()),           _contextBars->value(), _bars->value(),          _insertNewTracks->isChecked(),
+            _length->intValue(),   _temperature->value(), _topP->value(),          _topK->intValue(),
+            _bpm->intValue(),      _drumKit->currentText(), _meter->currentText(), _key->currentText(),
+            QVariant(programs),    QVariant(_pendingInstrumentNames)};
+}
+
 void MidiCreatorWidget::saveSettings() {
     auto s = AppPaths::settings();
     // The server addresses are not written here: the Settings page "MIDI
@@ -600,6 +616,7 @@ void MidiCreatorWidget::saveSettings() {
     } else {
         s->setValue(settingsKey("instruments"), _pendingInstrumentNames);
     }
+    _storedState = settingsState();
 }
 
 void MidiCreatorWidget::applyConnection() {

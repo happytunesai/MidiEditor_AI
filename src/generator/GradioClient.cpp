@@ -56,6 +56,15 @@ QString answerTooLarge() {
         .arg(kMaxBodyBytes / (1024 * 1024));
 }
 
+// The HTTP status a failed reply failed with, 0 without one. A transfer that
+// broke off after a good header (the connection dropped or stalled inside the
+// body) still carries that header's 200: it is a failed connection, not an
+// answer of the server.
+int errorStatusOf(QNetworkReply *reply) {
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    return status < 400 && reply->error() != QNetworkReply::NoError ? 0 : status;
+}
+
 // How a failed reply failed, for GradioClient::failureStatus(): the HTTP
 // status, 0 without one (connection, timeout), -1 for an answer that grew
 // over the limit - the same file would grow over it again.
@@ -63,7 +72,7 @@ int failureStatusOf(QNetworkReply *reply) {
     if (!reply->property(kTooLarge).toString().isEmpty()) {
         return -1;
     }
-    return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    return errorStatusOf(reply);
 }
 
 } // namespace
@@ -253,11 +262,13 @@ QString GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray 
             ? tooLarge
             : tr("No answer from the server for %1 s.").arg(kJsonTimeoutMs / 1000);
     }
-    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const int status = errorStatusOf(reply);
     // the host and the first bytes of the answer for the log - never the request or its headers
     qCWarning(generatorLog).noquote() << "space: HTTP" << status << reply->url().host() << "-"
                                       << QString::fromUtf8(body.left(200)).simplified();
-    return errorText(status, reply->errorString(), body, reply->request().hasRawHeader("Authorization"));
+    // (the part of a body that broke off is no message of the server)
+    return errorText(status, reply->errorString(), status > 0 ? body : QByteArray(),
+                     reply->request().hasRawHeader("Authorization"));
 }
 
 bool GradioClient::looksLikeHtml(const QByteArray &body) {

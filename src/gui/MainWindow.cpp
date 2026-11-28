@@ -6718,7 +6718,14 @@ bool MainWindow::promptSaveAllDirtyTabs() {
         file = f;
         const bool proceed = saveBeforeClose();
         if (file == f) {
-            file = originalActive;
+            // Back to the document that was active - unless a tool closed it
+            // during the prompt (close_document): then the one asked about is
+            // the active one, the tab bar has moved to it.
+            if (isDocumentOpen(originalActive)) {
+                file = originalActive;
+            } else {
+                originalActive = file;
+            }
         } else {
             // A tab that opened during the prompt is the active document now.
             originalActive = file;

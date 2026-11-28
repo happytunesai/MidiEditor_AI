@@ -38,6 +38,7 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
+#include <QVariant>
 #include <QWidget>
 
 class MainWindow;
@@ -80,6 +81,8 @@ private:
     void buildUi();
     void loadSettings();
     void saveSettings();
+    /** What saveSettings() writes, as the tab shows it now. */
+    QVariantList settingsState() const;
     /** Stores the run's choices and lets the service read the servers and the
      *  token again (no-op while a job runs). */
     void applyConnection();
@@ -156,6 +159,8 @@ private:
     QElapsedTimer _schemaAsked;     ///< when its configuration was last asked for
     /// Checked instruments of a session before, saved by name and not readable yet.
     QStringList _pendingInstrumentNames;
+    /// The tab's settings as last read or written (see the destructor).
+    QVariantList _storedState;
     /// What a run does differently than asked (fewer notes, another model):
     /// shown at its start and again with the result of job _startNoteJob.
     QString _startNote;
