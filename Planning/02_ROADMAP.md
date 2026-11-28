@@ -14348,7 +14348,7 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   conditions): 0.556 against 0.516 in one reading on the test songs, 76 s against 46 s
   for a 322 s song on the graphics card.
   **Towards a release (2026-11-16):** the generator and transcription work is meant to
-  ship as version 3.0 (no date yet); the feature branch is being prepared for it. First
+  ship as version 3.0 (shipped as 3.0.0 on 2026-11-28); the feature branch is being prepared for it. First
   draft of the documentation: manual pages midicreator, song-plan, transcribe,
   native-models and resource-monitor (sidebar group "Generate & Transcribe", index
   cards, sitemap), the seven optional tools in the AI tools reference and on the MCP
@@ -14908,7 +14908,7 @@ trip with attachments (save, reopen, continue, delete); manual section in midipi
 **Decisions:** all resolved on 2026-09-24 - no PDF rendering, no notation tool, attachments
 stored as separate files next to the conversation.
 
-## Phase 53: ChatGPT plan for MidiPilot - "Continue with ChatGPT" (3.0, started 2026-11-25)
+## Phase 53: ChatGPT plan for MidiPilot - "Continue with ChatGPT" (3.0, started 2026-11-25) - SHIPPED in 3.0.0
 
 **Goal:** MidiPilot can use the user's ChatGPT plan instead of an OpenAI API key. OpenAI's
 "Sign in with ChatGPT" plan usage is self-serve for open-source apps that run locally (Preview since
@@ -15180,6 +15180,34 @@ the feature (no RS256 verifier).
     max_output_tokens there needs the stream's `response.incomplete` handled first.
   - Open: after a rate limit on a Claude stream, retry STREAMED with a wait instead of the
     non-streamed fallback, which runs with the smaller 16000 limit.
+
+**3.0.0 - SHIPPED 2026-11-28 - MidiCreator, Song Plan & Transcribe**
+* The work that started as the MidiCreator experiment (issue #16) and grew into three tabs next to
+  MidiPilot, with the models running inside the editor:
+  - MidiCreator: midi-composer and the Orpheus Music Transformer continue, compose and re-pitch a
+    passage; several variants to listen to, the kept one goes into the song.
+  - Song Plan: a language model plans a song (tempo, key, band, sections), the MIDI models build it
+    section by section; pick windows, Generate Again, fill runs.
+  - Transcribe: a recording becomes MIDI with MuScriptor; tempo, bars and time signature from the
+    beat tracker, several readings, the instrument scout, the check against the recording.
+  - MidiPilot's Creator mode, the generator, planner and transcription tools for Agent mode and MCP
+    clients, long jobs with task ids.
+* Models on this PC: ONNX Runtime and the models are downloaded on demand from Hugging Face (the
+  runtime files and the converted Orpheus, MuScriptor and beat tracker exports on the project's
+  account, every file held to its size and checksum), processor or graphics card (CUDA), the
+  Monitor tab. The model manager says what a model is for and marks the ones to start with; the
+  Transcribe tab offers a guided first set-up.
+* Phase 53: the ChatGPT plan as a MidiPilot provider (Continue with ChatGPT).
+* Editor: the drop card over the piano roll and the Transcribe tab, the Agent step limit as an
+  option (off by default), auto-save for every untitled tab, the live-session fixes that had been
+  in the released code since the editor groups.
+* Reviews before the release (records in 03_bugs.md): REV30 (the whole branch), REV-AG, REV-CP,
+  REV-FINAL and a release-day check of every recorded fix (REV-REL).
+* Open after 3.0, not scheduled: a guided set-up for MidiCreator and Song Plan (they run on the
+  Spaces without a download); a shared test library (R74); restart persistence of running jobs
+  (R31); the CMake option is still called MIDIEDITOR_EXPERIMENTAL_GENERATOR; older manual
+  screenshots that show the UI before the tab bar; an .autosave file opened as a document next to
+  its original (RR-07).
 
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
