@@ -281,7 +281,15 @@ bool TranscribeService::start(const Request &request, QString *error) {
     connect(_decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error), this,
             [this](QAudioDecoder::Error) {
                 if (!_decoding) return;
-                QString text = tr("The audio file could not be read: %1").arg(_decoder->errorString());
+                const QString why = _decoder->errorString();
+                QString text = tr("The audio file could not be read: %1").arg(why);
+                // Qt's FFmpeg decoder gives up on a file with a cover picture it has no
+                // decoder for (an MP3 or FLAC with album art)
+                if (why.contains(QLatin1String("create codec"), Qt::CaseInsensitive)) {
+                    text += QLatin1Char('\n')
+                            + tr("A cover picture inside the file can be the reason: save the recording without "
+                                 "it, or convert it to WAV.");
+                }
                 // a format this installation has no decoder for: say which ones it has
                 const QString reason = unreadableReason(_request.audioPath);
                 if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
@@ -313,12 +321,19 @@ bool TranscribeService::start(const Request &request, QString *error) {
 
 void TranscribeService::releaseDecoder() {
     if (!_decoder) return;
-    // a late signal of this decoder must not reach the next job; deleting it also
-    // lets go of the recording's file
+    // a late signal of this decoder must not reach the next job
     _decoder->disconnect(this);
-    _decoder->stop();
-    _decoder->deleteLater();
+    // Stopped and deleted from the event loop, never from inside one of its own
+    // signals: Qt's FFmpeg decoder reports some errors from inside start() (an MP3
+    // with a cover picture: "Cannot create codec"), and stopping it there deletes
+    // what start() is still working on - the editor crashed. Deleting it also lets
+    // go of the recording's file.
+    QAudioDecoder *old = _decoder;
     _decoder = nullptr;
+    QMetaObject::invokeMethod(old, [old]() {
+        old->stop();
+        old->deleteLater();
+    }, Qt::QueuedConnection);
 }
 
 bool TranscribeService::isWindingDown() const {

@@ -545,7 +545,8 @@ private slots:
     }
 
     // The failure paths of a job that did start, without a real model: a file
-    // the decoder cannot read, and a recording that decodes but whose model
+    // the decoder cannot read, one it reports an error for from inside its own
+    // start (an MP3 with a cover picture), and a recording that decodes but whose model
     // folder (the three files exist, their content is no model) does not
     // load. Each ends with exactly one failed() - never finished() - after
     // start() returned, and the service is free again.
@@ -582,9 +583,33 @@ private slots:
         QVERIFY(broken.open(QIODevice::WriteOnly));
         broken.write(QByteArray(4096, char(0x5A)));
         broken.close();
+        // An MP3 with an embedded cover picture (0.4 s of a tone, a 2x2 PNG): Qt's FFmpeg
+        // decoder reports "Cannot create codec" for the picture from inside start(), and a
+        // decoder that was stopped inside that signal crashed the editor. Whichever backend
+        // decodes it here: the job ends in one failed() - the model folder is no model.
+        QFile cover(dir.filePath(QStringLiteral("cover.mp3")));
+        QVERIFY(cover.open(QIODevice::WriteOnly));
+        cover.write(QByteArray::fromBase64(
+            "SUQzAwAAAAABGFRTU0UAAAAPAAAATGF2ZjYwLjIwLjEwMABBUElDAAAAawAAAGltYWdlL3BuZwAAAIlQTkcNChoKAAAADUlIRFIA"
+            "AAACAAAAAggCAAAA/dSacwAAAAlwSFlzAAAAAAAAAAEAhHkXcwAAABBJREFUeJxjOGEjAkQMEAoAIX4EYeZCrD8AAAAASUVORK5C"
+            "YIIAAAAAAAAAAAAA//MoxAALwALNv0EYAqkAZLh/+AAD4Pg+D58EIPg+CDjkuD4Pg/wQdg+f/5QP8HDmIAf1g4cyAP8CO5/oaUoF"
+            "//4NAE9feP39//MoxAwQMOaIAZuQADCi84RmBhkcYogUUPHFQHyDeEPhAcYt6ADqHcxAhzhzij/kVIqZF4vf+iiYiI99YKiI9/BV"
+            "///7kadq//MoxAYOaHY4Ad4QAG5AXCMAUCYBA1GBsC6YWA8ppwDDG/6QMYr4uhhzBXmEkJGFwdTAuAFR9ep+rUyKu////0qld5dp"
+            "f0Kg//MoxAcNYGowAAe2LAgIATMAMC4wFgbzBZFuMmryg1QR5jBGBdMdBDhrMys1BSMiK06Kzwxv//////6q///9yh+3tYSIgIYB"
+            "//MoxAwOmG4sAOf4gA2YUHRjlDmlM8YaChKGN6BGRgZ4FqZnNJqaAGOSIBiegY09+JfSAn////0f/r2V///9yRsrSlLiYFHi//Mo"
+            "xAwOcG4sAN+4gLDFwBY5+QoapoTx2mAfGI2C+ZFQZhDUBdEEgTVSbDJJuoGXf//////s/////6H///3TP6zpIYtyCQUY//MoxA0M"
+            "sGo0AOe2gBBCYbKxmCVmULkyauwxpgrgfGECZtN4Y8bAoxTWcWLWR7P///+9///9U8UgZmSHMKA4wKKzDhmMs0ky//MoxBULsG40"
+            "AOe2gRDW00dRvzCECENGQDgZ0yYjDjRSbyReWWwx///9R96HRZKi2HDgCSzUhI9FXNJw6M52QjTD2BgMgHIx//MoxCENGG4wAN+4"
+            "gC28AHMUBS23oj8xXD3////R//0K///9UrtM5SFLhAADmCQ0YkJpnOJGXBd0bHItRg4AWgUgNc2zGUEB//MoxCcLkG40AOe2gRUn"
+            "S40VtcpqsSN+WQpOCMAsEARGAaCyYGwlBix4aGYIMgYLoN5t1p8MRoRg0rW5C5y3YCP////T//21//MoxDMMmG44AAe0LAY5Lt/w"
+            "B+888/w59SkjEshsVAm1RHkDKWS5eEBSyk5vP3AwMDfAwAAHB+Yefg4AEdH5h78HAAjo/MP+//MoxDsVaIKMf1oYAQeAO6fmH+AO"
+            "AHZn5j/geAO/8z//wD//M//8QhIghBACyoqErWv8EhzEipTV/zITz3e+Vf8GygEIY0MU//MoxCAUiZaAM5qAABLh8oekKTGaSevx"
+            "Zo6CdIER//mxFSgxeLP/7l04xsd//5dOKNjFZqZM/ywuMIi4xn/01UxBTUUzLjEw//MoxAgAAANIAcAAADBVVVVVVVVVVVVVVVVV"
+            "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV"));
+        cover.close();
 
         TranscribeService *service = TranscribeService::instance();
-        for (const QString &file : {broken.fileName(), tone.fileName()}) {
+        for (const QString &file : {broken.fileName(), cover.fileName(), tone.fileName()}) {
             QSignalSpy finished(service, &TranscribeService::finished);
             QSignalSpy failed(service, &TranscribeService::failed);
             QSignalSpy cancelled(service, &TranscribeService::cancelled);

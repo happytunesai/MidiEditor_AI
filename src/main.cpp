@@ -260,6 +260,17 @@ int main(int argc, char *argv[]) {
     // argv, and the QSettings redirection is process-global static state.
     AppPaths::initSettings(argc, argv);
 
+#ifdef Q_OS_WIN
+    // Qt Multimedia works with Windows' own backend (Media Foundation), as in the
+    // released package, which carries no FFmpeg plugin. A folder that does have the
+    // plugin (a developer's build) would pick FFmpeg instead, and Qt 6.5's FFmpeg
+    // decoder cannot read an MP3 with a cover picture. An explicit choice in the
+    // environment stays.
+    if (!qEnvironmentVariableIsSet("QT_MEDIA_BACKEND")) {
+        qputenv("QT_MEDIA_BACKEND", "windows");
+    }
+#endif
+
     // Load high DPI scaling settings before creating QApplication
     // These must be set before QApplication is created
     Appearance::loadEarlySettings();
