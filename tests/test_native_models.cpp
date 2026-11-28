@@ -390,6 +390,22 @@ private slots:
         NativeModels::instance()->removeCustomFolder(folder);
     }
 
+    // The model manager marks one model of every kind as the one to start
+    // with: a new user cannot tell from the names which one a tab needs.
+    void startingList_oneToStartWithPerKind() {
+        QHash<int, QStringList> recommended;
+        for (const NativeModels::CatalogEntry &e : NativeModels::catalog()) {
+            if (e.recommended) recommended[int(e.family)] << e.id;
+        }
+        QCOMPARE(recommended.value(int(NativeModels::Family::MidiComposer)), QStringList{QStringLiteral("tv2o-medium")});
+        QCOMPARE(recommended.value(int(NativeModels::Family::Orpheus)), QStringList{QStringLiteral("orpheus-medium")});
+        QCOMPARE(recommended.value(int(NativeModels::Family::MuScriptor)),
+                 QStringList{QStringLiteral("muscriptor-medium")});
+        QCOMPARE(recommended.value(int(NativeModels::Family::BeatThis)), QStringList{QStringLiteral("beat-this")});
+        // a repo the user found or entered is never one of them
+        QVERIFY(!NativeModels::entryForRepo(QStringLiteral("someone/some-midi-model")).recommended);
+    }
+
     // Which models also run online on a Space - the "Also as Space" column.
     void startingList_alsoOnASpace() {
         QHash<QString, QString> space, model;

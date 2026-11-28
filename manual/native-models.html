@@ -101,8 +101,8 @@ the models and the runtime they run on are fetched when you ask for them.</p>
 </div>
 
 <div class="screenshot-single">
-<a href="screenshots/native-models-dialog.png" class="lightbox-link"><img src="screenshots/native-models-dialog.png" class="lightbox-thumb" style="max-width:860px; width:auto;" alt="The Native models window: the models with author, size, license and status (installed or available), the selected model's description below the list, and the Download, Delete, Hugging Face page and folder buttons" loading="lazy"></a>
-<p class="caption">Installed and available models side by side; the line under the list explains the selected one and where it appears in the editor.</p>
+<a href="screenshots/native-models-dialog.png" class="lightbox-link"><img src="screenshots/native-models-dialog.png" class="lightbox-thumb" style="max-width:860px; width:auto;" alt="The Native models window opened from the Transcribe tab: the box Where to start, the models with what they are for, author, size, license and status (installed or available), the recommended ones in bold, the selected model's description below the list, and the Download, Delete, Hugging Face page and folder buttons" loading="lazy"></a>
+<p class="caption">Opened from the Transcribe tab: its models come first, the recommended ones are bold, and the line under the list explains the selected one and where it appears in the editor.</p>
 </div>
 
 <hr>
@@ -150,8 +150,14 @@ replaces the damaged files.
 <h2 id="list">The models in the list</h2>
 
 <p>
-The list shows every model with its author, size, license and status. Size, license and availability
-are read live from Hugging Face. <b>Also as Space</b> says whether the same model also runs online on a
+The list shows every model with what it is for, its author, size, license and status. <b>For</b> names
+the tabs that use the model - MidiCreator and Song Plan, or Transcribe - and <b>recommended</b> marks
+the ones to start with: <b>Orpheus medium</b> and <b>midi-composer tv2o-medium</b> for MidiCreator and
+Song Plan, <b>MuScriptor medium</b> and <b>Beat This!</b> for Transcribe. Opened from a tab, the manager
+lists that tab's models first. The box <b>Where to start</b> above the list says which of them to take,
+and names the models that come from the project's Hugging Face account - Orpheus, MuScriptor and the beat
+tracker, converted for the editor; the midi-composer models come from their authors' own pages. Size, license and
+availability are read live from Hugging Face. <b>Also as Space</b> says whether the same model also runs online on a
 Hugging Face Space (the midi-composer or the Orpheus Space): there it can be chosen in the model list
 without a download, but the bars of the prompt are sent to the Space. A dash means the model runs only
 on this PC.
@@ -164,7 +170,7 @@ on this PC.
 <tr><td><b>tv2o-medium J-pop</b>, <b>tv2o-medium Touhou</b></td><td>MidiCreator, Song Plan: tv2o-medium fine-tuned on J-pop and on Touhou game music</td><td>skytnt</td><td>Apache-2.0</td></tr>
 <tr><td><b>bread-tv2o-medium</b></td><td>MidiCreator, Song Plan: a community model built like tv2o-medium</td><td>breadlicker45</td><td>as stated on its page</td></tr>
 <tr><td><b>Orpheus medium</b>, <b>Orpheus large (quality fine-tune)</b></td><td>MidiCreator: continue, compose, and <a href="midicreator.html#repitch">Re-pitch</a>; Song Plan: continue and vary (new material comes from a midi-composer model, see below)</td><td>Project Los Angeles</td><td>Apache-2.0</td></tr>
-<tr><td><b>MuScriptor small</b>, <b>MuScriptor medium</b></td><td><a href="transcribe.html">Transcribe</a>: recording to MIDI. Small is the one to start with; medium is larger and best on a graphics card.</td><td>Kyutai and Mirelo</td><td>CC BY-NC 4.0, non-commercial use only</td></tr>
+<tr><td><b>MuScriptor small</b>, <b>MuScriptor medium</b></td><td><a href="transcribe.html">Transcribe</a>: recording to MIDI. Medium is the one to start with: more accurate, and fastest on a graphics card. Small is a third of the size and clearly faster - for a PC that is too slow for medium.</td><td>Kyutai and Mirelo</td><td>CC BY-NC 4.0, non-commercial use only</td></tr>
 <tr><td><b>Beat This! (beat tracker)</b></td><td><a href="transcribe.html#tempo">Transcribe</a>: tempo, bars and time signature</td><td>JKU Linz</td><td>MIT</td></tr>
 </table>
 

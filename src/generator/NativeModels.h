@@ -72,6 +72,8 @@ public:
         /// and the name it has in that Space's model list.
         QString space;
         QString spaceModel;
+        /// The one to start with for what it does (the model manager marks it).
+        bool recommended = false;
     };
     struct Model {
         QString name;         ///< as in the model lists - unique among the installed models

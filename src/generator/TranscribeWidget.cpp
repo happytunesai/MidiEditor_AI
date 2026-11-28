@@ -39,7 +39,10 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QApplication>
+#include <QMessageBox>
 #include <QMimeData>
+#include <QTimer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
@@ -177,6 +180,7 @@ void TranscribeWidget::buildUi() {
     _model = new QComboBox(content);
     _model->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     _model->setMinimumContentsLength(12);
+    _model->setPlaceholderText(tr("None installed yet - see \"Models...\""));
     // The tools transcribe with "the one chosen in the Transcribe tab": the one shown,
     // not the one of the last run - so the choice is kept the moment it changes.
     // (rebuildModels() refills the list with signals blocked: no choice is made there.)
@@ -189,7 +193,7 @@ void TranscribeWidget::buildUi() {
     models->setToolTip(tr("Models that run inside the editor: download MuScriptor and the beat tracker, or add the "
                           "folder of an export of your own"));
     connect(models, &QPushButton::clicked, this, [this]() {
-        NativeModelsDialog dialog(this);
+        NativeModelsDialog dialog(this, NativeModelsDialog::Purpose::Transcribe);
         dialog.exec();
         // a transcription model that was just installed is the one to use
         if (dialog.chooseInstalled(_model, {NativeModels::Family::MuScriptor})) updateUi();
@@ -198,6 +202,15 @@ void TranscribeWidget::buildUi() {
     });
     modelRow->addWidget(models);
     form->addRow(tr("Model:"), modelRow);
+    _noModel = new QLabel(tr("No transcription model is installed yet. <a href=\"setup\">Set it up for me</a> "
+                             "downloads what a transcription needs: \"MuScriptor medium\" (about 600 MB; or the "
+                             "lighter \"MuScriptor small\") and, for tempo and bars, \"Beat This!\" (80 MB). "
+                             "\"Models...\" shows every model, or adds the folder of an export of your own."),
+                          content);
+    _noModel->setTextFormat(Qt::RichText);
+    _noModel->setWordWrap(true);
+    connect(_noModel, &QLabel::linkActivated, this, [this]() { offerSetup(false); });
+    form->addRow(QString(), _noModel);
     // Processor or graphics card is one setting for all three tabs, on the
     // Settings page "MIDI Models": the tab names it and links there.
     _deviceInfo = new QLabel(content);
@@ -352,13 +365,6 @@ void TranscribeWidget::buildUi() {
     connect(_readings, &KnobWidget::valueChanged, this, [this]() { updateUi(); });
     connect(_scout, &QCheckBox::toggled, this, [this]() { updateUi(); });
     root->addWidget(readingBox);
-
-    _noModel = new QLabel(tr("No transcription model is installed: \"Models...\" downloads \"MuScriptor small\" "
-                             "(about 210 MB), or adds the folder of an export of your own (frontend.onnx, "
-                             "decoder.onnx, muscriptor.json)."),
-                          content);
-    _noModel->setWordWrap(true);
-    root->addWidget(_noModel);
 
     auto *instrumentBox = new QGroupBox(tr("Instruments"), content);
     auto *il = new QVBoxLayout(instrumentBox);
@@ -622,6 +628,8 @@ void TranscribeWidget::setAudioFile(const QString &path) {
         return;
     }
     _file->setText(QDir::toNativeSeparators(path));
+    // a recording, and nothing to transcribe it with yet
+    QTimer::singleShot(0, this, [this]() { offerSetup(true); });
 }
 
 void TranscribeWidget::browse() {
@@ -863,6 +871,72 @@ void TranscribeWidget::showEvent(QShowEvent *event) {
     // the buttons that depend on the open document: the tab was built before the first
     // one was loaded, and nothing here hears a document open or close
     updateUi();
+    // A look at the tab without a model: the set-up is offered - once in all,
+    // and only when nothing else asks something right now (it is tried again
+    // with the next look otherwise).
+    QTimer::singleShot(400, this, [this]() { offerSetup(true); });
+}
+
+void TranscribeWidget::offerSetup(bool automatic) {
+    if (_setupAsking || !NativeRuntime::built() || !NativeModels::transcribers().isEmpty()
+            || TranscribeService::instance()->isBusy()) {
+        return;
+    }
+    if (automatic) {
+        // not behind the user's back: the tab is in view and no other window asks something
+        if (!isVisible() || !window()->isActiveWindow() || QApplication::activeModalWidget()) return;
+        auto s = AppPaths::settings();
+        if (s->value(settingsKey("setup_offered"), false).toBool()) return;
+        s->setValue(settingsKey("setup_offered"), true);   // once, whatever the answer
+    }
+    // medium is the model to start with; small is offered for a PC that is too slow for it
+    QStringList ids{QStringLiteral("muscriptor-medium"), QStringLiteral("beat-this")};
+    const QStringList lightIds{QStringLiteral("muscriptor-small"), QStringLiteral("beat-this")};
+    if (NativeModelsDialog::setupSteps(ids).isEmpty()) return;
+    _setupAsking = true;
+    const QPointer<TranscribeWidget> self(this);
+    struct Done {
+        QPointer<TranscribeWidget> widget;
+        ~Done() { if (widget) widget->_setupAsking = false; }
+    } done{self};
+    QMessageBox box(this);
+    box.setIcon(QMessageBox::Question);
+    box.setWindowTitle(tr("Set up Transcribe"));
+    box.setTextFormat(Qt::RichText);
+    box.setText(tr("<b>Transcribe turns a recording into MIDI - with a model that runs on this PC.</b>"));
+    auto *light = new QCheckBox(tr("Take the smaller model instead (MuScriptor small) - for an older PC"), &box);
+    light->setToolTip(tr("A third of the size and clearly faster, a little less accurate. The larger one can be "
+                         "added later with \"Models...\"."));
+    box.setCheckBox(light);
+    const auto describe = [&box, light, &ids, &lightIds]() {
+        int megabytes = 0;
+        QString list;
+        for (const QString &step : NativeModelsDialog::setupSteps(light->isChecked() ? lightIds : ids, &megabytes)) {
+            list += QStringLiteral("<li>%1</li>").arg(step.toHtmlEscaped());
+        }
+        box.setInformativeText(
+            tr("The editor can set it up for you now:<ul>%1</ul>About %2 MB, downloaded once from Hugging Face. "
+               "After that, transcribing needs no connection and no recording leaves this PC. Other models can be "
+               "added or removed at any time with \"Models...\".<br><br><a href=\"%3\">More information</a>")
+                .arg(list, QString::number(megabytes), QStringLiteral("https://midieditor-ai.de/transcribe.html")));
+    };
+    describe();
+    connect(light, &QCheckBox::toggled, &box, describe);
+    QPushButton *go = box.addButton(tr("Download"), QMessageBox::AcceptRole);
+    box.addButton(tr("Not now"), QMessageBox::RejectRole);
+    box.setDefaultButton(go);
+    box.exec();
+    if (!self || box.clickedButton() != go) return;
+    if (light->isChecked()) ids = lightIds;
+
+    NativeModelsDialog dialog(this, NativeModelsDialog::Purpose::Transcribe);
+    if (dialog.startSetup(ids, tr("Setting up Transcribe"))) dialog.exec();
+    if (!self) return;
+    if (dialog.chooseInstalled(_model, {NativeModels::Family::MuScriptor})) updateUi();
+    MidiModelsSettings::recheckDevice();
+    if (!NativeModels::transcribers().isEmpty()) {
+        setStatus(tr("Transcribe is ready: choose a recording - or drop one here - and press Transcribe."), false);
+    }
 }
 
 void TranscribeWidget::updateDeviceInfo() {

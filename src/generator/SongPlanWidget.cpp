@@ -566,7 +566,7 @@ void SongPlanWidget::buildUi() {
         models->setToolTip(tr("Models that run inside the editor: download, search Hugging Face, add "
                               "your own folder"));
         connect(models, &QPushButton::clicked, this, [this]() {
-            NativeModelsDialog dialog(this);
+            NativeModelsDialog dialog(this, NativeModelsDialog::Purpose::Generate);
             dialog.exec();
             // a generator that was just installed is the one to build with
             dialog.chooseInstalled(_midiModel, {NativeModels::Family::MidiComposer, NativeModels::Family::Orpheus});

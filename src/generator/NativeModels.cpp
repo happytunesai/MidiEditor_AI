@@ -195,6 +195,7 @@ QList<NativeModels::CatalogEntry> projectExports() {
     const auto muscriptor = [&](const QString &size, const QString &name, const QString &what, int mb) {
         NativeModels::CatalogEntry e;
         e.id = QStringLiteral("muscriptor-") + size;
+        e.recommended = size == QLatin1String("medium");
         e.name = name;
         e.author = QStringLiteral("Kyutai x Mirelo");
         e.repo = account + QStringLiteral("muscriptor-%1-onnx").arg(size);
@@ -210,12 +211,15 @@ QList<NativeModels::CatalogEntry> projectExports() {
         out << e;
     };
     muscriptor(QStringLiteral("small"), QStringLiteral("MuScriptor small"),
-               NativeModels::tr("Turns a recording into MIDI (the Transcribe tab). The authors' weights converted "
-                                "for the editor - non-commercial use only. The one to start with."),
+               NativeModels::tr("Turns a recording into MIDI (the Transcribe tab) - the lighter model: a third of "
+                                "the size and clearly faster, a little less accurate. For a PC whose processor or "
+                                "graphics card is too slow for medium. The authors' weights converted for the "
+                                "editor - non-commercial use only."),
                212);
     muscriptor(QStringLiteral("medium"), QStringLiteral("MuScriptor medium"),
-               NativeModels::tr("The larger transcription model: a little more accurate in one reading, three times "
-                                "the size and clearly slower - best on a graphics card. Non-commercial use only."),
+               NativeModels::tr("Turns a recording into MIDI (the Transcribe tab) - the one to start with: more "
+                                "accurate than small, three times the size and slower; fastest on a graphics card. "
+                                "The authors' weights converted for the editor - non-commercial use only."),
                605);
     {
         NativeModels::CatalogEntry e;
@@ -229,6 +233,7 @@ QList<NativeModels::CatalogEntry> projectExports() {
         e.sizeMB = 80;
         e.hasConfig = false;
         e.family = Family::BeatThis;
+        e.recommended = true;
         e.files = {QStringLiteral("beat_frontend.onnx"), QStringLiteral("beat_model.onnx"),
                    QStringLiteral("beat_this.json"), QStringLiteral("LICENSE"), QStringLiteral("README.md")};
         out << e;
@@ -244,6 +249,7 @@ QList<NativeModels::CatalogEntry> projectExports() {
         e.sizeMB = mb;
         e.hasConfig = false;
         e.family = Family::Orpheus;
+        e.recommended = id == QLatin1String("orpheus-medium");
         e.files = {QStringLiteral("orpheus.onnx"), QStringLiteral("orpheus.json"), QStringLiteral("README.md")};
         out << e;
     };
@@ -314,6 +320,9 @@ QList<NativeModels::CatalogEntry> NativeModels::catalog() {
          tr("A community model built like tv2o-medium."), 895, true},
     };
     QList<CatalogEntry> entries = builtIn;
+    // the general model: composes and continues on its own, and is the one an
+    // Orpheus model works together with (Song Plan, Creator mode)
+    entries.first().recommended = true;
     entries << projectExports();
     // The models the two public Spaces also run (their model tables as of 2026-11;
     // the Space reports its current list itself when it is asked): the same

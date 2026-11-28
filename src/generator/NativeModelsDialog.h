@@ -44,10 +44,23 @@ class NativeModelsDialog : public QDialog {
     Q_OBJECT
 
 public:
-    explicit NativeModelsDialog(QWidget *parent = nullptr);
+    /** What the window was opened for: that use's models come first in the
+     *  list, and the line above it names the ones to start with. */
+    enum class Purpose { Any, Generate, Transcribe };
+    explicit NativeModelsDialog(QWidget *parent = nullptr, Purpose purpose = Purpose::Any);
     ~NativeModelsDialog() override;
 
     void done(int result) override;
+    /** A guided first set-up: fetches the runtime when it is missing and then
+     *  the models \a ids of the starting list, one after the other, without
+     *  the list - the window shows the steps and the progress under \a title
+     *  and closes when everything is there. A model's conditions of use are
+     *  asked first. False when there is nothing to fetch or the conditions
+     *  were not accepted: the window is not to be shown then. */
+    bool startSetup(const QStringList &ids, const QString &title);
+    /** What such a set-up downloads now, one line per step ("name - what it
+     *  is (size)"), and their megabytes together. Empty: nothing is missing. */
+    static QStringList setupSteps(const QStringList &ids, int *megabytes = nullptr);
 
     /** Chooses in a panel's model list (items carry the model's name as their
      *  data) the last model of these families this dialog installed that the
@@ -114,6 +127,35 @@ private:
     bool confirmTerms(const NativeModels::CatalogEntry &entry);
     /** Where an installed model shows up ("... in the Transcribe tab"). */
     static QString whereUsed(const NativeModels::CatalogEntry &entry);
+    /** What a model of \a family is for, as the "For" column says it. */
+    static QString useOf(NativeModels::Family family);
+    /** The place of \a family in the list: the models the window was opened
+     *  for first, and among those that compose the editor's own exports. */
+    int rankOf(NativeModels::Family family) const;
+    Purpose _purpose = Purpose::Any;
+
+    // ---- the guided set-up (startSetup()) -----------------------------------
+    /** The next step: the runtime, then the first model that is not there yet. */
+    void advanceSetup();
+    /** Ends the guided set-up and shows the whole window, with \a why. */
+    void failSetup(const QString &why = QString());
+    /** Only the steps and the progress (true), or the whole window. */
+    void setCompact(bool compact);
+    void updateSetupSteps();
+    QWidget *_browseTop = nullptr;     ///< everything above the progress bar
+    QWidget *_browseBottom = nullptr;  ///< the button rows
+    QWidget *_setupPanel = nullptr;
+    QWidget *_setupBottom = nullptr;
+    QLabel *_setupHeadline = nullptr;
+    QLabel *_setupSteps = nullptr;
+    bool _setupMode = false;
+    bool _setupCompact = false;
+    bool _setupRuntime = false;       ///< the runtime is one of the steps
+    bool _setupRuntimeAsked = false;
+    QString _setupTitle;
+    QStringList _setupAll;            ///< the models of the set-up, in order
+    QStringList _setupLeft;           ///< those still to fetch
+    QSet<QString> _setupTried;
     void downloadNext();
     /** Takes what the answer to the current file's request has brought so
      *  far: the file's own bytes go into the part, anything else (an error

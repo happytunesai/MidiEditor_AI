@@ -70,7 +70,7 @@ QString resolveModel(const QString &wanted, QString *error) {
     const QList<NativeModels::Model> models = NativeModels::transcribers();
     if (models.isEmpty()) {
         *error = QStringLiteral("No transcription model is installed (Transcribe tab > Models...: download "
-                                "\"MuScriptor small\").");
+                                "\"MuScriptor medium\", or \"MuScriptor small\" on a slower PC).");
         return QString();
     }
     if (!wanted.isEmpty()) {
@@ -564,7 +564,8 @@ QJsonObject TranscribeTools::execute(const QString &toolName, const QJsonObject 
     r[QStringLiteral("models")] = models;
     if (models.isEmpty())
         r[QStringLiteral("note")] = QStringLiteral("No transcription model is installed: the user downloads one in the "
-                                                   "Transcribe tab (Models... > MuScriptor small).");
+                                                   "Transcribe tab (Models... > MuScriptor medium, or "
+                                                   "MuScriptor small on a slower PC).");
     r[QStringLiteral("beatTrackerInstalled")] = !NativeModels::beatTrackerFolder().isEmpty();
     r[QStringLiteral("device")] = NativeDevice::preferred() == NativeDevice::Device::Cuda
                                       ? QStringLiteral("graphics card") : QStringLiteral("processor");

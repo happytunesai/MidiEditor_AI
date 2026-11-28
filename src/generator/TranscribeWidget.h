@@ -61,6 +61,12 @@ private:
     void showRequest(const TranscribeService::Request &request);
     void saveSettings();
     void rebuildModels();
+    /** The guided first set-up: offers to download what a transcription
+     *  needs (the runtime, the model to start with, the beat tracker) and
+     *  does it. \a automatic: offered by the tab itself, once - not again
+     *  after that, whatever the answer was. */
+    void offerSetup(bool automatic);
+    bool _setupAsking = false;  ///< the offer or the set-up is open
     /** The drop target over the whole tab while a file is dragged over it: the tab
      *  frosted behind it, the file's name, or why it cannot be read. */
     void showDropOverlay(const QString &path);

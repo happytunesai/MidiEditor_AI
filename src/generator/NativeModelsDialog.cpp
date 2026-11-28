@@ -10,6 +10,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDesktopServices>
+#include <QGroupBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
@@ -37,6 +38,7 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 
@@ -84,24 +86,98 @@ struct NativeModelsDialog::CheckState {
     QStringList reasons;                     ///< why, one per bad file
 };
 
-NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
+namespace {
+// the columns of the list
+enum Column { ColModel, ColFor, ColAuthor, ColSize, ColLicense, ColSpace, ColStatus, ColCount };
+} // namespace
+
+NativeModelsDialog::NativeModelsDialog(QWidget *parent, Purpose purpose) : QDialog(parent), _purpose(purpose) {
     setWindowTitle(tr("Native models"));
-    resize(820, 520);
+    resize(1120, 780);
     _network = new QNetworkAccessManager(this);
 
-    auto *layout = new QVBoxLayout(this);
+    auto *outer = new QVBoxLayout(this);
+    _setupPanel = new QWidget(this);
+    {
+        auto *sl = new QVBoxLayout(_setupPanel);
+        sl->setContentsMargins(0, 0, 0, 0);
+        _setupHeadline = new QLabel(_setupPanel);
+        QFont big = _setupHeadline->font();
+        big.setBold(true);
+        big.setPointSizeF(big.pointSizeF() * 1.25);
+        _setupHeadline->setFont(big);
+        sl->addWidget(_setupHeadline);
+        _setupSteps = new QLabel(_setupPanel);
+        _setupSteps->setTextFormat(Qt::RichText);
+        _setupSteps->setWordWrap(true);
+        sl->addWidget(_setupSteps);
+        auto *where = new QLabel(tr("Downloaded once from Hugging Face into %1. After that everything runs on "
+                                    "this PC.")
+                                     .arg(QDir::toNativeSeparators(AppPaths::dataDir())),
+                                 _setupPanel);
+        where->setWordWrap(true);
+        sl->addWidget(where);
+        sl->addStretch();
+    }
+    _setupPanel->setVisible(false);
+    outer->addWidget(_setupPanel);
+    _browseTop = new QWidget(this);
+    auto *layout = new QVBoxLayout(_browseTop);
+    layout->setContentsMargins(0, 0, 0, 0);
+    outer->addWidget(_browseTop, 1);
     auto *intro = new QLabel(
         tr("Models that run inside the editor, on this PC (processor or graphics card) - no Python, no server, "
            "no quota, nothing leaves the PC. You choose which: they come from their authors' Hugging Face pages "
            "into %1, nothing is downloaded unasked. Sizes, licenses and availability are read live from "
            "Hugging Face. Any midi-composer ONNX export works: search for more, enter a repo id, or add "
-           "a folder of your own. Orpheus, the transcription model MuScriptor and its beat tracker are "
-           "copies converted for the editor.")
+           "a folder of your own.")
             .arg(QDir::toNativeSeparators(NativeModels::modelsRoot())),
         this);
     intro->setWordWrap(true);
     intro->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(intro);
+    // Which of them to take: the list holds models for different things, and
+    // a new user cannot tell from their names what the tab they came from needs.
+    auto *startBox = new QGroupBox(tr("Where to start"), this);
+    auto *startLayout = new QVBoxLayout(startBox);
+    auto *guide = new QLabel(
+        purpose == Purpose::Transcribe
+            ? tr("For the Transcribe tab: \"MuScriptor medium\" turns a recording into MIDI (small is the "
+                 "lighter one, for a slower PC), and \"Beat This!\" adds tempo, bars and time signature. The other "
+                 "models compose - they are for MidiCreator and Song Plan.")
+        : purpose == Purpose::Generate
+            ? tr("For MidiCreator and Song Plan, to start with: \"midi-composer tv2o-medium\" composes and "
+                 "continues in both, and \"Orpheus medium\" adds its own continuations and re-pitching (in Song "
+                 "Plan it works together with a midi-composer model). MuScriptor and Beat This! are for the "
+                 "Transcribe tab.")
+            : tr("The column \"For\" says what a model is used for, and \"recommended\" marks the ones to start "
+                 "with: \"Orpheus medium\" and \"midi-composer tv2o-medium\" for MidiCreator and Song Plan, "
+                 "\"MuScriptor medium\" and \"Beat This!\" for the Transcribe tab."),
+        startBox);
+    guide->setWordWrap(true);
+    QFont guideFont = guide->font();
+    guideFont.setBold(true);
+    guide->setFont(guideFont);
+    startLayout->addWidget(guide);
+    // The models on the project's own Hugging Face account: other authors'
+    // models converted for the editor - named here, so that it is clear which
+    // downloads come from there and which from their authors' pages.
+    QStringList own;
+    for (const NativeModels::CatalogEntry &e : NativeModels::catalog()) {
+        if (e.repo.startsWith(NativeModels::projectAccount() + QLatin1Char('/'), Qt::CaseInsensitive)) {
+            own << e.name.toHtmlEscaped();
+        }
+    }
+    auto *hosted = new QLabel(
+        tr("On the project's Hugging Face account <a href=\"https://huggingface.co/%1\">huggingface.co/%1</a>, "
+           "converted for the editor: %2. The midi-composer models come from their authors' own pages.")
+            .arg(NativeModels::projectAccount(), own.join(QStringLiteral(", "))),
+        startBox);
+    hosted->setTextFormat(Qt::RichText);
+    hosted->setWordWrap(true);
+    hosted->setOpenExternalLinks(true);
+    startLayout->addWidget(hosted);
+    layout->addWidget(startBox);
 
     auto *runtimeRow = new QHBoxLayout();
     _runtimeLabel = new QLabel(this);
@@ -136,13 +212,18 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     connect(_refreshButton, &QPushButton::clicked, this, &NativeModelsDialog::askAgain);
 
     _list = new QTreeWidget(this);
-    _list->setColumnCount(6);
-    _list->setHeaderLabels({tr("Model"), tr("Author"), tr("Size"), tr("License"), tr("Also as Space"), tr("Status")});
-    _list->headerItem()->setToolTip(4, tr("Every model in this list runs on this PC once it is downloaded. Some "
+    _list->setColumnCount(ColCount);
+    _list->setHeaderLabels({tr("Model"), tr("For"), tr("Author"), tr("Size"), tr("License"), tr("Also as Space"),
+                            tr("Status")});
+    _list->headerItem()->setToolTip(ColFor, tr("What the model is used for - the tab that lists it once it is "
+                                               "downloaded. \"recommended\" marks the one to start with."));
+    _list->headerItem()->setToolTip(ColSpace, tr("Every model in this list runs on this PC once it is downloaded. Some "
                                           "also run online on a Hugging Face Space - without a download, but the "
                                           "bars of the prompt are sent there and the Space's GPU quota applies."));
     _list->setRootIsDecorated(false);
     _list->setUniformRowHeights(true);
+    // the texts above it take what they need: the list keeps room for some rows
+    _list->setMinimumHeight(240);
     _list->header()->setStretchLastSection(true);
     layout->addWidget(_list, 1);
 
@@ -155,10 +236,35 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     _progress->setRange(0, 1000);
     _progress->setTextVisible(false);
     _progress->setVisible(false);
-    layout->addWidget(_progress);
+    outer->addWidget(_progress);
     _status = new QLabel(this);
     _status->setWordWrap(true);
-    layout->addWidget(_status);
+    outer->addWidget(_status);
+    _browseBottom = new QWidget(this);
+    auto *bottom = new QVBoxLayout(_browseBottom);
+    bottom->setContentsMargins(0, 0, 0, 0);
+    outer->addWidget(_browseBottom);
+    _setupBottom = new QWidget(this);
+    {
+        auto *sb = new QHBoxLayout(_setupBottom);
+        sb->setContentsMargins(0, 0, 0, 0);
+        auto *more = new QLabel(QStringLiteral("<a href=\"https://midieditor-ai.de/native-models.html\">%1</a>")
+                                    .arg(tr("More information").toHtmlEscaped()),
+                                _setupBottom);
+        more->setTextFormat(Qt::RichText);
+        more->setOpenExternalLinks(true);
+        auto *all = new QPushButton(tr("All models..."), _setupBottom);
+        all->setToolTip(tr("Shows the whole model manager - the downloads go on"));
+        auto *stop = new QPushButton(tr("Cancel"), _setupBottom);
+        sb->addWidget(more);
+        sb->addStretch();
+        sb->addWidget(all);
+        sb->addWidget(stop);
+        connect(all, &QPushButton::clicked, this, [this]() { setCompact(false); });
+        connect(stop, &QPushButton::clicked, this, &QDialog::reject);  // done() asks while a download runs
+    }
+    _setupBottom->setVisible(false);
+    outer->addWidget(_setupBottom);
 
     auto *row1 = new QHBoxLayout();
     _downloadButton = new QPushButton(tr("Download"), this);
@@ -170,7 +276,7 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     row1->addWidget(_deleteButton);
     row1->addWidget(_pageButton);
     row1->addStretch();
-    layout->addLayout(row1);
+    bottom->addLayout(row1);
     auto *row2 = new QHBoxLayout();
     _addButton = new QPushButton(tr("Add folder..."), this);
     _addButton->setToolTip(tr("A folder of an ONNX model export: midi-composer (model_base.onnx, model_token.onnx, "
@@ -187,7 +293,7 @@ NativeModelsDialog::NativeModelsDialog(QWidget *parent) : QDialog(parent) {
     row2->addWidget(_folderButton);
     row2->addStretch();
     row2->addWidget(close);
-    layout->addLayout(row2);
+    bottom->addLayout(row2);
 
     connect(_list, &QTreeWidget::currentItemChanged, this, [this]() { updateButtons(); });
     connect(_searchButton, &QPushButton::clicked, this, &NativeModelsDialog::search);
@@ -334,7 +440,14 @@ void NativeModelsDialog::refresh() {
         row.folder = NativeModels::folderOf(e);
         listed << row;
     }
+    // what the window was opened for comes first (the order inside a family stays)
+    std::stable_sort(listed.begin(), listed.end(), [this](const Row &a, const Row &b) {
+        const int ra = rankOf(a.entry.family), rb = rankOf(b.entry.family);
+        // inside a kind: the one to start with first
+        return ra != rb ? ra < rb : a.entry.recommended && !b.entry.recommended;
+    });
     _rows = listed + _rows;
+    const QList<NativeModels::Model> installedModels = NativeModels::installed();
     for (const QString &folder : NativeModels::customFolders()) {
         Row row;
         row.own = true;
@@ -344,12 +457,19 @@ void NativeModelsDialog::refresh() {
     for (const Row &row : _rows) {
         auto *item = new QTreeWidgetItem(_list);
         if (row.own) {
-            item->setText(0, QFileInfo(QDir::cleanPath(row.folder)).fileName());
-            item->setText(1, tr("your folder"));
-            item->setText(2, sizeText(onnxMegabytes(row.folder)));
-            item->setText(3, QStringLiteral("-"));
-            item->setText(4, QStringLiteral("-"));
-            item->setToolTip(0, QDir::toNativeSeparators(row.folder));
+            item->setText(ColModel, QFileInfo(QDir::cleanPath(row.folder)).fileName());
+            item->setText(ColFor, QStringLiteral("-"));
+            for (const NativeModels::Model &m : installedModels) {
+                // (a folder that holds a usable model: its files say which kind)
+                if (m.catalogId.isEmpty() && QDir::cleanPath(m.folder) == QDir::cleanPath(row.folder)) {
+                    item->setText(ColFor, useOf(m.family));
+                }
+            }
+            item->setText(ColAuthor, tr("your folder"));
+            item->setText(ColSize, sizeText(onnxMegabytes(row.folder)));
+            item->setText(ColLicense, QStringLiteral("-"));
+            item->setText(ColSpace, QStringLiteral("-"));
+            item->setToolTip(ColModel, QDir::toNativeSeparators(row.folder));
         } else {
             const QString key = row.entry.repo.toLower();
             if (!_info.contains(key) && !_infoError.contains(key) && !_infoTransient.contains(key)) {
@@ -359,25 +479,36 @@ void NativeModelsDialog::refresh() {
             }
             const bool known = _info.contains(key);
             const NativeModels::RepoInfo info = _info.value(key);
-            item->setText(0, row.entry.name);
-            item->setText(1, row.entry.author);
+            item->setText(ColModel, row.entry.name);
+            item->setText(ColFor, row.entry.recommended ? tr("%1 - recommended").arg(useOf(row.entry.family))
+                                                        : useOf(row.entry.family));
+            if (row.entry.recommended) {
+                QFont bold = item->font(ColModel);
+                bold.setBold(true);
+                item->setFont(ColModel, bold);
+                item->setFont(ColFor, bold);
+                item->setToolTip(ColFor, tr("The one to start with for this use."));
+            }
+            item->setText(ColAuthor, row.entry.author);
+            item->setToolTip(ColAuthor, tr("Downloaded from huggingface.co/%1").arg(row.entry.repo));
             const qint64 bytes = NativeModels::downloadBytes(row.entry, info);
-            item->setText(2, sizeText(known && bytes > 0 ? bytes >> 20 : row.entry.sizeMB));
-            item->setText(3, known ? (info.license.isEmpty() ? tr("none stated") : info.license) : row.entry.license);
-            item->setToolTip(0, row.entry.description);
+            item->setText(ColSize, sizeText(known && bytes > 0 ? bytes >> 20 : row.entry.sizeMB));
+            item->setText(ColLicense,
+                          known ? (info.license.isEmpty() ? tr("none stated") : info.license) : row.entry.license);
+            item->setToolTip(ColModel, row.entry.description);
             if (row.entry.space.isEmpty()) {
-                item->setText(4, QStringLiteral("-"));
-                item->setToolTip(4, tr("Only on this PC - no Space runs this model."));
+                item->setText(ColSpace, QStringLiteral("-"));
+                item->setToolTip(ColSpace, tr("Only on this PC - no Space runs this model."));
             } else {
-                item->setText(4, tr("%1 Space").arg(row.entry.space));
-                item->setToolTip(4, tr("Also runs online on the %1 Space as \"%2\" - choose it in the model "
+                item->setText(ColSpace, tr("%1 Space").arg(row.entry.space));
+                item->setToolTip(ColSpace, tr("Also runs online on the %1 Space as \"%2\" - choose it in the model "
                                        "list without downloading.").arg(row.entry.space, row.entry.spaceModel));
             }
             if (!known && !_infoError.contains(key) && !_infoTransient.contains(key) && !_asking.contains(key)) {
                 fetchInfo(row.entry.repo);
             }
         }
-        item->setText(5, statusOf(row));
+        item->setText(ColStatus, statusOf(row));
     }
     for (int i = 0; i < _rows.size(); ++i) {
         const Row &r = _rows[i];
@@ -392,8 +523,165 @@ void NativeModelsDialog::refresh() {
         _selectRepo.clear();
     }
     if (!_list->currentItem() && _list->topLevelItemCount() > 0) _list->setCurrentItem(_list->topLevelItem(0));
-    for (int c = 0; c < 5; ++c) _list->resizeColumnToContents(c);
+    for (int c = 0; c < ColStatus; ++c) _list->resizeColumnToContents(c);
     updateButtons();
+    if (_setupMode) {
+        updateSetupSteps();
+        // queued: this may be the end of a download, and the next one starts after it is over
+        QTimer::singleShot(0, this, &NativeModelsDialog::advanceSetup);
+    }
+}
+
+// ---- the guided set-up ------------------------------------------------------
+
+namespace {
+bool isInstalledEntry(const NativeModels::CatalogEntry &entry) {
+    return NativeModels::checkFolder(NativeModels::folderOf(entry)).isEmpty();
+}
+bool runtimeMissing() {
+    return NativeRuntime::built() && !NativeRuntime::installed()
+           && NativeRuntime::package(NativeRuntime::Kind::Cpu).isValid();
+}
+} // namespace
+
+QStringList NativeModelsDialog::setupSteps(const QStringList &ids, int *megabytes) {
+    QStringList steps;
+    int mb = 0;
+    for (const QString &id : ids) {
+        NativeModels::CatalogEntry entry;
+        if (!NativeModels::catalogEntry(id, &entry) || isInstalledEntry(entry)) continue;
+        const QString what = entry.family == NativeModels::Family::MuScriptor
+                                 ? tr("the transcription model (%1, non-commercial use only)").arg(entry.license)
+                             : entry.family == NativeModels::Family::BeatThis
+                                 ? tr("finds tempo, bars and time signature")
+                                 : tr("composes and continues");
+        steps << tr("%1 - %2 (%3)").arg(entry.name, what, sizeText(entry.sizeMB));
+        mb += entry.sizeMB;
+    }
+    if (steps.isEmpty()) return steps;
+    if (runtimeMissing()) {
+        const int runtimeMb = int(qMax<qint64>(1, NativeRuntime::package(NativeRuntime::Kind::Cpu).bytes() >> 20));
+        steps.prepend(tr("ONNX Runtime %1 - what the models run on (%2)")
+                          .arg(NativeRuntime::version(), sizeText(runtimeMb)));
+        mb += runtimeMb;
+    }
+    if (megabytes) *megabytes = mb;
+    return steps;
+}
+
+bool NativeModelsDialog::startSetup(const QStringList &ids, const QString &title) {
+    if (!NativeRuntime::built() || downloading()) return false;
+    _setupAll.clear();
+    for (const QString &id : ids) {
+        NativeModels::CatalogEntry entry;
+        if (!NativeModels::catalogEntry(id, &entry) || isInstalledEntry(entry)) continue;
+        // the authors' conditions first: nothing is fetched before they are accepted
+        if (!entry.terms.isEmpty() && !confirmTerms(entry)) return false;
+        _setupAll << id;
+    }
+    if (_setupAll.isEmpty()) return false;
+    _setupLeft = _setupAll;
+    _setupTried.clear();
+    _setupRuntime = runtimeMissing();
+    _setupRuntimeAsked = false;
+    _setupTitle = title;
+    _setupMode = true;
+    setCompact(true);
+    updateSetupSteps();
+    QTimer::singleShot(0, this, &NativeModelsDialog::advanceSetup);
+    return true;
+}
+
+void NativeModelsDialog::setCompact(bool compact) {
+    _setupCompact = compact;
+    _setupPanel->setVisible(compact);
+    _setupBottom->setVisible(compact);
+    _browseTop->setVisible(!compact);
+    _browseBottom->setVisible(!compact);
+    setWindowTitle(compact ? _setupTitle : tr("Native models"));
+    _setupHeadline->setText(_setupTitle);
+    if (compact) {
+        resize(620, 300);
+    } else {
+        resize(1120, 780);
+    }
+}
+
+void NativeModelsDialog::updateSetupSteps() {
+    // done / running / still to come, one line each
+    const QString done = QString(QChar(0x2713)) + QLatin1Char(' ');
+    QStringList lines;
+    const auto line = [&](const QString &text, bool isDone, bool running) {
+        const QString t = text.toHtmlEscaped();
+        lines << (isDone ? done + t : running ? QStringLiteral("<b>%1 ...</b>").arg(t)
+                                                : QStringLiteral("<span style=\"color: gray;\">%1</span>").arg(t));
+    };
+    if (_setupRuntime) {
+        line(tr("ONNX Runtime - what the models run on"), !runtimeMissing(), _runtime.isValid());
+    }
+    for (const QString &id : std::as_const(_setupAll)) {
+        NativeModels::CatalogEntry entry;
+        if (!NativeModels::catalogEntry(id, &entry)) continue;
+        const NativeModels::RepoInfo info = _info.value(entry.repo.toLower());
+        const qint64 bytes = NativeModels::downloadBytes(entry, info);
+        line(tr("%1 (%2)").arg(entry.name, sizeText(bytes > 0 ? bytes >> 20 : entry.sizeMB)), isInstalledEntry(entry),
+             !_runtime.isValid() && _downloading.id == id);
+    }
+    _setupSteps->setText(lines.join(QStringLiteral("<br>")));
+}
+
+void NativeModelsDialog::failSetup(const QString &why) {
+    _setupMode = false;
+    setCompact(false);   // the whole window: its status line says what happened, its buttons go on from there
+    if (!why.isEmpty()) _status->setText(why);
+}
+
+void NativeModelsDialog::advanceSetup() {
+    if (!_setupMode || downloading()) return;
+    if (runtimeMissing()) {
+        if (_setupRuntimeAsked) {   // its download did not end well: the status line says why
+            failSetup();
+            return;
+        }
+        _setupRuntimeAsked = true;
+        downloadRuntime(NativeRuntime::Kind::Cpu);
+        if (!downloading()) failSetup();
+        updateSetupSteps();
+        return;
+    }
+    while (!_setupLeft.isEmpty()) {
+        const QString id = _setupLeft.first();
+        NativeModels::CatalogEntry entry;
+        if (!NativeModels::catalogEntry(id, &entry) || isInstalledEntry(entry)) {
+            _setupLeft.removeFirst();
+            continue;
+        }
+        const QString key = entry.repo.toLower();
+        if (_infoError.contains(key) || _infoTransient.contains(key)) {
+            failSetup(tr("%1 could not be downloaded: %2 \"Refresh\" asks Hugging Face again.")
+                          .arg(entry.name, _infoError.contains(key) ? _infoError.value(key)
+                                                                    : _infoTransient.value(key)));
+            return;
+        }
+        if (!_info.contains(key)) {
+            // its sizes and checksums come from Hugging Face: the answer brings the next refresh()
+            _status->setText(tr("Asking Hugging Face about %1...").arg(entry.name));
+            return;
+        }
+        if (_setupTried.contains(id)) {   // its download did not end well: the status line says why
+            failSetup();
+            return;
+        }
+        _setupTried.insert(id);
+        startDownload(entry, false);
+        if (!downloading()) failSetup();
+        updateSetupSteps();
+        return;
+    }
+    _setupMode = false;
+    updateSetupSteps();
+    _status->setText(tr("Everything is installed."));
+    if (_setupCompact) accept();
 }
 
 void NativeModelsDialog::fetchInfo(const QString &repo) {
@@ -905,6 +1193,25 @@ void NativeModelsDialog::startDownload(const NativeModels::CatalogEntry &entry, 
     if (found || !entry.builtIn) NativeModels::instance()->addRepo(entry.repo);  // it stays in the list
     _downloading = model;
     beginFiles(plan, tr("Downloading %1 from huggingface.co/%2...").arg(entry.name, entry.repo));
+}
+
+QString NativeModelsDialog::useOf(NativeModels::Family family) {
+    switch (family) {
+    case NativeModels::Family::MuScriptor:
+        return tr("Transcribe");
+    case NativeModels::Family::BeatThis:
+        return tr("Transcribe: tempo, bars");
+    default:
+        return tr("MidiCreator, Song Plan");
+    }
+}
+
+int NativeModelsDialog::rankOf(NativeModels::Family family) const {
+    const bool transcribes = family == NativeModels::Family::MuScriptor || family == NativeModels::Family::BeatThis;
+    // inside a use: the transcriber before its helper, the editor's own exports before the others
+    const int inUse = family == NativeModels::Family::MuScriptor || family == NativeModels::Family::Orpheus ? 0 : 1;
+    const int use = transcribes == (_purpose == Purpose::Transcribe) ? 0 : 2;
+    return use + inUse;
 }
 
 QString NativeModelsDialog::whereUsed(const NativeModels::CatalogEntry &entry) {
