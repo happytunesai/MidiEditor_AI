@@ -457,7 +457,10 @@ void TranscribeWidget::rebuildModels() {
     _model->clear();
     for (const NativeModels::Model &m : NativeModels::transcribers()) _model->addItem(m.name, m.name);
     const int at = _model->findData(wanted);
-    if (at >= 0) _model->setCurrentIndex(at);
+    // A list with a placeholder text selects nothing on its own: without the saved
+    // model (a first start with models already there, a model that was removed) the
+    // first one is the choice - an empty choice made every job fail as "no model".
+    _model->setCurrentIndex(at >= 0 ? at : (_model->count() > 0 ? 0 : -1));
     _model->blockSignals(false);
     if (_start) updateUi();
 }
