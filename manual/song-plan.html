@@ -1,0 +1,455 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Song Plan | MidiEditor AI Manual</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1020">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="audio.css">
+<style>
+.screenshot-single { text-align: center; margin: 1.5rem 0; }
+.screenshot-single img,
+.screenshot-single video { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+.caption { text-align: center; color: var(--text-muted); font-style: italic; margin-top: 0.5rem; font-size: 0.9rem; }
+.info-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; }
+.info-table th, .info-table td { padding: 0.6rem 0.8rem; border: 1px solid var(--border); text-align: left; }
+.info-table th { background: var(--bg-secondary); font-weight: 600; }
+.info-table tr:nth-child(even) td { background: var(--table-alt); }
+.highlight-box {
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    border-radius: 0 8px 8px 0;
+}
+.highlight-box p { margin: 0; }
+</style>
+</head>
+<body>
+<nav class="site-nav" role="navigation" aria-label="Main navigation">
+<div class="container">
+    <a href="index.html" class="nav-brand">
+        <img class="brand-logo" src="Midieditor-ai_banner_w.png" alt="MidiEditor AI">
+    </a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">&#x2630;</button>
+    <ul class="nav-links">
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#showcase">Showcase</a></li>
+        <li class="nav-dropdown">
+            <span class="nav-dropdown-trigger active">Docs &#x25BE;</span>
+            <div class="nav-dropdown-menu">
+                <a href="docs-index.html">Manual Overview</a>
+                <a href="midipilot.html">MidiPilot AI</a>
+                <a href="prompt-examples.html">Prompt Examples</a>
+                <a href="ffxiv-channel-fixer.html">FFXIV Channel Fixer</a>
+                <a href="ffxiv-playability.html">Check FFXIV Playability</a>
+                <a href="ffxiv-drum-split.html">FFXIV Drum Split</a>
+                <a href="ffxiv-voice-limiter.html">FFXIV Voice Limiter</a>
+                <a href="auto-fit-voice-load.html">Auto-Fit Voice Load</a>
+                <a href="tempo-conversion.html">Convert Tempo</a>
+                <a href="supported-files.html">Supported Files</a>
+                <a href="themes.html">Themes &amp; Appearance</a>
+                <a href="lyrics.html">Lyric Editor</a>
+                <a href="soundfont.html">SoundFonts &amp; FluidSynth</a>
+                <a href="shortcuts.html">Keyboard Shortcuts</a>
+                <a href="mcp-server.html">MCP Server</a>
+                <a href="setup.html">Setup &amp; Installation</a>
+            </div>
+        </li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="https://github.com/happytunesai/MidiEditor_AI" target="_blank" rel="noopener noreferrer">GitHub &#x2197;</a></li>
+        <li><a href="download.html" class="nav-cta">&#x2B07; Download</a></li>
+    </ul>
+</div>
+</nav>
+
+<!-- Navigation injected by navigation.js -->
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<main id="main-content">
+
+<h1 id="song-plan">&#x1F4DD; Song Plan</h1>
+
+<p>
+<b>Song Plan</b> builds a whole song from a description. You say what the song should be, a language
+model turns that into a plan of sections, and a MIDI-generation model composes the plan section by
+section into a new document.
+</p>
+
+<hr>
+
+<h2 id="overview">How it works</h2>
+
+<p>
+The models that write the notes read no text - words like "chorus" or "pirate metal" mean nothing to
+them. Song Plan puts a language model in front of them: it understands the description, decides on
+tempo, key, band and form, and then steers the MIDI model with what that model does understand -
+instruments, tempo, meter, key and the music written so far.
+</p>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the tab <b>Song Plan</b> of the MidiPilot dock. The MIDI models are the
+ones of the <a href="midicreator.html">MidiCreator</a> tab, the language model comes from your provider
+profiles in <b>Settings &rarr; MidiPilot AI</b>.</p>
+</div>
+
+<div class="screenshot-single">
+<a href="screenshots/song-plan-tab.png" class="lightbox-link"><img src="screenshots/song-plan-tab.png" class="lightbox-thumb" style="max-width:440px; width:auto;" alt="The Song Plan tab with the description of a Celtic folk tune, the planner's answer listing the sections, the plan table with eight sections and the Build group below" loading="lazy"></a>
+<p class="caption">A described song and its plan: eight sections with their bars, instruments and how each one is made.</p>
+</div>
+
+<p>The work has three steps: describe the song, check the plan, build it.</p>
+
+<hr>
+
+<h2 id="describe">Describing the song</h2>
+
+<table class="info-table">
+<tr><th>Field</th><th>What goes in</th></tr>
+<tr><td><b>Language model</b></td><td>The model that plans the song, changes the plan and picks the variants. The list shows the provider profiles of <b>Settings &rarr; MidiPilot AI</b> with their model and favourites; it is independent of the model MidiPilot's chat uses. The keys stay in the Settings.</td></tr>
+<tr><td><b>Style</b></td><td>Genre, instruments and feel, for example <i>pirate metal, accordion and fiddle, fast shanty feel</i></td></tr>
+<tr><td><b>Song</b></td><td>What happens in the song, for example <i>an upbeat anthem about a storm at sea: a lonely accordion intro, a big singalong chorus, a heavy breakdown before the last chorus</i></td></tr>
+<tr><td><b>Exclude</b></td><td>What the song should not have, for example <i>no synths, no slow ballad parts</i>. The planner leaves these out and the variant picker avoids them.</td></tr>
+<tr><td><b>Length</b></td><td>About how long the song should be, in minutes</td></tr>
+<tr><td><b>Weirdness</b></td><td>How adventurous the generator is - its temperature, top-p and top-k for each section - and how unusual the planner may get</td></tr>
+<tr><td><b>Accuracy</b></td><td>How strictly each section must have the wanted instruments, stay in key and fit the style when one of the variants is picked</td></tr>
+</table>
+
+<p>
+<b>Create plan</b> sends the description to the language model. The plan appears below. While the
+model writes, the button reads <b>Cancel plan</b>: it ends the request at once - also one that
+MidiPilot or an MCP client sent - and the plan on screen stays as it was. The planner works on one
+request at a time; a request that cannot go out (no description, no language model, another request
+still running) says why in the Planner area.
+</p>
+
+<p>
+The <b>Planner</b> area under the button shows the conversation with the language model while it
+happens, as chat bubbles: on the right your request exactly as it is sent; on the left the model's
+thinking when the provider sends a summary of it, and the planner's answer, which grows by every
+section as soon as the model has written it - the plan table fills at the same time.
+While the model thinks before it writes, a running time shows that it is still working. The header
+line - title, tempo, meter, key, band, drum kit and lead - appears once the model has written all of
+it. A change in words (see <a href="#change">Changing the plan</a>) shows your request, the header
+line only when one of its fields changed, and only the sections that changed, were added or were
+removed - compared with the plan the change was made to. <b>Planner</b> folds the area away,
+<b>Clear</b> empties it; while the model is writing, <b>Clear</b> is not available.
+</p>
+
+<p>
+The fields are stored as you type, and the plan text as you edit it - closing the editor keeps them.
+</p>
+
+<hr>
+
+<h2 id="plan">The plan</h2>
+
+<p>
+The header line of the plan names the title, tempo, time signature, key, the number of bars and the
+resulting length, the band with its drum kit, and the <b>lead</b> - the instrument that carries the
+tune. The table lists the sections in order with their length in bars and how each one is made:
+</p>
+
+<table class="info-table">
+<tr><th>How</th><th>What happens</th></tr>
+<tr><td><b>compose</b></td><td>New material from the frame alone: tempo, meter, key, instruments. This is how the first section starts.</td></tr>
+<tr><td><b>continue</b></td><td>The model hears the last bars of the song and goes on. A section can change the band: instruments that join are announced to the model, the others fall silent.</td></tr>
+<tr><td><b>repeat</b></td><td>A copy of an earlier section, optionally transposed - every chorus that comes back. It needs no generation.</td></tr>
+<tr><td><b>vary</b></td><td>The first bars of an earlier section, then developed anew - a second verse, a reprise in the outro. It plays the instruments of that section (the whole band when that section names none) and no others; an <code>instruments</code> list of its own in the plan's JSON gives it another band.</td></tr>
+</table>
+
+<p>
+The tooltip of <b>Build song</b> says how many generator runs the plan needs: one for every compose,
+continue and vary section, none for repeats.
+</p>
+
+<p>
+What the editor had to correct in a plan is listed under the table as <b>Corrected</b> - for the
+planner's answer as well as for a plan typed by hand: a time signature or drum kit that is not
+available, an instrument outside the band, a repeat of a section that does not come earlier, a
+number written as text or with a fraction, a value outside its range. A song has at most 400 bars;
+the planner is told so, and the sections after that limit are left out of a plan, which the list
+says too.
+</p>
+
+<h3 id="change">Changing the plan</h3>
+
+<ul>
+<li><b>In words</b> - type into the line under the table, for example <i>longer chorus, add a breakdown
+after chorus 2</i>, and click <b>Send</b>. The language model changes the plan and the table
+updates.</li>
+<li><b>By hand</b> - <b>Plan as JSON (editable)</b> shows the plan as text. Edit it there; the table
+follows, and an error in the plan is named above it.</li>
+<li><b>Recent plans</b> - the last plans that were created, changed or built, here or by MidiPilot or
+an MCP client. Picking one loads it. Whenever another plan replaces the one on screen, that one is
+kept in the list - also an edit that is not a valid plan yet.</li>
+</ul>
+
+<p>
+While a song is being built, the plan on screen is the build's own: its <b>Result</b> column fills
+section by section, so the plan text and <b>Recent plans</b> are locked. A plan that MidiPilot or an
+MCP client asks for meanwhile is shown in the Planner area and waits in <b>Recent plans</b>.
+</p>
+
+<hr>
+
+<h2 id="build">Building the song</h2>
+
+<table class="info-table">
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td><b>MIDI model</b></td><td>The model that writes the notes. <b>As in the plan</b> uses the model named in the plan, midi-composer by default. With an Orpheus model every continue and variation comes from Orpheus, while new material (compose) and the continuation of bars that hold only drums come from midi-composer, which takes tempo, meter, key and instruments directly. With Orpheus on its Space that is the midi-composer Space. With Orpheus on this PC it is a midi-composer model on this PC: install one too with <b>Models&hellip;</b> - without one the build does not start, and nothing goes to a Space. Models ending in <b>(native)</b> run on this PC - <b>Models&hellip;</b> downloads them, see <a href="native-models.html">Models on This PC</a>. The build's status lines name the model of every section and where it runs. A build that MidiPilot or an MCP client starts without naming a model uses the model chosen here.</td></tr>
+<tr><td><b>Variant pick</b></td><td>Who picks each section's variant from the ones the MIDI model wrote:
+<ul>
+<li><b>The score picks</b> - bars covered, instruments, a full beat (kick, snare and hi-hats or cymbals), a melodic lead that does not just repeat a short figure, voices that do not double each other, notes on the song's grid, the key - without language-model calls. A lead that plays in only a few bars of a section counts for that much less. The score is strictest with the first section, which everything after it grows from: when the plan names a lead, a variant loses there if the lead is missing, plays chords or has four or fewer different notes in its line; without a lead, the busiest part is judged leniently.</li>
+<li><b>The language model picks</b> - it reads a summary of the variants and picks the one that fits the plan.</li>
+<li><b>You pick - listen first</b> - the build waits after every section until you have listened and chosen, see <a href="#pick">Picking the variants yourself</a>.</li>
+<li><b>You pick - the language model suggests</b> - the same, with the language model's pick marked in the list.</li>
+</ul></td></tr>
+</table>
+
+<p>
+<b>Build song</b> builds the plan on screen, also while the planner is still writing another one, and
+opens a new tab that it fills section by section: one track for each instrument of
+the band, a marker at the start of every section, and a line in the <b>Result</b> column with the bars
+and the number of notes. When the variant a section keeps stops a bar or more before the section
+ends - one run of a model does not always reach that far - a second run continues the song from the
+first empty bar and fills the missing bars, and a third one if needed; the <b>Result</b> line says how
+many bars were filled that way. A model that runs on this PC lets each variant stop as soon as
+it has passed the end of its section, so its runs rarely fall short and no time goes into music
+that would be cut away. Each section is one undo step together with its marker (also a variation,
+and a section with its filled end), so a section can be taken back on its own. The tab is named
+with the MIDI model of the build, for example <i>Song - Sunlit Harbour.orpheus-medium-4bit.mid</i>,
+and <b>Save</b> suggests that name.
+</p>
+
+<p>
+Each continue and variation hears the song as it was written: channels muted or soloed in the song's
+tab - to listen to one instrument, for example - are still part of what the next sections continue.
+When the bars right before a section are silent, the model hears the song from its start instead;
+a section becomes new material only when nothing plays before it at all.
+</p>
+
+<p>
+<b>Stop</b> ends the build at once: the section being generated is dropped, and <b>Resume</b>
+generates it again (a run on a Space that is stopped still counts against the GPU quota). Variants
+that are already complete are kept: stopped while the language model picks one, <b>Resume</b> asks it
+again instead of generating anew. A section whose end is being filled keeps what it has, and
+<b>Resume</b> goes on with the next one. Sections that were finished stay in the song with their
+markers. <b>Resume</b> also continues after a stop caused by the connection or the GPU quota. With no
+build running, <b>Stop</b> ends a plan request that is being written.
+</p>
+
+<p>
+From its first section to its end - also while the language model or you pick a variant - the build
+holds the MIDI model: a generation from the MidiCreator tab, from MidiPilot or from an MCP client is
+refused until the build is done or stopped, so it cannot take the model from the next section. A
+transcription can run next to a build on a Space. With a model on this PC both use the same processor
+or graphics card: a transcription waits while the build generates, but may start while the build waits
+for your pick - the next section then waits until the transcription is done.
+</p>
+
+<p>
+<b>Resume</b> goes on with the build's own plan - its first sections were built from it - and with
+the <b>MIDI model</b>, <b>Variant pick</b>, <b>Weirdness</b> and <b>Accuracy</b> the tab shows when you
+click it. After a stop on the GPU quota, for example, choosing a model on this PC lets the rest of the
+song come from there. When another plan is on screen, the build's plan comes back into the editor
+and the other one is kept in <b>Recent plans</b>. A build can be resumed while its song's tab is
+open: nothing of the build is stored with the song, so after the editor restarts the half-built song
+opens as an ordinary document and its remaining sections cannot be continued from there.
+</p>
+
+<h3 id="pick">Picking the variants yourself</h3>
+
+<p>
+With <b>You pick</b> the build stops after every generated section and the window <b>Pick a
+Variant</b> opens. It lists the section's variants in the score's order - the ones that fill the whole
+section first - with their score and what the score says about them. The score's favourite and the
+language model's suggestion are marked in the <b>Pick</b> column.
+</p>
+
+<p>
+The selected variant is placed in the song's tab right away, exactly as it would be used: on the
+song's tracks, with the section's instruments. You see its notes in the piano roll, and the
+<b>Notes</b> column shows how many it placed. Selecting another variant takes the previous one back
+and places the new one.
+</p>
+
+<table class="info-table">
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td><b>Play Alone</b></td><td>Plays the section with the selected variant on its own.</td></tr>
+<tr><td><b>Play in Context</b></td><td>Plays the end of the song so far and then the section, to hear whether the transition fits. The list next to it sets where it starts: 1, 2, 4 or 8 bars before the section, or from the start of the song.</td></tr>
+<tr><td><b>Stop</b></td><td>Stops playing. <kbd>Space</kbd> plays again (as the last Play button) or stops.</td></tr>
+<tr><td><b>Use This Variant</b></td><td>Keeps the selected variant for the section. The build goes on, and the next section is built on it. <kbd>Enter</kbd> does the same.</td></tr>
+<tr><td><b>Generate Again</b></td><td>New variants for the same section. When the new run fails (the GPU quota, a busy Space), the variants that were on offer come back and the window waits again.</td></tr>
+<tr><td><b>Let the Score Pick the Rest</b> / <b>Let the Language Model Pick the Rest</b></td><td>The score picks this section and all that follow; the build no longer waits. With <b>You pick - the language model suggests</b> the button reads <b>Let the Language Model Pick the Rest</b>, and the language model picks them.</td></tr>
+</table>
+
+<p>
+With <b>Play a variant when it is selected</b> ticked, every variant you select starts playing at
+once - go through the list with the arrow keys to compare them.
+</p>
+
+<p>
+<b>Close</b> only hides the window: the build keeps waiting, and <b>Pick Variant&hellip;</b> in the
+Build group opens it again. <b>Stop</b> in the Song Plan tab takes the variant you were listening to
+out of the song; <b>Resume</b> offers the same variants again.
+</p>
+
+<div class="screenshot-single">
+<a href="screenshots/song-plan-pick.png" class="lightbox-link"><img src="screenshots/song-plan-pick.png" class="lightbox-thumb" alt="The Pick a Variant window for the intro of a song: eight variants with score, notes, pick and the score's reasons; the language model's suggestion v3 is selected and its notes are in the piano roll behind" loading="lazy"></a>
+<p class="caption">You pick, the language model suggests: its choice is already in the song for listening, and the score explains every variant.</p>
+</div>
+
+<div class="screenshot-single">
+<video controls autoplay loop muted playsinline preload="metadata" style="width:100%; max-width:1200px; height:auto; display:block; margin:0 auto; background:#000;" aria-label="Build song: the new tab fills section by section while the Result column counts up, then the finished song plays">
+  <source src="screenshots/song-plan-build.webm" type="video/webm">
+  Sorry, your browser doesn't support embedded video. <a href="screenshots/song-plan-build.webm">Download the clip</a>.
+</video>
+<p class="caption">A build with the language model picking the variants - eight sections on the graphics card, the waiting shown faster.</p>
+</div>
+
+<hr>
+
+<h2 id="after">After the build</h2>
+
+<p>
+The result is an ordinary document: play it, edit it, hand it to MidiPilot. To write a passage anew,
+select its notes, right-click and choose <b>Regenerate These Bars with MidiPilot...</b> - MidiPilot's
+<a href="midipilot-modes.html#creator-mode">Creator mode</a> has the MIDI model write those bars again,
+and you keep one of its variants. For new notes on the same rhythm, right-click the selection and
+choose <b>Re-pitch Selection with Orpheus...</b> (<a href="midicreator.html#repitch">Re-pitch</a> in the
+MidiCreator tab). <b>Continue</b> in the <a href="midicreator.html">MidiCreator</a> tab does not replace
+bars: it adds new notes after the selection, into the tracks that play those channels, to extend a
+piece.
+</p>
+
+<p>
+MidiPilot's Agent mode and MCP clients can do the same when the generator tools are switched on:
+<code>plan_song</code> and <code>change_song_plan</code> let this tab's planner write and change a
+plan - it shows here in the <b>Planner</b> area under the client's name - and <code>build_song</code>
+builds it, with the same choices for picking the variants. The fields of this tab then show what
+the client asked for - description, length, weirdness, accuracy, who picks - so a build started here
+runs with the same settings. They are not stored as yours until you change something in the tab
+yourself. A description you had typed and not sent yet is not lost - a note in the <b>Planner</b>
+area offers <b>Restore your description</b>. See
+<a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>.
+</p>
+
+<hr>
+
+<h2 id="models">Comparing the MIDI models</h2>
+
+<p>
+The same plan, built once with each MIDI model: <i>Metal Mozart</i> - 176 BPM, D minor, a violin
+lead over harpsichord, distorted guitar and electric bass, a French horn in the chorus and the Power
+drum kit; nine sections and 72 bars, six of them written by the model, the rest repeats. The score
+picked every section, so the model is the only difference. The songs are played with the GeneralUser
+GS SoundFont, as the editor's audio export does.
+</p>
+
+<table class="info-table">
+<tr><th>MIDI model</th><th>Runs on</th><th>Build</th><th>Notes</th><th>Listen</th></tr>
+<tr>
+<td><b>midi-composer tv2o-medium</b><br><span style="font-size:0.85em; color:var(--text-muted)">Dense and guitar-driven; violin and harpsichord play the tune in unison.</span></td>
+<td>Local (GPU)</td><td>2:15</td><td>4,522</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with midi-composer tv2o-medium"><source src="wav/metal-mozart/metal-mozart.midi-composer-tv2o-medium.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.midi-composer-tv2o-medium.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Music-Llama-Medium</b><br><span style="font-size:0.85em; color:var(--text-muted)">Light and airy: drums in front, violin and harpsichord, the bass almost silent.</span></td>
+<td>Local (GPU)</td><td>2:27</td><td>1,878</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Music-Llama-Medium"><source src="wav/metal-mozart/metal-mozart.music-llama-medium.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.music-llama-medium.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Orpheus medium</b><br><span style="font-size:0.85em; color:var(--text-muted)">Bass and harpsichord carry it, drums all the way; the most varied melodies.</span></td>
+<td>Local (GPU)</td><td>3:18</td><td>1,862</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Orpheus medium"><source src="wav/metal-mozart/metal-mozart.orpheus-medium-4bit.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.orpheus-medium-4bit.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Orpheus large (quality fine-tune)</b><br><span style="font-size:0.85em; color:var(--text-muted)">The most even band: all five instruments with a similar share.</span></td>
+<td>Local (GPU)</td><td>4:15</td><td>2,224</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Orpheus large (quality fine-tune)"><source src="wav/metal-mozart/metal-mozart.orpheus-large-ft-4bit.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.orpheus-large-ft-4bit.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>tv2o-medium J-pop</b><br><span style="font-size:0.85em; color:var(--text-muted)">Harpsichord-led and bright, little guitar.</span></td>
+<td>Space (midi-composer)</td><td>2:12</td><td>2,376</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with tv2o-medium J-pop"><source src="wav/metal-mozart/metal-mozart.tv2o-medium-jpop.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.tv2o-medium-jpop.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>tv2o-medium Touhou</b><br><span style="font-size:0.85em; color:var(--text-muted)">Driving drums and guitar, a steady game-music feel.</span></td>
+<td>Space (midi-composer)</td><td>2:16</td><td>2,035</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with tv2o-medium Touhou"><source src="wav/metal-mozart/metal-mozart.tv2o-medium-touhou.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.tv2o-medium-touhou.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>tv2o-large (Music-Llama)</b><br><span style="font-size:0.85em; color:var(--text-muted)">The densest: walls of guitar and harpsichord.</span></td>
+<td>Space (midi-composer)</td><td>3:05</td><td>5,532</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with tv2o-large (Music-Llama)"><source src="wav/metal-mozart/metal-mozart.tv2o-large.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.tv2o-large.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+<tr>
+<td><b>Orpheus large (base)</b><br><span style="font-size:0.85em; color:var(--text-muted)">Bass and drums drive a full, energetic band.</span></td>
+<td>Space (Orpheus)</td><td>4:26</td><td>3,356</td>
+<td style="min-width:240px"><audio controls preload="none" style="width:100%; height:32px" aria-label="Metal Mozart built with Orpheus large (base)"><source src="wav/metal-mozart/metal-mozart.orpheus-large-base.mp3" type="audio/mpeg"></audio><br><a href="midi/metal-mozart/metal-mozart.orpheus-large-base.mid" style="font-size:0.85em">MIDI</a></td>
+</tr>
+</table>
+
+<p>
+A build time runs from the start to the finished song; the local models ran on the graphics
+card, and a Space's time depends on how busy it is. The Orpheus builds have their first
+section - a new idea - written by a midi-composer model (locally or on its Space), since Orpheus
+continues music. Each build gives other songs: the variants are drawn anew every time.
+</p>
+
+<hr>
+
+<h2 id="see-also">See also</h2>
+
+<ul>
+<li><a href="midicreator.html">MidiCreator</a> - the same models for a single continuation, a new idea, or new pitches.</li>
+<li><a href="native-models.html">Models on This PC</a> - the models that run inside the editor.</li>
+<li><a href="midipilot-settings.html">MidiPilot Settings and Providers</a> - the provider profiles the language model list is made of.</li>
+</ul>
+
+</main>
+
+<footer class="site-footer">
+    <div class="footer-links">
+        <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
+        <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
+        <a href="docs-index.html">Documentation</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="https://github.com/happytunesai/MidiEditor_AI/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="midipilot.html">MidiPilot</a>
+        <a href="supported-files.html">Supported Files</a>
+        <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes &#x1F3B6;</a>
+    </div>
+    <p class="footer-copy">
+        MidiEditor AI &copy; 2026 &middot;
+        <a href="https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE">License</a>
+        &middot; Made with &#x266A; + &#x1F916;
+        &middot; A <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes</a> project
+    </p>
+</footer>
+
+<button class="scroll-top" id="scrollTopBtn" title="Back to top">&#x2191;</button>
+<script>
+(function() {
+    var btn = document.getElementById('scrollTopBtn');
+    window.addEventListener('scroll', function() {
+        btn.classList.toggle('visible', window.scrollY > 300);
+    });
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+</script>
+<script src="lightbox.js"></script>
+<script src="navigation.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

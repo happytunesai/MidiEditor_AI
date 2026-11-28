@@ -166,6 +166,51 @@
     @media (max-width: 860px) {
         .easter-egg { position: absolute; top: 14px; right: 50px; }
     }
+    /* ---- Feature groups (3.0): a jump bar and one block per area ---- */
+    .feature-nav {
+        display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center;
+        margin: 0 auto 2.5rem;
+    }
+    .feature-nav a {
+        padding: .4rem .95rem; border: 1px solid var(--border); border-radius: 999px;
+        background: var(--bg-card); color: var(--text-muted); text-decoration: none;
+        font-size: .9rem; transition: border-color .2s, color .2s;
+    }
+    .feature-nav a:hover { border-color: var(--accent); color: var(--accent); }
+    .feature-group { margin-bottom: 3rem; scroll-margin-top: 90px; }
+    .feature-group:last-child { margin-bottom: 0; }
+    .feature-group-head {
+        border-bottom: 1px solid var(--border); padding-bottom: .6rem; margin-bottom: 1.1rem;
+    }
+    .feature-group-head h3 {
+        font-size: 1.35rem; margin: 0 0 .25rem; border: none; padding: 0;
+        display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+    }
+    .feature-group-head p { color: var(--text-muted); margin: 0; font-size: .95rem; }
+    .new-pill {
+        font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+        color: #fff; background: linear-gradient(90deg, var(--accent), #7C4DFF);
+        border-radius: 999px; padding: .2rem .6rem;
+    }
+    .feature-group .features-grid {
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem;
+    }
+    @media (min-width: 900px) {
+        .feature-group.cols-2 .features-grid { grid-template-columns: repeat(2, 1fr); }
+        .feature-group.cols-3 .features-grid { grid-template-columns: repeat(3, 1fr); }
+        .feature-group.cols-4 .features-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (min-width: 900px) and (max-width: 1100px) {
+        .feature-group.cols-4 .features-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .feature-group .feature-card { padding: 1.35rem 1.3rem; }
+    .feature-group .feature-card .card-icon { font-size: 1.8rem; margin-bottom: .5rem; }
+    .feature-group .feature-card h3 { font-size: 1.05rem; }
+    .feature-group .feature-card p { font-size: .88rem; }
+    .feature-group-new .feature-card {
+        border-color: rgba(0, 184, 255, .45);
+        background: linear-gradient(160deg, rgba(0, 184, 255, .10), var(--bg-card) 55%);
+    }
 </style>
 
 <!-- Structured data -->
@@ -179,7 +224,7 @@
     "description": "AI-powered MIDI editor with intelligent copilot, Guitar Pro import, FFXIV bard mode, and FluidSynth playback.",
     "url": "https://midieditor-ai.de",
     "downloadUrl": "https://github.com/happytunesai/MidiEditor_AI/releases/latest",
-    "softwareVersion": "2.5.4",
+    "softwareVersion": "3.0.0",
     "license": "https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
@@ -243,19 +288,19 @@
              onerror="this.parentElement.style.display='none';">
     </div>
 
-    <span class="hero-badge">v2.5.4 &middot; Open Source &middot; Windows</span>
+    <span class="hero-badge">v3.0.0 &middot; Open Source &middot; Windows</span>
 
     <h1 class="hero-title">
         The <span class="text-gradient">AI-Powered</span> MIDI Editor
     </h1>
     <p class="hero-subtitle">
-        Compose &bull; Edit &bull; Transform &bull; Play -
-        with an intelligent copilot that understands music.
+        Compose &bull; Edit &bull; Transcribe &bull; Play -
+        with an AI copilot that understands music and MIDI models that write it.
     </p>
 
     <div class="hero-actions">
         <a href="download.html" class="btn btn-primary">
-            &#x2B07; Download v2.5.4
+            &#x2B07; Download v3.0.0
         </a>
         <a href="docs-index.html" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
             &#x1F4D6; Documentation
@@ -277,7 +322,7 @@
                 <span>&#x1F4CB;</span>
                 <span>&#x23F1;</span>
                 <label for="mode-select" class="sr-only">MidiPilot Mode</label>
-                <select class="mode-select" disabled style="margin:0;" id="mode-select"><option>Agent</option><option>Simple</option><option>Compo</option></select>
+                <select class="mode-select" disabled style="margin:0;" id="mode-select"><option>Agent</option><option>Simple</option><option>Creator</option></select>
                 <span style="color:#444; font-size:.95em;" id="token-display">&#x25A0; 0 | 0k &#x1F525; / 1M</span>
                 <span class="spacer" style="flex:1;"></span>
                 <button class="send-btn" id="chat-send">&#x25B6;</button>
@@ -302,124 +347,227 @@
 <div class="container">
     <div class="section-header reveal">
         <h2>&#x2728; Features</h2>
-        <p>Everything you need for MIDI editing - plus an AI that actually helps.</p>
+        <p>Edit, compose, transcribe and arrange MIDI - with an AI copilot and MIDI models that write music.</p>
     </div>
-    <div class="features-grid">
-        <a class="feature-card" href="midipilot.html">
-            <span class="card-icon">&#x1F916;</span>
-            <h3>MidiPilot AI Copilot</h3>
-                <p>27 AI tools, live Agent streaming, provider model refresh, favourites,
-                    and natural language MIDI editing. Compose, harmonize, fix, and refine - just ask.</p>
-        </a>
-        <a class="feature-card" href="mcp-server.html">
-            <span class="card-icon">&#x1F50C;</span>
-            <h3>MCP Server</h3>
-            <p>Drive the editor from Claude Desktop, VS Code or Cursor: the built-in MCP
-               server exposes the same tools MidiPilot uses - list and switch documents,
-               query and edit events, FFXIV tools included - over the Model Context
-               Protocol.</p>
-        </a>
-        <a class="feature-card" href="editor-groups.html">
-            <span class="card-icon">&#x1F5C2;&#xFE0F;</span>
-            <h3>Tabs &amp; Editor Groups</h3>
-            <p>Keep several MIDI files open as tabs and edit two side by side in independent
-               editor groups. Drag tabs between groups, compare with synced scroll, zoom and
-               cursor, and each document keeps its own selection and view.</p>
-        </a>
-        <a class="feature-card" href="collaboration.html">
-            <span class="card-icon">&#x1F91D;</span>
-            <h3>Real-time Collaboration</h3>
-            <p>Co-edit MIDI files live with up to 8 peers over LAN or WAN, peer-to-peer over
-               WebRTC + DTLS. Async PR workflow with smart-paste tokens, optional Discord
-               webhook for sharing, and a 6-second Connection Test diagnostic.</p>
-        </a>
-        <a class="feature-card" href="supported-files.html">
-            <span class="card-icon">&#x1F4C2;</span>
-            <h3>Score &amp; Tab Import</h3>
-            <p>Open Guitar Pro (GP1-GP8), MusicXML (.musicxml / .xml / .mxl),
-               and MuseScore (.mscz / .mscx) files directly - auto-converted to MIDI on open.</p>
-        </a>
-        <a class="feature-card" href="ffxiv-channel-fixer.html">
-            <span class="card-icon">&#x1F3AE;</span>
-            <h3>FFXIV Bard Mode</h3>
-            <p>One-click FFXIV channel fixer for MidiBard2 - deterministic algorithm,
-               no AI needed. Guitar variant switching, range clamping, validation.</p>
-        </a>
-        <a class="feature-card" href="ffxiv-voice-limiter.html">
-            <span class="card-icon">&#x1F39A;&#xFE0F;</span>
-            <h3>FFXIV Voice Limiter</h3>
-            <p>A live analyser for FFXIV bard performances: a toolbar gauge and a voice-load
-               lane show where your arrangement would exceed the game's 16-voice ceiling and
-               be silently degraded - so you can spot and fix hot-spots before you upload.</p>
-        </a>
-        <a class="feature-card" href="auto-fit-voice-load.html">
-            <span class="card-icon">&#x2702;&#xFE0F;</span>
-            <h3>Auto-Fit Voice Load</h3>
-            <p>The action to the analysis: thins overloaded moments and over-dense passages -
-               whole song, one range, or exactly the notes you selected. Per-track intensity,
-               live preview, dry-run first, one undo step. Works on any MIDI file.</p>
-        </a>
-        <a class="feature-card" href="ffxiv-drum-split.html">
-            <span class="card-icon">&#x1F941;</span>
-            <h3>FFXIV Drum Split &amp; Kit Editor</h3>
-            <p>One click turns a GM drum track into named FFXIV percussion tracks, with
-               pitch-mapping kits for instantly playable drums. Build your own kits by
-               duplicating any kit and editing its mappings - with an audio A/B that plays
-               the GM drum and its FFXIV target back to back.</p>
-        </a>
-        <a class="feature-card" href="soundfont.html">
-            <span class="card-icon">&#x1F50A;</span>
-            <h3>FluidSynth &amp; SoundFonts</h3>
-            <p>Built-in FluidSynth synthesizer with multi-SoundFont stacking and per-font
-               gain - high-quality General MIDI playback right inside the editor.</p>
-        </a>
-        <a class="feature-card" href="export-audio.html">
-            <span class="card-icon">&#x1F4BE;</span>
-            <h3>Audio Export</h3>
-            <p>Render your MIDI to WAV, FLAC, OGG, or MP3 (bundled LAME encoder) through the
-               current SoundFont stack - full song or a custom range, with reverb-tail capture
-               and per-channel solo.</p>
-        </a>
-        <a class="feature-card" href="themes.html">
-            <span class="card-icon">&#x1F3A8;</span>
-            <h3>7 Themes &amp; MIDI Visualizer</h3>
-            <p>MidiEditor AI brand, Dark, Light, Classic, Sakura, AMOLED, Material Dark, plus
-               Follow-OS auto-switch. 10 color presets for note bars. Real-time MIDI visualizer
-               for playback.</p>
-        </a>
-        <a class="feature-card" href="lyrics.html">
-            <span class="card-icon">&#x1F3A4;</span>
-            <h3>Lyric Editor &amp; Visualizer</h3>
-            <p>Full lyric timeline with drag, resize, split &amp; merge. Tap-to-sync dialog,
-               SRT/LRC/text import, and a karaoke toolbar widget with real-time color sweep.</p>
-        </a>
-        <a class="feature-card" href="editing-midi-files.html">
-            <span class="card-icon">&#x1F3B9;</span>
-            <h3>Professional Piano Roll</h3>
-            <p>Full-featured piano-roll editor with velocity/CC editing, quantization,
-               copy/paste, recording, multi-track support, and smooth playback scrolling.</p>
-        </a>
-        <a class="feature-card" href="split-channels.html">
-            <span class="card-icon">&#x1F6E0;</span>
-            <h3>Editing Tools &amp; Channel Splitter</h3>
-            <p>Split multi-channel MIDI files into one track per channel with GM names,
-               explode chords, delete overlapping notes, convert pitch bends to discrete notes,
-               plus markers for Program Changes / CC / text events and C3-C6 octave guides.</p>
-        </a>
-        <a class="feature-card" href="commodore-64.html">
-            <span class="card-icon">&#x1F579;&#xFE0F;</span>
-            <h3>Commodore 64 / SID</h3>
-            <p>Open <code>.sid</code> tunes as editable MIDI, then hear them authentically:
-               play the converted MIDI through a C64 SoundFont, or the original SID through the
-               cycle-accurate libsidplayfp engine. A retro SF2/EMU toolbar switch flips between them.</p>
-        </a>
-        <a class="feature-card" href="tempo-conversion.html">
-            <span class="card-icon">&#x23F1;&#xFE0F;</span>
-            <h3>Convert Tempo, Preserve Duration</h3>
-            <p>Re-target a MIDI from one BPM to another while keeping the real-time playback
-               length identical - one atomic, undoable action with Replace / Scale / Events-only
-               modes.</p>
-        </a>
+
+    <nav class="feature-nav reveal" aria-label="Feature groups">
+        <a href="#f-create">&#x1F3BC; Create</a>
+        <a href="#f-ai">&#x1F916; AI Copilot</a>
+        <a href="#f-edit">&#x1F3B9; Edit</a>
+        <a href="#f-ffxiv">&#x1F3AE; FFXIV Bard</a>
+        <a href="#f-sound">&#x1F50A; Sound &amp; Formats</a>
+        <a href="#f-together">&#x1F91D; Together &amp; Looks</a>
+    </nav>
+
+    <div class="feature-group feature-group-new cols-3" id="f-create">
+        <div class="feature-group-head reveal">
+            <h3>&#x1F3BC; Create with MIDI models <span class="new-pill">New in 3.0</span></h3>
+            <p>Models that write the notes themselves - continue your music, plan and build whole songs, turn recordings into MIDI.</p>
+        </div>
+        <div class="features-grid">
+            <a class="feature-card" href="midicreator.html">
+                <span class="card-icon">&#x1F3BC;</span>
+                <h3>MidiCreator</h3>
+                <p>midi-composer and the Orpheus Music Transformer continue a passage, compose inside a frame of
+                   instruments, tempo and key, or give a selection new pitches. Every run returns several
+                   variants to play, compare and insert.</p>
+            </a>
+            <a class="feature-card" href="song-plan.html">
+                <span class="card-icon">&#x1F4DD;</span>
+                <h3>Song Plan</h3>
+                <p>Describe a song in words: a language model plans tempo, key, band and sections - live, section
+                   by section - and the MIDI model builds it into a new tab. Let a score or the language model
+                   pick each variant, or listen and pick yourself.</p>
+            </a>
+            <a class="feature-card" href="midipilot-modes.html#creator-mode">
+                <span class="card-icon">&#x1F3A7;</span>
+                <h3>MidiPilot Creator Mode</h3>
+                <p>Say "bars 9-16 again, with more drive" or "a string part for the intro": MidiPilot steers the
+                   MIDI model, every variant is placed in the document to listen to - on its own or in context -
+                   and you keep one or none. Also from the piano roll's right-click.</p>
+            </a>
+            <a class="feature-card" href="transcribe.html">
+                <span class="card-icon">&#x1F399;&#xFE0F;</span>
+                <h3>Transcribe</h3>
+                <p>Turn a recording into MIDI with the MuScriptor model: tempo and bars detected, several readings
+                   that must agree, the instruments found for you - and a check of the document against the
+                   recording that keeps only what the readings heard.</p>
+            </a>
+            <a class="feature-card" href="native-models.html">
+                <span class="card-icon">&#x1F4E6;</span>
+                <h3>Models on This PC</h3>
+                <p>Download the models from Hugging Face and run them inside the editor - on the processor or the
+                   graphics card, nothing sent anywhere. Every file checked, and a broken download continues where
+                   it stopped.</p>
+            </a>
+            <a class="feature-card" href="resource-monitor.html">
+                <span class="card-icon">&#x1F4C8;</span>
+                <h3>Monitor</h3>
+                <p>Processor, memory, graphics card and video memory while a model works, the model servers, who
+                   holds video memory - and one button that frees the models' memory again.</p>
+            </a>
+        </div>
+    </div>
+
+    <div class="feature-group cols-3" id="f-ai">
+        <div class="feature-group-head reveal">
+            <h3>&#x1F916; AI Copilot</h3>
+            <p>Talk to your MIDI in plain language - in the editor or from your own AI tools.</p>
+        </div>
+        <div class="features-grid">
+            <a class="feature-card" href="midipilot.html">
+                <span class="card-icon">&#x1F9E0;</span>
+                <h3>MidiPilot</h3>
+                <p>Simple, Agent and Creator mode with 40+ tools: compose, harmonize, fix and refine by asking.
+                   Live streaming of text, reasoning and tool steps, attachments, and answers about the editor
+                   itself.</p>
+            </a>
+            <a class="feature-card" href="midipilot-settings.html">
+                <span class="card-icon">&#x1F50C;</span>
+                <h3>Any Provider</h3>
+                <p>OpenAI, Anthropic Claude, Google Gemini, OpenRouter, any OpenAI-compatible endpoint or a local
+                   Ollama model - with provider profiles, model favourites and per-model prompt profiles.</p>
+            </a>
+            <a class="feature-card" href="mcp-server.html">
+                <span class="card-icon">&#x1F517;</span>
+                <h3>MCP Server</h3>
+                <p>Drive the editor from Claude Code, Claude Desktop, VS Code or Cursor: the same tools MidiPilot
+                   uses - documents, events, FFXIV, the MIDI models, the song planner and transcription - over the
+                   Model Context Protocol, with progress reports for long jobs.</p>
+            </a>
+        </div>
+    </div>
+
+    <div class="feature-group cols-3" id="f-edit">
+        <div class="feature-group-head reveal">
+            <h3>&#x1F3B9; Edit</h3>
+            <p>A full piano-roll editor - and the tools that save hours of clicking.</p>
+        </div>
+        <div class="features-grid">
+            <a class="feature-card" href="editing-midi-files.html">
+                <span class="card-icon">&#x1F3B9;</span>
+                <h3>Professional Piano Roll</h3>
+                <p>Velocity and controller lanes, quantization, copy and paste, recording, multi-track editing and
+                   smooth playback scrolling.</p>
+            </a>
+            <a class="feature-card" href="editor-groups.html">
+                <span class="card-icon">&#x1F5C2;&#xFE0F;</span>
+                <h3>Tabs &amp; Editor Groups</h3>
+                <p>Several files as tabs, two side by side, synced scroll, zoom and cursor for comparing - every
+                   document keeps its own selection and view.</p>
+            </a>
+            <a class="feature-card" href="split-channels.html">
+                <span class="card-icon">&#x1F6E0;</span>
+                <h3>Editing Tools</h3>
+                <p>Split channels into tracks, explode chords, glue, strum, delete overlaps, pitch bends to notes,
+                   markers and octave guides.</p>
+            </a>
+            <a class="feature-card" href="tempo-conversion.html">
+                <span class="card-icon">&#x23F1;&#xFE0F;</span>
+                <h3>Tempo Tools</h3>
+                <p>Re-target a song to another BPM at the same real length, thin tempo maps, and shape tempo
+                   transitions as curves.</p>
+            </a>
+            <a class="feature-card" href="lyrics.html">
+                <span class="card-icon">&#x1F3A4;</span>
+                <h3>Lyric Editor &amp; Visualizer</h3>
+                <p>A lyric timeline with drag, split and merge, tap-to-sync, SRT/LRC import and a karaoke widget
+                   with a live colour sweep.</p>
+            </a>
+            <a class="feature-card" href="playback.html">
+                <span class="card-icon">&#x25B6;&#xFE0F;</span>
+                <h3>Playback &amp; Recording</h3>
+                <p>Speed control, metronome, mute and solo per track or channel, recording from a MIDI keyboard, and
+                   a retro time display for bars, time or ticks.</p>
+            </a>
+        </div>
+    </div>
+
+    <div class="feature-group cols-4" id="f-ffxiv">
+        <div class="feature-group-head reveal">
+            <h3>&#x1F3AE; FFXIV Bard</h3>
+            <p>From any MIDI file to a performance the game plays as written.</p>
+        </div>
+        <div class="features-grid">
+            <a class="feature-card" href="ffxiv-channel-fixer.html">
+                <span class="card-icon">&#x1F3AE;</span>
+                <h3>Channel Fixer</h3>
+                <p>One click to MidiBard-ready channels - deterministic, no AI needed: guitar switches, ranges and
+                   validation, with a Preserve mode for finished arrangements.</p>
+            </a>
+            <a class="feature-card" href="ffxiv-voice-limiter.html">
+                <span class="card-icon">&#x1F39A;&#xFE0F;</span>
+                <h3>Voice Limiter</h3>
+                <p>A toolbar gauge and a voice-load lane show where the game's 16-voice ceiling would drop notes -
+                   before you upload.</p>
+            </a>
+            <a class="feature-card" href="auto-fit-voice-load.html">
+                <span class="card-icon">&#x2702;&#xFE0F;</span>
+                <h3>Auto-Fit Voice Load</h3>
+                <p>Thins overloaded moments for the whole song, a range or a selection - per-track intensity, live
+                   preview, one undo step.</p>
+            </a>
+            <a class="feature-card" href="ffxiv-drum-split.html">
+                <span class="card-icon">&#x1F941;</span>
+                <h3>Drum Split &amp; Kit Editor</h3>
+                <p>A GM drum track becomes named FFXIV percussion tracks; build your own kits with an audio A/B of
+                   every mapping.</p>
+            </a>
+        </div>
+    </div>
+
+    <div class="feature-group cols-4" id="f-sound">
+        <div class="feature-group-head reveal">
+            <h3>&#x1F50A; Sound &amp; Formats</h3>
+            <p>Hear it properly, open what you have, export what you need.</p>
+        </div>
+        <div class="features-grid">
+            <a class="feature-card" href="soundfont.html">
+                <span class="card-icon">&#x1F50A;</span>
+                <h3>FluidSynth &amp; SoundFonts</h3>
+                <p>A built-in synthesizer with stacked SoundFonts and per-font gain - General MIDI playback right in
+                   the editor.</p>
+            </a>
+            <a class="feature-card" href="export-audio.html">
+                <span class="card-icon">&#x1F4BE;</span>
+                <h3>Audio Export</h3>
+                <p>WAV, FLAC, OGG or MP3 through the current SoundFonts or any MIDI output - the whole song or a
+                   range, with the reverb tail.</p>
+            </a>
+            <a class="feature-card" href="supported-files.html">
+                <span class="card-icon">&#x1F4C2;</span>
+                <h3>Score &amp; Tab Import, MusicXML Export</h3>
+                <p>Open Guitar Pro (GP1-GP8), MusicXML and MuseScore files as MIDI, and export to MusicXML for
+                   notation programs.</p>
+            </a>
+            <a class="feature-card" href="commodore-64.html">
+                <span class="card-icon">&#x1F579;&#xFE0F;</span>
+                <h3>Commodore 64 / SID</h3>
+                <p>Open <code>.sid</code> tunes as editable MIDI and hear them through a C64 SoundFont or the
+                   original chip, emulated cycle by cycle.</p>
+            </a>
+        </div>
+    </div>
+
+    <div class="feature-group cols-2" id="f-together">
+        <div class="feature-group-head reveal">
+            <h3>&#x1F91D; Together &amp; Looks</h3>
+            <p>Work on a song with friends, and make the editor your own.</p>
+        </div>
+        <div class="features-grid">
+            <a class="feature-card" href="collaboration.html">
+                <span class="card-icon">&#x1F91D;</span>
+                <h3>Real-time Collaboration</h3>
+                <p>Co-edit live with up to 8 peers over LAN or WAN, peer-to-peer and encrypted - plus an async
+                   review workflow, Discord sharing and a connection test.</p>
+            </a>
+            <a class="feature-card" href="themes.html">
+                <span class="card-icon">&#x1F3A8;</span>
+                <h3>7 Themes &amp; MIDI Visualizer</h3>
+                <p>Seven themes with Follow-OS switching, ten note colour presets and a real-time visualizer for
+                   playback.</p>
+            </a>
+        </div>
     </div>
 </div>
 </section>
@@ -436,6 +584,32 @@
             <div class="showcase-slide">
                 <img src="midipilot_ai_OG.png" alt="MidiEditor AI - The AI-Powered MIDI Editor" width="1200" height="630" loading="lazy">
                 <div class="slide-caption">MidiEditor AI - The AI-Powered MIDI Editor</div>
+            </div>
+            <div class="showcase-slide">
+                <video autoplay loop muted playsinline loading="lazy" aria-label="Song Plan build">
+                    <source src="screenshots/song-plan-build.webm" type="video/webm">
+                </video>
+                <div class="slide-caption">Song Plan - describe a song, a language model plans it, the MIDI model writes it section by section</div>
+            </div>
+            <div class="showcase-slide">
+                <img src="screenshots/song-plan-pick.png" alt="Pick a Variant window during a Song Plan build" width="1904" height="1072" loading="lazy">
+                <div class="slide-caption">Pick a Variant - listen in context, the score explains every variant, the language model suggests one</div>
+            </div>
+            <div class="showcase-slide">
+                <video autoplay loop muted playsinline loading="lazy" aria-label="MidiCreator continuing a piece">
+                    <source src="screenshots/midicreator-continue.webm" type="video/webm">
+                </video>
+                <div class="slide-caption">MidiCreator - continue your music with MIDI-generation models running on this PC</div>
+            </div>
+            <div class="showcase-slide">
+                <video autoplay loop muted playsinline loading="lazy" aria-label="MidiPilot Creator mode">
+                    <source src="screenshots/midipilot-creator-mode.webm" type="video/webm">
+                </video>
+                <div class="slide-caption">MidiPilot Creator Mode - describe bars in words, a MIDI model writes them, you keep the variant you like</div>
+            </div>
+            <div class="showcase-slide">
+                <img src="screenshots/transcribe-result.png" alt="A recording transcribed into MIDI" width="1904" height="1072" loading="lazy">
+                <div class="slide-caption">Transcribe - a recording becomes MIDI on this PC, one track per instrument, with tempo and bars found</div>
             </div>
             <div class="showcase-slide">
                 <video autoplay loop muted playsinline loading="lazy" aria-label="Auto-Fit Voice Load selection workflow">
@@ -467,24 +641,6 @@
                     <img src="screenshots/MidiPilot_Agent_run.gif" alt="MidiPilot Agent Run" width="1917" height="1057" loading="lazy">
                 </video>
                 <div class="slide-caption">MidiPilot Agent Mode - Multi-step AI composition in action</div>
-            </div>
-            <div class="showcase-slide">
-                <video autoplay loop muted playsinline loading="lazy" aria-label="MidiPilot GPT-5.4 streaming in Material Dark">
-                    <source src="screenshots/midieditor_ai_gpt54_streaming_material_dark.webm" type="video/webm">
-                </video>
-                <div class="slide-caption">MidiPilot GPT-5.4 Streaming - Live Agent feedback in Material Dark</div>
-            </div>
-            <div class="showcase-slide">
-                <video autoplay loop muted playsinline loading="lazy" aria-label="MidiPilot GPT-5.5 streaming via Responses API">
-                    <source src="screenshots/midieditor_ai_gpt55_streaming_nosound.webm" type="video/webm">
-                </video>
-                <div class="slide-caption">MidiPilot GPT-5.5 Streaming - Responses API with serial tool calls and low reasoning effort</div>
-            </div>
-            <div class="showcase-slide">
-                <video autoplay loop muted playsinline loading="lazy" aria-label="MidiPilot Gemini 3.1 streaming">
-                    <source src="screenshots/midieditor_ai_gemini_31_streaming.webm" type="video/webm">
-                </video>
-                <div class="slide-caption">MidiPilot Gemini 3.1 Streaming - Thought summaries and Agent steps</div>
             </div>
             <div class="showcase-slide">
                 <video autoplay loop muted playsinline loading="lazy" aria-label="FFXIV Channel Fixer">
@@ -586,6 +742,12 @@
             <button class="dot" aria-label="Slide 15"></button>
             <button class="dot" aria-label="Slide 16"></button>
             <button class="dot" aria-label="Slide 17"></button>
+            <button class="dot" aria-label="Slide 18"></button>
+            <button class="dot" aria-label="Slide 19"></button>
+            <button class="dot" aria-label="Slide 20"></button>
+            <button class="dot" aria-label="Slide 21"></button>
+            <button class="dot" aria-label="Slide 22"></button>
+            <button class="dot" aria-label="Slide 23"></button>
         </div>
     </div>
 </div>
@@ -620,7 +782,7 @@
 <div class="container">
     <div class="stats-bar reveal">
         <div class="stat-item">
-            <span class="stat-number text-gradient" data-target="15" data-suffix="+">0</span>
+            <span class="stat-number text-gradient" data-target="40" data-suffix="+">0</span>
             <span class="stat-label">AI Tools</span>
         </div>
         <div class="stat-item">
@@ -632,7 +794,7 @@
             <span class="stat-label">Themes</span>
         </div>
         <div class="stat-item">
-            <span id="stat-bugfixes" class="stat-number text-gradient" data-target="170" data-suffix="+">0</span>
+            <span id="stat-bugfixes" class="stat-number text-gradient" data-target="335" data-suffix="+">0</span>
             <span class="stat-label">Bugfixes</span>
         </div>
         <div class="stat-item">
@@ -649,18 +811,23 @@
     <div class="section-header reveal">
         <h2>&#x1F195; What&rsquo;s New</h2>
     </div>
+    <!-- version-refs: off - hand-written for one release, build_changelog.py leaves it alone -->
     <div class="whats-new reveal">
         <span class="latest-badge">Latest</span>
-        <h3>v2.5.4 - November 2026</h3>
-        <p class="whats-new-subtitle">Claude in MidiPilot</p>
+        <h3>v3.0.0</h3>
+        <p class="whats-new-subtitle">MidiCreator, Song Plan &amp; Transcribe</p>
         <ul>
-            <li><strong>Claude as a MidiPilot provider</strong> - pick <em>Anthropic Claude</em> in Settings &rarr; MidiPilot AI or in the MidiPilot footer and use Claude's models (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2 and older ones) in Simple and Agent mode. Text, reasoning summaries and tool calls stream live.</li>
-            <li><strong>Works with the API credits of a Claude Max or Team plan</strong> - link a Console organization to your plan on claude.ai (Settings &rarr; Billing) and paste an API key of that organization: MidiPilot then runs on the plan's monthly API credits.</li>
-            <li><strong>Long Agent runs stay affordable</strong> - the tool list, the system prompt and the conversation so far are cached, so every further step pays the full price only for what it adds.</li>
-            <li><strong>Token limit matched to today's models</strong> - Settings &rarr; MidiPilot AI offers <em>Automatic</em> or steps up to 128,000 tokens and shows what the selected model can write. The limit now works with OpenAI's GPT-5 models in Simple mode, and Gemini's Agent mode uses the model's full 65,536 tokens.</li>
+            <li><strong>MidiCreator</strong> - MIDI-generation models write the notes: midi-composer and the Orpheus Music Transformer continue a passage, compose inside a frame of instruments, tempo and key, or give a selection new pitches. Every run returns several variants to play and compare.</li>
+            <li><strong>Song Plan</strong> - describe a song in words; a language model plans it live and the MIDI model builds it section by section into a new tab. Pick each variant yourself after listening, alone or in context.</li>
+            <li><strong>Transcribe</strong> - recordings become MIDI with the MuScriptor model: tempo and bars, several readings that must agree, the instruments found for you, and a check against the recording.</li>
+            <li><strong>MidiPilot Creator mode</strong> - describe bars ("again, with more drive", "a string part for the intro") and keep the variant you like; right-click selected notes or the timeline to start.</li>
+            <li><strong>Models on this PC</strong> - download the models from Hugging Face and run them inside the editor on the processor or the graphics card; checked downloads that resume, and a Monitor tab.</li>
+            <li><strong>For MCP clients</strong> - the MIDI models, the song planner and transcription as tools, with progress reports for jobs that take minutes.</li>
+            <li><strong>Your ChatGPT plan in MidiPilot</strong> - <em>Continue with ChatGPT</em> signs in with your ChatGPT account, so MidiPilot runs on your plan instead of an API key; one switch chooses plan or key, and the panel shows which one is in use.</li>
         </ul>
         <a href="changelog.html" class="changelog-link">View Full Changelog &rarr;</a>
     </div>
+    <!-- version-refs: on -->
 </div>
 </section>
 
@@ -677,6 +844,10 @@
         </thead>
         <tbody>
             <tr><td>AI Copilot (MidiPilot)</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
+            <tr><td>MIDI-generation models (MidiCreator)</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
+            <tr><td>Whole songs from a description (Song Plan)</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
+            <tr><td>Audio to MIDI (Transcribe)</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
+            <tr><td>AI models running on your PC</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
             <tr><td>Guitar Pro Import (GP1-GP8)</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
             <tr><td>FFXIV Bard Mode</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
             <tr><td>FluidSynth Playback</td><td><span class="cross">&#x2716;</span></td><td><span class="check">&#x2714;</span></td></tr>
@@ -716,7 +887,7 @@
     </div>
     <div class="hero-actions reveal" style="margin-bottom: 1.5rem;">
         <a href="download.html" class="btn btn-primary" style="font-size: 1.15rem; padding: 1rem 2.5rem;">
-            &#x2B07; Download MidiEditor AI v2.5.4
+            &#x2B07; Download MidiEditor AI v3.0.0
         </a>
     </div>
     <p class="reveal" style="color: var(--text-muted); font-size: .9rem;">
@@ -735,6 +906,7 @@
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>

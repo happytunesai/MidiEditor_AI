@@ -1,0 +1,415 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MidiCreator | MidiEditor AI Manual</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1020">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="audio.css">
+<style>
+.screenshot-single { text-align: center; margin: 1.5rem 0; }
+.screenshot-single img,
+.screenshot-single video { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+.caption { text-align: center; color: var(--text-muted); font-style: italic; margin-top: 0.5rem; font-size: 0.9rem; }
+.info-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; }
+.info-table th, .info-table td { padding: 0.6rem 0.8rem; border: 1px solid var(--border); text-align: left; }
+.info-table th { background: var(--bg-secondary); font-weight: 600; }
+.info-table tr:nth-child(even) td { background: var(--table-alt); }
+.highlight-box {
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    border-radius: 0 8px 8px 0;
+}
+.highlight-box p { margin: 0; }
+</style>
+</head>
+<body>
+<nav class="site-nav" role="navigation" aria-label="Main navigation">
+<div class="container">
+    <a href="index.html" class="nav-brand">
+        <img class="brand-logo" src="Midieditor-ai_banner_w.png" alt="MidiEditor AI">
+    </a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">&#x2630;</button>
+    <ul class="nav-links">
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#showcase">Showcase</a></li>
+        <li class="nav-dropdown">
+            <span class="nav-dropdown-trigger active">Docs &#x25BE;</span>
+            <div class="nav-dropdown-menu">
+                <a href="docs-index.html">Manual Overview</a>
+                <a href="midipilot.html">MidiPilot AI</a>
+                <a href="prompt-examples.html">Prompt Examples</a>
+                <a href="ffxiv-channel-fixer.html">FFXIV Channel Fixer</a>
+                <a href="ffxiv-playability.html">Check FFXIV Playability</a>
+                <a href="ffxiv-drum-split.html">FFXIV Drum Split</a>
+                <a href="ffxiv-voice-limiter.html">FFXIV Voice Limiter</a>
+                <a href="auto-fit-voice-load.html">Auto-Fit Voice Load</a>
+                <a href="tempo-conversion.html">Convert Tempo</a>
+                <a href="supported-files.html">Supported Files</a>
+                <a href="themes.html">Themes &amp; Appearance</a>
+                <a href="lyrics.html">Lyric Editor</a>
+                <a href="soundfont.html">SoundFonts &amp; FluidSynth</a>
+                <a href="shortcuts.html">Keyboard Shortcuts</a>
+                <a href="mcp-server.html">MCP Server</a>
+                <a href="setup.html">Setup &amp; Installation</a>
+            </div>
+        </li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="https://github.com/happytunesai/MidiEditor_AI" target="_blank" rel="noopener noreferrer">GitHub &#x2197;</a></li>
+        <li><a href="download.html" class="nav-cta">&#x2B07; Download</a></li>
+    </ul>
+</div>
+</nav>
+
+<!-- Navigation injected by navigation.js -->
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<main id="main-content">
+
+<h1 id="midicreator">&#x1F3BC; MidiCreator</h1>
+
+<p>
+<b>MidiCreator</b> writes music with MIDI-generation models. It continues the music you already have,
+composes something new inside a frame you set, or gives selected notes new pitches. Every run returns
+several variants, so you listen, compare and keep the one you like.
+</p>
+
+<hr>
+
+<h2 id="overview">What it is, and where to find it</h2>
+
+<p>
+MidiPilot is a language model that edits your file with tools. The models behind MidiCreator are of a
+different kind: they are trained on MIDI files and write the notes themselves. They read no text - you
+steer them with the music you give them and with the settings on the panel.
+</p>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the tab <b>MidiCreator</b> of the MidiPilot dock, next to <b>MidiPilot</b>,
+<b>Song Plan</b>, <b>Transcribe</b> and <b>Monitor</b>. Three right-click entries lead there with the
+position already set: <b>Continue from Here with MidiCreator&hellip;</b> on the ruler, and
+<b>Continue Selection with MidiCreator&hellip;</b> and <b>Re-pitch Selection with Orpheus&hellip;</b> on
+selected notes.</p>
+</div>
+
+<div class="screenshot-single">
+<a href="screenshots/midicreator-tab.png" class="lightbox-link"><img src="screenshots/midicreator-tab.png" class="lightbox-thumb" style="max-width:480px; width:auto;" alt="The MidiCreator tab after a Continue run: a native Orpheus model chosen, Continue from the 8 bars before the cursor in bar 13, the generation knobs, and the variant list with v5 selected" loading="lazy"></a>
+<p class="caption">After a Continue run: one line per variant with its new notes and bars, one selected for listening.</p>
+</div>
+
+<p>The panel has three modes:</p>
+
+<table class="info-table">
+<tr><th>Mode</th><th>What the model gets</th><th>What you get</th></tr>
+<tr><td><b>Continue</b></td><td>A stretch of your music - the selected notes or the bars before the cursor</td><td>Variants that carry on after it, in its key, meter, tempo and instruments</td></tr>
+<tr><td><b>Compose new</b></td><td>A frame: instruments, drum kit, tempo, meter and key</td><td>Variants of a new piece inside that frame</td></tr>
+<tr><td><b>Re-pitch</b></td><td>The selected notes and the music around them</td><td>The same notes with new pitches - rhythm, lengths, velocities and instruments stay</td></tr>
+</table>
+
+<hr>
+
+<h2 id="models">Choosing a model</h2>
+
+<p>
+The <b>Model</b> list holds everything MidiCreator can run:
+</p>
+
+<ul>
+<li><b>midi-composer</b> (skytnt) on its Hugging Face Space - 8 variants per run. It takes tempo, meter,
+key, instruments and a drum kit directly, and a seed makes a run repeatable. Fine-tuned variants for
+J-pop and Touhou game music are in the same list.</li>
+<li><b>Orpheus Music Transformer</b> (Project Los Angeles) on its Space - 10 variants per run. It reads a
+longer stretch of the song and is the strongest choice for continuing one. It works in milliseconds,
+not beats; its notes are put on the song's own grid - sixteenths when the song keeps to sixteenths.</li>
+<li><b>Models on this PC</b> - every entry ending in <b>(native)</b> runs inside the editor. Nothing is
+sent anywhere and no quota is spent. <b>Models&hellip;</b> next to the list downloads them; see
+<a href="native-models.html">Models on This PC</a>.</li>
+</ul>
+
+<p>
+<b>Check</b> asks the Space whether it is running and reads its current models. Whether the models on
+this PC run on the processor or the graphics card is set in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>; the line at the bottom of
+the tab names it. With a model on this PC chosen, the tab does not contact the Space on its own - only
+<b>Check</b> does.
+</p>
+
+<p>
+The model chosen here counts the moment it is chosen: MidiPilot's Creator mode and the generator tools
+of MidiPilot and MCP clients run it whenever they name no model of their own. While a run works, the
+status line names the model and where it runs - <i>this PC</i>, or the Space or server it goes to - and
+the result says the same.
+</p>
+
+<hr>
+
+<h2 id="continue">Continue</h2>
+
+<p>
+In <b>Continue</b> the music itself is the prompt. The model hears it and goes on, keeping key, meter,
+tempo, instruments, rhythm and density.
+</p>
+
+<ul>
+<li><b>Selection</b> - the selected notes are the prompt; the model continues after the last of them.
+The selection is read when you click <b>Generate</b>.</li>
+<li><b>Bars before the cursor</b> - the given number of bars before the cursor are the prompt. Move the
+cursor, or right-click the ruler and choose <b>Continue from Here with MidiCreator&hellip;</b>.</li>
+</ul>
+
+<p>
+The line under the options says what will be sent, for example
+<i>Cursor in bar 17: the 8 bars before it are the prompt</i>. A prompt that is longer than the model
+can read is shortened from the front by whole bars, and the status line says by how many. On the
+processor the Orpheus models read about a third of what they read on a graphics card, so more bars are
+left out there.
+</p>
+
+<hr>
+
+<h2 id="compose">Compose new</h2>
+
+<p>
+<b>Compose new</b> starts from nothing but a frame:
+</p>
+
+<table class="info-table">
+<tr><th>Setting</th><th>What it sets</th></tr>
+<tr><td><b>Instruments</b></td><td>The instruments of the piece, up to 15. Their number is the number of voices. <b>Filter instruments&hellip;</b> narrows the list, <b>From document</b> checks the instruments the open document uses, <b>Clear</b> unchecks all. With none checked the model chooses.</td></tr>
+<tr><td><b>Drums</b></td><td>The drum kit, or <b>None</b></td></tr>
+<tr><td><b>Tempo</b></td><td>The tempo the model is asked for. All the way down is <b>auto</b>: the model chooses.</td></tr>
+<tr><td><b>Meter</b></td><td>The time signature, or <b>auto</b></td></tr>
+<tr><td><b>Key</b></td><td>The key, or <b>auto</b></td></tr>
+</table>
+
+<p>
+The lists are part of the editor: the 128 General MIDI instruments, and the drum kits, meters and keys
+the models were trained with. They are there offline and with a model on this PC, and each instrument
+reaches the model as its General MIDI program. A run on a Space checks the frame against that Space's
+own lists and says what it does not accept.
+</p>
+
+<hr>
+
+<h2 id="repitch">Re-pitch</h2>
+
+<p>
+<b>Re-pitch</b> keeps a passage and changes only its notes' pitches. Select the notes, choose a native
+Orpheus model, and click <b>Generate</b>: Orpheus hears the bars before the selection and everything
+that plays along with it, and proposes new pitches for exactly the selected notes. Rhythm, lengths,
+velocities and instruments stay as they are. The right-click entry <b>Re-pitch Selection with
+Orpheus&hellip;</b> on selected notes opens the tab with Re-pitch and the selection already set.
+</p>
+
+<p>
+<b>Bars before the selection the model hears</b> sets how much of the music leading up to the passage
+Orpheus listens to. Each variant in the list says how many of the pitches it changed.
+</p>
+
+<p>
+When another model was chosen, Re-pitch switches to the first native Orpheus model and the status line
+says which one is the chosen model now. When the selection is longer than one run can read, the bars
+at its front are left out: the status line says how many of the selected notes reach the model, and
+the others keep their pitches.
+</p>
+
+<hr>
+
+<h2 id="generation">Generation settings</h2>
+
+<table class="info-table">
+<tr><th>Knob</th><th>What it does</th></tr>
+<tr><td><b>Length</b></td><td>The number of MIDI events to generate. More events give a longer result and take longer.</td></tr>
+<tr><td><b>Temperature</b></td><td>How freely the model chooses: lower stays closer to the prompt and the style, higher takes more chances.</td></tr>
+<tr><td><b>Top-p</b></td><td>Only the most likely next events that together reach this share are considered.</td></tr>
+<tr><td><b>Top-k</b></td><td>Only this many of the most likely next events are considered.</td></tr>
+<tr><td><b>Seed</b></td><td><b>random</b> gives new variants every time. With a fixed seed the same settings and the same prompt give the same variants again - change one knob and compare.</td></tr>
+</table>
+
+<p>
+<b>Generate</b> starts the run, <b>Cancel</b> stops waiting for it. The status line reports the job,
+the number of variants, the time it took and the seed that was used. When a Space or server answers
+with an error, the status line says what it means and what to do - for example that the address is
+not found, that the token was refused, or that a Space is busy or still starting and the run can be
+tried again shortly.
+</p>
+
+<hr>
+
+<h2 id="variants">Variants</h2>
+
+<p>
+A finished run of this tab fills the <b>Variants</b> list - one line per variant with its number of
+new notes and the bars it covers. The list keeps its variants while other runs come and go: a run
+that fails or is cancelled leaves them, and so does a run MidiPilot, an MCP client or the Song Plan
+starts. The box above the list names every run that is kept - this tab's, MidiPilot's, each MCP
+client's, the Song Plan's and MidiPilot Creator's - with the one the list shows selected; choose
+another one to see its variants. A run of MidiPilot or an MCP client fills the list by itself only
+when it is empty.
+</p>
+
+<ul>
+<li><b>Play</b> plays the selected variant on its own, with the instruments the model gave it. A
+Continue variant starts with the bars it continued from, so you hear how it carries on.
+<b>Play New Part</b> plays only what is new - from where the source ended, or from the first new note
+when the model began a little earlier. <b>Stop</b> ends it. Nothing is added to a document for
+this.</li>
+<li><b>Open as tab</b> (or a double-click) opens the variant as a new untitled document to listen
+to. The tab is named with the model that wrote it, for example
+<i>MidiCreator #7 v1.orpheus-medium-4bit.mid</i>, and <b>Save</b> suggests that name.</li>
+<li><b>Insert into source</b> adds the new notes of a Continue variant to the document the prompt came
+from, into the tracks that play those channels in the prompt's bars - the same way the Song Plan and
+MidiPilot's Creator mode write. With <b>As new tracks</b> ticked, each channel's new notes go into a
+new track instead, named after the track they continue. A new note is left out where a note of the
+same key already starts, and a note still sounding where a new one of its pitch starts ends there.
+The status line says when the new part begins before the bar where the prompt ended. It is one undo
+step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> removes the variant again.</li>
+<li><b>Apply to source</b> gives the notes the Re-pitch run was made for - the ones selected when it
+started, whatever is selected now - the pitches of a Re-pitch variant. A new pitch that another note
+of the chord already has stays out. It is one undo step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> restores the old
+pitches.</li>
+</ul>
+
+<p>
+Insert and Apply are off for the runs of the Song Plan and of MidiPilot's Creator mode: those placed
+their variant themselves, and inserting it again would put it in twice. Open such a variant as a tab
+to look at it.
+</p>
+
+<p>
+To grow a piece, insert a variant and continue again from its end: each step goes into the same
+tracks.
+</p>
+
+<p>
+While the Song Plan builds a song, the generator belongs to the build until it is done or stopped -
+also while it waits for you to pick a variant - so <b>Generate</b> answers that a song is being built.
+Runs on a Space and a transcription can run side by side; only a model on this PC and a transcription
+wait for each other, because both use this PC's processor or graphics card.
+</p>
+
+<p>
+To describe bars in words instead of setting the knobs, use MidiPilot's
+<a href="midipilot-modes.html#creator-mode">Creator mode</a>: it uses the model chosen here, places
+every variant in the document for listening, and lets you keep one.
+</p>
+
+<div class="screenshot-single">
+<video controls autoplay loop muted playsinline preload="metadata" style="width:100%; max-width:1200px; height:auto; display:block; margin:0 auto; background:#000;" aria-label="Continue from Here with MidiCreator on the ruler, Generate, listening to two variants with Play New Part, then Insert into source and the new notes in the piano roll">
+  <source src="screenshots/midicreator-continue.webm" type="video/webm">
+  Sorry, your browser doesn't support embedded video. <a href="screenshots/midicreator-continue.webm">Download the clip</a>.
+</video>
+<p class="caption">Right-click the ruler at the end of the music, generate, listen to the new part of two variants and insert one - the piece carries on.</p>
+</div>
+
+<hr>
+
+<h2 id="connection">Connection and account</h2>
+
+<p>
+What you set once lives in <a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>,
+so the tab keeps only what you choose for a run. One line at the bottom of the tab shows it:
+</p>
+
+<ul>
+<li><b>Servers</b> - where the Space models run: the public Hugging Face Spaces, or the server of a
+local copy you entered. The address of a Space's page on Hugging Face (huggingface.co/spaces/...) can
+be entered as well; it is turned into the Space's own address. A local copy of an older Gradio
+version, which serves its functions without the <code>/gradio_api</code> part of the address, works
+too.</li>
+<li><b>Account</b> - whose Hugging Face token the runs on a Space carry: the provider profile chosen in
+the settings, or <i>anonymous</i>. Without a token the runs count against the small anonymous GPU
+quota; with one they count against your own account.</li>
+<li><b>AI tools</b> - whether MidiPilot and MCP clients may use the generator and the transcriber.</li>
+<li><b>Models on this PC</b> - whether they run on the processor or the graphics card.</li>
+</ul>
+
+<p>
+<b>Settings&hellip;</b> at the end of the line opens that settings page. A change there shows in the
+line at once; a generation that is already running keeps its server and its token, the next one uses
+the new ones.
+</p>
+
+<p>
+With a Space model, the prompt material - the selection or the bars - is sent to that server. With a
+model on this PC nothing leaves the machine.
+</p>
+
+<hr>
+
+<h2 id="ai-tools">Letting MidiPilot and MCP clients generate</h2>
+
+<p>
+The box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a> hands the generator to the
+AI: MidiPilot's Agent mode and connected MCP clients get tools to
+start a generation, look at the variants, apply one, build a whole song from a plan, and transcribe a
+recording - together with a guide on how to steer the models. See
+<a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>.
+</p>
+
+<p>
+A request like <i>"continue the song by eight bars and pick the variant that keeps the bass line"</i>
+then runs in the chat: the AI generates, reads the variants, and inserts the one that fits.
+</p>
+
+<hr>
+
+<h2 id="see-also">See also</h2>
+
+<ul>
+<li><a href="song-plan.html">Song Plan</a> - a whole song from a description, built section by section with these models.</li>
+<li><a href="native-models.html">Models on This PC</a> - downloading the models that run inside the editor.</li>
+<li><a href="transcribe.html">Transcribe</a> - turning a recording into MIDI.</li>
+<li><a href="resource-monitor.html">Monitor</a> - what the local models use of the processor, memory and graphics card.</li>
+<li><a href="midipilot-settings.html#midi-models">MIDI Models settings</a> - servers, Hugging Face account, AI tools and device.</li>
+<li><a href="midipilot-settings.html">MidiPilot Settings and Providers</a> - where the Hugging Face profile and its token live.</li>
+</ul>
+
+</main>
+
+<footer class="site-footer">
+    <div class="footer-links">
+        <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
+        <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
+        <a href="docs-index.html">Documentation</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="https://github.com/happytunesai/MidiEditor_AI/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="midipilot.html">MidiPilot</a>
+        <a href="supported-files.html">Supported Files</a>
+        <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes &#x1F3B6;</a>
+    </div>
+    <p class="footer-copy">
+        MidiEditor AI &copy; 2026 &middot;
+        <a href="https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE">License</a>
+        &middot; Made with &#x266A; + &#x1F916;
+        &middot; A <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes</a> project
+    </p>
+</footer>
+
+<button class="scroll-top" id="scrollTopBtn" title="Back to top">&#x2191;</button>
+<script>
+(function() {
+    var btn = document.getElementById('scrollTopBtn');
+    window.addEventListener('scroll', function() {
+        btn.classList.toggle('visible', window.scrollY > 300);
+    });
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+</script>
+<script src="lightbox.js"></script>
+<script src="navigation.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

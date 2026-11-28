@@ -1,0 +1,34 @@
+{
+  "about": "Where the editor's tempo and bars differ on purpose from the Python originals. beats.json stays what make_beat_golden.py writes; a case named here is checked against these expectations instead (test_beat_grid).",
+  "midi": [
+    {
+      "name": "excerpt_fixed",
+      "why": "One tempo and no meter: the original only adds headroom in whole beats from second 0 (bar offset 0.3571 = one beat), so the file's beat lines miss the tracked beats by 0.064 beat. The editor delays the music until the tracked beat at 0.38 s sits on a beat line: 0.38 + 0.3343 = 2 beats at 168.005 BPM. Every note keeps its time in the recording, later by the new offset.",
+      "bar_offset": 0.334265
+    },
+    {
+      "name": "excerpt_bpm_90",
+      "why": "The same with a tempo given by hand (90 BPM, a beat of 0.6667 s): the original delays by one whole beat (0.6667), the editor by 0.2867 so that the first tracked beat (0.38 s) sits on a beat line (0.6667 s).",
+      "bar_offset": 0.286667
+    },
+    {
+      "name": "empty",
+      "why": "One tempo for a steady piece: the original takes the grid's place from the one tracked beat the first downbeat sits on (1.4058 s, a beat with 4 ms of jitter). The editor takes it from the line through all the beats (1.4015 s at that beat), so the bar offset changes with it.",
+      "first_downbeat": 1.4014752037582148,
+      "bar_offset": 0.598411
+    }
+  ],
+  "downbeats": [
+    {
+      "name": "song_default",
+      "grid": "song",
+      "why": "The original counts every bar from the first downbeat. In this recording the tracker loses three beats near 2:40 and two more near 4:20, so from there on its downbeats sit on beat 2 and then on beat 4 of the original's bars (86 of 176 downbeats on a bar line). The editor follows the downbeats: one bar of five beats and one of two bring the bar lines back onto them.",
+      "meter_changes": [[364, 5], [369, 4], [569, 2], [571, 4]],
+      "bar_shifts": [[92, 5, 169.14], [143, 2, 264.83]],
+      "tempo_changes": 31,
+      "bar_offset": 0.947065,
+      "downbeats_on_bar_lines": 159,
+      "downbeats_on_bar_lines_original": 86
+    }
+  ]
+}

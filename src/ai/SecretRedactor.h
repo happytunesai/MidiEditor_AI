@@ -3,6 +3,7 @@
 
 #include <QRegularExpression>
 #include <QString>
+#include <QStringList>
 
 /**
  * \file SecretRedactor.h
@@ -47,12 +48,53 @@ inline QString redactSecrets(const QString &text, const QString &apiKey = QStrin
         out.replace(apiKey, QStringLiteral("***"));
 
     // Catches the key even when it is not the configured one (a profile key,
-    // a stale request still in flight) and covers the common spellings.
+    // a stale request still in flight) and covers the common spellings. The
+    // OAuth names (code, state, nonce, code_verifier, refresh/id tokens,
+    // client_secret) cover the ChatGPT sign-in: an authorization or callback
+    // URL quoted in an error must not carry them into a log.
     static const QRegularExpression secretParam(
-        QStringLiteral("\\b(key|api_key|apikey|access_token|token)=[^&\\s\"']+"),
+        QStringLiteral("\\b(key|api_key|apikey|access_token|token|refresh_token|id_token|"
+                       "id_token_hint|code|code_verifier|state|nonce|client_secret)"
+                       "=[^&\\s\"']+"),
         QRegularExpression::CaseInsensitiveOption);
     out.replace(secretParam, QStringLiteral("\\1=***"));
+
+    // The same names as JSON fields (a token response quoted in an error).
+    static const QRegularExpression secretJson(
+        QStringLiteral("\"(access_token|refresh_token|id_token|code_verifier|client_secret)\""
+                       "\\s*:\\s*\"[^\"]*\""),
+        QRegularExpression::CaseInsensitiveOption);
+    out.replace(secretJson, QStringLiteral("\"\\1\":\"***\""));
+
+    // An Authorization header value, whatever the credential behind it.
+    static const QRegularExpression bearer(
+        QStringLiteral("\\bBearer\\s+[^\\s\"',;]+"),
+        QRegularExpression::CaseInsensitiveOption);
+    out.replace(bearer, QStringLiteral("Bearer ***"));
+
+    // Anything JWT-shaped (the ChatGPT access and ID tokens are JWTs).
+    static const QRegularExpression jwt(
+        QStringLiteral("\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*"));
+    out.replace(jwt, QStringLiteral("***"));
     return out;
+}
+
+/**
+ * \brief As above, and every string of \a secrets (the live ChatGPT access and
+ *        refresh tokens) replaced literally - a token that is not JWT-shaped
+ *        is caught too. The same 8-character floor as for \a apiKey applies.
+ */
+inline QString redactSecrets(const QString &text, const QString &apiKey,
+                             const QStringList &secrets)
+{
+    if (text.isEmpty())
+        return text;
+    QString out = text;
+    for (const QString &secret : secrets) {
+        if (secret.size() >= 8)
+            out.replace(secret, QStringLiteral("***"));
+    }
+    return redactSecrets(out, apiKey);
 }
 
 } // namespace AiSecrets

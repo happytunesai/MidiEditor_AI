@@ -67,6 +67,26 @@ public:
     static void play(MidiFile *file);
 
     /**
+     * \brief Plays a file that no tab shows (a generated variant heard on its
+     *        own): the editor stays editable meanwhile - playsDocument() is
+     *        false for it.
+     */
+    static void playDetached(MidiFile *file);
+
+    /**
+     * \brief True while a document plays (play()); false while nothing or a
+     *        detached file (playDetached()) plays. What blocks editing in the
+     *        piano roll.
+     */
+    static bool playsDocument();
+
+    /**
+     * \brief The file playing now, nullptr when nothing plays - lets a caller
+     *        tell its own playback from one somebody else started since.
+     */
+    static MidiFile *playingFile();
+
+    /**
      * \brief Plays a single note event for preview.
      * \param event The NoteOnEvent to play
      */
@@ -129,6 +149,12 @@ private:
 
     /** \brief Playback speed multiplier */
     static double _speed;
+
+    /** \brief The file of the current play() / playDetached() (null after stop()). */
+    static MidiFile *_file;
+
+    /** \brief The current file was started with playDetached(). */
+    static bool _detached;
 };
 
 #endif // MIDIPLAYER_H_

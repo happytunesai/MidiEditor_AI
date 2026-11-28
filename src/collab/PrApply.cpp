@@ -9,6 +9,7 @@
 #include <QList>
 #include <QLoggingCategory>
 #include <QMultiMap>
+#include <QSet>
 
 #include "../MidiEvent/ControlChangeEvent.h"
 #include "../MidiEvent/MidiEvent.h"
@@ -56,6 +57,52 @@ bool payloadMatches(MidiFile *file, MidiEvent *ev, const QJsonObject &je) {
                                  withoutDisplayLabels(je));
 }
 
+// True when ev is the kind of event je describes at its identity tuple:
+// same type and, where the type has one, the same note / controller / text
+// type. Channel, track and tick are checked by the callers. Mirrors
+// MidiDiff::identityKey.
+bool sameIdentity(MidiEvent *ev, const QString &type, const QJsonObject &je) {
+    if (type == QLatin1String("note")) {
+        NoteOnEvent *n = dynamic_cast<NoteOnEvent *>(ev);
+        int targetNote = je.value(QStringLiteral("note")).toInt(-1);
+        return n && n->note() == targetNote;
+    }
+    if (type == QLatin1String("cc")) {
+        ControlChangeEvent *c = dynamic_cast<ControlChangeEvent *>(ev);
+        int targetCtrl = je.value(QStringLiteral("control")).toInt(-1);
+        return c && c->control() == targetCtrl;
+    }
+    if (type == QLatin1String("pitch_bend")) {
+        return dynamic_cast<PitchBendEvent *>(ev) != nullptr;
+    }
+    if (type == QLatin1String("program_change")) {
+        return dynamic_cast<ProgChangeEvent *>(ev) != nullptr;
+    }
+    if (type == QLatin1String("tempo")) {
+        return dynamic_cast<TempoChangeEvent *>(ev) != nullptr;
+    }
+    if (type == QLatin1String("time_sig")) {
+        return dynamic_cast<TimeSignatureEvent *>(ev) != nullptr;
+    }
+    if (type == QLatin1String("key_sig")) {
+        return dynamic_cast<KeySignatureEvent *>(ev) != nullptr;
+    }
+    if (type == QLatin1String("text")) {
+        TextEvent *t = dynamic_cast<TextEvent *>(ev);
+        int targetType = je.value(QStringLiteral("textType")).toInt(-1);
+        return t && (targetType < 0 || t->type() == targetType);
+    }
+    if (type == QLatin1String("chan_pressure")) {
+        return dynamic_cast<ChannelPressureEvent *>(ev) != nullptr;
+    }
+    if (type == QLatin1String("key_pressure")) {
+        KeyPressureEvent *k = dynamic_cast<KeyPressureEvent *>(ev);
+        int targetNote = je.value(QStringLiteral("note")).toInt(-1);
+        return k && k->note() == targetNote;
+    }
+    return false;
+}
+
 }
 
 MidiEvent *PrApply::findMatchingEvent(MidiFile *file, const QJsonObject &je) {
@@ -87,58 +134,53 @@ MidiEvent *PrApply::findMatchingEvent(MidiFile *file, const QJsonObject &je) {
         ++it;
         if (!ev) continue;
         if (track >= 0 && ev->track() && ev->track()->number() != track) continue;
-
-        MidiEvent *candidate = nullptr;
-        if (type == QLatin1String("note")) {
-            NoteOnEvent *n = dynamic_cast<NoteOnEvent *>(ev);
-            int targetNote = je.value(QStringLiteral("note")).toInt(-1);
-            if (n && n->note() == targetNote) candidate = n;
-        } else if (type == QLatin1String("cc")) {
-            ControlChangeEvent *c = dynamic_cast<ControlChangeEvent *>(ev);
-            int targetCtrl = je.value(QStringLiteral("control")).toInt(-1);
-            if (c && c->control() == targetCtrl) candidate = c;
-        } else if (type == QLatin1String("pitch_bend")) {
-            PitchBendEvent *p = dynamic_cast<PitchBendEvent *>(ev);
-            if (p) candidate = p;
-        } else if (type == QLatin1String("program_change")) {
-            ProgChangeEvent *p = dynamic_cast<ProgChangeEvent *>(ev);
-            if (p) candidate = p;
-        } else if (type == QLatin1String("tempo")) {
-            TempoChangeEvent *t = dynamic_cast<TempoChangeEvent *>(ev);
-            if (t) candidate = t;
-        } else if (type == QLatin1String("time_sig")) {
-            TimeSignatureEvent *t = dynamic_cast<TimeSignatureEvent *>(ev);
-            if (t) candidate = t;
-        } else if (type == QLatin1String("key_sig")) {
-            KeySignatureEvent *k = dynamic_cast<KeySignatureEvent *>(ev);
-            if (k) candidate = k;
-        } else if (type == QLatin1String("text")) {
-            TextEvent *t = dynamic_cast<TextEvent *>(ev);
-            int targetType = je.value(QStringLiteral("textType")).toInt(-1);
-            if (t && (targetType < 0 || t->type() == targetType)) candidate = t;
-        } else if (type == QLatin1String("chan_pressure")) {
-            ChannelPressureEvent *c = dynamic_cast<ChannelPressureEvent *>(ev);
-            if (c) candidate = c;
-        } else if (type == QLatin1String("key_pressure")) {
-            KeyPressureEvent *k = dynamic_cast<KeyPressureEvent *>(ev);
-            int targetNote = je.value(QStringLiteral("note")).toInt(-1);
-            if (k && k->note() == targetNote) candidate = k;
-        }
-        if (!candidate) continue;
-        if (payloadMatches(file, candidate, je)) return candidate;
-        if (!fallback) fallback = candidate;
+        if (!sameIdentity(ev, type, je)) continue;
+        if (payloadMatches(file, ev, je)) return ev;
+        if (!fallback) fallback = ev;
     }
     return fallback;
 }
 
 namespace {
 
+// An event in file that serializes to exactly je (display labels aside) and
+// is not in exclude, or nullptr. Lets a skipPresent apply tell "this event is
+// already here" from "this event is missing": re-applying hunks a document
+// already holds (a returning peer's own commits sent back in the merge
+// result) must not add every note a second time.
+MidiEvent *findIdenticalEvent(MidiFile *file, const QJsonObject &je,
+                              const QSet<MidiEvent *> &exclude) {
+    if (!file) return nullptr;
+    int channel = je.value(QStringLiteral("channel")).toInt(-1);
+    int track = je.value(QStringLiteral("track")).toInt(-1);
+    int tick = je.value(QStringLiteral("tick")).toInt(-1);
+    if (channel < 0 || channel >= 19 || tick < 0) return nullptr;
+    QString type = je.value(QStringLiteral("type")).toString();
+    if (type.isEmpty()) return nullptr;
+    MidiChannel *ch = file->channel(channel);
+    if (!ch) return nullptr;
+    QMultiMap<int, MidiEvent *> *map = ch->eventMap();
+    if (!map) return nullptr;
+    auto it = map->find(tick);
+    while (it != map->end() && it.key() == tick) {
+        MidiEvent *ev = it.value();
+        ++it;
+        if (!ev || exclude.contains(ev)) continue;
+        if (track >= 0 && ev->track() && ev->track()->number() != track) continue;
+        if (!sameIdentity(ev, type, je)) continue;
+        if (payloadMatches(file, ev, je)) return ev;
+    }
+    return nullptr;
+}
+
 // Insert a single event by deserializing through MidiEventSerializer.
 // Returns true on success, false on validation failure. On success, all
 // created events are tagged with \a author in CollabService so the paint
-// layer can show the "from a PR" highlight.
+// layer can show the "from a PR" highlight, and appended to \a createdOut
+// when given.
 bool insertEvent(MidiFile *file, const QJsonObject &je,
-                 const QString &author, QStringList *warningsOut) {
+                 const QString &author, QStringList *warningsOut,
+                 QList<MidiEvent *> *createdOut = nullptr) {
     int channel = je.value(QStringLiteral("channel")).toInt(-1);
     int trackIdx = je.value(QStringLiteral("track")).toInt(-1);
     // Plan §11.10j: 16 = text/key-sig meta, 17 = tempo, 18 = time-sig.
@@ -202,9 +244,10 @@ bool insertEvent(MidiFile *file, const QJsonObject &je,
     }
     if (ok && !author.isEmpty()) {
         for (MidiEvent *ev : created) {
-            CollabService::instance()->registerEventAuthor(ev, author);
+            CollabService::instance()->registerEventAuthor(file, ev, author);
         }
     }
+    if (ok && createdOut) createdOut->append(created);
     return ok && !created.isEmpty();
 }
 
@@ -214,7 +257,8 @@ PrApply::Result PrApply::apply(MidiFile *file,
                                 const QList<QJsonObject> &hunks,
                                 const QString &author,
                                 const QString &message,
-                                bool silent) {
+                                bool silent,
+                                bool skipPresent) {
     Result r;
     if (!file) {
         r.warnings.append(QStringLiteral("No file is currently open."));
@@ -229,7 +273,8 @@ PrApply::Result PrApply::apply(MidiFile *file,
         ? QStringLiteral("Merge PR: %1").arg(message)
         : QStringLiteral("Merge PR from %1: %2").arg(author, message);
     qCInfo(lanLog) << "PrApply: entering — hunks=" << hunks.size()
-                   << "silent=" << silent << "label=" << actionLabel;
+                   << "silent=" << silent << "skipPresent=" << skipPresent
+                   << "label=" << actionLabel;
     if (!file->protocol()) {
         qCWarning(lanLog) << "PrApply: file->protocol() is null — aborting";
         r.warnings.append(QStringLiteral("File has no protocol — cannot apply."));
@@ -237,6 +282,11 @@ PrApply::Result PrApply::apply(MidiFile *file,
     }
     file->protocol()->startNewAction(actionLabel);
     qCInfo(lanLog) << "PrApply: protocol action started";
+
+    // skipPresent: events this apply created or counted as already present.
+    // Each existing event stands in for one addition only, so a hunk that
+    // adds two identical stacked events still ends with two.
+    QSet<MidiEvent *> claimed;
 
     int hunkIdx = 0;
     for (const QJsonObject &hunk : hunks) {
@@ -273,6 +323,17 @@ PrApply::Result PrApply::apply(MidiFile *file,
             QJsonObject after = pair.value(QStringLiteral("after")).toObject();
             MidiEvent *old = PrApply::findMatchingEvent(file, before);
             QString modType = after.value(QStringLiteral("type")).toString();
+            // The exact "before" is gone and the exact "after" is already
+            // here: the change has been applied before. Inserting it again
+            // would duplicate the event (and drop whatever the identity
+            // fallback found).
+            if (skipPresent && (!old || !payloadMatches(file, old, before))) {
+                if (MidiEvent *present = findIdenticalEvent(file, after, claimed)) {
+                    claimed.insert(present);
+                    r.alreadyPresentCount++;
+                    continue;
+                }
+            }
             if (!old) {
                 qCWarning(lanLog) << "PrApply: modify could not find target"
                                   << "type=" << modType
@@ -284,7 +345,9 @@ PrApply::Result PrApply::apply(MidiFile *file,
             // newer peer, out-of-range channel/track in an imported bundle),
             // and removing first destroyed the local event with nothing to put
             // in its place - silently, in live mode.
-            if (insertEvent(file, after, author, &r.warnings)) {
+            QList<MidiEvent *> created;
+            if (insertEvent(file, after, author, &r.warnings, &created)) {
+                for (MidiEvent *ev : created) claimed.insert(ev);
                 if (old) {
                     MidiChannel *ch = file->channel(old->channel());
                     if (ch) ch->removeEvent(old);
@@ -296,11 +359,21 @@ PrApply::Result PrApply::apply(MidiFile *file,
             }
         }
 
-        // 3. Additions — pure inserts.
+        // 3. Additions — inserts (with skipPresent: unless the exact event
+        //    is already here).
         QJsonArray added = hunk.value(QStringLiteral("added")).toArray();
         for (const QJsonValue &v : added) {
             QJsonObject je = v.toObject();
-            if (insertEvent(file, je, author, &r.warnings)) {
+            if (skipPresent) {
+                if (MidiEvent *present = findIdenticalEvent(file, je, claimed)) {
+                    claimed.insert(present);
+                    r.alreadyPresentCount++;
+                    continue;
+                }
+            }
+            QList<MidiEvent *> created;
+            if (insertEvent(file, je, author, &r.warnings, &created)) {
+                for (MidiEvent *ev : created) claimed.insert(ev);
                 r.addedCount++;
             } else {
                 r.skippedCount++;
@@ -314,6 +387,7 @@ PrApply::Result PrApply::apply(MidiFile *file,
     qCInfo(lanLog) << "PrApply: action ended — added=" << r.addedCount
                    << "removed=" << r.removedCount
                    << "modified=" << r.modifiedCount
+                   << "alreadyPresent=" << r.alreadyPresentCount
                    << "skipped=" << r.skippedCount;
 
     // Persist the merge so it appears in the receiver's collaboration

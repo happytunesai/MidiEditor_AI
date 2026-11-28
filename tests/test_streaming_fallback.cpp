@@ -28,11 +28,54 @@
 
 #include "../src/AppPaths.h"
 #include "../src/ai/AiClient.h"
+#include "../src/ai/ChatGptCredentials.h"
 #include "../src/ai/SecretRedactor.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkRequest>
+
+namespace {
+
+// A stand-in for the signed-in ChatGPT account (ChatGptAuth): the states the
+// client asks about, and a token answer delivered queued like the real one.
+// It never hands out a real token, so no test here reaches the network.
+class StubCredentials : public ChatGpt::CredentialProvider {
+public:
+    bool signedIn = false;
+    bool planScope = false;
+    bool paused = false;
+    ChatGpt::TokenResult answer;
+    int tokenRequests = 0;
+    QStringList secrets;
+    QList<ChatGpt::PlanEvent> reported;
+
+    bool isSignedIn() const override { return signedIn; }
+    bool hasPlanScope() const override { return planScope; }
+    bool planPaused() const override { return paused; }
+    void setPlanPaused(bool p) override { paused = p; }
+    void requestAccessToken(QObject *context,
+                            std::function<void(const ChatGpt::TokenResult &)> done) override
+    {
+        ++tokenRequests;
+        const ChatGpt::TokenResult result = answer;
+        QMetaObject::invokeMethod(context, [done, result]() { done(result); },
+                                  Qt::QueuedConnection);
+    }
+    void reportUnauthorized(const QString &) override {}
+    void recordUsage(qint64, qint64) override {}
+    void reportPlanEvent(ChatGpt::PlanEvent e, const QString &) override { reported << e; }
+    QStringList secretsForRedaction() const override { return secrets; }
+};
+
+QJsonArray oneUserMessage()
+{
+    return QJsonArray{QJsonObject{{QStringLiteral("role"), QStringLiteral("user")},
+                                  {QStringLiteral("content"), QStringLiteral("hi")}}};
+}
+
+} // namespace
 
 class TestStreamingFallback : public QObject {
     Q_OBJECT
@@ -301,6 +344,8 @@ private slots:
 
     void cleanup()
     {
+        // Never leave a stub account registered for the next case.
+        ChatGpt::setCredentials(nullptr);
         // Wipe between test methods so they remain order-independent.
         // The session-only blocklist lives in a process-wide static QSet,
         // so we have to clear it via the public API – wiping QSettings was
@@ -720,6 +765,297 @@ private slots:
     // array must never reach Gemini as an empty text. A plain string user
     // message keeps its single text part.
     // ------------------------------------------------------------------
+    // ------------------------------------------------------------------
+    // ChatGPT plan ("chatgpt"): the guards that keep plan tokens and API
+    // keys apart. No network - the stub never hands out a token.
+    // ------------------------------------------------------------------
+
+    // Plan requests must stream, so the plan is never put on the streaming
+    // blocklist, whatever reports a streaming failure.
+    void chatGpt_neverBlocklisted()
+    {
+        AiClient client;
+        client.setProvider(QStringLiteral("chatgpt"));
+        client.setModel(QStringLiteral("gpt-5.5"));
+        client.markStreamingUnsupportedForCurrentModel(QStringLiteral("test"));
+        client.markStreamingUnsupported(QStringLiteral("chatgpt"), QStringLiteral("gpt-5.5"),
+                                        true, QStringLiteral("test"), false);
+        client.markStreamingUnsupported(QStringLiteral("chatgpt"), QStringLiteral("gpt-5.5"),
+                                        false, QStringLiteral("test"), true);
+        QVERIFY(!client.streamingDisabledForCurrentModel());
+        QVERIFY(!client.streamingDisabledForCurrentModel(true));
+        QVERIFY(!client.streamingDisabledForCurrentModel(false));
+        QVERIFY(!AiClient::streamingBlockedForSession(QStringLiteral("chatgpt"), QStringLiteral("gpt-5.5")));
+    }
+
+    // No non-streamed fallback for the plan: the retry context is never armed
+    // for it, and a stream of another provider that fails after the switch to
+    // the plan ends with an error instead of being re-sent anywhere.
+    void chatGpt_tryStreamingFallbackRefuses()
+    {
+        AiClient client;
+        QSignalSpy retrying(&client, &AiClient::retrying);
+        QSignalSpy errors(&client, &AiClient::errorOccurred);
+
+        client.setProvider(QStringLiteral("chatgpt"));
+        client.setModel(QStringLiteral("gpt-5.5"));
+        client.armStreamingRetryAgent(oneUserMessage(), QJsonArray());
+        QVERIFY(!client._streamRetryArmed);
+        client.armStreamingRetrySimple(QStringLiteral("sys"), QJsonArray(), QStringLiteral("hi"));
+        QVERIFY(!client._streamRetryArmed);
+        QVERIFY(!client.tryStreamingFallback(QStringLiteral("HTTP 500")));
+        QCOMPARE(retrying.count(), 0);
+        QCOMPARE(errors.count(), 0);
+
+        // Armed for the API-key path, then the connection moved to the plan.
+        client.setProvider(QStringLiteral("openai"));
+        client.armStreamingRetryAgent(oneUserMessage(), QJsonArray());
+        QVERIFY(client._streamRetryArmed);
+        client.setProvider(QStringLiteral("chatgpt"));
+        QVERIFY(client.tryStreamingFallback(QStringLiteral("HTTP 500")));
+        QCOMPARE(retrying.count(), 0);
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(!client._streamRetryArmed);
+        QVERIFY(!client.isBusy());
+    }
+
+    void chatGpt_isConfiguredFollowsTheAccount()
+    {
+        AiClient client;
+        client.setProvider(QStringLiteral("chatgpt"));
+        client.setModel(QStringLiteral("gpt-5.5"));
+        // A stale API key never makes the plan "configured".
+        client.setApiKey(QStringLiteral("sk-stale-0123456789"));
+        QVERIFY(!client.isConfigured()); // no account registered at all
+
+        StubCredentials stub;
+        ChatGpt::setCredentials(&stub);
+        QVERIFY(!client.isConfigured()); // signed out
+        stub.signedIn = true;
+        QVERIFY(!client.isConfigured()); // plan scope not granted
+        stub.planScope = true;
+        QVERIFY(client.isConfigured());
+        client.setModel(QString());
+        QVERIFY(!client.isConfigured()); // no plan model chosen
+
+        QVERIFY(!AiClient::providerRequiresKey(QStringLiteral("chatgpt"), QString()));
+        QVERIFY(AiClient::providerRequiresKey(QStringLiteral("openai"),
+                                              QStringLiteral("https://api.openai.com/v1")));
+    }
+
+    // The API-key header builder never runs for the plan: a key left in
+    // AI/api_key must not ride along with a plan request.
+    void chatGpt_applyAuthHeaderAddsNothing()
+    {
+        AiClient client;
+        client.setApiKey(QStringLiteral("sk-stale-0123456789"));
+
+        client.setProvider(QStringLiteral("chatgpt"));
+        QNetworkRequest plan;
+        client.applyAuthHeader(plan);
+        QVERIFY(plan.rawHeader("Authorization").isEmpty());
+        QVERIFY(plan.rawHeader("x-api-key").isEmpty());
+
+        client.setProvider(QStringLiteral("openai"));
+        QNetworkRequest key;
+        client.applyAuthHeader(key);
+        QCOMPARE(key.rawHeader("Authorization"), QByteArray("Bearer sk-stale-0123456789"));
+    }
+
+    void chatGpt_redactionKnowsTheAccountSecrets()
+    {
+        StubCredentials stub;
+        stub.secrets = {QStringLiteral("opaque-access-0123456789"),
+                        QStringLiteral("opaque-refresh-9876543210")};
+        ChatGpt::setCredentials(&stub);
+
+        AiClient client;
+        client.setProvider(QStringLiteral("chatgpt"));
+        const QString text = QStringLiteral(
+            "a=opaque-access-0123456789 b=opaque-refresh-9876543210 "
+            "Authorization: Bearer sk-or-anything-at-all "
+            "jwt eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl "
+            "url ?code=AUTHCODE123&state=STATE456&code_verifier=VERIFIER789 "
+            "json {\"refresh_token\": \"rt-secret-value\", \"id_token\":\"idt\"}");
+        const QString out = client.redactForOutput(text);
+        for (const char *leak : {"opaque-access-0123456789", "opaque-refresh-9876543210",
+                                 "sk-or-anything-at-all", "eyJhbGciOiJSUzI1NiJ9", "AUTHCODE123",
+                                 "STATE456", "VERIFIER789", "rt-secret-value"}) {
+            QVERIFY2(!out.contains(QLatin1String(leak)), qPrintable(out));
+        }
+        QVERIFY(out.contains(QStringLiteral("Bearer ***")));
+
+        // Short secrets (placeholders) do not shred ordinary words.
+        stub.secrets = {QStringLiteral("ab")};
+        QCOMPARE(client.redactForOutput(QStringLiteral("a cab and a crab")),
+                 QStringLiteral("a cab and a crab"));
+    }
+
+    // Signed out, no scope, paused: the request ends at once, without a token
+    // request and without anything on the wire; the texts are terminal.
+    void chatGpt_refusesWithoutUsableAccount()
+    {
+        AiClient client;
+        client.setProvider(QStringLiteral("chatgpt"));
+        client.setModel(QStringLiteral("gpt-5.5"));
+        QSignalSpy errors(&client, &AiClient::errorOccurred);
+        QSignalSpy plan(&client, &AiClient::planEvent);
+
+        client.sendMessages(oneUserMessage());
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(!client.isBusy());
+
+        StubCredentials stub;
+        ChatGpt::setCredentials(&stub);
+        stub.signedIn = true;
+        client.sendStreamingMessages(oneUserMessage(), QJsonArray());
+        QCOMPARE(errors.count(), 2); // no plan scope
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+
+        stub.planScope = true;
+        stub.paused = true;
+        client.sendStreamingRequest(QStringLiteral("sys"), QJsonArray(), QStringLiteral("hi"));
+        QCOMPARE(errors.count(), 3);
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QCOMPARE(plan.count(), 1);
+        QCOMPARE(plan.last().at(0).toInt(), static_cast<int>(ChatGpt::PlanEvent::LimitReached));
+        QCOMPARE(stub.tokenRequests, 0);
+        QVERIFY(!client.isBusy());
+    }
+
+    // The token arrives queued: until then the request is in progress; an
+    // expired sign-in ends it with the terminal text and a ReauthRequired
+    // event (before the error); a cancel meanwhile drops the answer.
+    void chatGpt_tokenAnswerEndsOrIsDropped()
+    {
+        StubCredentials stub;
+        stub.signedIn = true;
+        stub.planScope = true;
+        stub.answer.reauthRequired = true;
+        stub.answer.error = QStringLiteral("sign in again");
+        ChatGpt::setCredentials(&stub);
+
+        AiClient client;
+        client.setProvider(QStringLiteral("chatgpt"));
+        client.setModel(QStringLiteral("gpt-5.5"));
+        QSignalSpy errors(&client, &AiClient::errorOccurred);
+        QSignalSpy plan(&client, &AiClient::planEvent);
+        QStringList order;
+        connect(&client, &AiClient::planEvent, &client, [&order](int, const QString &) { order << QStringLiteral("plan"); });
+        connect(&client, &AiClient::errorOccurred, &client, [&order](const QString &) { order << QStringLiteral("error"); });
+
+        client.sendStreamingMessages(oneUserMessage(), QJsonArray());
+        QCOMPARE(stub.tokenRequests, 1);
+        QVERIFY(client.isBusy());
+        QCOMPARE(errors.count(), 0);
+        // A second send while the first waits is refused.
+        client.sendMessages(oneUserMessage());
+        QCOMPARE(errors.count(), 1);
+        QCOMPARE(stub.tokenRequests, 1);
+
+        QTRY_COMPARE(errors.count(), 2);
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QCOMPARE(plan.count(), 1);
+        QCOMPARE(plan.last().at(0).toInt(), static_cast<int>(ChatGpt::PlanEvent::ReauthRequired));
+        QCOMPARE(order.mid(1), (QStringList{QStringLiteral("plan"), QStringLiteral("error")}));
+        QVERIFY(!client.isBusy());
+
+        // Cancelled while waiting: nothing arrives afterwards.
+        client.sendMessages(oneUserMessage());
+        QVERIFY(client.isBusy());
+        client.cancelRequest();
+        QVERIFY(!client.isBusy());
+        QTest::qWait(50);
+        QCOMPARE(errors.count(), 2);
+        QCOMPARE(stub.tokenRequests, 2);
+    }
+
+    void chatGpt_testConnectionNeedsTheAccount()
+    {
+        AiClient client;
+        client.setProvider(QStringLiteral("chatgpt"));
+        client.setModel(QStringLiteral("gpt-5.5"));
+        QSignalSpy result(&client, &AiClient::connectionTestResult);
+        client.testConnection();
+        QCOMPARE(result.count(), 1);
+        QCOMPARE(result.last().at(0).toBool(), false);
+
+        StubCredentials stub;
+        stub.signedIn = true;
+        ChatGpt::setCredentials(&stub);
+        client.testConnection(); // no plan scope
+        QCOMPARE(result.count(), 2);
+        QCOMPARE(result.last().at(0).toBool(), false);
+
+        stub.planScope = true;
+        stub.answer.error = QStringLiteral("Couldn't reach ChatGPT sign-in service");
+        client.testConnection();
+        QTRY_COMPARE(result.count(), 3);
+        QCOMPARE(result.last().at(0).toBool(), false);
+        QCOMPARE(result.last().at(1).toString(), QStringLiteral("Couldn't reach ChatGPT sign-in service"));
+    }
+
+    // Sign-out stops every client's plan request (the panel's, Song Builder's two,
+    // the Settings probe), not only one; clients on other providers keep running,
+    // and a destroyed client leaves no listener behind.
+    void chatGpt_signOutStopsEveryPlanClient()
+    {
+        StubCredentials stub;
+        stub.signedIn = true;
+        stub.planScope = true;
+        stub.answer.accessToken = QStringLiteral("never-used-token");
+        ChatGpt::setCredentials(&stub);
+
+        const size_t listenersBefore = ChatGpt::signOutListeners().size();
+        AiClient a;
+        AiClient b;
+        AiClient probe;
+        AiClient other;
+        for (AiClient *c : {&a, &b, &probe}) {
+            c->setProvider(QStringLiteral("chatgpt"));
+            c->setModel(QStringLiteral("gpt-5.5"));
+        }
+        other.setProvider(QStringLiteral("openai"));
+        QSignalSpy errA(&a, &AiClient::errorOccurred);
+        QSignalSpy errB(&b, &AiClient::errorOccurred);
+        QSignalSpy errOther(&other, &AiClient::errorOccurred);
+        QSignalSpy test(&probe, &AiClient::connectionTestResult);
+
+        // All three wait for their (queued) token when the session ends.
+        a.sendStreamingMessages(oneUserMessage(), QJsonArray());
+        b.sendMessages(oneUserMessage());
+        probe.testConnection();
+        QVERIFY(a.isBusy() && b.isBusy() && probe.isBusy());
+        {
+            AiClient gone; // registers and unregisters
+            QCOMPARE(ChatGpt::signOutListeners().size(), listenersBefore + 5);
+        }
+        QCOMPARE(ChatGpt::signOutListeners().size(), listenersBefore + 4);
+
+        ChatGpt::notifySignedOut();
+        QVERIFY(!a.isBusy() && !b.isBusy() && !probe.isBusy());
+        QCOMPARE(errA.count(), 1);
+        QCOMPARE(errB.count(), 1);
+        QVERIFY(AiClient::errorIsTerminalPlanError(errA.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errB.last().at(0).toString()));
+        QCOMPARE(test.count(), 1);
+        QCOMPARE(test.last().at(0).toBool(), false);
+        QCOMPARE(errOther.count(), 0);
+
+        // The token answers queued before the sign-out are dropped.
+        QTest::qWait(50);
+        QCOMPARE(errA.count(), 1);
+        QCOMPARE(errB.count(), 1);
+        QCOMPARE(test.count(), 1);
+        QVERIFY(!a.isBusy() && !b.isBusy() && !probe.isBusy());
+
+        // Idle clients are left alone.
+        ChatGpt::notifySignedOut();
+        QCOMPARE(errA.count(), 1);
+        QCOMPARE(test.count(), 1);
+    }
+
     void geminiContents_userAttachmentsBecomeInlineData()
     {
         const QByteArray png("fake-png-bytes");

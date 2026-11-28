@@ -331,7 +331,7 @@
 <div class="hero">
 <pre id="ascii-logo" aria-label="MidiEditor AI"></pre>
 <p class="tagline" id="hero-tagline" style="opacity:0">Your complete guide to the AI-powered MIDI editor</p>
-    <span class="version-badge" id="hero-badge" style="opacity:0">v2.5.4 &middot; Manual</span>
+    <span class="version-badge" id="hero-badge" style="opacity:0">v3.0.0 &middot; Manual</span>
 
 <!-- Fake Chat Demo -->
 <div class="chat-demo" id="chat-demo">
@@ -397,6 +397,7 @@
 <ul>
 <li><a href="midipilot-modes.html#simple-mode">&#x1F4E8; Simple Mode (One-Shot)</a></li>
 <li><a href="midipilot-modes.html#agent-mode">&#x1F3AF; Agent Mode (Multi-Step)</a></li>
+<li><a href="midipilot-modes.html#creator-mode">&#x1F3BC; Creator Mode (the MIDI Model Writes)</a></li>
 <li><a href="midipilot-modes.html#streaming">&#x26A1; Live Agent Streaming</a></li>
 <li><a href="midipilot-modes.html#ask-selection">&#x1F5B1;&#xFE0F; Ask MidiPilot About a Selection</a></li>
 <li><a href="midipilot-modes.html#manual-answers">&#x1F4D6; Questions About the Editor Itself</a></li>
@@ -416,13 +417,14 @@
 
 <div class="section-card">
 <h3><span class="icon">&#x2699;&#xFE0F;</span> MidiPilot Settings &amp; Providers</h3>
-<p class="card-desc">Provider and model setup including local Ollama, named endpoint profiles you can switch in one click, the prompts MidiPilot sends, per-file presets, auto-save, and the counters and logs that show what a request cost.</p>
+<p class="card-desc">Provider and model setup including local Ollama, named endpoint profiles you can switch in one click, the settings the MIDI model tabs share, the prompts MidiPilot sends, per-file presets, auto-save, and the counters and logs that show what a request cost.</p>
 <ul>
 <li><a href="midipilot-settings.html#settings">&#x2699;&#xFE0F; AI Settings</a></li>
 <li><a href="midipilot-settings.html#model-management">&#x1F504; Model Refresh &amp; Favourites</a></li>
 <li><a href="midipilot-settings.html#providers">&#x1F50C; Supported Providers</a></li>
 <li><a href="midipilot-settings.html#provider-profiles">&#x1F5C2;&#xFE0F; Provider Profiles (Saved Endpoints)</a></li>
 <li><a href="midipilot-settings.html#ollama">&#x1F3E0; Local AI with Ollama</a></li>
+<li><a href="midipilot-settings.html#midi-models">&#x1F3B9; MIDI Models Settings</a></li>
 <li><a href="midipilot-settings.html#prompt-profiles">&#x1F4DD; Prompt Profiles</a></li>
 <li><a href="midipilot-settings.html#system-prompts">&#x270F;&#xFE0F; Custom System Prompts</a></li>
 <li><a href="midipilot-settings.html#presets">&#x1F4BE; Per-File AI Presets</a></li>
@@ -452,6 +454,77 @@
 <li><a href="prompt-examples.html#arrangement">&#x1F3BB; Arrangement &amp; Orchestration</a></li>
 <li><a href="prompt-examples.html#conversion">&#x1F504; MIDI Conversion &amp; Cleanup</a></li>
 <li><a href="prompt-examples.html#ffxiv">&#x1F3AE; FFXIV Bard Performance</a></li>
+</ul>
+</div>
+
+</div>
+
+<!-- Generate & Transcribe -->
+<h2>&#x1F3BC; Generate &amp; Transcribe</h2>
+
+<div class="section-grid">
+
+<div class="section-card">
+<h3><span class="icon">&#x1F3BC;</span> MidiCreator</h3>
+<p class="card-desc">MIDI-generation models that write the notes themselves: continue your music, compose inside a frame, or give selected notes new pitches - several variants per run.</p>
+<ul>
+<li><a href="midicreator.html#models">&#x1F9E0; Choosing a Model</a></li>
+<li><a href="midicreator.html#continue">&#x23E9; Continue</a></li>
+<li><a href="midicreator.html#compose">&#x2728; Compose New</a></li>
+<li><a href="midicreator.html#repitch">&#x1F3B9; Re-pitch</a></li>
+<li><a href="midicreator.html#variants">&#x1F4CB; Variants</a></li>
+<li><a href="midicreator.html#connection">&#x1F517; Connection &amp; Account</a></li>
+</ul>
+</div>
+
+<div class="section-card">
+<h3><span class="icon">&#x1F4DD;</span> Song Plan</h3>
+<p class="card-desc">A whole song from a description: a language model plans the sections, the MIDI model composes them one by one into a new document.</p>
+<ul>
+<li><a href="song-plan.html#describe">&#x270D;&#xFE0F; Describing the Song</a></li>
+<li><a href="song-plan.html#plan">&#x1F5C2;&#xFE0F; The Plan</a></li>
+<li><a href="song-plan.html#change">&#x1F501; Changing the Plan</a></li>
+<li><a href="song-plan.html#build">&#x1F3D7;&#xFE0F; Building the Song</a></li>
+<li><a href="song-plan.html#pick">&#x1F3A7; Picking the Variants Yourself</a></li>
+<li><a href="song-plan.html#models">&#x1F3B5; Comparing the MIDI Models</a></li>
+</ul>
+</div>
+
+<div class="section-card">
+<h3><span class="icon">&#x1F3A7;</span> Transcribe</h3>
+<p class="card-desc">Turn a recording into MIDI on this PC - one track per instrument, with tempo, bars and time signature detected from the audio.</p>
+<ul>
+<li><a href="transcribe.html#tempo">&#x23F1;&#xFE0F; Tempo and Bars</a></li>
+<li><a href="transcribe.html#accuracy">&#x1F3AF; Accuracy &amp; Readings</a></li>
+<li><a href="transcribe.html#instruments">&#x1F3B8; Instruments</a></li>
+<li><a href="transcribe.html#example">&#x1F3B5; Example: a Whole Song, Two Ways</a></li>
+<li><a href="transcribe.html#compare">&#x1F9F9; Cleaning Up with MidiPilot</a></li>
+<li><a href="transcribe.html#license">&#x1F4C4; Rights and License</a></li>
+</ul>
+</div>
+
+<div class="section-card">
+<h3><span class="icon">&#x1F4E6;</span> Models on This PC</h3>
+<p class="card-desc">The model manager: download the models that run inside the editor, without Python, a server or an account.</p>
+<ul>
+<li><a href="native-models.html#runtime">&#x2699;&#xFE0F; The Runtime</a></li>
+<li><a href="native-models.html#list">&#x1F4CB; The Models</a></li>
+<li><a href="native-models.html#download">&#x2B07;&#xFE0F; Downloading and Removing</a></li>
+<li><a href="native-models.html#terms">&#x1F4DC; Conditions of Use</a></li>
+<li><a href="native-models.html#origin">&#x1F517; Where the Models Come From</a></li>
+<li><a href="native-models.html#gpu">&#x26A1; Processor or Graphics Card</a></li>
+<li><a href="midipilot-settings.html#midi-models">&#x2699;&#xFE0F; MIDI Models Settings</a></li>
+</ul>
+</div>
+
+<div class="section-card">
+<h3><span class="icon">&#x1F4C8;</span> Monitor</h3>
+<p class="card-desc">A task manager for local models: processor, memory and graphics card, the model servers, and video memory by process.</p>
+<ul>
+<li><a href="resource-monitor.html#graphs">&#x1F4CA; The Graphs</a></li>
+<li><a href="resource-monitor.html#servers">&#x1F5A5;&#xFE0F; Model Servers</a></li>
+<li><a href="resource-monitor.html#free">&#x1F9F9; Free Model Memory</a></li>
+<li><a href="resource-monitor.html#vram">&#x1F4BE; Video Memory by Process</a></li>
 </ul>
 </div>
 
@@ -769,6 +842,7 @@
 <p class="card-desc">Open MIDI, Guitar Pro (GP1-GP8), MusicXML, and MuseScore files directly - one unified reference for every supported input format.</p>
 <ul>
 <li><a href="supported-files.html#overview">&#x1F4CB; Format Overview</a></li>
+<li><a href="supported-files.html#drop">&#x1F4E5; Opening a File by Dropping It</a></li>
 <li><a href="supported-files.html#midi">&#x1F3B5; MIDI</a></li>
 <li><a href="supported-files.html#guitar-pro">&#x1F3B8; Guitar Pro (GP1-GP8)</a></li>
 <li><a href="supported-files.html#musicxml">&#x1F3BC; MusicXML &amp; MXL</a></li>
@@ -936,6 +1010,7 @@
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>

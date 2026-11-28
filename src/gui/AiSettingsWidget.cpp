@@ -1,9 +1,16 @@
 #include "AiSettingsWidget.h"
+#include "ChatGptAccountCard.h"
 #include "SystemPromptDialog.h"
 #include "ModelFavoritesDialog.h"
 #include "PromptProfilesDialog.h"
 #include "../ai/PromptProfileStore.h"
 #include "../ai/ProviderProfileStore.h"
+#include "../ai/AgentStepLimit.h"
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+#include "../generator/GeneratorAccount.h"
+#include "../generator/MidiModelsSettingsWidget.h"
+#include "SettingsDialog.h"
+#endif
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -21,9 +28,16 @@
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
+#include <QRadioButton>
+#include <QButtonGroup>
+#include <QScrollArea>
 #include <QTimer>
 
 #include "../ai/AiClient.h"
+#include "../ai/AiProviderIds.h"
+#include "../ai/ChatGptAuth.h"
+#include "../ai/ChatGptCredentials.h"
 #include "../ai/EditorContext.h"
 #include "../ai/McpServer.h"
 #include "../ai/ModelFavorites.h"
@@ -100,6 +114,29 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     }
     row++;
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // The MIDI models' Space runs are on Hugging Face too, so a Hugging Face
+    // profile can lend them its token - one key in the Settings for both.
+    // Which profile does is chosen on the "MIDI Models" page (the one place
+    // a token is handed to a Space, another author's program); this line
+    // only says so under a profile that could, so the relation stays visible
+    // where the token is entered.
+    _creatorShareHint = new QLabel(this);
+    _creatorShareHint->setWordWrap(true);
+    _creatorShareHint->setTextFormat(Qt::RichText);
+    _creatorShareHint->setStyleSheet("color: gray; font-size: 11px;");
+    _creatorShareHint->setVisible(false);
+    layout->addWidget(_creatorShareHint, row, 1, 1, 2);
+    row++;
+    connect(_creatorShareHint, &QLabel::linkActivated, this, [this]() {
+        // like a click on the list: this page is accepted first
+        if (auto *dialog = qobject_cast<SettingsDialog *>(window()))
+            dialog->goToPageByType<MidiModelsSettingsWidget>();
+    });
+    connect(MidiModelsSettings::instance(), &MidiModelsSettings::changed,
+            this, [this]() { updateCreatorShare(); });
+#endif
+
     // Provider selection
     layout->addWidget(new QLabel("Provider:"), row, 0);
     _providerCombo = new QComboBox(this);
@@ -120,13 +157,73 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // The FIXED entry, never a profile entry that happens to carry the same
     // provider id: the profile the settings match is selected further down, by
     // updateProviderProfileSelection() reading the actual field values.
+    // "chatgpt" has no entry of its own - it is the OpenAI entry in plan mode
+    // (indexOfFixedProvider maps it).
     int provIdx = indexOfFixedProvider(currentProvider);
     if (provIdx >= 0) _providerCombo->setCurrentIndex(provIdx);
     layout->addWidget(_providerCombo, row, 1, 1, 2);
     row++;
 
+    // OpenAI auth switch: one "OpenAI" entry, two ways to pay for it. Both can
+    // be configured at the same time (the API key stays remembered under
+    // AI/api_key/openai while the plan is in use); the choice is staged like
+    // every other field and only accept() writes AI/provider.
+    {
+        _authLabel = new QLabel(tr("Use:"), this);
+        layout->addWidget(_authLabel, row, 0);
+        _authRow = new QWidget(this);
+        auto *authLayout = new QHBoxLayout(_authRow);
+        authLayout->setContentsMargins(0, 0, 0, 0);
+        authLayout->setSpacing(12);
+        _authPlanRadio = new QRadioButton(tr("ChatGPT plan"), _authRow);
+        _authKeyRadio = new QRadioButton(tr("API key"), _authRow);
+        auto *authGroup = new QButtonGroup(_authRow);
+        authGroup->setExclusive(true);
+        authGroup->addButton(_authPlanRadio);
+        authGroup->addButton(_authKeyRadio);
+        _authPlanRadio->setToolTip(
+            tr("Sign in with your ChatGPT account. Eligible usage counts toward your\n"
+               "ChatGPT plan instead of being billed to an API key."));
+        _authKeyRadio->setToolTip(
+            tr("Use your OpenAI API key. Requests are billed to your OpenAI API account."));
+        authLayout->addWidget(_authPlanRadio);
+        authLayout->addWidget(_authKeyRadio);
+        authLayout->addStretch(1);
+        layout->addWidget(_authRow, row, 1, 1, 2);
+        row++;
+
+        const bool planSupported = ChatGptAuth::platformSupported();
+        // The page opens on what is in force; for any other provider the
+        // switch shows the mode the OpenAI entry was last used with, which is
+        // what picking that entry will select.
+        const bool planNow = AiProviderIds::isChatGpt(currentProvider)
+                             || (currentProvider != AiProviderIds::openAi()
+                                 && AiProviderIds::lastOpenAiMode(_settings)
+                                        == AiProviderIds::planMode()
+                                 && planSupported);
+        (planNow ? _authPlanRadio : _authKeyRadio)->setChecked(true);
+        if (!planSupported) {
+            // A configuration that already says "chatgpt" stays visible as
+            // such (so the user sees why nothing works and can switch), but
+            // the plan cannot be chosen anew here.
+            _authPlanRadio->setEnabled(AiProviderIds::isChatGpt(currentProvider));
+            _authPlanRadio->setToolTip(
+                tr("Not available on this system: signing in with ChatGPT needs a\n"
+                   "system signature check that this platform does not provide."));
+        }
+
+        _accountLabel = new QLabel(tr("Account:"), this);
+        layout->addWidget(_accountLabel, row, 0, Qt::AlignTop);
+        _accountCard = new ChatGptAccountCard(_settings, this);
+        layout->addWidget(_accountCard, row, 1, 1, 2);
+        row++;
+        _accountLabel->setVisible(false);
+        _accountCard->setVisible(false);
+    }
+
     // Base URL
-    layout->addWidget(new QLabel("Base URL:"), row, 0);
+    _baseUrlLabel = new QLabel("Base URL:", this);
+    layout->addWidget(_baseUrlLabel, row, 0);
     _baseUrlEdit = new QLineEdit(this);
     _baseUrlEdit->setPlaceholderText("https://api.openai.com/v1");
     _baseUrlEdit->setText(_settings->value("AI/api_base_url", "https://api.openai.com/v1").toString());
@@ -151,7 +248,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // next provider round-trip.
     connect(_apiKeyEdit, &QLineEdit::textEdited, this, [this](const QString &) {
         const QString shown = _lastProvider.isEmpty() && _providerCombo
-                                  ? _providerCombo->currentData().toString()
+                                  ? currentProviderId()
                                   : _lastProvider;
         if (!shown.isEmpty())
             _keyFieldEditedFor.insert(shown);
@@ -204,7 +301,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     connect(favBtn, &QPushButton::clicked, this, [this]() {
         ModelFavoritesDialog dlg(this);
         if (dlg.exec() == QDialog::Accepted) {
-            const QString p = _providerCombo->currentData().toString();
+            const QString p = currentProviderId();
             // Remember the model ID, not the displayed label: findData()
             // below matches ids, so a favourite whose display name differs
             // from its id used to fall through to "first entry" and quietly
@@ -278,6 +375,53 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
             this, &AiSettingsWidget::onProviderChanged);
         connect(_modelCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &AiSettingsWidget::updateStreamingBlockStatus);
+    // The radios are an exclusive pair, so every change toggles the plan radio
+    // (checked or unchecked) exactly once - one handler per change.
+    connect(_authPlanRadio, &QRadioButton::toggled,
+            this, &AiSettingsWidget::onAuthModeChanged);
+    connect(_accountCard, &ChatGptAccountCard::refreshModelsRequested, this, [this]() {
+        // Only while the page is in plan mode (the card is visible only then;
+        // this guards a late click): another provider's list must never be
+        // refreshed through the plan's token flow.
+        if (AiProviderIds::isChatGpt(currentProviderId()))
+            fetchChatGptModels(/*asConnectionTest*/ false);
+    });
+    if (ChatGptAuth *auth = ChatGptAuth::instance()) {
+        // The account refreshes the plan's model list itself (after a sign-in,
+        // for instance). Show the new list when the page is in plan mode.
+        connect(auth, &ChatGptAuth::modelsRefreshed, this, [this](bool ok, const QString &error) {
+            if (!AiProviderIds::isChatGpt(currentProviderId()))
+                return;
+            if (!ok) {
+                if (_modelsStatusLabel && !error.isEmpty())
+                    _modelsStatusLabel->setText(tr("Refresh failed: %1").arg(error));
+                return;
+            }
+            const QString keepModel = currentModelId();
+            populateModelsForProvider(AiProviderIds::chatGpt());
+            const int idx = _modelCombo->findData(keepModel);
+            if (idx >= 0)
+                _modelCombo->setCurrentIndex(idx);
+            else if (!keepModel.isEmpty())
+                _modelCombo->setEditText(keepModel);
+            else if (_modelCombo->count() > 0)
+                _modelCombo->setCurrentIndex(0);
+            updateModelsStatusLabel(AiProviderIds::chatGpt());
+            updateStreamingBlockStatus();
+            updateProviderProfileSelection();
+        });
+        // Keep the models line in step with the account (signed in, signed
+        // out, sign-in expired).
+        connect(auth, &ChatGptAuth::stateChanged, this, [this]() {
+            if (AiProviderIds::isChatGpt(currentProviderId()))
+                updateModelsStatusLabel(AiProviderIds::chatGpt());
+        });
+    }
+    connect(_accountCard, &ChatGptAccountCard::useApiKeyRequested, this, [this]() {
+        // Explicit, staged switch to the API key - never done silently. The
+        // key field gets the focus so a missing key is obvious.
+        revealOpenAiAuth(/*planMode*/ false);
+    });
     // Apply current provider state (hides API key for local, sets URL)
     onProviderChanged(_providerCombo->currentIndex());
     // ... and put the model from the settings back: the call above repopulates
@@ -324,7 +468,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // fields, which are final here (provider pass and model restore above), so
     // the state agrees with what the page actually shows from the first frame.
     _selectedProviderProfile = ProviderProfileStore::validatedActiveProfileName(
-        _providerCombo->currentData().toString(), _baseUrlEdit->text().trimmed(),
+        currentProviderId(), _baseUrlEdit->text().trimmed(),
         _apiKeyEdit->text().trimmed());
     populateProviderProfiles();
 
@@ -372,7 +516,9 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         "When enabled, MidiPilot streams the AI's response token-by-token "
         "instead of waiting for the full reply. Recommended; turn off only "
         "if your network is flaky or your provider's SSE implementation is "
-        "buggy.");
+        "buggy.\n"
+        "The ChatGPT plan always streams - OpenAI requires it for plan "
+        "requests - whatever this setting says.");
     QString streamMode = _settings->value("AI/streaming_mode", "on").toString();
     _streamingCheck->setChecked(streamMode != "off");
     layout->addWidget(_streamingCheck, row, 1, 1, 2);
@@ -429,14 +575,28 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
 
     layout->addWidget(separator(), row++, 0, 1, 3);
 
-    // Agent max steps
+    // Agent step limit: off = the Agent works until it is done (or Stop)
     layout->addWidget(new QLabel("Agent Max Steps:"), row, 0);
-    _agentMaxStepsSpin = new QSpinBox(this);
-    _agentMaxStepsSpin->setRange(5, 100);
-    _agentMaxStepsSpin->setValue(_settings->value("AI/agent_max_steps", 50).toInt());
-    _agentMaxStepsSpin->setToolTip("Maximum number of tool calls the Agent can make per request.\n"
-                                   "Higher values allow more complex tasks but take longer.");
-    layout->addWidget(_agentMaxStepsSpin, row, 1);
+    {
+        auto *box = new QWidget(this);
+        auto *h = new QHBoxLayout(box);
+        h->setContentsMargins(0, 0, 0, 0);
+        _agentLimitStepsCheck = new QCheckBox("Limit steps per request", box);
+        _agentLimitStepsCheck->setChecked(AgentStepLimit::enabled(*_settings));
+        _agentLimitStepsCheck->setToolTip("Off: the Agent keeps working until the task is done - Stop in the panel\n"
+                                          "ends a run at any time. On: at the number set, the Agent asks whether\n"
+                                          "to continue.");
+        _agentMaxStepsSpin = new QSpinBox(box);
+        _agentMaxStepsSpin->setRange(AgentStepLimit::kMinSteps, AgentStepLimit::kMaxSteps);
+        _agentMaxStepsSpin->setValue(AgentStepLimit::steps(*_settings));
+        _agentMaxStepsSpin->setToolTip("Steps (rounds of tool calls) per request before the Agent asks whether\n"
+                                       "to continue (1-999).");
+        _agentMaxStepsSpin->setEnabled(_agentLimitStepsCheck->isChecked());
+        connect(_agentLimitStepsCheck, &QCheckBox::toggled, _agentMaxStepsSpin, &QWidget::setEnabled);
+        h->addWidget(_agentLimitStepsCheck);
+        h->addWidget(_agentMaxStepsSpin, 1);
+        layout->addWidget(box, row, 1);
+    }
     row++;
 
     // What an AI save does with a MIDI file the user opened (MidiPilot and MCP)
@@ -617,8 +777,15 @@ void AiSettingsWidget::updateMcpStatus() {
 }
 
 bool AiSettingsWidget::accept() {
-    QString provider = _providerCombo->currentData().toString();
+    // "chatgpt" when the OpenAI entry is on "ChatGPT plan". The key field is
+    // empty in that mode (storedKeyForProvider), so AI/api_key below becomes
+    // "" while the OpenAI API key stays in AI/api_key/openai - written by the
+    // provider switch when the user left "API key" (rememberKeyFieldFor).
+    QString provider = currentProviderId();
     _settings->setValue("AI/provider", provider);
+    // The OpenAI entry's last mode, so the footer and the next visit offer the
+    // same choice. A no-op for every other provider.
+    AiProviderIds::rememberOpenAiMode(_settings, provider);
     // An empty Custom URL means "not entered yet", never "wipe my endpoint":
     // clicking the Custom entry out of curiosity and closing the dialog must
     // not stage an empty base URL over a working configuration.
@@ -671,7 +838,8 @@ bool AiSettingsWidget::accept() {
     _settings->setValue("AI/streaming_mode",
         _streamingCheck->isChecked() ? "on" : "off");
     _settings->setValue("AI/context_measures", _contextMeasuresSpin->value());
-    _settings->setValue("AI/agent_max_steps", _agentMaxStepsSpin->value());
+    _settings->setValue(AgentStepLimit::enabledKey(), _agentLimitStepsCheck->isChecked());
+    _settings->setValue(AgentStepLimit::stepsKey(), _agentMaxStepsSpin->value());
     _settings->setValue("AI/existing_file_save", _existingFileSaveCombo->currentData().toString());
     _settings->setValue("AI/ffxiv_mode", _ffxivCheck->isChecked());
     // Automatic keeps the last chosen step in AI/max_token_limit.
@@ -690,7 +858,13 @@ QIcon AiSettingsWidget::icon() {
 }
 
 void AiSettingsWidget::onTestConnection() {
-    QString provider = _providerCombo->currentData().toString();
+    QString provider = currentProviderId();
+    if (AiProviderIds::isChatGpt(provider)) {
+        // The plan check is the model-list GET: it proves the sign-in works
+        // and spends no plan usage (a test prompt would).
+        fetchChatGptModels(/*asConnectionTest*/ true);
+        return;
+    }
     QString key = _apiKeyEdit->text().trimmed();
 
     // Local endpoints (Ollama, a Custom server on this machine) need no API
@@ -784,13 +958,15 @@ void AiSettingsWidget::onProviderChanged(int /*index*/) {
         return;
     }
 
-    const QString provider = _providerCombo->currentData().toString();
-    if (provider.isEmpty()) {
+    if (_providerCombo->currentData().toString().isEmpty()) {
         // The separator between the fixed providers and the profiles. It is not
         // a selectable configuration; put the selection back where it was.
         selectProviderComboEntry(_lastProvider, _selectedProviderProfile);
         return;
     }
+    // The OpenAI entry resolves through the auth switch ("chatgpt" in plan
+    // mode), so picking OpenAI lands in the mode the switch shows.
+    const QString provider = currentProviderId();
     // A FIXED entry is an explicit statement: this connection is "OpenAI", not
     // "the profile that also points at OpenAI". The selection state says so
     // from here on, and every sync below follows the state instead of guessing
@@ -805,6 +981,228 @@ void AiSettingsWidget::onProviderChanged(int /*index*/) {
     // ran signal-blocked on purpose, and the constructor calls this slot
     // directly (no signal follows it), so the settle has to happen here.
     updateProviderProfileSelection();
+    updatePlanModeUi();
+}
+
+void AiSettingsWidget::onAuthModeChanged()
+{
+    if (_applyingProviderProfile || !_providerCombo)
+        return;
+    // The switch only means something on the fixed OpenAI entry; anywhere else
+    // it just remembers the mode for the next time OpenAI is picked.
+    if (!isFixedOpenAiEntryCurrent()) {
+        updatePlanModeUi();
+        return;
+    }
+    // Same steps as picking a fixed provider entry: the plan and the API key
+    // are two provider ids, so the key memory, the base URL, the model list
+    // and the favourites scope all follow through applyProviderSwitch().
+    const QString leavingProfile = _selectedProviderProfile;
+    _selectedProviderProfile.clear();
+    applyProviderSwitch(currentProviderId(), leavingProfile);
+    updateProviderProfileSelection();
+    updatePlanModeUi();
+    updateTokenLimitHint();
+}
+
+QString AiSettingsWidget::currentProviderId() const
+{
+    if (!_providerCombo)
+        return QString();
+    return providerIdFor(_providerCombo->currentData().toString(),
+                         !currentProviderComboProfile().isEmpty(),
+                         _authPlanRadio && _authPlanRadio->isChecked());
+}
+
+bool AiSettingsWidget::isFixedOpenAiEntryCurrent() const
+{
+    return _providerCombo && currentProviderComboProfile().isEmpty()
+           && _providerCombo->currentData().toString() == AiProviderIds::openAi();
+}
+
+void AiSettingsWidget::setAuthModeSilently(bool plan)
+{
+    if (!_authPlanRadio || !_authKeyRadio)
+        return;
+    const bool b1 = _authPlanRadio->blockSignals(true);
+    const bool b2 = _authKeyRadio->blockSignals(true);
+    (plan ? _authPlanRadio : _authKeyRadio)->setChecked(true);
+    _authPlanRadio->blockSignals(b1);
+    _authKeyRadio->blockSignals(b2);
+}
+
+void AiSettingsWidget::updatePlanModeUi()
+{
+    if (!_authRow || !_providerCombo)
+        return;
+    const bool openAiEntry = isFixedOpenAiEntryCurrent();
+    const bool plan = AiProviderIds::isChatGpt(currentProviderId());
+    _authLabel->setVisible(openAiEntry);
+    _authRow->setVisible(openAiEntry);
+
+    // Plan mode has no endpoint or key to edit: requests always go to OpenAI's
+    // own API with the signed-in account. The card takes the rows' place.
+    if (_baseUrlLabel)
+        _baseUrlLabel->setVisible(!plan);
+    if (_baseUrlEdit)
+        _baseUrlEdit->setVisible(!plan);
+    if (_apiKeyLabel)
+        _apiKeyLabel->setVisible(!plan);
+    if (_apiKeyEdit)
+        _apiKeyEdit->setVisible(!plan);
+    if (_toggleKeyButton)
+        _toggleKeyButton->setVisible(!plan);
+    if (_accountLabel)
+        _accountLabel->setVisible(plan);
+    if (_accountCard) {
+        _accountCard->setVisible(plan);
+        if (plan)
+            _accountCard->refresh();
+    }
+
+    // An account is not an endpoint plus key; the store refuses it as well.
+    if (_saveProfileButton) {
+        _saveProfileButton->setEnabled(!plan);
+        _saveProfileButton->setToolTip(
+            plan ? tr("A ChatGPT sign-in can't be saved as a provider profile.")
+                 : tr("Store the current provider, base URL, API key and model under a name.\n"
+                      "This is also how a profile is edited: the name of the profile on\n"
+                      "screen is pre-filled - keep it to update that profile (you are\n"
+                      "asked first), or type a new one to save a copy or rename it."));
+    }
+}
+
+void AiSettingsWidget::revealOpenAiAuth(bool planMode)
+{
+    if (!_providerCombo || !_authPlanRadio)
+        return;
+    const bool plan = planMode && _authPlanRadio->isEnabled();
+    const int openAiIdx = indexOfFixedProvider(AiProviderIds::openAi());
+    if (openAiIdx < 0)
+        return;
+    if (_providerCombo->currentIndex() != openAiIdx) {
+        // Stage the mode first, then pick the entry: onProviderChanged()
+        // resolves the entry through the switch, so the provider switch runs
+        // once, straight into the requested mode.
+        setAuthModeSilently(plan);
+        _providerCombo->setCurrentIndex(openAiIdx);  // runs onProviderChanged
+    } else if (_authPlanRadio->isChecked() != plan) {
+        (plan ? _authPlanRadio : _authKeyRadio)->setChecked(true);  // runs onAuthModeChanged
+    }
+    updatePlanModeUi();
+
+    QWidget *target = plan && _accountCard ? _accountCard->primaryActionWidget()
+                                           : static_cast<QWidget *>(_apiKeyEdit);
+    if (!target)
+        return;
+    // The page lives in the settings dialog's scroll area; bring the target
+    // into view after the layout has settled the rows shown or hidden above.
+    QPointer<QWidget> guard(target);
+    QTimer::singleShot(0, this, [this, guard]() {
+        if (!guard)
+            return;
+        for (QWidget *p = parentWidget(); p; p = p->parentWidget()) {
+            if (auto *area = qobject_cast<QScrollArea *>(p)) {
+                area->ensureWidgetVisible(guard, 20, 40);
+                break;
+            }
+        }
+        guard->setFocus(Qt::OtherFocusReason);
+    });
+}
+
+void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
+{
+    ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+    auto report = [this, asConnectionTest](bool ok, const QString &text) {
+        if (asConnectionTest) {
+            onTestResult(ok, text);
+        } else if (_modelsStatusLabel) {
+            _modelsStatusLabel->setText(text);
+        }
+    };
+    if (!cred || !cred->isSignedIn()) {
+        report(false, tr("Sign in with ChatGPT first (Continue with ChatGPT above)."));
+        return;
+    }
+    if (_chatGptFetchInFlight) {
+        report(false, tr("Already loading your plan's models..."));
+        return;
+    }
+    _chatGptFetchInFlight = true;
+    if (_refreshModelsButton)
+        _refreshModelsButton->setEnabled(false);
+    if (asConnectionTest) {
+        _testButton->setEnabled(false);
+        _statusLabel->setStyleSheet("color: gray;");
+        _statusLabel->setText(
+            tr("Checking your ChatGPT sign-in (loads the model list, uses no plan usage)..."));
+    } else if (_modelsStatusLabel) {
+        _modelsStatusLabel->setText(tr("Loading your plan's models\xE2\x80\xA6"));
+    }
+
+    const QString scope = AiProviderIds::chatGpt();
+    // The token callback is delivered queued and dropped if this page is gone
+    // (ChatGptCredentials contract). The token itself only passes through to
+    // the fetcher's Authorization header; it is never stored or shown here.
+    cred->requestAccessToken(this, [this, asConnectionTest, scope, report](
+                                       const ChatGpt::TokenResult &result) {
+        if (result.accessToken.isEmpty()) {
+            _chatGptFetchInFlight = false;
+            if (_refreshModelsButton)
+                _refreshModelsButton->setEnabled(true);
+            QString why = result.error;
+            if (why.isEmpty())
+                why = result.reauthRequired
+                          ? tr("Your ChatGPT sign-in has expired. Sign in again.")
+                          : tr("Couldn't reach the ChatGPT sign-in service.");
+            report(false, asConnectionTest ? tr("ChatGPT plan: %1").arg(why)
+                                           : tr("Refresh failed: %1").arg(why));
+            if (_accountCard)
+                _accountCard->refresh();
+            return;
+        }
+        auto *fetcher = new ModelListFetcher(this);
+        connect(fetcher, &ModelListFetcher::finished, this,
+                [this, asConnectionTest](const QString &s, const QJsonArray &models) {
+                    _chatGptFetchInFlight = false;
+                    onModelsFetched(s, models);  // stores, refills, re-enables refresh
+                    if (_accountCard)
+                        _accountCard->refresh();
+                    if (!asConnectionTest)
+                        return;
+                    QString msg = models.size() == 1
+                                      ? tr("Signed in - 1 model available on your plan.")
+                                      : tr("Signed in - %1 models available on your plan.")
+                                            .arg(models.size());
+                    ChatGpt::CredentialProvider *c = ChatGpt::credentials();
+                    if (c && !c->hasPlanScope())
+                        msg += tr(" Plan usage is not granted yet - use \"Grant access\" above.");
+                    const QString model = currentModelId();
+                    bool listed = model.isEmpty();
+                    for (const QJsonValue &v : models) {
+                        if (v.toObject().value(QStringLiteral("id")).toString() == model) {
+                            listed = true;
+                            break;
+                        }
+                    }
+                    if (!listed)
+                        msg += tr(" The selected model \"%1\" is not on your plan's list.")
+                                   .arg(model);
+                    onTestResult(true, msg);
+                });
+        connect(fetcher, &ModelListFetcher::failed, this,
+                [this, asConnectionTest](const QString &s, const QString &error) {
+                    _chatGptFetchInFlight = false;
+                    onModelsFetchFailed(s, error);  // re-enables refresh
+                    if (asConnectionTest)
+                        onTestResult(false, tr("ChatGPT plan check failed: %1").arg(error));
+                });
+        // Always OpenAI's own API, never the (hidden) base URL field: the
+        // bearer of a plan sign-in must not reach a configurable endpoint.
+        fetcher->fetch(AiProviderIds::chatGpt(), result.accessToken,
+                       ChatGpt::apiBaseUrl(), scope);
+    });
 }
 
 void AiSettingsWidget::applyProviderSwitch(const QString &provider,
@@ -849,6 +1247,9 @@ void AiSettingsWidget::applyProviderSwitch(const QString &provider,
         {"gemini",     "https://generativelanguage.googleapis.com/v1beta/openai"},
         {"anthropic",  "https://api.anthropic.com/v1"},
         {"ollama",     "http://localhost:11434/v1"},
+        // Plan mode: fixed and read-only (the row is hidden). Plan requests
+        // are pinned to ChatGpt::apiBaseUrl() in the client regardless.
+        {"chatgpt",    ChatGpt::apiBaseUrl()},
     };
 
     if (provider == "custom") {
@@ -1014,6 +1415,15 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
         addModel("Claude Sonnet 5.5", "claude-sonnet-5-5");
         addModel("Claude Haiku 5.5", "claude-haiku-5-5");
         addModel("Claude Fable 5.2", "claude-fable-5-2");
+    } else if (AiProviderIds::isChatGpt(provider)) {
+        // Never a built-in list: which models a plan offers comes only from
+        // the plan itself (GET /v1/models). An id-less placeholder is an
+        // instruction, so currentModelId() never commits it as a model.
+        ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+        addModel(cred && cred->isSignedIn()
+                     ? tr("(click refresh to load your plan's models)")
+                     : tr("(sign in to load your plan's models)"),
+                 QString());
     } else {
         // Custom provider — no presets, user types the model
         addModel("(enter model name)", "");
@@ -1025,7 +1435,7 @@ void AiSettingsWidget::updateStreamingBlockStatus()
 {
     if (!_forceStreamingButton || !_modelCombo || !_providerCombo)
         return;
-    QString provider = _providerCombo->currentData().toString();
+    QString provider = currentProviderId();
     QString model = _modelCombo->currentData().toString();
     if (model.isEmpty())
         model = _modelCombo->currentText().trimmed();
@@ -1052,6 +1462,12 @@ void AiSettingsWidget::updateTokenLimitHint()
 {
     if (!_tokenLimitHint || !_tokenLimitCombo || !_modelCombo)
         return;
+    if (AiProviderIds::isChatGpt(currentProviderId())) {
+        // Plan requests may not carry max_output_tokens, so the step has no
+        // effect there; it still applies to the other providers.
+        _tokenLimitHint->setText(tr("Not used with the ChatGPT plan"));
+        return;
+    }
     const int ceiling = AiClient::outputTokenCeilingForModel(currentModelId());
     if (ceiling <= 0) {
         _tokenLimitHint->clear();
@@ -1065,7 +1481,7 @@ void AiSettingsWidget::updateTokenLimitHint()
 
 void AiSettingsWidget::onForceStreamingForCurrentModel()
 {
-    QString provider = _providerCombo->currentData().toString();
+    QString provider = currentProviderId();
     QString model = _modelCombo->currentData().toString();
     if (model.isEmpty())
         model = _modelCombo->currentText().trimmed();
@@ -1097,8 +1513,11 @@ void AiSettingsWidget::updateModelsStatusLabel(const QString &provider)
         return;
     }
     QDateTime ts = ModelListCache::lastFetched(scope);
+    const bool plan = AiProviderIds::isChatGpt(provider);
     if (!ts.isValid()) {
-        _modelsStatusLabel->setText(tr("Models: built-in list (click \xF0\x9F\x94\x84 to fetch from provider)"));
+        _modelsStatusLabel->setText(
+            plan ? tr("Models: sign in, then click \xF0\x9F\x94\x84 to load your plan's models")
+                 : tr("Models: built-in list (click \xF0\x9F\x94\x84 to fetch from provider)"));
         return;
     }
     qint64 days = ts.daysTo(QDateTime::currentDateTimeUtc());
@@ -1107,12 +1526,19 @@ void AiSettingsWidget::updateModelsStatusLabel(const QString &provider)
     else if (days == 1) rel = tr("yesterday");
     else rel = tr("%1 days ago").arg(days);
     QString staleHint = ModelListCache::isStale(scope) ? tr(" — refresh recommended") : QString();
-    _modelsStatusLabel->setText(tr("Models updated %1%2").arg(rel, staleHint));
+    _modelsStatusLabel->setText(plan ? tr("Models from your ChatGPT plan, updated %1%2").arg(rel, staleHint)
+                                     : tr("Models updated %1%2").arg(rel, staleHint));
 }
 
 void AiSettingsWidget::onRefreshModels()
 {
-    QString provider = _providerCombo->currentData().toString();
+    QString provider = currentProviderId();
+    if (AiProviderIds::isChatGpt(provider)) {
+        // Token flow instead of the key field: the signed-in account's access
+        // token, against OpenAI's API only.
+        fetchChatGptModels(/*asConnectionTest*/ false);
+        return;
+    }
     QString apiKey = _apiKeyEdit->text().trimmed();
     QString baseUrl = _baseUrlEdit->text().trimmed();
 
@@ -1145,7 +1571,7 @@ void AiSettingsWidget::onModelsFetched(const QString &scope, const QJsonArray &m
     ModelListCache::store(scope, models);
     _refreshModelsButton->setEnabled(true);
 
-    const QString provider = _providerCombo->currentData().toString();
+    const QString provider = currentProviderId();
     // Only refill when the fields still describe the endpoint we fetched for.
     if (modelScopeFor(provider) == scope) {
         // findData() matches item DATA (the model ID), so keep the ID, not the
@@ -1197,6 +1623,10 @@ QString AiSettingsWidget::storedKeyForProvider(const QString &provider,
 {
     if (provider.isEmpty())
         return QString();
+    // The plan has no API key: an empty field, so accept() writes AI/api_key
+    // = "" and no key can ever travel with a plan request.
+    if (AiProviderIds::isChatGpt(provider))
+        return QString();
     if (initialLoad
         && _settings->value(QStringLiteral("AI/provider"),
                             QStringLiteral("openai")).toString() == provider
@@ -1236,6 +1666,10 @@ void AiSettingsWidget::rememberKeyFieldFor(const QString &provider,
                                            const QString &fromProfile)
 {
     if (provider.isEmpty() || !_apiKeyEdit)
+        return;
+    // No key memory for the plan: its (hidden, empty) field must neither create
+    // AI/api_key/chatgpt nor touch the OpenAI key kept under AI/api_key/openai.
+    if (AiProviderIds::isChatGpt(provider))
         return;
     const QString memoryKey = QStringLiteral("AI/api_key/%1").arg(provider);
     const QString fieldKey = _apiKeyEdit->text().trimmed();
@@ -1284,11 +1718,13 @@ void AiSettingsWidget::updateKeyFieldHint()
 {
     if (!_apiKeyEdit || !_baseUrlEdit)
         return;
-    QString provider = _providerCombo ? _providerCombo->currentData().toString()
-                                      : QString();
+    QString provider = _providerCombo ? currentProviderId() : QString();
     if (provider.isEmpty())
         provider = _lastProvider;
-    if (AiClient::providerRequiresKey(provider, _baseUrlEdit->text().trimmed())) {
+    if (AiProviderIds::isChatGpt(provider)) {
+        // Hidden in plan mode; the placeholder only matters if it ever shows.
+        _apiKeyEdit->setPlaceholderText(tr("(not used with the ChatGPT plan)"));
+    } else if (AiClient::providerRequiresKey(provider, _baseUrlEdit->text().trimmed())) {
         _apiKeyEdit->setPlaceholderText(QStringLiteral("sk-..."));
     } else if (provider == QStringLiteral("ollama")) {
         _apiKeyEdit->setPlaceholderText(tr("(not required for Ollama)"));
@@ -1359,13 +1795,15 @@ int AiSettingsWidget::indexOfFixedProvider(const QString &providerId) const
 {
     if (!_providerCombo || providerId.isEmpty())
         return -1;
+    // "chatgpt" is shown as the OpenAI entry (in plan mode).
+    const QString family = AiProviderIds::uiFamily(providerId);
     for (int i = 0; i < _providerCombo->count(); ++i) {
         // Profile entries carry a provider id in Qt::UserRole as well, so a
         // plain findData(provider) would hit one of them - reachable now that
         // profiles of the built-in providers are listed too.
         if (!_providerCombo->itemData(i, kProviderProfileRole).toString().isEmpty())
             continue;
-        if (_providerCombo->itemData(i).toString() == providerId)
+        if (_providerCombo->itemData(i).toString() == family)
             return i;
     }
     return -1;
@@ -1400,8 +1838,7 @@ QString AiSettingsWidget::validatedProfileIntent()
 {
     if (_selectedProviderProfile.isEmpty())
         return QString();
-    const QString provider = _providerCombo ? _providerCombo->currentData().toString()
-                                            : QString();
+    const QString provider = _providerCombo ? currentProviderId() : QString();
     // Endpoint identity: provider, base URL and key. Editing any of them means
     // the fields no longer describe this profile, so the selection degrades to
     // the plain provider - honestly and once, instead of being re-guessed. A
@@ -1421,7 +1858,7 @@ void AiSettingsWidget::updateProviderComboSelection()
 {
     if (!_providerCombo || !_baseUrlEdit || !_apiKeyEdit)
         return;
-    const QString provider = _providerCombo->currentData().toString();
+    const QString provider = currentProviderId();
     if (provider.isEmpty())
         return;  // the separator - nothing to settle
     // The selection FOLLOWS the state; it is not re-derived from the endpoint.
@@ -1458,6 +1895,7 @@ void AiSettingsWidget::populateProviderProfiles(const QString &selectName)
         }
         if (_deleteProfileButton)
             _deleteProfileButton->setEnabled(idx > 0);
+        updateCreatorShare();
         return;
     }
     updateProviderProfileSelection();
@@ -1468,7 +1906,7 @@ void AiSettingsWidget::updateProviderProfileSelection()
     if (!_providerProfileCombo || _applyingProviderProfile)
         return;
 
-    const QString provider = _providerCombo->currentData().toString();
+    const QString provider = currentProviderId();
     const QString url = _baseUrlEdit->text().trimmed();
     const QString key = _apiKeyEdit->text().trimmed();
     const QString model = currentModelId();
@@ -1496,6 +1934,7 @@ void AiSettingsWidget::updateProviderProfileSelection()
     // Keep the two pickers mutually in sync. Both setters block signals, so
     // neither can re-enter the other's handler.
     updateProviderComboSelection();
+    updateCreatorShare();
 }
 
 void AiSettingsWidget::onProviderProfileSelected(int /*index*/)
@@ -1510,9 +1949,34 @@ void AiSettingsWidget::onProviderProfileSelected(int /*index*/)
         if (_deleteProfileButton)
             _deleteProfileButton->setEnabled(false);
         updateProviderComboSelection();
+        updateCreatorShare();
         return;
     }
     applyProviderProfileToFields(name);
+    updateCreatorShare();
+}
+
+void AiSettingsWidget::updateCreatorShare()
+{
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    if (!_creatorShareHint || !_providerProfileCombo)
+        return;
+    const QString name = _providerProfileCombo->currentData().toString();
+    bool ok = false;
+    const ProviderProfileStore::Profile p =
+        name.isEmpty() ? ProviderProfileStore::Profile() : ProviderProfileStore::load(name, &ok);
+    const bool eligible = ok && GeneratorAccount::canShare(p.baseUrl);
+    _creatorShareHint->setVisible(eligible);
+    if (!eligible)
+        return;
+    const QString page = QStringLiteral("<a href=\"midi-models\">%1</a>").arg(tr("MIDI Models"));
+    _creatorShareHint->setText(
+        GeneratorAccount::sharedProfile() == name
+            ? tr("The MIDI models (MidiCreator, Song Plan) run on the Spaces with this profile's "
+                 "token - chosen on the %1 page.").arg(page)
+            : tr("The MIDI models (MidiCreator, Song Plan) can run on the Spaces with this "
+                 "profile's token: choose it on the %1 page.").arg(page));
+#endif
 }
 
 void AiSettingsWidget::applyProviderProfileToFields(const QString &name)
@@ -1538,6 +2002,12 @@ void AiSettingsWidget::applyProviderProfileToFields(const QString &name)
     // back, which is why nothing below writes a setting).
     {
         QScopedValueRollback<bool> applying(_applyingProviderProfile, true);
+        // An OpenAI profile is an API-key connection. Put the auth switch on
+        // "API key" too, so that when an edit later degrades the selection to
+        // the plain OpenAI entry the page stays on the key the profile poured
+        // in, instead of flipping to the plan.
+        if (AiProviderIds::uiFamily(p.provider) == AiProviderIds::openAi())
+            setAuthModeSilently(/*plan*/ false);
         // Show the profile's own entry while we work, so every currentData()
         // read below already sees this endpoint's provider id.
         selectProviderComboEntry(p.provider, name);
@@ -1571,6 +2041,8 @@ void AiSettingsWidget::applyProviderProfileToFields(const QString &name)
     updateStreamingBlockStatus();
     updateModelsStatusLabel(p.provider);
     updateProviderProfileSelection();  // also re-derives the provider combo
+    updatePlanModeUi();
+    updateTokenLimitHint();
     if (_statusLabel) {
         _statusLabel->setStyleSheet("color: gray;");
         _statusLabel->setText(
@@ -1580,9 +2052,17 @@ void AiSettingsWidget::applyProviderProfileToFields(const QString &name)
 
 void AiSettingsWidget::onSaveProviderProfile()
 {
-    const QString provider = _providerCombo->currentData().toString();
+    const QString provider = currentProviderId();
     if (provider.isEmpty())
         return;
+    // The button is disabled in plan mode; this guards any other route in. A
+    // sign-in is an account, not an endpoint plus key, and the store refuses
+    // it too.
+    if (AiProviderIds::isChatGpt(provider)) {
+        _statusLabel->setStyleSheet("color: gray;");
+        _statusLabel->setText(tr("A ChatGPT sign-in can't be saved as a provider profile."));
+        return;
+    }
 
     // "Save as..." IS the edit function - there is no separate one - so it must
     // offer the profile that is SELECTED, not the provider's display name. The
@@ -1718,6 +2198,18 @@ void AiSettingsWidget::onSaveProviderProfile()
         // remove() clears the OLD name's scoped favourites and model list; the
         // new name took its own copy over a few lines above, so nothing the
         // user can see is lost.
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // The MIDI models' token choice names a profile: left on the old
+        // name, the runs would turn anonymous, and a profile created later
+        // under that name would be shared without anyone choosing it. The
+        // new profile is the same endpoint (matchesEndpoint above), so the
+        // choice moves with it.
+        if (ProviderProfileStore::normalizeName(GeneratorAccount::sharedProfile())
+            == ProviderProfileStore::normalizeName(editing)) {
+            GeneratorAccount::setSharedProfile(name);
+            MidiModelsSettings::instance()->notifyChanged();
+        }
+#endif
     }
 
     populateProviderProfiles(name);
@@ -1755,6 +2247,13 @@ void AiSettingsWidget::onDeleteProviderProfile()
         return;
     }
     ProviderProfileStore::remove(name);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    if (ProviderProfileStore::normalizeName(GeneratorAccount::sharedProfile())
+        == ProviderProfileStore::normalizeName(name)) {
+        GeneratorAccount::setSharedProfile(QString());
+        MidiModelsSettings::instance()->notifyChanged();
+    }
+#endif
     // The selection cannot point at a profile that is gone. It degrades to the
     // plain provider - never to a sibling profile that shares the endpoint,
     // which is exactly what a re-scan would have picked.
@@ -1766,7 +2265,7 @@ void AiSettingsWidget::onDeleteProviderProfile()
     // Mirror of the save path: the endpoint just fell back to the shared ad-hoc
     // "custom" scope, so its model list and favourites changed under us.
     {
-        const QString provider = _providerCombo->currentData().toString();
+        const QString provider = currentProviderId();
         const QString keepModel = currentModelId();
         QScopedValueRollback<bool> applying(_applyingProviderProfile, true);
         populateModelsForProvider(provider);

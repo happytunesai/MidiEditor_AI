@@ -1374,6 +1374,176 @@ private slots:
         setFfxivMode(false);
     }
 
+    // -----------------------------------------------------------------
+    // The dispatch gate. Offering a tool list decides nothing by itself: a
+    // model or an MCP client can send any name, and every tool below exists
+    // in the executor whatever the mode or the settings say. executeTool()
+    // therefore checks the call against the list its CALLER is offered.
+
+    // A tool that is not in the caller's list right now is refused and its
+    // executor is never reached. The FFXIV bundle is the probe: gated on a
+    // setting, present in the executor either way. (Reaching the executor
+    // shows as the "Stub build" text in this build.)
+    void executeTool_refusesAToolTheCallerIsNotOffered() {
+        const QString tool = QStringLiteral("delete_ffxiv_collisions");
+        struct Case { ToolCaller caller; QString says; };
+        const QList<Case> cases{
+            {ToolCaller::Agent, QStringLiteral("not in this run's tool list")},
+            {ToolCaller::Mcp, QStringLiteral("not offered to this session")},
+        };
+        for (const Case &c : cases) {
+            clearFfxivMode();
+            QJsonObject r = ToolDefinitions::executeTool(tool, QJsonObject{}, nullptr, nullptr,
+                                                         QString(), c.caller);
+            QCOMPARE(r.value(QStringLiteral("success")).toBool(true), false);
+            QVERIFY(r.value(QStringLiteral("notOffered")).toBool());
+            QString err = r.value(QStringLiteral("error")).toString();
+            QVERIFY2(err.contains(QStringLiteral("'delete_ffxiv_collisions'")), qPrintable(err));
+            QVERIFY2(err.contains(c.says), qPrintable(err));
+            QVERIFY2(!err.contains(QStringLiteral("Stub build")), qPrintable(err));
+
+            // offered (the mode is on): the same call reaches its executor
+            setFfxivMode(true);
+            r = ToolDefinitions::executeTool(tool, QJsonObject{}, nullptr, nullptr, QString(), c.caller);
+            err = r.value(QStringLiteral("error")).toString();
+            QVERIFY2(err.contains(QStringLiteral("Stub build: delete_ffxiv_collisions")),
+                     qPrintable(err));
+            QVERIFY(!r.value(QStringLiteral("notOffered")).toBool());
+        }
+        clearFfxivMode();
+        // a name nobody has is refused the same way
+        const QJsonObject r = ToolDefinitions::executeTool(QStringLiteral("format_disk"), QJsonObject{},
+                                                           nullptr, nullptr, QString(), ToolCaller::Mcp);
+        QVERIFY(r.value(QStringLiteral("notOffered")).toBool());
+    }
+
+    // The lists dispatch checks against are the lists that are offered: the
+    // MCP caller's is the default schema, and the Creator's holds the
+    // reading tools only (plus, in a build with the generator, its own two).
+    void toolSchemasFor_isTheOfferedListPerCaller() {
+        QCOMPARE(ToolDefinitions::toolSchemasFor(ToolCaller::Mcp), ToolDefinitions::toolSchemas());
+        QVERIFY(findToolIn(ToolDefinitions::toolSchemasFor(ToolCaller::Mcp),
+                           QStringLiteral("write_passage")).isEmpty());
+        QVERIFY(findToolIn(ToolDefinitions::toolSchemasFor(ToolCaller::Agent),
+                           QStringLiteral("write_passage")).isEmpty());
+
+        setFfxivMode(true); // the widest list: the Creator's must not grow with it
+        QStringList creator;
+        for (const QJsonValue &v : ToolDefinitions::toolSchemasFor(ToolCaller::Creator)) {
+            creator << v.toObject().value(QStringLiteral("function")).toObject()
+                           .value(QStringLiteral("name")).toString();
+        }
+        clearFfxivMode();
+        QStringList expected = ToolDefinitions::creatorEditorTools();
+        creator.sort();
+        expected.sort();
+        QCOMPARE(creator, expected);
+        for (const QString &writer : {QStringLiteral("insert_events"), QStringLiteral("replace_events"),
+                                      QStringLiteral("delete_events"), QStringLiteral("create_track"),
+                                      QStringLiteral("set_tempo"), QStringLiteral("switch_document"),
+                                      QStringLiteral("new_document"), QStringLiteral("set_ffxiv_mode")}) {
+            QVERIFY2(!creator.contains(writer), qPrintable(writer));
+        }
+    }
+
+    // A Creator run: the MIDI model writes the notes, so no editing tool runs
+    // for it, whatever name comes back from the language model.
+    void executeTool_creatorCaller_runsOnlyItsReadingTools() {
+        QJsonObject note{{QStringLiteral("type"), QStringLiteral("note")}, {QStringLiteral("tick"), 0},
+                         {QStringLiteral("note"), 60}, {QStringLiteral("velocity"), 90},
+                         {QStringLiteral("duration"), 240}, {QStringLiteral("channel"), QJsonValue()}};
+        const QJsonObject insertArgs{{QStringLiteral("trackIndex"), 1},
+                                     {QStringLiteral("events"), QJsonArray{note}},
+                                     {QStringLiteral("channel"), QJsonValue()}};
+        struct Call { QString tool; QJsonObject args; };
+        const QList<Call> refused{
+            {QStringLiteral("insert_events"), insertArgs},
+            {QStringLiteral("create_track"), QJsonObject{{QStringLiteral("trackName"), QStringLiteral("x")}}},
+            {QStringLiteral("set_tempo"), QJsonObject{{QStringLiteral("bpm"), 120}}},
+            {QStringLiteral("new_document"), QJsonObject{}},
+            {QStringLiteral("list_documents"), QJsonObject{}},
+            {QStringLiteral("switch_document"), QJsonObject{{QStringLiteral("index"), 1}}},
+            {QStringLiteral("set_ffxiv_mode"), QJsonObject{{QStringLiteral("enabled"), true}}},
+        };
+        for (const Call &call : refused) {
+            const QJsonObject r = ToolDefinitions::executeTool(call.tool, call.args, nullptr, nullptr,
+                                                               QString(), ToolCaller::Creator);
+            QCOMPARE(r.value(QStringLiteral("success")).toBool(true), false);
+            QVERIFY2(r.value(QStringLiteral("notOffered")).toBool(), qPrintable(call.tool));
+            const QString err = r.value(QStringLiteral("error")).toString();
+            QVERIFY2(err.contains(QStringLiteral("not available in Creator mode")), qPrintable(err));
+            QVERIFY2(err.contains(QStringLiteral("write_passage")), qPrintable(err));
+        }
+        // its reading tools arrive at their executors
+        QJsonObject r = ToolDefinitions::executeTool(QStringLiteral("get_timing_map"), QJsonObject{},
+                                                     nullptr, nullptr, QString(), ToolCaller::Creator);
+        QVERIFY2(r.value(QStringLiteral("error")).toString()
+                     .contains(QStringLiteral("Stub build: get_timing_map")),
+                 qPrintable(r.value(QStringLiteral("error")).toString()));
+        // ... with their arguments checked against the Creator's own list
+        r = ToolDefinitions::executeTool(QStringLiteral("get_document_overview"),
+                                         QJsonObject{{QStringLiteral("document"), 1}},
+                                         nullptr, nullptr, QString(), ToolCaller::Creator);
+        const QString err = r.value(QStringLiteral("error")).toString();
+        QVERIFY2(err.contains(QStringLiteral("missing required")), qPrintable(err));
+        QVERIFY2(err.contains(QStringLiteral("does not accept parameter(s): document ")), qPrintable(err));
+    }
+
+    // The argument check reads the schemas it is handed - the caller's own
+    // list. The Creator's write_passage is in no other list, so looking it up
+    // in the default one left it unchecked: a misnamed "startBar" was dropped
+    // and other bars were written. Shape of the real schema: every key
+    // required, the optional ones with a null branch.
+    void argumentError_checksAgainstTheListItIsGiven() {
+        auto nullableInt = []() {
+            return QJsonObject{{QStringLiteral("anyOf"),
+                                QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("integer")}},
+                                           QJsonObject{{QStringLiteral("type"), QStringLiteral("null")}}}}};
+        };
+        const QJsonObject props{{QStringLiteral("fromBar"), nullableInt()},
+                                {QStringLiteral("bars"), nullableInt()},
+                                {QStringLiteral("description"),
+                                 QJsonObject{{QStringLiteral("type"), QStringLiteral("string")}}}};
+        const QJsonObject params{{QStringLiteral("type"), QStringLiteral("object")},
+                                 {QStringLiteral("properties"), props},
+                                 {QStringLiteral("required"),
+                                  QJsonArray{QStringLiteral("bars"), QStringLiteral("description"),
+                                             QStringLiteral("fromBar")}},
+                                 {QStringLiteral("additionalProperties"), false}};
+        const QJsonArray creatorList{QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("function")},
+            {QStringLiteral("function"),
+             QJsonObject{{QStringLiteral("name"), QStringLiteral("write_passage")},
+                         {QStringLiteral("parameters"), params}}}}};
+        const QString tool = QStringLiteral("write_passage");
+
+        // the misnamed argument is refused and the real names are listed
+        QJsonObject r = ToolDefinitions::argumentError(
+            creatorList, tool,
+            QJsonObject{{QStringLiteral("startBar"), 17}, {QStringLiteral("bars"), 4},
+                        {QStringLiteral("description"), QStringLiteral("calmer interlude")}});
+        QCOMPARE(r.value(QStringLiteral("success")).toBool(true), false);
+        QString err = r.value(QStringLiteral("error")).toString();
+        QVERIFY2(err.contains(QStringLiteral("does not accept parameter(s): startBar ")), qPrintable(err));
+        QVERIFY2(err.contains(QStringLiteral("fromBar")), qPrintable(err));
+        QVERIFY2(err.contains(QStringLiteral("Nothing was changed")), qPrintable(err));
+
+        // a mandatory one that is missing is named; the nullable ones may be left out
+        r = ToolDefinitions::argumentError(creatorList, tool, QJsonObject{{QStringLiteral("bars"), 4}});
+        err = r.value(QStringLiteral("error")).toString();
+        QVERIFY2(err.contains(QStringLiteral("missing required parameter(s): description.")),
+                 qPrintable(err));
+        QVERIFY(ToolDefinitions::argumentError(
+                    creatorList, tool,
+                    QJsonObject{{QStringLiteral("description"), QStringLiteral("more drive")}})
+                    .isEmpty());
+
+        // the default list has no such tool: nothing to check it against there
+        QVERIFY(ToolDefinitions::argumentError(ToolDefinitions::toolSchemas(), tool,
+                                               QJsonObject{{QStringLiteral("startBar"), 17}})
+                    .isEmpty());
+    }
+
 private:
     // Find one tool's "function" object in a schema array; empty when absent.
     static QJsonObject findToolIn(const QJsonArray &tools, const QString &name) {

@@ -49,8 +49,13 @@ public:
     /** Top-N sections for a free-text query (empty when nothing scored). */
     QList<Hit> search(const QString &query, int topN = 5) const;
 
-    /** The section for page#anchor, or nullptr. */
+    /** The section for page#anchor, or nullptr. An empty anchor (or a lone
+     *  "#") names the page's first section, its intro - whether its h1
+     *  carries an id or not. */
     const Section *section(const QString &page, const QString &anchor) const;
+
+    /** The anchors of \a page's sections in page order (empty: no such page). */
+    QStringList anchorsOf(const QString &page) const;
 
     /** Test seam / explicit source: load from a JSON file on disk instead
      *  of the qrc. Replaces the current content; false on parse failure. */

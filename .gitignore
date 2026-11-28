@@ -447,3 +447,4 @@ build-vs/
 
 # Mac Desktop Services Store
 .DS_Store
+onnxruntime/

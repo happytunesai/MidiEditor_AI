@@ -18,6 +18,11 @@
   <url><loc>https://midieditor-ai.de/supported-files.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
   <url><loc>https://midieditor-ai.de/ffxiv-channel-fixer.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
   <url><loc>https://midieditor-ai.de/ffxiv-playability.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
+  <url><loc>https://midieditor-ai.de/midicreator.html</loc><priority>0.8</priority><changefreq>monthly</changefreq></url>
+  <url><loc>https://midieditor-ai.de/song-plan.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
+  <url><loc>https://midieditor-ai.de/transcribe.html</loc><priority>0.8</priority><changefreq>monthly</changefreq></url>
+  <url><loc>https://midieditor-ai.de/native-models.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
+  <url><loc>https://midieditor-ai.de/resource-monitor.html</loc><priority>0.5</priority><changefreq>monthly</changefreq></url>
   <url><loc>https://midieditor-ai.de/ffxiv-voice-limiter.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
   <url><loc>https://midieditor-ai.de/tempo-conversion.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>
   <url><loc>https://midieditor-ai.de/auto-fit-voice-load.html</loc><priority>0.7</priority><changefreq>monthly</changefreq></url>

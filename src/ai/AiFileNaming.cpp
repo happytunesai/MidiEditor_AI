@@ -91,6 +91,53 @@ QString baseOf(const QString &fileName) {
     return s;
 }
 
+QString modelMark(const QString &model) {
+    QString name = model.trimmed();
+    // where it runs is no part of the model: "(native)", "(native, own)"
+    name.remove(QRegularExpression(QStringLiteral("\\s*\\((native|on this pc)[^)]*\\)"),
+                                   QRegularExpression::CaseInsensitiveOption));
+    // midi-composer's Space names its models "generic pretrain model (<model>) by <author>
+    // [with <x> lora]": the model in the brackets is the name, a LoRA its variant
+    const QRegularExpressionMatch inner = QRegularExpression(QStringLiteral("\\(([^)]+)\\)")).match(name);
+    if (inner.hasMatch()) {
+        QString mark = inner.captured(1);
+        const QRegularExpressionMatch lora =
+            QRegularExpression(QStringLiteral("with\\s+(\\S+)\\s+lora"), QRegularExpression::CaseInsensitiveOption)
+                .match(name);
+        if (lora.hasMatch()) mark += QLatin1Char('-') + lora.captured(1);
+        name = mark;
+    }
+    name.remove(QRegularExpression(QStringLiteral("\\s+model$"), QRegularExpression::CaseInsensitiveOption));
+    QString slug;
+    for (const QChar c : name.toLower()) {
+        if (c.isLetterOrNumber()) {
+            slug += c;
+        } else if (!slug.endsWith(QLatin1Char('-')) && !slug.isEmpty()) {
+            slug += QLatin1Char('-');
+        }
+    }
+    while (slug.endsWith(QLatin1Char('-'))) slug.chop(1);
+    return slug;
+}
+
+QString fileNameForTitle(const QString &title) {
+    QString s;
+    s.reserve(title.size());
+    for (const QChar c : title) {
+        if (c == QLatin1Char(':')) {
+            s += QStringLiteral(" -");
+        } else if (c.unicode() < 0x20 || QStringLiteral("<>\"/\\|?*").contains(c)) {
+            s += QLatin1Char('_');
+        } else {
+            s += c;
+        }
+    }
+    s = s.simplified();
+    s = stripKnownExtension(s).trimmed();
+    while (s.endsWith(QLatin1Char('.')) || s.endsWith(QLatin1Char(' '))) s.chop(1);
+    return s;
+}
+
 bool hasMark(const QString &path, const QString &mark) {
     if (mark.isEmpty())
         return false;
@@ -127,11 +174,22 @@ bool samePath(const QString &a, const QString &b) {
                .compare(QDir::cleanPath(QFileInfo(b).absoluteFilePath()), cs) == 0;
 }
 
+bool isNetworkOrDevicePath(const QString &path) {
+    const QString p = path.trimmed();
+    const auto slash = [](QChar c) { return c == QLatin1Char('\\') || c == QLatin1Char('/'); };
+    return p.size() >= 2 && slash(p.at(0)) && slash(p.at(1));
+}
+
 ExistingFileSave resolveExistingFileSave(const QString &documentPath, const QString &mode,
                                          const ExistingFileDecision &decision,
                                          const QString &setting) {
     const bool answeredHere = samePath(decision.answeredPath, documentPath);
     if (mode == QLatin1String("copy"))
+        return ExistingFileSave::Copy;
+    // "Always save a copy" is the user's standing rule: an "overwrite" relayed by
+    // the AI cannot be checked against what the user really answered, so it does
+    // not lift the setting (the setting itself is the way to allow overwriting).
+    if (setting == QLatin1String("copy"))
         return ExistingFileSave::Copy;
     if (mode == QLatin1String("overwrite")) {
         const bool userSaidSo = samePath(decision.askedPath, documentPath)
@@ -189,6 +247,14 @@ SavePlan planSave(const QString &documentPath,
         dir = src.absolutePath();
         plan.nameIgnored = !name.isEmpty();
     } else if (!name.isEmpty()) {
+        // Before anything below asks the file system about the folder.
+        if (isNetworkOrDevicePath(name)) {
+            plan.error = QStringLiteral(
+                "The path must be a folder on a drive of this PC: network and device paths "
+                "(\\\\server\\share, \\\\?\\...) are not taken. Pass a bare name or a path "
+                "such as C:\\Music\\song.");
+            return plan;
+        }
         const QFileInfo requested(QDir::fromNativeSeparators(name));
         rawName = requested.fileName();
         if (requested.isAbsolute()) {

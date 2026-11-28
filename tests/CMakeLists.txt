@@ -885,6 +885,7 @@ option(MIDIPILOT_ENABLE_LIVE_API_TESTS "Register live provider API smoke tests" 
 add_executable(test_provider_matrix
     test_provider_matrix.cpp
     ../src/ai/AiClient.cpp
+    ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
     ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
@@ -916,6 +917,7 @@ endif()
 add_executable(test_streaming_fallback
     test_streaming_fallback.cpp
     ../src/ai/AiClient.cpp
+    ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
     ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
@@ -1605,6 +1607,80 @@ if(WIN32)
 endif()
 
 # -----------------------------------------------------------------------------
+# test_live_sync
+# -----------------------------------------------------------------------------
+# Live-sync engine (src/collab/LanLiveSession) at the seams below it: the
+# baseline across an incoming frame (MidiDiff::advanceBaseline with two real
+# documents), PrApply skipPresent for a returning peer's merge result,
+# MidiFile::toSmf for the joiner's copy, and the end-tick rules
+# (LiveSyncRules.h, header-only). Same midi core + ODR shims as
+# test_collab_history_file plus PrApply.cpp; the test defines the lanLog
+# category itself (LanDiscovery.cpp is not built here).
+add_executable(test_live_sync
+    test_live_sync.cpp
+    ../src/collab/PrApply.cpp
+    ../src/collab/CollabHistoryFile.cpp
+    ../src/collab/CollabService.cpp
+    ../src/collab/CollabIdentity.cpp
+    ../src/collab/MidiDiff.cpp
+    ../src/collab/MidiHash.cpp
+    ../src/collab/MidiSnapshot.cpp
+    ../src/ai/MidiEventSerializer.cpp
+    ../src/AppPaths.cpp
+    ../src/midi/MidiFile.cpp
+    ../src/midi/MidiChannel.cpp
+    ../src/midi/MidiTrack.cpp
+    ../src/midi/LyricManager.cpp
+    ../src/midi/InstrumentDefinitions.cpp
+    ../src/converter/SrtParser.cpp
+    ../src/protocol/Protocol.cpp
+    ../src/protocol/ProtocolEntry.cpp
+    ../src/protocol/ProtocolItem.cpp
+    ../src/protocol/ProtocolStep.cpp
+    ../src/gui/ChannelVisibilityManager.cpp
+    ../src/gui/GraphicObject.cpp
+    ../src/MidiEvent/MidiEvent.cpp
+    ../src/MidiEvent/NoteOnEvent.cpp
+    ../src/MidiEvent/OffEvent.cpp
+    ../src/MidiEvent/OnEvent.cpp
+    ../src/MidiEvent/ControlChangeEvent.cpp
+    ../src/MidiEvent/ProgChangeEvent.cpp
+    ../src/MidiEvent/PitchBendEvent.cpp
+    ../src/MidiEvent/ChannelPressureEvent.cpp
+    ../src/MidiEvent/KeyPressureEvent.cpp
+    ../src/MidiEvent/TempoChangeEvent.cpp
+    ../src/MidiEvent/TimeSignatureEvent.cpp
+    ../src/MidiEvent/KeySignatureEvent.cpp
+    ../src/MidiEvent/TextEvent.cpp
+    ../src/MidiEvent/SysExEvent.cpp
+    ../src/MidiEvent/UnknownEvent.cpp
+)
+target_include_directories(test_live_sync PRIVATE
+    ../src
+    ../src/collab
+    ../src/ai
+    ../src/MidiEvent
+    ../src/midi
+    ../src/protocol
+    ../src/gui
+    ../src/converter
+)
+target_link_libraries(test_live_sync PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Test
+)
+add_test(NAME LiveSync COMMAND test_live_sync)
+
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(LiveSync PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
 # test_logging_config
 # -----------------------------------------------------------------------------
 # Validates src/LoggingConfig (Phase 9.6f): coarse log-level mapping to Qt
@@ -1971,6 +2047,38 @@ add_test(NAME McpSessionTable COMMAND test_mcp_session_table)
 set_tests_properties(McpSessionTable PROPERTIES TIMEOUT 60)
 
 # -----------------------------------------------------------------------------
+# test_agent_step_limit
+# -----------------------------------------------------------------------------
+# The Agent's step limit setting: off unless ticked, the number bounded to 1-999.
+add_executable(test_agent_step_limit
+    test_agent_step_limit.cpp
+)
+target_link_libraries(test_agent_step_limit PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME AgentStepLimit COMMAND test_agent_step_limit)
+set_tests_properties(AgentStepLimit PROPERTIES TIMEOUT 30)
+
+# -----------------------------------------------------------------------------
+# test_mcp_async_jobs
+# -----------------------------------------------------------------------------
+# Long tool calls over MCP: a transcription or a song build outlasts a client's
+# time limit for one call, so the call answers "running" after a while and
+# get_job_status reports on. The bookkeeping behind it (jobs, progress, results,
+# what a caller is told) - pure Qt Core, times passed in.
+add_executable(test_mcp_async_jobs
+    test_mcp_async_jobs.cpp
+    ../src/ai/McpAsyncJobs.cpp
+)
+target_link_libraries(test_mcp_async_jobs PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME McpAsyncJobs COMMAND test_mcp_async_jobs)
+set_tests_properties(McpAsyncJobs PROPERTIES TIMEOUT 60)
+
+# -----------------------------------------------------------------------------
 # test_ai_file_naming
 # -----------------------------------------------------------------------------
 # Phase 51 (v2.5.0): the "AI gate" for documents MidiPilot and MCP clients
@@ -2025,6 +2133,68 @@ target_link_libraries(test_anthropic_messages PRIVATE
     Qt6::Test
 )
 add_test(NAME AnthropicMessages COMMAND test_anthropic_messages)
+
+# -----------------------------------------------------------------------------
+# test_chatgpt_responses
+# -----------------------------------------------------------------------------
+# The "ChatGPT plan" wire format (src/ai/ChatGptResponses): request shaping
+# (instructions from the leading system messages, stream/store, no forbidden
+# fields, tools inside a namespace, echoed function calls, attachments), the
+# SSE stream accumulator (text, reasoning, namespaced calls, completed with
+# usage, incomplete, failed mid-stream, truncated), the error table for every
+# subscription_sharing_* code plus 401/429/503/5xx, and the drop-and-resend
+# field set. Pure Qt Core, no network.
+add_executable(test_chatgpt_responses
+    test_chatgpt_responses.cpp
+    ../src/ai/ChatGptResponses.cpp
+    ../src/ai/ChatAttachments.cpp
+)
+target_include_directories(test_chatgpt_responses PRIVATE ../src/ai)
+target_link_libraries(test_chatgpt_responses PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME ChatGptResponses COMMAND test_chatgpt_responses)
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(ChatGptResponses PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
+# The ChatGPT sign-in core (OAuth helpers, loopback server, JWT verify, token
+# store, usage counter) keeps its test targets in their own file.
+include(${CMAKE_CURRENT_SOURCE_DIR}/chatgpt_auth_tests.cmake OPTIONAL)
+
+# The pure rules of the MidiPilot panel for the OpenAI auth switch (header-only helpers).
+add_executable(test_midipilot_auth_helpers
+    test_midipilot_auth_helpers.cpp
+)
+target_include_directories(test_midipilot_auth_helpers PRIVATE ../src ../src/gui ../src/ai)
+target_link_libraries(test_midipilot_auth_helpers PRIVATE
+    Qt6::Core
+    Qt6::Test
+)
+add_test(NAME MidiPilotAuthHelpers COMMAND test_midipilot_auth_helpers)
+
+# The Settings page's provider id for the OpenAI entry and the stored auth mode.
+add_executable(test_openai_auth_mode
+    test_openai_auth_mode.cpp
+)
+target_include_directories(test_openai_auth_mode PRIVATE ../src ../src/gui ../src/ai)
+target_link_libraries(test_openai_auth_mode PRIVATE
+    Qt6::Core
+    Qt6::Widgets
+    Qt6::Test
+)
+add_test(NAME OpenAiAuthMode COMMAND test_openai_auth_mode)
+
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(MidiPilotAuthHelpers OpenAiAuthMode ChatGptResponses PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
 
 # Make Qt DLLs visible to the tests at runtime on Windows.
 if(WIN32)
@@ -2092,6 +2262,8 @@ if(WIN32)
         AutoSaveScheduler
         DpiEnvOverrides
         McpSessionTable
+        AgentStepLimit
+        McpAsyncJobs
         AiFileNaming
         ChatAttachments
         AnthropicMessages
@@ -2300,4 +2472,925 @@ if(WIN32)
     get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
     set_tests_properties(SharedClipboardLock PROPERTIES
         ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# test_track_import
+# -----------------------------------------------------------------------------
+# The shared track import engine (src/midi/TrackImport, the apply half of
+# import_tracks_from_document): new tracks named/assigned as given, tick and
+# channel mapping, re-paired note-offs, ONE undo step. Real MidiFile stack,
+# GUI periphery ODR-shimmed like test_track_order.
+add_executable(test_track_import
+    test_track_import.cpp
+    ../src/midi/TrackImport.cpp
+    ../src/midi/MidiFile.cpp
+    ../src/midi/MidiChannel.cpp
+    ../src/midi/MidiTrack.cpp
+    ../src/midi/LyricManager.cpp
+    ../src/midi/InstrumentDefinitions.cpp
+    ../src/converter/SrtParser.cpp
+    ../src/protocol/Protocol.cpp
+    ../src/protocol/ProtocolEntry.cpp
+    ../src/protocol/ProtocolItem.cpp
+    ../src/protocol/ProtocolStep.cpp
+    ../src/gui/ChannelVisibilityManager.cpp
+    ../src/gui/GraphicObject.cpp
+    ../src/MidiEvent/MidiEvent.cpp
+    ../src/MidiEvent/NoteOnEvent.cpp
+    ../src/MidiEvent/OffEvent.cpp
+    ../src/MidiEvent/OnEvent.cpp
+    ../src/MidiEvent/ControlChangeEvent.cpp
+    ../src/MidiEvent/ProgChangeEvent.cpp
+    ../src/MidiEvent/PitchBendEvent.cpp
+    ../src/MidiEvent/ChannelPressureEvent.cpp
+    ../src/MidiEvent/KeyPressureEvent.cpp
+    ../src/MidiEvent/TempoChangeEvent.cpp
+    ../src/MidiEvent/TimeSignatureEvent.cpp
+    ../src/MidiEvent/KeySignatureEvent.cpp
+    ../src/MidiEvent/TextEvent.cpp
+    ../src/MidiEvent/SysExEvent.cpp
+    ../src/MidiEvent/UnknownEvent.cpp
+)
+target_include_directories(test_track_import PRIVATE
+    ../src/MidiEvent
+    ../src/midi
+    ../src/protocol
+    ../src/gui
+    ../src/converter
+)
+target_link_libraries(test_track_import PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Widgets
+    Qt6::Test
+)
+add_test(NAME TrackImport COMMAND test_track_import)
+if(WIN32)
+    get_target_property(_qt_core_loc Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+    set_tests_properties(TrackImport PROPERTIES
+        ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# Experimental MidiCreator (issue #16, playground) - only with the option
+# -----------------------------------------------------------------------------
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    # Pure parts of the Gradio client and the midi-composer backend (SSE
+    # splitting, queue messages, /config schema check, run data). No network.
+    add_executable(test_gradio_client
+        test_gradio_client.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiComposerBackend.cpp
+    )
+    target_include_directories(test_gradio_client PRIVATE ../src/generator)
+    target_link_libraries(test_gradio_client PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME GradioClient COMMAND test_gradio_client)
+
+    # The Gradio client against a small HTTP server on 127.0.0.1 (config,
+    # the queue's event stream in chunks, upload, download, cancel, token).
+    add_executable(test_gradio_server
+        test_gradio_server.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiComposerBackend.cpp
+    )
+    target_include_directories(test_gradio_server PRIVATE ../src/generator)
+    target_link_libraries(test_gradio_server PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME GradioServer COMMAND test_gradio_server)
+
+    # Prompt export (MidiSnippet) and the splice of a generated continuation
+    # (GeneratedSplice + TrackImport). Real MidiFile stack.
+    add_executable(test_midi_snippet
+        test_midi_snippet.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_midi_snippet PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_midi_snippet PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Test
+    )
+    add_test(NAME MidiSnippet COMMAND test_midi_snippet)
+
+    # The tool layer for MidiPilot / MCP (argument mapping, strict schemas,
+    # summaries, insert as one undo step) on the real MidiFile stack. Two
+    # MainWindow methods are ODR-shimmed in the test.
+    add_executable(test_generator_tools
+        test_generator_tools.cpp
+        ../src/generator/GeneratorTools.cpp
+        ../src/generator/TranscribeTools.cpp
+        ../src/generator/TranscribeService.cpp
+        ../src/generator/TranscribeCheck.cpp
+        ../src/generator/TranscribeCompare.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/AudioResample.cpp
+        ../src/generator/GeneratorService.cpp
+        ../src/generator/ComposeFrame.cpp # the built-in compose frame (GM names -> programs)
+        ../src/generator/ModelChoice.cpp # which model a run uses
+        ../src/generator/GeneratorAccount.cpp
+        ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeBackend.cpp
+        ../src/generator/NativeGenerator.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/generator/MidiTokenizer.cpp
+        ../src/generator/SongBuilder.cpp
+        ../src/generator/SongAssembly.cpp
+        ../src/generator/TentativePlacement.cpp # the builder's variant placed for listening
+        ../src/generator/SongPlan.cpp
+        ../src/ai/AiClient.cpp
+        ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
+        ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
+        ../src/ai/ChatAttachments.cpp
+        ../src/ai/ModelListCache.cpp
+        ../src/ai/ModelFavorites.cpp
+        ../src/ai/ProviderProfileStore.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/tool/Selection.cpp
+        ../src/AppPaths.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_generator_tools PRIVATE
+        ../src/generator
+        ../src/ai
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+        ../src/tool
+    )
+    target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    # the transcriber's job service decodes audio through Qt Multimedia
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+    target_link_libraries(test_generator_tools PRIVATE Qt6::Multimedia)
+    target_link_libraries(test_generator_tools PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME GeneratorTools COMMAND test_generator_tools)
+
+    # The generator's multi-step flows with a scripted run in place of a
+    # server or a model (GeneratorService::setRunOverrideForTests): the Song
+    # Builder's picks, fills, Stop/Resume and reservation, and MidiPilot's
+    # Creator (pick, Keep None, a failed Generate Again). The same sources as
+    # test_generator_tools plus CreatorSession; the pick window and the
+    # preview player are shimmed in the test (their headers only for moc).
+    add_executable(test_generator_flows
+        test_generator_flows.cpp
+        ../src/generator/CreatorSession.cpp
+        ../src/generator/VariantPickDialog.h
+        ../src/generator/VariantPreview.h
+        ../src/generator/GeneratorTools.cpp
+        ../src/generator/TranscribeTools.cpp
+        ../src/generator/TranscribeService.cpp
+        ../src/generator/TranscribeCheck.cpp
+        ../src/generator/TranscribeCompare.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/AudioResample.cpp
+        ../src/generator/GeneratorService.cpp
+        ../src/generator/ComposeFrame.cpp # the built-in compose frame (GM names -> programs)
+        ../src/generator/ModelChoice.cpp # which model a run uses
+        ../src/generator/GeneratorAccount.cpp
+        ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeBackend.cpp
+        ../src/generator/NativeGenerator.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/generator/MidiTokenizer.cpp
+        ../src/generator/SongBuilder.cpp
+        ../src/generator/SongAssembly.cpp
+        ../src/generator/TentativePlacement.cpp # the builder's variant placed for listening
+        ../src/generator/SongPlan.cpp
+        ../src/ai/AiClient.cpp
+        ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
+        ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
+        ../src/ai/ChatAttachments.cpp
+        ../src/ai/ModelListCache.cpp
+        ../src/ai/ModelFavorites.cpp
+        ../src/ai/ProviderProfileStore.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/tool/Selection.cpp
+        ../src/AppPaths.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_generator_flows PRIVATE
+        ../src/generator
+        ../src/ai
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+        ../src/tool
+    )
+    target_compile_definitions(test_generator_flows PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    target_link_libraries(test_generator_flows PRIVATE Qt6::Multimedia)
+    target_link_libraries(test_generator_flows PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    if(WIN32)
+        target_link_libraries(test_generator_flows PRIVATE dxgi)
+    endif()
+    add_test(NAME GeneratorFlows COMMAND test_generator_flows)
+
+    # Song Builder (pure parts): the plan parser, keys, budgets, the variant
+    # score and the assembly on real MidiFiles (empty song, compose placed by
+    # program, continuation into the band tracks, repeat with transposition,
+    # markers - each one undo step), and the variant a pick window places for
+    # listening (TentativePlacement: one undo step, taken back by identity).
+    add_executable(test_song_builder
+        test_song_builder.cpp
+        ../src/generator/SongPlan.cpp
+        ../src/generator/SongAssembly.cpp
+        ../src/generator/TentativePlacement.cpp
+        ../src/tool/Selection.cpp # taken-back notes leave the selection
+        ../src/generator/GeneratedSplice.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_song_builder PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+        ../src/tool
+    )
+    target_link_libraries(test_song_builder PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME SongBuilder COMMAND test_song_builder)
+
+    # The Orpheus Music Transformer backend without network: ms <-> ticks,
+    # aligning the output with the prompt's end, the result on the prompt's
+    # grid (GeneratedSplice takes it like a midi-composer variant), join
+    # notes, the compose seed, the Space schema and inputs.
+    add_executable(test_orpheus
+        test_orpheus.cpp
+        ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_orpheus PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_orpheus PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME Orpheus COMMAND test_orpheus)
+
+    # The OrpheusBackend's native path end to end on a REAL model (continue,
+    # compose, re-pitch). Every test SKIPs unless ORPHEUS_MODEL_DIR is set;
+    # settings go to a throwaway scope:
+    #   set ORPHEUS_MODEL_DIR=<folder with orpheus.onnx> & ctest --test-dir build -R OrpheusLive -V
+    add_executable(test_orpheus_live
+        test_orpheus_live.cpp
+        ../src/generator/OrpheusConvert.cpp
+        ../src/generator/OrpheusBackend.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_orpheus_live PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_orpheus_live PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    target_compile_definitions(test_orpheus_live PRIVATE
+        MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
+    if(MIDIEDITOR_HAVE_ORT)
+        target_compile_definitions(test_orpheus_live PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_orpheus_live PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_orpheus_live PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_orpheus_live POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_orpheus_live>")
+    endif()
+    add_test(NAME OrpheusLive COMMAND test_orpheus_live)
+    set_tests_properties(OrpheusLive PROPERTIES LABELS "slow" TIMEOUT 1800)
+
+
+    # The resource monitor for local models, its pure part: the Windows GPU
+    # counters' instance names, the Task Manager's GPU utilisation, local
+    # server ports, Ollama's loaded models.
+    add_executable(test_resource_stats
+        test_resource_stats.cpp
+        ../src/generator/ResourceStats.cpp
+    )
+    target_include_directories(test_resource_stats PRIVATE ../src/generator)
+    target_link_libraries(test_resource_stats PRIVATE
+        Qt6::Core
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME ResourceStats COMMAND test_resource_stats)
+
+    # midi-composer's v2 tokenizer in C++ for the native generator, against
+    # golden files from the Python original (tests/golden/midi_tokenizer -
+    # tracked, unlike tests/data: the repo's examples and generated songs).
+    # The scripts that make every golden file are in tests/golden/tools: each
+    # runs against the Python original it checks (its docstring says which).
+    add_executable(test_midi_tokenizer
+        test_midi_tokenizer.cpp
+        ../src/generator/MidiTokenizer.cpp
+    )
+    target_include_directories(test_midi_tokenizer PRIVATE ../src/generator)
+    target_compile_definitions(test_midi_tokenizer PRIVATE
+        MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
+    target_link_libraries(test_midi_tokenizer PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME MidiTokenizer COMMAND test_midi_tokenizer)
+
+    # The Orpheus Music Transformer's tokens in C++ (TMIDIX's load_midi /
+    # save_midi / sanitize_tokens) against golden files from the Python code,
+    # next to midi-composer's (*.orpheus.* in tests/golden/midi_tokenizer).
+    add_executable(test_orpheus_tokenizer
+        test_orpheus_tokenizer.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+        ../src/generator/OrpheusGenerator.cpp
+    )
+    target_include_directories(test_orpheus_tokenizer PRIVATE ../src/generator)
+    target_compile_definitions(test_orpheus_tokenizer PRIVATE
+        MIDITOKENIZER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/midi_tokenizer")
+    target_link_libraries(test_orpheus_tokenizer PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME OrpheusTokenizer COMMAND test_orpheus_tokenizer)
+
+    # The native Orpheus generator on a REAL model against references from the
+    # same model in Python. Every test SKIPs unless ORPHEUS_MODEL_DIR is set:
+    #   set ORPHEUS_MODEL_DIR=<folder with orpheus.onnx> & ctest --test-dir build -R OrpheusNative -V
+    add_executable(test_orpheus_native
+        test_orpheus_native.cpp
+        ../src/generator/OrpheusGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/OrpheusTokenizer.cpp
+    )
+    target_include_directories(test_orpheus_native PRIVATE ../src/generator)
+    target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
+    if(MIDIEDITOR_HAVE_ORT)
+        target_compile_definitions(test_orpheus_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_orpheus_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_orpheus_native PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        # next to the exe: Windows has its own, older onnxruntime.dll in System32
+        add_custom_command(TARGET test_orpheus_native POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_orpheus_native>")
+    endif()
+    add_test(NAME OrpheusNative COMMAND test_orpheus_native)
+    set_tests_properties(OrpheusNative PROPERTIES LABELS "slow" TIMEOUT 900)
+
+    # midi-composer on this PC: the fast loop (prompt read once, cache kept on the
+    # card) must write what the plain loop writes. Needs a model folder:
+    #   set MIDICOMPOSER_MODEL_DIR=<folder with model_base.onnx> & ctest --test-dir build -R NativeGenerator -V
+    add_executable(test_native_generator
+        test_native_generator.cpp
+        ../src/generator/NativeGenerator.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/MidiTokenizer.cpp
+    )
+    target_include_directories(test_native_generator PRIVATE ../src/generator)
+    target_link_libraries(test_native_generator PRIVATE Qt6::Core Qt6::Test)
+    if(MIDIEDITOR_HAVE_ORT)
+        target_compile_definitions(test_native_generator PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_native_generator PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_native_generator PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_native_generator POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_native_generator>")
+    endif()
+    add_test(NAME NativeGenerator COMMAND test_native_generator)
+    set_tests_properties(NativeGenerator PROPERTIES LABELS "slow" TIMEOUT 900)
+
+    # The native generator's model list: folder checks, the Hugging Face Hub
+    # API answers, search results, names - no network.
+    add_executable(test_native_models
+        test_native_models.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+    )
+    target_include_directories(test_native_models PRIVATE ../src/generator ../src)
+    # the runtime's version as the editor is built with it (NativeRuntime's download list)
+    target_compile_definitions(test_native_models PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+    # the packages the editor is built with, when they are there: the files a download must equal
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native/onnxruntime.dll")
+        target_compile_definitions(test_native_models PRIVATE
+            MIDIEDITOR_ORT_CPU_DIR="${ONNXRUNTIME_ROOT}/runtimes/win-x64/native")
+        get_filename_component(_ort_test_name "${ONNXRUNTIME_ROOT}" NAME)
+        string(REPLACE "ort-cpu-" "ort-gpu-" _ort_test_gpu "${_ort_test_name}")
+        if(EXISTS "${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_test_gpu}/runtimes/win-x64/native/onnxruntime_providers_cuda.dll")
+            target_compile_definitions(test_native_models PRIVATE
+                MIDIEDITOR_ORT_GPU_DIR="${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_test_gpu}/runtimes/win-x64/native")
+        endif()
+    endif()
+    target_link_libraries(test_native_models PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME NativeModels COMMAND test_native_models)
+
+    # The runtime for models on this PC, what ties a build to the files hosted
+    # for it: the version the editor is built against is hosted (a failure, not
+    # a skip, when it is not), each package carries Microsoft's license texts,
+    # and a runtime without them still counts.
+    add_executable(test_native_runtime
+        test_native_runtime.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+    )
+    target_include_directories(test_native_runtime PRIVATE ../src/generator ../src)
+    target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+    # the unpacked packages the editor is built with, when they are there: the texts a download must equal
+    if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/LICENSE" AND EXISTS "${ONNXRUNTIME_ROOT}/ThirdPartyNotices.txt")
+        target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_CPU_PACKAGE="${ONNXRUNTIME_ROOT}")
+        get_filename_component(_ort_notice_name "${ONNXRUNTIME_ROOT}" NAME)
+        string(REPLACE "ort-cpu-" "ort-gpu-" _ort_notice_gpu "${_ort_notice_name}")
+        set(_ort_notice_gpu_dir "${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_notice_gpu}")
+        if(NOT _ort_notice_gpu STREQUAL _ort_notice_name AND EXISTS "${_ort_notice_gpu_dir}/LICENSE"
+           AND EXISTS "${_ort_notice_gpu_dir}/ThirdPartyNotices.txt")
+            target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_GPU_PACKAGE="${_ort_notice_gpu_dir}")
+        endif()
+    endif()
+    target_link_libraries(test_native_runtime PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME NativeRuntime COMMAND test_native_runtime)
+
+    # NativeDevice's pure part: the load order of the CUDA DLLs, which folders
+    # count as a source of them, how PATH is extended.
+    add_executable(test_native_device
+        test_native_device.cpp
+        ../src/generator/NativeModels.cpp
+        ../src/generator/NativeDevice.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+    )
+    target_include_directories(test_native_device PRIVATE ../src/generator ../src)
+    target_compile_definitions(test_native_device PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+    target_link_libraries(test_native_device PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME NativeDevice COMMAND test_native_device)
+
+    # What the models on this PC share (OrtShared): a backend's worker lane - a run
+    # that follows a cancelled one without the caller waiting, the winding-down
+    # state, the bounded wait at the end - and a job's stop request. No ONNX Runtime.
+    add_executable(test_ort_shared
+        test_ort_shared.cpp
+    )
+    target_include_directories(test_ort_shared PRIVATE ../src/generator)
+    target_link_libraries(test_ort_shared PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME OrtShared COMMAND test_ort_shared)
+
+    # Audio transcription: MuScriptor's token side (vocabulary, instrument
+    # groups, tokens -> notes, the forced chunk start) and the audio resampler
+    # in C++ against golden files from the Python original
+    # (tests/golden/muscriptor, made by tests/golden/tools/make_muscriptor_golden.py).
+    add_executable(test_muscriptor_tokens
+        test_muscriptor_tokens.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/TranscribeCompare.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/AudioResample.cpp
+    )
+    target_include_directories(test_muscriptor_tokens PRIVATE ../src/generator)
+    target_compile_definitions(test_muscriptor_tokens PRIVATE
+        MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
+    target_link_libraries(test_muscriptor_tokens PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME MuScriptorTokens COMMAND test_muscriptor_tokens)
+
+    # Tempo and bars of a transcription: the port of MuScriptor's beats.py /
+    # midi.py and of beat-this' chunking and peak picking against a golden file
+    # from the Python originals (tests/golden/muscriptor/beats.json, made by
+    # tests/golden/tools/make_beat_golden.py).
+    add_executable(test_beat_grid
+        test_beat_grid.cpp
+        ../src/generator/BeatGrid.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/MuScriptorTokens.cpp
+    )
+    target_include_directories(test_beat_grid PRIVATE ../src/generator)
+    target_compile_definitions(test_beat_grid PRIVATE
+        MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
+    target_link_libraries(test_beat_grid PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME BeatGrid COMMAND test_beat_grid)
+
+    # The native transcriber on a REAL model against the Python reference of the
+    # same model. Every test SKIPs unless MUSCRIPTOR_MODEL_DIR and
+    # MUSCRIPTOR_REF_AUDIO are set (see the test's header).
+    add_executable(test_muscriptor_native
+        test_muscriptor_native.cpp
+        ../src/generator/BeatTracker.cpp
+        ../src/generator/NativeRuntime.cpp
+        ../src/AppPaths.cpp
+        ../src/generator/AudioResample.cpp
+        ../src/generator/MuScriptorTokens.cpp
+        ../src/generator/MuScriptorGenerator.cpp
+        ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+    )
+    target_include_directories(test_muscriptor_native PRIVATE ../src/generator)
+    target_compile_definitions(test_muscriptor_native PRIVATE
+        MUSCRIPTOR_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden/muscriptor")
+    target_link_libraries(test_muscriptor_native PRIVATE Qt6::Core Qt6::Test)
+    if(MIDIEDITOR_HAVE_ORT)
+        target_compile_definitions(test_muscriptor_native PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_muscriptor_native PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_muscriptor_native PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_muscriptor_native POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_muscriptor_native>")
+    endif()
+    add_test(NAME MuScriptorNative COMMAND test_muscriptor_native)
+    set_tests_properties(MuScriptorNative PROPERTIES LABELS "slow" TIMEOUT 900)
+
+    # The transcription job service: sample conversion, refusals - and, only
+    # with MUSCRIPTOR_MODEL_DIR and MUSCRIPTOR_AUDIO_FILE set, a real recording
+    # through Qt Multimedia's decoder, the resampler, the model and the writer.
+    find_package(Qt6 QUIET COMPONENTS Multimedia)
+    if(TARGET Qt6::Multimedia)
+        add_executable(test_transcribe_service
+            test_transcribe_service.cpp
+            ../src/generator/TranscribeService.cpp
+            ../src/generator/BeatTracker.cpp
+            ../src/generator/NativeRuntime.cpp
+            ../src/generator/TranscribeMidi.cpp
+        ../src/generator/BeatGrid.cpp
+            ../src/generator/MuScriptorTokens.cpp
+            ../src/generator/MuScriptorGenerator.cpp
+            ../src/generator/AudioResample.cpp
+            ../src/generator/NativeModels.cpp
+            ../src/generator/NativeDevice.cpp
+            ../src/AppPaths.cpp
+        )
+        target_include_directories(test_transcribe_service PRIVATE ../src/generator ../src)
+        target_link_libraries(test_transcribe_service PRIVATE Qt6::Core Qt6::Gui Qt6::Multimedia Qt6::Test)
+        if(WIN32)
+            target_link_libraries(test_transcribe_service PRIVATE dxgi)
+        endif()
+        if(MIDIEDITOR_HAVE_ORT)
+            target_compile_definitions(test_transcribe_service PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+            target_include_directories(test_transcribe_service PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+            target_link_libraries(test_transcribe_service PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            add_custom_command(TARGET test_transcribe_service POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_transcribe_service>")
+        endif()
+        add_test(NAME TranscribeService COMMAND test_transcribe_service)
+        set_tests_properties(TranscribeService PROPERTIES LABELS "slow" TIMEOUT 2400)
+        if(WIN32)
+            get_target_property(_qt_core_loc_ts Qt6::Core LOCATION)
+            get_filename_component(_qt_bin_dir_ts "${_qt_core_loc_ts}" DIRECTORY)
+            string(REPLACE ";" "\\;" _path_escaped_ts "${_qt_bin_dir_ts};$ENV{PATH}")
+            set_tests_properties(TranscribeService PROPERTIES ENVIRONMENT "PATH=${_path_escaped_ts}")
+        endif()
+    endif()
+
+    # test_generator_tools carries an opt-in run with a real model (a transcription
+    # checked against its own readings: TranscribeService, the MIDI writer, the
+    # MidiFile loader and TranscribeCheck in one piece) - that needs the runtime
+    if(MIDIEDITOR_HAVE_ORT)
+        target_compile_definitions(test_generator_tools PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1)
+        target_include_directories(test_generator_tools PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+        target_link_libraries(test_generator_tools PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+        add_custom_command(TARGET test_generator_tools POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} "$<TARGET_FILE_DIR:test_generator_tools>")
+    endif()
+
+    # NativeDevice (the CUDA check) asks DXGI for the NVIDIA card
+    if(WIN32)
+        foreach(_t test_generator_tools test_orpheus test_orpheus_live test_native_models test_native_device)
+            target_link_libraries(${_t} PRIVATE dxgi)
+        endforeach()
+    endif()
+
+    # The whole pipeline against the REAL Space (uses its GPU quota). Built
+    # and registered with the option, but every test function SKIPs unless
+    # MIDICREATOR_LIVE=1 is set - plain ctest runs never touch the network:
+    #   set MIDICREATOR_LIVE=1 & ctest --test-dir build -R MidiCreatorLive -V
+    add_executable(test_midicreator_live
+        test_midicreator_live.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_midicreator_live PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_midicreator_live PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME MidiCreatorLive COMMAND test_midicreator_live)
+    set_tests_properties(MidiCreatorLive PROPERTIES LABELS "live-api;slow" TIMEOUT 900)
+
+    if(WIN32)
+        get_target_property(_qt_core_loc Qt6::Core LOCATION)
+        get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
+        set_tests_properties(GradioClient GradioServer GeneratorFlows MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeGenerator NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
+            ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
+        # The tests on a real model may use the graphics card: they need the
+        # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line
+        # above keeps only the Qt folder - here the semicolons are escaped.
+        string(REPLACE ";" "\\;" _path_escaped "${_qt_bin_dir};$ENV{PATH}")
+        set_tests_properties(OrpheusNative NativeGenerator OrpheusLive MuScriptorNative PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
+    endif()
+endif()
+
+# The rotary knob (src/gui/KnobWidget): value grid, drag, wheel, keys, typing.
+# KNOB_PREVIEW_DIR set: renders a panel of knobs there as PNGs.
+add_executable(test_knob_widget
+    test_knob_widget.cpp
+    ../src/gui/KnobWidget.cpp
+)
+target_link_libraries(test_knob_widget PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
+add_test(NAME KnobWidget COMMAND test_knob_widget)
+if(WIN32)
+    get_target_property(_qt_core_loc_knob Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir_knob "${_qt_core_loc_knob}" DIRECTORY)
+    set_tests_properties(KnobWidget PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_knob};$ENV{PATH}")
 endif()

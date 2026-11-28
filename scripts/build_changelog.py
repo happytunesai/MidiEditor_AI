@@ -250,6 +250,11 @@ HTML_HEAD = """\
         margin-bottom: .5rem;
     }
     .cl-hero p { color: var(--text-muted); }
+    .cl-version-img {
+        display: block; width: 100%; height: auto;
+        margin: .4rem 0 1.1rem; border-radius: 12px;
+        box-shadow: 0 10px 32px rgba(0, 0, 0, .45);
+    }
 
     /* ─ search / filter ─ */
     .cl-search {
@@ -456,6 +461,7 @@ FOOTER = """\
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>
@@ -512,6 +518,14 @@ HTML_TAIL = """\
 
 # ── build ──────────────────────────────────────────────────────────────
 
+# A release with an image of its own shows it above its entry (files in manual/).
+RELEASE_IMAGES = {
+    "3.0.0": ("midieditor_ai_3.0_hero.png", 2400, 1260,
+              "MidiEditor AI 3.0 - MidiCreator, Song Plan and Transcribe: MIDI models on your PC, whole songs "
+              "from a plan, recordings to MIDI, and your ChatGPT plan in MidiPilot"),
+}
+
+
 def build_version_html(
     idx: int, version: str, date: str, title: str,
     blockquote: str, summary_lines: list[str], details_html: str,
@@ -528,6 +542,13 @@ def build_version_html(
     if idx == 0:
         out.append('<span class="cl-badge-latest">Latest</span>')
     out.append("</div>")
+
+    # (below the version line, which the timeline's dot sits beside)
+    image = RELEASE_IMAGES.get(version)
+    if image:
+        src, width, height, alt = image
+        out.append(f'<img class="cl-version-img" src="{html.escape(src)}" width="{width}" height="{height}" '
+                   f'alt="{html.escape(alt)}" loading="lazy">')
 
     if title:
         out.append(f'<div class="cl-title">{md_inline(title)}</div>')
@@ -552,6 +573,42 @@ def build_version_html(
 
     out.append("</article>")
     return "\n".join(out)
+
+
+# Passages a site page names a version in on purpose sit between an "off" and an
+# "on" marker (see main()). Spaces inside a marker are free; anything else that
+# looks like one is a typing mistake that would silently end the protection.
+VERSION_REF_MARKER = re.compile(r"<!--\s*version-refs:\s*(off|on)\b.*?-->", re.DOTALL | re.IGNORECASE)
+VERSION_REF_LOOSE = re.compile(r"<!--(?:(?!-->).)*?version[-_ ]?refs?(?:(?!-->).)*?-->", re.DOTALL | re.IGNORECASE)
+
+
+def version_ref_problems(text: str) -> list:
+    """What is wrong with the version-ref markers of one page: a marker that is
+    misspelt, an "on" without an "off" before it, an "off" inside a protected
+    passage, an "off" that is never closed. Empty when they pair up."""
+    problems = []
+
+    def line_of(pos):
+        return text.count("\n", 0, pos) + 1
+
+    strict = {m.start() for m in VERSION_REF_MARKER.finditer(text)}
+    for m in VERSION_REF_LOOSE.finditer(text):
+        if m.start() not in strict:
+            problems.append(f"line {line_of(m.start())}: not a version-refs marker: {m.group(0)[:60]}")
+    open_at = None
+    for m in VERSION_REF_MARKER.finditer(text):
+        kind = m.group(1).lower()
+        if kind == "off":
+            if open_at is not None:
+                problems.append(f"line {line_of(m.start())}: \"off\" while the one of line {open_at} is still open")
+            open_at = line_of(m.start())
+        else:
+            if open_at is None:
+                problems.append(f"line {line_of(m.start())}: \"on\" without an \"off\" before it")
+            open_at = None
+    if open_at is not None:
+        problems.append(f"line {open_at}: \"off\" is never closed by an \"on\"")
+    return problems
 
 
 def main():
@@ -599,6 +656,32 @@ def main():
     # only consumed the first three numbers and left the old trailing ".N"
     # behind, producing "v1.8.1.1.1" (the download.html release-tag href bug).
     VER = r"\d+(?:\.\d+)+"
+
+    # Hand-written passages that name a version on purpose - the What's New card
+    # of index.html describes ONE release and is rewritten by hand for each (see
+    # the release checklist) - sit between these markers and are left alone, so
+    # running this script before the next release is dated does not turn the
+    # new card's heading back into the last release's number.
+    PROTECTED = re.compile(r"(<!--\s*version-refs:\s*off\b.*?-->.*?<!--\s*version-refs:\s*on\b.*?-->)",
+                           re.DOTALL | re.IGNORECASE)
+
+    # Markers that do not pair up would protect too little (the card's version is
+    # rewritten to the last release's) or too much (a download button keeps an old
+    # one) without a word: such a page stops the run, before any page is touched.
+    marker_errors = []
+    for page in ("index.html", "download.html", "docs-index.html"):
+        filepath = manual_dir / page
+        if filepath.exists():
+            marker_errors += [f"{page}: {p}" for p in version_ref_problems(filepath.read_text(encoding="utf-8"))]
+    if marker_errors:
+        for e in marker_errors:
+            print(f"Error: version-refs markers - {e}", file=sys.stderr)
+        sys.exit(1)
+
+    def sub_outside(pattern, repl, text):
+        parts = PROTECTED.split(text)
+        return "".join(p if PROTECTED.fullmatch(p) else re.sub(pattern, repl, p) for p in parts)
+
     for page in ("index.html", "download.html", "docs-index.html"):
         filepath = manual_dir / page
         if not filepath.exists():
@@ -608,32 +691,32 @@ def main():
 
         # Replace version numbers in known patterns:
         # "softwareVersion": "x.y.z"   (JSON-LD)
-        content = re.sub(
+        content = sub_outside(
             rf'("softwareVersion":\s*"){VER}(")',
             rf"\g<1>{latest_version}\2",
             content,
         )
         # vX.Y.Z in display text (badges, buttons, headings)
-        content = re.sub(
+        content = sub_outside(
             rf"(v){VER}",
             rf"\g<1>{latest_version}",
             content,
         )
         # GitHub releases/download/vX.Y.Z/MidiEditorAI-vX.Y.Z-win64.zip
-        content = re.sub(
+        content = sub_outside(
             rf"(releases/download/v){VER}(/"
             rf"MidiEditorAI-v){VER}(-win64\.zip)",
             rf"\g<1>{latest_version}\g<2>{latest_version}\3",
             content,
         )
         # GitHub releases/tag/vX.Y.Z
-        content = re.sub(
+        content = sub_outside(
             rf"(releases/tag/v){VER}",
             rf"\g<1>{latest_version}",
             content,
         )
         # MidiEditorAI-vX.Y.Z-win64.zip (checksum labels etc.)
-        content = re.sub(
+        content = sub_outside(
             rf"(MidiEditorAI-v){VER}(-win64\.zip)",
             rf"\g<1>{latest_version}\2",
             content,
@@ -648,7 +731,7 @@ def main():
         #   <strong id="dl-June 4, 2026</p>   (a live bug since v1.8.1).
         date_nice = _format_date(latest_date)
         if date_nice:
-            content = re.sub(
+            content = sub_outside(
                 r'(<strong id="dl-date">).*?(</strong>)',
                 rf"\g<1>{date_nice}\2",
                 content,
@@ -661,6 +744,51 @@ def main():
 
     if update_count == 0:
         print("Version references already up to date.")
+
+    # ── 3. The bug-fix count on the start page ──
+    update_bugfix_stat(md_text, manual_dir / "index.html")
+
+
+FIX_HEADING = re.compile(r"fix|bug|crash|critical|leak", re.IGNORECASE)
+
+
+def count_fix_bullets(md_text: str) -> int:
+    """Bullets under the fix headings (### / ####: Bug Fixes, Fixed, Critical ...)
+    of every RELEASED entry - an "Unreleased" one is not on the site yet."""
+    total = 0
+    for part in re.split(r"^## \[", md_text, flags=re.MULTILINE)[1:]:
+        header = part.split("\n", 1)[0]
+        if re.search(r"\]\s*-\s*unrel", header, re.IGNORECASE):
+            continue
+        in_fix = False
+        for line in part.splitlines():
+            m = re.match(r"^#{3,4} (.+)$", line)
+            if m:
+                title = m.group(1)
+                lowered = title.lower()
+                # "Deferred Bugs", "Known issues" ...: bugs that were NOT fixed
+                in_fix = (bool(FIX_HEADING.search(title)) and "files" not in lowered
+                          and not any(w in lowered for w in ("deferred", "known issue", "open issue")))
+                continue
+            if in_fix and re.match(r"^\s{0,2}[*-] ", line):
+                total += 1
+    return total
+
+
+def update_bugfix_stat(md_text: str, index_path: Path) -> None:
+    """index.html's "Bugfixes" figure: the fix bullets, rounded down to five
+    (shown with a "+"). Written here so the page needs no script for it."""
+    if not index_path.exists():
+        return
+    count = count_fix_bullets(md_text)
+    shown = max(5, count // 5 * 5)
+    content = index_path.read_text(encoding="utf-8")
+    updated = re.sub(r'(id="stat-bugfixes"[^>]*data-target=")\d+(")', r"\g<1>%d\g<2>" % shown, content)
+    if updated != content:
+        index_path.write_text(updated, encoding="utf-8")
+        print(f"Bugfix count on the start page: {shown}+ ({count} fix entries)")
+    else:
+        print(f"Bugfix count already {shown}+ ({count} fix entries)")
 
 
 def _format_date(iso_date: str) -> str:

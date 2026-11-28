@@ -323,7 +323,9 @@ FFXIV mode was switched.
 
 <p>
 A tool call that names a parameter the tool does not have is refused with an error that lists the
-tool's parameters, and nothing is changed.
+tool's parameters, and nothing is changed. The server runs the tools of its current
+<code>tools/list</code>: a call that names any other tool is answered with an error that points the
+client to <code>tools/list</code>, and nothing is started.
 </p>
 
 <p>
@@ -426,6 +428,40 @@ so connected clients refresh their tool list automatically.
     <tr><td><code>auto_fit_voice_load</code></td><td>Thin overloaded moments and over-dense passages (a write tool - defaults to a dry run; the live pass removes notes as one undo step). See <a href="auto-fit-voice-load.html#ai-tool">Auto-Fit Voice Load</a></td></tr>
 </table>
 
+<h3>Generator and Transcription Tools</h3>
+
+<p>
+Nine more tools appear when the box <b>Let MidiPilot and MCP clients use the generator and the
+transcriber</b> in <a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a> is ticked:
+<code>generate_midi</code>, <code>get_generated_variant</code>, <code>apply_generated_variant</code>,
+<code>plan_song</code>, <code>change_song_plan</code>, <code>build_song</code>,
+<code>get_transcription_options</code>, <code>transcribe_audio</code> and
+<code>compare_with_recording</code>. They let a client generate music with the MIDI-generation models,
+have the editor's planner write a song plan and build the whole song from it, transcribe a recording
+into MIDI, and check a document against its recording. The table in the
+<a href="midipilot-tools.html#generator-tools">AI Tools Reference</a> describes each one, and the
+resource <code>midi://midicreator-guide</code> tells a client how to steer the models. The server
+announces the nine tools - and with them the two job tools <code>get_job_status</code> and
+<code>cancel_job</code> - coming and going with <code>notifications/tools/list_changed</code>.
+</p>
+
+<p>
+A result that opens a new tab - a variant opened as a new document, a built song, a transcription -
+names the tab's index. The new tab is the active one; call <code>get_editor_state</code> to bind the
+session to it before reading or editing it.
+</p>
+
+<p>
+Some of these jobs take minutes. A tool that is not finished after 45 seconds answers with the status
+<b>running</b>, a <code>taskId</code> and the editor's progress instead of keeping the client waiting,
+<code>get_job_status</code> reports on until the job is done and then hands over its result, and
+<code>cancel_job</code> stops it - see
+<a href="midipilot-tools.html#long-jobs">Jobs that take longer than one tool call</a>. A client whose
+own time limit ended a call can pick the job up again the same way, in the same session: a job is
+reported only to the MCP session that started it, and the jobs of a session the client ends are
+stopped.
+</p>
+
 <hr>
 
 <h2 id="resources">MCP Resources</h2>
@@ -442,6 +478,7 @@ so state and edits stay in step even if you switch tabs in the editor meanwhile.
     <tr><td><code>midi://tracks</code></td><td>Track list with names, channels, and event counts</td></tr>
     <tr><td><code>midi://config</code></td><td>FFXIV mode status, file path, ticks per beat, current tempo</td></tr>
     <tr><td><code>midi://ffxiv-guide</code></td><td>The FFXIV arrangement guide: hard constraints (8 tracks, monophonic, C3-C6, exact instrument names), drums, guitar variant switches, register and density guidance, and the order of work - the same knowledge the built-in MidiPilot agent gets. AI clients should read this before arranging for FFXIV</td></tr>
+    <tr><td><code>midi://midicreator-guide</code></td><td>The guide to the generator and transcription tools: how a model that reads no text is steered (the music it continues, the frame it composes in, randomness, seed), recipes, whole songs, the models, cost and limits, and how a transcription is cleaned up against its recording. Listed while the generator and transcription tools are offered. AI clients should read this before generating or transcribing</td></tr>
 </table>
 
 <hr>
@@ -494,7 +531,7 @@ even though they add nothing to the Protocol panel.
     <tr><td><b>Origin validation</b></td><td>Rejects requests with non-local Origin headers (DNS rebinding protection)</td></tr>
     <tr><td><b>Auth token</b></td><td>Optional Bearer token authentication - generate one in Settings</td></tr>
     <tr><td><b>Rate limiting</b></td><td>100 tool calls per minute per session</td></tr>
-    <tr><td><b>Session management</b></td><td>Sessions expire after 1 hour of inactivity</td></tr>
+    <tr><td><b>Session management</b></td><td>Sessions expire after 1 hour of inactivity; at most 32 sessions are kept, and a new one closes the session idle longest</td></tr>
 </table>
 
 <p>
@@ -599,6 +636,7 @@ AI clients should be aware of these when composing or editing large MIDI files.
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>

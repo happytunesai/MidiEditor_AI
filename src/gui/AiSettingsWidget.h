@@ -2,6 +2,7 @@
 #define AISETTINGSWIDGET_H
 
 #include "SettingsWidget.h"
+#include "../ai/AiProviderIds.h"
 #include <QSet>
 #include <QSettings>
 #include <QString>
@@ -12,6 +13,8 @@ class QPushButton;
 class QLabel;
 class QCheckBox;
 class QSpinBox;
+class QRadioButton;
+class ChatGptAccountCard;
 class AiClient;
 class SystemPromptDialog;
 class McpServer;
@@ -21,7 +24,11 @@ class McpServer;
  *
  * \brief Settings panel for MidiPilot AI configuration.
  *
- * Provides UI for configuring the OpenAI API key and model selection.
+ * Provides UI for configuring the provider, API key and model selection.
+ * The OpenAI entry carries a switch "ChatGPT plan | API key": both can be
+ * configured at once, the switch is staged until OK like every other field,
+ * and in plan mode the account card (ChatGptAccountCard) replaces the base
+ * URL and key rows.
  * Integrated into the main SettingsDialog.
  */
 class AiSettingsWidget : public SettingsWidget {
@@ -35,6 +42,25 @@ public:
 
     bool accept() override;
     QIcon icon() override;
+
+    /** The provider id the page stands for: the provider-combo entry's id,
+     *  except that the FIXED OpenAI entry with "ChatGPT plan" selected means
+     *  "chatgpt". Profile entries always carry their own id - a provider
+     *  profile is an endpoint plus a key, never a ChatGPT sign-in. Pure and
+     *  inline so a test can pin it without building the page. */
+    static QString providerIdFor(const QString &entryProviderId, bool isProfileEntry,
+                                 bool planSelected) {
+        if (!isProfileEntry && planSelected && entryProviderId == AiProviderIds::openAi())
+            return AiProviderIds::chatGpt();
+        return entryProviderId;
+    }
+
+    /** Open the page at the OpenAI entry's auth switch: select the OpenAI
+     *  entry, stage "ChatGPT plan" (\a planMode) or "API key" exactly as a
+     *  click would (nothing is written until OK, no sign-in is started), then
+     *  scroll to and focus the account card's next action or the API key
+     *  field. Invoked by name from the MidiPilot footer. */
+    Q_INVOKABLE void revealOpenAiAuth(bool planMode);
 
 private slots:
     void onTestConnection();
@@ -54,7 +80,26 @@ private slots:
     void onSaveProviderProfile();
     void onDeleteProviderProfile();
 
+    /** The "ChatGPT plan | API key" switch of the OpenAI entry changed. */
+    void onAuthModeChanged();
+
 private:
+    /** \ref providerIdFor applied to the current widget state. Every reader
+     *  of "which provider is on screen" goes through this, never through the
+     *  combo's item data alone - that would read "openai" in plan mode. */
+    QString currentProviderId() const;
+    /** True while the FIXED OpenAI entry (not a profile entry) is current. */
+    bool isFixedOpenAiEntryCurrent() const;
+    /** Show the auth switch for the OpenAI entry; in plan mode swap the base
+     *  URL and API key rows for the account card and disable "Save as...". */
+    void updatePlanModeUi();
+    /** Check a radio of the auth switch without running its handler. */
+    void setAuthModeSilently(bool plan);
+    /** Fetch the plan's model list (GET /v1/models with the signed-in
+     *  account; spends no plan usage). \a asConnectionTest reports the result
+     *  in the Test Connection status line. */
+    void fetchChatGptModels(bool asConnectionTest);
+
     void populateModelsForProvider(const QString &provider);
     void updateModelsStatusLabel(const QString &provider);
     void updateStreamingBlockStatus();
@@ -113,6 +158,10 @@ private:
      *  validates \ref _selectedProviderProfile only, it never looks for another
      *  profile that happens to describe the same values. */
     void updateProviderProfileSelection();
+    /** MIDI models: under a Hugging Face profile, the line that says whether
+     *  the MIDI models use its token, with a link to the "MIDI Models" page
+     *  where that is chosen (no-op in builds without the generator). */
+    void updateCreatorShare();
 
     // --- selection state: INTENT, not inference ---------------------------
     //
@@ -205,6 +254,7 @@ private:
     QComboBox *_providerProfileCombo = nullptr;
     QPushButton *_saveProfileButton = nullptr;
     QPushButton *_deleteProfileButton = nullptr;
+    QLabel *_creatorShareHint = nullptr;  ///< generator builds only
     /// True while a profile is being poured into the fields (suppresses the
     /// field-change handler that would otherwise flip the combo to ad-hoc).
     bool _applyingProviderProfile = false;
@@ -212,26 +262,37 @@ private:
     // from inside the constructor, before all of these exist, and guard on the
     // pointer being null.
     QComboBox *_providerCombo = nullptr;
+    QLabel *_baseUrlLabel = nullptr;
     QLineEdit *_baseUrlEdit = nullptr;
-    QLabel *_apiKeyLabel;
+    // OpenAI auth switch ("Use: ChatGPT plan | API key") and the account card
+    // that replaces the base URL and key rows in plan mode.
+    QLabel *_authLabel = nullptr;
+    QWidget *_authRow = nullptr;
+    QRadioButton *_authPlanRadio = nullptr;
+    QRadioButton *_authKeyRadio = nullptr;
+    QLabel *_accountLabel = nullptr;
+    ChatGptAccountCard *_accountCard = nullptr;
+    bool _chatGptFetchInFlight = false;
+    QLabel *_apiKeyLabel = nullptr;
     QLineEdit *_apiKeyEdit = nullptr;
     QComboBox *_modelCombo = nullptr;
-    QPushButton *_refreshModelsButton;
+    QPushButton *_refreshModelsButton = nullptr;
     QPushButton *_forceStreamingButton = nullptr;
-    QLabel *_modelsStatusLabel;
-    QComboBox *_tokenLimitCombo;   ///< Automatic (data 0) or a step in tokens
-    QLabel *_tokenLimitHint;       ///< what the selected model can write
+    QLabel *_modelsStatusLabel = nullptr;
+    QComboBox *_tokenLimitCombo = nullptr;   ///< Automatic (data 0) or a step in tokens
+    QLabel *_tokenLimitHint = nullptr;       ///< what the selected model can write
     QCheckBox *_thinkingCheck;
     QComboBox *_effortCombo;
     QLabel *_effortLabel;
     QCheckBox *_streamingCheck;
-    QPushButton *_testButton;
+    QPushButton *_testButton = nullptr;
     /// Built late in the constructor - the provider-switch path runs before
     /// that and clears it, so the null guard must actually hold.
     QLabel *_statusLabel = nullptr;
-    QPushButton *_toggleKeyButton;
+    QPushButton *_toggleKeyButton = nullptr;
     QSpinBox *_contextMeasuresSpin;
     QLabel *_contextEstimateLabel;
+    QCheckBox *_agentLimitStepsCheck = nullptr;  ///< AI/agent_limit_steps (off = no limit)
     QSpinBox *_agentMaxStepsSpin;
     /** \brief AI/existing_file_save - what an AI save does with a file the
      *  user opened: ask (default), always copy, always overwrite. Shared by

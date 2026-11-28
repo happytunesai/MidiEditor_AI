@@ -198,16 +198,26 @@ PromptProfile PromptProfileStore::resolveForModel(const QString &provider,
 {
     if (provider.isEmpty() || model.isEmpty())
         return PromptProfile{};
-    const QString key = provider + QLatin1Char(':') + model;
     const QList<PromptProfile> all = profiles();
-    for (const PromptProfile &p : all) {
-        if (!p.enabled)
-            continue;
-        for (const QString &pat : p.models) {
-            if (patternMatches(pat, key))
-                return p;
+    auto firstMatch = [&all](const QString &key) -> PromptProfile {
+        for (const PromptProfile &p : all) {
+            if (!p.enabled)
+                continue;
+            for (const QString &pat : p.models) {
+                if (patternMatches(pat, key))
+                    return p;
+            }
         }
-    }
+        return PromptProfile{};
+    };
+    const PromptProfile direct = firstMatch(provider + QLatin1Char(':') + model);
+    if (!direct.id.isEmpty())
+        return direct;
+    // The ChatGPT plan runs OpenAI's own models: a profile bound to
+    // "openai:<model>" (the built-in "GPT-5.5 Decisive") applies to the same
+    // model on the plan, unless a profile names "chatgpt:" itself (above).
+    if (provider == QStringLiteral("chatgpt"))
+        return firstMatch(QStringLiteral("openai:") + model);
     return PromptProfile{};
 }
 

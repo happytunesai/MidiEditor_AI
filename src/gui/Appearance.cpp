@@ -1131,6 +1131,25 @@ QStringList Appearance::availableStyles() {
     return styles;
 }
 
+/** Links in rich text (QLabel, QTextBrowser) take their colour from the palette,
+ *  which a style sheet cannot set - the default is a dark blue that does not
+ *  read on a dark theme. Only the two link roles are touched. An invalid colour
+ *  (no theme) gives the palette back to the platform, if a theme had set it. */
+static void applyLinkColor(QApplication *app, const QColor &color) {
+    static bool themed = false;
+    if (!color.isValid()) {
+        if (themed) app->setPalette(QPalette());   // nothing of ours left in it
+        themed = false;
+        return;
+    }
+    QPalette palette = app->palette();
+    if (palette.color(QPalette::Link) == color && palette.color(QPalette::LinkVisited) == color) return;
+    palette.setColor(QPalette::Link, color);
+    palette.setColor(QPalette::LinkVisited, color);
+    app->setPalette(palette);
+    themed = true;
+}
+
 void Appearance::applyStyle() {
     QApplication *app = qobject_cast<QApplication *>(QApplication::instance());
     if (!app) return;
@@ -1184,6 +1203,7 @@ void Appearance::applyStyle() {
         } else {
             app->setStyleSheet("");
         }
+        applyLinkColor(app, QColor());   // no theme: the platform's own link colour
         applyDarkTitleBar(shouldUseDarkMode());
         return;
     }
@@ -1197,6 +1217,7 @@ void Appearance::applyStyle() {
         qWarning("Appearance: failed to load %s", qPrintable(qssPath));
         app->setStyleSheet("");
     }
+    applyLinkColor(app, accentColor());   // links in the theme's accent
 
     applyDarkTitleBar(wantDark);
 }
@@ -1411,6 +1432,21 @@ QColor Appearance::pianoBlackKeyHoverColor() {
         return QColor(150, 150, 150); // Light gray for hover in dark mode
     }
     return Qt::lightGray; // Original Qt color for light mode
+}
+
+QColor Appearance::accentColor() {
+    // the colours of QCheckBox::indicator:checked in src/gui/themes/*.qss
+    switch (_theme) {
+    case ThemeBrand: return QColor(0x00, 0xB8, 0xFF);
+    case ThemeAmoled: return QColor(0xE6, 0x7E, 0x22);
+    case ThemeMaterial: return QColor(0x04, 0xB9, 0x7F);
+    case ThemePink: return QColor(0xDB, 0x70, 0x93);
+    case ThemeDark: return QColor(0x58, 0xA6, 0xFF);
+    case ThemeLight: return QColor(0x09, 0x69, 0xDA);
+    case ThemeNone: return QColor();   // no style sheet: the palette's highlight
+    default: break;
+    }
+    return shouldUseDarkMode() ? QColor(0x58, 0xA6, 0xFF) : QColor(0x09, 0x69, 0xDA);
 }
 
 QColor Appearance::pianoWhiteKeySelectedColor() {

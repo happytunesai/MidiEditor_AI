@@ -18,6 +18,7 @@
 
 #include "LoggingConfig.h"
 #include "AppPaths.h"
+#include "generator/GeneratorLog.h"
 
 #include <QCoreApplication>
 #include <QSettings>
@@ -63,6 +64,9 @@ private slots:
     // setCollabVerbose
     void setCollabVerbose_persistsTrueAndClearsOnFalse();
     void loadCollabVerbose_defaultsToFalse();
+
+    // the generator features' category
+    void generatorCategory_followsTheLevelAndItsOwnRule();
 
 private:
     static void wipeKeys() {
@@ -317,6 +321,32 @@ void TestLoggingConfig::setCollabVerbose_persistsTrueAndClearsOnFalse() {
 
 void TestLoggingConfig::loadCollabVerbose_defaultsToFalse() {
     QVERIFY(!LoggingConfig::loadCollabVerbose());
+}
+
+// ---------------------------------------------------------------------
+// midieditor.generator - the generator features' category
+// ---------------------------------------------------------------------
+
+// The generator features write to the app log under one category of their own:
+// the coarse level governs it like every other, and a per-category rule turns
+// it up alone (what a bug report about a song build or a transcription needs).
+void TestLoggingConfig::generatorCategory_followsTheLevelAndItsOwnRule() {
+    const QLoggingCategory &category = generatorLog();
+    QCOMPARE(QString::fromLatin1(category.categoryName()), QStringLiteral("midieditor.generator"));
+    QCOMPARE(&generatorLog(), &category);   // one category, however many sources include it
+
+    QLoggingCategory::setFilterRules(LoggingConfig::buildFilterRules(LoggingConfig::Level::Warnings, QString()));
+    QVERIFY(category.isWarningEnabled());
+    QVERIFY(!category.isInfoEnabled());
+
+    QLoggingCategory::setFilterRules(LoggingConfig::buildFilterRules(
+        LoggingConfig::Level::Warnings, QStringLiteral("midieditor.generator.info=true")));
+    QVERIFY(category.isInfoEnabled());
+    QVERIFY(!category.isDebugEnabled());
+
+    QLoggingCategory::setFilterRules(LoggingConfig::buildFilterRules(LoggingConfig::Level::Off, QString()));
+    QVERIFY(!category.isWarningEnabled());
+    QLoggingCategory::setFilterRules(QString());
 }
 
 QTEST_APPLESS_MAIN(TestLoggingConfig)

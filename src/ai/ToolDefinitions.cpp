@@ -4,6 +4,14 @@
 #include "../converter/AutoFitVoiceLoadService.h"
 #include "../converter/TempoConversionService.h"
 #include "../midi/TempoMapThinner.h"
+#include "../midi/TrackImport.h"
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+#include "../generator/CreatorTools.h"
+#include "../generator/GeneratorGuide.h"
+#include "../generator/GeneratorTools.h"
+#include <QCoreApplication>
+#include <QTimer>
+#endif
 #include "../MidiEvent/TempoChangeEvent.h"
 #include "../MidiEvent/TimeSignatureEvent.h"
 #include "../MidiEvent/KeySignatureEvent.h"
@@ -1176,7 +1184,77 @@ QJsonArray ToolDefinitions::toolSchemas(const ToolSchemaOptions &options) {
         }
     }
 
+    if (options.creator) {
+        // MidiPilot's Creator mode: reading the editor, and write_passage -
+        // the user chose the mode, so no opt-in is asked for.
+        //
+        // A deliberate exception to "agent and MCP tools are the same": the
+        // Creator's tools (write_passage, add_instrument_track) are offered
+        // to no MCP client and to no Agent run, whatever the generator
+        // opt-in says. write_passage ends in a pick window the user answers
+        // at the editor, as part of a chat they are having there; an MCP
+        // client reaches the generator through generate_midi and
+        // apply_generated_variant behind the opt-in instead. Since
+        // toolSchemasFor() is also what dispatch checks, leaving them out
+        // here is what refuses them.
+        const QStringList keep = creatorEditorTools();
+        QJsonArray only;
+        for (const QJsonValue &t : tools) {
+            if (keep.contains(t.toObject().value(QStringLiteral("function")).toObject()
+                                  .value(QStringLiteral("name")).toString()))
+                only.append(t);
+        }
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+        for (const QJsonValue &t : CreatorTools::schemas())
+            only.append(t);
+#endif
+        return only;
+    }
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    // MidiCreator: only while the user opted in -
+    // a run costs their GPU quota and sends material to a remote server.
+    if (GeneratorTools::enabled()) {
+        for (const QJsonValue &t : GeneratorTools::schemas())
+            tools.append(t);
+        if (options.includeGeneratorGuide) {
+            // Agent runs only: their system prompt carries a short primer
+            // and this tool hands out the guide part by part. MCP clients
+            // read the whole guide as the resource midi://midicreator-guide.
+            QJsonObject props;
+            props["topic"] = QJsonObject{
+                {"type", "string"},
+                {"enum", QJsonArray::fromStringList(GeneratorGuide::topics())},
+                {"description",
+                 "generate = generate_midi and its variants: the levers, recipes, cost and "
+                 "limits. songs = whole songs with plan_song / build_song. models = the MIDI "
+                 "models and the ones installed on this PC. transcribe = transcribe_audio and "
+                 "compare_with_recording."}};
+            tools.append(makeTool(
+                GeneratorTools::guideToolName(),
+                "MidiCreator: read one part of the guide on steering the MIDI-generation "
+                "model and the transcriber. Call it once before your first generator or "
+                "transcription call of a task, with the topic that fits - the tools' "
+                "arguments only make sense with it. Read-only, costs no quota.",
+                makeParams(props, {"topic"})));
+        }
+    }
+#endif
+
     return tools;
+}
+
+QJsonArray ToolDefinitions::toolSchemasFor(ToolCaller caller) {
+    ToolSchemaOptions options;
+    options.creator = caller == ToolCaller::Creator;
+    options.includeGeneratorGuide = caller == ToolCaller::Agent;
+    return toolSchemas(options);
+}
+
+QStringList ToolDefinitions::creatorEditorTools() {
+    return {QStringLiteral("get_editor_state"), QStringLiteral("get_track_info"),
+            QStringLiteral("query_events"),     QStringLiteral("get_selection"),
+            QStringLiteral("get_timing_map"),   QStringLiteral("get_document_overview"),
+            QStringLiteral("search_help"),      QStringLiteral("get_help_section")};
 }
 
 // ---------------------------------------------------------------------------
@@ -1196,6 +1274,128 @@ QString ToolDefinitions::protocolActorPrefix(const QString &source) {
     return QStringLiteral("MidiPilotMCP");
 }
 
+// Hardening: validate required parameters against the tool's own schema
+// before dispatching. Without this, a missing or misnamed argument (common
+// from MCP clients, which — unlike the OpenAI/Gemini strict-mode path —
+// don't enforce the schema) produces a confusing tool-specific failure
+// (e.g. "Invalid target track index" when targetTrackIndex was simply
+// absent). Here it yields a clear, actionable message instead.
+//
+// The schemas come from the caller: the list that was offered to it
+// (toolSchemasFor). Looking a tool up in the default list only left the
+// Creator's tools unchecked - they are in no other list - so a misnamed
+// "startBar" on write_passage was dropped and other bars were written.
+QJsonObject ToolDefinitions::argumentError(const QJsonArray &schemas,
+                                           const QString &toolName,
+                                           const QJsonObject &args) {
+    for (const QJsonValue &sv : schemas) {
+        const QJsonObject fn = sv.toObject().value(QStringLiteral("function")).toObject();
+        if (fn.value(QStringLiteral("name")).toString() != toolName)
+            continue;
+        const QJsonObject params = fn.value(QStringLiteral("parameters")).toObject();
+        const QJsonObject props = params.value(QStringLiteral("properties")).toObject();
+        // A key is only truly mandatory if its schema does NOT offer a null
+        // branch. Strict-mode schemas (which the OpenAI Responses API
+        // demands) must list EVERY property in "required" and express
+        // optionality as anyOf[<type>, null] instead - so treating
+        // "required" literally here would reject callers that simply omit
+        // an optional parameter. That is exactly what happened to
+        // auto_fit_voice_load the moment its required list was completed:
+        // a perfectly valid {"dryRun": true} started failing. MCP clients
+        // and non-strict providers omit such keys as a matter of course.
+        auto allowsNull = [](const QJsonObject &propSchema) {
+            for (const QJsonValue &b : propSchema.value(QStringLiteral("anyOf")).toArray()) {
+                if (b.toObject().value(QStringLiteral("type")).toString()
+                    == QStringLiteral("null"))
+                    return true;
+            }
+            return false;
+        };
+
+        QStringList missing;
+        for (const QJsonValue &rv : params.value(QStringLiteral("required")).toArray()) {
+            const QString key = rv.toString();
+            if (args.contains(key))
+                continue;
+            if (allowsNull(props.value(key).toObject()))
+                continue; // optional in substance - the handler defaults it
+            missing << key;
+        }
+        // MCP-ARGS-001: an argument the tool does not declare is refused,
+        // not ignored. The strict schema promises this
+        // (additionalProperties: false), but only providers enforce it -
+        // an MCP client's `"types": [...]` on delete_events was dropped
+        // silently and the call deleted EVERY event in the range.
+        QStringList unknown;
+        for (auto it = args.constBegin(); it != args.constEnd(); ++it) {
+            if (!props.contains(it.key()))
+                unknown << it.key();
+        }
+        if (!missing.isEmpty() || !unknown.isEmpty()) {
+            QString error;
+            if (!missing.isEmpty()) {
+                error = QString("Tool '%1' is missing required parameter(s): %2.")
+                            .arg(toolName, missing.join(QStringLiteral(", ")));
+            }
+            if (!unknown.isEmpty()) {
+                const QStringList accepted = props.keys();
+                if (!error.isEmpty())
+                    error += QLatin1Char(' ');
+                // Multi-arg arg(): one pass, so client-supplied key names
+                // containing '%1' stay literal.
+                error += QString("Tool '%1' does not accept parameter(s): %2 - its "
+                                 "parameters are: %3. Nothing was changed.")
+                             .arg(toolName, unknown.join(QStringLiteral(", ")),
+                                  accepted.isEmpty() ? QStringLiteral("none")
+                                                     : accepted.join(QStringLiteral(", ")));
+            }
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = error;
+            return result;
+        }
+        return QJsonObject(); // schema found and satisfied
+    }
+    return QJsonObject(); // a tool without a schema of its own is checked by its executor
+}
+
+// The permission and argument checks of one tool call, shared by executeTool()
+// and executeToolAsync(): empty when the call may run, else the tool result
+// that refuses it.
+static QJsonObject refusalFor(const QString &toolName, const QJsonObject &args,
+                              ToolCaller caller) {
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    // The generator's and the Creator's tools first: their refusal says what
+    // the user can do about it (the opt-in, the mode), which the general one
+    // below cannot.
+    const QString access = GeneratorTools::accessRefusal(toolName, caller);
+    if (!access.isEmpty()) {
+        QJsonObject result;
+        result["success"] = false;
+        result["notOffered"] = true;
+        result["error"] = access;
+        return result;
+    }
+#endif
+    // The list this caller is offered decides - not the name alone. Every
+    // tool below exists in the executor whatever the mode or the settings
+    // say, so without this check a name that was never offered still ran.
+    const QJsonArray offered = ToolDefinitions::toolSchemasFor(caller);
+    // switch_document is each dispatcher's own tool (the agent run re-binds,
+    // the MCP server activates the tab) and never part of this list; a call
+    // that gets here anyway is answered by its own refusal in executeTool().
+    // The Creator has no switch_document at all.
+    const bool dispatcherTool = caller != ToolCaller::Creator
+                                && toolName == QLatin1String("switch_document");
+    if (!dispatcherTool) {
+        const QJsonObject unlisted = AgentToolPolicyUtil::unlistedToolRefusal(
+            toolName, AgentToolPolicyUtil::toolNames(offered), caller);
+        if (!unlisted.isEmpty())
+            return unlisted;
+    }
+    return ToolDefinitions::argumentError(offered, toolName, args);
+}
+
 // ---------------------------------------------------------------------------
 // executeTool — dispatches tool calls to read-only or write handlers
 // ---------------------------------------------------------------------------
@@ -1203,7 +1403,8 @@ QJsonObject ToolDefinitions::executeTool(const QString &toolName,
                                          const QJsonObject &args,
                                          MidiFile *file,
                                          MidiPilotWidget *widget,
-                                         const QString &source) {
+                                         const QString &source,
+                                         ToolCaller caller) {
     // Phase 28 (editor groups): pin the apply target to THIS call's file for the
     // whole tool call. Write tools route through widget->executeAction(), which
     // reads the widget's live _file; without this an agent edit applied after a
@@ -1215,83 +1416,52 @@ QJsonObject ToolDefinitions::executeTool(const QString &toolName,
         ~ApplyTargetScope() { if (w) w->setApplyTarget(nullptr); }
     } applyTargetScope(widget, file);
 
-    // Hardening: validate required parameters against the tool's own schema
-    // before dispatching. Without this, a missing or misnamed argument (common
-    // from MCP clients, which — unlike the OpenAI/Gemini strict-mode path —
-    // don't enforce the schema) produces a confusing tool-specific failure
-    // (e.g. "Invalid target track index" when targetTrackIndex was simply
-    // absent). Here it yields a clear, actionable message instead.
+    // Hardening: may this caller run the tool at all, and do the arguments
+    // fit the tool's own schema (refusalFor() above) - shared with
+    // executeToolAsync().
     {
-        const QJsonArray schemas = toolSchemas();
-        for (const QJsonValue &sv : schemas) {
-            const QJsonObject fn = sv.toObject().value(QStringLiteral("function")).toObject();
-            if (fn.value(QStringLiteral("name")).toString() != toolName)
-                continue;
-            const QJsonObject params = fn.value(QStringLiteral("parameters")).toObject();
-            const QJsonObject props = params.value(QStringLiteral("properties")).toObject();
-            // A key is only truly mandatory if its schema does NOT offer a null
-            // branch. Strict-mode schemas (which the OpenAI Responses API
-            // demands) must list EVERY property in "required" and express
-            // optionality as anyOf[<type>, null] instead - so treating
-            // "required" literally here would reject callers that simply omit
-            // an optional parameter. That is exactly what happened to
-            // auto_fit_voice_load the moment its required list was completed:
-            // a perfectly valid {"dryRun": true} started failing. MCP clients
-            // and non-strict providers omit such keys as a matter of course.
-            auto allowsNull = [](const QJsonObject &propSchema) {
-                for (const QJsonValue &b : propSchema.value(QStringLiteral("anyOf")).toArray()) {
-                    if (b.toObject().value(QStringLiteral("type")).toString()
-                        == QStringLiteral("null"))
-                        return true;
-                }
-                return false;
-            };
-
-            QStringList missing;
-            for (const QJsonValue &rv : params.value(QStringLiteral("required")).toArray()) {
-                const QString key = rv.toString();
-                if (args.contains(key))
-                    continue;
-                if (allowsNull(props.value(key).toObject()))
-                    continue; // optional in substance - the handler defaults it
-                missing << key;
-            }
-            // MCP-ARGS-001: an argument the tool does not declare is refused,
-            // not ignored. The strict schema promises this
-            // (additionalProperties: false), but only providers enforce it -
-            // an MCP client's `"types": [...]` on delete_events was dropped
-            // silently and the call deleted EVERY event in the range.
-            QStringList unknown;
-            for (auto it = args.constBegin(); it != args.constEnd(); ++it) {
-                if (!props.contains(it.key()))
-                    unknown << it.key();
-            }
-            if (!missing.isEmpty() || !unknown.isEmpty()) {
-                QString error;
-                if (!missing.isEmpty()) {
-                    error = QString("Tool '%1' is missing required parameter(s): %2.")
-                                .arg(toolName, missing.join(QStringLiteral(", ")));
-                }
-                if (!unknown.isEmpty()) {
-                    const QStringList accepted = props.keys();
-                    if (!error.isEmpty())
-                        error += QLatin1Char(' ');
-                    // Multi-arg arg(): one pass, so client-supplied key names
-                    // containing '%1' stay literal.
-                    error += QString("Tool '%1' does not accept parameter(s): %2 - its "
-                                     "parameters are: %3. Nothing was changed.")
-                                 .arg(toolName, unknown.join(QStringLiteral(", ")),
-                                      accepted.isEmpty() ? QStringLiteral("none")
-                                                         : accepted.join(QStringLiteral(", ")));
-                }
-                QJsonObject result;
-                result["success"] = false;
-                result["error"] = error;
-                return result;
-            }
-            break; // schema found and satisfied
-        }
+        const QJsonObject refusal = refusalFor(toolName, args, caller);
+        if (!refusal.isEmpty())
+            return refusal;
     }
+
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    if (toolName == GeneratorTools::guideToolName()) {
+        const QString topic = args.value(QStringLiteral("topic")).toString();
+        const QString text = GeneratorGuide::section(topic);
+        QJsonObject result;
+        result["success"] = !text.isEmpty();
+        if (text.isEmpty()) {
+            result["error"] = QStringLiteral("topic must be one of: ")
+                              + GeneratorGuide::topics().join(QStringLiteral(", "));
+        } else {
+            result["topic"] = topic;
+            result["text"] = text;
+        }
+        return result;
+    }
+    if (CreatorTools::handles(toolName)) {
+        if (CreatorTools::isAsync(toolName)) {
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = QStringLiteral("%1 belongs to MidiPilot's Creator mode and runs asynchronously.")
+                                  .arg(toolName);
+            return result;
+        }
+        return CreatorTools::execute(toolName, args, file, mainWindowOf(widget), protocolActorPrefix(source));
+    }
+    if (GeneratorTools::handles(toolName)) {
+        if (GeneratorTools::isAsync(toolName)) {
+            QJsonObject result;
+            result["success"] = false;
+            result["error"] = QStringLiteral("%1 runs asynchronously - this client cannot call it.")
+                                  .arg(toolName);
+            return result;
+        }
+        return GeneratorTools::execute(toolName, args, file, mainWindowOf(widget),
+                                       protocolActorPrefix(source));
+    }
+#endif
 
     // Read-only tools
     if (toolName == "get_editor_state") {
@@ -1950,70 +2120,26 @@ QJsonObject ToolDefinitions::execImportTracksFromDocument(const QJsonObject &arg
 
     if (!dryRun) {
         // ONE Protocol action: track creation + one snapshot per touched
-        // target channel (documented bulk pattern - per-event snapshots cost
-        // ~1 MB each on dense channels). Label concatenated, never
-        // .arg()-substituted after the title (remote-ish input).
-        file->protocol()->startNewAction(
-            protocolActorPrefix(source)
-            + QStringLiteral(": Agent import ")
-            + QString::number(importList.size())
-            + QStringLiteral(" track(s) from ") + srcTitle);
-
-        QVector<MidiTrack *> dstTracks;
-        dstTracks.reserve(importList.size());
+        // target channel - the shared engine in src/midi/TrackImport. Label
+        // concatenated, never .arg()-substituted after the title (remote-ish
+        // input).
+        QVector<TrackImport::Track> importTracks;
+        importTracks.reserve(importList.size());
         for (int t : importList) {
-            file->addTrack();
-            MidiTrack *dst = file->tracks()->last();
+            TrackImport::Track entry;
             MidiTrack *srcTrack = src->track(t);
             if (srcTrack)
-                dst->setName(srcTrack->name()); // preserve the name
-            dst->assignChannel(importChannelFor(t));
-            dstTracks.append(dst);
+                entry.name = srcTrack->name(); // preserve the name
+            entry.assignedChannel = importChannelFor(t);
+            entry.events = planned[t];
+            importTracks.append(entry);
         }
-
-        // Group by target channel so each channel is snapshotted exactly once.
-        QMap<int, QList<QPair<MidiEvent *, MidiTrack *>>> byChannel;
-        for (int i = 0; i < importList.size(); ++i) {
-            for (MidiEvent *ev : planned[importList[i]])
-                byChannel[ev->channel()].append(qMakePair(ev, dstTracks[i]));
-        }
-        for (auto it = byChannel.begin(); it != byChannel.end(); ++it) {
-            MidiChannel *channel = file->channel(it.key());
-            ProtocolEntry *snapshot = channel->copy();
-            for (const auto &pair : it.value()) {
-                MidiEvent *orig = pair.first;
-                MidiTrack *dst = pair.second;
-                // Clone-and-insert idiom from EventTool::copyAction/pasteAction:
-                // clone the event, pair a cloned note-off to a cloned note-on,
-                // re-home both (file/channel/track), insert at the scaled tick.
-                MidiEvent *ev = dynamic_cast<MidiEvent *>(orig->copy());
-                if (!ev) continue;
-                OffEvent *offClone = nullptr;
-                int offTick = 0;
-                OnEvent *onOrig = dynamic_cast<OnEvent *>(orig);
-                OnEvent *onClone = dynamic_cast<OnEvent *>(ev);
-                if (onOrig && onClone && onOrig->offEvent()) {
-                    offClone = dynamic_cast<OffEvent *>(onOrig->offEvent()->copy());
-                    if (offClone) {
-                        offClone->setOnEvent(onClone); // links both directions
-                        offTick = scaledTick(onOrig->offEvent()->midiTime());
-                    }
-                }
-                ev->setFile(file);
-                ev->setChannel(it.key(), false);
-                ev->setTrack(dst, false);
-                channel->insertEvent(ev, scaledTick(orig->midiTime()), false);
-                if (offClone) {
-                    offClone->setFile(file);
-                    offClone->setChannel(it.key(), false);
-                    offClone->setTrack(dst, false);
-                    channel->insertEvent(offClone, offTick, false);
-                }
-            }
-            channel->protocol(snapshot, channel);
-        }
-        file->calcMaxTime();
-        file->protocol()->endAction();
+        TrackImport::apply(file, importTracks,
+                           protocolActorPrefix(source)
+                               + QStringLiteral(": Agent import ")
+                               + QString::number(importList.size())
+                               + QStringLiteral(" track(s) from ") + srcTitle,
+                           scaledTick);
     }
 
     result["success"] = true;
@@ -3392,25 +3518,30 @@ QJsonObject ToolDefinitions::execConvertTempoPreserveDuration(const QJsonObject 
     } else {
         QMultiMap<int, MidiEvent *> *tempoMap = file->tempoEvents();
         int bestTick = -1;
-        int bpm = 0;
+        double bpm = 0.0;
         if (tempoMap) {
             for (auto it = tempoMap->begin(); it != tempoMap->end(); ++it) {
                 if (it.key() < 0) continue;
                 if (bestTick < 0 || it.key() < bestTick) {
                     if (auto *tc = dynamic_cast<TempoChangeEvent *>(it.value())) {
                         bestTick = it.key();
-                        bpm = tc->beatsPerQuarter();
+                        // the exact stored tempo: the whole-number BPM is truncated
+                        // (666667 us is 89.99996, not 89), and the conversion factor
+                        // built from it stretched the piece by over one percent
+                        const int us = tc->microsPerQuarter();
+                        bpm = us > 0 ? qRound64(60000000.0 / us * 10000.0) / 10000.0
+                                     : double(tc->beatsPerQuarter());
                     }
                 }
             }
         }
-        if (bpm <= 0) {
+        if (bpm <= 0.0) {
             result["success"] = false;
             result["error"] = QStringLiteral("Could not auto-detect the source tempo (no tempo "
                                              "event found) - pass sourceBpm explicitly.");
             return result;
         }
-        opts.sourceBpm = static_cast<double>(bpm);
+        opts.sourceBpm = bpm;
         result["detectedSourceBpm"] = opts.sourceBpm;
     }
 
@@ -3690,6 +3821,15 @@ QJsonObject ToolDefinitions::execTransposeEvents(const QJsonObject &args, MidiFi
     if (semitones == 0 && !fold) {
         result["success"] = false;
         result["error"] = QStringLiteral("semitones is 0 and foldToRange is false - nothing to do.");
+        return result;
+    }
+    // WHY: no larger shift can keep a note inside 0..127, and an unbounded
+    // one overflows note + semitones and turns the fold loops below into
+    // hundreds of millions of steps on the UI thread.
+    if (semitones < -127 || semitones > 127) {
+        result["success"] = false;
+        result["error"] = QStringLiteral("semitones must be between -127 and 127 (got %1).")
+                              .arg(semitones);
         return result;
     }
 
@@ -4045,9 +4185,16 @@ QJsonObject ToolDefinitions::execGetHelpSection(const QJsonObject &args) {
     const HelpDatabase::Section *s = db.section(page, anchor);
     if (!s) {
         result["success"] = false;
-        result["error"] = QStringLiteral(
-            "No section '%1#%2' - use the page/anchor values a search_help "
-            "result returned.").arg(page, anchor);
+        const QStringList anchors = db.anchorsOf(page);
+        if (anchors.isEmpty()) {
+            result["error"] = QStringLiteral(
+                "No manual page '%1' - use the page value a search_help result returned.").arg(page);
+        } else {
+            // The page exists: name what it holds, so the next call can be right.
+            result["error"] = QStringLiteral(
+                "No section '%1' on %2. Its sections: %3 (an empty anchor reads the intro).")
+                .arg(anchor, page, anchors.join(QStringLiteral(", ")));
+        }
         return result;
     }
     result["success"] = true;
@@ -4068,4 +4215,58 @@ QJsonObject ToolDefinitions::execGetHelpSection(const QJsonObject &args) {
         result["text"] = s->text;
     }
     return result;
+}
+
+// ---------------------------------------------------------------------------
+// Asynchronous tools (MidiCreator's generate_midi): a run takes
+// seconds over the network, so the agent runner and the MCP server hand the
+// result over when it arrives instead of blocking the event loop.
+// ---------------------------------------------------------------------------
+bool ToolDefinitions::isAsyncTool(const QString &toolName, ToolCaller caller) {
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    // A tool this caller may not reach is not asynchronous for it: the call
+    // then takes the plain path, where executeTool() refuses it. Asking the
+    // name alone sent write_passage down the asynchronous path for every
+    // caller, the generator opt-in and the mode unasked.
+    if (!GeneratorTools::accessRefusal(toolName, caller).isEmpty())
+        return false;
+    return CreatorTools::isAsync(toolName) || GeneratorTools::isAsync(toolName);
+#else
+    Q_UNUSED(toolName);
+    Q_UNUSED(caller);
+    return false;
+#endif
+}
+
+std::function<void()> ToolDefinitions::executeToolAsync(const QString &toolName,
+                                                        const QJsonObject &args,
+                                                        MidiFile *file,
+                                                        MidiPilotWidget *widget,
+                                                        const QString &source,
+                                                        ToolCaller caller,
+                                                        AsyncToolDone done) {
+#if defined(MIDIEDITOR_GENERATOR_ENABLED) && !defined(TOOLDEFINITIONS_TEST_STUB_FFXIV)
+    const QJsonObject refusal = refusalFor(toolName, args, caller);
+    if (!refusal.isEmpty()) {
+        QTimer::singleShot(0, QCoreApplication::instance(), [done, refusal]() { done(refusal); });
+        return []() {};
+    }
+    if (CreatorTools::handles(toolName)) {
+        return CreatorTools::executeAsync(toolName, args, file, mainWindowOf(widget), protocolActorPrefix(source),
+                                          done);
+    }
+    return GeneratorTools::executeAsync(toolName, args, file, mainWindowOf(widget),
+                                        protocolActorPrefix(source), done);
+#else
+    Q_UNUSED(args);
+    Q_UNUSED(file);
+    Q_UNUSED(widget);
+    Q_UNUSED(source);
+    Q_UNUSED(caller);
+    QJsonObject result;
+    result["success"] = false;
+    result["error"] = QStringLiteral("%1 is not an asynchronous tool.").arg(toolName);
+    done(result);
+    return []() {};
+#endif
 }

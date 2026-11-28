@@ -5,6 +5,10 @@
 #include <QJsonObject>
 #include <QString>
 
+#include <functional>
+
+#include "AgentToolPolicy.h" // ToolCaller: who asks for a tool call
+
 class MainWindow;
 class MidiFile;
 class MidiPilotWidget;
@@ -41,6 +45,17 @@ public:
         /// schema. Only the AgentRunner opts in - it intercepts the call
         /// before dispatch and re-binds the run (no tab activation).
         bool includeDocumentSwitch = false;
+        /// MidiPilot's Creator mode: only the editor's reading tools plus
+        /// the Creator's write_passage (CreatorTools) - the notes come from
+        /// the MIDI model, the agent steers it. Default false everywhere else.
+        bool creator = false;
+        /// MidiPilot's Agent mode, while the generator tools are offered:
+        /// add get_midicreator_guide, which reads one part of the generator
+        /// guide. The agent's system prompt carries only a short primer, so
+        /// the full text costs tokens only in the runs that generate. Default
+        /// false: MCP clients read the same guide as the resource
+        /// midi://midicreator-guide and get no tool for it.
+        bool includeGeneratorGuide = false;
     };
 
     /**
@@ -55,6 +70,30 @@ public:
     /// Phase 31 overload. Default-constructed options reproduce the
     /// classic schema.
     static QJsonArray toolSchemas(const ToolSchemaOptions &options);
+
+    /**
+     * \brief The tools \a caller may reach right now - the list a call is
+     *        checked against at dispatch (name and arguments).
+     *
+     * Derived by the same function as the lists that are offered, so offer
+     * and permission cannot drift: the MCP server's tools/list is this list
+     * for ToolCaller::Mcp; an agent run's list is this one plus its own
+     * switch_document, in the model's schema variant.
+     */
+    static QJsonArray toolSchemasFor(ToolCaller caller);
+
+    /// The editor tools MidiPilot's Creator mode keeps - reading only.
+    static QStringList creatorEditorTools();
+
+    /**
+     * \brief Checks \a args against the schema \a toolName has in
+     *        \a schemas: a missing mandatory parameter, or one the tool does
+     *        not declare, gives the refusing tool result; else an empty
+     *        object (also when \a schemas holds no such tool).
+     */
+    static QJsonObject argumentError(const QJsonArray &schemas,
+                                     const QString &toolName,
+                                     const QJsonObject &args);
 
     /**
      * \brief True when every event in \a events is a `pitch_bend` item
@@ -91,13 +130,43 @@ public:
      * \param args The parsed arguments object.
      * \param file The current MIDI file.
      * \param widget The MidiPilotWidget for write operations.
+     * \param source Actor for the Protocol entry (see protocolActorPrefix()).
+     * \param caller Who asks. A tool that is not in toolSchemasFor(caller)
+     *        is refused, whatever its name: the Creator's tools run for a
+     *        Creator run only, the generator's only while the user allows
+     *        them, the FFXIV tools only while the mode is on.
      * \return Result JSON to send back to the LLM as tool output.
      */
     static QJsonObject executeTool(const QString &toolName,
                                    const QJsonObject &args,
                                    MidiFile *file,
                                    MidiPilotWidget *widget,
-                                   const QString &source = QString());
+                                   const QString &source = QString(),
+                                   ToolCaller caller = ToolCaller::Agent);
+
+    /**
+     * \brief True for a tool that finishes asynchronously for \a caller (the
+     *        MidiCreator's generate_midi, the Creator's write_passage):
+     *        callers use executeToolAsync(). False for a tool the caller may
+     *        not reach - executeTool() then answers with the refusal.
+     */
+    static bool isAsyncTool(const QString &toolName, ToolCaller caller);
+
+    using AsyncToolDone = std::function<void(const QJsonObject &result)>;
+
+    /**
+     * \brief Starts an asynchronous tool. \a done receives the result exactly
+     *        once and never inside this call - unless the returned cancel
+     *        function is called first. Same permission and argument checks as
+     *        executeTool().
+     */
+    static std::function<void()> executeToolAsync(const QString &toolName,
+                                                  const QJsonObject &args,
+                                                  MidiFile *file,
+                                                  MidiPilotWidget *widget,
+                                                  const QString &source,
+                                                  ToolCaller caller,
+                                                  AsyncToolDone done);
 
     /**
      * \brief The MainWindow the MidiPilot panel belongs to - also while its

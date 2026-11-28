@@ -310,6 +310,17 @@ bool NewNoteTool::move(int mouseX, int mouseY) {
 bool NewNoteTool::releaseOnly() {
     inDrag = false;
     xPos = 0;
+    // WHY: as the standard tool's delegate the pencil is current only for the
+    // one press that picked it. A release that arrives outside the tool area
+    // (or a plain right-click release) lands here instead of in release(), and
+    // without handing back the pencil stayed current - the next click in the
+    // grid drew a note. The New Note tool chosen on its own has no standard
+    // tool and stays current, as before.
+    if (_standardTool) {
+        Tool::setCurrentTool(_standardTool);
+        _standardTool->move(mouseX, mouseY);
+        _standardTool->release();
+    }
     return true;
 }
 

@@ -218,6 +218,49 @@ private slots:
         QCOMPARE(table.sseSockets(), QList<QTcpSocket *>{second.server});
     }
 
+    // The session cap: the one idle longest goes, but a client that listens on an
+    // SSE stream is kept as long as an idle one without a stream is left.
+    void evictLeastRecentPrefersTheIdleSessionWithoutAStream()
+    {
+        Watchdog dog(8);
+        McpSessionTable table;
+        McpSessionTable::Removed none;
+        QVERIFY(!table.evictLeastRecent(none)); // empty table: nothing to push out
+
+        const QDateTime now = QDateTime::currentDateTime();
+        McpSessionTable::Session listening = sessionWithId("listening");
+        listening.lastActivity = now.addSecs(-3000); // idle longest, but has a stream
+        McpSessionTable::Session older = sessionWithId("older");
+        older.lastActivity = now.addSecs(-600);
+        McpSessionTable::Session newer = sessionWithId("newer");
+        newer.lastActivity = now.addSecs(-60);
+        table.insert(listening);
+        table.insert(older);
+        table.insert(newer);
+        const Pair p = connectPair();
+        QVERIFY(p.server);
+        table.attachSse("listening", p.server);
+        connect(p.server, &QTcpSocket::disconnected, this, [&]() {
+            table.detachSocket(p.server);
+        });
+
+        McpSessionTable::Removed first;
+        QVERIFY(table.evictLeastRecent(first));
+        QCOMPARE(first.id, QString("older"));
+        QCOMPARE(first.sseSocket, nullptr);
+        McpSessionTable::Removed second;
+        QVERIFY(table.evictLeastRecent(second));
+        QCOMPARE(second.id, QString("newer"));
+        // only the listening session is left: now it goes, with its stream
+        McpSessionTable::Removed third;
+        QVERIFY(table.evictLeastRecent(third));
+        QCOMPARE(third.id, QString("listening"));
+        QCOMPARE(third.sseSocket, p.server);
+        QCOMPARE(table.count(), 0);
+        third.sseSocket->close(); // outside the lock - must return
+        QCOMPARE(p.server->state(), QAbstractSocket::UnconnectedState);
+    }
+
     void detachSocketForgetsOnlyTheMatchingSession()
     {
         McpSessionTable table;

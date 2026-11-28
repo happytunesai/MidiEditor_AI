@@ -190,6 +190,7 @@ MidiPilot is the AI brain embedded directly in MidiEditor AI. Open the sidebar p
 <li>Select your <b>Provider</b> (Google Gemini is a great free option)</li>
 <li>Enter your <b>API Key</b> (get one from <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>, <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google Gemini</a>, or the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>)</li>
 <li>Choose a <b>Model</b> (e.g., gemini-2.5-flash)</li>
+<li>Have a ChatGPT plan? Select <b>OpenAI</b>, set <b>Use:</b> to <b>ChatGPT plan</b> and click <b>Continue with ChatGPT</b> instead of entering a key - see <a href="midipilot-settings.html#chatgpt-plan">ChatGPT plan</a></li>
 <li>Click <b>Test Connection</b> to verify everything works</li>
 <li>Close settings and open the <b>MidiPilot</b> panel from the sidebar</li>
 <li>Type a prompt and press Enter:</li>
@@ -239,6 +240,8 @@ The input bar at the bottom provides quick access to everything you need:
 <li><b>New Chat</b> - Start a fresh conversation (previous one is auto-saved to history)</li>
 <li><b>History</b> - Browse and resume past conversations</li>
 <li><b>FFXIV checkbox</b> - Enable FFXIV Bard Performance constraints</li>
+<li><b>Provider dropdown</b> - Switch the provider, or a saved provider profile. With <b>OpenAI</b> selected, a second dropdown next to it switches between <b>ChatGPT plan</b> and <b>API key</b> for your next request (locked while a request runs) - see <a href="midipilot-settings.html#chatgpt-plan">ChatGPT plan</a></li>
+<li><b>Billing indicator</b> - Always shows how the next request is paid for: <b>Using ChatGPT plan</b> with a <b>Manage usage</b> link to ChatGPT's usage page, <b>Using API key</b>, or <b>Local endpoint</b>. When the plan's usage runs out, the chat offers <b>Manage usage</b> and - only if an OpenAI API key is stored - <b>Use API key instead</b>; MidiPilot never switches to your API key on its own</li>
 <li><b>Model dropdown</b> - Switch models on the fly without opening settings</li>
 <li><b>Reasoning level</b> - Adjust thinking effort (when supported by the model)</li>
 <li><b>Token counter</b> - Shows session usage vs. context window size</li>
@@ -293,17 +296,22 @@ conversation deletes its attachments too.</li>
 <h2 id="mode-comparison">Mode Comparison</h2>
 
 <table>
-<tr><th>Feature</th><th>Simple Mode</th><th>Agent Mode</th></tr>
-<tr><td><b>API Calls</b></td><td>1 (one-shot)</td><td>Multiple (iterative loop)</td></tr>
-<tr><td><b>Tool Access</b></td><td>None</td><td>33 tools (39 with FFXIV)</td></tr>
-<tr><td><b>Self-Correction</b></td><td>No</td><td>Yes - can inspect and fix</td></tr>
-<tr><td><b>Token Limit Risk</b></td><td>High for complex tasks</td><td>Low - work is split</td></tr>
-<tr><td><b>Truncation Handling</b></td><td>Warns, suggests Agent mode</td><td>Per-step, can continue</td></tr>
-<tr><td><b>Speed</b></td><td>Fast (single round-trip)</td><td>Slower (multiple round-trips)</td></tr>
-<tr><td><b>UI Feedback</b></td><td>Streaming text or action preview</td><td>Live thoughts, assistant text, and Agent Steps panel</td></tr>
-<tr><td><b>Undo</b></td><td>Per action</td><td>Granular - one Ctrl+Z per tool call</td></tr>
-<tr><td><b>Ideal For</b></td><td>Quick edits, small changes</td><td>Complex compositions, multi-track</td></tr>
+<tr><th>Feature</th><th>Simple Mode</th><th>Agent Mode</th><th>Creator Mode</th></tr>
+<tr><td><b>Who writes the notes</b></td><td>The language model</td><td>The language model</td><td>A MIDI-generation model; the language model steers it</td></tr>
+<tr><td><b>API Calls</b></td><td>1 (one-shot)</td><td>Multiple (iterative loop)</td><td>Few: understand, write, report</td></tr>
+<tr><td><b>Tool Access</b></td><td>None</td><td>33 tools (39 with FFXIV)</td><td>Reading the editor, and writing bars through the MIDI model</td></tr>
+<tr><td><b>Self-Correction</b></td><td>No</td><td>Yes - can inspect and fix</td><td>You pick among the variants</td></tr>
+<tr><td><b>Token Limit Risk</b></td><td>High for complex tasks</td><td>Low - work is split</td><td>Low - the language model writes no notes</td></tr>
+<tr><td><b>Truncation Handling</b></td><td>Warns, suggests Agent mode</td><td>Per-step, can continue</td><td>-</td></tr>
+<tr><td><b>Speed</b></td><td>Fast (single round-trip)</td><td>Slower (multiple round-trips)</td><td>As fast as the MIDI model, then your pick</td></tr>
+<tr><td><b>UI Feedback</b></td><td>Streaming text or action preview</td><td>Live thoughts, assistant text, and Agent Steps panel</td><td>The Pick a Variant window: every variant placed and playable</td></tr>
+<tr><td><b>Undo</b></td><td>Per action</td><td>Granular - one Ctrl+Z per tool call</td><td>Two steps per kept variant</td></tr>
+<tr><td><b>Ideal For</b></td><td>Quick edits, small changes</td><td>Complex compositions, multi-track</td><td>Continuing a piece, writing bars anew</td></tr>
 </table>
+
+<p>
+See <a href="midipilot-modes.html#creator-mode">Creator Mode</a> for how it works.
+</p>
 
 <hr>
 
@@ -372,6 +380,7 @@ sections on it - the section links take you straight to the right spot.
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>

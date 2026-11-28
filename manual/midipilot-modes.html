@@ -78,10 +78,11 @@
 <h1 id="midipilot-modes">MidiPilot Modes and Conversations</h1>
 
 <p>
-MidiPilot answers in one of two ways: Simple mode sends a single request, Agent mode works step by
-step and calls tools between the steps. This page covers both modes, how answers stream in while they
-are still being written, the two shortcuts that start a conversation from what is already on screen,
-and where finished conversations are kept.
+MidiPilot answers in one of three ways: Simple mode sends a single request, Agent mode works step by
+step and calls tools between the steps, and Creator mode lets a MIDI-generation model write bars that
+you describe. This page covers the modes, how answers stream in while they are still being written,
+the shortcuts that start a conversation from what is already on screen, and where finished
+conversations are kept.
 </p>
 
 <hr>
@@ -144,7 +145,7 @@ Agent mode is the powerhouse for complex compositions and large-scale edits. Ins
 <li>The model responds with one or more <b>tool calls</b> (e.g., <code>create_track</code>, <code>insert_events</code>, <code>get_editor_state</code>)</li>
 <li>MidiEditor executes each tool call and sends the results back to the model</li>
 <li>The model reviews the results, decides the next step, and issues more tool calls</li>
-<li>This loop continues until the model decides the task is complete (or the <b>max steps</b> limit is reached)</li>
+<li>This loop continues until the model decides the task is complete, you click <b>Stop</b>, or - when you set one - the step limit is reached</li>
 </ol>
 
 <h3>Why This Matters</h3>
@@ -185,7 +186,7 @@ During an Agent run, a collapsible <b>Agent Steps</b> panel appears below the ch
 
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
-<tr><td><b>Agent Max Steps</b></td><td>Maximum tool calls per request (5-100, default 50). Increase for very large compositions.</td></tr>
+<tr><td><b>Agent Max Steps</b></td><td>Off by default: the Agent works until the task is done. Tick <b>Limit steps per request</b> and set a number (1-999) to have it ask whether to continue when it gets there.</td></tr>
 <tr><td><b>Token Limit</b></td><td>Optional output cap. Agent mode is less sensitive to this since each call is smaller, but very low limits can still truncate individual steps.</td></tr>
 </table>
 
@@ -236,6 +237,157 @@ For OpenAI <code>gpt-5.5*</code>, MidiPilot applies a small set of model-specifi
 <p>
 On OpenRouter, only the schema-light tools and prompt sanitisation apply (no Responses-API knobs). On every other model, including all current OpenAI <code>gpt-5*</code>/<code>gpt-4o</code>/<code>o-series</code>, Pitch Bend and parallel tool calls remain unchanged.
 </p>
+
+<hr>
+
+<h2 id="creator-mode">Creator Mode (the MIDI Model Writes)</h2>
+
+<p>
+In Creator mode you describe bars in words and a <a href="midicreator.html">MIDI-generation model</a>
+writes them - not the language model. MidiPilot understands the request, decides where the new bars go
+and how the model runs, and the model continues the music that comes before them. You then listen to
+the variants and keep one or none.
+</p>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the mode list next to the input field (<b>Simple</b>, <b>Agent</b>,
+<b>Creator</b>). The MIDI model is the one chosen in the <a href="midicreator.html">MidiCreator</a>
+tab, from the moment it is chosen there; the pick window and the answer name it and where it runs.
+With an Orpheus model, bars that follow drums only and new material at the start of a piece are
+written by a midi-composer model - on this PC when Orpheus runs on this PC, and without one installed
+there the request is refused instead of going to a Space. The right-click entries below open MidiPilot
+in Creator mode directly.</p>
+</div>
+
+<h3>How It Works</h3>
+
+<ol>
+<li>Describe what you want, for example <i>bars 9-16 again, but with more drive</i>, <i>from bar 17,
+eight bars of a calm interlude</i>, or <i>only the melody of the selected bars anew</i>. Selected notes
+and the cursor tell MidiPilot which bars you mean when you do not name them. When you select the notes
+of only some instruments and ask for those bars anew, only those instruments are written; the others
+keep their notes.</li>
+<li>MidiPilot chooses the bars, the channels that are written and how adventurous the model is, says
+what it set, and starts the model. The <b>Pick a Variant</b> window opens and shows the progress. It
+comes up without taking the keyboard from the window you are typing in; the taskbar entry flashes
+instead.</li>
+<li>When the variants are there, each one you select is placed in the document right away, exactly as
+it would stay: the old notes of those bars on the written channels go out, the variant's notes come
+in. <b>Play Alone</b> plays only those bars; <b>Play in Context</b> plays bars of the piece before
+them and, where the piece goes on, after them.</li>
+<li><b>Use This Variant</b> keeps it, <b>Keep None</b> leaves the bars as they were, <b>Generate
+Again</b> asks for new variants. When that new run fails (the GPU quota, a busy Space), the variants
+that were on offer come back and the window says why. MidiPilot hears what you decided and answers
+briefly - after <b>Keep None</b> it asks what should be different.</li>
+</ol>
+
+<p>
+<b>Close</b> (also Esc or the window's close button) only hides the pick window: the variants keep
+waiting, and the selected one stays in the bars for listening. To bring the window back, right-click
+the timeline or the selected notes and choose <b>Show Pick Window (MidiPilot Creator)</b>. Stop in
+MidiPilot ends the pick without keeping a variant.
+</p>
+
+<p>
+The model continues the music as it is written: channels you muted and a solo you left on while
+listening do not change what it hears. When nothing plays in the bars right before the range, it
+looks further back across the rest to the music before it. Only when nothing plays there either -
+at the start of a piece - the bars are composed new in the document's tempo, meter and key. When the
+bars before cannot be read for another reason (for example, too many notes for the model), MidiPilot
+says so instead of composing something unrelated.
+</p>
+
+<p>
+Composing, the model writes one part per instrument, and each written channel takes one part. Of two
+written channels with the same instrument - the two hands of a piano on two channels, two violins -
+only the first is written; the other keeps its notes, and MidiPilot hears which channel that was. An
+extra instrument the model adds on its own stays out of the bars instead of landing on another
+instrument's track, and MidiPilot hears that too.
+</p>
+
+<p>
+More bars than one run of the model writes are written in parts: the variants cover the first
+bars, and after <b>Use This Variant</b> one or two more runs continue the kept variant to the end of
+the bars. The window shows their progress, and MidiPilot hears how many bars they filled.
+</p>
+
+<p>
+A kept variant is one undo step, together with the bars written after it: it puts the bars' old
+notes back. A variant that is only in the
+document for listening is not saved with it: it is taken out before the document is saved, backed up or
+closed, and the pick window puts it in again when you select or play one. Notes you write into the same
+bars meanwhile stay.
+</p>
+
+<p>
+In this mode the language model has the tools that read the document and the two that put the MIDI
+model to work - writing a passage and adding an instrument track - so every note in the bars comes
+from the MIDI model. With your request it receives the editor state (tracks, channels, tempo, the
+cursor) and a summary of your selection: how many notes, in which bars, on which channels and tracks.
+</p>
+
+<div class="screenshot-single">
+<a href="screenshots/midipilot-creator-pick.png" class="lightbox-link"><img src="screenshots/midipilot-creator-pick.png" class="lightbox-thumb" alt="MidiPilot in Creator mode: the request for a calm harp and cello interlude, MidiPilot's note on the bars and settings, and the Pick a Variant window with ten variants ordered by score" loading="lazy"></a>
+<p class="caption">MidiPilot says what it set, the variants wait in the pick window, and the best fitting one is already in the document.</p>
+</div>
+
+<div class="screenshot-single">
+<video controls autoplay loop muted playsinline preload="metadata" style="width:100%; max-width:1200px; height:auto; display:block; margin:0 auto; background:#000;" aria-label="Typing a Creator request, the pick window filling with variants, Use This Variant and MidiPilot's short answer">
+  <source src="screenshots/midipilot-creator-mode.webm" type="video/webm">
+  Sorry, your browser doesn't support embedded video. <a href="screenshots/midipilot-creator-mode.webm">Download the clip</a>.
+</video>
+<p class="caption">From the request to the kept variant - the waiting shown faster.</p>
+</div>
+
+<h3>A part for a new instrument</h3>
+
+<p>
+Ask for an instrument the piece does not have yet - for example <i>add a powerful string part to the
+vocal notes of the intro</i>. MidiPilot first adds an empty track with that instrument on a free
+channel (in FFXIV mode named after the game's instrument), then lets the model write only that part
+for the bars; the other notes stay as they are. Where music comes before the bars, the model continues
+it with the new instrument joining; at the start of a piece it composes the part in the document's
+tempo, meter and key. When you keep none of the variants, the empty track is removed again, so the
+piece is as it was (one undo step brings the track back).
+</p>
+
+<p>
+The model does not hear the notes that stay in those bars while it writes. The variants are ordered by
+how well their harmony fits them, so the best fitting ones come first - listen to a few with
+<b>Play in Context</b>.
+</p>
+
+<h3>From the piano roll</h3>
+
+<ul>
+<li><b>Regenerate These Bars with MidiPilot...</b> - right-click selected notes. MidiPilot opens in
+Creator mode with the bars of the selection in the input; add how they should sound and send.</li>
+<li><b>Continue from Here with MidiPilot...</b> - right-click the timeline. The input starts with
+"From bar ..., write 8 bars:" for the bar line nearest to the click - a click in the second half of a
+bar names the bar after it, as <b>Continue from Here with MidiCreator...</b> does - and the cursor
+moves there; add what should come.</li>
+<li><b>Show Pick Window (MidiPilot Creator)</b> - on the same menus while the model writes or its
+variants wait: brings the pick window back.</li>
+</ul>
+
+<p>
+The two MidiPilot entries are offered once an AI provider is set up for MidiPilot. Text you had already
+typed into the input stays: the entry puts its words in front of it. When the chat is in another mode,
+switching to Creator mode starts a new chat; if you keep the current chat instead, nothing changes.
+</p>
+
+<h3>What to keep in mind</h3>
+
+<ul>
+<li>The MIDI model reads no words. Descriptions like "sadder" or "more drive" reach it through what
+MidiPilot sets: the bars, the channels, and how far the model may stray from what came before.</li>
+<li>It hears the music before the bars, not after them: where the piece goes on, listen to the
+transition with <b>Play in Context</b>. When the rhythm should stay and only the notes change,
+<b>Re-pitch Selection with Orpheus...</b> in the <a href="midicreator.html">MidiCreator</a> fits
+better.</li>
+<li>A piece from scratch in an empty document belongs to the MidiCreator tab (<b>Compose new</b>) or the
+<a href="song-plan.html">Song Plan</a>.</li>
+</ul>
 
 <hr>
 
@@ -426,6 +578,7 @@ Attachments are stored as separate files in a folder named after the conversatio
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>

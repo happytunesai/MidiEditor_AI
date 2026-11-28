@@ -1,4 +1,5 @@
 #include <QtTest/QtTest>
+#include <QApplication>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonDocument>
@@ -29,8 +30,41 @@ MidiFile *MidiPilotWidget::documentFileByListIndex(int) const { return nullptr; 
 QString MidiPilotWidget::documentTitleForFile(MidiFile *) const { return QString(); }
 void MidiPilotWidget::rebindAgentRun(MidiFile *, const QString &) {}
 
+// Recorded by the stubs so the run-loop tests can see what the runner did.
+static int g_sendCount = 0;
+static QJsonArray g_lastMessages;
+static QStringList g_executedTools;
+static bool g_asyncEnabled = false;
+static ToolDefinitions::AsyncToolDone g_pendingDone;
+static int g_asyncCancelCount = 0;
+// What the stubbed ToolDefinitions offers: an Agent run gets g_agentTools
+// (plus the FFXIV tool while the mode is on), a Creator run g_creatorTools.
+// The runner checks every tool call against the list it was given.
+static QStringList g_agentTools;
+static QStringList g_creatorTools;
+static QStringList g_asyncTools;
+// Who the runner said it was, per dispatched call.
+static QList<ToolCaller> g_callers;
+// The model the stubbed client reports (gpt-5.5 switches the note policy on).
+static QString g_model;
+
+static QJsonArray toolList(const QStringList &names)
+{
+    QJsonArray tools;
+    for (const QString &name : names) {
+        tools.append(QJsonObject{
+            {QStringLiteral("type"), QStringLiteral("function")},
+            {QStringLiteral("function"), QJsonObject{{QStringLiteral("name"), name}}}});
+    }
+    return tools;
+}
+
 AiClient::AiClient(QObject *parent) : QObject(parent) {}
-void AiClient::sendMessages(const QJsonArray &, const QJsonArray &) {}
+void AiClient::sendMessages(const QJsonArray &messages, const QJsonArray &)
+{
+    ++g_sendCount;
+    g_lastMessages = messages;
+}
 void AiClient::sendStreamingMessages(const QJsonArray &, const QJsonArray &) {}
 void AiClient::cancelRequest() {}
 bool AiClient::isReasoningModel() const { return false; }
@@ -43,7 +77,7 @@ void AiClient::onStreamDataAvailable() {}
 void AiClient::onGeminiStreamDataAvailable() {}
 void AiClient::onResponsesStreamDataAvailable() {}
 void AiClient::onAnthropicStreamDataAvailable() {}
-QString AiClient::model() const { return QString(); }
+QString AiClient::model() const { return g_model; }
 QString AiClient::provider() const { return QString(); }
 void AiClient::setNextRequestPolicyOverride(bool, const QString &) {}
 
@@ -52,12 +86,47 @@ void AiClient::setNextRequestPolicyOverride(bool, const QString &) {}
 // without dragging EditorContext.cpp (and the whole editor) into it.
 QString EditorContext::ffxivContext(bool, bool) { return QString(); }
 
-QJsonArray ToolDefinitions::toolSchemas() { return QJsonArray(); }
-QJsonArray ToolDefinitions::toolSchemas(const ToolDefinitions::ToolSchemaOptions &) { return QJsonArray(); }
-bool ToolDefinitions::isPitchBendOnlyPayload(const QJsonArray &) { return false; }
-QJsonObject ToolDefinitions::executeTool(const QString &, const QJsonObject &, MidiFile *, MidiPilotWidget *, const QString &)
+QJsonArray ToolDefinitions::toolSchemas() { return toolList(g_agentTools); }
+QJsonArray ToolDefinitions::toolSchemas(const ToolDefinitions::ToolSchemaOptions &options)
 {
+    if (options.creator)
+        return toolList(g_creatorTools);
+    // Like the real list: the FFXIV tools follow the live setting.
+    QStringList names = g_agentTools;
+    if (AppPaths::settings()->value(QStringLiteral("AI/ffxiv_mode"), false).toBool())
+        names << QStringLiteral("validate_ffxiv");
+    return toolList(names);
+}
+bool ToolDefinitions::isPitchBendOnlyPayload(const QJsonArray &) { return false; }
+QJsonObject ToolDefinitions::executeTool(const QString &toolName, const QJsonObject &args, MidiFile *,
+                                         MidiPilotWidget *, const QString &, ToolCaller caller)
+{
+    g_executedTools << toolName;
+    g_callers << caller;
+    if (toolName == QStringLiteral("set_ffxiv_mode")) {
+        // like the real tool: it writes the setting the tool list is gated on
+        const bool on = args.value(QStringLiteral("enabled")).toBool(true);
+        AppPaths::settings()->setValue(QStringLiteral("AI/ffxiv_mode"), on);
+        return QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("ffxivMode"), on}};
+    }
     return QJsonObject{{QStringLiteral("success"), true}};
+}
+// The simulated asynchronous tools (g_asyncTools, "slow_tool" by default): the
+// test hands the result over later through g_pendingDone, like a finished
+// network run.
+bool ToolDefinitions::isAsyncTool(const QString &toolName, ToolCaller)
+{
+    return g_asyncEnabled && g_asyncTools.contains(toolName);
+}
+std::function<void()> ToolDefinitions::executeToolAsync(const QString &toolName, const QJsonObject &,
+                                                        MidiFile *, MidiPilotWidget *,
+                                                        const QString &, ToolCaller caller,
+                                                        AsyncToolDone done)
+{
+    g_executedTools << toolName + QStringLiteral("(async)");
+    g_callers << caller;
+    g_pendingDone = done;
+    return []() { ++g_asyncCancelCount; };
 }
 
 class TestAgentRunnerState : public QObject {
@@ -339,6 +408,61 @@ private slots:
         QVERIFY(!local.sanitizeRejectionGuidance);
     }
 
+    // ChatGPT plan: a terminal plan error (usage limit, not eligible,
+    // unsupported, expired sign-in) must never be retried, even when its text
+    // carries words the retry list reacts to. An interrupted plan stream is a
+    // dropped connection and keeps the normal transient retry.
+    void chatGptTerminalPlanErrorsAreNeverRetried()
+    {
+        const QString prefix = ChatGptResponses::planErrorPrefix();
+        const QStringList terminal = {
+            prefix + QStringLiteral("the usage available to MidiEditor AI is used up for now. "
+                                    "Manage usage in your ChatGPT settings, or switch MidiPilot "
+                                    "to your OpenAI API key."),
+            prefix + QStringLiteral("this account or workspace can't use its plan in MidiEditor AI."),
+            prefix + QStringLiteral("not supported for this request: input_file."),
+            prefix + QStringLiteral("your sign-in has expired. Sign in again in Settings > MidiPilot AI."),
+            // Words that alone would classify as Network / MaxTokens.
+            prefix + QStringLiteral("HTTP 429 connection network timeout truncated"),
+        };
+        for (const QString &t : terminal) {
+            QVERIFY(AiClient::errorIsTerminalPlanError(t));
+            QCOMPARE(AgentRunner::classifyError(t), AgentRunner::RetryKind::None);
+        }
+
+        QVERIFY(!AiClient::errorIsTerminalPlanError(QStringLiteral("Rate limit reached for OpenAI.")));
+        QVERIFY(!AiClient::errorIsTerminalPlanError(QString()));
+        // The wording of ChatGptResponses::interruptedText().
+        const QString interrupted = QStringLiteral(
+            "The ChatGPT plan stream was interrupted before it completed (connection closed).");
+        QVERIFY(!AiClient::errorIsTerminalPlanError(interrupted));
+        QCOMPARE(AgentRunner::classifyError(interrupted), AgentRunner::RetryKind::Network);
+        // A busy plan service after the client's own backoff keeps the usual path.
+        QCOMPARE(AgentRunner::classifyError(QStringLiteral(
+                     "The ChatGPT plan service is busy or temporarily unavailable (HTTP 503). "
+                     "Please try again in a moment.")),
+                 AgentRunner::RetryKind::Network);
+    }
+
+    // The plan talks to OpenAI's native /v1/responses, so gpt-5.5 there gets
+    // the same mitigations as on the API key, body fields included.
+    void chatGptPlanGetsTheOpenAiNativePolicy()
+    {
+        QVERIFY(AiClient::isChatGptProvider(QStringLiteral("chatgpt")));
+        QVERIFY(AiClient::isChatGptProvider(QStringLiteral(" ChatGPT ")));
+        QVERIFY(!AiClient::isChatGptProvider(QStringLiteral("openai")));
+        QVERIFY(AgentToolPolicyUtil::isOpenAiNative(QStringLiteral("chatgpt")));
+        const AgentToolPolicy plan = AgentToolPolicyUtil::buildPolicyFor(
+            QStringLiteral("gpt-5.5"), QStringLiteral("chatgpt"), /*isCompositionOrEdit=*/true);
+        QVERIFY(plan.forceSequentialTools);
+        QVERIFY(plan.overrideReasoningEffortLow);
+        QVERIFY(!plan.allowPitchBendEvents);
+        // OpenRouter still gets no body fields.
+        QVERIFY(!AgentToolPolicyUtil::buildPolicyFor(QStringLiteral("openai/gpt-5.5"),
+                                                     QStringLiteral("openrouter"), true)
+                     .forceSequentialTools);
+    }
+
     void genuineOutageStillRetriesSilently()
     {
         const AgentRunner::RetryKind kind = AgentRunner::classifyError(
@@ -493,7 +617,552 @@ private slots:
         QVERIFY2(layer.contains(QStringLiteral("Would import 3 track(s)")),
                  qPrintable(layer));
     }
+
+    // --- Creator mode: the MIDI model writes, the agent steers ------------
+
+    // The Creator's prompt names "midi-composer" and the "Song Plan", which
+    // classifyTask() reads as a composition - the state every step then
+    // carried was an editing run's. The Creator has its own: its task type,
+    // no order to write notes, and no tool that is not in its list.
+    void creatorState_isItsOwnAndNamesOnlyCreatorTools()
+    {
+        const QString creatorPrompt = QStringLiteral(
+            "You are MidiPilot in Creator mode. The notes come from a MIDI-generation model "
+            "(midi-composer or Orpheus). Something new belongs to the Song Plan.");
+        // what the general path makes of that prompt - the reason for the own state
+        QCOMPARE(AgentRunner::classifyTask(QStringLiteral("redo these bars"), creatorPrompt),
+                 AgentRunner::TaskType::Composition);
+
+        AppPaths::settings()->setValue(QStringLiteral("AI/ffxiv_mode"), true);
+        const AgentRunner::AgentWorkingState state =
+            AgentRunner::creatorWorkingState(QStringLiteral("redo these bars"));
+        AppPaths::settings()->remove(QStringLiteral("AI/ffxiv_mode"));
+
+        QCOMPARE(state.taskType, AgentRunner::TaskType::Creator);
+        const QString layer = AgentRunner::stateLayerContent(state);
+        QVERIFY2(layer.contains(QStringLiteral("Task type: creator")), qPrintable(layer));
+        QVERIFY2(layer.contains(QStringLiteral("write_passage")), qPrintable(layer));
+        QVERIFY2(layer.contains(QStringLiteral("Never write notes yourself")), qPrintable(layer));
+        for (const QString &foreign : {QStringLiteral("insert_events"), QStringLiteral("replace_events"),
+                                       QStringLiteral("note object"), QStringLiteral("program_change"),
+                                       QStringLiteral("analyze_voice_load"), QStringLiteral("set tempo")}) {
+            QVERIFY2(!layer.contains(foreign, Qt::CaseInsensitive),
+                     qPrintable(foreign + QStringLiteral(" in: ") + layer));
+        }
+    }
+
+    // After the pick the state must stop saying "call write_passage": a kept
+    // variant is answered briefly, "Keep None" is answered with a question -
+    // a second generation unasked costs quota and opens the window again.
+    void creatorState_followsTheUsersPick()
+    {
+        AgentRunner::AgentWorkingState state =
+            AgentRunner::creatorWorkingState(QStringLiteral("bars 9-16 again, calmer"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("write_passage"),
+            QJsonObject{{QStringLiteral("fromBar"), 9}, {QStringLiteral("bars"), 8}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("kept"), QStringLiteral("v3")},
+                        {QStringLiteral("firstBar"), 9}, {QStringLiteral("lastBar"), 16}});
+        QString layer = AgentRunner::stateLayerContent(state);
+        QVERIFY2(layer.contains(QStringLiteral("the user kept v3 for bars 9-16")), qPrintable(layer));
+        QVERIFY2(state.nextStepHint.startsWith(QStringLiteral("Answer briefly")),
+                 qPrintable(state.nextStepHint));
+        QVERIFY2(!state.nextStepHint.startsWith(QStringLiteral("Call write_passage")),
+                 qPrintable(state.nextStepHint));
+
+        state = AgentRunner::creatorWorkingState(QStringLiteral("bars 9-16 again, calmer"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("write_passage"), QJsonObject{},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("kept"), QJsonValue()},
+                        {QStringLiteral("firstBar"), 9}, {QStringLiteral("lastBar"), 16}});
+        layer = AgentRunner::stateLayerContent(state);
+        QVERIFY2(layer.contains(QStringLiteral("kept none of the variants")), qPrintable(layer));
+        QVERIFY2(state.nextStepHint.startsWith(QStringLiteral("Ask briefly what should be different")),
+                 qPrintable(state.nextStepHint));
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("Do not call write_passage again")),
+                 qPrintable(state.nextStepHint));
+
+        // a new track is followed by the passage that fills it
+        state = AgentRunner::creatorWorkingState(QStringLiteral("add strings to the intro"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("add_instrument_track"),
+            QJsonObject{{QStringLiteral("name"), QStringLiteral("Strings")}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("trackIndex"), 5},
+                        {QStringLiteral("trackName"), QStringLiteral("Strings %1")},
+                        {QStringLiteral("channel"), 4}});
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("write_passage with channels: [4]")),
+                 qPrintable(state.nextStepHint));
+        // the name is kept verbatim, also with a '%1' in it
+        QVERIFY2(state.confirmedFacts.first().contains(QStringLiteral("Strings %1")),
+                 qPrintable(state.confirmedFacts.first()));
+    }
+
+    // A retry hint goes into the conversation as a user message. The general
+    // ones teach how to split insert_events calls - to a Creator run that
+    // names a writing tool it must never use.
+    void creatorHints_nameNoEventWritingTool()
+    {
+        const QString raw = QStringLiteral("HTTP 500: failed to parse tool call arguments as JSON");
+        for (AgentRunner::RetryKind kind : {AgentRunner::RetryKind::Malformed,
+                                            AgentRunner::RetryKind::MaxTokens,
+                                            AgentRunner::RetryKind::Empty,
+                                            AgentRunner::RetryKind::ToolCallCutOff}) {
+            const QString hint = AgentRunner::hintForRetry(kind, raw, /*creatorMode=*/true);
+            QVERIFY(!hint.isEmpty());
+            QVERIFY2(!hint.contains(QStringLiteral("insert_events")), qPrintable(hint));
+            QVERIFY2(!hint.contains(QStringLiteral("replace_events")), qPrintable(hint));
+            // the general hint for the same error does name it - the difference is the point
+            if (kind != AgentRunner::RetryKind::Empty)
+                QVERIFY(AgentRunner::hintForRetry(kind, raw).contains(QStringLiteral("insert_events")));
+        }
+        QVERIFY(AgentRunner::hintForRetry(AgentRunner::RetryKind::ToolCallCutOff, raw, true)
+                    .contains(QStringLiteral("write_passage")));
+        QVERIFY(AgentRunner::hintForRetry(AgentRunner::RetryKind::Network, raw, true).isEmpty());
+    }
+
+    // --- A generator result in another tab --------------------------------
+    // build_song, apply_generated_variant(new_document) and transcribe_audio
+    // open a new tab, and an insert can land in another document than the
+    // run's: the run follows neither by itself, so the state says where the
+    // result is and how to get there.
+    void workingState_generatorResultInAnotherTab_saysHowToMoveThere()
+    {
+        AgentRunner::AgentWorkingState state = AgentRunner::initialWorkingState(
+            QStringLiteral("Build me a pirate song and tighten the drums"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("build_song"),
+            QJsonObject{{QStringLiteral("plan"), QStringLiteral("{}")}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 2}});
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("build_song opened document #2")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("still bound to its previous document")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document with index 2")),
+                 qPrintable(state.nextStepHint));
+
+        state = AgentRunner::initialWorkingState(QStringLiteral("Transcribe song.mp3"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("transcribe_audio"),
+            QJsonObject{{QStringLiteral("audioPath"), QStringLiteral("song.mp3")}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 3}});
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document with index 3")),
+                 qPrintable(state.nextStepHint));
+
+        state = AgentRunner::initialWorkingState(QStringLiteral("Open variant 2 as a new piece"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("apply_generated_variant"),
+            QJsonObject{{QStringLiteral("jobId"), 4}, {QStringLiteral("variant"), 2},
+                        {QStringLiteral("mode"), QStringLiteral("new_document")}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 1}});
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document with index 1")),
+                 qPrintable(state.nextStepHint));
+
+        // an insert into the run's own document needs no move ...
+        state = AgentRunner::initialWorkingState(QStringLiteral("Insert variant 3"));
+        const QString hintBefore = state.nextStepHint;
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("apply_generated_variant"),
+            QJsonObject{{QStringLiteral("jobId"), 4}, {QStringLiteral("variant"), 3},
+                        {QStringLiteral("mode"), QStringLiteral("insert")}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 0}});
+        QVERIFY(state.confirmedFacts.isEmpty());
+        QCOMPARE(state.nextStepHint, hintBefore);
+        // ... one into another document does
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("apply_generated_variant"),
+            QJsonObject{{QStringLiteral("jobId"), 4}, {QStringLiteral("variant"), 3},
+                        {QStringLiteral("mode"), QStringLiteral("insert")}},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 2},
+                        {QStringLiteral("otherDocument"), true}});
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("wrote into document #2")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document")),
+                 qPrintable(state.nextStepHint));
+    }
 };
 
-QTEST_MAIN(TestAgentRunnerState)
+// The run loop with an asynchronous tool (MidiCreator's
+// generate_midi): the batch pauses at the async call - the event loop keeps
+// running, nothing is sent - and resumes with the result in call order.
+class TestAgentRunnerAsyncBatch : public QObject {
+    Q_OBJECT
+
+private:
+    static QJsonObject response(const QStringList &tools) {
+        QJsonArray calls;
+        int n = 0;
+        for (const QString &t : tools) {
+            calls.append(QJsonObject{
+                {QStringLiteral("id"), QStringLiteral("call%1").arg(++n)},
+                {QStringLiteral("type"), QStringLiteral("function")},
+                {QStringLiteral("function"), QJsonObject{{QStringLiteral("name"), t},
+                                                         {QStringLiteral("arguments"), QStringLiteral("{}")}}}});
+        }
+        QJsonObject message{{QStringLiteral("role"), QStringLiteral("assistant")},
+                            {QStringLiteral("content"), QString()},
+                            {QStringLiteral("tool_calls"), calls}};
+        return QJsonObject{{QStringLiteral("choices"),
+                            QJsonArray{QJsonObject{{QStringLiteral("message"), message}}}}};
+    }
+    static QStringList toolResultIds(const QJsonArray &messages) {
+        QStringList ids;
+        for (const QJsonValue &m : messages) {
+            if (m.toObject().value(QStringLiteral("role")).toString() == QLatin1String("tool"))
+                ids << m.toObject().value(QStringLiteral("tool_call_id")).toString();
+        }
+        return ids;
+    }
+    // The request's state layer: the message right after the system prompt.
+    static QString stateLayer(const QJsonArray &messages) {
+        return messages.at(1).toObject().value(QStringLiteral("content")).toString();
+    }
+    static QJsonObject toolResult(const QJsonArray &messages, const QString &callId) {
+        for (const QJsonValue &m : messages) {
+            const QJsonObject o = m.toObject();
+            if (o.value(QStringLiteral("role")).toString() == QLatin1String("tool")
+                && o.value(QStringLiteral("tool_call_id")).toString() == callId) {
+                return QJsonDocument::fromJson(o.value(QStringLiteral("content")).toString().toUtf8())
+                    .object();
+            }
+        }
+        return QJsonObject();
+    }
+
+private slots:
+    void initTestCase()
+    {
+        AppPaths::setSettingsScopeForTests(QStringLiteral("MidiEditorTest"),
+                                          QStringLiteral("AgentRunnerAsync"));
+        AppPaths::settings()->clear();
+    }
+    void cleanupTestCase()
+    {
+        QSettings(QStringLiteral("MidiEditorTest"), QStringLiteral("AgentRunnerAsync")).clear();
+        AppPaths::setSettingsScopeForTests(QString(), QString());
+    }
+    void init()
+    {
+        g_sendCount = 0;
+        g_lastMessages = QJsonArray();
+        g_executedTools.clear();
+        g_asyncEnabled = true;
+        g_pendingDone = nullptr;
+        g_asyncCancelCount = 0;
+        g_agentTools = {QStringLiteral("slow_tool"), QStringLiteral("fast_tool"),
+                        QStringLiteral("a_tool"), QStringLiteral("b_tool")};
+        g_creatorTools.clear();
+        g_asyncTools = {QStringLiteral("slow_tool")};
+        g_callers.clear();
+        g_model.clear();
+        AppPaths::settings()->remove(QStringLiteral("AI/ffxiv_mode"));
+    }
+    void cleanup()
+    {
+        g_model.clear();
+        AppPaths::settings()->remove(QStringLiteral("AI/ffxiv_mode"));
+    }
+
+    void asyncTool_pausesTheBatchAndResumesInOrder()
+    {
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("generate something"),
+                   nullptr, nullptr);
+        QCOMPARE(g_sendCount, 1);
+
+        emit client.responseReceived(QString(), response({QStringLiteral("slow_tool"),
+                                                          QStringLiteral("fast_tool")}));
+        // paused at the async call: the next tool did not run, nothing was sent
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("slow_tool(async)")}));
+        QCOMPARE(g_sendCount, 1);
+        QVERIFY(runner.isRunning());
+        QCOMPARE(completed.count(), 0);
+        QVERIFY(g_pendingDone);
+
+        g_pendingDone(QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("jobId"), 7}});
+        // resumed: the rest of the batch ran, then ONE request with both results in order
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("slow_tool(async)"),
+                                               QStringLiteral("fast_tool")}));
+        QCOMPARE(completed.count(), 2);
+        QCOMPARE(completed.at(0).at(1).toString(), QStringLiteral("slow_tool"));
+        QCOMPARE(completed.at(0).at(2).toJsonObject().value(QStringLiteral("jobId")).toInt(), 7);
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        QCOMPARE(g_asyncCancelCount, 0);
+        runner.cancel();
+    }
+
+    void asyncTool_cancelStopsTheToolAndDropsTheResult()
+    {
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("generate something"),
+                   nullptr, nullptr);
+        emit client.responseReceived(QString(), response({QStringLiteral("slow_tool")}));
+        QVERIFY(g_pendingDone);
+        runner.cancel();
+        QCOMPARE(g_asyncCancelCount, 1);
+        QVERIFY(!runner.isRunning());
+        // a late result is dropped - no step, no request, no crash
+        g_pendingDone(QJsonObject{{QStringLiteral("success"), true}});
+        QCOMPARE(completed.count(), 0);
+        QCOMPARE(g_sendCount, 1);
+    }
+
+    void syncTools_unchanged()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        emit client.responseReceived(QString(), response({QStringLiteral("a_tool"),
+                                                          QStringLiteral("b_tool")}));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool"), QStringLiteral("b_tool")}));
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        // an Agent run says so to the executor
+        QCOMPARE(g_callers.size(), 2);
+        QVERIFY(g_callers.at(0) == ToolCaller::Agent);
+        QVERIFY(g_callers.at(1) == ToolCaller::Agent);
+        runner.cancel();
+    }
+
+    // --- The dispatch gate ------------------------------------------------
+    // The tool list sent with a request is an offer. A model can still return
+    // any name - from an earlier turn, from training, from a hint - and every
+    // tool exists in the executor. Only a tool of the run's own list may run.
+
+    void unlistedTool_isRefusedAndNeverRuns()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        // validate_ffxiv exists in the editor but is not in this run's list (FFXIV mode is off)
+        emit client.responseReceived(QString(), response({QStringLiteral("validate_ffxiv"),
+                                                          QStringLiteral("a_tool")}));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool")}));
+        QCOMPARE(completed.count(), 2);
+        const QJsonObject refused = completed.at(0).at(2).toJsonObject();
+        QCOMPARE(refused.value(QStringLiteral("success")).toBool(true), false);
+        QVERIFY(refused.value(QStringLiteral("notOffered")).toBool());
+        const QString error = refused.value(QStringLiteral("error")).toString();
+        QVERIFY2(error.contains(QStringLiteral("'validate_ffxiv'")), qPrintable(error));
+        QVERIFY2(error.contains(QStringLiteral("not in this run's tool list")), qPrintable(error));
+        // the run goes on: every call has its result, the refusal included
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        QVERIFY(toolResult(g_lastMessages, QStringLiteral("call1"))
+                    .value(QStringLiteral("notOffered")).toBool());
+        runner.cancel();
+    }
+
+    // A call cut off at the output limit has arguments that are no JSON
+    // object: it must not run with {} (all-optional tools would act on their
+    // defaults). An empty argument string is a call without arguments.
+    void truncatedArguments_areRefusedAndNeverRun()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        QJsonObject reply = response({QStringLiteral("a_tool"), QStringLiteral("b_tool")});
+        QJsonObject message = reply.value(QStringLiteral("choices")).toArray().at(0).toObject()
+                                  .value(QStringLiteral("message")).toObject();
+        QJsonArray calls = message.value(QStringLiteral("tool_calls")).toArray();
+        const QStringList argTexts{QStringLiteral("{\"name\": \"Lead"), QString()};
+        for (int i = 0; i < calls.size(); ++i) {
+            QJsonObject call = calls.at(i).toObject();
+            QJsonObject fn = call.value(QStringLiteral("function")).toObject();
+            fn[QStringLiteral("arguments")] = argTexts.at(i);
+            call[QStringLiteral("function")] = fn;
+            calls[i] = call;
+        }
+        message[QStringLiteral("tool_calls")] = calls;
+        reply[QStringLiteral("choices")] = QJsonArray{QJsonObject{{QStringLiteral("message"), message}}};
+        emit client.responseReceived(QString(), reply);
+
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("b_tool")}));
+        QCOMPARE(completed.count(), 2);
+        const QJsonObject refused = completed.at(0).at(2).toJsonObject();
+        QCOMPARE(refused.value(QStringLiteral("success")).toBool(true), false);
+        QVERIFY(refused.value(QStringLiteral("error")).toString()
+                    .contains(QStringLiteral("not a valid JSON object")));
+        QCOMPARE(g_sendCount, 2);
+        QCOMPARE(toolResultIds(g_lastMessages), QStringList({QStringLiteral("call1"),
+                                                             QStringLiteral("call2")}));
+        runner.cancel();
+    }
+
+    // A tool name the label table does not know is shown capped and without
+    // line breaks - it is the model's raw text.
+    void unknownToolName_stepLabelIsCleaned()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy started(&runner, &AgentRunner::stepStarted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        const QString wild = QStringLiteral("evil\nname") + QString(200, QLatin1Char('x'));
+        emit client.responseReceived(QString(), response({wild, QStringLiteral("a_tool")}));
+        QCOMPARE(started.count(), 2);
+        const QString label = started.at(0).at(1).toString();
+        QVERIFY(!label.contains(QLatin1Char('\n')));
+        QVERIFY(label.size() <= 90);
+        QCOMPARE(started.at(1).at(1).toString(), QStringLiteral("a_tool"));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool")}));
+        runner.cancel();
+    }
+
+    void unlistedAsyncTool_isRefusedBeforeItStarts()
+    {
+        g_agentTools = {QStringLiteral("a_tool")}; // slow_tool is asynchronous, but not offered
+        AiClient client;
+        AgentRunner runner(&client);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("generate something"),
+                   nullptr, nullptr);
+        emit client.responseReceived(QString(), response({QStringLiteral("slow_tool")}));
+        QVERIFY(g_executedTools.isEmpty());
+        QVERIFY(!g_pendingDone);
+        QCOMPARE(g_sendCount, 2); // answered at once with the refusal
+        QVERIFY(toolResult(g_lastMessages, QStringLiteral("call1"))
+                    .value(QStringLiteral("notOffered")).toBool());
+        runner.cancel();
+    }
+
+    // Creator mode: the MIDI model writes the notes. A Creator run that
+    // returns insert_events must not get to write them, switch_document must
+    // not re-bind it, and the generator's own tools are not its tools - while
+    // its reading tools and write_passage run, as ToolCaller::Creator.
+    void creatorRun_runsOnlyItsOwnTools()
+    {
+        g_agentTools = {QStringLiteral("insert_events"), QStringLiteral("replace_events"),
+                        QStringLiteral("switch_document"), QStringLiteral("generate_midi"),
+                        QStringLiteral("get_editor_state")};
+        g_creatorTools = {QStringLiteral("get_editor_state"), QStringLiteral("write_passage")};
+        g_asyncTools = {QStringLiteral("write_passage"), QStringLiteral("generate_midi")};
+        AiClient client;
+        AgentRunner runner(&client);
+        runner.setCreatorMode(true);
+        QSignalSpy completed(&runner, &AgentRunner::stepCompleted);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("redo these bars"),
+                   nullptr, nullptr);
+        emit client.responseReceived(
+            QString(), response({QStringLiteral("insert_events"), QStringLiteral("replace_events"),
+                                 QStringLiteral("switch_document"), QStringLiteral("generate_midi"),
+                                 QStringLiteral("get_editor_state"), QStringLiteral("write_passage")}));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("get_editor_state"),
+                                               QStringLiteral("write_passage(async)")}));
+        QCOMPARE(g_callers.size(), 2);
+        QVERIFY(g_callers.at(0) == ToolCaller::Creator);
+        QVERIFY(g_callers.at(1) == ToolCaller::Creator);
+        QCOMPARE(completed.count(), 5); // four refusals and the read; write_passage waits
+        for (int i = 0; i < 4; ++i) {
+            const QJsonObject refused = completed.at(i).at(2).toJsonObject();
+            QCOMPARE(refused.value(QStringLiteral("success")).toBool(true), false);
+            QVERIFY(refused.value(QStringLiteral("notOffered")).toBool());
+            QVERIFY2(refused.value(QStringLiteral("error")).toString()
+                         .contains(QStringLiteral("not available in Creator mode")),
+                     qPrintable(refused.value(QStringLiteral("error")).toString()));
+        }
+
+        // "Keep None": the next request's state asks a question instead of
+        // sending the model back to write_passage
+        QVERIFY(g_pendingDone);
+        g_pendingDone(QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("kept"), QJsonValue()},
+                                  {QStringLiteral("firstBar"), 9}, {QStringLiteral("lastBar"), 16}});
+        QCOMPARE(g_sendCount, 2);
+        const QString layer = stateLayer(g_lastMessages);
+        QVERIFY2(layer.contains(QStringLiteral("kept none of the variants")), qPrintable(layer));
+        QVERIFY2(layer.contains(QStringLiteral("Do not call write_passage again")), qPrintable(layer));
+        QVERIFY2(!layer.contains(QStringLiteral("Next step: Call write_passage")), qPrintable(layer));
+        runner.cancel();
+    }
+
+    // The Creator's prompt reads like a composition request to the task
+    // classifier, and for the models with the note-anchoring policy the state
+    // of such a run orders note objects every step. A Creator run must not
+    // carry that, nor the FFXIV sentence that names a tool it does not have.
+    void creatorRun_stateNeverOrdersNotes()
+    {
+        g_model = QStringLiteral("gpt-5.5");
+        AppPaths::settings()->setValue(QStringLiteral("AI/ffxiv_mode"), true);
+        g_creatorTools = {QStringLiteral("get_editor_state"), QStringLiteral("write_passage")};
+        const QString creatorPrompt = QStringLiteral(
+            "You are MidiPilot in Creator mode. The notes come from a MIDI-generation model "
+            "(midi-composer or Orpheus). Something new belongs to the Song Plan.");
+        {
+            AiClient client;
+            AgentRunner runner(&client);
+            runner.setCreatorMode(true);
+            runner.run(creatorPrompt, QJsonArray(), QStringLiteral("redo these bars"), nullptr, nullptr);
+            QCOMPARE(g_sendCount, 1);
+            const QString layer = stateLayer(g_lastMessages);
+            QVERIFY2(layer.contains(QStringLiteral("Task type: creator")), qPrintable(layer));
+            QVERIFY2(layer.contains(QStringLiteral("write_passage")), qPrintable(layer));
+            for (const QString &foreign : {QStringLiteral("note object"), QStringLiteral("program_change"),
+                                           QStringLiteral("insert substantial"),
+                                           QStringLiteral("insert_events"),
+                                           QStringLiteral("analyze_voice_load")}) {
+                QVERIFY2(!layer.contains(foreign), qPrintable(foreign + QStringLiteral(" in: ") + layer));
+            }
+            runner.cancel();
+        }
+        // The same model and prompt in an editing run does get the note
+        // constraints: the policy is alive, the Creator run is spared.
+        {
+            AiClient client;
+            AgentRunner runner(&client);
+            runner.run(creatorPrompt, QJsonArray(), QStringLiteral("redo these bars"), nullptr, nullptr);
+            const QString layer = stateLayer(g_lastMessages);
+            QVERIFY2(layer.contains(QStringLiteral("note object")), qPrintable(layer));
+            runner.cancel();
+        }
+    }
+
+    // The FFXIV tools join the run's list the moment the mode is switched on,
+    // so the gate does not refuse them in the batch that switched it.
+    void ffxivSwitch_opensItsToolsWithinTheSameBatch()
+    {
+        g_asyncEnabled = false;
+        g_agentTools = {QStringLiteral("set_ffxiv_mode"), QStringLiteral("a_tool")};
+        AiClient client;
+        AgentRunner runner(&client);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("check this for the game"),
+                   nullptr, nullptr);
+        emit client.responseReceived(QString(), response({QStringLiteral("validate_ffxiv")}));
+        QVERIFY(g_executedTools.isEmpty()); // mode off: not in the list
+        emit client.responseReceived(QString(), response({QStringLiteral("set_ffxiv_mode"),
+                                                          QStringLiteral("validate_ffxiv")}));
+        QCOMPARE(g_executedTools, QStringList({QStringLiteral("set_ffxiv_mode"),
+                                               QStringLiteral("validate_ffxiv")}));
+        runner.cancel();
+    }
+};
+
+int main(int argc, char *argv[])
+{
+    QApplication app(argc, argv);
+    int status = 0;
+    {
+        TestAgentRunnerState state;
+        status |= QTest::qExec(&state, argc, argv);
+    }
+    {
+        TestAgentRunnerAsyncBatch batch;
+        status |= QTest::qExec(&batch, argc, argv);
+    }
+    return status;
+}
 #include "test_agent_runner_state.moc"

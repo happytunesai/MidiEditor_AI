@@ -1,5 +1,7 @@
 #include "ModelFavoritesDialog.h"
 
+#include "../ai/AiProviderIds.h"
+#include "../ai/ChatGptCredentials.h"
 #include "../ai/ModelFavorites.h"
 #include "../ai/ModelListCache.h"
 #include "../ai/ModelListFetcher.h"
@@ -36,6 +38,10 @@ ModelFavoritesDialog::ModelFavoritesDialog(QWidget *parent)
     root->addWidget(_tabs, /*stretch*/ 1);
 
     buildTab(QStringLiteral("openai"),     tr("OpenAI"),     QString(), QString());
+    // The ChatGPT plan offers its own model list (from the signed-in account),
+    // so it has its own scope and its own favourites next to the API key's.
+    buildTab(AiProviderIds::chatGpt(), tr("OpenAI (ChatGPT plan)"), QString(),
+             tr("The models your ChatGPT plan offers MidiEditor AI."));
     buildTab(QStringLiteral("openrouter"), tr("OpenRouter"), QString(), QString());
     buildTab(QStringLiteral("gemini"),     tr("Gemini"),     QString(), QString());
     buildTab(QStringLiteral("anthropic"),  tr("Claude"),     QString(), QString());
@@ -152,7 +158,12 @@ void ModelFavoritesDialog::fillList(const Tab &tab, const QJsonArray &models,
     const bool empty = tab.list->count() == 0;
     tab.list->setVisible(!empty);
     tab.emptyHint->setVisible(empty);
-    if (empty) {
+    if (empty && AiProviderIds::isChatGpt(tab.scope)) {
+        tab.emptyHint->setText(
+            tr("No models loaded from your ChatGPT plan yet.\n"
+               "Sign in under Settings \xE2\x86\x92 MidiPilot AI (OpenAI, \"ChatGPT plan\"),\n"
+               "then click \"Refresh from endpoint\" here."));
+    } else if (empty) {
         tab.emptyHint->setText(
             tab.profileName.isEmpty()
                 ? tr("No cached models for %1.\n"
@@ -190,10 +201,16 @@ void ModelFavoritesDialog::updateRefreshButton()
     if (!_refreshButton)
         return;
     const int idx = _tabs->currentIndex();
-    const bool isProfile = idx >= 0 && idx < _tabMeta.size()
-                           && !_tabMeta.at(idx).profileName.isEmpty();
-    _refreshButton->setVisible(isProfile);
-    _refreshButton->setEnabled(isProfile && !_fetchInFlight);
+    const bool valid = idx >= 0 && idx < _tabMeta.size();
+    const bool isProfile = valid && !_tabMeta.at(idx).profileName.isEmpty();
+    const bool isPlan = valid && AiProviderIds::isChatGpt(_tabMeta.at(idx).scope);
+    _refreshButton->setVisible(isProfile || isPlan);
+    _refreshButton->setEnabled((isProfile || isPlan) && !_fetchInFlight);
+    _refreshButton->setToolTip(
+        isPlan ? tr("Loads the model list of your ChatGPT plan with the signed-in account.\n"
+                    "Uses no plan usage. The connection MidiPilot uses is not changed.")
+               : tr("Fetches the model list from this profile's own endpoint.\n"
+                    "The connection MidiPilot currently uses is not changed."));
 }
 
 void ModelFavoritesDialog::onTabChanged(int /*index*/)
@@ -227,6 +244,10 @@ void ModelFavoritesDialog::onRefreshProfile()
     if (_fetchInFlight || idx < 0 || idx >= _tabMeta.size())
         return;
     const Tab tab = _tabMeta.at(idx);
+    if (AiProviderIds::isChatGpt(tab.scope)) {
+        refreshChatGptTab(tab);
+        return;
+    }
     if (tab.profileName.isEmpty())
         return;
 
@@ -246,6 +267,14 @@ void ModelFavoritesDialog::onRefreshProfile()
     // Parented to the dialog: closing it cancels the request and disconnects
     // the lambdas below, so nothing outlives this window.
     auto *fetcher = new ModelListFetcher(this);
+    connectFetcher(fetcher);
+    // The profile's own base URL and key - the active connection is untouched.
+    fetcher->fetch(p.provider, ProviderProfileStore::apiKeyFor(tab.profileName),
+                   p.baseUrl, tab.scope);
+}
+
+void ModelFavoritesDialog::connectFetcher(ModelListFetcher *fetcher)
+{
     connect(fetcher, &ModelListFetcher::finished, this,
             [this](const QString &scope, const QJsonArray &models) {
                 _fetchInFlight = false;
@@ -270,9 +299,41 @@ void ModelFavoritesDialog::onRefreshProfile()
                 _statusLabel->setText(tr("Refresh failed: %1").arg(error));
                 updateRefreshButton();
             });
-    // The profile's own base URL and key - the active connection is untouched.
-    fetcher->fetch(p.provider, ProviderProfileStore::apiKeyFor(tab.profileName),
-                   p.baseUrl, tab.scope);
+}
+
+void ModelFavoritesDialog::refreshChatGptTab(const Tab &tab)
+{
+    ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+    if (!cred || !cred->isSignedIn()) {
+        _statusLabel->setText(
+            tr("Not signed in with ChatGPT. Sign in under Settings \xE2\x86\x92 MidiPilot AI first."));
+        return;
+    }
+    _fetchInFlight = true;
+    updateRefreshButton();
+    _statusLabel->setText(tr("Loading the models of your ChatGPT plan\xE2\x80\xA6"));
+    const QString scope = tab.scope;
+    // Delivered queued and dropped if this dialog is gone (the credentials
+    // contract). The access token only passes through to the fetcher's
+    // Authorization header; nothing here keeps or shows it.
+    cred->requestAccessToken(this, [this, scope](const ChatGpt::TokenResult &result) {
+        if (result.accessToken.isEmpty()) {
+            _fetchInFlight = false;
+            QString why = result.error;
+            if (why.isEmpty())
+                why = result.reauthRequired
+                          ? tr("your ChatGPT sign-in has expired - sign in again in Settings.")
+                          : tr("couldn't reach the ChatGPT sign-in service.");
+            _statusLabel->setText(tr("Refresh failed: %1").arg(why));
+            updateRefreshButton();
+            return;
+        }
+        auto *fetcher = new ModelListFetcher(this);
+        connectFetcher(fetcher);
+        // OpenAI's own API only - never a configurable endpoint.
+        fetcher->fetch(AiProviderIds::chatGpt(), result.accessToken,
+                       ChatGpt::apiBaseUrl(), scope);
+    });
 }
 
 void ModelFavoritesDialog::onAccept()

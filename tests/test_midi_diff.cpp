@@ -49,7 +49,42 @@ private slots:
     void scope_includesMeasureNumbersFromTicksPerQuarter();
     void scope_tickRangeMatchesEarliestAndLatestChange();
 
+    // Live-sync baseline (advanceBaseline)
+    void baseline_localEditsSurviveAnIncomingApply();
+    void baseline_unchangedWhenTheApplyChangedNothing();
+    void baseline_sameNoteConflictEndsWithNothingToSend();
+    void baseline_peerRemovalOfAnEventAlreadyGoneLocally();
+    void baseline_displayLabelsDoNotBlockAMatch();
+
 private:
+    // Events (added + removed + modified) over all hunks.
+    static int changeCount(const QJsonArray &hunks) {
+        int n = 0;
+        for (const QJsonValue &v : hunks) {
+            const QJsonObject h = v.toObject();
+            n += h.value(QStringLiteral("added")).toArray().size()
+               + h.value(QStringLiteral("removed")).toArray().size()
+               + h.value(QStringLiteral("modified")).toArray().size();
+        }
+        return n;
+    }
+
+    static QJsonObject hunkWith(const QJsonArray &removed, const QJsonArray &added,
+                                const QJsonArray &modified = QJsonArray()) {
+        QJsonObject h;
+        h.insert(QStringLiteral("removed"), removed);
+        h.insert(QStringLiteral("added"), added);
+        h.insert(QStringLiteral("modified"), modified);
+        return h;
+    }
+
+    static QJsonObject modifiedPair(const QJsonObject &before, const QJsonObject &after) {
+        QJsonObject pair;
+        pair.insert(QStringLiteral("before"), before);
+        pair.insert(QStringLiteral("after"), after);
+        return pair;
+    }
+
     static QJsonObject makeNote(int channel, int track, int tick, int note,
                                 int velocity = 80, int duration = 240) {
         QJsonObject o;
@@ -272,6 +307,141 @@ void TestMidiDiff::scope_tickRangeMatchesEarliestAndLatestChange() {
     QJsonObject scope = hunks.at(0).toObject().value(QStringLiteral("scope")).toObject();
     QCOMPARE(scope.value(QStringLiteral("tickStart")).toInt(), 200);
     QCOMPARE(scope.value(QStringLiteral("tickEnd")).toInt(), 800);
+}
+
+// ---------------------------------------------------------------------
+// Live-sync baseline (advanceBaseline)
+// ---------------------------------------------------------------------
+
+// A live session sends compute(baseline, document). A peer's frame applied
+// between two sync ticks must not swallow the local edits made since the
+// last tick: they are still what the next tick has to send.
+void TestMidiDiff::baseline_localEditsSurviveAnIncomingApply() {
+    QJsonArray baseline;
+    baseline.append(makeNote(0, 1, 0, 60, 80));
+    baseline.append(makeNote(0, 1, 480, 62));
+
+    // Local edits, not sent yet: a new note and a velocity change.
+    QJsonArray before;
+    before.append(makeNote(0, 1, 0, 60, 50));
+    before.append(makeNote(0, 1, 480, 62));
+    before.append(makeNote(0, 1, 960, 64));
+
+    // The peer's frame: removes 62, adds 67.
+    QJsonArray peerHunks;
+    peerHunks.append(hunkWith(QJsonArray{makeNote(0, 1, 480, 62)},
+                              QJsonArray{makeNote(0, 1, 1440, 67)}));
+    QJsonArray after;
+    after.append(makeNote(0, 1, 0, 60, 50));
+    after.append(makeNote(0, 1, 960, 64));
+    after.append(makeNote(0, 1, 1440, 67));
+
+    const QJsonArray advanced = MidiDiff::advanceBaseline(baseline, before, after, peerHunks, 480);
+    const QJsonArray toSend = MidiDiff::compute(advanced, after, 480);
+    QCOMPARE(changeCount(toSend), 2);
+    QCOMPARE(toSend.size(), 1);
+    const QJsonObject h = toSend.at(0).toObject();
+    QCOMPARE(h.value(QStringLiteral("removed")).toArray().size(), 0);
+    const QJsonArray added = h.value(QStringLiteral("added")).toArray();
+    QCOMPARE(added.size(), 1);
+    QCOMPARE(added.at(0).toObject().value(QStringLiteral("note")).toInt(), 64);
+    const QJsonArray modified = h.value(QStringLiteral("modified")).toArray();
+    QCOMPARE(modified.size(), 1);
+    const QJsonObject pair = modified.at(0).toObject();
+    QCOMPARE(pair.value(QStringLiteral("before")).toObject()
+                 .value(QStringLiteral("velocity")).toInt(), 80);
+    QCOMPARE(pair.value(QStringLiteral("after")).toObject()
+                 .value(QStringLiteral("velocity")).toInt(), 50);
+
+    // Taking the baseline from the document instead (the old behaviour)
+    // leaves nothing to send - the two local edits would be lost.
+    QVERIFY(MidiDiff::compute(after, after, 480).isEmpty());
+}
+
+void TestMidiDiff::baseline_unchangedWhenTheApplyChangedNothing() {
+    QJsonArray baseline;
+    baseline.append(makeNote(0, 1, 0, 60));
+    QJsonArray doc;
+    doc.append(makeNote(0, 1, 0, 60));
+    doc.append(makeNote(0, 1, 480, 64));  // local, not sent yet
+    // The peer removes an event nobody has: the apply skips it.
+    QJsonArray peerHunks;
+    peerHunks.append(hunkWith(QJsonArray{makeNote(0, 1, 2000, 70)}, QJsonArray()));
+
+    const QJsonArray advanced = MidiDiff::advanceBaseline(baseline, doc, doc, peerHunks, 480);
+    QVERIFY(advanced == baseline);
+    QCOMPARE(changeCount(MidiDiff::compute(advanced, doc, 480)), 1);
+}
+
+// Both sides changed the same note within one sync interval. PrApply
+// replaces the local version with the peer's (identity fallback); the
+// baseline must then hold the peer's version, so nothing goes back out -
+// a "remove the old velocity" hunk would delete the peer's note.
+void TestMidiDiff::baseline_sameNoteConflictEndsWithNothingToSend() {
+    QJsonArray baseline;
+    baseline.append(makeNote(0, 1, 0, 60, 100));
+    QJsonArray before;
+    before.append(makeNote(0, 1, 0, 60, 80));    // local edit, not sent
+    QJsonArray peerHunks;
+    peerHunks.append(hunkWith(QJsonArray(), QJsonArray(),
+                              QJsonArray{modifiedPair(makeNote(0, 1, 0, 60, 100),
+                                                      makeNote(0, 1, 0, 60, 120))}));
+    QJsonArray after;
+    after.append(makeNote(0, 1, 0, 60, 120));
+
+    const QJsonArray advanced = MidiDiff::advanceBaseline(baseline, before, after, peerHunks, 480);
+    QVERIFY(MidiDiff::compute(advanced, after, 480).isEmpty());
+}
+
+void TestMidiDiff::baseline_peerRemovalOfAnEventAlreadyGoneLocally() {
+    QJsonArray baseline;
+    baseline.append(makeNote(0, 1, 0, 60));
+    baseline.append(makeNote(0, 1, 480, 62));
+    QJsonArray doc;
+    doc.append(makeNote(0, 1, 480, 62));          // 60 deleted locally, not sent
+
+    // The peer deleted 60 as well: the apply finds nothing, the peers no
+    // longer have it - nothing left to send.
+    QJsonArray peerRemoves60;
+    peerRemoves60.append(hunkWith(QJsonArray{makeNote(0, 1, 0, 60)}, QJsonArray()));
+    QJsonArray advanced = MidiDiff::advanceBaseline(baseline, doc, doc, peerRemoves60, 480);
+    QCOMPARE(advanced.size(), 1);
+    QVERIFY(MidiDiff::compute(advanced, doc, 480).isEmpty());
+
+    // The peer did something else: the local deletion is still to be sent.
+    QJsonArray peerAdds64;
+    peerAdds64.append(hunkWith(QJsonArray(), QJsonArray{makeNote(0, 1, 960, 64)}));
+    QJsonArray after = doc;
+    after.append(makeNote(0, 1, 960, 64));
+    advanced = MidiDiff::advanceBaseline(baseline, doc, after, peerAdds64, 480);
+    const QJsonArray toSend = MidiDiff::compute(advanced, after, 480);
+    QCOMPARE(changeCount(toSend), 1);
+    const QJsonArray removed = toSend.at(0).toObject().value(QStringLiteral("removed")).toArray();
+    QCOMPARE(removed.size(), 1);
+    QCOMPARE(removed.at(0).toObject().value(QStringLiteral("note")).toInt(), 60);
+}
+
+// The serializer adds labels from each user's own instrument definitions;
+// a peer's copy of an event must still match ours.
+void TestMidiDiff::baseline_displayLabelsDoNotBlockAMatch() {
+    auto program = [](const QString &label) {
+        QJsonObject o;
+        o.insert(QStringLiteral("type"), QStringLiteral("program_change"));
+        o.insert(QStringLiteral("channel"), 0);
+        o.insert(QStringLiteral("track"), 1);
+        o.insert(QStringLiteral("tick"), 0);
+        o.insert(QStringLiteral("program"), 5);
+        o.insert(QStringLiteral("programName"), label);
+        return o;
+    };
+    QJsonArray baseline;
+    baseline.append(program(QStringLiteral("Electric Piano 2")));
+    const QJsonArray doc;                         // deleted locally, not sent
+    QJsonArray peerHunks;
+    peerHunks.append(hunkWith(QJsonArray{program(QStringLiteral("E.Piano 2"))}, QJsonArray()));
+
+    const QJsonArray advanced = MidiDiff::advanceBaseline(baseline, doc, doc, peerHunks, 480);
+    QVERIFY(advanced.isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TestMidiDiff)

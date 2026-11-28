@@ -80,16 +80,20 @@ const CollabService::FileState *CollabService::stateFor(MidiFile *file) const {
 }
 
 void CollabService::onFileLoaded(MidiFile *file, const QString &path) {
-    _eventAuthor.clear();  // session-only highlight tags don't survive file changes
+    // WHY: with several open documents this fires on every tab switch.
+    // Activation is a rebind, not a reload - a document we already know
+    // keeps its history and its save baseline; only a file we have not
+    // seen (or one whose path changed underneath us) gets a fresh record.
+    FileState *known = stateFor(file);
+    const bool rebind = file && known && known->path == path;
+    // The session-only highlight tags follow the same rule, per document: a
+    // tab switch keeps every document's marks; a document loaded anew (or whose
+    // path changed) drops only its own (forgetFile() covers a closing one).
+    if (file && !rebind) _eventAuthor.remove(file);
     _activeFile = file;
 
     if (file) {
-        // WHY: with several open documents this fires on every tab switch.
-        // Activation is a rebind, not a reload - a document we already know
-        // keeps its history and its save baseline; only a file we have not
-        // seen (or one whose path changed underneath us) gets a fresh record.
-        FileState *known = stateFor(file);
-        if (!known || known->path != path) {
+        if (!rebind) {
             FileState fresh;
             fresh.path = path;
             if (_enabled && !path.isEmpty()) {
@@ -118,6 +122,10 @@ void CollabService::forgetFile(MidiFile *file) {
     // record is dropped right after.
     if (known) emit fileClosing(file);
     _files.remove(file);
+    // The closing document's events are deleted right after this call, and the
+    // tags are keyed by raw event pointers that a later allocation can reuse:
+    // drop this document's tags here; the other documents keep theirs.
+    _eventAuthor.remove(file);
     if (_activeFile == file) {
         _activeFile = nullptr;
         emit currentFileStateChanged();
@@ -401,17 +409,29 @@ int CollabService::compactHistory(int keepLastN) {
 }
 
 void CollabService::registerEventAuthor(MidiEvent *event, const QString &author) {
-    if (!event || author.isEmpty()) return;
-    _eventAuthor.insert(event, author);
+    registerEventAuthor(_activeFile, event, author);
+}
+
+void CollabService::registerEventAuthor(MidiFile *file, MidiEvent *event, const QString &author) {
+    if (!file || !event || author.isEmpty()) return;
+    _eventAuthor[file].insert(event, author);
 }
 
 QString CollabService::eventAuthor(MidiEvent *event) const {
     if (!event) return QString();
-    return _eventAuthor.value(event);
+    // an event belongs to exactly one open document; the few open ones are searched
+    for (auto it = _eventAuthor.cbegin(); it != _eventAuthor.cend(); ++it) {
+        const auto found = it.value().constFind(event);
+        if (found != it.value().cend()) return found.value();
+    }
+    return QString();
 }
 
 bool CollabService::hasAnyEventAuthors() const {
-    return !_eventAuthor.isEmpty();
+    for (auto it = _eventAuthor.cbegin(); it != _eventAuthor.cend(); ++it) {
+        if (!it.value().isEmpty()) return true;
+    }
+    return false;
 }
 
 bool CollabService::isCurrentFileInitialized() const {

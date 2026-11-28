@@ -639,6 +639,12 @@ public:
     static QString listBorderStyle();
 
     /**
+     * \brief The theme's accent colour: what its style sheet gives checked
+     *        boxes and focused fields. For custom-painted controls (KnobWidget).
+     */
+    static QColor accentColor();
+
+    /**
      * \brief Gets the border color for the current theme.
      * \return QColor for borders
      */

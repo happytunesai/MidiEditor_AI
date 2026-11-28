@@ -13573,6 +13573,1007 @@ remaining candidates are carried into the v2.5 scoping at the end of this file.
   starts, shared GPU queues - fine for a spike, not for a stable feature). His fork
   github.com/asigalov61/midi-gen (standalone "MIDI Generator Piano Roll", PySide) shows
   the intended UX; UI reference only.
+  **Experiment started 2026-10-13** on the LOCAL branch `experimental/midicreator` (not
+  pushed). CMake option `MIDIEDITOR_EXPERIMENTAL_GENERATOR` (sources in `src/generator`),
+  default ON. The rule of the experiment (ON on that branch only, OFF on any merge) is
+  withdrawn: the work ships as 3.0, so the default stays ON on `main` and CI passes
+  `-DMIDIEDITOR_EXPERIMENTAL_GENERATOR=ON` explicitly (see "Towards a release"). First backend:
+  skytnt/midi-composer (beat-based output, richer controls, same model as a possible
+  offline ONNX path). Probe findings (raw HTTP, before any C++):
+  - The Space (Gradio 5.9.1, ZeroGPU A10G) keeps per-session State (prompt mode, the
+    generated sequences). The simple `/call/<api>` route binds every call to a throwaway
+    session (its GET stream is keyed by the event id - an own `session_hash` gets "404
+    Session not found"), so State would not survive from call to call. The client speaks
+    the web UI's queue protocol instead: `POST queue/join {data, fn_index, session_hash}` +
+    `GET queue/data?session_hash=` (sse_v3: estimation, process_starts, process_generating
+    with diff updates, process_completed, close_stream).
+  - One generation = `lambda` (compose) or `lambda_1` (continue an uploaded MIDI) -> `run`
+    (23 POSITIONAL inputs, 3 of them State sent as null; streams progress) -> `finish_run`
+    (8 MIDI files, 480 tpq, prompt + continuation; tempo, meter, key and leading silence
+    preserved beat-exact). About 6 s per run (8 variants x 128 events) on a warm GPU.
+  - `remap_track_channel` must stay ON: with OFF the model put a continued string part on
+    the melody's channel; with ON every track stays on its own channel (renumbered in
+    track order, drums 9), which maps back to the document's channels.
+  - Errors arrive as `process_completed` with `success:false` + `output.error` (the GPU
+    quota message among them).
+  - Orpheus (Gradio 6.28) uses the same queue protocol and session State
+    (`update_state_from_dropdown` -> `generate_music_and_state` -> `add_batch`): second
+    backend, but its output is millisecond-timed (60 BPM / 1000 tpq).
+  On the branch: `src/midi/TrackImport` (the apply half of import_tracks_from_document as
+  its own unit, plus tick/channel mapping - cross-tab follow-up (a), usable on main on its
+  own); `src/generator`: GradioClient, MidiComposerBackend (schema checked against
+  `/config` before every session), MidiSnippet (prompt = selection or N bars before the
+  cursor, bar-aligned, trimmed from the front to the event budget, one track per channel),
+  GeneratedSplice (prompt notes found and left out, channels mapped back, NOTES only -
+  MOVE-PC-001), MidiCreatorWidget (a second tab inside the MidiPilot dock, tab bar on
+  top, opened and closed with MidiPilot: Continue inserts a
+  variant as new tracks in one undo step, Compose opens a variant as a new tab; right-click
+  entries on the selection and the measure ruler). Tests: TrackImport, GradioClient,
+  MidiSnippet, MidiCreatorLive (the real Space; skipped unless MIDICREATOR_LIVE=1).
+  **Agent-accompanied generation (M7, same day):** the generator as tools for MidiPilot's
+  agent mode and MCP clients - `generate_midi` (asynchronous), `get_generated_variant`,
+  `apply_generated_variant` - behind an opt-in in the MidiCreator tab (`Generator/ai_tools`,
+  default off: every run costs the user's GPU quota). One shared GeneratorService holds the
+  jobs for the tab, MidiPilot and MCP (one run at a time; the tab shows runs others
+  started). A steering guide (GeneratorGuide) goes into MidiPilot's system prompt while the
+  tools are enabled and is the MCP resource `midi://midicreator-guide`, modelled on the
+  FFXIV guide: no text input, the levers (continue prompt, compose frame, randomness),
+  recipes, quota etiquette, limits. Each variant is described for a language model without
+  building a MidiFile (GeneratedSplice::analyze shares the splice decision with insert),
+  and the Space reports the seed it used: same seed + settings + prompt give the same 8
+  variants, so a model can refine one lever at a time. Infrastructure: asynchronous tools -
+  the AgentRunner works through a tool batch by index and pauses at an async tool (cancel
+  and cleanup cancel it), the MCP server answers such a call on the request's connection
+  when it is done. Verified by unit tests (async batch with a simulated tool, tool layer,
+  strict schemas), the live backend test and an MCP end-to-end run against the app
+  (tools/list, guide resource, generate_midi answered after 5.7 s, get_generated_variant).
+  **Song Builder (M8, same day):** a Suno-like flow on top of the generator - a third tab
+  "Song Plan" between MidiPilot and MidiCreator (MidiCreator stays the low-level tab with
+  every lever). The brief: style prompt, song description, an exclude line (the negative
+  prompt: the planner leaves those instruments and parts out and the variant picker avoids
+  them - the MIDI model itself reads no text), length in minutes, weirdness and accuracy.
+  MidiPilot's configured language model turns the brief into a JSON song plan (title, bpm,
+  meter, key, band of GM programs, drum kit; sections with compose / continue / repeat,
+  bars, instruments, temperature, intent), shown as a table, changed through a chat line or
+  edited as JSON. The build runs section by section into a new tab: compose = one run with
+  the section's instruments, kit, tempo, meter and key; continue = the 8 bars before as the
+  prompt (only the instruments playing there continue); repeat = a copy, optionally
+  transposed, without a run. Each run's 8 variants are scored (bars covered by pitched
+  notes, wanted instruments, drums, a melodic lead, scale fit - accuracy shifts the weights
+  towards instruments and key) and the language model picks one (optional; otherwise the
+  score). Weirdness maps to temperature (+-0.2 around the section's own), top-p and top-k.
+  One undo step per section, section markers at the end; Stop / Resume (a failed section,
+  e.g. out of GPU quota, resumes there). For agents and MCP clients the asynchronous tool
+  `build_song` (plan JSON, aiPicks, weirdness, accuracy; answers with the section report);
+  the Song Plan tab mirrors every build, also one an agent or MCP client started.
+  Findings from the live runs: full-band compose output opens with a drum count-in or an
+  empty bar - a section now starts at the bar where the pitched instruments come in
+  (SongPlan::entryTick) instead of leaving a gap; the event budget is (bars + 1) x quarter
+  notes per bar x voices (drums = 2) x 2.5 (measured about 2.2 per voice and quarter; the
+  first guess of 1.5 left the last bars empty), so sections with 5+ voices stay at 8 bars;
+  a refine request has to override the planner's default rules (section count, length).
+  Verified: test_song_builder (16 tests - parser and corrections, keys, budgets, score,
+  entry bar, assembly on real MidiFiles incl. undo), MCP end-to-end (4 sections incl. a
+  continuation and a transposed repeat in 26 s; tracks, markers, tempo, key checked), and
+  the tab driven through UI automation (plan in 14 s, refine, JSON edit, build with
+  language-model picks in 22 s).
+  **Token from the Settings (same day):** the MidiCreator has no key field of its own -
+  keys belong in Settings > MidiPilot AI like every other one. GeneratorAccount takes the
+  token of a provider profile on a huggingface.co host (the HF router profile MidiPilot
+  already uses): the profile marked "Share this token with the MidiCreator" (a checkbox
+  under the profile row, shown only for such profiles - the explicit choice when several
+  qualify). Only the ticked profile gives its token (over https only); nothing ticked =
+  anonymous. The Creator tools (write_passage, add_instrument_track) are a deliberate
+  exception to the agent/MCP tool parity: they exist only inside a Creator run. The tab's Connection section shows which one is used. Only hosts that serve
+  the generator can share (OpenRouter and the other LLM routers carry no MIDI-generation
+  models); a later backend on another host would join through canShare().
+  **Red thread + own language model (same day):** a first full song through MidiPilot
+  (14 sections, 137 bars, 3:05) had good sections but no red thread - measured per section:
+  almost no shared melodic intervals between new sections (0.00-0.11), the key drifting
+  (Dm, D, F, C, Em), the lead jumping between four instruments and three octaves, density
+  12-59 notes per bar; the plan had 14 compose sections with changing instrument sets. Every
+  compose section is generated without knowing the rest of the song. Changes: (1) a new
+  section source `vary` - an earlier section's first `keep` bars (default 2) are copied and
+  the model continues them anew (prompt = those bars and what led into them; the
+  continuation lands shifted at the new position): verse 2 starts like verse 1, then
+  develops; (2) the planner prompt asks for a red thread - at most 3-4 compose ideas, every
+  later appearance a repeat or vary, a core band and one lead instrument, step-by-step
+  instrument changes, one key, a typical form as an example; (3) the variant score gets a
+  continuity term (cosine of the variant's pitch-class profile against the song so far,
+  weight 0.25 from the second section on: "fits the song N%"); (4) the Song Plan tab picks
+  its own language model (MidiPilot's connection or any provider profile from the Settings
+  with its model and favourites; AiClient::useTransientConnection uses it without touching
+  MidiPilot's stored connection). Tests: parse/round trip of vary, its event budget,
+  continuity, the song's pitch-class profile, a shifted continuation (19 song-builder tests).
+  Live: a vary section copied the original's first 2 bars exactly and continued anew
+  ("fits the song 88%"); the planner request went to the chosen Hugging Face profile while
+  MidiPilot's stored connection stayed unchanged (the router answered HTTP 402: no
+  inference credits left on that account - separate from the ZeroGPU quota the generator
+  uses). Because the tab mirrors every build, a test build replaced a plan the user had
+  built before; the tab now keeps the last 12 plans ("Recent plans": created, changed,
+  built or mirrored - picking one loads it, the plan on screen is kept).
+  **Continue-first (next day):** a second full song had more repetition and one style but
+  still felt patchy - every compose section is generated without hearing the song. Now a
+  continue section can carry its own band: the prompt is the song's last 8 bars (all
+  instruments, for context) plus the section's new instruments ANNOUNCED - a track with
+  only the channel's program change (MidiSnippet seedChannels; the Space keeps empty
+  channels with remove_empty_channels off) - and only the section's band is placed (the
+  others fall silent). GeneratedSplice maps an output channel without prompt notes by its
+  program before the track order (an announced instrument has no notes to vote with;
+  drums to drums). The planner and the guide make continue the default for every new part
+  (compose only for the first section and at most one contrast). Tests: seeded prompt
+  tracks, program mapping (also against a misleading track order), the band filter, the
+  plan round trip. Open: whether the model really plays an announced instrument - live
+  check pending. The pick prompt shows the language model only the 4 best variants by
+  score (the Space's batch of 8 is fixed at its start and generated in one GPU pass, so
+  fewer variants would not save quota - but half the tokens per pick).
+  Evaluation so far: the third full song (red thread: vary, continuity score, planner
+  rules) held together almost like a real song, the music itself was ordinary. The
+  author of issue #16 notes that skytnt's model has limited continuation and control,
+  while Orpheus can be primed with instruments and a style - and offers to adapt its
+  backend for MidiEditor AI. Next: the announced-instrument live check, then Orpheus.
+  **The tune (same night):** songs 5 and 6 (default model and tv2o-large by asigalov61,
+  same plan) sounded like backing tracks: in 13 of 13 sections no voice was melodic - the
+  "flute" played chord pads (0-3 % of its notes alone), strings and guitar chords, the bass
+  low. The score had not punished chords (a chord counted as "monophonic") and took the
+  busiest channel as the lead. Now the plan names a "lead" (the instrument that carries
+  the tune, added to the band if missing); a compose request lists it first (channel 0,
+  where most MIDI files keep the melody); the score judges that voice as a tune (notes
+  alone, no overlaps, pitch variety, register, singable density; weight 0.40 against 0.15)
+  and reports "lead tune N%", "lead plays chords" or "lead missing". The notes stay the
+  MIDI model's - the language model only plans and picks; a melody written by the
+  language model was ruled out on purpose.
+  **M5 - Orpheus as a second backend (2026-10-14):** asigalov61/Orpheus-Music-Transformer
+  (Gradio 6.28, ZeroGPU, same queue protocol and session State as midi-composer): the model
+  is chosen with update_state_from_dropdown, generate_music_and_state takes 13 positional
+  inputs (4 State) and returns 10 batches as (audio, plot, MIDI). Probe: 18 s for 128
+  tokens (medium), 25 s for 512 (large fine-tuned); its MIDI is 1000 tpq at 60 BPM (a tick
+  = a millisecond), one track, channels by first appearance; each batch starts with the
+  prompt's last 120 tokens (about 40 notes) and a stray note where that cut falls inside a
+  note. Orpheus encodes every note with its instrument in 16 ms steps, so it can be primed
+  with instruments - but only through notes. In the editor a model named "Orpheus ..."
+  routes a job to OrpheusBackend; OrpheusConvert rewrites every batch in midi-composer's
+  form (prompt + continuation, 480 tpq on the prompt's grid and channels), so insert, the
+  Song Builder, scoring and the tools are unchanged: alignment by instrument + pitch + time
+  (ties to the later offset - the preview is the prompt's end), the stray lead-in dropped,
+  ms -> ticks through the prompt's tempo map, onsets snapped to sixteenths / sixteenth
+  triplets / thirty-seconds within reach (16 ms steps do not divide the beat: an eighth at
+  140 BPM came back as 13 and 14 steps by turns). Compose = a continuation of a seed on our
+  tempo, meter, key and instruments (a count-in bar in eighths and a tonic chord); announced
+  instruments join with one note each on the bar line after the prompt - and so does every
+  instrument already playing (with only the new ones on that downbeat, all 10 variants
+  dropped the lead). None of these seed notes reach a result. Prompts for Orpheus take 2000
+  events (16 bars in the Song Builder); the Song Builder takes new material (compose) from
+  midi-composer and lets Orpheus continue and vary - a seed of plain quarters had made it go
+  on in stiff unison quarters. Live through MCP: a 3-section song in 40 s, the verse with
+  the announced guitar, bass and drums AND the accordion lead ("lead tune 96%", "fits the
+  song 98%"), 0 of 266 notes off the 32nd grid; compose from the seed: 10 variants in 32 s
+  on the bar grid. The Orpheus URL is configurable (MidiCreator > Connection): a local copy
+  of the Space runs on an RTX 4070 Ti SUPER 16 GB (checkpoints: medium 1.9 GB, large and
+  large fine-tuned 3.0 GB each in fp32; midi-composer tv2o-medium 0.47 GB) - Windows needs
+  a launcher that tolerates the Space's fixed C:\tools\fluidsynth path, uses the editor's
+  libfluidsynth and skips torch.compile (no Triton), bound to 127.0.0.1 without the public
+  share link. The Space's local stand-in for the ZeroGPU decorator swallows a bare @GPU
+  ("wrapper() takes 1 positional argument"), so the launcher provides its own "spaces"
+  module and sets HF_SPACE_ID. midi-composer runs locally the same way, with its own
+  environment (Gradio 5.9.1) and torch 2.6: transformers refuses to load the Music-Llama
+  .bin checkpoints with an older torch (CVE-2025-32434). Measured locally: Orpheus large
+  fine-tuned 10 variants of 660 tokens in 35 s (about 10 GB VRAM), midi-composer 8 variants
+  of 128 events in 9 s, a fully local 3-section song (compose midi-composer, continue
+  Orpheus) in 40 s with the same scores as through the Spaces - no quota and nothing
+  leaves the machine. The Orpheus model repo also has fine-tuned checkpoints the Space
+  does not offer (Mono Melodies, Loops, Karaoke, ...) - a local server could serve them.
+  **Branch review (2026-10-14):** six read-only review lanes over the whole branch
+  (network/token, Orpheus conversion, MIDI splice/import, Song Builder, job service +
+  agent/MCP, UI wiring), every finding traced again before a fix. Fixed: a cancel from
+  elsewhere (the MidiCreator tab, an agent) left the waiting caller hanging - the job's
+  callback now always runs (error "Cancelled."), the Song Builder stops resumably and
+  cancels only its own job; a crash when the song's tab closed during a "vary"
+  generation; the HF token went to any *.hf.space host a server named in its answer -
+  now only the configured Space and huggingface.co, same-origin redirects only; a URL
+  edit during a job re-targeted the running session (settings apply at the next
+  start); Orpheus alignment on loop material (judged on 80 output notes, an offset a
+  loop earlier also "matched" new notes that repeat the loop and placed the variant
+  bars early - now judged on notes that surely belong to the preview, the last 120
+  prompt tokens = at least the last 40 notes; a new note just behind the prompt's end
+  no longer counts as a repeat); a drums-only Orpheus prompt made the Space fail
+  (rejected with a clear message, the Song Builder continues such a section with
+  midi-composer); the join notes followed the first meter, not the one in effect at
+  the prompt's end; corrupt SMF chunk lengths could read outside the buffer; unison doubling
+  could swap two instruments' continuations (ties go to the channel's own snippet
+  track); tempo curves were not counted in the prompt budget (and the budget loop is
+  no longer bars x notes); a variant with nothing to place was accepted (now the next
+  best, else the section fails resumably); band tracks are checked again before
+  placing; trackIndexes/seed arguments validated; the generator stops at shutdown;
+  switching the AI-tool opt-in tells MCP clients to list their tools again; smaller
+  UI fixes (refine while planning, plan JSON read-only during a build, timeouts named
+  as such). Documented instead of changed: a variation is two undo steps.
+  **Resource monitor (2026-10-14):** a fourth dock tab "Monitor" - a task manager for
+  local models: two-minute graphs of CPU, memory, GPU utilisation (the busiest engine,
+  as the Task Manager counts it - CUDA work showed up on the "3D" engine here), dedicated
+  and shared GPU memory; the light area is the machine, the strong one the local model
+  servers. Below: midi-composer, Orpheus, MidiPilot's connection and Ollama profiles -
+  the process listening on the port plus its children (CPU, RAM, VRAM, GPU), the models
+  Ollama keeps loaded (/api/ps, share on the GPU), and the processes with the most video
+  memory. Windows only (PDH GPU counters, DXGI for the adapter, the TCP table for the
+  ports); samples once a second in a worker thread while the dock is open. A generator
+  whose URL points at its Space says so ("uses the Hugging Face Space (Server URL =
+  Default) - it runs there, not on this PC"); a local copy running on its usual port
+  (7860 midi-composer, 7861 Orpheus) meanwhile shows up under it as "not in use", with
+  what it holds and the setting that would use it. Live with
+  the local Orpheus server: idle it holds its models in RAM (11 GB, 0 VRAM); composing
+  showed GPU 95 % and 6.9 GB VRAM, all attributed to the server's process (the port's
+  owner is the venv launcher's child - found through the TCP table).
+  Observation from that run: Orpheus compose from the seed drifts off our beat in
+  some variants - on the grid for the first bars, then off for a stretch, sometimes
+  back on (its clock is 16 ms steps, not beats); the fine 1/24 snap holds those notes.
+  Possible fix: follow the variant's own beat (a local tempo fit) instead of the
+  prompt's tempo map. Continuations with long context (the Song Builder) stayed on
+  the grid.
+  **Native probe (2026-10-14):** the requirement is native use like everything else in
+  the editor - the local Python servers are an external dependency, not a feature.
+  Probe outside the repo (MidiGenerators\native): midi-composer's official ONNX export
+  (skytnt/midi-model-tv2o-medium: model_base.onnx, a 12-layer Llama with KV cache, and
+  model_token.onnx, 3 layers, up to 8 tokens per event) on ONNX Runtime 1.24.4 from C++ -
+  app_onnx.py's loop ported (cache in/out, masks per event type, top-p/top-k, batch).
+  Greedy output token-identical with the Python reference (64/64) on the CPU and on
+  DirectML. Speed for 8 variants per event step: float CPU 107-121 ms (8 x 128 events
+  ~15 s); DirectML no faster (135-141 ms even with the cache kept on the GPU - the cache
+  grows every step, and DirectML sets its kernels up for every new shape); 4-bit
+  block-wise weights (MatMulNBits, block 32) on the CPU 54-70 ms (~8 s, like the local
+  PyTorch GPU server; one variant 29 ms/event). Quality by teacher forcing (same reference
+  sequence: own top choice and mean -log p): float 97.0 % / 0.0914, 4-bit 97.0 % / 0.0934,
+  plain int8 96.9 % / 0.1007 (and it changed pitches early in greedy runs) - 4-bit is as
+  good as the original at 164 MB instead of 895. Runtime: onnxruntime.dll 16.5 MB
+  (+ DirectML.dll 17.7 MB only for the GPU path). So the native path is: CPU, 4-bit model
+  downloaded on demand (like the SoundFonts), no GPU requirement.
+  Next for the native path: the v2 tokenizer (MIDI <-> tokens) in C++ against golden files
+  from the Python tokenizer; a NativeBackend as the third backend (gated, ONNX Runtime
+  as an optional dependency); the compose prompt (instruments, drum kit, tempo, meter,
+  key) as tokens; model download dialog. GPU later only if needed (a static-shape export
+  or an optional CUDA download). Orpheus has no ONNX export (PyTorch .pth only) - an export
+  with the KV cache as inputs/outputs would make it native the same way (ask its author).
+  Then the 3.0 decision.
+  **Native generator in the editor (2026-10-14):** the model "midi-composer (native, on
+  this PC)" in the MidiCreator, the Song Plan and the tools. MidiTokenizer = the v2
+  tokenizer in C++ (midi2score with MIDI.py's note pairing, tokenize with every quirk of
+  the original - dict order, stable sorts, round half to even, the setup optimisation -
+  detokenize, the Space's compose prompt); tests/golden/midi_tokenizer holds the Python
+  tokenizer's output for seven files (the repo's examples, generated songs, a raw Orpheus
+  file), and the C++ port matches every row and every detokenized event. NativeGenerator
+  = the generation loop on ONNX Runtime (CPU); NativeBackend = the third backend (same
+  requests and signals, a worker thread, cancel, the Space's masks: no other instruments
+  and no patch changes when composing with instruments). ONNX Runtime 1.24.4 CPU (NuGet,
+  onnxruntime/ort-cpu-*, gitignored; onnxruntime.dll 13.5 MB next to the exe), found by
+  CMake (MIDIEDITOR_NATIVE_GENERATOR); without it the model is not offered. Model folder
+  in MidiCreator > Connection > Native model (Generator/native_model_dir). Live: compose
+  8 x 256 events in 16 s, continue in 18 s; a whole 5-section song (compose, continue,
+  compose, vary, continue - all native) in 68 s, 0 of 445 notes off the grid.
+  Open: where the 164 MB model comes from for other users (a download like the SoundFonts
+  - the 4-bit files are our quantisation of skytnt's Apache-2.0 export); Orpheus native
+  needs its ONNX export.
+  **Model manager (2026-10-14):** the user chooses the native models (open source - every
+  user decides what they need). "Models..." next to the model lists (MidiCreator, Song
+  Plan) opens NativeModelsDialog: a starting list of midi-composer-family repos with an
+  ONNX export and tokenizer v2 (skytnt tv2o-medium and its J-pop/Touhou fine-tunes,
+  asigalov61's Music-Llama and Music-Llama-Medium, breadlicker45's bread-tv2o-medium; the
+  v1 midi-model is left out), the originals downloaded from the authors' repos into
+  <data dir>/models (.part files renamed when complete, disk-space check, cancel,
+  delete). Sizes, licenses and availability come live from the Hugging Face Hub API
+  (/api/models/<repo>?blobs=true: files and sizes, card license or license tag, gated;
+  a renamed repo redirects, a removed one says "not on Hugging Face anymore"); "Search"
+  queries /api/models?search=... and keeps only compatible results (both ONNX files,
+  config.json tokenizer v2); a repo id can be entered; a folder of one's own (e.g. a
+  quantised copy) can be added. Every installed model is "<name> (native)" or "<folder>
+  (native, own)" in the model lists, the guide lists them for MidiPilot/MCP; the first
+  version's single folder setting migrates to an own folder. Live: the manager showed
+  the live data, downloaded tv2o-medium (895 MB, ~20 s) and Music-Llama-Medium (~21 s),
+  the search found three more compatible repos; Music-Llama-Medium (float) composes in
+  36 s and built the 5-section test song in 152 s, 0 of 605 notes off the grid.
+  **Orpheus native + re-pitch (2026-10-15):** Orpheus runs in the editor too. Orpheus had
+  no ONNX export; MidiGenerators/native/tools/export_orpheus_gqa.py (outside the repo)
+  builds the graph node by node from the checkpoint: token embedding, pre-norm LayerNorm
+  (x-transformers' unit offset: the stored gamma + 1), ONNX Runtime's GroupQueryAttention
+  (the rotary embedding inside - 32 of 64 dims, interleaved - and one key/value buffer per
+  layer that past and present share through IoBinding, float16), FF with exact GELU, the
+  final norm, logits of the last token. Checked against the original model: last-token
+  logits within 2.5e-5, a prefix plus a 7-token chunk, 48 greedy tokens identical, batch
+  rows equal. A plain torch.onnx export with past/present (concat) worked as well, but
+  copying the growing cache every step made ten variants slow (batch 10 with 2000 tokens of
+  context: 508 ms per step, with GroupQueryAttention and a float16 cache 109 ms). 4-bit
+  MatMulNBits: 1831 MB -> 411 MB; teacher forcing over four songs (2000 tokens): top-1
+  agreement 97.7 %, -log p 0.747 against 0.752 for float, KL 0.0057 - as good as the
+  original; greedy identical to PyTorch float32.
+  OrpheusTokenizer = app.py's load_midi / save_midi / sanitize_tokens with TMIDIX in C++
+  (milliseconds with each delta rounded on its own and 400 ms per quarter before the first
+  tempo, the sustain pedal, the enhanced score's sorts and duplicate check, drums last,
+  duplicate pitches, the duration fix, chordify's absolute/relative guess); golden files
+  for the seven songs plus a quirks file and 40 sanitize rows (*.orpheus.* next to
+  midi-composer's) - all identical, mutation-checked. OrpheusGenerator = the ORT session
+  with the shared cache buffers: the prompt prefilled once and copied to the ten rows,
+  x-transformers' sampling (top-p on the raw logits keeping the token that crosses the
+  threshold, then temperature; top-k of 10 % without top-p; the end token), a prompt window
+  of 2048 tokens (the Space: 6656 - on the CPU the cache of ten variants grows with it).
+  The OrpheusBackend runs a native Orpheus model instead of the Space: the same seed and
+  join-note prompt files, the Space's prompt cut and 120-token preview, the variants
+  written as the Space writes them - the conversion onto the prompt's grid is unchanged;
+  the seed works. NativeModels knows two families (a folder with orpheus.onnx = Orpheus);
+  native Orpheus models go to the OrpheusBackend; a Song Builder run on native Orpheus
+  composes its new sections with a native midi-composer model when one is installed (the
+  whole song stays on this PC).
+  Re-pitch (inpainting, native Orpheus only): MidiCreator mode "Re-pitch" and right-click
+  "Re-pitch Selection with Orpheus...". The selected notes get new pitches: the prompt is
+  the selection with N bars of context (all unmuted tracks); the notes' instrument-and-pitch
+  tokens are masked and drawn from the model left to right, each given everything before
+  it, within its instrument (pitched 12-120, drums the GM kit 27-87, never a pitch its chord
+  already has); rhythm, lengths, velocities and instruments stay. Ten variants: "Open as
+  tab" to listen, "Apply to source" changes the pitches in one undo step (notes edited in
+  the meantime are left alone).
+  Tests: OrpheusTokenizer (golden files), sampling and window, the re-pitch plan and file,
+  applyRepitch (undo, notes changed meanwhile), the refusal without a native Orpheus model;
+  opt-in OrpheusNative (C++ greedy and inpainting = Python ORT on the same model) and
+  OrpheusLive (the backend end to end) with ORPHEUS_MODEL_DIR. Live (Medium 4-bit, CPU):
+  10 variants x 256 tokens after 600 prompt tokens in 18.9 s; continue (96 events) 16.7 s,
+  compose 8.3 s, re-pitch of 16 notes x 10 variants 7 s (118 of 160 pitches changed).
+  Open: models for other users (there is no ONNX export on Hugging Face - convert the
+  original checkpoint in the editor: the .pth is a zip of float32 tensors and the graph
+  layout is fixed - or host the export); more inpainting kinds (an instrument's notes in a
+  range, not only pitches); re-pitch as an MCP/agent tool.
+  **Graphics card (CUDA) + fuller sections (2026-10-15):** a "GPU" box next to "Models..."
+  (MidiCreator, Song Plan; Generator/native_device) runs the native models through ONNX
+  Runtime's CUDA provider. The editor links the GPU build of onnxruntime.dll when the GPU
+  package of the same version is unpacked next to the CPU one (onnxruntime/ort-gpu-*,
+  MIDIEDITOR_NATIVE_CUDA; it runs on the processor as well) and copies
+  onnxruntime_providers_cuda.dll (276 MB). The user installs CUDA 12 and cuDNN 9 from
+  NVIDIA; NativeDevice checks for an NVIDIA card (DXGI), the provider DLL, cudart / cuBLAS /
+  cuFFT 12 and cuDNN 9 (CUDA_PATH_V12_* newest first, cuDNN's install folders, PATH - the
+  folders found go first on PATH) and asks the CUDA runtime for a device; the box's tooltip
+  names what is missing. The check runs when a panel is shown, not at start-up. On the
+  graphics card the Orpheus cache lives in the card's memory (ORT's CUDA allocator) and the
+  prompt is prefilled for all rows at once; when CUDA fails the generator runs on the
+  processor and the status says why. Measured (Large-FT 4-bit, RTX 4070 Ti SUPER): ten
+  variants of 256 tokens 7.9 s (processor 24.2 s); backend end to end continue 7.6 s
+  (19.8), compose 5.4 s (12.4), re-pitch 3.3 s (10.7); greedy and inpainting identical to
+  the processor. Sampling sorts only the tokens within e^-30 of the best (same result).
+  A Song Builder run on the native models had 14 silent bars at the ends of three sections
+  (the Space runs of the same plan none): the picked variants did not fill their sections -
+  the model itself was checked (native and PyTorch continuations of the same prompt reach
+  the same length, no early end token). SongPlan::candidates now leaves variants that fill
+  less than 75 % of their section out of the pick (the language model's choice and the
+  fallbacks) whenever some fill it. ctest: ENVIRONMENT "PATH=a;b" is a ;-list - only the Qt
+  folder reached the tests; OrpheusNative/OrpheusLive get the whole PATH (escaped).
+  Fixed the same day: a native Song Builder run stopped at a section with "the variant does
+  not repeat the end of the prompt" - every variant. The prompt's last 120 tokens (the
+  preview) began with a stray duration token; save_midi turns it into a default note
+  (program 0) on channel 0 and puts the real instrument on channel 0 as well, behind a
+  program change - OrpheusConvert::read takes a channel's first program, so the whole
+  preview read as program 0 and matched nothing. writeMidi now gives every instrument a
+  channel of its own (as the Space's writer patch_enhanced_score_notes leaves it).
+  Reproduced with the song's bridge (a flute line) as the prompt plus four announced
+  instruments; regression test writeMidi_strayDurationKeepsTheInstrument.
+  **Branch brought up to 2.5.4 (2026-11-15):** main merged into the branch (one conflict,
+  the measure ruler's context menu: "Zoom to Fit" and "Continue from Here with
+  MidiCreator..." both stay). The GeneratorTools test links AiClient and needed the new
+  AnthropicMessages.cpp.
+  **Audio transcription - recording to MIDI (plan, 2026-11-15):** the second kind of model
+  for this playground: MuScriptor (Kyutai x Mirelo, github.com/muscriptor/muscriptor; code
+  MIT, weights CC BY-NC 4.0, gated on Hugging Face, with the condition that the user holds
+  the rights to the recording). An audio file goes in, a multi-instrument MIDI opens as a
+  new tab. Native like the generators - ONNX Runtime in the editor, no Python, no server.
+  The model: a decoder-only transformer (small 14 layers / 768, medium 24 / 1024, large
+  48 / 1536) that reads 5 s of audio as 501 log-mel frames (16 kHz, 2048-point STFT, hop
+  160, 512 HTK mel bands) through one linear layer, then a data-set row and the instrument
+  rows, and writes MT3-style tokens (10 ms time steps, 35 instrument groups + drums, note
+  on/off only - no velocities, no pitch bend). Chunks are strictly sequential: the notes
+  still sounding at a chunk's end are forced as the next chunk's opening ("prelude
+  forcing"). Tempo and bars are a second model (beat-this, MIT, 20 M parameters) plus plain
+  arithmetic; with it MuScriptor's own MIDI is moved by a part of a bar so bar lines fall
+  on downbeats.
+  A practical test outside the repo (22 songs with hand-made reference MIDIs, 69 min,
+  PyTorch on the graphics card): note F1 at +-50 ms small 0.54 / medium 0.56 / large 0.57,
+  octave ignored 0.67 / 0.68 / 0.70, drums 0.68 / 0.71 / 0.72; computing time 0.6 / 1.2 /
+  2.2 times the length of the audio. Small is nearly as good as large, so it is the
+  default. Without an instrument list large once wrote a whole orchestra piece as piano;
+  with the list it found 3.5 times the notes on the right instruments - the list belongs
+  in the panel.
+  Existing work that shortens the port: muscriptor.cpp (MIT, C++23 on ggml, checked stage
+  by stage against the reference - not linkable here, VS 2019 has no C++23, but a second
+  reference with documentation and test vectors) and community ONNX exports that use the
+  technique of the Orpheus export (GroupQueryAttention, shared cache, MatMulNBits).
+  Steps: (1) the branch on 2.5.4 - done; (2) the MuScriptor project, the test songs and
+  the benchmark next to the other model tools (MidiGenerators/muscriptor, outside the
+  repo) - done; (3) an own ONNX export, checked token by token against PyTorch, 4-bit only
+  if the 22-song benchmark holds; (4) the C++ core: audio decoding (Qt Multimedia) and
+  resampling to 16 kHz, the token decoder with the open-note tracker and prelude forcing,
+  the generator on ONNX Runtime (processor and CUDA), golden files from the Python
+  reference; (5) a "Transcribe" tab in the dock: a file or a dropped recording, model,
+  graphics card, instrument list, progress per chunk with cancel, the result as a new tab
+  with one track per instrument; (6) tempo and bars: first notes in the recording's own
+  time at a fixed tempo, then beat-this natively with the tempo map and quantising as
+  options - which becomes the default is decided by ear on real songs; (7) comfort: a
+  video link through a yt-dlp the user installs (no download code in the editor, the
+  audio only as a temporary file), a hint with an instrument list when everything came
+  out as piano, a tool for MidiPilot and MCP; (8) a review of the whole branch and the
+  open points above (Orpheus leaving the beat, re-pitch as a tool, models for other
+  users).
+  **Export (step 3, 2026-11-15):** MidiGenerators/native/tools/export_muscriptor.py builds
+  two graphs from the original model.safetensors with numpy and onnx alone (no torch):
+  frontend.onnx - 80000 samples to the conditioning prefix (reflect padding, STFT, mel
+  filter bank and Hann window from the checkpoint, log, the projection, the zeroed 501st
+  frame, the class rows) - and decoder.onnx: the prefix (empty after the first call) and
+  token ids in, the sinusoidal positions added inside, GroupQueryAttention with one
+  key/value buffer per layer shared between past and present, logits of the last position
+  out. So the editor needs no FFT and no mel code of its own. Checked against the PyTorch
+  model on a 20 s excerpt (muscriptor_dump_ref.py): prefix within 1.7e-5, every one of 329
+  greedy tokens identical, also with a float16 cache. Small: 420 MB float32; a step takes
+  24 ms on the processor (bound by memory bandwidth), the prefill of 504 positions 0.25 s,
+  the front end 46 ms. 4-bit (MatMulNBits, blocks of 32, the decoder only - a quantised
+  mel filter bank is useless): 71 MB, 11 ms per step; under teacher forcing on a minute of
+  dense music it picks the float model's token in 99.1 % of 800 steps (KL 0.007), but a
+  free-running transcription takes other turns early, so tokens cannot judge it - the
+  benchmark's notes do. A lesson for the timing of every such export: io.copy_outputs_to_cpu
+  copies all bound cache buffers on every step (78 ms instead of 24).
+  Half precision is the export that is kept (--weights-type float16: the whole transformer
+  in float16, positions added and logits computed in float32, no casts around the
+  attention): half the size - small 222 MB, medium 634 MB (large would be about 2.7 GB) -
+  every greedy token still identical to PyTorch float32 (small 329 of 329, medium 460 of
+  460), on the processor and on the graphics card, and on the card about a quarter faster
+  per token than float32 (a step there is bound by the number of graph nodes, not by the
+  arithmetic: about 15 kernels per layer). One file set serves both devices.
+  The benchmark with the export in place of the PyTorch transformer (muscriptor_onnx_bench.py:
+  the original's loading, chunking, forcing, decoding, beat grid and MIDI writer, only the
+  model swapped): 22 songs, 104 min - instruments F1 0.53 (PyTorch 0.54), octave ignored
+  0.67 (0.67), all pitched 0.55 (0.56), drums 0.67 (0.68); the same within a point, as two
+  runs that are free to take different turns should be. On the card, driven from Python,
+  the 104 min took 47 min (6.2 ms per token; PyTorch 69 min).
+  **In the editor (steps 4 and 5, 2026-11-15):** `src/generator`, all behind the same
+  switches as the generators. MuScriptorTokens = the vocabulary, the 35 instrument groups,
+  the forbidden tokens of an instrument list, the tie prologue, and events.py's
+  OpenNoteTracker with the note clean-up of the original's MIDI path (at least 10 ms, a
+  pitch of an instrument never overlapping itself). AudioResample = the original loader's
+  windowed-sinc resampler (julius' ResampleFrac: 24 zero crossings, cut at 94.5 %, one
+  kernel per output phase, edges repeated); taps that are zero are skipped. Golden files
+  from the Python code (tests/golden/muscriptor, make_muscriptor_golden.py): two real
+  transcriptions (one with a chunk that never ended), hand-made streams for every decode
+  rule (a shift before the tie token, a chunk that never closes its prologue, retriggers,
+  events past the 5 s window, the end of the audio) and six random ones - every action,
+  every forced chunk opening and every cleaned note identical; seven sample rates to
+  16 kHz within 2e-5. Five deliberate faults (the window check, the overlap trim, shift 0,
+  the filter's cut-off, the edge padding) each fail the test.
+  MuScriptorGenerator = the two graphs on ONNX Runtime (the front end always on the
+  processor, the transformer on the processor or through CUDA, the cache buffers in the
+  card's memory): 5 s chunks in order, greedy, the open notes forced as the next chunk's
+  opening, an instrument list as a hard limit, cancel between chunks and every 64 tokens.
+  On the real small model (opt-in MuScriptorNative, MUSCRIPTOR_MODEL_DIR +
+  MUSCRIPTOR_REF_AUDIO): the 109 notes of the Python reference, note for note, on the
+  processor and on the graphics card; 20 s of music in 2.0 s on the card (6 ms per token)
+  and 10.5 s on the processor (32 ms, the machine busy with a benchmark). The 4-bit model
+  writes a different, plausible transcription (159-171 notes for the same 20 s) - token
+  identity cannot be asked of it.
+  TranscribeMidi = the notes as a type-1 file: one named track per instrument in order of
+  first appearance, channels 1-9 and 11-16 (drums 10, the rest sharing 16), the notes in
+  the recording's own time at one tempo (a second = bpm / 60 quarters), note-offs first on
+  a shared tick, drum hits as 32nd notes cut where the same drum hits again, velocity 100
+  (the model hears no dynamics). TranscribeService = one job: Qt Multimedia decodes the
+  file (any format its FFmpeg plugin reads) to one channel, a worker thread resamples,
+  loads the model and transcribes, the result is the MIDI bytes with a track summary;
+  refused while the MidiCreator generates and the other way round. TranscribeWidget = the
+  fourth tab of the dock ("Transcribe"): the recording (Browse or drop), the model with
+  "Models..." and the GPU box, the tempo, "Let the model decide" or "Only these" with the
+  35 groups, Transcribe / Cancel / Open Again, progress and a summary; the result opens as
+  a new tab. A recording dropped on the main window goes there, and File > Transcribe
+  Audio... opens it. NativeModels knows a third family (a folder with frontend.onnx,
+  decoder.onnx and muscriptor.json); it is listed in the Transcribe tab only, not among
+  the composing models.
+  The whole path on real files (opt-in TranscribeService test, MUSCRIPTOR_MODEL_DIR +
+  MUSCRIPTOR_AUDIO_FILE; small, float16, graphics card): an MP3 of 164 s in 20.8 s (the
+  decoding under 2 s), a 24-bit 48 kHz WAV of 322 s in 70 s with 3917 notes on 7 tracks -
+  98.2 % of them (instrument, pitch, start within 10 ms) also in the original pipeline's
+  result for the same file (3958 notes). A lesson for tests of Qt Multimedia's decoder: it
+  hands over one buffer per turn of the event loop, so QTRY_*'s polling slows it to about
+  twice real time (78 s for that MP3) - wait in a real QEventLoop.
+  A probe for step 6: beat-this (the tempo and bar model MuScriptor uses, MIT, 20 M
+  parameters) exports with the stock torch.onnx exporter - 83 MB float32, beat and downbeat
+  logits within 1.2e-5 of PyTorch on real audio, 1.4 s per 30 s chunk on the processor. What
+  the editor would add around it: resampling to 22.05 kHz, its mel front end (1024-point
+  STFT, hop 441, 128 Slaney bands, log1p(1000 x) - again best inside the graph), 30 s chunks
+  with borders, peak picking, and the arithmetic of the original's beats.py / midi.py (tempo
+  fit, bar phase, tempo map, onset-delay correction, quantising).
+  For judging the two timings by ear: the same song with and without the original's tempo
+  detection (bench/out/vergleich_takterkennung) - with it 130 BPM, 4/4, 32 tempo events,
+  the notes moved by 0.95 s onto the bar lines and 53 % of the note starts near a sixteenth
+  line; without it a placeholder 120 BPM and 21 % (chance).
+  4-bit is NOT offered: on the 22 songs the 77 MB model loses two to four points everywhere
+  (instruments 0.51 against 0.53, octave ignored 0.64 against 0.67, drums 0.63 against
+  0.67; nine songs clearly worse, four better) - unlike the composing models, where 4-bit
+  was as good as the original. Teacher forcing (99.1 % of the float model's choices) did
+  not show it; only the notes did.
+  On an idle machine (RTX 4070 Ti SUPER; float16): small 4.4 ms per token on the card and
+  27 ms on the processor; the 322 s song end to end in 46 s on the card with small (3917
+  notes on 7 tracks) and in 76 s with medium (4174 notes on 4 tracks - more of the drums
+  and the bass, fewer stray instruments). On the processor small runs at about the speed
+  of the music.
+  An independent review of the new code (one reviewer, every claim checked against the
+  code) found no crash and no memory fault; fixed from it: a transcription could start
+  between two sections of a song build (the builder is not "busy" while the language
+  model picks) and the build then stopped - both sides now ask the other, the builder
+  before it opens its tab; a new start no longer waits on the window's thread for a
+  cancelled worker (a model that loads cannot be interrupted): it is refused with a reason
+  until that worker is done, the cancel flag is asked around the load and before every
+  chunk's first run, and closing the window cancels the job; the model is unloaded after
+  every job (it kept the card's memory next to the composing models); the decoder is
+  stopped and deleted when its job ends (it held the recording's file); a start without
+  any decoder backend is refused (it would have waited forever); a pitched note on the
+  drum "program" is a drum note as in the original (program 96, which the original also
+  turns into drums through a clash of group numbers, deliberately stays pitched); the
+  instrument list keeps the caller's order, and one that names nothing known is an error
+  instead of "anything goes"; a transcription model's name passed to the generator is
+  refused at once instead of travelling to the Space; a forced chunk opening longer than
+  the token limit, memory failures in the worker, and a graphics card that gives no
+  memory end as plain errors or the processor. Tests that could not fail were replaced
+  (the refusals now run where ONNX Runtime is linked; "no signal" and "no late result"
+  are asserted; a cancel in the middle of a run on the real model).
+  **Tempo and bars, natively (step 6, 2026-11-16):** a transcription now gets the song's
+  tempo, a time signature and bar lines on the downbeats. Two more pieces of the original
+  run in the editor: its beat tracker and its grid arithmetic.
+  The tracker: MidiGenerators/native/tools/export_beat_this.py writes beat_frontend.onnx
+  (a run of 22.05 kHz audio to log-mel frames: 1024-point Hann STFT, hop 441, magnitude
+  / sqrt(1024), torchaudio's 128 Slaney bands, log1p(1000 x) - window and filter bank taken
+  from torchaudio) and beat_model.onnx (the stock torch.onnx export, dynamic length), 83 MB
+  together; against the original on real audio the spectrogram is within 4e-4, the logits
+  within 1.3e-4, the peaks the same, for whole chunks and for a piece shorter than one.
+  BeatTracker runs them (the spectrogram a run of frames at a time, the model in the
+  original's 1500-frame chunks with 6 frames of border, the earlier chunk winning);
+  BeatGrid holds the arithmetic: beat-this' chunk layout and peak picking, and MuScriptor's
+  beats.py / midi.py - missed beats put back and extra ones dropped, the least-squares
+  tempo and whether it is a fair summary, beats per bar from the downbeats, the
+  transcription's lag against the beats and the subdivision it sits on (a circular mean
+  per candidate grid), the grid's corrections (a given tempo, meter, downbeat, doubled or
+  halved beats), the smoothed beats (a parabola through nine neighbours), the timeline
+  with as few tempo changes on bar lines as keep every beat within 25 ms, the delay of a
+  part of a bar that puts bar 1 at tick 0, and snapping to the grid. TranscribeMidi writes
+  it: tempo changes, the time signature and the original's marker of the delay in the
+  conductor track. A golden file from the Python originals (tests/golden/muscriptor/
+  beats.json, make_beat_golden.py): 8 chunk layouts, peaks of real logits and of plateaus
+  and noise, 10 grids (a real excerpt, a whole song, a missing and an extra beat, an
+  accelerando, a waltz, bars that disagree, no downbeats, too few beats), 9 onset delays
+  and 17 written files - every resolved grid, every tempo change, every bar offset and
+  every note's tick identical. Ten deliberate faults: eight fail the test, one got a new
+  case (a tempo so fast that a sixteenth grid cannot tell late from early), one is the
+  same program for every possible input.
+  On the real model (opt-in): the C++ tracker finds the original's 199 beats and 56
+  downbeats of a minute of music within a frame, in 3.8 s on the processor (2.3 s on the
+  card); a whole song (322 s) comes out with the original's 32 tempo changes and its
+  0.947 s of delay, 44-52 s in all on the card.
+  One finding changed the product: the original names a time signature only when nine in
+  ten bars agree, and resampling alone can move a song across that line (90.4 % with the
+  original's resampler, 89.8 % with the editor's, for the same recording). Measured on 13
+  recordings the strict rule named a meter for 4; the bars of 6 more agreed to 67-88 % on
+  a clear favourite. Without a meter the bar lines are not aligned at all, so the editor
+  adds a softer rule on top (BeatGrid::likelyMeter, from 60 %): the most common bar length
+  is used and reported as likely with its share, and the panel has a time signature
+  override. Feeding the tracker the full band (48 kHz to 22.05 kHz instead of the
+  original's detour over 16 kHz) was measured too and is no better.
+  The panel: "Detect tempo, bars and time signature" (tempo changes automatic / follow the
+  performance / one tempo; time signature detect or 2/4 .. 7/4; snap to grid) or "The
+  recording's own time at ... BPM"; the summary names tempo, meter, tempo changes and by
+  how much the music starts later. NativeModels knows the beat tracker as a fourth family
+  (in no list; the Transcribe tab finds it). Without one, or without a beat, the job goes
+  on at the given tempo and says why.
+  **Tools for MidiPilot and MCP (2026-11-16):** `get_transcription_options` (installed
+  models, beat tracker, device, the 35 instrument names, busy) and `transcribe_audio`
+  (asynchronous: path, model, instruments, tempo detect / fixed, bpm, tempo changes,
+  beats per bar, quantize, open as tab; the report has the tracks, tempo and bars, and
+  hints - everything piano, a meter that is only likely, passages too dense to finish).
+  They sit behind the MidiCreator's existing opt-in next to generate_midi,
+  get_generated_variant, apply_generated_variant and build_song, hooked into
+  GeneratorTools at run time (TranscribeTools::install - code that links the generator
+  tools alone needs nothing of the transcriber), and the steering guide got a section on
+  transcribing. A job a tool started is opened by the tool, not by the panel as well.
+  **Knobs (2026-11-16):** `src/gui/KnobWidget` - a rotary knob as audio software has them,
+  for the numbers of these panels: drag up or down (Shift ten times finer), wheel and arrow
+  keys one step, double-click back to the default (marked on the ring), Enter / F2 / a
+  right-click to type the value. Values lie on a grid of single steps from the minimum; the
+  wheel turns only the knob that has the focus, so a scrolling panel passes the others by.
+  It mirrors QDoubleSpinBox where they overlap (range, step, decimals, suffix, special
+  value text), tells screen readers its caption and value, and takes its accent from the
+  theme (`Appearance::accentColor()` - the style sheets' accent is not in the palette).
+  In use: MidiCreator (Length, Temperature, Top-p, Top-k, the compose tempo), Song Plan
+  (Length, Weirdness, Accuracy - the two sliders are gone) and Transcribe (Tempo, and "Snap
+  to grid" from off to 100 %, the strength of the original's quantising). Tests: the value
+  grid, drag, keys, double-click, typing, a disabled knob, the wheel and the focus; a
+  preview rendering (KNOB_PREVIEW_DIR). Seen in the editor through screenshots of the three
+  tabs (brand theme).
+  **More than one reading (2026-11-16) - measured, then built.** The question was whether
+  several passes make a transcription better. Measured on the 22-song set against the
+  hand-made references (the benchmark's note F1 at 50 ms, small model; tools
+  `muscriptor_multipass.py`, `muscriptor_multipass_eval.py`,
+  `muscriptor_votes_precision.py` in MidiGenerators\native\tools, readings in
+  muscriptor\bench\out_multi):
+  - What a reading gets wrong: 59 % of its pitched notes are in the reference, 7 % are
+    there 50-200 ms off, 13 % in another octave, 21 % nowhere; of the reference's notes
+    48 % have no counterpart. Missing notes are the main problem, made-up ones the second.
+  - Where in its 5 s chunk a note starts makes no difference (precision 58-61 % in every
+    quarter second): there is no chunk-border weakness to repair. Taking from each reading
+    only the middle of its chunks gains nothing (0.529 against 0.516).
+  - But the readings differ: the same recording with 1.67 / 2.5 / 3.33 s of silence in
+    front (the chunks cut elsewhere) gives 0.515-0.538 for single readings, and of all
+    notes three readings hear, 40 % are in one reading only. How often a note is right, by
+    the readings that have it - pitched: 3 of 3 = 74 %, 2 of 3 = 59 %, 1 of 3 = 31 %;
+    drum hits: 88 % / 77 % / 56 %.
+  - Merged (instruments F1 / all pitched F1 / drums F1; one reading = 0.516 / 0.537 /
+    0.683): two readings, either = 0.550 / 0.578 / 0.741; both = 0.485 (worse - asking
+    two readings to agree loses more right notes than wrong ones); three, two of three =
+    0.559 / 0.580 / 0.656; three, all = 0.431; four, two of four = 0.575 / 0.600 / 0.714
+    (21 songs better, none worse); four, three of four = 0.540. Drums are the exception:
+    rarely made up, often missed - every hit any reading heard is best (0.767 with three
+    readings, 0.769 with four), and even that stays under the reference's count in nearly
+    every song. The medium model alone = 0.556 / 0.564 / 0.716; small and medium together,
+    either = 0.563 / 0.588 / 0.761: no better than the small one read three times, and it
+    needs both models.
+  - The instrument list is the strongest single lever: a second reading limited to the
+    instruments the first one found with at least 2 % of its pitched notes (drums: of all
+    notes) = 0.570 / 0.592 / 0.816 by itself (17 songs better, 3 worse) - as good as four
+    free readings merged for the notes and well above them for the drums (recall 0.62 ->
+    0.79 at the same precision), at twice the time of one reading. Joined with the free
+    reading it is no better (0.566 / 0.590 / 0.815): the free one is only the scout.
+  - Limited readings merged (i167 / i250 / i333: the list, the chunks cut elsewhere): the
+    scout and two limited ones, two of three, drums from any = 0.581 / 0.602 / 0.814 (20
+    songs better, none worse); the two limited ones alone, either = 0.572 / 0.597 / 0.819 -
+    so from three readings on the scout votes along. The scout and three limited ones, two
+    of four = 0.590 / 0.614 / 0.813 (21 / 0); four limited ones = 0.590 / 0.614 / 0.818,
+    no better for a fifth pass.
+  - Stems first (torchaudio's Hybrid Demucs splits the recording into drums / bass / other /
+    vocals, each part read by itself with its instrument named; s_* in out_multi,
+    `muscriptor_stems_eval.py`): only the drums gain. Against the limited reading of the
+    mix (0.570 / 0.592 / 0.816): the drums from the drum part = 0.840 (precision 0.872 ->
+    0.899, recall 0.787 -> 0.800), joined with the mix's drum hits (either) = 0.846.
+    Everything pitched is worse: the bass notes from the bass part = 0.452 where the mix
+    has 0.622 (better in 3 of 18 songs), the four parts alone = 0.476 / 0.472, the mix
+    without its drum part read with the found list = 0.522 / 0.545; joining a part with
+    the mix (either) adds recall and costs more precision ("other": 0.534; voice: 0.657
+    instead of 0.632 of the sung notes found, all pitched 0.592 -> 0.571). The model is at
+    home in the full mix. Not built: 0.02 to 0.03 on the drums does not pay for a third
+    model (319 MB), its export and a separation pass.
+  - How many instruments: a free reading finds 1 to 7 instruments with at least 2 % of the
+    pitched notes (median 4) where the hand-made references have 5 to 15 tracks
+    (`muscriptor_instrument_counts.py`) - the model folds what plays onto a few groups, it
+    does not invent too many. A cap ("at most N") would cut the wrong way; not built.
+    One reading limited to the instruments the reference's track names say (4 to 10 per
+    song; reading oref) = 0.574 / 0.598 / 0.804, 10 songs better and 7 worse than the list
+    the scout found (0.570 / 0.592 / 0.816): naming the instruments by hand is as good as
+    the scout and saves its reading, it is not better. (The references are arrangements;
+    their instruments are not always the recording's.)
+  - Review of the scout's vote (2026-11-16, one independent reviewer): the scout hears
+    freely, so wherever one vote is enough (drum hits by default, pitched notes with
+    "any reading") its notes of instruments it had NOT found came back although the
+    result said the others were limited to the list. It now votes with its notes of the
+    found instruments only (`MuScriptorTokens::onlyInstruments`,
+    `TranscribeService::votingReadings`; the evidence keeps its whole reading). Measured
+    the same as before: 0.581 / 0.814 with three readings, 0.590 / 0.813 with four
+    (`muscriptor_scout_filter_eval.py`). Its unfinished passages are counted too.
+  - Not measured yet: the original's beam search.
+  Built on that: `MuScriptorTokens::mergeReadings` (notes of different readings are one
+  note at the same pitch within 50 ms - the same instrument first, then across
+  instruments, a reading never counted twice; median start and end, the majority's
+  instrument, `Note::votes`), `shiftedBack`, and in TranscribeService `Request::readings`
+  (1-4; reading k of n has k * 5 / n s of silence in front), `agreement` (0 = the measured
+  best: either of two, two of three or four, drum hits from any) and `markUnsure`: a note
+  not every reading had is written quieter (100 down to 40), so the unsure ones show in
+  the velocity lane. `findInstruments` (on by default, with two readings or more and no
+  list given): the first reading only finds the instruments
+  (`MuScriptorTokens::foundInstruments`), the others are limited to them and the notes
+  come from those with two readings (the limited one alone); with three or four the
+  scout votes along, last, so that a limited reading names the instrument (two of three,
+  two of four, drum hits from any); the result names the instruments found. The panel
+  has a group "Accuracy": knob "Readings", "Keep: ...", "First find the instruments",
+  "Unsure notes quieter"; the summary says what the first reading found and how many
+  notes how many readings had. `transcribe_audio` got `readings`, `agreement`,
+  `findInstruments`, `markUnsure`. Real runs (164 s of audio, with tempo detection, three
+  readings): free - 1027 notes, 488 in three readings, 405 in two, 134 drum hits one
+  reading heard; with the scout, 81 s on the graphics card - it found piano and drums,
+  1525 notes: 835 piano (two of three), 690 drum hits (511 notes in all three readings,
+  496 in two, 518 hits in one).
+  **A document against its recording (2026-11-16): `compare_with_recording`.** The idea
+  was MidiPilot cleaning a transcription with the recording. First tried: evidence from
+  the audio without a model (a semitone spectrogram; how far a note's pitch stands out
+  while it sounds, with its octave and twelfth, its rise at the start) - it barely tells
+  a right note from a wrong one (AUC 0.56-0.58; the weakest tenth of the notes is right
+  in 54 %, the rest in 60 %; `audio_evidence_probe.py`). The readings do (74 / 59 / 31 %
+  above). So the evidence is the model's own repeated reading: TranscribeService keeps
+  the readings of the recording heard last (`Evidence`; a `listenOnly` job makes them
+  without writing a file), `TranscribeCompare` (pure) says for every note of a document
+  how many readings have that pitch starting there (each reading asked by itself; an
+  octave tolerance on request) and what the readings heard that the document lacks, and
+  `TranscribeCheck` does it for an open document: tempo map and the file's own notes of
+  how its notes were moved (the markers `muscriptor:bar_offset=` and, new,
+  `muscriptor:onset_delay=`; without them the shift that fits best), totals, numbers per
+  track, the measures that fit worst, both lists - and on request removes the notes fewer
+  than n readings have and adds what at least n heard, into the track that plays that
+  instrument, as one undo step. A document most of whose notes are in no reading is not
+  edited (a caller bound to the wrong tab). The tool for MidiPilot and MCP is
+  `compare_with_recording` (asynchronous; readings that exist are reused, so right after
+  a transcription with three readings it answers at once); the guide has the procedure:
+  bind to the transcription's tab, look, settle the alignment, remove and add, judge the
+  unsure rest by the music, compare again. A language model does not hear - it decides
+  with what the readings say and with the music around a note.
+  An independent review of this code found seven points, all fixed: the binding (above),
+  the lag marker, removed notes left in a selection, edit thresholds applied to more
+  readings than asked for, readings counted by merged cluster instead of each by itself,
+  texts that promised more reuse than there was, drum hits added 10 ms long.
+  Tests: merge, shift, velocities, the comparison and the shift estimate (pure), the check
+  on real documents (report, scope, edits and undo, selection, markers, drum hits, the
+  refusal), arguments; mutation-checked. Opt-in with a real model: a transcription opened
+  as a document and checked against its own readings (every written note in two readings
+  or a drum hit, nothing two readings agree on missing; also at 20 ms tolerance). 95/95.
+  Open: all of this clicked through in the editor (another instance of the editor was in use, so
+  the new panel group has not been seen on screen), the tools through a real MCP client
+  and through MidiPilot on a real song, a button for the comparison in the panel itself,
+  comfort (step 7), the branch review (step 8); where other users get a model from (the
+  weights are gated: the user's own download converted in the editor, or a hosted export
+  - the same open question as for Orpheus).
+- **Where a first user gets the models (looked at 2026-11-16, nothing built):** the
+  midi-composer family downloads in the model manager without an account (public repos
+  with an ONNX export). MuScriptor/muscriptor-small and -medium are gated ("auto": a free
+  Hugging Face account, the license accepted once on the model's page, a read token;
+  CC BY-NC 4.0) and hold only config.json + model.safetensors. The beat tracker's
+  checkpoint is in MuScriptor/assets (MIT, not gated); Orpheus is Apache-2.0, not gated,
+  .pth only. The MuScriptor export can be put together from the user's own
+  model.safetensors: the decoder is already a graph file plus an external data file, and
+  74 % of its values are a tensor of the weights file as is or transposed (cast to
+  float16); the rest are the attention's q / k / v (three slices of one tensor) and
+  tables that are computed (positions, classes, the frame mask). So: ship the graph and
+  a recipe, download with the user's token from the Settings' Hugging Face profile, build
+  the data file locally - the test is a data file identical to the Python export's.
+  Hosting a finished export instead needs no account for the user but passes on gated
+  weights; for the beat tracker and Orpheus hosting is covered by their licenses.
+  **Decided and built (2026-11-16):** the exports are hosted, in the project's own
+  Hugging Face account (`happytunesai`: muscriptor-small-onnx, beat-this-onnx,
+  orpheus-medium-onnx, orpheus-large-ft-onnx; each model page names the original, its
+  authors, the changes and the license). No gate on Hugging Face for MuScriptor: a gate
+  can only be accepted in a browser, with an account, and the download would then need
+  the user's token - instead the model manager shows the authors' conditions (their
+  words) with the license and asks for a tick before that download; nothing is stored,
+  it asks every time. `NativeModels::CatalogEntry` got a family, a list of files (an
+  export's own layout; empty = midi-composer's), `terms` / `termsUrl`;
+  `downloadFiles` / `downloadBytes` / `isAvailable` decide from the Hub's answer what is
+  fetched and whether it is all there; README.md (and the beat tracker's LICENSE) come
+  along into the model's folder. The Transcribe tab's and Orpheus's "no model" hints
+  point to the download. Open: the upload itself (the folders are prepared outside the
+  repository), then a real download of each in the editor - until the repos exist the
+  four rows say "not on Hugging Face anymore".
+  Uploaded and checked the same day (public, not gated, the licenses, every file equal
+  to the export, the download answers without an account).
+  MuScriptor medium was added as a fifth entry (muscriptor-medium-onnx, 605 MB, the same
+  conditions): 0.556 against 0.516 in one reading on the test songs, 76 s against 46 s
+  for a 322 s song on the graphics card.
+  **Towards a release (2026-11-16):** the generator and transcription work is meant to
+  ship as version 3.0 (shipped as 3.0.0 on 2026-11-28); the feature branch is being prepared for it. First
+  draft of the documentation: manual pages midicreator, song-plan, transcribe,
+  native-models and resource-monitor (sidebar group "Generate & Transcribe", index
+  cards, sitemap), the seven optional tools in the AI tools reference and on the MCP
+  page, help_db regenerated; README: feature rows, a chapter with the model table and
+  the project's Hugging Face account, the optional ONNX Runtime for building, the
+  source tree, model credits. Open for the release: eight media placeholders in the new
+  pages, the CHANGELOG entry, the version bump, PLAYGROUND.md (still lists MidiCreator
+  as a candidate), the landing and download pages. With 3.0 the features are no longer
+  experimental: the word is gone from the panels, the tab tooltips, the tool texts the
+  AI reads and the source comments (the CMake option keeps its name
+  MIDIEDITOR_EXPERIMENTAL_GENERATOR for now).
+  **The runtime on demand (decided and built 2026-11-16):** nobody who does not use the
+  models has to download ONNX Runtime; whoever wants them gets it when it is needed, the
+  way the SoundFonts are offered. The editor is still built against ONNX Runtime, but
+  `onnxruntime.dll` is delay-loaded (`/DELAYLOAD`), so an installation without it starts
+  and works as before. `NativeRuntime` finds a runtime - next to the exe (a developer's
+  build; `MIDIEDITOR_BUNDLE_ONNXRUNTIME`, ON locally, OFF in CI) or downloaded into
+  `<data dir>/runtime/onnxruntime-<version>-cpu|gpu` (kept across updates) - prefers one
+  with the CUDA provider, checks a downloaded one file by file against the SHA-256 the
+  editor was built with (it is executable code), and loads it before the first use; the
+  four generators create their ONNX Runtime environment at the first load instead of at
+  construction. The model manager has a runtime row (what is installed; "Download
+  runtime", 14 MB; graphics card support, 290 MB) and asks for the runtime before a
+  model's download when it is missing, then goes on with the model. The graphics card
+  check asks the runtime in use instead of a compile-time flag. Hosting: the unchanged
+  files of Microsoft's packages (MIT) in a release of the project's repository,
+  `onnxruntime-<version>`, like `soundfonts` - it must not be marked "Latest", the update
+  check asks GitHub for the latest release. CI fetches the SDK (headers and import
+  library) from NuGet and configures with the DLL not bundled.
+  Checked: the exe lists onnxruntime.dll as a delay-load dependency; the editor starts and
+  closes without the DLLs next to it; a real transcription (MuScriptor and the beat
+  tracker) and the Orpheus model test run through the changed loading; the hosted file
+  list is tested against the packages the editor is built with. Open: the release with
+  the files does not exist yet (prepared outside the repository), so a real download has
+  not run; the first use of the delay-loaded DLL inside the editor itself and the runtime
+  row have not been seen on screen; the CI step has not run; no test loads a
+  midi-composer model through the changed code.
+  **Long jobs over MCP (2026-11-16, found in a real run):** an MCP client transcribed a
+  14-minute song; its time limit for one tool call (five minutes) ended the call, the
+  job went on in the editor, and the agent no longer knew how it stood. Now a tool that
+  finishes asynchronously waits for its end only 45 seconds (under the one minute many
+  clients allow), then answers status "running" with the job's number, the time it has
+  been running, and the progress line and percentage the editor shows; `get_job_status`
+  (MCP only, offered with the generator tools) reports the same - waiting up to
+  `waitSeconds`, 45 by default, 280 at most - and hands over the tool's result once the
+  job is done, also to a client that reconnected. A job that is done within the first
+  wait answers exactly as before. `McpAsyncJobs` is the bookkeeping (pure, tested);
+  `McpServer` holds the waiting requests with their timers and feeds the progress from
+  the services' status signals. MidiPilot's own agent waits without a limit and is
+  unchanged. Not built: MCP progress notifications on the open request - whether a client
+  extends its time limit on them is the client's choice, the status tool works with all.
+  Open: a real client run through a long job with the new answers.
+  **Built 2026-11-17 (all five points below):** model downloads are checked file by file
+  against the size and the hash the Hub publishes (`lfs.sha256` for large files, the blob
+  id for small ones) in a worker thread before anything is renamed into place - a file
+  that does not match is removed; the runtime goes through the same check. A dropped
+  connection is tried again (four times, 2/4/6/8 s) and a download continues with an HTTP
+  range where it stopped - also on the next Download after it ended (the parts stay, the
+  row says "partly downloaded"; Cancel removes them); both hosts answer ranges with 206
+  after their redirect, a server that ignores the range starts the part over.
+  `NativeRuntime::runError` turns a run's error into "the graphics card ran out of memory"
+  (or the main memory) with the way out, for transcription, tempo detection, generation
+  and re-pitching. `releaseModel()` on both backends (a fresh generator object; a running
+  job keeps its own reference) behind "Free Model Memory" in the Monitor tab. "Select
+  Unsure" in the Transcribe tab selects the notes below full velocity in the result's tab
+  (the service remembers the document the tab or a tool opened). Not seen on screen yet.
+  **Before the release - from an outside second opinion (2026-11-16), what is taken up:**
+  (1) model downloads get the same check the runtime has: the Hub's answer carries the
+  SHA-256 of every large file, compare it after the download (today a model file is only
+  renamed from .part, never checked); (2) a broken download continues where it stopped
+  (HTTP range) instead of starting over - the largest files are 600 MB; (3) a graphics
+  card that runs out of memory during a job says so in plain words and names the way out
+  (the processor, or closing what holds the memory) - today the runtime's own text is
+  shown; a model that does not fit at load time already falls back to the processor;
+  (4) "Free memory": the transcriber unloads its models after every job, the generators
+  keep theirs loaded for the next run - a button (Monitor tab) lets go of them, for
+  whoever goes back to a game; (5) after a transcription with several readings, one click
+  selects the unsure notes (below full velocity) so they can be heard or handed to
+  MidiPilot. Not taken up: a pause between status calls for MCP clients (get_job_status
+  waits itself, and the server's rate limit holds). For the release itself: transcription
+  with the check against the recording as the lead feature - shown as a draft to clean
+  up, with the measured numbers in mind - audio before/after on the site, the Hugging
+  Face account linked from the landing page, and one end-to-end run from a recording to
+  an FFXIV-ready file as a test.
+  **Recordings from video sites (decided 2026-11-17):** the editor downloads nothing from
+  them - no link field, no helper around a downloader, also not with the audio kept in
+  memory only and deleted after the transcription: what is in question is getting at the
+  file past the site's protection, not what happens to it afterwards. Step 7's "video
+  link" above is dropped. Candidate instead, for 3.1: "Record what is playing" -
+  the Transcribe tab records the sound this PC plays (Windows loopback capture, of one
+  program where Windows allows it) into the recording it then transcribes. Nothing is
+  downloaded and no protection is touched; it is a general recorder (a DAW, a stream, a
+  rehearsal on the line-in), named after no site. It takes as long as the music lasts;
+  the transcription can run along in its 5 s pieces, so the result is there shortly
+  after the last note. To find out first: the editor has a decoder for files
+  (QAudioDecoder) but no capture yet, so this is new Windows code; whether a muted
+  output still records; tempo detection and further readings need the whole recording
+  and run after it. The download's condition stays what the model's authors ask: only
+  music the user has the rights to.
+  **Listening before picking (built 2026-11-17, owner request):** the Song Plan picked
+  each section's variant by score or by the language model - the user had no say. Now
+  "Variant pick" offers four ways: the score, the language model, "You pick - listen
+  first" and "You pick - the language model suggests". With the last two the build waits
+  after every generated section (it has to: the next section continues from the chosen
+  one) and the non-modal "Pick a Variant" window lists the variants in the score's order
+  with score, notes placed and the score's reason, the score's favourite and the
+  suggestion marked. The selected variant is put into the song's tab for listening
+  exactly as it would be used (`SongBuilder::previewVariant`, the same placement code);
+  selecting another undoes it when its steps are still the last ones, else its notes are
+  removed as a step of their own (`SongAssembly::removeNotes` - a selection or an edit in
+  between does not get undone). "Play Section" or "Play with Lead-in" (1/2/4/8 bars or
+  from the start) play the song tab through the editor's own playback up to the section's
+  end (`VariantPreview`), optional auto-play on selection, Space toggles. "Use This
+  Variant" (Enter), "Generate Again", "Let the Score (Language Model) Pick the Rest";
+  Stop takes the previewed variant back, Resume offers the same variants again. Builds
+  from MidiPilot or MCP keep picking by score or language model (an agent cannot listen,
+  a waiting build would hold its job). The MidiCreator tab got "Play" / "Play New Part" /
+  "Stop" for its variants: straight from the generated MIDI (prompt + continuation), no
+  document touched. Tests for the removal; not seen on screen yet.
+  **The planner in view (built 2026-11-17):** planning ran unseen - only the table
+  appeared at the end. A switch to the MidiPilot tab was weighed and not taken: its chat
+  keeps a saved conversation of its own that goes to its model with every question, and
+  the Song Plan has a model of its own - so a "Planner" area in the Song Plan tab. Plan and change
+  requests now stream (`sendStreamingRequest`, which falls back by itself); the area
+  shows the request as sent, the thinking summary when the provider streams one, a
+  running time while the model thinks, and every section the moment it is complete -
+  `SongPlan::parsePartial` closes the half-written JSON after the last whole section
+  (tested, braces and quotes in strings included) and the table fills with it. A change
+  lists only the sections that changed, are new or were removed. Not seen on screen yet.
+  **MidiPilot Creator mode (built 2026-11-17):** describing bars in words instead of
+  setting the MidiCreator's knobs, for a passage of the document worked on, with
+  listening before keeping. A third MidiPilot mode next to Simple and Agent (decided
+  over a "sequence" option in the Song Plan, which always builds into a new tab): an
+  agent run with its own prompt (`CreatorTools::guide()`) and only the editor's reading
+  tools plus `write_passage` (`ToolSchemaOptions::creator`; no opt-in - choosing the
+  mode is the user's; not offered to the Agent mode or MCP). write_passage writes bars
+  [fromBar, fromBar+bars) - defaults from the selection or the cursor
+  (`GeneratorTools::passageRange`, tested) - continuing the bars before them; what was
+  in them on the written channels is replaced. `CreatorSession` builds the prompt from
+  up to 8 bars before (16 for Orpheus), scores the variants (fills the range, written
+  channels play, in the document's key, pitch classes of the bars around it), and is a
+  `VariantPicker`: the pick window (now shared with the Song Plan through that
+  interface; "Play in Context" also plays bars after the range where the piece goes on)
+  places each variant as two undo steps (old notes out on the written channels, the
+  variant in, `SongAssembly::removeNotes` with a channel filter, `tracksByChannel`,
+  tested); a switch undoes them while they are the last steps, else the range is put
+  back from a copy of its old notes. Use / Keep None (also closing the window) /
+  Generate Again; the agent's async tool call returns the decision, MidiPilot's Stop
+  cancels. Right-click: "Regenerate These Bars with MidiPilot..." (selection) and
+  "Continue from Here with MidiPilot..." (timeline) open the Creator mode with a draft.
+  First run (same day): asked for strings to an intro's vocals, the Creator could only
+  say no - no strings track, nothing before bar 1. Added: `add_instrument_track` (an
+  empty track with name and GM program on a free channel, `SongAssembly::freeChannel`,
+  one undo step; FFXIV mode: the game's instrument name); write_passage announces
+  written channels that are silent before the range (seed channels, as the Song Plan
+  does); with nothing before the range it composes it with the written channels'
+  instruments in the document's tempo, meter and key (`placeComposed` with a layout of
+  those channels); the score weighs the harmony of the notes that STAY in the range
+  twice (`pitchClassProfile` without the written channels) - the model does not hear
+  them while it writes.
+  Not built yet (candidates after the first runs): true accompaniment - the model
+  hearing the notes that stay while it writes (constrained decoding in the native
+  models, as Re-pitch does for Orpheus), re-pitch through the Creator, hearing the bars
+  after the range in the model itself
+  (only the score and "Play in Context" look at them), a user-editable Creator prompt in
+  the prompt editor. Not seen on screen yet.
+  **The Song Plan's planner over MCP (built 2026-11-17, found in a live run with an MCP
+  client):** a client could call build_song with a plan it wrote itself, but not use the
+  editor's planner (the Song Plan tab's language model and planning rules), nor pass
+  style, exclude, the MIDI model or the user's pick to the build. New tools plan_song
+  (style, song, exclude, minutes, weirdness, accuracy) and change_song_plan (plan +
+  change in words), asynchronous over `SongBuilder::requestPlan/refinePlan`; the request
+  shows in the tab's planner view under the client's name (`planRequested` carries the
+  source), the plan lands in the table and the recent plans. build_song got style,
+  exclude, midiModel and userPicks (the build waits for the user's pick in the editor;
+  over MCP the job answers "running" meanwhile). MCP progress lines for the planner
+  tools come from the builder's status. The guide clients read points to plan_song.
+  Not seen with a client yet.
+  **Feedback from a live MCP run (2026-11-17, built the same day):** (1) a vary lost
+  the lead - the flute entered only after the two bars taken over and the section
+  before (bass only) had none, so Orpheus never heard it; a vary now announces the
+  original section's instruments (else the band) like a continue with instruments, and
+  the planner prompt says that after a section with fewer instruments the next one must
+  list the ones that come back. (2) The language-model picker praised things that were
+  not there ("varied lead" for a one-note bass, "independent harp" for a 4-note loop,
+  missed an octave doubling) - the summary had no numbers for it; variants now carry per
+  channel distinctPitches and repeatsFigureOfNotes (`GeneratedSplice::loopPeriod` on the
+  top-note line), drumParts (kick/snare/hats/cymbals/toms), and octaveDoublings /
+  sameRhythm between channels; the pick prompt says to judge from these numbers only.
+  (3) Orpheus keeps a loop it hears: the score multiplies the lead's melody by 0.6 when
+  it repeats a figure of 1-4 notes (the reason says so), so a looping first section
+  loses. (4) Generated drums with kick and snare only: the score's drum term is 0.7
+  instead of 1 without hats or cymbals ("drums kick/snare only"). Pure metrics tested.
+  Open: whether the loop penalty is enough against Orpheus copying a loop; a hats
+  "drive" fill as a post-process (an outside converter does it) is not in the editor.
+  Next run (2026-11-18): the picker argued with the numbers, but drums without kick or
+  snare (hats only, a pedal hi-hat alone) still won, and so did a marimba doubling the
+  bass. Score: the drum term is now 0.4 kick + 0.3 snare/clap + 0.3 hats/cymbals (the
+  reason names what is missing), and a new independence term (weight 0.15) is 1 minus the
+  largest share one instrument doubles another in unison or octaves (from 50 %; the
+  reason names the pair, the upper voice as the doubler); the pick prompt calls both
+  flaws that rule a variant out when another avoids them. Tested.
+  Then (2026-11-18): Orpheus notes off the grid, and the first section judged too
+  leniently. OrpheusConvert snapped new notes to "the nearest musical grid" (sixteenths,
+  else sixteenth triplets, thirty-seconds, 1/24) - between the sixteenths of a straight
+  song. Now the prompt's grid decides (`MidiSnippet::gridOf`: sixteenths or
+  thirty-seconds when 90 % of its onsets keep to them): the new notes snap strictly to
+  it; only a song with triplets keeps the finer snap (the conversion itself already
+  used the prompt's tempo map). Variants carry offGridPercent against that grid
+  (`MidiSnippet::offGrid`), the score has a timing term (weight 0.10, "N% off the grid").
+  The first section (`ScoreInput::foundation`): a lead of 4 or fewer pitches multiplies
+  the total by 0.6 ("first section: the lead has only N pitches"), a looping lead keeps
+  0.4 of its melody value instead of 0.6, and the language-model pick is told that every
+  later section continues it. Tested; the Orpheus snap test now expects the song's grid.
+  **Later - a first user must not have to search:** the models a panel needs stand out
+  or are chosen for them. Planned: the model manager opens on what the calling panel
+  needs (from the Transcribe tab on MuScriptor, from re-pitching on Orpheus) with those
+  rows first and marked as recommended, the list grouped by purpose (transcription,
+  Orpheus, midi-composer) instead of one flat list; with no model installed the panel
+  itself offers the download in one click ("Download MuScriptor small (210 MB)", the
+  beat tracker with it) instead of a hint to open "Models...".
+  Built already: a model installed in the model manager (a download or an added
+  folder) is chosen in the panel that opened it - a transcription model in the
+  Transcribe tab, a generator in the MidiCreator and the Song Plan
+  (`NativeModelsDialog::chooseInstalled`).
 
 ---
 
@@ -13907,6 +14908,58 @@ trip with attachments (save, reopen, continue, delete); manual section in midipi
 **Decisions:** all resolved on 2026-09-24 - no PDF rendering, no notation tool, attachments
 stored as separate files next to the conversation.
 
+## Phase 53: ChatGPT plan for MidiPilot - "Continue with ChatGPT" (3.0, started 2026-11-25) - SHIPPED in 3.0.0
+
+**Goal:** MidiPilot can use the user's ChatGPT plan instead of an OpenAI API key. OpenAI's
+"Sign in with ChatGPT" plan usage is self-serve for open-source apps that run locally (Preview since
+DevDay 2026-09-29); MidiEditor AI qualifies (GPL-3.0, local exe, requests from the user's PC).
+
+**What OpenAI provides - and what not:** OAuth 2.0 code + PKCE with a loopback callback on 127.0.0.1,
+dynamic client registration per account (`dynamic_agent_client` + a persisted host id), no secret;
+access token 1 h, rotating refresh token 30 days; inference ONLY through the Responses API
+(`stream:true`, `store:false`, `instructions` instead of system items, no `temperature` /
+`max_output_tokens`, function tools inside a namespace); models from `/v1/models` (visibility
+"list"). There is NO usage, limit or plan-type information for apps: no endpoint, no headers, no
+plan claim. The documented UI is a "Manage usage" link to chatgpt.com/settings/usage; the usage
+limit arrives as `subscription_sharing_usage_limit_exceeded` (429). The OpenAI devkit is
+Node/React/Electron under a noncommercial licence - nothing is taken from it; the client is built
+from the documented HTTP protocol.
+
+**Design (owner decisions 2026-11-25):**
+* Two internal provider ids - `openai` (API key, unchanged) and `chatgpt` (plan) - shown as ONE
+  "OpenAI" entry with a switch "ChatGPT plan | API key" in Settings and in the MidiPilot footer.
+  Both can be configured at once; the switch applies to the next request, never mid-run. Two ids
+  fail closed: no `provider == "openai"` path (Chat Completions, API-key model list, key header)
+  can ever see a plan token. Shared mapping in `src/ai/AiProviderIds.h`.
+* Always visible in the MidiPilot panel: "Using ChatGPT plan" (+ Manage usage) or "Using API key".
+  At the limit "Manage usage" is the primary action; switching to the API key is offered
+  explicitly, never done silently.
+* Account card in Settings: Continue with ChatGPT, name and verified email, plan access yes/no,
+  the plan's model list, this app's own request and token counts today / this week (labelled as
+  such - not plan limits), Manage usage, Sign out (revokes the session). First sign-in shows
+  OpenAI's welcome text once.
+* AiClient reaches the account only through `src/ai/ChatGptCredentials.h` (header-only); the wire
+  format lives in its own module (ChatGptResponses), like AnthropicMessages for Claude. The plan
+  path never falls back to Chat Completions or to the non-streamed request.
+
+**Security:** PKCE S256, fresh state and nonce per attempt; loopback listener on 127.0.0.1 only, random
+port, exactly one request on the exact path with the right state, 5-minute timeout; ID token verified
+against OpenAI's JWKS (RS256 via Windows CNG) plus iss / aud / exp / iat / nonce; tokens stored with
+DPAPI on Windows, memory-only elsewhere; refresh serialized process-wide, rotation stored atomically;
+tokens never in URLs, logs, the API log, error texts or crash-relevant settings; sign-out revokes and
+wipes; no silent billing switch.
+
+**Lanes:** A auth core (OAuth helpers, loopback server, JWT verify, token store, usage counter,
+ChatGptAuth singleton); B wire layer (ChatGptResponses, AiClient routing, model list, policy,
+redaction); C Settings (auth switch, account card, favourites and prompt-profile tabs); D MidiPilot
+panel and app wiring (footer switch, indicator, limit banner, deferred settings reload, MainWindow,
+manual). Each with tests for its pure seams (RFC 7636 PKCE vector, RFC 7515 RS256 example, callback
+judging, request shaping, error mapping, redaction, DPAPI round trip).
+
+**Open / degrade paths:** exact namespace tool shape (isolated in one function); Business workspace
+switches are not detectable (requests fail -> sign in again); macOS signs in per session; Linux hides
+the feature (no RS256 verifier).
+
 ## 2.5 scope (fixed 2026-09-24)
 
 * **Phase 51 (extended)** - document and file tools behind the AI gate (marked copies, no
@@ -14127,6 +15180,34 @@ stored as separate files next to the conversation.
     max_output_tokens there needs the stream's `response.incomplete` handled first.
   - Open: after a rate limit on a Claude stream, retry STREAMED with a wait instead of the
     non-streamed fallback, which runs with the smaller 16000 limit.
+
+**3.0.0 - SHIPPED 2026-11-28 - MidiCreator, Song Plan & Transcribe**
+* The work that started as the MidiCreator experiment (issue #16) and grew into three tabs next to
+  MidiPilot, with the models running inside the editor:
+  - MidiCreator: midi-composer and the Orpheus Music Transformer continue, compose and re-pitch a
+    passage; several variants to listen to, the kept one goes into the song.
+  - Song Plan: a language model plans a song (tempo, key, band, sections), the MIDI models build it
+    section by section; pick windows, Generate Again, fill runs.
+  - Transcribe: a recording becomes MIDI with MuScriptor; tempo, bars and time signature from the
+    beat tracker, several readings, the instrument scout, the check against the recording.
+  - MidiPilot's Creator mode, the generator, planner and transcription tools for Agent mode and MCP
+    clients, long jobs with task ids.
+* Models on this PC: ONNX Runtime and the models are downloaded on demand from Hugging Face (the
+  runtime files and the converted Orpheus, MuScriptor and beat tracker exports on the project's
+  account, every file held to its size and checksum), processor or graphics card (CUDA), the
+  Monitor tab. The model manager says what a model is for and marks the ones to start with; the
+  Transcribe tab offers a guided first set-up.
+* Phase 53: the ChatGPT plan as a MidiPilot provider (Continue with ChatGPT).
+* Editor: the drop card over the piano roll and the Transcribe tab, the Agent step limit as an
+  option (off by default), auto-save for every untitled tab, the live-session fixes that had been
+  in the released code since the editor groups.
+* Reviews before the release (records in 03_bugs.md): REV30 (the whole branch), REV-AG, REV-CP,
+  REV-FINAL and a release-day check of every recorded fix (REV-REL).
+* Open after 3.0, not scheduled: a guided set-up for MidiCreator and Song Plan (they run on the
+  Spaces without a download); a shared test library (R74); restart persistence of running jobs
+  (R31); the CMake option is still called MIDIEDITOR_EXPERIMENTAL_GENERATOR; older manual
+  screenshots that show the UI before the tab bar; an .autosave file opened as a document next to
+  its original (RR-07).
 
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).

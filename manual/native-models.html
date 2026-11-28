@@ -1,0 +1,430 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Models on This PC | MidiEditor AI Manual</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="icon" type="image/x-icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1020">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="audio.css">
+<style>
+.screenshot-single { text-align: center; margin: 1.5rem 0; }
+.screenshot-single img,
+.screenshot-single video { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+.caption { text-align: center; color: var(--text-muted); font-style: italic; margin-top: 0.5rem; font-size: 0.9rem; }
+.info-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; }
+.info-table th, .info-table td { padding: 0.6rem 0.8rem; border: 1px solid var(--border); text-align: left; }
+.info-table th { background: var(--bg-secondary); font-weight: 600; }
+.info-table tr:nth-child(even) td { background: var(--table-alt); }
+.highlight-box {
+    background: var(--bg-card);
+    border-left: 4px solid var(--accent);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
+    border-radius: 0 8px 8px 0;
+}
+.highlight-box p { margin: 0; }
+</style>
+</head>
+<body>
+<nav class="site-nav" role="navigation" aria-label="Main navigation">
+<div class="container">
+    <a href="index.html" class="nav-brand">
+        <img class="brand-logo" src="Midieditor-ai_banner_w.png" alt="MidiEditor AI">
+    </a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">&#x2630;</button>
+    <ul class="nav-links">
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#showcase">Showcase</a></li>
+        <li class="nav-dropdown">
+            <span class="nav-dropdown-trigger active">Docs &#x25BE;</span>
+            <div class="nav-dropdown-menu">
+                <a href="docs-index.html">Manual Overview</a>
+                <a href="midipilot.html">MidiPilot AI</a>
+                <a href="prompt-examples.html">Prompt Examples</a>
+                <a href="ffxiv-channel-fixer.html">FFXIV Channel Fixer</a>
+                <a href="ffxiv-playability.html">Check FFXIV Playability</a>
+                <a href="ffxiv-drum-split.html">FFXIV Drum Split</a>
+                <a href="ffxiv-voice-limiter.html">FFXIV Voice Limiter</a>
+                <a href="auto-fit-voice-load.html">Auto-Fit Voice Load</a>
+                <a href="tempo-conversion.html">Convert Tempo</a>
+                <a href="supported-files.html">Supported Files</a>
+                <a href="themes.html">Themes &amp; Appearance</a>
+                <a href="lyrics.html">Lyric Editor</a>
+                <a href="soundfont.html">SoundFonts &amp; FluidSynth</a>
+                <a href="shortcuts.html">Keyboard Shortcuts</a>
+                <a href="mcp-server.html">MCP Server</a>
+                <a href="setup.html">Setup &amp; Installation</a>
+            </div>
+        </li>
+        <li><a href="changelog.html">Changelog</a></li>
+        <li><a href="https://github.com/happytunesai/MidiEditor_AI" target="_blank" rel="noopener noreferrer">GitHub &#x2197;</a></li>
+        <li><a href="download.html" class="nav-cta">&#x2B07; Download</a></li>
+    </ul>
+</div>
+</nav>
+
+<!-- Navigation injected by navigation.js -->
+
+<a href="#main-content" class="skip-link">Skip to main content</a>
+
+<main id="main-content">
+
+<h1 id="native-models">&#x1F4E6; Models on This PC</h1>
+
+<p>
+The models behind <a href="midicreator.html">MidiCreator</a>, <a href="song-plan.html">Song Plan</a>
+and <a href="transcribe.html">Transcribe</a> can run inside the editor itself. <b>Models&hellip;</b>
+opens the model manager, where you choose which ones to download.
+</p>
+
+<hr>
+
+<h2 id="overview">What it is, and how to open it</h2>
+
+<p>
+A model on this PC needs no Python, no server and no account, spends no quota, and sends nothing
+anywhere: the music you give it and the recording you transcribe stay on the machine. The editor
+runs the models with ONNX Runtime, on the processor or on the graphics card.
+</p>
+
+<div class="highlight-box">
+<p>&#x1F4A1; <b>Find it in:</b> the button <b>Models&hellip;</b> next to the model list of the
+<b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs, and in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a>, which also shows the
+models folder and the runtime. Nothing is bundled with the editor and nothing is downloaded unasked -
+the models and the runtime they run on are fetched when you ask for them.</p>
+</div>
+
+<div class="screenshot-single">
+<a href="screenshots/native-models-dialog.png" class="lightbox-link"><img src="screenshots/native-models-dialog.png" class="lightbox-thumb" style="max-width:860px; width:auto;" alt="The Native models window opened from the Transcribe tab: the box Where to start, the models with what they are for, author, size, license and status (installed or available), the recommended ones in bold, the selected model's description below the list, and the Download, Delete, Hugging Face page and folder buttons" loading="lazy"></a>
+<p class="caption">Opened from the Transcribe tab: its models come first, the recommended ones are bold, and the line under the list explains the selected one and where it appears in the editor.</p>
+</div>
+
+<hr>
+
+<h2 id="runtime">The runtime</h2>
+
+<p>
+The models run on ONNX Runtime, a library by Microsoft. It is not part of the editor's download, so
+nobody who does not use models on their PC has to fetch it. The row at the top of the model manager
+says what is installed and offers what is missing:
+</p>
+
+<ul>
+<li><b>Download runtime</b> fetches the runtime for the processor - a small download, once.</li>
+<li><b>With graphics card support</b> or <b>Add graphics card support</b> fetches the larger version
+that also runs the models on an NVIDIA graphics card. The button names the size.</li>
+</ul>
+
+<p>
+You do not have to think of it first: when you download a model and the runtime is not there yet, the
+model manager asks whether to fetch it, and continues with the model afterwards.
+</p>
+
+<p>
+The runtime comes from the project's Hugging Face account
+(<a href="https://huggingface.co/happytunesai/onnxruntime-windows" target="_blank" rel="noopener noreferrer">happytunesai/onnxruntime-windows</a>),
+like the models: Microsoft's files, unchanged. It is stored in the editor's data folder and stays there
+when the editor is updated in place. Every
+downloaded file is checked against its checksum before the editor uses it, and a broken-off download
+continues where it stopped, as with the models. ONNX Runtime's license and third-party notices are
+downloaded with the runtime and placed next to it. After adding graphics card
+support to a runtime that is already in use, restart the editor - until then the graphics card box
+says so.
+</p>
+
+<p>
+If a file of the runtime gets damaged on the disk, the runtime does not pass its check when a model is
+loaded. The model manager then names the runtime's folder and offers the download again
+(<b>Download runtime again</b> or <b>Download graphics card support again</b>); the new download
+replaces the damaged files.
+</p>
+
+<hr>
+
+<h2 id="list">The models in the list</h2>
+
+<p>
+The list shows every model with what it is for, its author, size, license and status. <b>For</b> names
+the tabs that use the model - MidiCreator and Song Plan, or Transcribe - and <b>recommended</b> marks
+the ones to start with: <b>Orpheus medium</b> and <b>midi-composer tv2o-medium</b> for MidiCreator and
+Song Plan, <b>MuScriptor medium</b> and <b>Beat This!</b> for Transcribe. Opened from a tab, the manager
+lists that tab's models first. The box <b>Where to start</b> above the list says which of them to take,
+and names the models that come from the project's Hugging Face account - Orpheus, MuScriptor and the beat
+tracker, converted for the editor; the midi-composer models come from their authors' own pages. Size, license and
+availability are read live from Hugging Face. <b>Also as Space</b> says whether the same model also runs online on a
+Hugging Face Space (the midi-composer or the Orpheus Space): there it can be chosen in the model list
+without a download, but the bars of the prompt are sent to the Space. A dash means the model runs only
+on this PC.
+</p>
+
+<table class="info-table">
+<tr><th>Model</th><th>Used for</th><th>By</th><th>License</th></tr>
+<tr><td><b>midi-composer tv2o-medium</b></td><td>MidiCreator, Song Plan: compose and continue - the general model</td><td>skytnt</td><td>Apache-2.0</td></tr>
+<tr><td><b>Music-Llama-Medium</b>, <b>Music-Llama</b></td><td>MidiCreator, Song Plan: general models with their own training; Music-Llama is the large one</td><td>asigalov61</td><td>Apache-2.0</td></tr>
+<tr><td><b>tv2o-medium J-pop</b>, <b>tv2o-medium Touhou</b></td><td>MidiCreator, Song Plan: tv2o-medium fine-tuned on J-pop and on Touhou game music</td><td>skytnt</td><td>Apache-2.0</td></tr>
+<tr><td><b>bread-tv2o-medium</b></td><td>MidiCreator, Song Plan: a community model built like tv2o-medium</td><td>breadlicker45</td><td>as stated on its page</td></tr>
+<tr><td><b>Orpheus medium</b>, <b>Orpheus large (quality fine-tune)</b></td><td>MidiCreator: continue, compose, and <a href="midicreator.html#repitch">Re-pitch</a>; Song Plan: continue and vary (new material comes from a midi-composer model, see below)</td><td>Project Los Angeles</td><td>Apache-2.0</td></tr>
+<tr><td><b>MuScriptor small</b>, <b>MuScriptor medium</b></td><td><a href="transcribe.html">Transcribe</a>: recording to MIDI. Medium is the one to start with: more accurate, and fastest on a graphics card. Small is a third of the size and clearly faster - for a PC that is too slow for medium.</td><td>Kyutai and Mirelo</td><td>CC BY-NC 4.0, non-commercial use only</td></tr>
+<tr><td><b>Beat This! (beat tracker)</b></td><td><a href="transcribe.html#tempo">Transcribe</a>: tempo, bars and time signature</td><td>JKU Linz</td><td>MIT</td></tr>
+</table>
+
+<p>
+Orpheus continues music; new material and bars that hold only drums are written by a midi-composer
+model. In <a href="song-plan.html">Song Plan</a> and MidiPilot's Creator mode an Orpheus model on this
+PC therefore works together with a midi-composer model on this PC (the first one in this list that is
+installed). Install one of them as well: without one, those builds and requests are refused instead of
+going to a Space.
+</p>
+
+<p>
+In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. A model
+you found or entered that has the same name as another model in the list also names its author, for
+example <b>Music-Llama (someone) (native)</b>, so no two entries look alike and each name always runs
+the same model. The transcription models are listed on the Transcribe tab; the beat tracker is used by
+that tab without appearing in a list.
+</p>
+
+<p>
+Size, license and availability come from Hugging Face. When it cannot be reached - the PC is offline,
+or Hugging Face is busy - an installed model says <b>installed (Hugging Face not reachable)</b> and
+still runs; the manager asks again by itself a moment later, and <b>Refresh</b> asks again at once.
+Only a model that Hugging Face reports as removed says <b>no longer on Hugging Face</b>.
+</p>
+
+<hr>
+
+<h2 id="download">Downloading and removing</h2>
+
+<ol>
+<li>Select a model. The line under the list describes it and names its source. While its status says
+<b>checking...</b>, the manager reads the model's files, sizes and checksums from Hugging Face;
+<b>Download</b> becomes available as soon as they are there.</li>
+<li>Click <b>Download</b>. The progress bar and the status line show how far it is;
+<b>Cancel download</b> stops it and removes the unfinished files.</li>
+<li>When the status says <b>installed</b>, close the window. The panel that opened it selects the
+model you just installed.</li>
+</ol>
+
+<p>
+When the connection breaks off, the download tries again by itself a few times and continues where it
+stopped. If it still ends, what arrived stays: the model shows as <b>partly downloaded</b>, and the
+next <b>Download</b> continues from there instead of starting over. Closing the window during a
+download stops it the same way: what arrived stays, and the next <b>Download</b> continues from there.
+<b>Cancel download</b> removes the unfinished files. A download that continues only needs free disk
+space for what is still missing.
+</p>
+
+<p>
+Before a model is used, every file is checked against the size and the checksum its page on Hugging
+Face publishes. A file that does not match is removed and downloaded again on the next try, while the
+files that passed the check stay - a broken download never ends up as a model that fails later.
+</p>
+
+<table class="info-table">
+<tr><th>Button</th><th>What it does</th></tr>
+<tr><td><b>Delete</b></td><td>Removes a downloaded model from this PC. It can be downloaded again later. For a <b>partly downloaded</b> model it removes the unfinished files - also when the model is no longer on Hugging Face or the PC is offline. While a generation or a transcription runs, nothing is deleted; a model the editor has loaded gives its memory back first.</td></tr>
+<tr><td><b>Hugging Face page</b></td><td>Opens the model's page in the browser - its description, license and files</td></tr>
+<tr><td><b>Open folder</b></td><td>Opens the folder the selected model is stored in</td></tr>
+<tr><td><b>Remove from list</b></td><td>Takes a model you added yourself, or a folder of your own, out of the list. A downloaded model's files stay; for a partial download it asks whether to delete those files too. Not available while a download runs.</td></tr>
+<tr><td><b>Refresh</b></td><td>Asks Hugging Face again about the models it could not reach</td></tr>
+</table>
+
+<p>
+Models and the runtime are stored with this copy of the editor (in its data folder), while the list
+of found models, your own folders and the chosen models belong to your Windows user. A second copy of
+the editor in another folder therefore shows the same list but has its own downloads: a model
+downloaded in one copy shows as available in the other. To use the files of the other copy without
+downloading them again, add that model's folder with <b>Add folder&hellip;</b>.
+</p>
+
+<p>
+Two editor windows of the same copy share the models folder. While one window downloads a model or the
+runtime, the other shows it as <b>being downloaded in another window</b> and leaves its files alone.
+When you switch back to a window, its model lists show what the other window installed or deleted
+meanwhile.
+</p>
+
+<hr>
+
+<h2 id="terms">Conditions of use (MuScriptor)</h2>
+
+<p>
+The authors of MuScriptor attach conditions to their model: it is licensed for non-commercial use
+(CC BY-NC 4.0), and you undertake to transcribe only music you have the necessary rights to. Before a
+MuScriptor download starts, a window shows the license and the authors' conditions in their own
+words. <b>Download</b> becomes available once you tick <b>I have read the license and these
+conditions and accept them</b>.
+</p>
+
+<hr>
+
+<h2 id="origin">Where the converted models come from</h2>
+
+<p>
+The midi-composer models are downloaded from their authors' own Hugging Face repositories. Orpheus,
+MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly, so
+the project hosts copies converted to ONNX for the editor at
+<a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">huggingface.co/happytunesai</a>.
+The weights are the originals'; nothing was retrained. Each page names the original model, its authors,
+what was changed for the conversion, and the license:
+</p>
+
+<table class="info-table">
+<tr><th>Converted copy</th><th>Original</th></tr>
+<tr><td><a href="https://huggingface.co/happytunesai/orpheus-medium-onnx" target="_blank" rel="noopener noreferrer">happytunesai/orpheus-medium-onnx</a>, <a href="https://huggingface.co/happytunesai/orpheus-large-ft-onnx" target="_blank" rel="noopener noreferrer">happytunesai/orpheus-large-ft-onnx</a></td><td><a href="https://huggingface.co/asigalov61/Orpheus-Music-Transformer" target="_blank" rel="noopener noreferrer">Orpheus Music Transformer</a> by Project Los Angeles / Tegridy Code</td></tr>
+<tr><td><a href="https://huggingface.co/happytunesai/muscriptor-small-onnx" target="_blank" rel="noopener noreferrer">happytunesai/muscriptor-small-onnx</a>, <a href="https://huggingface.co/happytunesai/muscriptor-medium-onnx" target="_blank" rel="noopener noreferrer">happytunesai/muscriptor-medium-onnx</a></td><td><a href="https://huggingface.co/MuScriptor" target="_blank" rel="noopener noreferrer">MuScriptor</a> by Kyutai and Mirelo</td></tr>
+<tr><td><a href="https://huggingface.co/happytunesai/beat-this-onnx" target="_blank" rel="noopener noreferrer">happytunesai/beat-this-onnx</a></td><td><a href="https://github.com/CPJKU/beat_this" target="_blank" rel="noopener noreferrer">Beat This!</a> by the Institute of Computational Perception, JKU Linz</td></tr>
+</table>
+
+<p>
+All credit for the models belongs to their authors. A model's page (README.md) is downloaded into
+its folder together with the model.
+</p>
+
+<hr>
+
+<h2 id="search">Finding more models</h2>
+
+<p>
+Any ONNX export of a midi-composer-family model works. Type a search word into the line at the top
+and click <b>Search</b>: the manager looks through Hugging Face and lists the compatible models it
+finds. A repository id in the form <code>user/name</code> adds that model directly. A found model
+stays in the list once you download it.
+</p>
+
+<p>
+Gated repositories - those that ask for an access request on Hugging Face - are left out: the
+downloads do not use a Hugging Face account, so access granted on the page would not help. The status
+line says how many were left out, and how many results could not be checked because Hugging Face did
+not answer.
+</p>
+
+<hr>
+
+<h2 id="own-folder">A folder of your own</h2>
+
+<p>
+<b>Add folder&hellip;</b> adds a model that is already on your disk - for example a smaller quantised
+copy you made yourself. The files in the folder tell the editor what it is:
+</p>
+
+<table class="info-table">
+<tr><th>Kind</th><th>Files in the folder</th></tr>
+<tr><td>midi-composer family</td><td><code>model_base.onnx</code>, <code>model_token.onnx</code> (and <code>config.json</code>)</td></tr>
+<tr><td>Orpheus</td><td><code>orpheus.onnx</code>, <code>orpheus.json</code></td></tr>
+<tr><td>MuScriptor</td><td><code>frontend.onnx</code>, <code>decoder.onnx</code> with <code>decoder.onnx.data</code>, <code>muscriptor.json</code></td></tr>
+<tr><td>Beat tracker</td><td><code>beat_frontend.onnx</code>, <code>beat_model.onnx</code>, <code>beat_this.json</code></td></tr>
+</table>
+
+<p>
+A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, own)</b>. A second folder
+of the same name is numbered (<b>&lt;folder&gt; 2 (native, own)</b>), and each folder keeps its name -
+also while the other one's drive is not connected, or after the other one was removed from the list.
+</p>
+
+<hr>
+
+<h2 id="gpu">Processor or graphics card</h2>
+
+<p>
+The box <b>Run local models on the graphics card when one can</b> in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a> runs the models on the
+graphics card instead of the processor. It is one setting for the MidiCreator, Song Plan and
+Transcribe tabs; each tab names where its models run, with a <b>Settings&hellip;</b> link to that
+page.
+</p>
+
+<p>
+For the graphics card the editor needs the runtime's graphics card support (see
+<a href="#runtime">The runtime</a>), an NVIDIA card with a current driver, the CUDA Toolkit 12.x and
+cuDNN 9 for CUDA 12. It finds the last two in their install folders. Any driver for CUDA 12 will do: when
+the installed CUDA Toolkit is newer than the driver, the line notes it and the card is used anyway. The
+line below the box names the card, or exactly what is missing and where to get it; while something is missing the models run on
+the processor, and once it is there they move to the card. <b>Check again</b> looks again after an
+installation; closing the model manager does the same.
+</p>
+
+<p>
+When the graphics card runs out of memory during a run - often because a game, a video or another
+model holds it - the run stops with a message that says so and names the way out: close what else uses
+the card, or turn the graphics card off in <b>Settings &rarr; MIDI Models</b> to run on the processor.
+A model that does not fit on the card when it is loaded runs on the processor by itself (an Orpheus
+model then reads the shorter prompt it reads on the processor), and the status line says why. The card is tried again when the
+model is loaded the next time: after <b>Free Model Memory</b> in the Monitor tab, after another model,
+or after <b>Check again</b>. A transcription model that fits on the card but leaves no room for its
+working memory also runs on the processor; when the beat detection fails on the card during a run, it
+runs once more on the processor.
+</p>
+
+<p>
+When another midi-composer or Orpheus model is chosen, the model of the same kind that was loaded
+before is released before the new one is loaded. After each run a model gives back the working memory
+the run took, in main memory and on the graphics card; the model itself stays loaded for the next run.
+</p>
+
+<p>
+On the processor the models leave one processor core free, so the editor stays responsive and
+playback does not stutter while a model runs.
+</p>
+
+<p>
+The <a href="resource-monitor.html">Monitor</a> tab shows what a running model uses of the processor,
+the memory and the graphics card, and gives the models' memory back on request.
+</p>
+
+<hr>
+
+<h2 id="see-also">See also</h2>
+
+<ul>
+<li><a href="midicreator.html">MidiCreator</a> - generating with the models.</li>
+<li><a href="song-plan.html">Song Plan</a> - whole songs from a description.</li>
+<li><a href="transcribe.html">Transcribe</a> - recordings to MIDI.</li>
+<li><a href="resource-monitor.html">Monitor</a> - resources of the local models.</li>
+</ul>
+
+</main>
+
+<footer class="site-footer">
+    <div class="footer-links">
+        <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
+        <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
+        <a href="docs-index.html">Documentation</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="https://github.com/happytunesai/MidiEditor_AI/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="midipilot.html">MidiPilot</a>
+        <a href="supported-files.html">Supported Files</a>
+        <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes &#x1F3B6;</a>
+    </div>
+    <p class="footer-copy">
+        MidiEditor AI &copy; 2026 &middot;
+        <a href="https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE">License</a>
+        &middot; Made with &#x266A; + &#x1F916;
+        &middot; A <a href="https://www.happytunes.de" target="_blank" rel="noopener noreferrer">Happy Tunes</a> project
+    </p>
+</footer>
+
+<button class="scroll-top" id="scrollTopBtn" title="Back to top">&#x2191;</button>
+<script>
+(function() {
+    var btn = document.getElementById('scrollTopBtn');
+    window.addEventListener('scroll', function() {
+        btn.classList.toggle('visible', window.scrollY > 300);
+    });
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+})();
+</script>
+<script src="lightbox.js"></script>
+<script src="navigation.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

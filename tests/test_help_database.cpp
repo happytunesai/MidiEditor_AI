@@ -23,6 +23,7 @@
 #include <QFile>
 #include <QDir>
 #include <QHash>
+#include <QSet>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -124,6 +125,35 @@ private slots:
     }
 
     // Junk queries must not crash or return nonsense scores.
+    // "" = the page's intro, also where the h1 has an id of its own
+    // (midipilot-ffxiv.html: the agent asked for page#"" and got an error).
+    void emptyAnchorReadsTheIntroOfEveryPage() {
+        QSet<QString> pages;
+        for (const QString &q : {QStringLiteral("ffxiv"), QStringLiteral("midipilot"), QStringLiteral("collab"),
+                                 QStringLiteral("song plan"), QStringLiteral("transcribe")}) {
+            for (const HelpDatabase::Hit &hit : _db.search(q, 20)) {
+                pages.insert(hit.section->page);
+            }
+        }
+        QVERIFY(pages.contains(QStringLiteral("midipilot-ffxiv.html")));
+        for (const QString &page : pages) {
+            const HelpDatabase::Section *intro = _db.section(page, QString());
+            QVERIFY2(intro, qPrintable(page));
+            QCOMPARE(intro->page, page);
+            QCOMPARE(intro->anchor, _db.anchorsOf(page).first());
+            QCOMPARE(_db.section(page, QStringLiteral("#")), intro);
+        }
+        // a real anchor still wins, also written with its '#'
+        const HelpDatabase::Section *mode = _db.section(QStringLiteral("midipilot-ffxiv.html"),
+                                                        QStringLiteral("#ffxiv-mode"));
+        QVERIFY(mode);
+        QCOMPARE(mode->anchor, QStringLiteral("ffxiv-mode"));
+        // an unknown anchor on a known page is no match (the tool names the anchors)
+        QVERIFY(!_db.section(QStringLiteral("midipilot-ffxiv.html"), QStringLiteral("nope")));
+        QVERIFY(_db.anchorsOf(QStringLiteral("midipilot-ffxiv.html")).contains(QStringLiteral("ffxiv-mode")));
+        QVERIFY(_db.anchorsOf(QStringLiteral("nope.html")).isEmpty());
+    }
+
     void junkQueryReturnsEmpty() {
         QVERIFY(_db.search(QStringLiteral("!!! ??? ..")).isEmpty());
         QVERIFY(_db.search(QString()).isEmpty());

@@ -18,6 +18,7 @@
 
 #include "MidiFile.h"
 
+#include <QBuffer>
 #include <QDataStream>
 #include <QFile>
 #include <QHash>
@@ -161,6 +162,92 @@ MidiFile::MidiFile(QString path, bool *ok, QStringList *log) {
     if (deleteLog) {
         delete log;
     }
+}
+
+MidiFile::MidiFile(QIODevice *device, bool *ok, QStringList *log) {
+    bool deleteLog = false;
+    if (!log) {
+        log = new QStringList();
+        deleteLog = true;
+    }
+
+    _pauseTick = -1;
+    _saved = true;
+    midiTicks = 0;
+    _cursorTick = 0;
+    prot = new Protocol(this);
+    prot->addEmptyAction(tr("File opened"));
+    _tracks = new QList<MidiTrack *>();
+    // Everything the destructor looks at exists before the first byte is read:
+    // a file that could not be read can be given to destroyDetached().
+    for (int i = 0; i < 19; i++) {
+        channels[i] = new MidiChannel(this, i);
+    }
+    playerMap = new QMultiMap<int, MidiEvent *>;
+
+    *ok = false;
+    if (device && device->isReadable()) {
+        QDataStream stream(device);
+        stream.setByteOrder(QDataStream::BigEndian);
+        *ok = readMidiFile(&stream, log);
+    } else {
+        log->append(tr("Error: File could not be opened."));
+    }
+    if (*ok) {
+        // as the path constructor: the loader wrote into channel 17 directly
+        invalidateTempoCache();
+        calcMaxTime();
+
+        _lyricManager = new LyricManager(this, this);
+        _lyricManager->importFromTextEvents();
+    }
+
+    printLog(log);
+    if (deleteLog) {
+        delete log;
+    }
+}
+
+MidiFile *MidiFile::fromSmf(const QByteArray &smf, QStringList *log) {
+    QBuffer buffer;
+    buffer.setData(smf);
+    if (!buffer.open(QIODevice::ReadOnly)) {
+        return nullptr;
+    }
+    bool ok = false;
+    MidiFile *file = new MidiFile(&buffer, &ok, log);
+    if (!ok) {
+        destroyDetached(file);
+        return nullptr;
+    }
+    return file;
+}
+
+void MidiFile::destroyDetached(MidiFile *file) {
+    if (!file) {
+        return;
+    }
+    // every event sits in exactly one channel map (a note-off next to its note-on)
+    QSet<MidiEvent *> events;
+    for (int i = 0; i < 19; i++) {
+        if (!file->channels[i] || !file->channels[i]->eventMap()) {
+            continue;
+        }
+        const QMultiMap<int, MidiEvent *> *map = file->channels[i]->eventMap();
+        for (auto it = map->constBegin(); it != map->constEnd(); ++it) {
+            if (it.value()) {
+                events.insert(it.value());
+            }
+        }
+    }
+    // The protocol first, while what its steps could refer to still exists (a
+    // file that was only read from holds no more than its "File opened" step).
+    Protocol *protocol = file->prot;
+    file->prot = nullptr;
+    delete protocol;
+    delete file; // the tracks and the containers
+    // A NoteOnEvent takes itself out of the pending note-on map as it goes.
+    qDeleteAll(events);
 }
 
 MidiFile::MidiFile(int ticks, Protocol *p) {
@@ -1949,6 +2036,27 @@ static bool writeWholeFile(const QString &path, const QByteArray &bytes) {
 bool MidiFile::save(QString path, bool skipMutedTrackEvents,
                     const QHash<QString, int> &drumProgramByTrackName,
                     bool markSaved) {
+    const QByteArray data = toSmf(skipMutedTrackEvents, drumProgramByTrackName);
+
+    // A full disk or a vanished network share is not a save: the document
+    // stays dirty.
+    if (!writeWholeFile(path, data)) {
+        return false;
+    }
+
+    // Only a save of the document itself may clear the dirty flag. A temp or
+    // backup write (audio export, auto-save, clone) that marks the document
+    // saved makes the close prompt and the auto-save skip it, so the pending
+    // edits are dropped without asking.
+    if (markSaved) {
+        _saved = true;
+    }
+
+    return true;
+}
+
+QByteArray MidiFile::toSmf(bool skipMutedTrackEvents,
+                           const QHash<QString, int> &drumProgramByTrackName) {
     // All Events are stored in allEvents. This is because the data has to be
     // saved by tracks and not by channels
     QMultiMap<int, MidiEvent *> allEvents = QMultiMap<int, MidiEvent *>();
@@ -2081,21 +2189,7 @@ bool MidiFile::save(QString path, bool skipMutedTrackEvents,
         }
     }
 
-    // A full disk or a vanished network share is not a save: the document
-    // stays dirty.
-    if (!writeWholeFile(path, data)) {
-        return false;
-    }
-
-    // Only a save of the document itself may clear the dirty flag. A temp or
-    // backup write (audio export, auto-save, clone) that marks the document
-    // saved makes the close prompt and the auto-save skip it, so the pending
-    // edits are dropped without asking.
-    if (markSaved) {
-        _saved = true;
-    }
-
-    return true;
+    return data;
 }
 
 QByteArray MidiFile::writeDeltaTime(int time) {
@@ -2136,6 +2230,9 @@ bool MidiFile::saved() {
 
 void MidiFile::setSaved(bool b) {
     _saved = b;
+    if (!b) {
+        ++_changeMarks;
+    }
 }
 
 void MidiFile::setMaxLengthMs(int ms) {

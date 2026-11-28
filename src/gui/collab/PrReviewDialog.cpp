@@ -246,7 +246,7 @@ void PrReviewDialog::onApply() {
         if (_hunkChecks[i]->isChecked()) selected.append(_hunks[i]);
         else rejected.append(_hunks[i]);
     }
-    if (_mode == Mode::PreApply && selected.isEmpty()) {
+    if (_mode != Mode::ReviewApplied && selected.isEmpty()) {
         QMessageBox::information(this, tr("Nothing selected"),
             tr("Select at least one hunk to apply, or click Cancel."));
         return;
@@ -256,6 +256,13 @@ void PrReviewDialog::onApply() {
     // peer flow) can forward it after exec() returns.
     _selectedHunks = selected;
     _rejectedHunks = rejected;
+
+    if (_mode == Mode::SelectOnly) {
+        // The caller applies the selection; applying it here as well would
+        // put every accepted note into the file twice.
+        accept();
+        return;
+    }
 
     if (_mode == Mode::PreApply) {
         // Standard incoming-PR path: apply the selected hunks.
@@ -309,7 +316,7 @@ void PrReviewDialog::onApply() {
 }
 
 void PrReviewDialog::onCancel() {
-    if (_mode == Mode::PreApply) {
+    if (_mode != Mode::ReviewApplied) {
         reject();
         return;
     }

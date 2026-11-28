@@ -93,6 +93,7 @@ public:
     QMultiMap<int, MidiEvent *> *channelEvents(int channel);
     MidiTrack *track(int n);
     int endTick();
+    void setEndTick(int tick) { _endTick = tick; }
     int ticksPerQuarter();
     void calcMaxTime();
     void setMaxLengthMs(int ms);
@@ -113,6 +114,7 @@ private:
     QList<MidiTrack *> _tracks;
     qint64 _maxMs;
     double _bpm;
+    int _endTick = 0;  // the stored file length; it may run past the last event
 };
 
 // ---- ODR shim: MidiTrack ------------------------------------------------
@@ -248,7 +250,7 @@ MidiTrack *MidiFile::track(int n) {
     return _tracks.isEmpty() ? nullptr : _tracks.first();
 }
 int MidiFile::endTick() {
-    int last = 0;
+    int last = _endTick;
     for (int i = 0; i < 19; ++i) {
         QMultiMap<int, MidiEvent *> *m = _channels[i]->eventMap();
         if (m && !m->isEmpty()) {
@@ -348,6 +350,7 @@ private slots:
     void preview_eventsOnly_predictsScaledDuration();
 
     void convert_replaceFixed_scalesNotesAndCollapsesTempo();
+    void convert_wholeProject_scalesTheFileLength();
     void convert_eventsOnly_perChannel_isolatesScope();
     void convert_selectedEvents_onlyMovesListed();
     void convert_partialScope_rejectsTempoMapModes();
@@ -406,6 +409,25 @@ void TestTempoConversionService::preview_eventsOnly_predictsScaledDuration() {
 }
 
 // -------------------------------------------------------------------------
+// The file's length runs past the last note (a tail). Doubling the tempo has to
+// double it too, or the tail - and with it the song - gets shorter in time.
+void TestTempoConversionService::convert_wholeProject_scalesTheFileLength() {
+    ScopedFile f;
+    f.file->setTempoBpm(90.0);
+    f.addTempo(0, 90);
+    f.addNote(0, 0, 480);
+    f.file->setEndTick(1920);  // a bar of 4/4, the note only fills its first beat
+
+    TempoConversionOptions opts;
+    opts.sourceBpm = 90.0;
+    opts.targetBpm = 180.0;
+    opts.scope = TempoConversionScope::WholeProject;
+    opts.tempoMode = TempoConversionTempoMode::ReplaceFixed;
+    auto r = TempoConversionService::convert(f.file, opts);
+    QVERIFY(r.ok);
+    QCOMPARE(f.file->endTick(), 3840);
+}
+
 void TestTempoConversionService::convert_replaceFixed_scalesNotesAndCollapsesTempo() {
     ScopedFile f;
     f.file->setTempoBpm(90.0);

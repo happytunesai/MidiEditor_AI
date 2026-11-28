@@ -96,6 +96,15 @@ public:
      */
     ProtocolStep *releaseStep();
 
+    /**
+     * \brief Moves every item of \a from onto this step (on top, in order).
+     * \param from The step that was recorded after this one; it is left empty
+     *
+     * Joins two steps that belong to one action for the user: released
+     * together, the later step's items are undone first.
+     */
+    void takeItems(ProtocolStep *from);
+
 private:
     /** \brief Human-readable description of this step */
     QString _stepDescription;

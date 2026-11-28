@@ -45,10 +45,17 @@ public:
      *               On Accept with subset, the rejected hunks are
      *               PrApply::applyInverted()'d (= reverted). On Cancel,
      *               ALL hunks are reverted (= revert the entire AI run).
+     *
+     * - SelectOnly — like PreApply, but Accept only records the choice
+     *               (selectedHunks() / rejectedHunks()) and changes
+     *               nothing: the caller applies the selection itself.
+     *               Used by the returning-peer merge, which applies the
+     *               accepted hunks once, in its own merge step.
      */
     enum class Mode {
         PreApply,
         ReviewApplied,
+        SelectOnly,
     };
 
     PrReviewDialog(const PrBundle &bundle, MidiFile *targetFile,

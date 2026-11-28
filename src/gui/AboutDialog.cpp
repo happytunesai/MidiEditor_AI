@@ -70,12 +70,35 @@ AboutDialog::AboutDialog(QWidget *parent)
     }
     contributors = contributors + "</p>";
 
+    // Only in a build that runs models on this PC: ONNX Runtime's binaries are
+    // passed on under the MIT license, which wants its notice to go with them,
+    // and the models belong to their authors - the place that states each
+    // model's license is named here instead of a list that would go stale.
+    // The label does not wrap, so the lines are broken by hand.
+    QString nativeLibraries;
+    QString nativeModels;
+#ifdef MIDIEDITOR_NATIVE_GENERATOR
+    nativeLibraries = "<br>"
+                      "<a href=\"https://github.com/microsoft/onnxruntime\">ONNX Runtime</a>"
+                      " (Copyright (c) Microsoft Corporation)<br>"
+                      "&nbsp;&nbsp;MIT License - runs the models on this PC, downloaded<br>"
+                      "&nbsp;&nbsp;on demand with its LICENSE.txt and ThirdPartyNotices.txt";
+    nativeModels = "<h3>Models</h3>"
+                   "<p>"
+                   "The models for MidiCreator, Song Plan and Transcribe are<br>"
+                   "downloaded on demand and are licensed by their authors.<br>"
+                   "The Native models window (Models...) shows each model's<br>"
+                   "license; its Hugging Face page button opens the model's page."
+                   "</p>";
+#endif
+
     QLabel *content = new QLabel("<html>"
                                  "<body>"
                                  "<h3>MidiEditor AI</h3>"
                                  "<p>"
                                  "AI-powered fork by happytunesai<br>"
                                  "GitHub: <a href=\"https://github.com/happytunesai/MidiEditor_AI\">github.com/happytunesai/MidiEditor_AI</a><br>"
+                                 "Hugging Face: <a href=\"https://huggingface.co/happytunesai\">huggingface.co/happytunesai</a> - the models converted for the editor and its ONNX Runtime<br>"
                                  "</p>"
                                  "<h3>Based on MidiEditor by Meowchestra</h3>"
                                  "<p>"
@@ -104,7 +127,9 @@ AboutDialog::AboutDialog(QWidget *parent)
                                  "<h3>Third party Libraries</h3>"
                                  "<p>"
                                  "RtMidi (Copyright (c) 2003-2014 Gary P. Scavone)"
+                                 + nativeLibraries +
                                  "</p>"
+                                 + nativeModels +
                                  "</body>"
                                  "</html>");
     a->setWidgetResizable(true);

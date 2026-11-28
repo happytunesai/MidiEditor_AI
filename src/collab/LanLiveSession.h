@@ -12,7 +12,8 @@
  *
  *   { "type": "hello",     "sessionId": "...", "displayName": "...", "machineId": "..." }
  *   { "type": "snapshot",  "events": [...]  }     // initial state-sync on join
- *   { "type": "hunks",     "author": "...", "machineId": "...", "hunks": [...] }
+ *   { "type": "hunks",     "author": "...", "machineId": "...", "hunks": [...],
+ *     "fileMaxTick": n, "fileMaxTickPrev": n }   // length now / as last synced
  *   { "type": "heartbeat"  }
  *
  * Host-star topology (Plan §11.1): the user who clicked "Start LAN
@@ -571,6 +572,20 @@ private:
     void setRole(Role r);
     void resetState();
 
+    /** \brief Send the local edits made since the last sync (the work of a
+     *  sync tick). \a exclude, when set, is a host-side peer that does not
+     *  get the frame - a joiner that receives the whole document right
+     *  after. Returns false when there was something to send and the send
+     *  failed (the baseline then stays put and the next tick retries). */
+    bool syncLocalEdits(IPeerLink *exclude);
+
+    /** \brief Move the sync baseline forward by exactly what an apply just
+     *  changed in the bound file. \a before is the file's snapshot taken
+     *  right before the apply, \a appliedHunks the hunks it applied.
+     *  Re-taking the baseline from the file instead would also absorb the
+     *  local edits not sent yet, and they would never reach the peers. */
+    void advanceSyncBaseline(const QJsonArray &before, const QJsonArray &appliedHunks);
+
     /** \brief Record an outgoing payload for traffic accounting.
      *  \a payloadBytes is a single send's payload size; for a broadcast
      *  the caller multiplies by peer count to reflect bytes-on-the-wire.
@@ -649,9 +664,11 @@ private:
                                 const QString &commitHash = QString());
     void handleIncomingSnapshot(const QJsonArray &events);
     /** \brief Plan §11.10j: read the optional `fileMaxTick` field of a
-     *  snapshot or hunks frame and mirror it as our local file's end-tick.
-     *  On shrink, events past the new end are removed and notes spanning
-     *  it are shortened to it (never a bare Note Off removal).
+     *  snapshot or hunks frame and apply it to our local file's end-tick
+     *  by the rules of LiveSession::decideRemoteEndTick (LiveSyncRules.h):
+     *  a frame that did not change the sender's length is ignored, and a
+     *  shorter length never cuts below the last event we still hold, so
+     *  it never deletes notes.
      *  Silent no-op when the field is absent or we have no bound file. */
     void applyFileMaxTickFromFrame(const QJsonObject &frame);
 
@@ -783,10 +800,13 @@ private:
      *  once the throttle window elapses. */
     void flushViewStateBroadcast();
 
-    /** \brief Read the host file's on-disk bytes for shipping to a
-     *         peer that has no file. Returns empty when the host has
-     *         no path (unsaved file) or the file can't be read. */
-    QByteArray readActiveFileBytes(QString *outFilename) const;
+    /** \brief The bound document as it is in memory right now (unsaved
+     *         edits included), as Standard MIDI File bytes for shipping to
+     *         a joining peer. Returns empty when the document has no path
+     *         (never saved - the peer's copy needs a file name and the
+     *         collaboration sidecar lives next to the file) or is too large
+     *         for one transport frame. */
+    QByteArray activeDocumentBytes(QString *outFilename) const;
 
     Role _role = Role::Idle;
     Transport _transport = Transport::None;
@@ -938,7 +958,10 @@ private:
      *  current endTick, even if the event-diff is empty. Without this,
      *  insert / delete-measures into an event-free zone shifts no
      *  events, produces no hunks, and the file-length change never
-     *  reaches the peer. -1 = nothing sent yet (initial state). */
+     *  reaches the peer. -1 = nothing sent yet (initial state). Also
+     *  taken over from applied peer frames, and sent along in each hunks
+     *  frame as `fileMaxTickPrev`, so receivers can tell a frame that
+     *  changed the length from one that only repeats an older value. */
     int _lastBroadcastEndTick = -1;
 
     /** \brief Sidecar JSON received from the host before the joining

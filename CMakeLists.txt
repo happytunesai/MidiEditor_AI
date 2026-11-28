@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 # IPO request and silences the warnings.
 set(CMAKE_POLICY_DEFAULT_CMP0069 NEW)
 
-set(MIDIEDITOR_RELEASE_VERSION_STRING "2.5.4")
+set(MIDIEDITOR_RELEASE_VERSION_STRING "3.0.0")
 project(MidiEditorAI VERSION ${MIDIEDITOR_RELEASE_VERSION_STRING} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -92,6 +92,19 @@ option(GENERATE_REPOSITORY "generate repository to update online repositories" O
 # build can disable this option to exclude src/collab and src/gui/collab from
 # the source list entirely.
 option(MIDIEDITOR_ENABLE_COLLAB "Enable collaboration features (PR-style async editing)" ON)
+
+# MidiCreator, Song Plan and Transcribe (issue #16): MIDI-generation and
+# transcription models as tabs inside the MidiPilot dock. Sources live in
+# src/generator and are compiled only with this option.
+# The default is ON and stays ON, on main as well: these are released features,
+# and a build without them is not a release build. CI passes the option
+# explicitly, so a changed default cannot drop them from a release unnoticed.
+# OFF is only for a slim build from source. The option's name is historical.
+option(MIDIEDITOR_EXPERIMENTAL_GENERATOR "MidiCreator, Song Plan, Transcribe (MIDI-generation and transcription models)" ON)
+# ONNX Runtime's DLLs next to the exe (a developer's build). OFF for a release: the editor
+# then starts without them and the model manager downloads the runtime when it is wanted.
+# CI and scripts/release.bat pass OFF themselves; the default serves the developer's build.
+option(MIDIEDITOR_BUNDLE_ONNXRUNTIME "Copy the ONNX Runtime DLLs next to the editor" ON)
 if(PLAT_LINUX)
     execute_process(COMMAND lsb_release -si OUTPUT_VARIABLE LINUX_DISTRO OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
     if(LINUX_DISTRO STREQUAL "Ubuntu")
@@ -372,6 +385,154 @@ else()
     message(STATUS "Collaboration features: DISABLED")
 endif()
 
+# MidiCreator sources (gated by option, see above).
+# One answer for the editor and the tests to "is there an ONNX Runtime SDK to
+# build against": set below, read by tests/CMakeLists.txt.
+set(MIDIEDITOR_HAVE_ORT OFF)
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_GENERATOR_ENABLED=1)
+    if(WIN32)
+        # resource monitor for local models: GPU counters, adapters, ports, processes
+        target_link_libraries(MidiEditorAI PRIVATE pdh dxgi iphlpapi psapi)
+
+        # Native generator: midi-composer inside the editor on ONNX Runtime
+        # (CPU). The SDK is the NuGet package Microsoft.ML.OnnxRuntime unpacked
+        # to onnxruntime/ort-cpu-<version> (gitignored), or -DONNXRUNTIME_ROOT.
+        if(NOT ONNXRUNTIME_ROOT)
+            file(GLOB _ort_candidates "${CMAKE_SOURCE_DIR}/onnxruntime/ort-cpu-*")
+            if(_ort_candidates)
+                # the newest by version, not by text: 1.24.x comes after 1.9.x
+                list(SORT _ort_candidates COMPARE NATURAL)
+                list(GET _ort_candidates -1 ONNXRUNTIME_ROOT)
+            endif()
+        endif()
+        # A root typed with backslashes (C:\Users\...) ends up in C++ string
+        # literals of the tests, where \U and its like are escapes.
+        if(ONNXRUNTIME_ROOT)
+            file(TO_CMAKE_PATH "${ONNXRUNTIME_ROOT}" ONNXRUNTIME_ROOT)
+        endif()
+        # The graphics card: the GPU package of the SAME version
+        # (Microsoft.ML.OnnxRuntime.Gpu.Windows unpacked to onnxruntime/ort-gpu-<version>,
+        # gitignored). Its onnxruntime.dll is the GPU build - it runs on the
+        # processor as well - and brings the CUDA provider, which needs CUDA 12
+        # and cuDNN 9 from NVIDIA at run time (NativeDevice checks for them).
+        # Headers come from the CPU package (the GPU one has none).
+        set(ONNXRUNTIME_BIN "${ONNXRUNTIME_ROOT}/runtimes/win-x64/native")
+        set(ONNXRUNTIME_CUDA OFF)
+        if(ONNXRUNTIME_ROOT)
+            get_filename_component(_ort_dir_name "${ONNXRUNTIME_ROOT}" NAME)
+            string(REPLACE "ort-cpu-" "ort-gpu-" _ort_gpu_name "${_ort_dir_name}")
+            set(_ort_gpu_native "${CMAKE_SOURCE_DIR}/onnxruntime/${_ort_gpu_name}/runtimes/win-x64/native")
+            if(NOT _ort_gpu_name STREQUAL _ort_dir_name AND EXISTS "${_ort_gpu_native}/onnxruntime.lib"
+               AND EXISTS "${_ort_gpu_native}/onnxruntime_providers_cuda.dll")
+                set(ONNXRUNTIME_BIN "${_ort_gpu_native}")
+                set(ONNXRUNTIME_CUDA ON)
+            endif()
+        endif()
+        if(ONNXRUNTIME_ROOT AND EXISTS "${ONNXRUNTIME_ROOT}/build/native/include/onnxruntime_cxx_api.h"
+           AND EXISTS "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            set(MIDIEDITOR_HAVE_ORT ON)
+        endif()
+        if(MIDIEDITOR_HAVE_ORT)
+            # The version decides which runtime the editor looks for and which one the
+            # model manager offers to download (NativeRuntime): the package's own
+            # .nuspec, else -DONNXRUNTIME_VERSION, else its folder name (ort-cpu-1.24.4).
+            set(_ort_nuspec_version "")
+            file(GLOB _ort_nuspecs "${ONNXRUNTIME_ROOT}/*.nuspec")
+            foreach(_ort_nuspec IN LISTS _ort_nuspecs)
+                file(STRINGS "${_ort_nuspec}" _ort_nuspec_line LIMIT_COUNT 1
+                     REGEX "<version>[0-9]+\\.[0-9]+\\.[0-9]+</version>")
+                if("${_ort_nuspec_line}" MATCHES "<version>([0-9]+\\.[0-9]+\\.[0-9]+)</version>")
+                    set(_ort_nuspec_version "${CMAKE_MATCH_1}")
+                    break()
+                endif()
+            endforeach()
+            if(NOT "${_ort_nuspec_version}" STREQUAL "")
+                # A -D value stays in the cache: left over from an older package it would
+                # make the editor download that older runtime for an exe linked against
+                # this one.
+                if(ONNXRUNTIME_VERSION AND NOT "${ONNXRUNTIME_VERSION}" STREQUAL "${_ort_nuspec_version}")
+                    message(FATAL_ERROR
+                        "ONNX Runtime at ${ONNXRUNTIME_ROOT} is version ${_ort_nuspec_version} "
+                        "(its .nuspec), but ONNXRUNTIME_VERSION is set to ${ONNXRUNTIME_VERSION}. "
+                        "Leave the option out (-UONNXRUNTIME_VERSION) or point ONNXRUNTIME_ROOT "
+                        "at the package of that version.")
+                endif()
+                set(ONNXRUNTIME_VERSION "${_ort_nuspec_version}")
+            endif()
+            if(NOT ONNXRUNTIME_VERSION)
+                get_filename_component(_ort_root_name "${ONNXRUNTIME_ROOT}" NAME)
+                string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" ONNXRUNTIME_VERSION "${_ort_root_name}")
+            endif()
+            # Without a version the editor would be built to run models and could never
+            # find or fetch a runtime for them - and would not say why.
+            if(NOT "${ONNXRUNTIME_VERSION}" MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+                message(FATAL_ERROR
+                    "ONNX Runtime at ${ONNXRUNTIME_ROOT}: its version is not known "
+                    "(found: '${ONNXRUNTIME_VERSION}'). It is read from the package's .nuspec or "
+                    "from a folder name like ort-cpu-1.24.4 - or pass -DONNXRUNTIME_VERSION=<x.y.z>.")
+            endif()
+            # The runtime's files are hosted per version, with their SHA-256 in
+            # NativeRuntime.cpp (kHosted). Built against a version that is not listed
+            # there, the model manager has nothing to download: no way to a runtime
+            # for a build that does not bring the DLLs along (a release), so that
+            # configuration stops here; a build with the DLLs next to the exe goes on
+            # with a warning.
+            string(REPLACE "." "\\." _ort_version_regex "${ONNXRUNTIME_VERSION}")
+            file(STRINGS "${CMAKE_SOURCE_DIR}/src/generator/NativeRuntime.cpp" _ort_hosted
+                 REGEX "\"${_ort_version_regex}\", Kind::Cpu, ")
+            if("${_ort_hosted}" STREQUAL "")
+                string(CONCAT _ort_not_hosted
+                    "ONNX Runtime ${ONNXRUNTIME_VERSION} (${ONNXRUNTIME_ROOT}) is not in the hosted "
+                    "file list of src/generator/NativeRuntime.cpp (kHosted): the model manager could "
+                    "not download a runtime for this build. Add the version's files with their "
+                    "SHA-256 there, upload them to the Hugging Face repo happytunesai/onnxruntime-windows "
+                    "(folder ${ONNXRUNTIME_VERSION}) and put the commit in kHostedCommits, or "
+                    "build against a hosted version.")
+                if(MIDIEDITOR_BUNDLE_ONNXRUNTIME)
+                    message(WARNING "${_ort_not_hosted}")
+                else()
+                    message(FATAL_ERROR "${_ort_not_hosted}")
+                endif()
+            endif()
+            target_compile_definitions(MidiEditorAI PRIVATE MIDIEDITOR_NATIVE_GENERATOR=1
+                                                            MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
+            target_include_directories(MidiEditorAI PRIVATE "${ONNXRUNTIME_ROOT}/build/native/include")
+            target_link_libraries(MidiEditorAI PRIVATE "${ONNXRUNTIME_BIN}/onnxruntime.lib")
+            # Delay-loaded: the editor starts without onnxruntime.dll. NativeRuntime brings
+            # it into the process - from next to the exe or from the downloaded runtime -
+            # before the first use.
+            if(MSVC)
+                target_link_options(MidiEditorAI PRIVATE "/DELAYLOAD:onnxruntime.dll")
+                target_link_libraries(MidiEditorAI PRIVATE delayimp)
+            endif()
+            set(ONNXRUNTIME_DLLS "${ONNXRUNTIME_BIN}/onnxruntime.dll" "${ONNXRUNTIME_BIN}/onnxruntime_providers_shared.dll")
+            if(ONNXRUNTIME_CUDA)
+                list(APPEND ONNXRUNTIME_DLLS "${ONNXRUNTIME_BIN}/onnxruntime_providers_cuda.dll")
+            endif()
+            if(MIDIEDITOR_BUNDLE_ONNXRUNTIME)
+                add_custom_command(TARGET MidiEditorAI POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ONNXRUNTIME_DLLS} $<TARGET_FILE_DIR:MidiEditorAI>/
+                    COMMENT "Copying ONNX Runtime (native generator)")
+            endif()
+            if(ONNXRUNTIME_CUDA)
+                message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT}, GPU build (CUDA) from ${ONNXRUNTIME_BIN}")
+            else()
+                message(STATUS "Native generator: ONNX Runtime at ${ONNXRUNTIME_ROOT} (processor only)")
+            endif()
+        elseif(ONNXRUNTIME_ROOT)
+            # a folder was found or named, but it is not the SDK (the GPU package alone has no headers)
+            message(WARNING "Native generator: DISABLED - ${ONNXRUNTIME_ROOT} has no "
+                            "build/native/include/onnxruntime_cxx_api.h or no runtimes/win-x64/native/onnxruntime.lib")
+        else()
+            message(STATUS "Native generator: DISABLED (no ONNX Runtime in onnxruntime/ort-cpu-*)")
+        endif()
+    endif()
+    message(STATUS "MidiCreator: ENABLED")
+else()
+    message(STATUS "Experimental MidiCreator: DISABLED")
+endif()
+
 # Optional zlib for Guitar Pro 6/7/8 support (ZIP-based formats)
 set(GP678_ENABLED OFF)
 find_package(ZLIB QUIET)
@@ -548,6 +709,9 @@ if(MIDIEDITOR_ENABLE_COLLAB)
     file(GLOB SOURCES_COLLAB CONFIGURE_DEPENDS "src/collab/*.cpp")
     file(GLOB SOURCES_GUI_COLLAB CONFIGURE_DEPENDS "src/gui/collab/*.cpp")
 endif()
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    file(GLOB SOURCES_GENERATOR CONFIGURE_DEPENDS "src/generator/*.cpp")
+endif()
 file(GLOB SOURCES_CONVERTER_BASE "src/converter/*.cpp")
 file(GLOB SOURCES_CONVERTER "src/converter/GuitarPro/*.cpp")
 file(GLOB SOURCES_CONVERTER_MML "src/converter/MML/*.cpp")
@@ -575,6 +739,7 @@ set(SOURCES
     ${SOURCES_AI}
     ${SOURCES_COLLAB}
     ${SOURCES_GUI_COLLAB}
+    ${SOURCES_GENERATOR}
     ${SOURCES_CONVERTER_BASE}
     ${SOURCES_CONVERTER}
     ${SOURCES_CONVERTER_MML}
@@ -615,6 +780,9 @@ if(MIDIEDITOR_ENABLE_COLLAB)
     file(GLOB HEADERS_COLLAB CONFIGURE_DEPENDS "src/collab/*.h")
     file(GLOB HEADERS_GUI_COLLAB CONFIGURE_DEPENDS "src/gui/collab/*.h")
 endif()
+if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
+    file(GLOB HEADERS_GENERATOR CONFIGURE_DEPENDS "src/generator/*.h")
+endif()
 file(GLOB HEADERS_CONVERTER "src/converter/GuitarPro/*.h")
 file(GLOB HEADERS_CONVERTER_MML "src/converter/MML/*.h")
 file(GLOB HEADERS_CONVERTER_MUSICXML "src/converter/MusicXml/*.h")
@@ -633,6 +801,7 @@ set(HEADERS
     ${HEADERS_AI}
     ${HEADERS_COLLAB}
     ${HEADERS_GUI_COLLAB}
+    ${HEADERS_GENERATOR}
     ${HEADERS_CONVERTER}
     ${HEADERS_CONVERTER_MML}
     ${HEADERS_CONVERTER_MUSICXML}
@@ -697,6 +866,8 @@ if(PLAT_LINUX)
 elseif(PLAT_WINDOWS)
     target_compile_definitions(MidiEditorAI PRIVATE __WINDOWS_MM__)
     target_link_libraries(MidiEditorAI PRIVATE winmm dwmapi)
+    # ChatGPT sign-in: RS256 ID-token verification (CNG) and the DPAPI session store.
+    target_link_libraries(MidiEditorAI PRIVATE bcrypt crypt32)
 
     # Add Windows resource file if it exists
     if(EXISTS "${CMAKE_SOURCE_DIR}/midieditor.rc")
@@ -716,6 +887,8 @@ elseif(PLAT_MACOSX)
             "-framework CoreAudio"
             "-framework CoreFoundation"
     )
+    # ChatGPT sign-in: RS256 ID-token verification (SecKeyVerifySignature).
+    target_link_libraries(MidiEditorAI PRIVATE "-framework Security")
     
     set(MACOSX_ICON "${CMAKE_SOURCE_DIR}/MidiEditorAI.icns")
     set_source_files_properties(${MACOSX_ICON} PROPERTIES

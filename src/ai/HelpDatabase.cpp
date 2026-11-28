@@ -117,10 +117,33 @@ QList<HelpDatabase::Hit> HelpDatabase::search(const QString &query, int topN) co
 
 const HelpDatabase::Section *HelpDatabase::section(const QString &page,
                                                    const QString &anchor) const {
+    QString wanted = anchor.trimmed();
+    if (wanted.startsWith(QLatin1Char('#'))) {
+        wanted.remove(0, 1);
+    }
+    const Section *first = nullptr;
     for (const Section &s : _sections) {
-        if (s.page == page && s.anchor == anchor) {
+        if (s.page != page) {
+            continue;
+        }
+        if (s.anchor == wanted) {
             return &s;
         }
+        if (!first) {
+            first = &s;
+        }
     }
-    return nullptr;
+    // "The page's intro": on most pages the h1 has an id of its own, so its
+    // section is not under "" - the tool promises "" all the same.
+    return wanted.isEmpty() ? first : nullptr;
+}
+
+QStringList HelpDatabase::anchorsOf(const QString &page) const {
+    QStringList anchors;
+    for (const Section &s : _sections) {
+        if (s.page == page) {
+            anchors << s.anchor;
+        }
+    }
+    return anchors;
 }

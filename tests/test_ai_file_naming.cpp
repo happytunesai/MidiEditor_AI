@@ -90,6 +90,28 @@ private slots:
         QCOMPARE(stripMarks(QStringLiteral("mcp.mozart")), QStringLiteral("mcp.mozart"));
     }
 
+    void modelMark_isShortAndSafe() {
+        QCOMPARE(modelMark(QStringLiteral("MuScriptor medium (native)")), QStringLiteral("muscriptor-medium"));
+        QCOMPARE(modelMark(QStringLiteral("orpheus-medium-4bit (native, own)")), QStringLiteral("orpheus-medium-4bit"));
+        QCOMPARE(modelMark(QStringLiteral("Orpheus Large Base Model")), QStringLiteral("orpheus-large-base"));
+        QCOMPARE(modelMark(QStringLiteral("midi-composer tv2o-medium (native)")), QStringLiteral("midi-composer-tv2o-medium"));
+        QCOMPARE(modelMark(QStringLiteral("generic pretrain model (tv2o-medium) by skytnt")), QStringLiteral("tv2o-medium"));
+        QCOMPARE(modelMark(QStringLiteral("generic pretrain model (tv2o-medium) by skytnt with jpop lora")),
+                 QStringLiteral("tv2o-medium-jpop"));
+        QVERIFY(modelMark(QString()).isEmpty());
+    }
+
+    void fileNameForTitle_makesAUsableName() {
+        QCOMPARE(fileNameForTitle(QStringLiteral("Song: Spiderwaste SID")), QStringLiteral("Song - Spiderwaste SID"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("LANDR-Sacrifice - Flames of Truth_v2")),
+                 QStringLiteral("LANDR-Sacrifice - Flames of Truth_v2"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("MidiCreator #7 v1")), QStringLiteral("MidiCreator #7 v1"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("a/b\\c?d*e\"f<g>h|i")), QStringLiteral("a_b_c_d_e_f_g_h_i"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("  take   1.mid ")), QStringLiteral("take 1"));
+        QCOMPARE(fileNameForTitle(QStringLiteral("ends with dots...")), QStringLiteral("ends with dots"));
+        QVERIFY(fileNameForTitle(QStringLiteral("  ")).isEmpty());
+    }
+
     void baseOf_normalisesEveryPassedForm() {
         // The acceptance case: x.mid, x.midi and x.midipilot.mid all end as "x".
         for (const QString &n : {QStringLiteral("x.mid"), QStringLiteral("x.midi"),
@@ -237,6 +259,24 @@ private slots:
                  == ExistingFileSave::Overwrite); // same file, other case
 #endif
         d.askedPath = doc;
+        QVERIFY(resolveExistingFileSave(doc, QStringLiteral("overwrite"), d, QStringLiteral("ask"))
+                 == ExistingFileSave::Overwrite);
+    }
+
+    // "Always save a copy" is a standing rule: an "overwrite" the AI relays -
+    // even as the answer to its own question or remembered for this file - does
+    // not lift it.
+    void resolve_copySetting_winsOverARelayedOverwrite() {
+        const QString doc = path(QStringLiteral("mozart.mid"));
+        ExistingFileDecision d;
+        d.askedPath = doc;
+        d.answeredPath = doc;
+        d.answer = QStringLiteral("overwrite");
+        QVERIFY(resolveExistingFileSave(doc, QStringLiteral("overwrite"), d, QStringLiteral("copy"))
+                 == ExistingFileSave::Copy);
+        QVERIFY(resolveExistingFileSave(doc, QString(), d, QStringLiteral("copy"))
+                 == ExistingFileSave::Copy);
+        // with "ask" the same answer still counts
         QVERIFY(resolveExistingFileSave(doc, QStringLiteral("overwrite"), d, QStringLiteral("ask"))
                  == ExistingFileSave::Overwrite);
     }
@@ -405,6 +445,49 @@ private slots:
         QVERIFY2(p.ok, qPrintable(p.error));
         QCOMPARE(p.targetPath, path(QStringLiteral("mozart-octet.midipilot.mid")));
         QVERIFY(!p.nameIgnored);
+    }
+
+    // Paths on another machine and device paths, in either slash form, judged
+    // as text; drive paths, bare names and relative paths are not.
+    void isNetworkOrDevicePath_onlyTwoLeadingSlashes() {
+        for (const QString &p : {QStringLiteral("\\\\server\\share\\x.mid"),
+                                 QStringLiteral("//server/share/x.mid"),
+                                 QStringLiteral("\\/server/share"),
+                                 QStringLiteral("\\\\?\\C:\\x.mid"),
+                                 QStringLiteral("\\\\.\\pipe\\x"),
+                                 QStringLiteral("  \\\\server\\share")}) {
+            QVERIFY2(isNetworkOrDevicePath(p), qPrintable(p));
+        }
+        for (const QString &p : {QStringLiteral("C:\\Music\\x.mid"), QStringLiteral("C:/Music/x.mid"),
+                                 QStringLiteral("x.mid"), QStringLiteral("sub\\x.mid"),
+                                 QStringLiteral("\\Music\\x.mid"), QStringLiteral("/home/x.mid"),
+                                 QString()}) {
+            QVERIFY2(!isNetworkOrDevicePath(p), qPrintable(p));
+        }
+    }
+
+    // A network or device path passed as the name is refused before any
+    // candidate is looked at - also for save_document_as from a titled document.
+    void planSave_networkOrDevicePath_isRefused() {
+        touch(QStringLiteral("mozart.mid"));
+        int asked = 0;
+        const auto counting = [&asked](const QString &) { ++asked; return false; };
+        for (const QString &n : {QStringLiteral("\\\\server\\share\\x.mid"),
+                                 QStringLiteral("//server/share/x"),
+                                 QStringLiteral("\\\\?\\C:\\x.mid")}) {
+            const SavePlan untitled = planSave(QString(), n, QStringLiteral("mcp"), false,
+                                               _dir.path(), counting);
+            QVERIFY2(!untitled.ok, qPrintable(n));
+            QVERIFY2(untitled.error.contains(QStringLiteral("network")), qPrintable(untitled.error));
+            const SavePlan saveAs = planSave(path(QStringLiteral("mozart.mid")), n,
+                                             QStringLiteral("mcp"), true, _dir.path(), counting);
+            QVERIFY2(!saveAs.ok, qPrintable(n));
+        }
+        QCOMPARE(asked, 0);
+        // The document's own folder stays usable for a bare name.
+        const SavePlan bare = planSave(path(QStringLiteral("mozart.mid")), QStringLiteral("octet"),
+                                       QStringLiteral("mcp"), true, QString(), takenBy({}));
+        QVERIFY2(bare.ok, qPrintable(bare.error));
     }
 };
 

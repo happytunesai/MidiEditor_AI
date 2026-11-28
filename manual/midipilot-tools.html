@@ -91,6 +91,13 @@ at the MCP server that hands the same set to external AI clients.
 In Agent mode, the AI has access to <b>39 tools</b> (32 core + <code>switch_document</code> + 6 FFXIV-specific) for inspecting and modifying MIDI files and for creating, opening, saving and closing documents. The 32 core tools are the same ones exposed over the <a href="mcp-server.html">MCP server</a>; <code>switch_document</code> is the one tool each side defines for itself, because it behaves differently there (see its row below):
 </p>
 
+<p>
+The list that goes with a request is also what the AI may run: a call to a tool that is not in the
+current list - an FFXIV tool while FFXIV mode is off, a generator tool while its box is not ticked, a
+tool of another MidiPilot mode - is refused with an answer that says so, and the AI goes on with the
+tools it has.
+</p>
+
 <table>
 <tr><th>Tool</th><th>Description</th></tr>
 <tr><td><code>get_editor_state</code></td><td>Read file info, tracks, tempo, time signature, cursor position, and the selected-event count</td></tr>
@@ -133,6 +140,80 @@ In Agent mode, the AI has access to <b>39 tools</b> (32 core + <code>switch_docu
 <tr><td><code>analyze_voice_load</code></td><td>Read-only audit of the FFXIV 16-voice ceiling and 14&nbsp;notes/sec/channel rate cap. Returns <code>globalPeak</code>, <code>overflowRanges</code> and <code>rateHotspots</code> - see <a href="ffxiv-voice-limiter.html#ai-tool">FFXIV Voice Limiter</a></td></tr>
 <tr><td><code>auto_fit_voice_load</code></td><td>The matching action tool: thins overloaded moments and over-dense passages (whole file or a tick range). Defaults to a dry run and requires the user's confirmation before the real pass - see <a href="auto-fit-voice-load.html#ai-tool">Auto-Fit Voice Load</a></td></tr>
 </table>
+
+<h3 id="generator-tools">Generator and transcription tools</h3>
+
+<p>
+Nine more tools hand the <a href="midicreator.html">MidiCreator</a> models and the
+<a href="transcribe.html">transcriber</a> to the AI. They appear for MidiPilot's Agent mode and for MCP
+clients when the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in
+<a href="midipilot-settings.html#midi-models">Settings &rarr; MIDI Models</a> is ticked. In these jobs the MIDI model writes the notes;
+the AI plans, sets the knobs, judges the variants and picks.
+</p>
+
+<p>
+Together with the tools the AI gets a guide on how to steer the models - what a prompt is for a model
+that reads no text, which knob does what, and to ask before it generates repeatedly. MidiPilot carries
+the short rules with every request and reads the part of the guide a task needs with a tool of its
+own, <code>get_midicreator_guide</code> (generating, whole songs, the models, transcribing). MCP
+clients read the whole guide as the resource <code>midi://midicreator-guide</code>.
+</p>
+
+<table>
+<tr><th>Tool</th><th>Description</th></tr>
+<tr><td><code>generate_midi</code></td><td>One generator run: continue the music of the document (the bars before a position, the selection, or a tick range, optionally only some tracks) or compose inside a frame (instruments, drum kit, tempo, time signature, key). Returns the variants with a summary each - new notes, first and last bar, and per channel the note count, range, polyphony, how many different pitches it uses and whether it repeats a short figure all the time; for the drums which parts play (kick, snare, hi-hats, cymbals, toms); and which channels double each other in octaves or move in the same rhythm - and the seed that was used. Nothing in the document changes.</td></tr>
+<tr><td><code>get_generated_variant</code></td><td>Read the notes of one variant - bar, tick, channel, pitch, velocity, duration - to check it against the request before applying it</td></tr>
+<tr><td><code>apply_generated_variant</code></td><td>Insert a continuation into the tracks that play its channels (one undo step), or open any variant as a new tab</td></tr>
+<tr><td><code>plan_song</code></td><td>Let the editor's own planner - the language model chosen in the <a href="song-plan.html">Song Plan</a> tab, with its planning rules - turn a description (style, song, what to exclude, length, weirdness, accuracy) into a song plan. The plan shows in the Song Plan tab while it is written and lands in its recent plans.</td></tr>
+<tr><td><code>change_song_plan</code></td><td>Let the planner change a plan as described in words, for example "longer chorus, add a breakdown after chorus 2"; returns the complete new plan</td></tr>
+<tr><td><code>build_song</code></td><td>Build a whole song from a plan of sections - from <code>plan_song</code> or written by the AI itself; see <a href="song-plan.html">Song Plan</a>. Like the tab it can let the language model pick each section's variant (with style and exclude), or wait for you to listen and pick in the pick window. The song opens as a new tab, each section one undo step.</td></tr>
+<tr><td><code>get_transcription_options</code></td><td>Read what transcription needs: the installed models, the instrument names, whether the beat tracker is installed, and whether a job is running</td></tr>
+<tr><td><code>transcribe_audio</code></td><td>Turn an audio file on this PC into MIDI and open it as a new tab - with the same settings as the <a href="transcribe.html">Transcribe</a> tab: tempo detection or the recording's own time, snapping, the number of readings and how many must agree, and an instrument list</td></tr>
+<tr><td><code>compare_with_recording</code></td><td>Check the document against a recording: how many readings of the recording have each note, which notes several readings heard that are missing, the numbers per track and the measures that fit worst. On request it removes the notes no reading has and adds the ones the readings agree on - one undo step. See <a href="transcribe.html#compare">Cleaning up with MidiPilot</a>.</td></tr>
+</table>
+
+<p>
+A generation on a Hugging Face Space uses the GPU quota of the account set in
+<a href="midipilot-settings.html#midi-models">Settings &gt; MIDI Models</a>; models on this PC and all transcription
+tools run locally.
+</p>
+
+<p>
+A variant opened as a new document, a built song and a transcription each open in a new tab, and the
+tool's answer names that tab. The AI keeps working on the document it had until it moves there:
+MidiPilot with <code>switch_document</code>, which the chat announces, an MCP client with
+<code>get_editor_state</code>. A continuation is inserted into the document its generation was
+started on, and the answer says so when the AI is working on another one.
+</p>
+
+<h4 id="long-jobs">Jobs that take longer than one tool call</h4>
+
+<p>
+A transcription or a song build can take many minutes, while an MCP client waits for a tool call only
+so long. So that the AI is not left without an answer, a tool that is not finished after 45 seconds
+answers with the status <b>running</b>: the job's number (<code>taskId</code>), how long it has been
+running, and the progress line and percentage the editor shows. The job goes on in the editor. MCP
+clients get two more tools for what follows:
+</p>
+
+<table>
+<tr><th>Tool</th><th>Description</th></tr>
+<tr><td><code>get_job_status</code></td><td>The state of a long-running job. While it runs: status <b>running</b> with the progress. Once it is finished: status <b>done</b> with the result of the tool that started it. It waits for the end for up to <code>waitSeconds</code> (45 by default), so the AI can wait in a few calls instead of asking again and again. It also answers after a tool call timed out on the client's side.</td></tr>
+<tr><td><code>cancel_job</code></td><td>Stops a long-running job, as <b>Stop</b> in the editor would: a generation, a plan request, a song build, a transcription or a comparison. What a stopped song build already wrote stays in its tab, and the Song Plan tab can resume it.</td></tr>
+</table>
+
+<p>
+Both take the <code>taskId</code> of the <b>running</b> answer (<code>jobId</code> is accepted as its
+older name) and reach only the jobs the client's own MCP session started - another connected client
+never receives or stops them. The <code>jobId</code> inside a <code>generate_midi</code> result is a
+different number: the one <code>get_generated_variant</code> and <code>apply_generated_variant</code>
+take. When a client ends its session, its jobs that are still running are stopped; a session that
+only times out leaves them running in the editor.
+</p>
+
+<p>
+MidiPilot's own Agent mode waits for a job without a limit and needs none of this.
+</p>
 
 <h3 id="files">Saving and opening documents</h3>
 
@@ -219,6 +300,7 @@ AI client, and you&rsquo;re ready. All tool calls appear in the Protocol panel w
 <footer class="site-footer">
     <div class="footer-links">
         <a href="https://github.com/happytunesai/MidiEditor_AI" class="repo-link" target="_blank" rel="noopener noreferrer"><img class="repo-logo" src="Midieditor-ai_logo.png" alt="">GitHub Repo</a>
+        <a href="https://huggingface.co/happytunesai" target="_blank" rel="noopener noreferrer">Hugging Face &#x1F917;</a>
         <a href="https://github.com/happytunesai" target="_blank" rel="noopener noreferrer">All Projects</a>
         <a href="docs-index.html">Documentation</a>
         <a href="changelog.html">Changelog</a>

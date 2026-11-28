@@ -241,6 +241,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show) {
 int main(int argc, char *argv[]) {
 #endif
 
+#ifdef Q_OS_WIN
+    // Opening a document from Explorer starts the editor with the document's
+    // folder as the current directory, and Windows looks for a DLL that is
+    // loaded by name there before it looks on PATH - a DLL lying next to a
+    // downloaded song would run. Nothing the editor needs lives in the current
+    // directory, so it leaves the search before anything is loaded by name.
+    // PATH stays in the search (SetDefaultDllDirectories would drop it): the
+    // CUDA and cuDNN libraries are found through it.
+    SetDllDirectoryW(L"");
+#endif
+
     // Phase 45 / PORTABLE-SPLIT-001: settings routing MUST be decided before
     // the FIRST QSettings use - and loadEarlySettings below is exactly that,
     // running even before QApplication. initSettings works pre-app: the exe dir

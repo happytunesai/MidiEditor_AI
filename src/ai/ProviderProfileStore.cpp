@@ -309,6 +309,11 @@ bool ProviderProfileStore::save(const Profile &profile, const QString &apiKey)
     const QString id = encodeName(name);
     if (name.isEmpty() || id.isEmpty() || profile.provider.trimmed().isEmpty())
         return false;
+    // A ChatGPT sign-in is an account, not an endpoint plus key: it cannot be
+    // stored, shared or applied as a profile (applying one would switch the
+    // billing of the active connection behind the user's back).
+    if (profile.provider.trimmed().compare(QStringLiteral("chatgpt"), Qt::CaseInsensitive) == 0)
+        return false;
 
     const QString provider = profile.provider.trimmed();
     auto s = settings();
@@ -393,6 +398,13 @@ bool ProviderProfileStore::apply(const QString &name, QString *error)
         if (error)
             *error = QStringLiteral("No provider profile named \"%1\".")
                          .arg(normalizeName(name));
+        return false;
+    }
+    // A hand-edited or imported entry naming the plan is refused, so nothing
+    // but the explicit auth switch ever moves MidiPilot onto the ChatGPT plan.
+    if (p.provider.trimmed().compare(QStringLiteral("chatgpt"), Qt::CaseInsensitive) == 0) {
+        if (error)
+            *error = QStringLiteral("A ChatGPT sign-in can't be used as a provider profile.");
         return false;
     }
 

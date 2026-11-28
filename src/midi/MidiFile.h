@@ -43,6 +43,7 @@ class MidiChannel;
 class MidiTrack;
 class OffEvent;
 class LyricManager;
+class QIODevice;
 
 /**
  * \class MidiFile
@@ -151,6 +152,29 @@ public:
      */
     ~MidiFile();
 
+    /**
+     * \brief Loads a Standard MIDI File from memory (no file on disk, no path).
+     * \param smf The file's bytes
+     * \param log Optional string list to receive loading messages
+     * \return The file, or nullptr when the bytes are no readable MIDI file
+     *
+     * For files that are only read from - a generated variant that is analysed,
+     * copied from or played. Give one back with destroyDetached().
+     */
+    static MidiFile *fromSmf(const QByteArray &smf, QStringList *log = nullptr);
+
+    /**
+     * \brief Deletes a file that never was a document, with its events.
+     *
+     * The destructor leaves the events and the protocol alone on purpose: undo
+     * steps, selections and widgets of a document may still point at them. A
+     * file that was only loaded to be read from (fromSmf(), or a path, never
+     * shown, selected in or edited) has no such references, and deleting just
+     * the file would leak every one of its events. Playback of it must have
+     * ended. Null is ignored.
+     */
+    static void destroyDetached(MidiFile *file);
+
     // === File I/O Operations ===
 
     /**
@@ -178,6 +202,17 @@ public:
     bool save(QString path, bool skipMutedTrackEvents = false,
               const QHash<QString, int> &drumProgramByTrackName = QHash<QString, int>(),
               bool markSaved = true);
+
+    /**
+     * \brief The Standard MIDI File bytes save() would write, built in memory.
+     *
+     * Same content as save() with the same two options; nothing is written
+     * and the dirty flag stays as it is. For handing the document as it is
+     * right now (unsaved edits included) to someone else, e.g. a peer that
+     * joins a live session.
+     */
+    QByteArray toSmf(bool skipMutedTrackEvents = false,
+                     const QHash<QString, int> &drumProgramByTrackName = QHash<QString, int>());
 
     /**
      * \brief Writes a delta time value to a byte array.
@@ -497,6 +532,16 @@ public:
     void setSaved(bool b);
 
     /**
+     * \brief Counts how often the file was marked as modified (setSaved(false)).
+     * \return A number that only grows
+     *
+     * Two equal readings mean that nothing marked the file in between - no
+     * action ended and no edit without an undo step was made. Undo, redo and
+     * saving do not count.
+     */
+    quint64 changeMarks() const { return _changeMarks; }
+
+    /**
      * \brief Sets the file path.
      * \param path New file path string
      */
@@ -758,6 +803,9 @@ signals:
     void trackChanged();
 
 private:
+    /** \brief fromSmf(): reads the file from \a device; \a ok tells whether it could be read. */
+    MidiFile(QIODevice *device, bool *ok, QStringList *log);
+
     // === File Reading Methods ===
 
     /**
@@ -997,6 +1045,7 @@ private:
     /** \brief Player data and state */
     QMultiMap<int, MidiEvent *> *playerMap = nullptr;
     bool _saved = true;
+    quint64 _changeMarks = 0; ///< changeMarks()
 
     /** \brief Track management */
     QList<MidiTrack *> *_tracks = nullptr;

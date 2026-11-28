@@ -1,5 +1,7 @@
 #include "ModelListFetcher.h"
 
+#include "AiProviderIds.h"
+#include "ChatGptCredentials.h"
 #include "SecretRedactor.h"
 
 #include <QJsonDocument>
@@ -70,10 +72,44 @@ void ModelListFetcher::fetch(const QString &provider,
     // Default scope = the provider, i.e. exactly the pre-profile behaviour.
     _scope = scope.isEmpty() ? provider : scope;
 
+    // The ChatGPT plan: without a token from the caller, ask the signed-in
+    // account for one (refreshed there when due) and fetch once it arrives.
+    if (AiProviderIds::isChatGpt(provider) && apiKey.isEmpty()) {
+        ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
+        if (!cred || !cred->isSignedIn()) {
+            emit failed(_scope, tr("Sign in with ChatGPT to load your plan's models"));
+            deleteLater();
+            return;
+        }
+        cred->requestAccessToken(this, [this, baseUrl](const ChatGpt::TokenResult &result) {
+            if (result.accessToken.isEmpty()) {
+                emit failed(_scope, result.reauthRequired
+                                        ? tr("Your ChatGPT sign-in has expired. Sign in again.")
+                                        : (result.error.isEmpty()
+                                               ? tr("Couldn't reach the ChatGPT sign-in service")
+                                               : redactSecrets(result.error)));
+                deleteLater();
+                return;
+            }
+            fetch(_provider, result.accessToken, baseUrl, _scope);
+        });
+        return;
+    }
+
     QUrl url;
     QNetworkRequest req;
 
-    if (provider == QStringLiteral("openai")) {
+    if (AiProviderIds::isChatGpt(provider)) {
+        // Always OpenAI's own API (never a configurable base URL), with the
+        // account's access token. The plan's list is its own; the API-key
+        // catalogue is never mixed in.
+        url = QUrl(ChatGpt::apiBaseUrl() + QStringLiteral("/models"));
+        req.setRawHeader("Authorization", QByteArray("Bearer ") + apiKey.toUtf8());
+        // A redirect would carry the bearer to the host it names: never follow
+        // one; onReplyFinished() reports the 3xx.
+        req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::ManualRedirectPolicy);
+    } else if (provider == QStringLiteral("openai")) {
         url = QUrl(QStringLiteral("https://api.openai.com/v1/models"));
         req.setRawHeader("Authorization", QByteArray("Bearer ") + apiKey.toUtf8());
     } else if (provider == QStringLiteral("openrouter")) {
@@ -152,9 +188,20 @@ void ModelListFetcher::onReplyFinished()
         deleteLater();
         return;
     }
+    if (httpStatus == 401 && AiProviderIds::isChatGpt(_provider)) {
+        // The next attempt refreshes the token (only if it is still current).
+        if (ChatGpt::CredentialProvider *cred = ChatGpt::credentials())
+            cred->reportUnauthorized(_apiKey);
+    }
     if (httpStatus >= 400) {
         emit failed(_scope, tr("HTTP %1: %2").arg(httpStatus)
                                 .arg(redactSecrets(QString::fromUtf8(body.left(200)))));
+        deleteLater();
+        return;
+    }
+    if (httpStatus >= 300 && AiProviderIds::isChatGpt(_provider)) {
+        // Not followed on purpose (the plan's bearer stays on the API host).
+        emit failed(_scope, tr("HTTP %1: unexpected redirect, not followed").arg(httpStatus));
         deleteLater();
         return;
     }
@@ -168,15 +215,20 @@ void ModelListFetcher::onReplyFinished()
 
     QJsonObject root = doc.object();
     QJsonArray rawArr;
+    // The plan's list: { "models": [...] } (read first for it).
+    if (AiProviderIds::isChatGpt(_provider) && root.contains(QStringLiteral("models")))
+        rawArr = root.value(QStringLiteral("models")).toArray();
     // OpenAI / OpenRouter / Custom shape: { "data": [...] }
-    if (root.contains(QStringLiteral("data")))
+    else if (root.contains(QStringLiteral("data")))
         rawArr = root.value(QStringLiteral("data")).toArray();
     // Gemini shape: { "models": [...] }
     else if (root.contains(QStringLiteral("models")))
         rawArr = root.value(QStringLiteral("models")).toArray();
 
     QJsonArray normalised;
-    if (_provider == QStringLiteral("openai"))
+    if (AiProviderIds::isChatGpt(_provider))
+        normalised = normaliseChatGpt(rawArr);
+    else if (_provider == QStringLiteral("openai"))
         normalised = normaliseOpenAi(rawArr);
     else if (_provider == QStringLiteral("openrouter"))
         normalised = normaliseOpenRouter(rawArr);
@@ -226,6 +278,45 @@ QJsonArray ModelListFetcher::normaliseOpenAi(const QJsonArray &raw) const
         n.insert(QStringLiteral("supportsReasoning"),
                  id.startsWith(QStringLiteral("o")) || id.startsWith(QStringLiteral("gpt-5"))
                      || id.startsWith(QStringLiteral("gpt-6")));
+        out.append(n);
+    }
+    return out;
+}
+
+QJsonArray ModelListFetcher::normaliseChatGpt(const QJsonArray &raw)
+{
+    QJsonArray out;
+    QStringList seen;
+    // Server order is kept: it is the plan's own ordering of its models.
+    for (const QJsonValue &v : raw) {
+        const QJsonObject m = v.toObject();
+        // Only the models the plan lists for apps; hidden ones stay out.
+        if (m.value(QStringLiteral("visibility")).toString() != QStringLiteral("list"))
+            continue;
+        QString id = m.value(QStringLiteral("slug")).toString().trimmed();
+        if (id.isEmpty())
+            id = m.value(QStringLiteral("id")).toString().trimmed();
+        if (id.isEmpty() || seen.contains(id))
+            continue;
+        seen << id;
+
+        const QString display = m.value(QStringLiteral("display_name")).toString().trimmed();
+        int cw = m.value(QStringLiteral("context_window")).toInt(0);
+        if (cw <= 0)
+            cw = contextWindowFromId(id);
+        const QString lower = id.toLower();
+        const bool reasoningFamily = lower.startsWith(QStringLiteral("o1"))
+                                     || lower.startsWith(QStringLiteral("o3"))
+                                     || lower.startsWith(QStringLiteral("o4"))
+                                     || lower.startsWith(QStringLiteral("gpt-5"))
+                                     || lower.startsWith(QStringLiteral("gpt-6"));
+
+        QJsonObject n;
+        n.insert(QStringLiteral("id"), id);
+        n.insert(QStringLiteral("displayName"), display.isEmpty() ? id : display);
+        n.insert(QStringLiteral("contextWindow"), cw);
+        n.insert(QStringLiteral("supportsTools"), true);
+        n.insert(QStringLiteral("supportsReasoning"), reasoningFamily);
         out.append(n);
     }
     return out;

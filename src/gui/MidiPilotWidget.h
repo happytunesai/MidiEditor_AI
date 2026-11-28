@@ -87,6 +87,14 @@ public:
     bool isConfigured() const;
 
     /**
+     * \brief Switches to the Creator mode and puts \a draft into the input
+     *  (the right-click entries "... with MidiPilot"); \a hint goes into the
+     *  chat as a system line saying what to describe. False while a request
+     *  runs or nothing is configured.
+     */
+    bool prepareCreatorPrompt(const QString &draft, const QString &hint);
+
+    /**
      * \\brief Returns the current mode: \"simple\" or \"agent\".
      */
     QString currentMode() const;
@@ -272,6 +280,10 @@ private slots:
     void onRefreshModels();
     void onModelsFetched(const QString &scope, const QJsonArray &models);
     void onModelsFetchFailed(const QString &scope, const QString &error);
+    /** The footer's "ChatGPT plan | API key" combo (visible for the OpenAI entry). */
+    void onOpenAiAuthComboChanged(int index);
+    /** AiClient::planEvent of MidiPilot's own client (kind = ChatGpt::PlanEvent). */
+    void onPlanEvent(int kind, const QString &detail);
 
 private:
     struct ConversationEntry {
@@ -404,6 +416,41 @@ private:
      *  refresh / effort). They re-point the SHARED AiClient, so they must stay
      *  disabled while a request or an agent run is in flight. */
     void setConnectionControlsEnabled(bool enabled);
+
+    // --- OpenAI auth mode (ChatGPT plan | API key) --------------------------
+    /** Switch the shared client to \a providerId (a real provider id - "chatgpt"
+     *  and "openai" are two ids behind the one OpenAI entry): stores and restores
+     *  the per-provider key, sets the default base URL, refills the model list
+     *  and re-syncs the footer. Used by the provider combo, the auth combo and
+     *  the limit banner's "Use API key instead". */
+    void switchToProvider(const QString &providerId);
+    /** Plan usable right now: supported platform, signed in, plan scope granted,
+     *  and the account not marked as not eligible. */
+    bool chatGptPlanReady() const;
+    /** Show / select the auth combo for the current connection (signal-blocked). */
+    void syncOpenAiAuthCombo();
+    /** Refresh the always-visible billing indicator. */
+    void updateBillingIndicator();
+    /** Handles the indicator's and the banner's internal links. */
+    void onBillingLinkActivated(const QString &link);
+    /** Open Settings on the MidiPilot page, at the account card (\a plan) or the
+     *  API key field. Nothing is changed or started by opening it. */
+    void openSettingsForOpenAiAuth(bool plan);
+    /** In-chat banner for a plan event (limit reached, not eligible, sign-in
+     *  expired) with its explicit actions. */
+    void showPlanBanner(int kind);
+    /** Shows the banner a plan event left waiting, after the error bubble. */
+    void flushPendingPlanBanner();
+    /** "Use API key instead": explicit switch for the NEXT request, no resend. */
+    void useOpenAiKeyInstead();
+    /** The real connection reload behind onSettingsChanged(). */
+    void reloadConnectionNow();
+    /** Apply a connection reload that was deferred while a request ran - queued,
+     *  so the run's own terminal bookkeeping (isRunning(), isBusy()) has settled. */
+    void schedulePendingConnectionReload();
+    /** Repopulate the footer models after the plan's model list was refreshed. */
+    void onPlanModelsRefreshed(bool ok, const QString &error);
+
     void addChatBubble(const QString &role, const QString &text);
     void setStatus(const QString &text, const QString &color);
     QJsonObject dispatchAction(const QJsonObject &actionObj, bool showBubbles = true);
@@ -577,9 +624,18 @@ private:
     QPushButton *_refreshModelsButton = nullptr;
     QComboBox *_effortCombo;
     QCheckBox *_ffxivCheck;
+    /// "ChatGPT plan" / "API key" for the OpenAI entry; hidden for every other entry.
+    QComboBox *_openAiAuthCombo = nullptr;
+    /// Always-visible "Using ChatGPT plan" / "Using API key" / "Local endpoint".
+    QLabel *_billingLabel = nullptr;
+    /// A connection change arrived while a request ran; applied when it ends.
+    bool _pendingConnectionReload = false;
+    /// ChatGpt::PlanEvent waiting to be shown as a banner after its error; -1 = none.
+    int _pendingPlanBanner = -1;
 
     // Setup prompt (shown when no API key)
     QWidget *_setupWidget;
+    QLabel *_setupDescLabel = nullptr;
 
     // Conversation
     QJsonArray _conversationHistory;

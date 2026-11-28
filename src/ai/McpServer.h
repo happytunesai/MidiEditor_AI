@@ -8,8 +8,10 @@
 #include <QTcpSocket>
 #include <QMap>
 #include <QDateTime>
+#include <QPointer>
 #include <QTimer>
 
+#include "McpAsyncJobs.h"
 #include "McpSessionTable.h"
 
 class MidiFile;
@@ -112,6 +114,9 @@ private:
 
     HttpRequest parseHttpRequest(const QByteArray &data);
     void handleClient(QTcpSocket *socket);
+    /** Handles the first complete request in \a socket's buffer, if there is one.
+     *  \return true when it did and more bytes follow (a pipelined next request). */
+    bool takeRequest(QTcpSocket *socket);
     void processHttpRequest(QTcpSocket *socket, const HttpRequest &req);
 
     // HTTP responses
@@ -159,10 +164,66 @@ private:
     McpSessionTable _sessions;
     QMap<QTcpSocket *, QByteArray> _pendingData;
 
+    // Where the JSON-RPC request being handled came from - set around
+    // handleJsonRpc() so an asynchronous tool (MidiCreator's
+    // generate_midi) can answer later on the same connection.
+    struct ReplyContext {
+        QPointer<QTcpSocket> socket;
+        QJsonValue id;
+        QString sessionId;
+        QString origin;
+    };
+    ReplyContext _currentReply;
+
+    // Long tool calls (McpAsyncJobs): a transcription or a song build outlasts
+    // a client's time limit for one call. The jobs, and the requests that are
+    // waiting for one of them - each with the timer that ends its wait.
+    struct JobWaiter {
+        int jobId = 0;
+        ReplyContext reply;
+        QTimer *timer = nullptr;
+        bool statusTool = false;   ///< get_job_status: the result goes inside its answer
+        QString clientName;
+    };
+    McpAsyncJobs _jobs;
+    QList<JobWaiter> _jobWaiters;
+    bool _jobProgressConnected = false;
+    /** Answers \a reply when the job ends, or after \a seconds with its state. */
+    void waitForJob(int jobId, const ReplyContext &reply, int seconds, bool statusTool, const QString &clientName);
+    void answerJobWaiters(int jobId);
+    void answerJobWaiter(const JobWaiter &waiter);
+    /** A request on \a socket is still waiting for its job: what the client
+     *  sent after it is answered only then (answers go in request order). */
+    bool answerPending(const QTcpSocket *socket) const;
+    /** Handles what \a socket sent while one of its requests waited. */
+    void resumeRequests(QTcpSocket *socket);
+    /** The tool get_job_status. */
+    QJsonObject jobStatusCall(const QJsonObject &args, Session &session);
+    /** The tool cancel_job. */
+    QJsonObject cancelJobCall(const QJsonObject &args, Session &session);
+    /** The job a get_job_status / cancel_job call names (taskId, or jobId by
+     *  its older name), in \a session only; null with \a answer (and
+     *  \a isError) filled when there is none. */
+    const McpAsyncJobs::Job *requestedJob(const QJsonObject &args, const Session &session, QJsonObject *answer,
+                                          bool *isError);
+    /** Ends \a sessionId's running job \a jobId as cancelled (\a reason), stops
+     *  it in the editor through its cancel handle and answers its waiters. */
+    void cancelJob(int jobId, const QString &sessionId, const QString &reason);
+    /** The editor's status lines become the running jobs' progress. */
+    void connectJobProgress();
+
     QTimer _cleanupTimer;
 
     static const int MAX_RATE_PER_MINUTE = 100;
     static const int SESSION_TIMEOUT_SECS = 3600;  // 1 hour
+    /** Sessions held at once. A client that calls initialize again and again
+     *  (every call opened a session that lived for an hour) pushes out the one
+     *  idle longest instead of growing the table without bound. */
+    static const int MAX_SESSIONS = 32;
+
+    /** Before a new session: expired ones go, then - while the table is still
+     *  full - the one idle longest (its jobs keep running, as on expiry). */
+    void makeRoomForSession();
 };
 
 #endif // MCPSERVER_H

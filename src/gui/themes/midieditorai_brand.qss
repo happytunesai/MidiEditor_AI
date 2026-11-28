@@ -502,6 +502,12 @@ QCheckBox::indicator:disabled {
     background-color: #0B1020;
 }
 
+/* checked but disabled: still reads as checked, dimmed */
+QCheckBox::indicator:checked:disabled {
+    background-color: rgba(0, 184, 255, 0.45);
+    border-color: rgba(0, 184, 255, 0.45);
+}
+
 QRadioButton::indicator {
     width: 16px;
     height: 16px;

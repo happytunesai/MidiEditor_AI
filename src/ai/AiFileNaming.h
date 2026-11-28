@@ -41,6 +41,21 @@ QString stripMarks(const QString &baseName);
 /// surrounding spaces and trailing dots trimmed (Windows drops them silently).
 QString baseOf(const QString &fileName);
 
+/// A file name (without extension) made of a tab's title, for the Save As
+/// dialog of a document that has no file yet ("Song: Harbour" -> "Song - Harbour").
+/// Characters Windows does not allow in a file name become "_" (":" becomes " -"),
+/// runs of spaces one, surrounding spaces and trailing dots go, and a known
+/// extension the title ends with is dropped. Empty when nothing is left.
+QString fileNameForTitle(const QString &title);
+
+/// The mark a document made by a model gets in its file name, like the marks
+/// of MidiPilot and MCP saves: the model's name as it shows in the model lists,
+/// short and file-name safe ("MuScriptor medium (native)" -> "muscriptor-medium",
+/// "generic pretrain model (tv2o-medium) by skytnt with jpop lora" ->
+/// "tv2o-medium-jpop", "Orpheus Large Base Model" -> "orpheus-large-base").
+/// Empty for an empty name.
+QString modelMark(const QString &model);
+
 /// True when \a path's file name carries \a mark (optionally with a counter)
 /// directly before a .mid/.midi extension.
 bool hasMark(const QString &path, const QString &mark);
@@ -57,6 +72,12 @@ bool offersOverwrite(const QString &documentPath, const QString &mark);
 
 /// True when two paths name the same file (cleaned; case-insensitive on Windows).
 bool samePath(const QString &a, const QString &b);
+
+/// True for a path on another machine or a device path (\\server\share,
+/// //server/share, \\?\..., \\.\...), judged as text only. Asking the file
+/// system about such a path makes Windows log on to that machine with the
+/// user's account, so a path a language model passed is refused before that.
+bool isNetworkOrDevicePath(const QString &path);
 
 /// The user's side of "overwrite or copy" for one document (per tab).
 struct ExistingFileDecision {
@@ -77,6 +98,7 @@ enum class ExistingFileSave { Ask, Copy, Overwrite };
  * settings - an answer given for another file (another tab, the file before a
  * Save As) raises the question again. Without \a mode the remembered answer
  * for this path decides, then \a setting ("ask", "copy", "overwrite").
+ * The setting "copy" always wins over an "overwrite" relayed by the AI.
  */
 ExistingFileSave resolveExistingFileSave(const QString &documentPath, const QString &mode,
                                          const ExistingFileDecision &decision,

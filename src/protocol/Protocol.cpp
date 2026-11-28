@@ -165,3 +165,46 @@ void Protocol::goTo(ProtocolStep *toGo) {
 void Protocol::addEmptyAction(QString name) {
     _undoSteps->append(new ProtocolStep(name));
 }
+
+ProtocolStep *Protocol::joinLastUndoSteps(int count, QString description) {
+    if (_currentStep || count < 1 || count > _undoSteps->size()) {
+        return nullptr;
+    }
+    if (count == 1) {
+        return _undoSteps->last();
+    }
+    const int first = int(_undoSteps->size()) - count;
+    ProtocolStep *joined = new ProtocolStep(description, _undoSteps->last()->image());
+    for (int i = first; i < _undoSteps->size(); i++) {
+        // oldest first: released, the newest items are undone first
+        joined->takeItems(_undoSteps->at(i));
+        delete _undoSteps->at(i);
+    }
+    _undoSteps->erase(_undoSteps->begin() + first, _undoSteps->end());
+    _undoSteps->append(joined);
+
+    // the steps the list widgets show are gone
+    emit protocolChanged();
+    emit actionFinished();
+    return joined;
+}
+
+void Protocol::clearRedoSteps() {
+    dropRedoSteps(int(_redoSteps->size()));
+}
+
+void Protocol::dropRedoSteps(int count) {
+    count = qMin(count, int(_redoSteps->size()));
+    if (count < 1) {
+        return;
+    }
+    // the front of the list was undone first: recorded last, redone last
+    for (int i = 0; i < count; i++) {
+        delete _redoSteps->at(i);
+    }
+    _redoSteps->erase(_redoSteps->begin(), _redoSteps->begin() + count);
+
+    // the steps the list widgets show are gone
+    emit protocolChanged();
+    emit actionFinished();
+}

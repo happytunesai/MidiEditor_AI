@@ -32,8 +32,11 @@ constexpr int kProviderRole  = Qt::UserRole + 1;
 constexpr int kModelIdRole   = Qt::UserRole + 2;
 constexpr int kIsWildcardRole = Qt::UserRole + 3;
 
-const char *kProviders[] = {"openai", "openrouter", "gemini", "anthropic", "ollama", "custom"};
-const char *kProviderLabels[] = {"OpenAI", "OpenRouter", "Gemini", "Claude", "Ollama", "Custom"};
+// "chatgpt" is OpenAI through the ChatGPT plan: its own binding namespace
+// ("chatgpt:<model>"), with a fallback to "openai:<model>" in
+// PromptProfileStore::resolveForModel so an OpenAI binding covers both.
+const char *kProviders[] = {"openai", "chatgpt", "openrouter", "gemini", "anthropic", "ollama", "custom"};
+const char *kProviderLabels[] = {"OpenAI", "OpenAI (ChatGPT plan)", "OpenRouter", "Gemini", "Claude", "Ollama", "Custom"};
 constexpr int kProviderCount = int(sizeof(kProviders) / sizeof(kProviders[0]));
 static_assert(sizeof(kProviders) == sizeof(kProviderLabels),
               "every provider id needs its label");

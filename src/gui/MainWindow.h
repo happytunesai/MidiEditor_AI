@@ -41,6 +41,7 @@
 #endif
 
 // Forward declarations
+class DropOverlay;
 class QProgressDialog;
 class QTabBar;
 class QToolButton;
@@ -54,6 +55,7 @@ class MidiFile;
 class DocumentManager;
 class Document;
 class AutoSaveScheduler;
+class UntitledBackupStore;
 
 #ifdef FLUIDSYNTH_SUPPORT
 struct ExportOptions;
@@ -82,6 +84,12 @@ class AutoUpdater;
 class UpdateAvailableDialog;
 class PostUpdateDialog;
 class MidiPilotWidget;
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+class MidiCreatorWidget;
+class ResourceMonitorWidget;
+class TranscribeWidget;
+class SongPlanWidget;
+#endif
 class MidiVisualizerWidget;
 class LyricVisualizerWidget;
 class McpToggleWidget;
@@ -161,6 +169,98 @@ public:
      * \return The currently loaded MidiFile, or nullptr if none
      */
     MidiFile *getFile();
+
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    /**
+     * \brief MidiCreator: opens generated MIDI as a
+     *        new untitled tab (the cloneCurrentDocument() pattern).
+     * \return The new document, or nullptr with \a error set - no message
+     *         box: agent and MCP calls land here too.
+     */
+    MidiFile *openGeneratedDocument(const QByteArray &smf, const QString &title,
+                                    QString *error = nullptr, const QString &model = QString());
+    /** The title its tab shows (a generated or transcribed document has one of
+     *  its own while it has no file yet); else documentTabTitle(). */
+    QString documentShownTitle(MidiFile *f) const;
+
+    /** \brief Shows the MidiCreator dock prepared to continue the selection. */
+    void showMidiCreatorForSelection();
+
+    /** \brief Shows the MidiCreator dock prepared to continue from \a tick. */
+    void showMidiCreatorAtTick(int tick);
+
+    /** \brief MidiPilot in Creator mode, prepared to write the selected
+     *         notes' bars anew (the user describes how). */
+    void regenerateWithMidiPilot();
+
+    /** \brief MidiPilot in Creator mode, prepared to write bars from the bar
+     *         of \a tick on. */
+    void continueWithMidiPilotAtTick(int tick);
+
+    /** \brief Shows the MidiCreator dock prepared to give the selected notes
+     *         new pitches (a native Orpheus model). */
+    void showMidiCreatorRepitch();
+
+    /** \brief MidiPilot's Creator runs on \a document (nullptr = on any):
+     *         its model writes, or its variants wait for the pick. */
+    bool creatorPickWaiting(MidiFile *document = nullptr) const;
+
+    /** \brief Brings the Creator's pick window back (its Close only hides it). */
+    void showCreatorPickWindow();
+
+    /** \brief Empty, or why entries that need a model on this PC cannot work
+     *         (a build without ONNX Runtime) - for their tool tips. */
+    QString localModelRefusal() const;
+
+    /** \brief Shows the Transcribe tab (a recording to MIDI); with \a audioPath
+     *         that file is put into its file field, without one the file
+     *         dialog opens. */
+    void showTranscribe(const QString &audioPath = QString());
+
+    /** \brief Empty, or the sentence that says why the generator features
+     *         (MidiCreator, Song Plan, Transcribe, Creator mode) are refused
+     *         right now: a live collaboration session is running. For the
+     *         surfaces that only know this window (the piano roll's menus). */
+    QString generatorRefusal() const;
+
+    /** \brief \a document is a transcription: the Transcribe tab's last result,
+     *         or a file a transcription here wrote its markers into - its
+     *         right-click menu offers the transcription's entries. */
+    bool isTranscription(MidiFile *document) const;
+
+    /** \brief \a document is the transcription whose quieter notes "Select
+     *         Unsure" picks (its last result, made with several readings). */
+    bool hasUnsureTranscribedNotes(MidiFile *document) const;
+
+    /** \brief The Transcribe tab's "Select Unsure" from elsewhere (the piano
+     *         roll's right-click menu); what it did shows in the status bar. */
+    void selectUnsureTranscribedNotes();
+
+    /** \brief The check of \a document (nullptr = the active one) against a
+     *         recording, as a window that needs no AI provider; the measures
+     *         \a fromMeasure - \a toMeasure (0 = from the start / to the end)
+     *         and \a trackIndex (-1 = every track) preset as its scope.
+     *         Refused during a live collaboration session. */
+    void checkAgainstRecording(MidiFile *document = nullptr, int fromMeasure = 0, int toMeasure = 0,
+                               int trackIndex = -1);
+#endif
+
+    /** \brief Sends the active document's programs at its start to the MIDI
+     *         output again - after something else played other sounds on
+     *         its channels (a generated variant heard on its own). */
+    void resendChannelPrograms();
+
+    /**
+     * \brief Writes the auto-save backup of \a f now instead of waiting for
+     *        the next quiet moment - for a job that keeps editing a document
+     *        for minutes (a song built section by section) and has just
+     *        finished a step worth keeping.
+     *
+     * Does nothing when auto-save is switched off, when \a f has no unsaved
+     * changes or is not an open document, and while a variant is only placed
+     * in it for listening (the regular backup deals with that one).
+     */
+    void checkpointAutoSave(MidiFile *f);
 
     /**
      * \brief Lists all open documents (tabs) across both editor groups for
@@ -985,6 +1085,13 @@ public slots:
     void openConfigOnMidiPilotTab();
 
     /**
+     * \brief Opens Settings on the "MIDI Models" page (servers, Hugging Face
+     *  account, AI tools, device of the MidiCreator, Song Plan and Transcribe
+     *  tabs). Builds without the generator open the first page.
+     */
+    void openConfigOnMidiModelsTab();
+
+    /**
      * \brief Enables or disables the metronome.
      * \param enable True to enable metronome, false to disable
      */
@@ -1453,6 +1560,16 @@ private:
      * the pane under the cursor.
      */
     MatrixWidget *viewAtWindowPos(const QPoint &windowPos) const;
+    /** The file drop card over the editor area (or, split, the group a file opens in). */
+    void updateFileDropOverlay(const QMimeData *mime, const QPoint &windowPos);
+    void hideFileDropOverlay();
+    QWidget *fileDropArea(const QPoint &windowPos) const;
+    /** A file a drop opens as a tab: MIDI or one of the import formats. */
+    static bool opensAsDocument(const QString &path);
+    /** "The editor opens MIDI files ..." - for a file it does not open. */
+    static QString openableFilesText();
+    DropOverlay *_fileDropOverlay = nullptr;
+    QWidget *_fileDropArea = nullptr;  ///< where the card is shown now
 
     /** \brief Phase 28 (editor groups): highlight \a target group's container as
      *  the drop target (transparent border otherwise), or clear when nullptr.
@@ -1544,7 +1661,6 @@ private:
 
     /** \brief Phase 28: tab label for a file (basename, or "Untitled"). */
     QString documentTabTitle(MidiFile *f) const;
-
     /** \brief Re-sync a file's tab label + Document title to its current path
      *  (in whichever editor group holds it). Used after Save As renames a file. */
     void refreshDocumentTabTitle(MidiFile *f);
@@ -2040,6 +2156,27 @@ private:
     /** \brief Action to toggle MidiPilot visibility */
     QAction *_toggleMidiPilotAction;
 
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    /** \brief MidiCreator: a second tab inside the
+     *  MidiPilot dock - the MidiPilot toggle opens/closes both, the tab bar on
+     *  top switches between them. */
+    QTabWidget *_midiPilotTabs = nullptr;
+    MidiCreatorWidget *_midiCreatorWidget = nullptr;
+    SongPlanWidget *_songPlanWidget = nullptr;
+    /** A task manager for local models (CPU, memory, GPU, VRAM, the servers). */
+    ResourceMonitorWidget *_resourceMonitor = nullptr;
+    /** Audio transcription: a recording in, a MIDI tab out. */
+    TranscribeWidget *_transcribeWidget = nullptr;
+    /** The open "Check Against the Recording" window (one at a time). */
+    QPointer<QDialog> _transcribeCheckDialog;
+    /** Opens the MidiPilot dock on \a tab (the View menu's entries for its tabs). */
+    void showDockTab(QWidget *tab);
+    /** The right-click entries' way into MidiPilot's Creator mode: false -
+     *  with the reason in the status bar - when MidiPilot cannot take the
+     *  draft (no provider, a run still going, the chat kept). */
+    bool creatorPromptReady(const QString &draft, const QString &hint);
+#endif
+
 #ifdef FLUIDSYNTH_SUPPORT
     /** \brief Action to export audio */
     QAction *_exportAudioAction = nullptr;
@@ -2075,26 +2212,72 @@ private:
      *  Performance page is dropped). */
     AutoSaveScheduler *_autoSave = nullptr;
 
-    /** \brief Performs auto-save to a sidecar backup file */
+    /** \brief The backups of the documents that have no file of their own:
+     *  one backup file per document (see UntitledBackupStore). */
+    UntitledBackupStore *_untitledBackups = nullptr;
+
+    /** \brief Documents whose backup was put off because a variant was placed
+     *  in them for listening when it was due. It is written the moment the
+     *  variant is out again; one that is still waiting when the next backup
+     *  is due gets the variant taken out for it (performAutoSave()). */
+    QSet<MidiFile *> _backupOwed;
+
+    /** \brief Writes the backup of every open document with unsaved changes. */
     void performAutoSave();
 
     /** \brief Returns the auto-save backup path for the current file */
     QString autoSavePath() const;
 
-    /** \brief Auto-save path for a SPECIFIC document (multi-doc auto-save).
-     *  Untitled documents only map to the stable AppData path when they are
-     *  the active file (a background untitled would collide on it). */
+    /** \brief Auto-save path for a SPECIFIC document (multi-doc auto-save):
+     *  the sidecar next to a named document's file; for a document without a
+     *  file its own backup file in the untitled backup folder - whether it is
+     *  the active tab or not. */
     QString autoSavePathFor(MidiFile *f) const;
 
-    /** \brief Removes auto-save sidecar files and stops the timer (application
-     *  shutdown: every document was save-prompted). */
+    /** \brief True when \p f has a file on disk its backup can sit next to. */
+    static bool hasFileOnDisk(MidiFile *f);
+
+    /** \brief The id of \p f in the untitled backup folder; given out on
+     *  first use when \p create is set, else empty when it has none. The id
+     *  lives on the document, so it ends with it. */
+    QString untitledBackupId(MidiFile *f, bool create) const;
+
+    /** \brief Writes the backup of \p f when it has unsaved changes. The
+     *  caller makes sure no variant is placed in it for listening.
+     *  \return true when a backup was written. */
+    bool writeAutoSaveBackup(MidiFile *f);
+
+    /** \brief True while a variant is placed in \p f only for listening (always
+     *  false in a build without the generator). */
+    bool hasListeningVariant(MidiFile *f) const;
+
+    /** \brief Removes every backup of \p f: its sidecar and its untitled
+     *  backup. For a document that is closed - saved or discarded, its backup
+     *  must not be offered for recovery later. */
+    void discardAutoSaveBackup(MidiFile *f);
+
+    /** \brief Removes the backups of every open document and stops the timer
+     *  (the editor ends or restarts itself: every document was save-prompted). */
     void cleanupAutoSave();
 
     /** \brief Per-document cleanup after a successful save of \p f: removes the
      *  backup written for the path the document had BEFORE the save (\p
-     *  pathBeforeSave, empty = untitled slot) and stops the shared timer only
-     *  when no other open document is still dirty. */
+     *  pathBeforeSave) and its untitled backup, and stops the shared timer
+     *  only when no other open document is still dirty. */
     void cleanupAutoSaveFor(MidiFile *f, const QString &pathBeforeSave);
+
+    /** \brief Takes a variant that is only placed for listening (a pick that
+     *  still waits) back out of \p f, nullptr = out of every document - before
+     *  anything writes the document or asks whether to save it. The pick stays
+     *  open. No-op in a build without the generator. */
+    void takeBackListeningVariants(MidiFile *f = nullptr);
+
+    /** \brief A live collaboration session begins: the generator features are
+     *  refused for as long as it runs, so what is under way ends first - no
+     *  variant stays placed for listening, a waiting pick ends with none kept
+     *  and a running song build stops (it can be resumed afterwards). No-op in
+     *  a build without the generator. */
+    void settleGeneratorForLiveSession();
 
     /** \brief Phase 51: the per-document save core shared by the menu (save /
      *  saveas) and the AI tools - writes \p f to \p path and does the
@@ -2124,9 +2307,11 @@ private:
      *  messages about an AI document operation. */
     static QString aiActorLabel(const QString &source);
 
-    /** \brief Checks for leftover auto-save files on startup and offers recovery.
-     *  \return true if a document was actually recovered (and is now open), so
-     *  the caller must NOT also open a blank/initial document. */
+    /** \brief Checks for backups of untitled documents that a crash left
+     *  behind and offers to recover them - all of them, each into a tab of its
+     *  own next to whatever is already open.
+     *  \return true if at least one document was recovered (and is now open),
+     *  so the caller must NOT also open a blank document. */
     bool checkAutoSaveRecovery();
 };
 

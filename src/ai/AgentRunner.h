@@ -6,6 +6,8 @@
 #include <QJsonObject>
 #include <QStringList>
 
+#include <functional>
+
 #include "AgentToolPolicy.h"
 
 class AiClient;
@@ -26,7 +28,9 @@ class AgentRunner : public QObject {
     Q_OBJECT
 
 public:
-    enum class TaskType { Composition, Edit, Analysis, Repair };
+    /// Creator is not a result of classifyTask(): a run in MidiPilot's
+    /// Creator mode has it whatever the words of the request are.
+    enum class TaskType { Composition, Edit, Analysis, Repair, Creator };
 
     struct AgentWorkingState {
         QString goal;
@@ -44,6 +48,17 @@ public:
     static QString taskTypeName(TaskType taskType);
     static AgentWorkingState initialWorkingState(const QString &userMessage,
                                                  const QString &systemPrompt = QString());
+    /**
+     * \brief The working state a Creator run starts with.
+     *
+     * Its own state, not initialWorkingState() with a hint on top: that one
+     * classifies by words that the Creator's own prompt contains, so every
+     * Creator run counted as a composition and - for the models with the
+     * note-anchoring policy - was told every step to write note objects,
+     * while the mode's one rule is that the MIDI model writes them. It names
+     * only tools a Creator run has.
+     */
+    static AgentWorkingState creatorWorkingState(const QString &userMessage);
     static void updateWorkingStateFromToolResult(AgentWorkingState &state,
                                                  const QString &toolName,
                                                  const QJsonObject &args,
@@ -95,6 +110,15 @@ public:
      * next message on.
      */
     void setProfileDisallowsPitchBend(bool disallow);
+    /** MidiPilot's Creator mode for the next run(): the tool list is the
+     *  editor's reading tools plus write_passage (ToolSchemaOptions::creator),
+     *  and the run is ToolCaller::Creator to the tool executor. Set before
+     *  run(), like the profile flag above; ignored while a run is going. */
+    void setCreatorMode(bool creator)
+    {
+        if (!_running)
+            _creatorMode = creator;
+    }
 
     void cancel();
     bool isRunning() const;
@@ -161,6 +185,25 @@ private:
     void sendNextRequest();
     QJsonArray messagesForNextRequest() const;
     void processToolCalls(const QJsonObject &assistantMessage);
+
+    /**
+     * \brief Works through _toolBatch from _toolBatchIndex. An asynchronous
+     *        tool (ToolDefinitions::isAsyncTool) pauses the batch;
+     *        startAsyncToolCall()'s completion resumes it here.
+     */
+    void continueToolBatch();
+
+    /** \brief Starts an asynchronous tool call of the paused batch. */
+    void startAsyncToolCall(const QString &toolCallId, const QString &toolName,
+                            const QJsonObject &args);
+
+    /**
+     * \brief The shared end of one tool call: log, working state, step
+     *        signal, cancellation check, tool result message.
+     * \return False when the run was cancelled meanwhile (cleanup done).
+     */
+    bool finishToolCall(const QString &toolCallId, const QString &toolName,
+                        const QJsonObject &args, const QJsonObject &result);
     static QString buildStepLabel(const QString &toolName, const QJsonObject &args);
 
     /**
@@ -223,9 +266,19 @@ public:
     // be unit-tested directly (tests/test_agent_runner_state.cpp).
     enum class RetryKind { None, Malformed, MaxTokens, Empty, Network, ToolCallCutOff };
     static RetryKind classifyError(const QString &error);
-    static QString hintForRetry(RetryKind kind, const QString &rawError);
+    /// \a creatorMode: the hint for a Creator run. The general hints teach how
+    /// to split an insert_events call - a tool that run does not have, and
+    /// naming it there invites the model to write notes itself.
+    static QString hintForRetry(RetryKind kind, const QString &rawError,
+                                bool creatorMode = false);
 
 private:
+    /// Who this run is to the tool executor (see ToolCaller).
+    ToolCaller caller() const
+    {
+        return _creatorMode ? ToolCaller::Creator : ToolCaller::Agent;
+    }
+
     AiClient *_client;
     MidiFile *_file;
     MidiPilotWidget *_widget;
@@ -244,9 +297,12 @@ private:
 
     QJsonArray _messages;
     QJsonArray _tools;
+    /// The names in \c _tools - what a tool call of this run is checked
+    /// against before anything runs (rebuildToolSchemas() keeps both in step).
+    QStringList _toolNames;
     AgentWorkingState _workingState;
 
-    int _maxSteps;
+    int _maxSteps;  ///< 0 = no limit (AgentStepLimit)
     int _currentStep;
     bool _running;
     bool _cancelled;
@@ -269,6 +325,7 @@ private:
     // via setProfileDisallowsPitchBend() before each run() and AND-ed into
     // `_policy.allowPitchBendEvents`.
     bool _profileDisallowsPitchBend = false;
+    bool _creatorMode = false;
     // Counter of consecutive write-tool calls that produced an "incomplete
     // payload" rejection (e.g. only program_change / cc, no notes). Used by
     // `policy.boundedIncompleteWriteStop` to terminate the run with a clear
@@ -290,6 +347,13 @@ private:
     /// -1 = none, 0 = off, 1 = on. Applied only after the whole batch's tool
     /// results are appended.
     int _pendingFfxivMode = -1;
+
+    /// The tool calls of the assistant message being processed and the next
+    /// one to run - processed by index so an asynchronous tool can pause.
+    QJsonArray _toolBatch;
+    int _toolBatchIndex = 0;
+    /// Cancels the asynchronous tool the batch waits for (empty when none).
+    std::function<void()> _cancelAsyncTool;
 
     QMetaObject::Connection _responseConn;
     QMetaObject::Connection _errorConn;

@@ -46,6 +46,16 @@
             ]
         },
         {
+            title: 'Generate & Transcribe',
+            pages: [
+                { href: 'midicreator.html',      icon: '🎼', name: 'MidiCreator' },
+                { href: 'song-plan.html',        icon: '📝', name: 'Song Plan' },
+                { href: 'transcribe.html',       icon: '🎧', name: 'Transcribe' },
+                { href: 'native-models.html',    icon: '📦', name: 'Models on This PC' },
+                { href: 'resource-monitor.html', icon: '📈', name: 'Monitor' }
+            ]
+        },
+        {
             title: 'Collaboration',
             pages: [
                 { href: 'collaboration.html',     icon: '🤝', name: 'Overview' },

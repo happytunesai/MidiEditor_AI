@@ -120,11 +120,14 @@ static QString keySeqToString(const QKeySequence &seq) {
 }
 
 QStringList KeybindsSettingsWidget::getActionOrder() const {
-    // Define menu order: File, Edit, Tools (subdivided), View, Playback, MIDI
+    // Define menu order: File, Edit, Tools (subdivided), View, Playback, MIDI.
+    // Some ids exist only in some builds (the generator's actions): loadActions()
+    // skips every id the main window's action map does not have, so they can be
+    // listed here unconditionally.
     QStringList order;
-    
+
     // File menu
-    order << "new" << "open" << "save" << "save_as" << "quit";
+    order << "new" << "open" << "save" << "save_as" << "transcribe_audio" << "quit";
     
     // Edit menu
     order << "undo" << "redo" << "select_all"
@@ -155,7 +158,9 @@ QStringList KeybindsSettingsWidget::getActionOrder() const {
     
     // View menu
     order << "zoom_hor_out" << "zoom_hor_in" << "zoom_ver_out" << "zoom_ver_in"
-          << "zoom_std" << "zoom_fit" << "reset_view";
+          << "zoom_std" << "zoom_fit" << "reset_view"
+          << "toggle_midipilot"
+          << "show_song_plan" << "show_midicreator" << "show_transcribe" << "show_monitor";
     
     // Playback menu
     order << "play_stop" << "play" << "pause" << "record" << "stop"

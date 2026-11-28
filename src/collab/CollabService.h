@@ -159,13 +159,17 @@ public:
      *
      * Called by PrApply for every event it creates. The tag drives the
      * MatrixWidget highlight overlay and the hover tooltip. Tags are
-     * session-only — they're cleared on file load/unload (see Plan §9.5
+     * session-only — they're cleared on file load/unload and when a
+     * document closes, but not when a known document is merely activated
+     * again (a tab switch) (see Plan §9.5
      * "Not a snapshot store"). The map keys are raw MidiEvent pointers;
      * the values never participate in pointer dereference, so a stale
      * pointer (event later deleted) is harmless — it just won't be
      * found by future lookups.
      */
     void registerEventAuthor(MidiEvent *event, const QString &author);
+    /** \brief Same, for an event of \a file (which need not be the active one). */
+    void registerEventAuthor(MidiFile *file, MidiEvent *event, const QString &author);
 
     /**
      * \brief Return the author tagged for \a event, or empty string.
@@ -378,9 +382,12 @@ private:
     QString _pendingMergeMessage;
 
     // Session-only event-author tags for the highlight overlay. Cleared
-    // on file load/unload. Pointers are never dereferenced; a stale
+    // on file load/unload and in forgetFile(), kept across a tab switch.
+    // Pointers are never dereferenced; a stale
     // pointer (deleted event) just won't be found by future lookups.
-    QHash<MidiEvent *, QString> _eventAuthor;
+    // Per document: a tab that opens, closes or reloads drops only its own
+    // marks, never those of the other open documents.
+    QHash<MidiFile *, QHash<MidiEvent *, QString>> _eventAuthor;
 
     // Phase 9.5i transport-agnostic sessionId → midi-path cache. Built
     // lazily on the first findFileBySessionId() call by scanning

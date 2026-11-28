@@ -51,6 +51,7 @@
 #include <QSettings>
 #include <QMenu>
 #include <QContextMenuEvent>
+#include <QPointer>
 #include <climits>
 #include <cmath>
 
@@ -141,6 +142,11 @@ namespace {
 inline bool sidOrMidiPlaying() {
     return MidiPlayer::isPlaying() || SidAudioPlayer::instance()->isPlaying();
 }
+// A document plays (the MIDI player or the SID player): not a generated variant
+// heard on its own (MidiPlayer::playDetached), whose time is not this document's.
+inline bool documentPlaying() {
+    return MidiPlayer::playsDocument() || SidAudioPlayer::instance()->isPlaying();
+}
 inline int playbackTimeMs() {
     return SidAudioPlayer::instance()->isPlaying()
                ? SidAudioPlayer::instance()->positionMs()
@@ -150,6 +156,10 @@ inline int playbackTimeMs() {
 
 void MatrixWidget::timeMsChanged(int ms, bool ignoreLocked) {
     if (!file)
+        return;
+    // the player's time while a variant plays on its own is the variant's: the view
+    // stays where it is (a call that positions the view on purpose passes ignoreLocked)
+    if (!ignoreLocked && MidiPlayer::isPlaying() && !documentPlaying())
         return;
 
     int x = xPosOfMs(ms);
@@ -782,7 +792,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
         painter->setPen(_cachedForegroundColor);
     }
 
-    if (sidOrMidiPlaying()) {
+    if (documentPlaying()) {
         painter->setPen(_cachedPlaybackCursorColor);
         int x = xPosOfMs(playbackTimeMs());
         if (x >= lineNameWidth) {
@@ -809,7 +819,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
     }
 
     // paint the pauseTick of file if >= 0
-    if (!MidiPlayer::isPlaying() && midiFile()->pauseTick() >= startTick && midiFile()->pauseTick() <= endTick) {
+    if (!MidiPlayer::playsDocument() && midiFile()->pauseTick() >= startTick && midiFile()->pauseTick() <= endTick) {
         int x = xPosOfMs(msOfTick(midiFile()->pauseTick()));
 
         QPointF points[3] = {
@@ -1674,11 +1684,13 @@ void MatrixWidget::mouseMoveEvent(QMouseEvent *event) {
 
     // Only feed the tool coordinates from the pane that is the active tool AND
     // document target (see toolTargetMatchesDocument).
-    if (!MidiPlayer::isPlaying() && Tool::currentTool() && toolTargetMatchesDocument()) {
+    // Document playback blocks editing; a variant heard on its own does not
+    // (MidiPlayer::playDetached): the user may go on working meanwhile.
+    if (!MidiPlayer::playsDocument() && Tool::currentTool() && toolTargetMatchesDocument()) {
         Tool::currentTool()->move(qRound(event->position().x()), qRound(event->position().y()));
     }
 
-    if (!MidiPlayer::isPlaying()) {
+    if (!MidiPlayer::playsDocument()) {
         update();
     }
 }
@@ -1817,7 +1829,7 @@ void MatrixWidget::mousePressEvent(QMouseEvent *event) {
     // still works because audio playback stays local per the design.
     // toolTargetMatchesDocument(): a pane whose document the host refused to
     // activate must not drive the tool - it would edit the OTHER document.
-    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::isPlaying() && Tool::currentTool()
+    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::playsDocument() && Tool::currentTool()
         && mouseInRect(ToolArea) && (!isRightClick || ctrlHeld)) {
         // mouseMoveEvent feeds the tool only while this pane already IS the
         // target, so a press that follows a pointer crossing from another pane
@@ -1830,7 +1842,7 @@ void MatrixWidget::mousePressEvent(QMouseEvent *event) {
                 update();
             }
         }
-    } else if (enabled && (!MidiPlayer::isPlaying()) && (mouseInRect(PianoArea))) {
+    } else if (enabled && (!MidiPlayer::playsDocument()) && (mouseInRect(PianoArea))) {
         foreach(int key, pianoKeys.keys()) {
             bool inRect = mouseInRect(pianoKeys.value(key));
             if (inRect) {
@@ -1851,7 +1863,7 @@ void MatrixWidget::mouseReleaseEvent(QMouseEvent *event) {
     // pending state to release — but the conditional guards against a
     // press-while-unlocked → lock-flipped → release-while-locked race
     // (e.g. host yanks the hat mid-drag).
-    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::isPlaying() && Tool::currentTool()
+    if (!_editingLocked && toolTargetMatchesDocument() && !MidiPlayer::playsDocument() && Tool::currentTool()
         && mouseInRect(ToolArea) && (!isRightRelease || ctrlHeld)) {
         if (Tool::currentTool()->release()) {
             if (enabled) {
@@ -2464,6 +2476,33 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             rulerMenu.addSeparator();
             QAction *fitAct = rulerMenu.addAction(tr("Zoom to Fit"));
             connect(fitAct, &QAction::triggered, host, &MainWindow::zoomToFit);
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+            // MidiCreator: continue the music from
+            // the clicked position - the timeline is the spatial target.
+            rulerMenu.addSeparator();
+            const int clickedTick = file->tick(msOfXPos(event->pos().x()));
+            QAction *creatorAct = rulerMenu.addAction(tr("Continue from Here with MidiCreator..."));
+            connect(creatorAct, &QAction::triggered, host,
+                    [host, clickedTick]() { host->showMidiCreatorAtTick(clickedTick); });
+            // Not offered while the generator is refused (a live session).
+            const bool generatorFree = host->generatorRefusal().isEmpty();
+            creatorAct->setEnabled(generatorFree);
+            // ... or described in words: MidiPilot's Creator mode - only with
+            // an AI provider set up, like "Ask MidiPilot about the selection":
+            // without one the entry would promise what it cannot do
+            if (host->isMidiPilotUsable()) {
+                QAction *pilotAct = rulerMenu.addAction(tr("Continue from Here with MidiPilot..."));
+                connect(pilotAct, &QAction::triggered, host,
+                        [host, clickedTick]() { host->continueWithMidiPilotAtTick(clickedTick); });
+                pilotAct->setEnabled(generatorFree);
+            }
+            // The Creator's pick window only hides when it is closed: the
+            // timeline it writes into brings it back.
+            if (host->creatorPickWaiting(file)) {
+                QAction *pickAct = rulerMenu.addAction(tr("Show Pick Window (MidiPilot Creator)"));
+                connect(pickAct, &QAction::triggered, host, &MainWindow::showCreatorPickWindow);
+            }
+#endif
             rulerMenu.exec(event->globalPos());
         }
         event->accept();
@@ -2478,6 +2517,26 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     // ends the propagation cleanly. (See OpenGLMatrixWidget::contextMenuEvent.)
     Selection *fileSel = Selection::forFile(file);
     if (!file || !fileSel || fileSel->selectedEvents().isEmpty()) {
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+        // A transcription's notes are the spatial target of its own commands: they work
+        // with nothing selected (the whole song), without the Transcribe tab or MidiPilot.
+        if (file && hostWindow->isTranscription(file)) {
+            QMenu transcriptionMenu(this);
+            if (hostWindow->hasUnsureTranscribedNotes(file)) {
+                QAction *unsureAct = transcriptionMenu.addAction(tr("Select Unsure Notes"));
+                connect(unsureAct, &QAction::triggered, hostWindow, &MainWindow::selectUnsureTranscribedNotes);
+            }
+            // Guarded: MCP requests run in the menu's event loop, and a
+            // close_document can delete the document before an entry is chosen.
+            const QPointer<MidiFile> document(file);
+            QAction *checkAct = transcriptionMenu.addAction(tr("Check Against the Recording..."));
+            connect(checkAct, &QAction::triggered, hostWindow, [hostWindow, document]() {
+                if (document) hostWindow->checkAgainstRecording(document.data());
+            });
+            checkAct->setEnabled(hostWindow->generatorRefusal().isEmpty());
+            transcriptionMenu.exec(event->globalPos());
+        }
+#endif
         event->accept();
         return;
     }
@@ -2513,6 +2572,69 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *askAiAct = menu.addAction(tr("Ask MidiPilot about the selection"));
         connect(askAiAct, &QAction::triggered, mw, &MainWindow::askMidiPilotAboutSelection);
     }
+#ifdef MIDIEDITOR_GENERATOR_ENABLED
+    // MidiCreator: the selection as the prompt.
+    QAction *creatorAct = menu.addAction(tr("Continue Selection with MidiCreator..."));
+    connect(creatorAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorForSelection);
+    // ... and new pitches for it from Orpheus on this PC (inpainting)
+    QAction *repitchAct = menu.addAction(tr("Re-pitch Selection with Orpheus..."));
+    connect(repitchAct, &QAction::triggered, mw, &MainWindow::showMidiCreatorRepitch);
+    // Not offered while the generator is refused (a live session).
+    const bool generatorFree = mw->generatorRefusal().isEmpty();
+    creatorAct->setEnabled(generatorFree);
+    // Re-pitching runs only with a model on this PC: a build without ONNX
+    // Runtime shows the entry disabled, and its tool tip says why.
+    const QString noLocalModels = mw->localModelRefusal();
+    repitchAct->setEnabled(generatorFree && noLocalModels.isEmpty());
+    if (!noLocalModels.isEmpty()) {
+        repitchAct->setToolTip(noLocalModels);
+        menu.setToolTipsVisible(true);
+    }
+    // ... or its bars written anew, described in words (MidiPilot's Creator
+    // mode) - only with an AI provider set up, as "Ask MidiPilot" above
+    if (mw->isMidiPilotUsable()) {
+        QAction *regenerateAct = menu.addAction(tr("Regenerate These Bars with MidiPilot..."));
+        connect(regenerateAct, &QAction::triggered, mw, &MainWindow::regenerateWithMidiPilot);
+        regenerateAct->setEnabled(generatorFree);
+    }
+    if (mw->creatorPickWaiting(file)) {
+        QAction *pickAct = menu.addAction(tr("Show Pick Window (MidiPilot Creator)"));
+        connect(pickAct, &QAction::triggered, mw, &MainWindow::showCreatorPickWindow);
+    }
+    // A transcription: its unsure notes, and the check against the recording with the
+    // selected notes' measures - and their track, when they are all on one - as the scope.
+    if (mw->isTranscription(file)) {
+        menu.addSeparator();
+        if (mw->hasUnsureTranscribedNotes(file)) {
+            QAction *unsureAct = menu.addAction(tr("Select Unsure Notes"));
+            connect(unsureAct, &QAction::triggered, mw, &MainWindow::selectUnsureTranscribedNotes);
+        }
+        int firstTick = -1, lastTick = -1, trackIndex = -2;
+        for (MidiEvent *ev : fileSel->selectedEvents()) {
+            NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
+            if (!on) continue;
+            firstTick = firstTick < 0 ? on->midiTime() : qMin(firstTick, on->midiTime());
+            lastTick = qMax(lastTick, on->midiTime());
+            const int number = on->track() ? on->track()->number() : -1;
+            trackIndex = trackIndex == -2 ? number : (trackIndex == number ? trackIndex : -1);
+        }
+        int fromMeasure = 0, toMeasure = 0;
+        if (firstTick >= 0) {
+            int s = 0, e = 0; // measure() needs real sinks for both
+            fromMeasure = file->measure(firstTick, &s, &e);
+            toMeasure = file->measure(lastTick, &s, &e);
+        }
+        // Guarded like the menu above: the document can be closed while the
+        // menu is open.
+        const QPointer<MidiFile> document(file);
+        const int scopeTrack = trackIndex < 0 ? -1 : trackIndex;
+        QAction *checkAct = menu.addAction(tr("Check Selection Against the Recording..."));
+        connect(checkAct, &QAction::triggered, mw, [mw, document, fromMeasure, toMeasure, scopeTrack]() {
+            if (document) mw->checkAgainstRecording(document.data(), fromMeasure, toMeasure, scopeTrack);
+        });
+        checkAct->setEnabled(generatorFree);
+    }
+#endif
 
     menu.addSeparator();
 
@@ -2537,6 +2659,14 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
 
     menu.addSeparator();
 
+    // The track and channel entries carry INDEXES of this document, and the
+    // host applies them to its active document when one is chosen. MCP
+    // requests run in the menu's event loop: a close_document or
+    // switch_document can make another document the active one meanwhile,
+    // where the index names another track or none (a null track crashed
+    // the next repaint). Such an entry then does nothing.
+    const QPointer<MidiFile> menuFile(file);
+    auto stillMenuFile = [mw, menuFile]() { return menuFile && mw->getFile() == menuFile.data(); };
     // Move to Track submenu
     QMenu *trackMenu = menu.addMenu(tr("Move to Track"));
     // Eye icons indicate which tracks/channels are currently visible in the
@@ -2553,8 +2683,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = trackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->moveSelectedEventsToTrack(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->moveSelectedEventsToTrack(a);
         });
     }
 
@@ -2572,8 +2702,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = channelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->moveSelectedEventsToChannel(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->moveSelectedEventsToChannel(a);
         });
     }
 
@@ -2588,8 +2718,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = copyTrackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->copySelectedEventsToTrack(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->copySelectedEventsToTrack(a);
         });
     }
 
@@ -2606,8 +2736,8 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         QAction *a = copyChannelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);
-        connect(a, &QAction::triggered, this, [mw, a]() {
-            mw->copySelectedEventsToChannel(a);
+        connect(a, &QAction::triggered, this, [mw, a, stillMenuFile]() {
+            if (stillMenuFile()) mw->copySelectedEventsToChannel(a);
         });
     }
 
