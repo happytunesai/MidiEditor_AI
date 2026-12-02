@@ -55,6 +55,25 @@ unless an entry says it graduated.
   tab (audio to MIDI), MidiPilot's Creator mode (bars regenerated from a
   selection), and models that run on this PC - see the 3.0.0 section of the
   [CHANGELOG](CHANGELOG.md).
+* **Graphics cards without CUDA for the models on this PC** - today the models
+  run on the processor or on an NVIDIA card (CUDA). Asked for in
+  [issue #16](https://github.com/happytunesai/MidiEditor_AI/issues/16) as a
+  Vulkan backend, for integrated Intel graphics among others. ONNX Runtime has
+  no Vulkan execution provider. Tried outside the editor (2026-11-30):
+  - DirectML (any DirectX 12 card on Windows): every model loads, but in a real
+    generation loop it is not faster than the processor - the step time grows
+    with the key/value cache.
+  - [onnx-vulkan-rs](https://github.com/automataIA/onnx-vulkan-rs), an
+    out-of-tree Vulkan plugin for ONNX Runtime: builds on Windows and computes
+    the same results, but does not take the attention node of the Orpheus export,
+    so the attention stays on the processor and several variants at once are
+    slower than without it.
+  - Not tried: WebGPU, and writing a model's forward pass on ggml (the library
+    behind llama.cpp, with a Vulkan backend that is fast on integrated Intel
+    graphics) - a second inference runtime next to ONNX Runtime, one port per
+    model family.
+
+  A dead end for now; it stays here until the options change.
 * **MCP client side** - MidiEditor AI is an MCP server today; consuming
   external MCP servers as tool sources inside an agent run (e.g. Hugging Face
   Spaces) would require a client side that does not exist yet. Long-term idea
