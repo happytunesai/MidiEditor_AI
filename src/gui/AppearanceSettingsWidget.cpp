@@ -16,9 +16,12 @@
 #include <QMessageBox>
 #include <QScrollArea>
 #include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QSignalBlocker>
 
 #include "Appearance.h"
 #include "../AppLanguage.h"
+#include "LanguagesDialog.h"
 #include "SettingsDialog.h"
 #include "MainWindow.h"
 
@@ -47,29 +50,26 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     int row = 0;
 
     // Interface language (Phase 54). Each language is listed by its own name,
-    // the setting holds the locale (item data), never the shown text.
+    // the setting holds the locale (item data), never the shown text. English
+    // is built in; other languages come from the Languages dialog (downloaded
+    // from the release) or are put into the languages folder by hand.
     layout->addWidget(new QLabel(tr("Language"), content), row, 0, 1, 1);
-    QComboBox *languageCombo = new QComboBox(content);
-    // "English" is the source language's own name - deliberately not tr().
-    languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
-    const QStringList locales = AppLanguage::availableLocales();
-    for (const QString &locale : locales) {
-        languageCombo->addItem(AppLanguage::nativeName(locale), locale);
-    }
-    const QString configuredLocale = AppLanguage::resolveLocale(
-        AppLanguage::configuredLanguage(), locales);
-    const int languageIndex = configuredLocale.isEmpty() ? 0 : languageCombo->findData(configuredLocale);
-    languageCombo->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
-    languageCombo->setEnabled(!locales.isEmpty());
-    connect(languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-        [languageCombo](int index) {
-            AppLanguage::setConfiguredLanguage(languageCombo->itemData(index).toString());
-        });
-    layout->addWidget(languageCombo, row, 1, 1, 1);
+    QWidget *languageRow = new QWidget(content);
+    QHBoxLayout *languageLayout = new QHBoxLayout(languageRow);
+    languageLayout->setContentsMargins(0, 0, 0, 0);
+    _languageCombo = new QComboBox(languageRow);
+    rebuildLanguageCombo();
+    connect(_languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &AppearanceSettingsWidget::languageChosen);
+    languageLayout->addWidget(_languageCombo, 1);
+    QPushButton *languagesButton = new QPushButton(tr("Languages..."), languageRow);
+    languagesButton->setToolTip(tr("Download or remove interface languages"));
+    connect(languagesButton, &QPushButton::clicked, this, &AppearanceSettingsWidget::openLanguagesDialog);
+    languageLayout->addWidget(languagesButton);
+    layout->addWidget(languageRow, row, 1, 1, 1);
     row++;
     QLabel *languageNote = new QLabel(tr("The language changes at the next start."), content);
     languageNote->setWordWrap(true);
-    languageNote->setEnabled(!locales.isEmpty());
     layout->addWidget(languageNote, row, 1, 1, 1);
     row++;
 
@@ -390,6 +390,79 @@ void AppearanceSettingsWidget::styleChanged(const QString &style) {
     Appearance::forceColorRefresh();
     refreshColors(); // Also refresh this widget's colors immediately
     update();
+}
+
+void AppearanceSettingsWidget::rebuildLanguageCombo() {
+    if (!_languageCombo) {
+        return;
+    }
+    const QSignalBlocker block(_languageCombo);
+    _languageCombo->clear();
+    // "English" is the source language's own name - deliberately not tr().
+    _languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    const QStringList locales = AppLanguage::availableLocales();
+    for (const QString &locale : locales) {
+        _languageCombo->addItem(AppLanguage::nativeName(locale), locale);
+    }
+    const QString configuredLocale = AppLanguage::resolveLocale(AppLanguage::configuredLanguage(), locales);
+    const int index = configuredLocale.isEmpty() ? 0 : _languageCombo->findData(configuredLocale);
+    _languageCombo->setCurrentIndex(index >= 0 ? index : 0);
+    _languageCombo->setEnabled(!locales.isEmpty());
+}
+
+void AppearanceSettingsWidget::languageChosen(int index) {
+    const QString value = _languageCombo->itemData(index).toString();
+    AppLanguage::setConfiguredLanguage(value);
+    const QString locale = value == QLatin1String("en") ? QString() : value;
+    if (locale == AppLanguage::installedLocale()) {
+        return;  // back to the language in use: nothing to restart for
+    }
+    offerLanguageRestart(this, tr("The interface changes to %1 when the editor restarts.")
+                                   .arg(_languageCombo->itemText(index)));
+}
+
+void AppearanceSettingsWidget::openLanguagesDialog() {
+    LanguagesDialog dialog(this);
+    connect(&dialog, &LanguagesDialog::languageInstalled, this, [this, &dialog](const QString &locale) {
+        // Downloaded to be used: it becomes the interface language from the next start
+        AppLanguage::setConfiguredLanguage(locale);
+        rebuildLanguageCombo();
+        offerLanguageRestart(&dialog, tr("%1 is installed and chosen as the interface language. It is used "
+                                         "when the editor restarts.")
+                                          .arg(AppLanguage::nativeName(locale)));
+    });
+    connect(&dialog, &LanguagesDialog::languageRemoved, this, [this, &dialog](const QString &locale) {
+        if (AppLanguage::configuredLanguage() == locale) {
+            AppLanguage::setConfiguredLanguage(QStringLiteral("en"));
+        }
+        rebuildLanguageCombo();
+        if (AppLanguage::installedLocale() == locale) {
+            offerLanguageRestart(&dialog, tr("The interface returns to English when the editor restarts."));
+        }
+    });
+    dialog.exec();
+    // a file put into the folder by hand (Open folder) is listed as well
+    rebuildLanguageCombo();
+}
+
+void AppearanceSettingsWidget::offerLanguageRestart(QWidget *parent, const QString &text) {
+    QMessageBox box(parent);
+    box.setWindowTitle(tr("Language"));
+    box.setIcon(QMessageBox::Information);
+    box.setText(text);
+    QPushButton *now = box.addButton(tr("Restart now"), QMessageBox::AcceptRole);
+    box.addButton(tr("Later"), QMessageBox::RejectRole);
+    box.setDefaultButton(now);
+    box.exec();
+    if (box.clickedButton() != now) {
+        return;
+    }
+    // The theme change's restart: every unsaved document is asked about (Cancel
+    // keeps the editor running), the open tabs come back after the restart.
+    SettingsDialog *dlg = qobject_cast<SettingsDialog *>(window());
+    if (dlg && dlg->mainWindow()) {
+        dlg->mainWindow()->restartForThemeChange();
+    }
 }
 
 void AppearanceSettingsWidget::themeChanged(int index) {

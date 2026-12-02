@@ -173,6 +173,23 @@ public slots:
     void themeChanged(int index);
 
 private:
+    /** Fills the Language combo with English and the installed languages and
+     *  selects the configured one (Phase 54). */
+    void rebuildLanguageCombo();
+
+    /** The Language combo changed: store it, offer the restart. */
+    void languageChosen(int index);
+
+    /** Opens the Languages dialog (download, remove, open folder). */
+    void openLanguagesDialog();
+
+    /** "Restart now" / "Later" for a language change: Restart now uses the
+     *  editor's own restart (unsaved documents are asked about first). */
+    void offerLanguageRestart(QWidget *parent, const QString &text);
+
+    /** \brief The interface language combo (item data: the locale, "en" for English) */
+    QComboBox *_languageCombo = nullptr;
+
     /** \brief List of channel color items */
     QList<NamedColorWidgetItem *> _channelItems;
 
