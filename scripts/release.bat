@@ -121,13 +121,33 @@ REM holds prompts and answers), the user's own system prompts and, after a start
 REM portable mode, the settings with the API keys (config\, portable.txt) and the
 REM ChatGPT sign-in (chatgpt_session.bin). None of it belongs into a release - the
 REM editor fetches runtime, models and SoundFonts on demand.
-robocopy "build\bin" "%RELEASE_DIR%" /E /XF "onnxruntime*.dll" "*.log" "*.log.*" "*.log_*" "system_prompts.json" "portable.txt" "chatgpt_session.bin" /XD "%CD%\build\bin\models" "%CD%\build\bin\runtime" "%CD%\build\bin\soundfonts" "%CD%\build\bin\config" /NFL /NDL /NJH /NJS /NP >nul
+robocopy "build\bin" "%RELEASE_DIR%" /E /XF "onnxruntime*.dll" "*.log" "*.log.*" "*.log_*" "system_prompts.json" "portable.txt" "chatgpt_session.bin" /XD "%CD%\build\bin\models" "%CD%\build\bin\runtime" "%CD%\build\bin\soundfonts" "%CD%\build\bin\config" "%CD%\build\bin\translations" /NFL /NDL /NJH /NJS /NP >nul
 REM robocopy: 0-7 are its ways of saying it worked, 8 and above are failures
 if %ERRORLEVEL% geq 8 (
     echo ERROR: Copying the build output failed.
     popd
     pause
     exit /b 1
+)
+REM Interface languages: the .qm files the build compiled from translations\*.ts and
+REM Qt's qtbase_<locale>.qm for them - nothing else from build\bin\translations (a
+REM windeployqt run without --no-translations leaves all of Qt's qt_*.qm there).
+if exist "build\bin\translations" (
+    robocopy "build\bin\translations" "%RELEASE_DIR%\translations" "midieditor_*.qm" "qtbase_*.qm" /NFL /NDL /NJH /NJS /NP >nul
+    if errorlevel 8 (
+        echo ERROR: Copying the interface languages failed.
+        popd
+        pause
+        exit /b 1
+    )
+)
+for %%T in (translations\midieditor_*.ts) do (
+    if /i not "%%~nT"=="midieditor_en" if not exist "%RELEASE_DIR%\translations\%%~nT.qm" (
+        echo ERROR: The interface language %%~nT is missing - build the editor first.
+        popd
+        pause
+        exit /b 1
+    )
 )
 if exist "%RELEASE_DIR%\onnxruntime*.dll" (
     echo ERROR: ONNX Runtime DLLs in the release folder - a release must not bundle them.

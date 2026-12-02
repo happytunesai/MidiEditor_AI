@@ -37,10 +37,19 @@ New-Item -ItemType Directory -Force $fresh | Out-Null
 # folder has collected.
 $skipFiles = @('onnxruntime*.dll', '*.log', '*.log.*', '*.log_*', 'system_prompts.json', 'portable.txt',
                'chatgpt_session.bin')
-$skipDirs = @('models', 'runtime', 'soundfonts', 'config') | ForEach-Object { Join-Path $source $_ }
+$skipDirs = @('models', 'runtime', 'soundfonts', 'config', 'translations') | ForEach-Object { Join-Path $source $_ }
 & robocopy $source $fresh /E /XF $skipFiles /XD $skipDirs /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) {
     Write-Error "Copying the build output failed (robocopy $LASTEXITCODE)."
+}
+# Interface languages as release.bat takes them: the editor's .qm files and Qt's
+# qtbase_<locale>.qm, not other Qt .qm files an older deploy left in build\bin.
+$sourceTranslations = Join-Path $source 'translations'
+if (Test-Path $sourceTranslations) {
+    & robocopy $sourceTranslations (Join-Path $fresh 'translations') 'midieditor_*.qm' 'qtbase_*.qm' /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        Write-Error "Copying the interface languages failed (robocopy $LASTEXITCODE)."
+    }
 }
 
 # Portable mode: settings and data next to this exe. A settings file that is

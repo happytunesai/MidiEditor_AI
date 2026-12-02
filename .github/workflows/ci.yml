@@ -86,6 +86,16 @@ jobs:
           fetch-depth: ${{ steps.detect.outputs.is_release == 'true' && 0 || 1 }}
           submodules: recursive
 
+      - name: "\U0001F310 Check language files"
+        shell: pwsh
+        run: |
+          # Language files come in as pull requests: every translation is checked
+          # against the source catalog (placeholders, plural forms, tags and links,
+          # accelerators, whitespace, length) before anything is built from it.
+          & python scripts/check_translations.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "- [x] **Languages** - language files checked" >> $env:GITHUB_STEP_SUMMARY
+
       - name: "\U0001F4E6 Install Qt 6.5"
         uses: jurplel/install-qt-action@v4
         with:
@@ -257,10 +267,18 @@ jobs:
           if (Test-Path LICENSE)      { Copy-Item LICENSE      build\bin\ }
           if (Test-Path README.md)    { Copy-Item README.md    build\bin\ }
           if (Test-Path CHANGELOG.md) { Copy-Item CHANGELOG.md build\bin\ }
+          # Interface languages: build\bin\translations holds the .qm files the
+          # build compiled from the checked .ts files, plus Qt's qtbase_<locale>.qm
+          # for them (windeployqt above stays at --no-translations). The upload
+          # below takes build\bin as a whole - here every language is confirmed.
+          $tsFiles = @(Get-ChildItem translations\midieditor_*.ts -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'midieditor_en.ts' })
+          foreach ($ts in $tsFiles) {
+            if (-not (Test-Path "build\bin\translations\$($ts.BaseName).qm")) { throw "Interface language missing in the package: $($ts.BaseName).qm" }
+          }
           # The package must not carry a runtime: the editor loads one from its
           # own folder as it is, without the checksum test.
           if (Test-Path build\bin\onnxruntime*.dll) { throw "ONNX Runtime DLLs in the package - the release must not bundle them" }
-          "- [x] **Package** - Qt deployed, runtime assets + docs bundled" >> $env:GITHUB_STEP_SUMMARY
+          "- [x] **Package** - Qt deployed, runtime assets + docs bundled, $($tsFiles.Count) interface language(s)" >> $env:GITHUB_STEP_SUMMARY
 
       - name: "\u2B06\uFE0F Upload artifact"
         uses: actions/upload-artifact@v7
