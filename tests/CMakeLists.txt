@@ -3409,6 +3409,27 @@ else()
 endif()
 
 # -----------------------------------------------------------------------------
+# test_language_manifest
+# -----------------------------------------------------------------------------
+# The languages a release offers for download (src/LanguageManifest, Phase 54):
+# URLs and redirects, the strict file names, every way a manifest can be wrong,
+# the SHA-256 check, the state of a language (installed, update available,
+# installed by hand) and what Remove deletes. No network, no GUI.
+add_executable(test_language_manifest
+    test_language_manifest.cpp
+    ../src/LanguageManifest.cpp
+    ../src/AppLanguage.cpp
+    ../src/AppPaths.cpp
+)
+target_link_libraries(test_language_manifest PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME LanguageManifest COMMAND test_language_manifest)
+if(WIN32)
+    get_target_property(_qt_core_loc_manifest Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir_manifest "${_qt_core_loc_manifest}" DIRECTORY)
+    set_tests_properties(LanguageManifest PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_manifest};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
 # The language file check (scripts/check_translations.py, Phase 54)
 # -----------------------------------------------------------------------------
 # CheckTranslations: the checker's own unit tests (a good file, one bad file
