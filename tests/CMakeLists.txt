@@ -3381,6 +3381,33 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     endif()
 endif()
 
+# -----------------------------------------------------------------------------
+# test_app_language
+# -----------------------------------------------------------------------------
+# The interface language loader (src/AppLanguage, Phase 54): which files are
+# listed, what install() loads, the fallback to English and the refusal of
+# names outside midieditor_<locale>.qm. The .qm files are compiled at test time
+# with Qt's lrelease, so the test needs the Linguist tools.
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(TARGET Qt6::lrelease)
+    add_executable(test_app_language
+        test_app_language.cpp
+        ../src/AppLanguage.cpp
+        ../src/AppPaths.cpp
+    )
+    target_compile_definitions(test_app_language PRIVATE
+        MIDIEDITOR_LRELEASE_PATH="$<TARGET_FILE:Qt6::lrelease>")
+    target_link_libraries(test_app_language PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME AppLanguage COMMAND test_app_language)
+    if(WIN32)
+        get_target_property(_qt_core_loc_lang Qt6::Core LOCATION)
+        get_filename_component(_qt_bin_dir_lang "${_qt_core_loc_lang}" DIRECTORY)
+        set_tests_properties(AppLanguage PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_lang};$ENV{PATH}")
+    endif()
+else()
+    message(STATUS "test_app_language skipped: Qt's Linguist tools (lrelease) not found")
+endif()
+
 # The rotary knob (src/gui/KnobWidget): value grid, drag, wheel, keys, typing.
 # KNOB_PREVIEW_DIR set: renders a panel of knobs there as PNGs.
 add_executable(test_knob_widget

@@ -18,6 +18,7 @@
 #include <QVBoxLayout>
 
 #include "Appearance.h"
+#include "../AppLanguage.h"
 #include "SettingsDialog.h"
 #include "MainWindow.h"
 
@@ -44,6 +45,33 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
 
     // === Settings first (most used) ===
     int row = 0;
+
+    // Interface language (Phase 54). Each language is listed by its own name,
+    // the setting holds the locale (item data), never the shown text.
+    layout->addWidget(new QLabel(tr("Language"), content), row, 0, 1, 1);
+    QComboBox *languageCombo = new QComboBox(content);
+    // "English" is the source language's own name - deliberately not tr().
+    languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    const QStringList locales = AppLanguage::availableLocales();
+    for (const QString &locale : locales) {
+        languageCombo->addItem(AppLanguage::nativeName(locale), locale);
+    }
+    const QString configuredLocale = AppLanguage::resolveLocale(
+        AppLanguage::configuredLanguage(), locales);
+    const int languageIndex = configuredLocale.isEmpty() ? 0 : languageCombo->findData(configuredLocale);
+    languageCombo->setCurrentIndex(languageIndex >= 0 ? languageIndex : 0);
+    languageCombo->setEnabled(!locales.isEmpty());
+    connect(languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+        [languageCombo](int index) {
+            AppLanguage::setConfiguredLanguage(languageCombo->itemData(index).toString());
+        });
+    layout->addWidget(languageCombo, row, 1, 1, 1);
+    row++;
+    QLabel *languageNote = new QLabel(tr("The language changes at the next start."), content);
+    languageNote->setWordWrap(true);
+    languageNote->setEnabled(!locales.isEmpty());
+    layout->addWidget(languageNote, row, 1, 1, 1);
+    row++;
 
     // Theme selection
     layout->addWidget(new QLabel("Theme"), row, 0, 1, 1);

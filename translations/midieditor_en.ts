@@ -727,9 +727,6 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
         <source>Claude declined this request (refusal, category: %1). Rephrase the request or pick another model.</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>AnthropicMessages::StreamAccumulator</name>
     <message>
         <source>The connection closed before the answer was complete.</source>
         <translation type="unfinished"></translation>
@@ -756,6 +753,14 @@ Your current file will be saved and reopened automatically.</source>
     </message>
     <message>
         <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Language</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language changes at the next start.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -10422,9 +10427,6 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
         <source>For the graphics card: an NVIDIA card with a current driver, the CUDA Toolkit 12.x (developer.nvidia.com/cuda-downloads - version 12, not 13) and cuDNN 9 for CUDA 12 (developer.nvidia.com/cudnn-downloads); the editor finds them in their install folders.</source>
         <translation type="unfinished"></translation>
     </message>
-</context>
-<context>
-    <name>NativeDevice::CudaStatus</name>
     <message>
         <source>%1, CUDA %2</source>
         <translation type="unfinished"></translation>
