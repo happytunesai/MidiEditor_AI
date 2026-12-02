@@ -31,12 +31,12 @@ TimeSignatureDialog::TimeSignatureDialog(MidiFile *file, int measure, int measur
     icon->setFixedSize(80, 80);
     layout->addWidget(icon, 0, 0, 3, 1);
 
-    QLabel *title = new QLabel("<h3>Edit Time Signature</h3>", this);
+    QLabel *title = new QLabel(tr("<h3>Edit Time Signature</h3>"), this);
     layout->addWidget(title, 0, 1, 1, 2);
     title->setStyleSheet("color: black");
 
     // Beats
-    QLabel *beatsLabel = new QLabel("Number of Beats:");
+    QLabel *beatsLabel = new QLabel(tr("Number of Beats:"));
     _beats = new QSpinBox();
     _beats->setMinimum(1);
     _beats->setValue(4);
@@ -45,7 +45,7 @@ TimeSignatureDialog::TimeSignatureDialog(MidiFile *file, int measure, int measur
     layout->addWidget(_beats, 1, 2, 1, 1);
 
     // beattype
-    QLabel *beatTypeLabel = new QLabel("Beat Type:");
+    QLabel *beatTypeLabel = new QLabel(tr("Beat Type:"));
     _beatType = new QComboBox();
     for (int i = 0; i < 5; i++) {
         _beatType->addItem(QString::number((int) std::pow(2, i)));
@@ -56,17 +56,17 @@ TimeSignatureDialog::TimeSignatureDialog(MidiFile *file, int measure, int measur
     layout->addWidget(_beatType, 2, 2, 1, 1);
 
     // Use new Meter....
-    QLabel *untilLabel = new QLabel("Use new Time Signature...");
+    QLabel *untilLabel = new QLabel(tr("Use new Time Signature..."));
     layout->addWidget(untilLabel, 3, 1, 1, 2);
     QButtonGroup *rangeGroup = new QButtonGroup;
 
     // End of song
-    _endOfPiece = new QRadioButton("... Until End of Song");
+    _endOfPiece = new QRadioButton(tr("... Until End of Song"));
     layout->addWidget(_endOfPiece, 4, 1, 1, 2);
     rangeGroup->addButton(_endOfPiece);
 
     // until next change
-    _untilNextMeterChange = new QRadioButton("... Until Next Time Signature");
+    _untilNextMeterChange = new QRadioButton(tr("... Until Next Time Signature"));
     _untilNextMeterChange->setChecked(true);
     layout->addWidget(_untilNextMeterChange, 5, 1, 1, 2);
     rangeGroup->addButton(_untilNextMeterChange);
@@ -76,9 +76,9 @@ TimeSignatureDialog::TimeSignatureDialog(MidiFile *file, int measure, int measur
     layout->addWidget(f, 9, 0, 1, 3);
 
     // Accept / Break button
-    QPushButton *breakButton = new QPushButton("Cancel");
+    QPushButton *breakButton = new QPushButton(tr("Cancel"));
     connect(breakButton, SIGNAL(clicked()), this, SLOT(hide()));
-    QPushButton *acceptButton = new QPushButton("Accept");
+    QPushButton *acceptButton = new QPushButton(tr("Accept"));
     connect(acceptButton, SIGNAL(clicked()), this, SLOT(accept()));
 
     layout->addWidget(breakButton, 10, 1, 1, 1);
@@ -89,7 +89,7 @@ void TimeSignatureDialog::accept() {
     bool ok;
     int numerator = _beats->text().toInt(&ok);
     if (!ok) {
-        QMessageBox::information(this, "Error", "Cannot read input field for number of beats.");
+        QMessageBox::information(this, tr("Error"), tr("Cannot read input field for number of beats."));
         return;
     }
     int denum = _beatType->currentIndex();
@@ -124,7 +124,7 @@ void TimeSignatureDialog::accept() {
         }
         if ((tickFromNextChangeEvent - _startTickOfMeasure) % newEvent->ticksPerMeasure() != 0) {
             // alert
-            QMessageBox::information(this, "Error", "The next Time Signature Event would not be on Downbeat.");
+            QMessageBox::information(this, tr("Error"), tr("The next Time Signature Event would not be on Downbeat."));
             delete newEvent;
             return;
         }

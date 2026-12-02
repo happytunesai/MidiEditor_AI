@@ -929,6 +929,48 @@ set_target_properties(MidiEditorAI PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
 )
 
+# ---- UI translations (translations/*.ts -> <build>/translations/*.qm) ----
+# Every .ts file in translations/ is compiled with lrelease and copied next to
+# the executable. Adding a language only means adding a .ts file plus a
+# re-configure; the runtime lists whatever midieditor_<locale>.qm is present.
+set(TRANSLATIONS_SOURCE_DIR "${CMAKE_SOURCE_DIR}/translations")
+file(GLOB TRANSLATION_TS_FILES "${TRANSLATIONS_SOURCE_DIR}/*.ts")
+if(TRANSLATION_TS_FILES)
+    find_program(LRELEASE_EXECUTABLE NAMES lrelease HINTS ${Qt6_DIR}/../../../bin)
+    if(LRELEASE_EXECUTABLE)
+        set(TRANSLATION_OUT_DIR "${CMAKE_BINARY_DIR}/translations")
+        foreach(ts_file ${TRANSLATION_TS_FILES})
+            get_filename_component(ts_name "${ts_file}" NAME_WE)
+            set(qm_file "${TRANSLATION_OUT_DIR}/${ts_name}.qm")
+            add_custom_command(
+                OUTPUT "${qm_file}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${TRANSLATION_OUT_DIR}"
+                COMMAND "${LRELEASE_EXECUTABLE}" "${ts_file}" -qm "${qm_file}"
+                DEPENDS "${ts_file}"
+                COMMENT "Compiling translation ${ts_name}.qm"
+                VERBATIM)
+            list(APPEND TRANSLATION_QM_FILES "${qm_file}")
+        endforeach()
+        add_custom_target(translations ALL DEPENDS ${TRANSLATION_QM_FILES})
+        add_dependencies(MidiEditorAI translations)
+        # Keep the .qm files beside the executable even when only a translation
+        # changed (POST_BUILD would not run because the target is not relinked).
+        add_custom_target(translations_deploy ALL
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/bin/translations"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${TRANSLATION_OUT_DIR}" "${CMAKE_BINARY_DIR}/bin/translations"
+            DEPENDS translations
+            COMMENT "Deploying translations next to the executable")
+        add_custom_command(TARGET MidiEditorAI POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${TRANSLATION_OUT_DIR}"
+                "$<TARGET_FILE_DIR:MidiEditorAI>/translations"
+            COMMENT "Copying translations next to the executable")
+    else()
+        message(WARNING "lrelease not found - translations/*.ts will not be compiled")
+    endif()
+endif()
+
 # Qt deployment for development builds (Windows only)
 if(WIN32)
     find_program(WINDEPLOYQT_EXECUTABLE windeployqt HINTS ${Qt6_DIR}/../../../bin)

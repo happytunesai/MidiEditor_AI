@@ -257,7 +257,7 @@ bool NewNoteTool::release() {
                 currentProtocol()->startNewAction(QObject::tr("Create Text Event"), image());
                 event = new TextEvent(16, track);
                 TextEvent *textEvent = (TextEvent *) event;
-                textEvent->setText("New Text Event");
+                textEvent->setText(QObject::tr("New Text Event"));
                 textEvent->setType(TextEvent::getTypeForNewEvents());
                 int startMs = matrixWidget->msOfXPos(xPos);
                 int startTick = file()->tick(startMs);

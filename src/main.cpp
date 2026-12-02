@@ -32,6 +32,7 @@
 #include "LoggingConfig.h"
 #include "AppPaths.h"
 #include "DpiEnvOverrides.h"
+#include "UiLanguage.h"
 
 #include <QDateTime>
 #include <QFile>
@@ -438,6 +439,12 @@ int main(int argc, char *argv[]) {
     // Warnings, matching Qt's own default.
     LoggingConfig::applyFromSettings();
     qInfo() << "MidiEditor AI" << a.applicationVersion() << "starting up";
+
+    // UI localization: install translations/midieditor_<locale>.qm before any
+    // widget is created (the language setting applies from the next start).
+    // --lang=xx and MIDIEDITOR_LANGUAGE override the stored setting, which
+    // lets translators preview a .qm without touching the settings.
+    UiLanguage::install(&a);
 
     a.setAttribute(Qt::AA_CompressHighFrequencyEvents, true);
     a.setAttribute(Qt::AA_CompressTabletEvents, true);

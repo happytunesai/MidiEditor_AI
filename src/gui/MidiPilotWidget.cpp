@@ -756,7 +756,7 @@ void MidiPilotWidget::setupUi() {
     mainLayout->setSpacing(4);
 
     // === Context Bar (top, compact) ===
-    _contextLabel = new QLabel("No file loaded", this);
+    _contextLabel = new QLabel(tr("No file loaded"), this);
     _contextLabel->setStyleSheet("font-size: 11px; color: gray; padding: 2px 4px;");
     _contextLabel->setWordWrap(true);
     mainLayout->addWidget(_contextLabel);
@@ -822,7 +822,7 @@ void MidiPilotWidget::setupUi() {
     setupLayout->setSpacing(8);
     setupLayout->addStretch(1);
 
-    QLabel *setupTitle = new QLabel("Welcome to MidiPilot", _setupWidget);
+    QLabel *setupTitle = new QLabel(tr("Welcome to MidiPilot"), _setupWidget);
     setupTitle->setStyleSheet("font-size: 14px; font-weight: bold;");
     setupTitle->setAlignment(Qt::AlignCenter);
     setupLayout->addWidget(setupTitle);
@@ -839,7 +839,7 @@ void MidiPilotWidget::setupUi() {
     setupLayout->addWidget(setupDesc);
     _setupDescLabel = setupDesc;
 
-    QPushButton *openSettings = new QPushButton("Open Settings", _setupWidget);
+    QPushButton *openSettings = new QPushButton(tr("Open Settings"), _setupWidget);
     openSettings->setFixedWidth(150);
     connect(openSettings, &QPushButton::clicked, this, [this]() {
         // On the plan, land on the account card - that is what is missing.
@@ -924,7 +924,7 @@ void MidiPilotWidget::setupUi() {
     newChatBtn->setIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/tool/new_chat.png"));
     newChatBtn->setIconSize(QSize(18, 18));
     newChatBtn->setFixedSize(28, 28);
-    newChatBtn->setToolTip("New Chat — clear current conversation");
+    newChatBtn->setToolTip(tr("New Chat — clear current conversation"));
     newChatBtn->setFlat(true);
     connect(newChatBtn, &QPushButton::clicked, this, &MidiPilotWidget::onNewChat);
     inputBtnLayout->addWidget(newChatBtn);
@@ -933,18 +933,18 @@ void MidiPilotWidget::setupUi() {
     historyBtn->setIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/tool/history.png"));
     historyBtn->setIconSize(QSize(18, 18));
     historyBtn->setFixedSize(28, 28);
-    historyBtn->setToolTip("Conversation history");
+    historyBtn->setToolTip(tr("Conversation history"));
     historyBtn->setFlat(true);
     connect(historyBtn, &QPushButton::clicked, this, &MidiPilotWidget::showHistoryMenu);
     inputBtnLayout->addWidget(historyBtn);
 
     // Mode selector (Simple / Agent / Creator)
     _modeCombo = new QComboBox(this);
-    _modeCombo->addItem("Simple", "simple");
-    _modeCombo->addItem("Agent", "agent");
+    _modeCombo->addItem(tr("Simple"), "simple");
+    _modeCombo->addItem(tr("Agent"), "agent");
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     // the MIDI model writes the notes, the language model steers it, the user picks
-    _modeCombo->addItem("Creator", "creator");
+    _modeCombo->addItem(tr("Creator"), "creator");
 #endif
 
     // Compile-time gate for the experimental "Agent (PR)" mode (Phase 9.3).
@@ -959,7 +959,7 @@ void MidiPilotWidget::setupUi() {
 #define MIDIPILOT_EXPERIMENTAL_AGENT_PR 0
 
 #if defined(MIDIEDITOR_COLLAB_ENABLED) && MIDIPILOT_EXPERIMENTAL_AGENT_PR
-    _modeCombo->addItem("Agent (PR)", "agent_pr");
+    _modeCombo->addItem(tr("Agent (PR)"), "agent_pr");
 #endif
 
     _modeCombo->setToolTip(tr("Simple: single-shot edits\n"
@@ -991,7 +991,7 @@ void MidiPilotWidget::setupUi() {
     _sendButton->setIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/tool/play.png"));
     _sendButton->setIconSize(QSize(18, 18));
     _sendButton->setFixedSize(28, 28);
-    _sendButton->setToolTip("Send");
+    _sendButton->setToolTip(tr("Send"));
     _sendButton->setFlat(true);
     connect(_sendButton, &QPushButton::clicked, this, &MidiPilotWidget::onSendMessage);
     inputBtnLayout->addWidget(_sendButton);
@@ -1000,7 +1000,7 @@ void MidiPilotWidget::setupUi() {
     _stopButton->setIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/tool/stop.png"));
     _stopButton->setIconSize(QSize(18, 18));
     _stopButton->setFixedSize(28, 28);
-    _stopButton->setToolTip("Stop Agent");
+    _stopButton->setToolTip(tr("Stop Agent"));
     _stopButton->setFlat(true);
     _stopButton->setVisible(false);
     connect(_stopButton, &QPushButton::clicked, this, [this]() {
@@ -1031,7 +1031,7 @@ void MidiPilotWidget::setupUi() {
     _statusDots->setText(QString::fromUtf8("\u25CF")); // ●
     statusLayout->addWidget(_statusDots);
 
-    _statusLabel = new QLabel("Ready", this);
+    _statusLabel = new QLabel(tr("Ready"), this);
     _statusLabel->setStyleSheet(
         "font-weight: bold; font-size: 12px; color: #2E7D32;");
     statusLayout->addWidget(_statusLabel);
@@ -1138,7 +1138,7 @@ void MidiPilotWidget::setupUi() {
     footerLayout->setContentsMargins(4, 2, 4, 2);
     footerLayout->setSpacing(6);
 
-    _ffxivCheck = new QCheckBox("FFXIV", this);
+    _ffxivCheck = new QCheckBox(tr("FFXIV"), this);
     _ffxivCheck->setToolTip("Enable FFXIV Bard Performance mode — constrains output to game rules\n"
                             "(C3-C6 range, monophonic, max 8 tracks, FFXIV instrument names)");
     _ffxivCheck->setStyleSheet("font-size: 11px;");
@@ -1264,7 +1264,7 @@ void MidiPilotWidget::setupUi() {
 
     QPushButton *settingsBtn = new QPushButton(QChar(0x2699), this); // ⚙
     settingsBtn->setFixedSize(20, 20);
-    settingsBtn->setToolTip("Settings");
+    settingsBtn->setToolTip(tr("Settings"));
     settingsBtn->setFlat(true);
     settingsBtn->setStyleSheet("font-size: 14px;");
     QMenu *settingsMenu = new QMenu(settingsBtn);
@@ -1653,7 +1653,7 @@ void MidiPilotWidget::onModelsFetchFailed(const QString &scope, const QString &e
 
 void MidiPilotWidget::refreshContext() {
     if (!_file) {
-        _contextLabel->setText("No file loaded");
+        _contextLabel->setText(tr("No file loaded"));
         return;
     }
 
@@ -6196,7 +6196,7 @@ void MidiPilotWidget::loadPresetForFile(const QString &midiPath) {
 
 void MidiPilotWidget::savePresetForFile() {
     if (!_file) {
-        QMessageBox::warning(this, "Save AI Preset", "No file is currently open.");
+        QMessageBox::warning(this, tr("Save AI Preset"), tr("No file is currently open."));
         return;
     }
 
@@ -6245,7 +6245,7 @@ void MidiPilotWidget::savePresetForFile() {
     QString presetPath = filePath + QStringLiteral(".midipilot.json");
     QFile f(presetPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        QMessageBox::warning(this, "Save AI Preset",
+        QMessageBox::warning(this, tr("Save AI Preset"),
             QString("Could not write preset file:\n%1").arg(presetPath));
         return;
     }

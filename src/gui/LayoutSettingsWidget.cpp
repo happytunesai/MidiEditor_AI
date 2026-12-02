@@ -159,18 +159,18 @@ void LayoutSettingsWidget::setupUI() {
     mainLayout->setSpacing(10);
 
     // Enable customize toolbar checkbox
-    _enableCustomizeCheckbox = new QCheckBox("Enable Customize Toolbar", this);
-    _enableCustomizeCheckbox->setToolTip("Enable this to customize individual actions and their order. When disabled, uses ideal default layouts.");
+    _enableCustomizeCheckbox = new QCheckBox(tr("Enable Customize Toolbar"), this);
+    _enableCustomizeCheckbox->setToolTip(tr("Enable this to customize individual actions and their order. When disabled, uses ideal default layouts."));
     connect(_enableCustomizeCheckbox, SIGNAL(toggled(bool)), this, SLOT(customizeToolbarToggled(bool)));
     mainLayout->addWidget(_enableCustomizeCheckbox);
 
     // Row mode selection
-    QGroupBox *rowModeGroup = new QGroupBox("Toolbar Layout", this);
+    QGroupBox *rowModeGroup = new QGroupBox(tr("Toolbar Layout"), this);
     rowModeGroup->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     QVBoxLayout *rowModeLayout = new QVBoxLayout(rowModeGroup);
 
-    _singleRowRadio = new QRadioButton("Single row (compact)", rowModeGroup);
-    _doubleRowRadio = new QRadioButton("Double row (larger icons with text)", rowModeGroup);
+    _singleRowRadio = new QRadioButton(tr("Single row (compact)"), rowModeGroup);
+    _doubleRowRadio = new QRadioButton(tr("Double row (larger icons with text)"), rowModeGroup);
 
     rowModeLayout->addWidget(_singleRowRadio);
     rowModeLayout->addWidget(_doubleRowRadio);
@@ -182,7 +182,7 @@ void LayoutSettingsWidget::setupUI() {
 
     // Toolbar Icon Size
     QHBoxLayout *iconSizeLayout = new QHBoxLayout();
-    QLabel *iconSizeLabel = new QLabel("Toolbar Icon Size:", this);
+    QLabel *iconSizeLabel = new QLabel(tr("Toolbar Icon Size:"), this);
     iconSizeLayout->addWidget(iconSizeLabel);
 
     _iconSizeSpinBox = new QSpinBox(this);
@@ -203,7 +203,7 @@ void LayoutSettingsWidget::setupUI() {
     customizationLayout->setContentsMargins(0, 0, 0, 0);
 
     // Actions list - split for two-row mode
-    QLabel *actionsLabel = new QLabel("Toolbar Actions (drag to reorder):", _customizationWidget);
+    QLabel *actionsLabel = new QLabel(tr("Toolbar Actions (drag to reorder):"), _customizationWidget);
     customizationLayout->addWidget(actionsLabel);
 
     // Create horizontal layout for split view
@@ -211,7 +211,7 @@ void LayoutSettingsWidget::setupUI() {
 
     // Left side - main actions list
     QVBoxLayout *leftLayout = new QVBoxLayout();
-    QLabel *firstRowLabel = new QLabel("Row 1:", _customizationWidget);
+    QLabel *firstRowLabel = new QLabel(tr("Row 1:"), _customizationWidget);
     firstRowLabel->setStyleSheet("font-weight: bold;");
     leftLayout->addWidget(firstRowLabel);
 
@@ -223,7 +223,7 @@ void LayoutSettingsWidget::setupUI() {
 
     // Right side - second row (initially hidden)
     QVBoxLayout *rightLayout = new QVBoxLayout();
-    _secondRowLabel = new QLabel("Row 2:", _customizationWidget);
+    _secondRowLabel = new QLabel(tr("Row 2:"), _customizationWidget);
     _secondRowLabel->setStyleSheet("font-weight: bold;");
     rightLayout->addWidget(_secondRowLabel);
 
@@ -243,7 +243,7 @@ void LayoutSettingsWidget::setupUI() {
     customizationLayout->addLayout(_actionsLayout);
 
     // Reset button
-    _resetButton = new QPushButton("Reset to Default", _customizationWidget);
+    _resetButton = new QPushButton(tr("Reset to Default"), _customizationWidget);
     connect(_resetButton, SIGNAL(clicked()), this, SLOT(resetToDefault()));
     customizationLayout->addWidget(_resetButton);
 
