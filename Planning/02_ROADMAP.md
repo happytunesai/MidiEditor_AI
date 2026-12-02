@@ -15223,6 +15223,28 @@ the feature (no RS256 verifier).
   places (about 15 MB, and a second set of plugins next to the exe), or keep it as the way back to the
   FFmpeg decoder (`QT_MEDIA_BACKEND=ffmpeg`).
 
+**Phase 54: Languages for the interface (planned for 3.x; issue #20, 2026-12-01)**
+* Asked for with a complete Simplified Chinese translation of 2.5.4 on offer. Decision: Qt's own translation
+  system, no placeholder or JSON layer - about 4100 texts already go through `tr()`, around 160 are still
+  hard-coded. `lupdate` on the 3.0.0 sources gives 3737 source texts in 117 contexts, 36 with plural forms,
+  about 29400 words.
+* Groundwork (ours, before any translation is merged):
+  - `translations/midieditor_<locale>.ts`, generated without line numbers (`lupdate src -ts ... -locations
+    none`) by one script for every language; `lrelease` in the build; the `.qm` files and Qt's own
+    `qtbase_<locale>.qm` in the package (CI, release.bat, the fresh copy) - windeployqt runs with
+    `--no-translations` today.
+  - A language setting (Settings, applied at the next start), read before the interface is built and from the
+    right settings file in portable mode; QTranslator for the editor and for Qt's own texts.
+  - The hard-coded texts into `tr()`; the classes whose `tr()` calls have no translation context (lupdate:
+    "lacks Q_OBJECT macro" - AnthropicMessages, ChatGptResponses, GeneratedSplice, GeneratorAccount, MidiSnippet,
+    ModelChoice, NativeDevice, UsageGraph and a few more) get one.
+  - An audit of every place that compares, stores or parses a displayed text (instrument and controller names,
+    combo box texts used as values, status texts tools pass on) - these break once the text is translated.
+  - What stays English: everything the AI reads (tool descriptions, tool results, system prompts - not in `tr()`
+    today), log lines, the manual.
+* Contributions: one `.ts` file per language as a pull request against `main`, no code; texts a release adds
+  appear in English until they are translated. First one announced: zh_CN.
+
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
 * Attachments: a size cap over the whole conversation that is sent (today 14 MB per message).
