@@ -8,6 +8,9 @@ also runs alone: python tests/test_check_translations.py
 import importlib.util
 import io
 import contextlib
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -127,7 +130,7 @@ class CheckTranslationsTest(unittest.TestCase):
     def test_good_file_passes(self):
         problems, stats = self.check(ts(GOOD))
         self.assertEqual(problems, [])
-        self.assertEqual(stats, {"translated": 8, "unfinished": 0, "total": 8})
+        self.assertEqual(stats, {"translated": 8, "unfinished": 0, "total": 8, "filled": 8, "unknown": 0})
 
     def test_unfinished_and_empty_are_counted_not_failed(self):
         messages = with_message("Open", '<source>Open</source><translation type="unfinished"></translation>')
@@ -135,7 +138,8 @@ class CheckTranslationsTest(unittest.TestCase):
                            '<translation type="unfinished">Takt</translation>')
         problems, stats = self.check(ts(messages))
         self.assertEqual(problems, [])
-        self.assertEqual(stats, {"translated": 6, "unfinished": 2, "total": 8})
+        # "Bar" is marked unfinished but has a text: lrelease builds it, so it is filled
+        self.assertEqual(stats, {"translated": 6, "unfinished": 2, "total": 8, "filled": 7, "unknown": 0})
 
     def test_obsolete_and_vanished_are_skipped(self):
         messages = dict(GOOD)
@@ -355,6 +359,89 @@ class CheckTranslationsTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(ct.main([str(good), str(bad), "--catalog", catalog]), 1)
         self.assertIn('midieditor_fr.ts: [MainWindow] "Open": placeholders differ', out.getvalue())
+
+    def run_main(self, args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = ct.main(args)
+        return code, out.getvalue()
+
+    def test_main_cannot_run_is_exit_code_2(self):
+        good = self.dir / "midieditor_de.ts"
+        good.write_text(ts(GOOD), encoding="utf-8")
+        catalog = str(self.dir / "midieditor_en.ts")
+        code, out = self.run_main([str(good), "--catalog", str(self.dir / "missing_en.ts")])
+        self.assertEqual(code, 2)
+        self.assertIn("the source catalog is missing", out)
+        code, out = self.run_main([str(self.dir / "midieditor_it.ts"), "--catalog", catalog])
+        self.assertEqual(code, 2)
+        self.assertIn("no such file", out)
+        broken = self.dir / "broken_en.ts"
+        broken.write_text("<TS><context>", encoding="utf-8")
+        code, out = self.run_main([str(good), "--catalog", str(broken)])
+        self.assertEqual(code, 2)
+        self.assertIn("cannot be used", out)
+
+    # --- --compatible: a file made for another version ----------------------------------------
+
+    def test_compatible_counts_texts_the_catalog_does_not_have(self):
+        messages = dict(GOOD)
+        messages["Newer"] = "<source>A text of a newer version</source><translation>Neuer Text</translation>"
+        messages["Newer2"] = "<source>Another new text %1</source><translation>Noch einer %1</translation>"
+        content = ts(messages)
+        problems, _ = self.check(content)
+        self.assertEqual(len([p for p in problems if "not in the source catalog" in p]), 2)
+        path = self.dir / "midieditor_de.ts"
+        problems, stats = ct.check_file(path, self.catalog, compatible=True)
+        self.assertEqual(problems, [])
+        self.assertEqual(stats["unknown"], 2)
+        self.assertEqual(stats["filled"], 8)
+
+    def test_compatible_keeps_every_other_rule(self):
+        messages = with_message("Save", "<source>Save %1 as %L2</source><translation>%1 speichern</translation>")
+        messages["Newer"] = "<source>A text of a newer version</source><translation>Neu</translation>"
+        self.check(ts(messages))
+        problems, stats = ct.check_file(self.dir / "midieditor_de.ts", self.catalog, compatible=True)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("placeholders differ", problems[0])
+        self.assertEqual(stats["unknown"], 1)
+        # an older file: catalog texts it lacks are simply not translated
+        older = {k: v for k, v in GOOD.items() if k not in ("Lines", "Bar")}
+        problems, stats = self.check(ts(older))
+        self.assertEqual(problems, [])
+        self.assertEqual(stats["filled"], 6)
+
+    def test_compatible_on_the_command_line(self):
+        messages = dict(GOOD)
+        messages["Newer"] = "<source>A text of a newer version</source><translation>Neu</translation>"
+        path = self.dir / "midieditor_de.ts"
+        path.write_text(ts(messages), encoding="utf-8")
+        catalog = str(self.dir / "midieditor_en.ts")
+        code, out = self.run_main([str(path), "--catalog", catalog])
+        self.assertEqual(code, 1)
+        code, out = self.run_main([str(path), "--catalog", catalog, "--compatible"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 not in this catalog", out)
+        self.assertIn("all language files pass", out)
+
+    def test_runs_outside_the_repository(self):
+        # The release page offers check_translations.py and midieditor_en.ts: downloaded into one
+        # folder, the script finds the catalog next to itself and needs nothing but Python.
+        folder = self.dir / "download"
+        folder.mkdir()
+        shutil.copy(SCRIPT, folder / "check_translations.py")
+        shutil.copy(self.dir / "midieditor_en.ts", folder / "midieditor_en.ts")
+        work = self.dir / "work"
+        work.mkdir()
+        (work / "midieditor_de.ts").write_text(ts(GOOD), encoding="utf-8")
+        result = subprocess.run([sys.executable, "-I", str(folder / "check_translations.py"), "midieditor_de.ts"],
+                                cwd=str(work), capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("midieditor_de.ts: 8 translated", result.stdout)
+        # no file given outside the repository: told how to call it
+        result = subprocess.run([sys.executable, "-I", str(folder / "check_translations.py")],
+                                cwd=str(work), capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(result.returncode, 2, result.stdout)
 
 
 if __name__ == "__main__":

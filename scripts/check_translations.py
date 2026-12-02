@@ -22,10 +22,30 @@ catalog, see scripts/update_translations.py):
   * no compiled .qm file and no .ts file with another name in translations/.
 
 One line per problem (file, context, source text), then a summary per file.
-Exit code 0 when everything passes, 1 otherwise.
 
   python scripts/check_translations.py                 every language file
   python scripts/check_translations.py path/to/x.ts    only these files
+
+Checking a file against the texts of a given release (the release page has
+midieditor_en.ts, its source catalog, and this script):
+
+  python check_translations.py --catalog midieditor_en.ts midieditor_de.ts
+
+  --catalog FILE   the source catalog to check against. Default: the
+                   repository's translations/midieditor_en.ts, or, when the
+                   script does not lie in the repository, midieditor_en.ts
+                   next to the script.
+  --compatible     a file made for a newer or older version: texts the catalog
+                   does not have are counted ("N not in this catalog") instead
+                   of reported as problems. Every other rule stays a problem.
+
+Exit codes:
+  0  every file passes
+  1  at least one problem in a language file (or in translations/)
+  2  the check could not run: a wrong command line, the catalog or a given
+     file is missing, unreadable or not a .ts file
+
+Needs nothing beyond the Python 3 standard library.
 """
 
 import argparse
@@ -35,9 +55,18 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO = SCRIPT_DIR.parent
 TRANSLATIONS = REPO / "translations"
 SOURCE_CATALOG_NAME = "midieditor_en.ts"
+
+EXIT_OK = 0
+EXIT_PROBLEMS = 1
+EXIT_CANNOT_RUN = 2
+
+
+class CatalogError(Exception):
+    """The source catalog cannot be used."""
 
 # Same pattern as CMakeLists.txt and src/AppLanguage.cpp.
 LOCALE_RE = re.compile(r"^[a-z]{2,3}(_[A-Z][a-z]{3})?(_(?:[A-Z]{2}|[0-9]{3}))?$")
@@ -182,9 +211,11 @@ def parse_ts(path):
 
 
 def load_catalog(path):
+    """{(context, source, comment): numerus} of the source catalog. Raises
+    CatalogError when the file cannot be read or is not a .ts file."""
     root, error = parse_ts(path)
     if error:
-        raise SystemExit(f"{path.name}: {error}")
+        raise CatalogError(f"{path.name}: {error}")
     catalog = {}
     for ctx in root.iter("context"):
         name = ctx.findtext("name") or ""
@@ -198,11 +229,18 @@ def short(text, limit=100):
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-def check_file(path, catalog):
+def check_file(path, catalog, compatible=False):
     """Returns (problems, stats) for one language file. Each problem is a
-    ready line: "<file>: [<context>] "<source>": <problem>"."""
+    ready line: "<file>: [<context>] "<source>": <problem>".
+
+    stats: "total" messages that are built (not obsolete or vanished), of them
+    "translated" (finished) and "unfinished" (marked so, or empty); "filled":
+    the messages of the catalog that carry a translation, finished or not -
+    what the compiled file holds of this catalog; "unknown": messages the
+    catalog does not have (with compatible=True they are counted here and not
+    reported)."""
     problems = []
-    stats = {"translated": 0, "unfinished": 0, "total": 0}
+    stats = {"translated": 0, "unfinished": 0, "total": 0, "filled": 0, "unknown": 0}
     name = path.name
 
     def report(context, source, text):
@@ -243,7 +281,10 @@ def check_file(path, catalog):
                 continue
             seen.add(key)
             if key not in catalog:
-                report(context, source, "not in the source catalog (mark it vanished or remove it)")
+                if compatible:
+                    stats["unknown"] += 1
+                else:
+                    report(context, source, "not in the source catalog (mark it vanished or remove it)")
                 continue
             numerus = catalog[key]
             if (msg.get("numerus") == "yes") != numerus:
@@ -273,6 +314,7 @@ def check_file(path, catalog):
             if not filled:
                 stats["unfinished"] += 1
                 continue
+            stats["filled"] += 1
             if kind == "unfinished":
                 stats["unfinished"] += 1
             else:
@@ -309,36 +351,74 @@ def check_folder(folder):
     return problems
 
 
+def in_repository():
+    """True when the script lies in scripts/ of the repository (and not, say,
+    downloaded from a release page into a folder of its own)."""
+    return (TRANSLATIONS / SOURCE_CATALOG_NAME).is_file() or (REPO / "CMakeLists.txt").is_file()
+
+
+def default_catalog():
+    if in_repository():
+        return TRANSLATIONS / SOURCE_CATALOG_NAME
+    return SCRIPT_DIR / SOURCE_CATALOG_NAME
+
+
+def summary_line(path, stats, catalog_size, compatible):
+    line = (f"{path.name}: {stats['translated']} translated, {stats['unfinished']} unfinished, "
+            f"{stats['total']} total ({catalog_size} in the source catalog)")
+    if compatible:
+        line += f", {stats['unknown']} not in this catalog"
+    return line
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("files", nargs="*", help="language files to check (default: all in translations/)")
-    parser.add_argument("--catalog", default=str(TRANSLATIONS / SOURCE_CATALOG_NAME),
-                        help="the source catalog (default: translations/midieditor_en.ts)")
+    parser.add_argument("files", nargs="*",
+                        help="language files to check (default: all in the repository's translations/)")
+    parser.add_argument("--catalog",
+                        help="the source catalog (default: translations/midieditor_en.ts in the repository, "
+                             "else midieditor_en.ts next to this script)")
+    parser.add_argument("--compatible", action="store_true",
+                        help="count texts the catalog does not have instead of reporting them "
+                             "(a file made for another version)")
     args = parser.parse_args(argv)
     # Source texts and translations in any script, also on a console that is not UTF-8
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
-    catalog_path = Path(args.catalog)
+    catalog_path = Path(args.catalog) if args.catalog else default_catalog()
     if not catalog_path.is_file():
-        print(f"{catalog_path}: the source catalog is missing - run scripts/update_translations.py")
-        return 1
-    catalog = load_catalog(catalog_path)
+        hint = ("run scripts/update_translations.py" if in_repository() and not args.catalog
+                else "download midieditor_en.ts from the release page and pass it with --catalog")
+        print(f"{catalog_path}: the source catalog is missing - {hint}")
+        return EXIT_CANNOT_RUN
+    try:
+        catalog = load_catalog(catalog_path)
+    except CatalogError as e:
+        print(f"the source catalog cannot be used: {e}")
+        return EXIT_CANNOT_RUN
 
     problems = []
     if args.files:
         files = [Path(f) for f in args.files]
-    else:
+        for path in files:
+            if not path.is_file():
+                print(f"{path}: no such file")
+                return EXIT_CANNOT_RUN
+    elif TRANSLATIONS.is_dir() and in_repository():
         files = [p for p in sorted(TRANSLATIONS.glob("*.ts")) if p.name != SOURCE_CATALOG_NAME]
         problems += check_folder(TRANSLATIONS)
         files = [p for p in files if FILE_RE.match(p.name) and LOCALE_RE.match(FILE_RE.match(p.name).group(1))]
+    else:
+        print("no language file given - e.g. python check_translations.py --catalog midieditor_en.ts "
+              "midieditor_de.ts")
+        return EXIT_CANNOT_RUN
 
     summaries = []
     for path in files:
-        file_problems, stats = check_file(path, catalog)
+        file_problems, stats = check_file(path, catalog, compatible=args.compatible)
         problems += file_problems
-        summaries.append(f"{path.name}: {stats['translated']} translated, {stats['unfinished']} unfinished, "
-                         f"{stats['total']} total ({len(catalog)} in the source catalog)")
+        summaries.append(summary_line(path, stats, len(catalog), args.compatible))
 
     for line in problems:
         print(line)
@@ -347,7 +427,7 @@ def main(argv=None):
     if not files:
         print(f"no language files - {len(catalog)} texts in the source catalog")
     print(f"{len(problems)} problem(s)" if problems else "all language files pass")
-    return 1 if problems else 0
+    return EXIT_PROBLEMS if problems else EXIT_OK
 
 
 if __name__ == "__main__":
