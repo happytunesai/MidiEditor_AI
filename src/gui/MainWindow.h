@@ -1285,6 +1285,7 @@ public slots:
      */
     void showPostUpdateDialog(const QString &updatedFromVersion);
 
+#ifdef FLUIDSYNTH_SUPPORT
     /**
      * \brief Exports the current MIDI file as audio.
      */
@@ -1294,6 +1295,7 @@ public slots:
      * \brief Exports the current selection as audio.
      */
     void exportAudioSelection();
+#endif
 
     /**
      * \brief Refreshes toolbar icons when theme changes.
@@ -2177,10 +2179,12 @@ private:
     bool creatorPromptReady(const QString &draft, const QString &hint);
 #endif
 
+    /** \brief Action to export the current file as MusicXML (no FluidSynth needed) */
+    QAction *_exportMusicXmlAction = nullptr;
+
 #ifdef FLUIDSYNTH_SUPPORT
     /** \brief Action to export audio */
     QAction *_exportAudioAction = nullptr;
-    QAction *_exportMusicXmlAction = nullptr;
 
     /** \brief Progress dialog for audio export */
     QProgressDialog *_exportProgressDialog = nullptr;

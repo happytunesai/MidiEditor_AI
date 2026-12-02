@@ -891,7 +891,7 @@ MainWindow::MainWindow(QString initFile)
     // 16 MIDI channels (0-15) - the old bound of 15 made channel 15's velocities
     // and controllers unreachable in the lower lane.
     for (int i = 0; i < 16; i++) {
-        _miscChannel->addItem("Channel " + QString::number(i));
+        _miscChannel->addItem(tr("Channel ") + QString::number(i));
     }
     _miscChannel->view()->setMinimumWidth(_miscChannel->minimumSizeHint().width());
     _miscControlLayout->addWidget(_miscChannel, 5, 0, 1, 3);
@@ -901,13 +901,13 @@ MainWindow::MainWindow(QString initFile)
     _miscChannel->setEnabled(false);
     _miscController->setEnabled(false);
 
-    setSingleMode = new QAction("Single mode", this);
+    setSingleMode = new QAction(tr("Single mode"), this);
     Appearance::setActionIcon(setSingleMode, ":/run_environment/graphics/tool/misc_single.png");
     setSingleMode->setCheckable(true);
-    setFreehandMode = new QAction("Free-hand mode", this);
+    setFreehandMode = new QAction(tr("Free-hand mode"), this);
     Appearance::setActionIcon(setFreehandMode, ":/run_environment/graphics/tool/misc_freehand.png");
     setFreehandMode->setCheckable(true);
-    setLineMode = new QAction("Line mode", this);
+    setLineMode = new QAction(tr("Line mode"), this);
     Appearance::setActionIcon(setLineMode, ":/run_environment/graphics/tool/misc_line.png");
     setLineMode->setCheckable(true);
 
@@ -13928,7 +13928,7 @@ QWidget *MainWindow::createCustomToolbar(QWidget *parent) {
                     // Create a placeholder action if the real one doesn't exist
                     action = new QAction(actionId, currentToolBar);
                     action->setEnabled(false);
-                    action->setToolTip("Action not yet implemented: " + actionId);
+                    action->setToolTip(tr("Action not yet implemented: ") + actionId);
 
                     // Try to find the icon path for this action from our default list
                     try {
@@ -14090,7 +14090,7 @@ QWidget *MainWindow::createCustomToolbar(QWidget *parent) {
                     // Create a placeholder action if the real one doesn't exist
                     action = new QAction(actionId, toolBar);
                     action->setEnabled(false);
-                    action->setToolTip("Action not yet implemented: " + actionId);
+                    action->setToolTip(tr("Action not yet implemented: ") + actionId);
 
                     // Try to find the icon path for this action from our default list
                     try {

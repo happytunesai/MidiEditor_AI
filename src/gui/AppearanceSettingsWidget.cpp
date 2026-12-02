@@ -20,9 +20,10 @@
 #include "Appearance.h"
 #include "SettingsDialog.h"
 #include "MainWindow.h"
+#include "UiLanguage.h"
 
 AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
-    : SettingsWidget("Appearance", parent) {
+    : SettingsWidget(tr("Appearance"), parent) {
 
     // Outer layout: a single QScrollArea filling the whole widget
     QVBoxLayout *outerLayout = new QVBoxLayout(this);
@@ -46,25 +47,56 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     int row = 0;
 
     // Theme selection
-    layout->addWidget(new QLabel("Theme"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Theme")), row, 0, 1, 1);
     QComboBox *themeCombo = new QComboBox(content);
     themeCombo->addItems({
-        "System (Auto)",
-        "Dark",
-        "Light",
-        "Classic",
-        "Sakura",
-        "AMOLED",
-        "Material Dark",
-        "MidiEditor AI (Default)"
+        tr("System (Auto)"),
+        tr("Dark"),
+        tr("Light"),
+        tr("Classic"),
+        tr("Sakura"),
+        tr("AMOLED"),
+        tr("Material Dark"),
+        tr("MidiEditor AI (Default)")
     });
     themeCombo->setCurrentIndex(static_cast<int>(Appearance::theme()));
     connect(themeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(themeChanged(int)));
     layout->addWidget(themeCombo, row, 1, 1, 1);
     row++;
 
+    // Language: lists every translations/midieditor_*.qm found next to the
+    // executable, so a new language only needs a .qm file - no rebuild.
+    layout->addWidget(new QLabel(tr("Language")), row, 0, 1, 1);
+    QComboBox *languageCombo = new QComboBox(content);
+    languageCombo->addItem(tr("Follow system"), QStringLiteral("system"));
+    languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
+    const QStringList locales = UiLanguage::availableLocales();
+    for (const QString &locale : locales) {
+        languageCombo->addItem(UiLanguage::displayName(locale), locale);
+    }
+    {
+        int languageIndex = languageCombo->findData(UiLanguage::currentSetting());
+        if (languageIndex < 0) {
+            languageIndex = 0;
+        }
+        languageCombo->setCurrentIndex(languageIndex);
+    }
+    connect(languageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [languageCombo](int index) {
+        const QString value = languageCombo->itemData(index).toString();
+        if (value == UiLanguage::currentSetting()) {
+            return;
+        }
+        UiLanguage::setSetting(value);
+        QMessageBox::information(
+            languageCombo->window(), tr("Language"),
+            tr("The language change takes effect after restarting MidiEditor AI."));
+    });
+    layout->addWidget(languageCombo, row, 1, 1, 1);
+    row++;
+
     // UI Styling options (only visually distinct in Classic theme)
-    QLabel *styleLabel = new QLabel("Application Style", content);
+    QLabel *styleLabel = new QLabel(tr("Application Style"), content);
     layout->addWidget(styleLabel, row, 0, 1, 1);
     QComboBox *styleCombo = new QComboBox(content);
     QStringList availableStyles = Appearance::availableStyles();
@@ -94,7 +126,7 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     row++;
 
     // Color preset
-    layout->addWidget(new QLabel("Color Preset"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Color Preset")), row, 0, 1, 1);
     // Kept as a member so resetColors() can re-sync it (F272).
     QComboBox *presetCombo = _presetCombo = new QComboBox(content);
     for (int i = 0; i < Appearance::PresetCount; i++) {
@@ -110,19 +142,19 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     layout->addWidget(presetCombo, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Strip Style"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Strip Style")), row, 0, 1, 1);
     QComboBox *strip = new QComboBox(content);
     strip->addItems({
-        "Highlight between octaves",
-        "Highlight notes by keys",
-        "Highlight alternatively"
+        tr("Highlight between octaves"),
+        tr("Highlight notes by keys"),
+        tr("Highlight alternatively")
     });
     strip->setCurrentIndex(Appearance::strip());
     connect(strip, SIGNAL(currentIndexChanged(int)), this, SLOT(stripStyleChanged(int)));
     layout->addWidget(strip, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Event Opacity"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Event Opacity")), row, 0, 1, 1);
     QSlider *opacity = new QSlider(Qt::Horizontal, content);
     opacity->setMaximum(100);
     opacity->setValue(Appearance::opacity());
@@ -130,14 +162,14 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     layout->addWidget(opacity, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Show C3/C6 Range Lines"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Show C3/C6 Range Lines")), row, 0, 1, 1);
     QCheckBox *rangeLines = new QCheckBox(content);
     rangeLines->setChecked(Appearance::showRangeLines());
     connect(rangeLines, SIGNAL(toggled(bool)), this, SLOT(rangeLinesChanged(bool)));
     layout->addWidget(rangeLines, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Smooth Playback Scrolling"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Smooth Playback Scrolling")), row, 0, 1, 1);
     QCheckBox *smoothScroll = new QCheckBox(content);
     smoothScroll->setChecked(Appearance::smoothPlaybackScrolling());
     connect(smoothScroll, &QCheckBox::toggled, [](bool on) { Appearance::setSmoothPlaybackScrolling(on); });
@@ -145,43 +177,43 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     row++;
 
     // --- Timeline Marker Settings ---
-    layout->addWidget(new QLabel("Show Program Change Markers"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Show Program Change Markers")), row, 0, 1, 1);
     QCheckBox *pcMarkers = new QCheckBox(content);
     pcMarkers->setChecked(Appearance::showProgramChangeMarkers());
     connect(pcMarkers, &QCheckBox::toggled, [](bool on) { Appearance::setShowProgramChangeMarkers(on); });
     layout->addWidget(pcMarkers, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Show Control Change Markers"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Show Control Change Markers")), row, 0, 1, 1);
     QCheckBox *ccMarkers = new QCheckBox(content);
     ccMarkers->setChecked(Appearance::showControlChangeMarkers());
     connect(ccMarkers, &QCheckBox::toggled, [](bool on) { Appearance::setShowControlChangeMarkers(on); });
     layout->addWidget(ccMarkers, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Show Text/Marker Events"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Show Text/Marker Events")), row, 0, 1, 1);
     QCheckBox *textMarkers = new QCheckBox(content);
     textMarkers->setChecked(Appearance::showTextEventMarkers());
     connect(textMarkers, &QCheckBox::toggled, [](bool on) { Appearance::setShowTextEventMarkers(on); });
     layout->addWidget(textMarkers, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Auto-show Lyric Timeline"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Auto-show Lyric Timeline")), row, 0, 1, 1);
     QCheckBox *autoLyrics = new QCheckBox(content);
     autoLyrics->setChecked(Appearance::autoShowLyricTimeline());
     connect(autoLyrics, &QCheckBox::toggled, [](bool on) { Appearance::setAutoShowLyricTimeline(on); });
     layout->addWidget(autoLyrics, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Lyric Color Mode"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Lyric Color Mode")), row, 0, 1, 1);
     QComboBox *lyricColorMode = new QComboBox(content);
-    lyricColorMode->addItem("Fixed Color");
-    lyricColorMode->addItem("Track Color");
+    lyricColorMode->addItem(tr("Fixed Color"));
+    lyricColorMode->addItem(tr("Track Color"));
     lyricColorMode->setCurrentIndex(Appearance::useFixedLyricColor() ? 0 : 1);
     layout->addWidget(lyricColorMode, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Lyric Block Color"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Lyric Block Color")), row, 0, 1, 1);
     QPushButton *lyricColorBtn = new QPushButton(content);
     QColor lyricCol = Appearance::fixedLyricColor();
     lyricColorBtn->setStyleSheet(QString("background-color: %1; border: 1px solid gray;").arg(lyricCol.name()));
@@ -203,10 +235,10 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     layout->addWidget(lyricColorBtn, row, 1, 1, 1);
     row++;
 
-    layout->addWidget(new QLabel("Marker Color Mode"), row, 0, 1, 1);
+    layout->addWidget(new QLabel(tr("Marker Color Mode")), row, 0, 1, 1);
     QComboBox *markerColorCombo = new QComboBox(content);
-    markerColorCombo->addItem("By Track");
-    markerColorCombo->addItem("By Channel");
+    markerColorCombo->addItem(tr("By Track"));
+    markerColorCombo->addItem(tr("By Channel"));
     markerColorCombo->setCurrentIndex(static_cast<int>(Appearance::markerColorMode()));
     connect(markerColorCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
         [](int index) { Appearance::setMarkerColorMode(static_cast<Appearance::MarkerColorMode>(index)); });
@@ -214,7 +246,7 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     row++;
 
     // === Collapsible Channel Colors section ===
-    QPushButton *channelToggle = new QPushButton(QString::fromUtf8("\u25B6  Channel Colors"), content);
+    QPushButton *channelToggle = new QPushButton(tr("\u25B6  Channel Colors"), content);
     channelToggle->setFlat(true);
     channelToggle->setCursor(Qt::PointingHandCursor);
     channelToggle->setStyleSheet("QPushButton { text-align: left; padding: 6px 4px; font-weight: bold; }");
@@ -245,14 +277,14 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     connect(channelToggle, &QPushButton::clicked, [channelToggle, channelList]() {
         bool show = !channelList->isVisible();
         channelList->setVisible(show);
-        channelToggle->setText(show ? QString::fromUtf8("\u25BC  Channel Colors")
-                                    : QString::fromUtf8("\u25B6  Channel Colors"));
+        channelToggle->setText(show ? tr("\u25BC  Channel Colors")
+                                    : tr("\u25B6  Channel Colors"));
     });
     layout->addWidget(channelList, row, 0, 1, 2);
     row++;
 
     // === Collapsible Track Colors section ===
-    QPushButton *trackToggle = new QPushButton(QString::fromUtf8("\u25B6  Track Colors"), content);
+    QPushButton *trackToggle = new QPushButton(tr("\u25B6  Track Colors"), content);
     trackToggle->setFlat(true);
     trackToggle->setCursor(Qt::PointingHandCursor);
     trackToggle->setStyleSheet("QPushButton { text-align: left; padding: 6px 4px; font-weight: bold; }");
@@ -279,14 +311,14 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     connect(trackToggle, &QPushButton::clicked, [trackToggle, trackList]() {
         bool show = !trackList->isVisible();
         trackList->setVisible(show);
-        trackToggle->setText(show ? QString::fromUtf8("\u25BC  Track Colors")
-                                  : QString::fromUtf8("\u25B6  Track Colors"));
+        trackToggle->setText(show ? tr("\u25BC  Track Colors")
+                                  : tr("\u25B6  Track Colors"));
     });
     layout->addWidget(trackList, row, 0, 1, 2);
     row++;
 
     // Reset Colors button
-    QPushButton *resetButton = new QPushButton("Reset Colors", content);
+    QPushButton *resetButton = new QPushButton(tr("Reset Colors"), content);
     connect(resetButton, SIGNAL(clicked()), this, SLOT(resetColors()));
     layout->addWidget(resetButton, row, 1, 1, 1);
     row++;

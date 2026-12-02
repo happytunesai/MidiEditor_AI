@@ -74,7 +74,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // key + model. Lives directly above the fields it fills so the relation
     // is obvious. Deliberately NOT "Prompt Profiles" (further down): those
     // bind system prompts to models and never touch the connection.
-    layout->addWidget(new QLabel("Provider profile:"), row, 0);
+    layout->addWidget(new QLabel(tr("Provider profile:")), row, 0);
     {
         QHBoxLayout *profileRow = new QHBoxLayout();
         profileRow->setContentsMargins(0, 0, 0, 0);
@@ -138,14 +138,14 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
 #endif
 
     // Provider selection
-    layout->addWidget(new QLabel("Provider:"), row, 0);
+    layout->addWidget(new QLabel(tr("Provider:")), row, 0);
     _providerCombo = new QComboBox(this);
-    _providerCombo->addItem("OpenAI", "openai");
-    _providerCombo->addItem("OpenRouter", "openrouter");
-    _providerCombo->addItem("Google Gemini", "gemini");
-    _providerCombo->addItem("Anthropic Claude", "anthropic");
-    _providerCombo->addItem("Ollama (local)", "ollama");
-    _providerCombo->addItem("Custom", "custom");
+    _providerCombo->addItem(tr("OpenAI"), "openai");
+    _providerCombo->addItem(tr("OpenRouter"), "openrouter");
+    _providerCombo->addItem(tr("Google Gemini"), "gemini");
+    _providerCombo->addItem(tr("Anthropic Claude"), "anthropic");
+    _providerCombo->addItem(tr("Ollama (local)"), "ollama");
+    _providerCombo->addItem(tr("Custom"), "custom");
     _providerCombo->setToolTip(
         tr("Where requests go. Below the separator, every saved provider profile\n"
            "appears as its own entry - picking one fills base URL, API key and\n"
@@ -222,7 +222,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     }
 
     // Base URL
-    _baseUrlLabel = new QLabel("Base URL:", this);
+    _baseUrlLabel = new QLabel(tr("Base URL:"), this);
     layout->addWidget(_baseUrlLabel, row, 0);
     _baseUrlEdit = new QLineEdit(this);
     _baseUrlEdit->setPlaceholderText("https://api.openai.com/v1");
@@ -231,7 +231,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // API Key
-    _apiKeyLabel = new QLabel("API Key:", this);
+    _apiKeyLabel = new QLabel(tr("API Key:"), this);
     layout->addWidget(_apiKeyLabel, row, 0);
     _apiKeyEdit = new QLineEdit(this);
     _apiKeyEdit->setEchoMode(QLineEdit::Password);
@@ -255,14 +255,14 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     });
     layout->addWidget(_apiKeyEdit, row, 1);
 
-    _toggleKeyButton = new QPushButton("Show", this);
+    _toggleKeyButton = new QPushButton(tr("Show"), this);
     _toggleKeyButton->setMinimumWidth(60);
     connect(_toggleKeyButton, &QPushButton::clicked, this, &AiSettingsWidget::onToggleKeyVisibility);
     layout->addWidget(_toggleKeyButton, row, 2);
     row++;
 
     // Model selection
-    layout->addWidget(new QLabel("Model:"), row, 0);
+    layout->addWidget(new QLabel(tr("Model:")), row, 0);
     _modelCombo = new QComboBox(this);
     _modelCombo->setEditable(true); // Allow custom model names
 
@@ -341,7 +341,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // Output token limit: Automatic or a step. Stored as before in
     // AI/max_token_enabled + AI/max_token_limit, so a limit set with the old
     // free number field is kept and shown as its own entry.
-    layout->addWidget(new QLabel("Token Limit:"), row, 0);
+    layout->addWidget(new QLabel(tr("Token Limit:")), row, 0);
     _tokenLimitCombo = new QComboBox(this);
     _tokenLimitCombo->addItem(tr("Automatic (the model's maximum)"), 0);
     const QLocale grouped(QLocale::English);
@@ -473,26 +473,26 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     populateProviderProfiles();
 
     // Thinking / Reasoning toggle
-    layout->addWidget(new QLabel("Thinking:"), row, 0);
-    _thinkingCheck = new QCheckBox("Enable reasoning (for o-series and GPT-5.x models)", this);
+    layout->addWidget(new QLabel(tr("Thinking:")), row, 0);
+    _thinkingCheck = new QCheckBox(tr("Enable reasoning (for o-series and GPT-5.x models)"), this);
     _thinkingCheck->setChecked(_settings->value("AI/thinking_enabled", true).toBool());
     layout->addWidget(_thinkingCheck, row, 1, 1, 2);
     row++;
 
     // Reasoning effort
-    _effortLabel = new QLabel("Reasoning Effort:", this);
+    _effortLabel = new QLabel(tr("Reasoning Effort:"), this);
     layout->addWidget(_effortLabel, row, 0);
     _effortCombo = new QComboBox(this);
-    _effortCombo->addItem("None (no reasoning, fastest)", "none");
-    _effortCombo->addItem("Low (fast, less thorough)", "low");
-    _effortCombo->addItem("Medium (balanced)", "medium");
-    _effortCombo->addItem("High (thorough, slower)", "high");
-    _effortCombo->addItem("Extra High (most thorough)", "xhigh");
+    _effortCombo->addItem(tr("None (no reasoning, fastest)"), "none");
+    _effortCombo->addItem(tr("Low (fast, less thorough)"), "low");
+    _effortCombo->addItem(tr("Medium (balanced)"), "medium");
+    _effortCombo->addItem(tr("High (thorough, slower)"), "high");
+    _effortCombo->addItem(tr("Extra High (most thorough)"), "xhigh");
     // "max" is a gpt-6 (Astra) and Claude level; every other model is sent
     // Extra High instead (AiClient::reasoningEffortForModel,
     // AnthropicMessages::effortFor), so the choice is safe to keep when
     // switching models.
-    _effortCombo->addItem("Max (GPT-6 Astra, Claude; other models use Extra High)", "max");
+    _effortCombo->addItem(tr("Max (GPT-6 Astra, Claude; other models use Extra High)"), "max");
     QString currentEffort = _settings->value("AI/reasoning_effort", "medium").toString();
     int effortIdx = _effortCombo->findData(currentEffort);
     if (effortIdx >= 0) _effortCombo->setCurrentIndex(effortIdx);
@@ -509,7 +509,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     updateEffortVisibility();
 
     // Live streaming for the agent loop (Phase 25.1)
-    layout->addWidget(new QLabel("Live Streaming:"), row, 0);
+    layout->addWidget(new QLabel(tr("Live Streaming:")), row, 0);
     _streamingCheck = new QCheckBox(
         "Stream agent responses live (text + tool-call arguments)", this);
     _streamingCheck->setToolTip(
@@ -527,7 +527,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // Context range (surrounding measures)
-    layout->addWidget(new QLabel("Context Range:"), row, 0);
+    layout->addWidget(new QLabel(tr("Context Range:")), row, 0);
     _contextMeasuresSpin = new QSpinBox(this);
     _contextMeasuresSpin->setRange(0, 50);
     _contextMeasuresSpin->setValue(_settings->value("AI/context_measures", 5).toInt());
@@ -544,8 +544,8 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // FFXIV Bard Performance mode
-    layout->addWidget(new QLabel("FFXIV Mode:"), row, 0);
-    _ffxivCheck = new QCheckBox("Enable FFXIV Bard Performance mode", this);
+    layout->addWidget(new QLabel(tr("FFXIV Mode:")), row, 0);
+    _ffxivCheck = new QCheckBox(tr("Enable FFXIV Bard Performance mode"), this);
     _ffxivCheck->setChecked(_settings->value("AI/ffxiv_mode", false).toBool());
     _ffxivCheck->setToolTip("When enabled, MidiPilot constrains output to FFXIV Bard Performance rules:\n"
                             "- All notes in C3-C6 (MIDI 48-84), player auto-transposes\n"
@@ -557,9 +557,9 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // System Prompts
-    layout->addWidget(new QLabel("System Prompts:"), row, 0);
-    _editPromptsButton = new QPushButton("Edit System Prompts...", this);
-    _editPromptsButton->setToolTip("Open the system prompt editor to customize AI behavior");
+    layout->addWidget(new QLabel(tr("System Prompts:")), row, 0);
+    _editPromptsButton = new QPushButton(tr("Edit System Prompts..."), this);
+    _editPromptsButton->setToolTip(tr("Open the system prompt editor to customize AI behavior"));
     connect(_editPromptsButton, &QPushButton::clicked, this, &AiSettingsWidget::onEditSystemPrompts);
     layout->addWidget(_editPromptsButton, row, 1);
     _promptsStatusLabel = new QLabel(this);
@@ -576,12 +576,12 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // Agent step limit: off = the Agent works until it is done (or Stop)
-    layout->addWidget(new QLabel("Agent Max Steps:"), row, 0);
+    layout->addWidget(new QLabel(tr("Agent Max Steps:")), row, 0);
     {
         auto *box = new QWidget(this);
         auto *h = new QHBoxLayout(box);
         h->setContentsMargins(0, 0, 0, 0);
-        _agentLimitStepsCheck = new QCheckBox("Limit steps per request", box);
+        _agentLimitStepsCheck = new QCheckBox(tr("Limit steps per request"), box);
         _agentLimitStepsCheck->setChecked(AgentStepLimit::enabled(*_settings));
         _agentLimitStepsCheck->setToolTip("Off: the Agent keeps working until the task is done - Stop in the panel\n"
                                           "ends a run at any time. On: at the number set, the Agent asks whether\n"
@@ -600,11 +600,11 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // What an AI save does with a MIDI file the user opened (MidiPilot and MCP)
-    layout->addWidget(new QLabel("AI saves your file:"), row, 0);
+    layout->addWidget(new QLabel(tr("AI saves your file:")), row, 0);
     _existingFileSaveCombo = new QComboBox(this);
-    _existingFileSaveCombo->addItem("Ask each time", QStringLiteral("ask"));
-    _existingFileSaveCombo->addItem("Always save a copy", QStringLiteral("copy"));
-    _existingFileSaveCombo->addItem("Always overwrite", QStringLiteral("overwrite"));
+    _existingFileSaveCombo->addItem(tr("Ask each time"), QStringLiteral("ask"));
+    _existingFileSaveCombo->addItem(tr("Always save a copy"), QStringLiteral("copy"));
+    _existingFileSaveCombo->addItem(tr("Always overwrite"), QStringLiteral("overwrite"));
     {
         const int idx = _existingFileSaveCombo->findData(
             _settings->value("AI/existing_file_save", QStringLiteral("ask")).toString());
@@ -623,7 +623,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     auto updateEstimate = [this]() {
         int m = _contextMeasuresSpin->value();
         if (m == 0) {
-            _contextEstimateLabel->setText("No extra context");
+            _contextEstimateLabel->setText(tr("No extra context"));
         } else {
             // Rough estimate: ~10-30 tokens per event, ~4-16 events per measure per track
             // Conservative: ~15 tokens/event * 8 events/measure * N tracks * 2*M measures
@@ -636,10 +636,10 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // --- MCP Server section ---
-    layout->addWidget(new QLabel("<b>MCP Server</b>"), row++, 0, 1, 3);
+    layout->addWidget(new QLabel(tr("<b>MCP Server</b>")), row++, 0, 1, 3);
 
-    layout->addWidget(new QLabel("Enable:"), row, 0);
-    _mcpEnableCheck = new QCheckBox("Start MCP server on launch", this);
+    layout->addWidget(new QLabel(tr("Enable:")), row, 0);
+    _mcpEnableCheck = new QCheckBox(tr("Start MCP server on launch"), this);
     _mcpEnableCheck->setChecked(_settings->value("MCP/enabled", false).toBool());
     _mcpEnableCheck->setToolTip("When enabled, MidiEditor exposes its MIDI editing tools via the\n"
                                 "Model Context Protocol (MCP). Any MCP-compatible AI client\n"
@@ -664,20 +664,20 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(_mcpEnableCheck, row, 1, 1, 2);
     row++;
 
-    layout->addWidget(new QLabel("Port:"), row, 0);
+    layout->addWidget(new QLabel(tr("Port:")), row, 0);
     _mcpPortSpin = new QSpinBox(this);
     _mcpPortSpin->setRange(1024, 65535);
     _mcpPortSpin->setValue(_settings->value("MCP/port", 9420).toInt());
-    _mcpPortSpin->setToolTip("TCP port for the MCP server (localhost only).");
+    _mcpPortSpin->setToolTip(tr("TCP port for the MCP server (localhost only)."));
     layout->addWidget(_mcpPortSpin, row, 1);
 
     _mcpStatusLabel = new QLabel(this);
     _mcpStatusLabel->setStyleSheet("color: gray;");
-    _mcpStatusLabel->setText("Stopped");
+    _mcpStatusLabel->setText(tr("Stopped"));
     layout->addWidget(_mcpStatusLabel, row, 2);
     row++;
 
-    layout->addWidget(new QLabel("Auth Token:"), row, 0);
+    layout->addWidget(new QLabel(tr("Auth Token:")), row, 0);
     _mcpTokenEdit = new QLineEdit(this);
     _mcpTokenEdit->setEchoMode(QLineEdit::Password);
     _mcpTokenEdit->setPlaceholderText("(optional - leave empty for no auth)");
@@ -686,7 +686,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
                               "If set, MCP clients must include it in the Authorization header.");
     layout->addWidget(_mcpTokenEdit, row, 1);
 
-    QPushButton *generateTokenBtn = new QPushButton("Generate", this);
+    QPushButton *generateTokenBtn = new QPushButton(tr("Generate"), this);
     generateTokenBtn->setMinimumWidth(80);
     connect(generateTokenBtn, &QPushButton::clicked, this, [this]() {
         _mcpTokenEdit->setText(McpServer::generateToken());
@@ -696,8 +696,8 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // Copy config button
-    layout->addWidget(new QLabel("Client Config:"), row, 0);
-    _mcpCopyConfigButton = new QPushButton("Copy MCP Config to Clipboard", this);
+    layout->addWidget(new QLabel(tr("Client Config:")), row, 0);
+    _mcpCopyConfigButton = new QPushButton(tr("Copy MCP Config to Clipboard"), this);
     _mcpCopyConfigButton->setToolTip("Copies the JSON config snippet that MCP clients need.\n"
                                      "Paste it into your client's MCP configuration file.");
     connect(_mcpCopyConfigButton, &QPushButton::clicked, this, [this]() {
@@ -716,9 +716,9 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         QString json = QJsonDocument(wrapper).toJson(QJsonDocument::Indented);
 
         QGuiApplication::clipboard()->setText(json);
-        _mcpCopyConfigButton->setText("Copied!");
+        _mcpCopyConfigButton->setText(tr("Copied!"));
         QTimer::singleShot(2000, this, [this]() {
-            _mcpCopyConfigButton->setText("Copy MCP Config to Clipboard");
+            _mcpCopyConfigButton->setText(tr("Copy MCP Config to Clipboard"));
         });
     });
     layout->addWidget(_mcpCopyConfigButton, row, 1, 1, 2);
@@ -727,7 +727,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // Test connection button and status
-    _testButton = new QPushButton("Test Connection", this);
+    _testButton = new QPushButton(tr("Test Connection"), this);
     connect(_testButton, &QPushButton::clicked, this, &AiSettingsWidget::onTestConnection);
     layout->addWidget(_testButton, row, 0, 1, 1);
 
@@ -771,7 +771,7 @@ void AiSettingsWidget::updateMcpStatus() {
         _mcpStatusLabel->setText(QString("Running on port %1").arg(_mcpServer->port()));
         _mcpStatusLabel->setStyleSheet("color: green;");
     } else {
-        _mcpStatusLabel->setText("Stopped");
+        _mcpStatusLabel->setText(tr("Stopped"));
         _mcpStatusLabel->setStyleSheet("color: gray;");
     }
 }
@@ -874,13 +874,13 @@ void AiSettingsWidget::onTestConnection() {
         AiClient::providerRequiresKey(provider, _baseUrlEdit->text().trimmed());
     if (keyRequired && key.isEmpty()) {
         _statusLabel->setStyleSheet("color: red;");
-        _statusLabel->setText("Please enter an API key first.");
+        _statusLabel->setText(tr("Please enter an API key first."));
         return;
     }
 
     _testButton->setEnabled(false);
     _statusLabel->setStyleSheet("color: gray;");
-    _statusLabel->setText("Testing connection...");
+    _statusLabel->setText(tr("Testing connection..."));
 
     // Every AiClient setter below PERSISTS into the shared store, and the
     // running client re-reads AI/api_key per request - so a mere test used to
@@ -934,10 +934,10 @@ void AiSettingsWidget::onToggleKeyVisibility() {
     _keyVisible = !_keyVisible;
     if (_keyVisible) {
         _apiKeyEdit->setEchoMode(QLineEdit::Normal);
-        _toggleKeyButton->setText("Hide");
+        _toggleKeyButton->setText(tr("Hide"));
     } else {
         _apiKeyEdit->setEchoMode(QLineEdit::Password);
-        _toggleKeyButton->setText("Show");
+        _toggleKeyButton->setText(tr("Show"));
     }
 }
 
