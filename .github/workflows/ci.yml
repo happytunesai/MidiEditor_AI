@@ -282,12 +282,43 @@ jobs:
           if (Test-Path build\bin\onnxruntime*.dll) { throw "ONNX Runtime DLLs in the package - the release must not bundle them" }
           "- [x] **Package** - Qt deployed, runtime assets + docs bundled, no language files (English only)" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: "\U0001F310 Language files for the release"
+        if: steps.detect.outputs.is_release == 'true'
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.detect.outputs.version }}
+        run: |
+          # The package is English only: every other language is a release asset
+          # the editor downloads on demand (Settings > Appearance > Languages...).
+          # scripts/build_language_assets.py checks every translations/*.ts again,
+          # compiles it with this Qt's lrelease, takes Qt's qtbase_<locale>.qm from
+          # this Qt installation and writes languages.json (never by hand), plus
+          # midieditor_en.ts and check_translations.py so a contributor can check
+          # a file against exactly this release's texts.
+          # The editor asks for the manifest of v<its own version>: a tag that does
+          # not name the version in CMakeLists.txt would offer nothing to anyone.
+          $m = Select-String -Path CMakeLists.txt -Pattern 'set\(MIDIEDITOR_RELEASE_VERSION_STRING "([^"]+)"\)'
+          $cmakeVersion = $m.Matches[0].Groups[1].Value
+          if ($cmakeVersion -ne $env:RELEASE_VERSION) { throw "The tag names $env:RELEASE_VERSION, CMakeLists.txt $cmakeVersion - the editor would not find its languages" }
+          & python scripts/build_language_assets.py --out lang-assets --app-version $env:RELEASE_VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $count = (Get-Content lang-assets\languages.json -Raw | ConvertFrom-Json).languages.Count
+          "- [x] **Languages** - $count language(s) as release assets + languages.json" >> $env:GITHUB_STEP_SUMMARY
+
       - name: "\u2B06\uFE0F Upload artifact"
         uses: actions/upload-artifact@v7
         with:
           name: MidiEditorAI-win64
           path: build/bin/
           retention-days: ${{ steps.detect.outputs.is_release == 'true' && 90 || 14 }}
+
+      - name: "\u2B06\uFE0F Upload language files"
+        if: steps.detect.outputs.is_release == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: MidiEditorAI-languages
+          path: lang-assets/
+          retention-days: 90
 
       # ── Summary ────────────────────────────────────────
 
@@ -358,6 +389,12 @@ jobs:
           name: MidiEditorAI-win64
           path: pkg/
 
+      - name: "\U0001F4E5 Download language files"
+        uses: actions/download-artifact@v8
+        with:
+          name: MidiEditorAI-languages
+          path: lang/
+
       - name: "\U0001F4E6 Create release archive"
         run: |
           TAG="${{ needs.build.outputs.tag }}"
@@ -403,7 +440,13 @@ jobs:
           tag_name: ${{ needs.build.outputs.tag }}
           name: ${{ env.RELEASE_TITLE }}
           body_path: RELEASE_NOTES.md
-          files: ${{ env.RELEASE_ZIP }}
+          # The zip, then the interface languages the editor downloads on demand
+          # (midieditor_<locale>.qm, qtbase_<locale>.qm, languages.json) and the
+          # files to check a language file against this release
+          # (midieditor_en.ts, check_translations.py).
+          files: |
+            ${{ env.RELEASE_ZIP }}
+            lang/*
           draft: false
           prerelease: false
 
@@ -418,5 +461,6 @@ jobs:
             echo "|---|---|"
             echo "| **Tag** | \`${TAG}\` |"
             echo "| **Archive** | \`${{ env.RELEASE_ZIP }}\` (${SIZE}) |"
+            echo "| **Language assets** | $(ls lang | wc -l) file(s) |"
             echo "| **Status** | :white_check_mark: Published on GitHub |"
           } >> $GITHUB_STEP_SUMMARY

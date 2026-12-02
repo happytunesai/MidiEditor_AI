@@ -1,0 +1,131 @@
+name: Languages for a release
+
+# Rebuilds the interface language assets of an EXISTING release from the
+# language files on main and replaces them on the release - a language that
+# arrives after a release is offered to that release's editor without a new
+# editor build. The editor downloads languages from
+# releases/download/v<its version>/languages.json (Settings > Appearance >
+# Languages...).
+#
+# Touches only midieditor_<locale>.qm, qtbase_<locale>.qm, languages.json,
+# midieditor_en.ts and check_translations.py - never the zip or any other asset.
+# The source catalog stays the release's own (from its tag): the counts and the
+# check are made against the texts of that release, and check_translations.py
+# runs with --compatible, so texts main has and the release does not are
+# counted, not refused.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release whose language files are rebuilt (e.g. v3.1.0)'
+        required: true
+        type: string
+
+concurrency:
+  group: languages-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  languages:
+    name: "\U0001F310 Language files"
+    # The same image and Qt as the release build (ci.yml), so qtbase_<locale>.qm
+    # comes from the same Qt the editor was built with.
+    runs-on: windows-2022
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: "\U0001F50D Release"
+        id: release
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]+(\.[0-9]+){1,3}$') { throw "Not a release tag: '$env:TAG' (expected e.g. v3.1.0)" }
+          & gh release view $env:TAG --repo "${{ github.repository }}" --json tagName | Out-Null
+          if ($LASTEXITCODE) { throw "There is no release $env:TAG" }
+          "version=$($env:TAG.Substring(1))" >> $env:GITHUB_OUTPUT
+          "## Language files for $env:TAG" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: "\U0001F4E5 Checkout main"
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: "\U0001F4D6 The release's source catalog"
+        shell: pwsh
+        run: |
+          # The texts of the release, from its tag - not main's
+          New-Item -ItemType Directory -Force release-catalog | Out-Null
+          & git cat-file -e "refs/tags/$($env:TAG):translations/midieditor_en.ts"
+          if ($LASTEXITCODE) { throw "$env:TAG has no translations/midieditor_en.ts - that release has no language download" }
+          # cmd's redirection keeps the bytes as they are (a PowerShell pipeline
+          # would re-encode the text); TAG passed the pattern check above
+          cmd /c "git cat-file blob refs/tags/%TAG%:translations/midieditor_en.ts > release-catalog\midieditor_en.ts"
+          if ($LASTEXITCODE) { throw "Reading the catalog of $env:TAG failed" }
+
+      - name: "✅ Check the language files"
+        shell: pwsh
+        run: |
+          # Every rule against main's own catalog (what CI enforces on main) ...
+          & python scripts/check_translations.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # ... and against the release's texts, where texts the release does not
+          # have are counted and not refused
+          & python scripts/check_translations.py --catalog release-catalog/midieditor_en.ts --compatible
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "- [x] **Check** - main's language files pass against main and against $env:TAG" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: "\U0001F4E6 Install Qt 6.5"
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.5.*'
+          arch: win64_msvc2019_64
+          host: windows
+          target: desktop
+          cache: true
+
+      - name: "\U0001F528 Build the language files"
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          & python scripts/build_language_assets.py --out lang-assets --app-version $env:RELEASE_VERSION --catalog release-catalog/midieditor_en.ts --compatible
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: "⬆️ Replace the language files on the release"
+        shell: pwsh
+        run: |
+          $repo = "${{ github.repository }}"
+          # Only these names are ever uploaded or deleted - the zip and every
+          # other asset stay as they are.
+          $ours = '^(midieditor_[A-Za-z0-9_]+\.qm|qtbase_[A-Za-z0-9_]+\.qm|languages\.json|midieditor_en\.ts|check_translations\.py)$'
+          $files = @(Get-ChildItem lang-assets -File)
+          foreach ($f in $files) {
+            if ($f.Name -notmatch $ours) { throw "Unexpected file in the language assets: $($f.Name)" }
+          }
+          # The .qm files first, the manifest last: an editor that reads the new
+          # manifest finds the files it names.
+          $qm = @($files | Where-Object { $_.Name -ne 'languages.json' } | ForEach-Object { $_.FullName })
+          if ($qm.Count) {
+            & gh release upload $env:TAG @qm --clobber --repo $repo
+            if ($LASTEXITCODE) { throw "Uploading the language files failed" }
+          }
+          & gh release upload $env:TAG lang-assets\languages.json --clobber --repo $repo
+          if ($LASTEXITCODE) { throw "Uploading languages.json failed" }
+          # Language files of the release that main no longer builds
+          $names = $files.Name
+          $assets = (& gh release view $env:TAG --repo $repo --json assets | ConvertFrom-Json).assets.name
+          foreach ($a in $assets) {
+            if ($a -match '^(midieditor|qtbase)_[A-Za-z0-9_]+\.qm$' -and $names -notcontains $a) {
+              & gh release delete-asset $env:TAG $a --yes --repo $repo
+              if ($LASTEXITCODE) { throw "Removing $a failed" }
+              "- removed $a" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          $count = (Get-Content lang-assets\languages.json -Raw | ConvertFrom-Json).languages.Count
+          "- [x] **Release** - $count language(s), $($files.Count) file(s) replaced on $env:TAG" >> $env:GITHUB_STEP_SUMMARY
