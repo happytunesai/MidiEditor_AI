@@ -67,12 +67,12 @@ class TestAppLanguage : public QObject {
 
 private:
     QTemporaryDir _root;
-    QString _dir; // <root>/translations
+    QString _dir; // <root>/languages
 
 private slots:
     void initTestCase() {
         QVERIFY(_root.isValid());
-        _dir = _root.filePath(QStringLiteral("translations"));
+        _dir = _root.filePath(QStringLiteral("languages"));
         QVERIFY(QDir().mkpath(_dir));
 
         const QString editorTs = tsText(QStringLiteral("de"), QStringLiteral("TestContext"),
@@ -99,7 +99,7 @@ private slots:
                                  "midieditor_es_es.qm", "Midieditor_nl.qm"}) {
             QVERIFY2(QFile::copy(good, _dir + QLatin1Char('/') + QLatin1String(name)), name);
         }
-        // ... and a valid name one folder up, outside the translations folder
+        // ... and a valid name one folder up, outside the languages folder
         QVERIFY(QFile::copy(good, _root.filePath(QStringLiteral("midieditor_pt.qm"))));
 
         AppPaths::setSettingsScopeForTests(QLatin1String(kTestOrg), QLatin1String(kTestApp));
@@ -192,7 +192,7 @@ private slots:
         QTest::newRow("outside the folder") << QStringLiteral("pt");     // lies one folder up
         QTest::newRow("upper case") << QStringLiteral("DE");
         QTest::newRow("dash") << QStringLiteral("de-CH");
-        QTest::newRow("path") << QStringLiteral("../translations/de");
+        QTest::newRow("path") << QStringLiteral("../languages/de");
         QTest::newRow("lower territory") << QStringLiteral("es_es");
         QTest::newRow("system") << QStringLiteral("system");
     }
@@ -222,6 +222,17 @@ private slots:
                  QStringLiteral("de"));
         AppLanguage::setConfiguredLanguage(QStringLiteral("en"));
         QCOMPARE(AppLanguage::configuredLanguage(), QStringLiteral("en"));
+    }
+
+    void languagesDir_isTheLanguagesFolderInTheDataDir() {
+        // "languages" next to models/ and runtime/ - not "translations" (the
+        // name of the .ts source folder in the repository)
+        QCOMPARE(AppLanguage::languagesDir(), QDir(AppPaths::dataDir()).filePath(QStringLiteral("languages")));
+#ifdef Q_OS_WIN
+        AppPaths::setExeDirForTests(_root.path());
+        QCOMPARE(AppLanguage::languagesDir(), QDir(_root.path()).filePath(QStringLiteral("languages")));
+        AppPaths::setExeDirForTests(QString());
+#endif
     }
 
     void nativeName_inTheLanguageItself() {

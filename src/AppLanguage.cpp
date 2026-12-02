@@ -78,8 +78,11 @@ bool isValidLocaleName(const QString &locale) {
     return re.match(locale).hasMatch();
 }
 
-QString translationsDir() {
-    return AppPaths::exeDir() + QStringLiteral("/translations");
+QString languagesDir() {
+    // Next to the rest of the editor's data (models/, runtime/, soundfonts/):
+    // the exe folder on Windows, portable mode included; the application data
+    // folder on macOS and Linux.
+    return QDir(AppPaths::dataDir()).filePath(QStringLiteral("languages"));
 }
 
 QStringList availableLocales(const QString &dir) {
@@ -108,7 +111,7 @@ QStringList availableLocales(const QString &dir) {
 }
 
 QStringList availableLocales() {
-    return availableLocales(translationsDir());
+    return availableLocales(languagesDir());
 }
 
 QString configuredLanguage() {
@@ -188,7 +191,7 @@ QString install(QCoreApplication *app, const QString &setting, const QString &di
 }
 
 QString installFromSettings(QCoreApplication *app) {
-    return install(app, configuredLanguage(), translationsDir());
+    return install(app, configuredLanguage(), languagesDir());
 }
 
 QString installedLocale() {

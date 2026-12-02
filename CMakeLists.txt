@@ -1026,12 +1026,22 @@ endif()
 # ---------------------------------------------------------------------------
 # Interface languages (Phase 54)
 # ---------------------------------------------------------------------------
-# translations/midieditor_<locale>.ts are compiled with lrelease into
-# <exe dir>/translations/midieditor_<locale>.qm, next to Qt's own texts for
-# that language (qtbase_<locale>.qm, or qtbase_<language>.qm). The source
-# catalog midieditor_en.ts is the reference of what exists and is never
-# compiled. With no language file present nothing happens here - the build
-# does not even need Qt's Linguist tools then.
+# English is built in; every other language is optional for a user: the
+# release package carries no language file, the editor downloads one from the
+# release's assets (scripts/build_language_assets.py makes them in CI) or a
+# user puts it into <data dir>/languages by hand.
+#
+# For developers, translations/midieditor_<locale>.ts are compiled with
+# lrelease into build/bin/languages/midieditor_<locale>.qm - the folder the
+# editor reads on Windows (AppPaths::dataDir() is the exe folder there) - next
+# to Qt's own texts for that language, always under the locale's name as the
+# release assets have them: qtbase_<locale>.qm, taken from Qt's qtbase_<locale>
+# or, when Qt has none, qtbase_<language>. On macOS and Linux the editor reads
+# the languages folder in its application data folder: copy the files there.
+# The source catalog midieditor_en.ts is the reference of what exists and is
+# never compiled. With no language file present nothing happens here - the
+# build does not even need Qt's Linguist tools then. build/bin/translations
+# (the folder of an earlier layout) is no longer written or read.
 # The locale pattern is the same as in src/AppLanguage.cpp and in
 # scripts/check_translations.py.
 file(GLOB MIDIEDITOR_TS_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/translations/midieditor_*.ts")
@@ -1039,11 +1049,7 @@ list(FILTER MIDIEDITOR_TS_FILES EXCLUDE REGEX "/midieditor_en\\.ts$")
 if(MIDIEDITOR_TS_FILES)
     find_package(Qt6 QUIET COMPONENTS LinguistTools)
     if(TARGET Qt6::lrelease)
-        if(PLAT_MACOSX)
-            set(MIDIEDITOR_QM_DIR "${CMAKE_BINARY_DIR}/bin/MidiEditorAI.app/Contents/MacOS/translations")
-        else()
-            set(MIDIEDITOR_QM_DIR "${CMAKE_BINARY_DIR}/bin/translations")
-        endif()
+        set(MIDIEDITOR_QM_DIR "${CMAKE_BINARY_DIR}/bin/languages")
 
         # Where Qt keeps its own .qm files
         get_target_property(_lrelease_loc Qt6::lrelease LOCATION)
@@ -1069,7 +1075,6 @@ if(MIDIEDITOR_TS_FILES)
         endif()
 
         set(_qm_outputs "")
-        set(_qt_qm_done "")
         foreach(_ts IN LISTS MIDIEDITOR_TS_FILES)
             get_filename_component(_name "${_ts}" NAME_WE)
             string(REGEX REPLACE "^midieditor_" "" _loc "${_name}")
@@ -1086,7 +1091,9 @@ if(MIDIEDITOR_TS_FILES)
                 VERBATIM)
             list(APPEND _qm_outputs "${_qm}")
 
-            # Qt's own texts: the exact locale first, then the language alone
+            # Qt's own texts, as qtbase_<locale>.qm: Qt's file for the exact
+            # locale first, then the one for the language alone (the same rule
+            # as scripts/build_language_assets.py)
             if(_qt_tr_dir)
                 string(REGEX MATCH "^[a-z]+" _lang "${_loc}")
                 set(_qt_qm "")
@@ -1095,17 +1102,16 @@ if(MIDIEDITOR_TS_FILES)
                 elseif(EXISTS "${_qt_tr_dir}/qtbase_${_lang}.qm")
                     set(_qt_qm "qtbase_${_lang}.qm")
                 endif()
-                if(_qt_qm AND NOT _qt_qm IN_LIST _qt_qm_done)
-                    list(APPEND _qt_qm_done "${_qt_qm}")
-                    add_custom_command(OUTPUT "${MIDIEDITOR_QM_DIR}/${_qt_qm}"
+                if(_qt_qm)
+                    add_custom_command(OUTPUT "${MIDIEDITOR_QM_DIR}/qtbase_${_loc}.qm"
                         COMMAND ${CMAKE_COMMAND} -E make_directory "${MIDIEDITOR_QM_DIR}"
                         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                            "${_qt_tr_dir}/${_qt_qm}" "${MIDIEDITOR_QM_DIR}/${_qt_qm}"
+                            "${_qt_tr_dir}/${_qt_qm}" "${MIDIEDITOR_QM_DIR}/qtbase_${_loc}.qm"
                         DEPENDS "${_qt_tr_dir}/${_qt_qm}"
-                        COMMENT "Copying Qt's ${_qt_qm}"
+                        COMMENT "Copying Qt's ${_qt_qm} as qtbase_${_loc}.qm"
                         VERBATIM)
-                    list(APPEND _qm_outputs "${MIDIEDITOR_QM_DIR}/${_qt_qm}")
-                elseif(NOT _qt_qm)
+                    list(APPEND _qm_outputs "${MIDIEDITOR_QM_DIR}/qtbase_${_loc}.qm")
+                else()
                     message(STATUS "No Qt translation for ${_loc} - Qt's own dialogs stay in English there")
                 endif()
             endif()

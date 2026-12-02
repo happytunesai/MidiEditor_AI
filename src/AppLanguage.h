@@ -4,11 +4,15 @@
  * AppLanguage - the language of the interface (Phase 54).
  *
  * The editor's texts go through tr(); one compiled Qt translation per language
- * lies in <exe dir>/translations as midieditor_<locale>.qm, next to Qt's own
+ * lies in <data dir>/languages as midieditor_<locale>.qm, next to Qt's own
  * texts for that language (qtbase_<locale>.qm or qtbase_<language>.qm).
+ * English is built in; every other language is optional - downloaded from
+ * Settings > Appearance > Languages... (see LanguageManifest and
+ * gui/LanguagesDialog) or put into the folder by hand. The release package
+ * carries no language file.
  *
  * Rules:
- *   - Only files named midieditor_<locale>.qm directly inside the translations
+ *   - Only files named midieditor_<locale>.qm directly inside the languages
  *     folder are listed or loaded; <locale> must match a strict pattern
  *     (language, optional script, optional territory: de, pt_BR, zh_CN,
  *     sr_Latn_RS). Nothing outside that folder is ever loaded.
@@ -38,10 +42,11 @@ QString settingsKey();
  *  extra parts - is refused. */
 bool isValidLocaleName(const QString &locale);
 
-/** <exe dir>/translations. */
-QString translationsDir();
+/** <data dir>/languages (AppPaths::dataDir(): the exe folder on Windows,
+ *  portable mode included). Not created here. */
+QString languagesDir();
 
-/** The languages installed in \a dir (default: translationsDir()), sorted:
+/** The languages installed in \a dir (default: languagesDir()), sorted:
  *  the <locale> of every regular file midieditor_<locale>.qm with a valid
  *  name. English (the source language) is never listed. */
 QStringList availableLocales(const QString &dir);
@@ -62,7 +67,7 @@ QString resolveLocale(const QString &setting, const QStringList &available);
  *  use, or an empty string for English (also when a file fails to load). */
 QString install(QCoreApplication *app, const QString &setting, const QString &dir);
 
-/** install() with the stored setting and translationsDir(). */
+/** install() with the stored setting and languagesDir(). */
 QString installFromSettings(QCoreApplication *app);
 
 /** Removes and deletes the translators install() put in place. */
