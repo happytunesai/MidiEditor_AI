@@ -33,9 +33,11 @@ namespace {
 
 const QString kDeviceKey = QStringLiteral("Generator/native_device");
 
-QString tr(const char *text) {
-    return QCoreApplication::translate("NativeDevice", text);
-}
+// The translation context of this unit's texts (a namespace has no tr() of its
+// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
+struct Tr {
+    Q_DECLARE_TR_FUNCTIONS(NativeDevice)
+};
 
 // Subfolders named like versions ("v12.9", "12.4"), newest first.
 QStringList versionFolders(const QString &root, const QRegularExpression &pattern) {
@@ -103,21 +105,21 @@ CudaStatus runCheck() {
     if (!s.built) {
         const NativeRuntime::Status runtime = NativeRuntime::status();
         if (!NativeRuntime::built()) {
-            s.missing << tr("this build of the editor cannot run models on this PC");
+            s.missing << Tr::tr("this build of the editor cannot run models on this PC");
         } else if (runtime.loaded && runtime.loadedKind != NativeRuntime::Kind::Gpu
                    && runtime.installed == NativeRuntime::Kind::Gpu) {
             // downloaded while the processor runtime was already in use: it cannot be swapped
             // in a running editor, and downloading it again would change nothing
-            s.missing << tr("a restart of the editor (the runtime's graphics card support is installed; the "
+            s.missing << Tr::tr("a restart of the editor (the runtime's graphics card support is installed; the "
                             "processor runtime stays in use until then)");
         } else {
-            s.missing << tr("the runtime's graphics card support (\"Models...\" downloads it)");
+            s.missing << Tr::tr("the runtime's graphics card support (\"Models...\" downloads it)");
         }
         return s;
     }
 #ifdef Q_OS_WIN
     s.gpu = nvidiaGpu();
-    if (s.gpu.isEmpty()) s.missing << tr("no NVIDIA graphics card");
+    if (s.gpu.isEmpty()) s.missing << Tr::tr("no NVIDIA graphics card");
     const QString exeDir = AppPaths::exeDir();
 
     QList<QPair<QString, QString>> env;
@@ -139,8 +141,8 @@ CudaStatus runCheck() {
             }
         }
         if (at.isEmpty()) {
-            s.missing << (dll.startsWith(QLatin1String("cudnn")) ? tr("cuDNN 9 for CUDA 12 (%1)").arg(dll)
-                                                                 : tr("CUDA 12 runtime (%1)").arg(dll));
+            s.missing << (dll.startsWith(QLatin1String("cudnn")) ? Tr::tr("cuDNN 9 for CUDA 12 (%1)").arg(dll)
+                                                                 : Tr::tr("CUDA 12 runtime (%1)").arg(dll));
         } else {
             found.append({dll, QDir(at).filePath(dll)});
             if (!used.contains(at, Qt::CaseInsensitive)) used << at;
@@ -174,8 +176,8 @@ CudaStatus runCheck() {
                 for (auto it = loaded.rbegin(); it != loaded.rend(); ++it) FreeLibrary(*it);
                 cudart = nullptr;
                 s.missing << (dll.first.startsWith(QLatin1String("cudnn"))
-                                  ? tr("cuDNN 9 for CUDA 12 (%1 does not load - Windows error %2)")
-                                  : tr("CUDA 12 runtime (%1 does not load - Windows error %2)"))
+                                  ? Tr::tr("cuDNN 9 for CUDA 12 (%1 does not load - Windows error %2)")
+                                  : Tr::tr("CUDA 12 runtime (%1 does not load - Windows error %2)"))
                                  .arg(dll.first)
                                  .arg(code);
                 break;
@@ -192,22 +194,22 @@ CudaStatus runCheck() {
         IntFn runtime = cudart ? reinterpret_cast<IntFn>(GetProcAddress(cudart, "cudaRuntimeGetVersion")) : nullptr;
         int devices = 0;
         if (!count || count(&devices) != 0 || devices < 1) {
-            s.missing << tr("a CUDA device (the driver does not answer - update the NVIDIA driver)");
+            s.missing << Tr::tr("a CUDA device (the driver does not answer - update the NVIDIA driver)");
         } else {
             if (driver) driver(&s.driverVersion);
             if (runtime) runtime(&s.runtimeVersion);
             if (driverTooOld(s.driverVersion)) {
-                s.missing << tr("a newer NVIDIA driver (it supports CUDA %1, CUDA 12 is needed)")
+                s.missing << Tr::tr("a newer NVIDIA driver (it supports CUDA %1, CUDA 12 is needed)")
                                  .arg(versionText(s.driverVersion));
             } else if (s.driverVersion > 0 && s.runtimeVersion > s.driverVersion) {
                 // CUDA 12 runtimes run on any CUDA 12 driver: only worth a word, the card is tried
-                s.notes << tr("the driver supports CUDA %1, the runtime is %2 - should the card fail, a newer "
+                s.notes << Tr::tr("the driver supports CUDA %1, the runtime is %2 - should the card fail, a newer "
                               "driver helps").arg(versionText(s.driverVersion), versionText(s.runtimeVersion));
             }
         }
     }
 #else
-    s.missing << tr("CUDA is only checked on Windows");
+    s.missing << Tr::tr("CUDA is only checked on Windows");
 #endif
     s.usable = s.missing.isEmpty();
     return s;
@@ -217,10 +219,10 @@ CudaStatus runCheck() {
 
 QString CudaStatus::summary() const {
     if (usable) {
-        const QString line = tr("%1, CUDA %2").arg(gpu, versionText(runtimeVersion > 0 ? runtimeVersion : driverVersion));
+        const QString line = Tr::tr("%1, CUDA %2").arg(gpu, versionText(runtimeVersion > 0 ? runtimeVersion : driverVersion));
         return notes.isEmpty() ? line : line + QStringLiteral(" (") + notes.join(QStringLiteral("; ")) + QLatin1Char(')');
     }
-    return tr("GPU not available - missing: %1").arg(missing.join(QStringLiteral("; ")));
+    return Tr::tr("GPU not available - missing: %1").arg(missing.join(QStringLiteral("; ")));
 }
 
 namespace {
@@ -256,11 +258,11 @@ void setPreferred(Device device) {
 }
 
 QString name(Device device) {
-    return device == Device::Cuda ? tr("graphics card (CUDA)") : tr("processor");
+    return device == Device::Cuda ? Tr::tr("graphics card (CUDA)") : Tr::tr("processor");
 }
 
 QString installHint() {
-    return tr("For the graphics card: an NVIDIA card with a current driver, the CUDA Toolkit 12.x "
+    return Tr::tr("For the graphics card: an NVIDIA card with a current driver, the CUDA Toolkit 12.x "
               "(developer.nvidia.com/cuda-downloads - version 12, not 13) and cuDNN 9 for CUDA 12 "
               "(developer.nvidia.com/cudnn-downloads); the editor finds them in their install folders.");
 }

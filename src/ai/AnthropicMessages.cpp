@@ -14,10 +14,11 @@ namespace AnthropicMessages {
 
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("AnthropicMessages", text);
-}
+// The translation context of this unit's texts (a namespace has no tr() of its
+// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
+struct Tr {
+    Q_DECLARE_TR_FUNCTIONS(AnthropicMessages)
+};
 
 QJsonObject textBlock(const QString &text)
 {
@@ -583,7 +584,7 @@ Result StreamAccumulator::finish() const
         // was complete. Whatever came so far is a fragment, not an answer.
         // Worded as a connection problem so the retries treat it as one.
         r.errorType = QStringLiteral("incomplete_stream");
-        r.errorMessage = tr("The connection closed before the answer was complete.");
+        r.errorMessage = Tr::tr("The connection closed before the answer was complete.");
     } else if (!broken.isEmpty() && r.stopReason != QLatin1String("max_tokens")
                && r.stopReason != QLatin1String("refusal")) {
         // With eager input streaming the API does not check a tool input.
@@ -591,7 +592,7 @@ Result StreamAccumulator::finish() const
         // NONE - report it instead, worded so AgentRunner retries with its
         // "write a smaller step" hint (errorIndicatesUnparsableToolCall).
         r.errorType = QStringLiteral("invalid_tool_json");
-        r.errorMessage = tr("Claude produced a tool call with invalid JSON arguments (%1) - "
+        r.errorMessage = Tr::tr("Claude produced a tool call with invalid JSON arguments (%1) - "
                             "usually because one call tried to write too much at once.")
                              .arg(broken.join(QStringLiteral(", ")));
     }
@@ -604,14 +605,14 @@ QString httpErrorMessage(int status, const QString &errorType, const QString &ap
     if (apiMessage.contains(QStringLiteral("credit balance"), Qt::CaseInsensitive)) {
         // No "HTTP 400" in this text on purpose: that pattern makes MidiPilot
         // strip the message's attachments and retry (a content refusal).
-        return tr("Claude: %1 With the API credits of a Max or Team plan, the key must "
+        return Tr::tr("Claude: %1 With the API credits of a Max or Team plan, the key must "
                   "belong to the Console organization linked to the plan "
                   "(platform.claude.com, Settings > Billing).")
             .arg(apiMessage);
     }
     if (status == 404 || errorType == QLatin1String("not_found_error"))
-        return tr("Claude API error (HTTP 404): %1 - check the model name.").arg(detail);
-    return tr("Claude API error (HTTP %1): %2").arg(status).arg(detail);
+        return Tr::tr("Claude API error (HTTP 404): %1 - check the model name.").arg(detail);
+    return Tr::tr("Claude API error (HTTP %1): %2").arg(status).arg(detail);
 }
 
 QString refusalMessage(const Result &result)
@@ -619,7 +620,7 @@ QString refusalMessage(const Result &result)
     const QString category = result.refusalCategory.isEmpty()
                                  ? QStringLiteral("unspecified")
                                  : result.refusalCategory;
-    return tr("Claude declined this request (refusal, category: %1). "
+    return Tr::tr("Claude declined this request (refusal, category: %1). "
               "Rephrase the request or pick another model.")
         .arg(category);
 }

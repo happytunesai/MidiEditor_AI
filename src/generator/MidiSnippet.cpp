@@ -30,9 +30,11 @@ struct Note {
     MidiTrack *track;
 };
 
-QString tr(const char *text) {
-    return QCoreApplication::translate("MidiSnippet", text);
-}
+// The translation context of this unit's texts (a namespace has no tr() of its
+// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
+struct Tr {
+    Q_DECLARE_TR_FUNCTIONS(MidiSnippet)
+};
 
 // The event of type T in effect at \a tick (last one at or before it) plus
 // every one inside (tick, endTick), from one channel's event map.
@@ -157,11 +159,11 @@ QByteArray MidiSnippet::writeSmf(int ticksPerQuarter, const QList<QList<RawEvent
 MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     Result r;
     if (!file) {
-        r.error = tr("No document is open.");
+        r.error = Tr::tr("No document is open.");
         return r;
     }
     if (options.endTick <= options.startTick) {
-        r.error = tr("The prompt range is empty.");
+        r.error = Tr::tr("The prompt range is empty.");
         return r;
     }
     r.ticksPerQuarter = file->ticksPerQuarter();
@@ -178,7 +180,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     }
     const bool selectionOnly = !options.onlyEvents.isEmpty();
     if (selectionOnly && only.isEmpty()) {
-        r.error = tr("The selection contains no notes.");
+        r.error = Tr::tr("The selection contains no notes.");
         return r;
     }
 
@@ -212,7 +214,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
         }
     }
     if (notes.isEmpty()) {
-        r.error = tr("There are no audible notes in the prompt range.");
+        r.error = Tr::tr("There are no audible notes in the prompt range.");
         r.nothingAudible = true;
         return r;
     }
@@ -262,7 +264,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
         int s = 0, e = 0;
         file->measure(start, &s, &e);
         if (e <= start || e >= options.endTick) {
-            r.error = tr("The prompt is too dense: the last bar alone has more than %1 events.")
+            r.error = Tr::tr("The prompt is too dense: the last bar alone has more than %1 events.")
                           .arg(options.maxEvents);
             return r;
         }
@@ -276,7 +278,7 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     if (notes.isEmpty()) {
         // dense bars followed by empty ones: what fits holds no note, and a
         // prompt of empty bars would let the model start from nothing
-        r.error = tr("The prompt is too dense: its bars with notes have more than %1 events, "
+        r.error = Tr::tr("The prompt is too dense: its bars with notes have more than %1 events, "
                      "and the bars after them are empty.")
                       .arg(options.maxEvents);
         return r;

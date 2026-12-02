@@ -14,9 +14,11 @@ namespace {
 
 const QString kSharedProfile = QStringLiteral("Generator/token_profile");
 
-QString tr(const char *text) {
-    return QCoreApplication::translate("GeneratorAccount", text);
-}
+// The translation context of this unit's texts (a namespace has no tr() of its
+// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
+struct Tr {
+    Q_DECLARE_TR_FUNCTIONS(GeneratorAccount)
+};
 
 // A usable token of a profile that can share it; empty otherwise.
 QString profileToken(const QString &name) {
@@ -67,7 +69,7 @@ QString GeneratorAccount::token(QString *source) {
     }
     const QString key = profileToken(shared);
     if (!key.isEmpty() && source) {
-        *source = tr("profile \"%1\", shared").arg(shared);
+        *source = Tr::tr("profile \"%1\", shared").arg(shared);
     }
     return key;
 }

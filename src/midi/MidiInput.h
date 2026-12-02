@@ -20,6 +20,7 @@
 #define MIDIINPUT_H_
 
 // Qt includes
+#include <QCoreApplication>
 #include <QMultiMap>
 #include <QMutex>
 #include <QProcess>
@@ -60,6 +61,9 @@ class MidiTrack;
  * and provides a simplified interface for the rest of the application.
  */
 class MidiInput : public QObject {
+    // No Q_OBJECT: the translation context for tr() (otherwise QObject's)
+    Q_DECLARE_TR_FUNCTIONS(MidiInput)
+
 public:
     // === Initialization and Setup ===
 
@@ -164,13 +168,13 @@ private:
     /** \brief RtMidi input interface */
     static rt::midi::RtMidiIn *_midiIn;
 
-    /** rief Map of recorded MIDI messages by time */
+    /** \brief Map of recorded MIDI messages by time */
     static QMultiMap<int, std::vector<unsigned char> > *_messages;
 
-    /** rief Mutex protecting _messages and _currentTime */
+    /** \brief Mutex protecting _messages and _currentTime */
     static QMutex _messagesMutex;
 
-    /** rief Current recording time reference */
+    /** \brief Current recording time reference */
     static int _currentTime;
 
     /** \brief Recording state flag */

@@ -20,6 +20,7 @@
 #define MIDIOUTPUT_H_
 
 // Qt includes
+#include <QCoreApplication>
 #include <QMap>
 #include <QMutex>
 #include <QObject>
@@ -59,6 +60,9 @@ inline namespace rt { inline namespace midi { class RtMidiIn; class RtMidiOut; }
  * and provides a simplified interface for the rest of the application.
  */
 class MidiOutput : public QObject {
+    // No Q_OBJECT: the translation context for tr() (otherwise QObject's)
+    Q_DECLARE_TR_FUNCTIONS(MidiOutput)
+
 public:
     // === Initialization ===
 

@@ -89,6 +89,9 @@ const char kEditorId[] = "editor";
 /** One task-manager graph: a title, the current value, and the history as a
  *  light area (the whole machine) with a strong area inside (the models). */
 class UsageGraph : public QWidget {
+    // No Q_OBJECT: the translation context for tr() (otherwise QWidget's)
+    Q_DECLARE_TR_FUNCTIONS(UsageGraph)
+
 public:
     UsageGraph(const QString &title, const QColor &color, QWidget *parent = nullptr)
         : QWidget(parent), _title(title), _color(color) {
