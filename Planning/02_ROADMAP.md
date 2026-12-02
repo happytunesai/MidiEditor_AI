@@ -15244,6 +15244,16 @@ the feature (no RS256 verifier).
     today), log lines, the manual.
 * Contributions: one `.ts` file per language as a pull request against `main`, no code; texts a release adds
   appear in English until they are translated. First one announced: zh_CN.
+* Distribution (decided 2026-12-02, replaces "the `.qm` files in the package" above): English is the only
+  language in the release package; every other language is optional. The runtime folder is
+  `<data dir>/languages` (AppPaths, portable mode included; the repo's source folder stays `translations/`).
+  A tag build attaches per language `midieditor_<locale>.qm` + `qtbase_<locale>.qm` (from the build's Qt),
+  `languages.json` (written by `scripts/build_language_assets.py`), `midieditor_en.ts` and
+  `check_translations.py`; `languages.yml` (workflow_dispatch, tag) rebuilds them for an existing release from
+  main's `.ts` files against that release's catalog (`--compatible`). Settings > Appearance > Languages...
+  downloads from `releases/download/v<version>/` only (https, GitHub's asset hosts as redirects, strict file
+  names, 8 MB per file / 256 KB manifest, `.part` + size + SHA-256, then rename) and offers the restart.
+  `scripts/build_language.bat` turns one `.ts` into a usable `.qm` for a local try.
 
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
