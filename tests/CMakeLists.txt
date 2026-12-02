@@ -3408,6 +3408,23 @@ else()
     message(STATUS "test_app_language skipped: Qt's Linguist tools (lrelease) not found")
 endif()
 
+# -----------------------------------------------------------------------------
+# The language file check (scripts/check_translations.py, Phase 54)
+# -----------------------------------------------------------------------------
+# CheckTranslations: the checker's own unit tests (a good file, one bad file
+# per rule). CheckTranslationFiles: the checker over the repository's
+# translations/ - the same run CI does before the build. Plain Python 3, no
+# Qt: the checker must run where no Qt is installed.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME CheckTranslations
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_check_translations.py")
+    add_test(NAME CheckTranslationFiles
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/check_translations.py")
+else()
+    message(STATUS "CheckTranslations skipped: no Python 3 interpreter found")
+endif()
+
 # The rotary knob (src/gui/KnobWidget): value grid, drag, wheel, keys, typing.
 # KNOB_PREVIEW_DIR set: renders a panel of knobs there as PNGs.
 add_executable(test_knob_widget
