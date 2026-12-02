@@ -119,7 +119,7 @@ ToolbarActionItem::ToolbarActionItem(const ToolbarActionInfo &info, QListWidget 
 void ToolbarActionItem::updateDisplay() {
     QString displayText = actionInfo.name;
     if (actionInfo.essential) {
-        displayText += " (Essential)";
+        displayText += LayoutSettingsWidget::tr(" (Essential)");
     }
     setText(displayText);
 
@@ -131,7 +131,7 @@ void ToolbarActionItem::updateDisplay() {
 
 // LayoutSettingsWidget implementation
 LayoutSettingsWidget::LayoutSettingsWidget(QWidget *parent)
-    : SettingsWidget("Customize Toolbar", parent), _twoRowMode(false) {
+    : SettingsWidget(tr("Customize Toolbar"), parent), _twoRowMode(false) {
     // Initialize update timer for debouncing
     _updateTimer = new QTimer(this);
     _updateTimer->setSingleShot(true);
@@ -777,124 +777,124 @@ QList<ToolbarActionInfo> LayoutSettingsWidget::getDefaultActions() {
     // Essential actions (New, Open, Save, Undo, Redo) are defined in getEssentialActionIds() and getEssentialActionInfos()
 
     // Tool actions - these were in the original toolbar, so enable by default
-    actions << ToolbarActionInfo{"standard_tool", "Standard Tool", ":/run_environment/graphics/tool/select.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"select_left", "Select Left", ":/run_environment/graphics/tool/select_left.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"select_right", "Select Right", ":/run_environment/graphics/tool/select_right.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"standard_tool", tr("Standard Tool"), ":/run_environment/graphics/tool/select.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"select_left", tr("Select Left"), ":/run_environment/graphics/tool/select_left.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"select_right", tr("Select Right"), ":/run_environment/graphics/tool/select_right.png", nullptr, true, false, "Tools"};
 
     // Additional selection tools (disabled by default)
-    actions << ToolbarActionInfo{"select_single", "Select Single", ":/run_environment/graphics/tool/select_single.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"select_box", "Select Box", ":/run_environment/graphics/tool/select_box.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"select_single", tr("Select Single"), ":/run_environment/graphics/tool/select_single.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"select_box", tr("Select Box"), ":/run_environment/graphics/tool/select_box.png", nullptr, false, false, "Tools"};
 
     // Edit actions
-    actions << ToolbarActionInfo{"separator3", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"new_note", "New Note", ":/run_environment/graphics/tool/newnote.png", nullptr, true, false, "Edit"};
-    actions << ToolbarActionInfo{"remove_notes", "Remove Notes", ":/run_environment/graphics/tool/eraser.png", nullptr, true, false, "Edit"};
-    actions << ToolbarActionInfo{"copy", "Copy", ":/run_environment/graphics/tool/copy.png", nullptr, true, false, "Edit"};
-    actions << ToolbarActionInfo{"paste", "Paste", ":/run_environment/graphics/tool/paste.png", nullptr, true, false, "Edit"};
+    actions << ToolbarActionInfo{"separator3", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"new_note", tr("New Note"), ":/run_environment/graphics/tool/newnote.png", nullptr, true, false, "Edit"};
+    actions << ToolbarActionInfo{"remove_notes", tr("Remove Notes"), ":/run_environment/graphics/tool/eraser.png", nullptr, true, false, "Edit"};
+    actions << ToolbarActionInfo{"copy", tr("Copy"), ":/run_environment/graphics/tool/copy.png", nullptr, true, false, "Edit"};
+    actions << ToolbarActionInfo{"paste", tr("Paste"), ":/run_environment/graphics/tool/paste.png", nullptr, true, false, "Edit"};
 
     // Tool actions
-    actions << ToolbarActionInfo{"separator4", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"glue", "Glue Notes (Same Channel)", ":/run_environment/graphics/tool/glue.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"glue_all_channels", "Glue Notes (All Channels)", ":/run_environment/graphics/tool/glue.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"scissors", "Scissors", ":/run_environment/graphics/tool/scissors.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"delete_overlaps", "Delete Overlaps", ":/run_environment/graphics/tool/deleteoverlap.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"separator4", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"glue", tr("Glue Notes (Same Channel)"), ":/run_environment/graphics/tool/glue.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"glue_all_channels", tr("Glue Notes (All Channels)"), ":/run_environment/graphics/tool/glue.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"scissors", tr("Scissors"), ":/run_environment/graphics/tool/scissors.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"delete_overlaps", tr("Delete Overlaps"), ":/run_environment/graphics/tool/deleteoverlap.png", nullptr, true, false, "Tools"};
 
     // Playback actions
-    actions << ToolbarActionInfo{"separator5", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"back_to_begin", "Back to Begin", ":/run_environment/graphics/tool/back_to_begin.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"back_marker", "Back Marker", ":/run_environment/graphics/tool/back_marker.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"back", "Back", ":/run_environment/graphics/tool/back.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"play", "Play", ":/run_environment/graphics/tool/play.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"pause", "Pause", ":/run_environment/graphics/tool/pause.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"stop", "Stop", ":/run_environment/graphics/tool/stop.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"record", "Record", ":/run_environment/graphics/tool/record.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"forward", "Forward", ":/run_environment/graphics/tool/forward.png", nullptr, true, false, "Playback"};
-    actions << ToolbarActionInfo{"forward_marker", "Forward Marker", ":/run_environment/graphics/tool/forward_marker.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"separator5", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"back_to_begin", tr("Back to Begin"), ":/run_environment/graphics/tool/back_to_begin.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"back_marker", tr("Back Marker"), ":/run_environment/graphics/tool/back_marker.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"back", tr("Back"), ":/run_environment/graphics/tool/back.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"play", tr("Play"), ":/run_environment/graphics/tool/play.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"pause", tr("Pause"), ":/run_environment/graphics/tool/pause.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"stop", tr("Stop"), ":/run_environment/graphics/tool/stop.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"record", tr("Record"), ":/run_environment/graphics/tool/record.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"forward", tr("Forward"), ":/run_environment/graphics/tool/forward.png", nullptr, true, false, "Playback"};
+    actions << ToolbarActionInfo{"forward_marker", tr("Forward Marker"), ":/run_environment/graphics/tool/forward_marker.png", nullptr, true, false, "Playback"};
 
     // Additional tools - these were in the original toolbar, so enable by default
-    actions << ToolbarActionInfo{"separator6", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"metronome", "Metronome", ":/run_environment/graphics/tool/metronome.png", nullptr, true, false, "Playback" };
-    actions << ToolbarActionInfo{"align_left", "Align Left", ":/run_environment/graphics/tool/align_left.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"equalize", "Equalize", ":/run_environment/graphics/tool/equalize.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"align_right", "Align Right", ":/run_environment/graphics/tool/align_right.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"separator6", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"metronome", tr("Metronome"), ":/run_environment/graphics/tool/metronome.png", nullptr, true, false, "Playback" };
+    actions << ToolbarActionInfo{"align_left", tr("Align Left"), ":/run_environment/graphics/tool/align_left.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"equalize", tr("Equalize"), ":/run_environment/graphics/tool/equalize.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"align_right", tr("Align Right"), ":/run_environment/graphics/tool/align_right.png", nullptr, true, false, "Tools"};
 
     // Zoom actions
-    actions << ToolbarActionInfo{"separator7", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"zoom_hor_in", "Zoom Horizontal In", ":/run_environment/graphics/tool/zoom_hor_in.png", nullptr, true, false,"View"};
-    actions << ToolbarActionInfo{"zoom_hor_out", "Zoom Horizontal Out", ":/run_environment/graphics/tool/zoom_hor_out.png", nullptr, true, false, "View"};
-    actions << ToolbarActionInfo{"zoom_ver_in", "Zoom Vertical In", ":/run_environment/graphics/tool/zoom_ver_in.png", nullptr, true, false, "View"};
-    actions << ToolbarActionInfo{"zoom_ver_out", "Zoom Vertical Out", ":/run_environment/graphics/tool/zoom_ver_out.png", nullptr, true, false, "View"};
-    actions << ToolbarActionInfo{"lock", "Lock Screen", ":/run_environment/graphics/tool/screen_unlocked.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"separator7", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"zoom_hor_in", tr("Zoom Horizontal In"), ":/run_environment/graphics/tool/zoom_hor_in.png", nullptr, true, false,"View"};
+    actions << ToolbarActionInfo{"zoom_hor_out", tr("Zoom Horizontal Out"), ":/run_environment/graphics/tool/zoom_hor_out.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"zoom_ver_in", tr("Zoom Vertical In"), ":/run_environment/graphics/tool/zoom_ver_in.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"zoom_ver_out", tr("Zoom Vertical Out"), ":/run_environment/graphics/tool/zoom_ver_out.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"lock", tr("Lock Screen"), ":/run_environment/graphics/tool/screen_unlocked.png", nullptr, true, false, "View"};
 
     // Additional tools
-    actions << ToolbarActionInfo{"separator8", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"quantize", "Quantize", ":/run_environment/graphics/tool/quantize.png", nullptr, true, false, "Tools"};
-    actions << ToolbarActionInfo{"magnet", "Magnet", ":/run_environment/graphics/tool/magnet.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"separator8", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"quantize", tr("Quantize"), ":/run_environment/graphics/tool/quantize.png", nullptr, true, false, "Tools"};
+    actions << ToolbarActionInfo{"magnet", tr("Magnet"), ":/run_environment/graphics/tool/magnet.png", nullptr, true, false, "Tools"};
 
     // MIDI actions
-    actions << ToolbarActionInfo{"separator9", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"thru", "MIDI Thru", ":/run_environment/graphics/tool/connection.png", nullptr, true, false, "MIDI"};
-    actions << ToolbarActionInfo{"separator10", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"measure", "Measure", ":/run_environment/graphics/tool/measure.png", nullptr, true, false, "View"};
-    actions << ToolbarActionInfo{"time_signature", "Time Signature", ":/run_environment/graphics/tool/meter.png", nullptr, true, false, "View"};
-    actions << ToolbarActionInfo{"tempo", "Tempo", ":/run_environment/graphics/tool/tempo.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"separator9", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"thru", tr("MIDI Thru"), ":/run_environment/graphics/tool/connection.png", nullptr, true, false, "MIDI"};
+    actions << ToolbarActionInfo{"separator10", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"measure", tr("Measure"), ":/run_environment/graphics/tool/measure.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"time_signature", tr("Time Signature"), ":/run_environment/graphics/tool/meter.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"tempo", tr("Tempo"), ":/run_environment/graphics/tool/tempo.png", nullptr, true, false, "View"};
 
     // Movement and editing tools (from MainWindow action map) - disabled by default but available
-    actions << ToolbarActionInfo{"separator11", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"move_all", "Move All Directions", ":/run_environment/graphics/tool/move_up_down_left_right.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"move_lr", "Move Left/Right", ":/run_environment/graphics/tool/move_left_right.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"move_ud", "Move Up/Down", ":/run_environment/graphics/tool/move_up_down.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"size_change", "Size Change", ":/run_environment/graphics/tool/change_size.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"separator11", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"move_all", tr("Move All Directions"), ":/run_environment/graphics/tool/move_up_down_left_right.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"move_lr", tr("Move Left/Right"), ":/run_environment/graphics/tool/move_left_right.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"move_ud", tr("Move Up/Down"), ":/run_environment/graphics/tool/move_up_down.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"size_change", tr("Size Change"), ":/run_environment/graphics/tool/change_size.png", nullptr, false, false, "Tools"};
 
     // Additional useful actions (only include those with icons)
-    actions << ToolbarActionInfo{"separator12", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"panic", "MIDI Panic", ":/run_environment/graphics/tool/panic.png", nullptr, false, false, "MIDI"};
-    actions << ToolbarActionInfo{"separator13", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"transpose", "Transpose Selection", ":/run_environment/graphics/tool/transpose.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"transpose_up", "Transpose Up", ":/run_environment/graphics/tool/transpose_up.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"transpose_down", "Transpose Down", ":/run_environment/graphics/tool/transpose_down.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"separator12", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"panic", tr("MIDI Panic"), ":/run_environment/graphics/tool/panic.png", nullptr, false, false, "MIDI"};
+    actions << ToolbarActionInfo{"separator13", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"transpose", tr("Transpose Selection"), ":/run_environment/graphics/tool/transpose.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"transpose_up", tr("Transpose Up"), ":/run_environment/graphics/tool/transpose_up.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"transpose_down", tr("Transpose Down"), ":/run_environment/graphics/tool/transpose_down.png", nullptr, false, false, "Tools"};
 
     // Channel/FFXIV tools
-    actions << ToolbarActionInfo{"explode_chords_to_tracks", "Explode Chords to Tracks", ":/run_environment/graphics/tool/explode_chords_to_tracks.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"split_channels_to_tracks", "Split Channels to Tracks", ":/run_environment/graphics/tool/channel_split_28.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"fix_ffxiv_channels", "Fix X|V Channels", ":/run_environment/graphics/tool/ffxiv_fix.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"ffxiv_drum_split", "FFXIV Drum Split", ":/run_environment/graphics/tool/ffxiv_fix_drums.png", nullptr, false, false, "Tools"};
-    actions << ToolbarActionInfo{"check_ffxiv_playability", "Check FFXIV Playability", ":/run_environment/graphics/tool/ffxiv_check.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"explode_chords_to_tracks", tr("Explode Chords to Tracks"), ":/run_environment/graphics/tool/explode_chords_to_tracks.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"split_channels_to_tracks", tr("Split Channels to Tracks"), ":/run_environment/graphics/tool/channel_split_28.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"fix_ffxiv_channels", tr("Fix X|V Channels"), ":/run_environment/graphics/tool/ffxiv_fix.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"ffxiv_drum_split", tr("FFXIV Drum Split"), ":/run_environment/graphics/tool/ffxiv_fix_drums.png", nullptr, false, false, "Tools"};
+    actions << ToolbarActionInfo{"check_ffxiv_playability", tr("Check FFXIV Playability"), ":/run_environment/graphics/tool/ffxiv_check.png", nullptr, false, false, "Tools"};
 
     // MIDI Visualizer (widget)
-    actions << ToolbarActionInfo{"midi_visualizer", "MIDI Visualizer", ":/run_environment/graphics/tool/midi_visualizer.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"midi_visualizer", tr("MIDI Visualizer"), ":/run_environment/graphics/tool/midi_visualizer.png", nullptr, true, false, "View"};
 
     // Lyric Visualizer (widget)
-    actions << ToolbarActionInfo{"lyric_visualizer", "Lyric Visualizer", ":/run_environment/graphics/tool/lyric_visualizer.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"lyric_visualizer", tr("Lyric Visualizer"), ":/run_environment/graphics/tool/lyric_visualizer.png", nullptr, true, false, "View"};
 
     // MCP Server toggle (widget)
-    actions << ToolbarActionInfo{"mcp_toggle", "MCP Server", ":/run_environment/graphics/tool/mcp_off.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"mcp_toggle", tr("MCP Server"), ":/run_environment/graphics/tool/mcp_off.png", nullptr, true, false, "View"};
 
     // FFXIV SoundFont Mode toggle (widget)
-    actions << ToolbarActionInfo{"ffxiv_toggle", "FFXIV SoundFont Mode", ":/run_environment/graphics/tool/XIV_off.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"ffxiv_toggle", tr("FFXIV SoundFont Mode"), ":/run_environment/graphics/tool/XIV_off.png", nullptr, true, false, "View"};
 
     // C64 SoundFont Mode toggle (widget) — Phase 42.2
-    actions << ToolbarActionInfo{"c64_toggle", "C64 SoundFont Mode", ":/run_environment/graphics/tool/c64.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"c64_toggle", tr("C64 SoundFont Mode"), ":/run_environment/graphics/tool/c64.png", nullptr, true, false, "View"};
     // C64 engine switch SF2<>EMU (widget) — Phase 42.3
-    actions << ToolbarActionInfo{"c64_mode_switch", "C64 Engine Switch (SF2/EMU)", ":/run_environment/graphics/tool/c64.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"c64_mode_switch", tr("C64 Engine Switch (SF2/EMU)"), ":/run_environment/graphics/tool/c64.png", nullptr, true, false, "View"};
 
     // FFXIV Voice Gauge (widget) — Phase 32.1
-    actions << ToolbarActionInfo{"ffxiv_voice_gauge", "FFXIV Voice Gauge", ":/run_environment/graphics/tool/XIV_off.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"ffxiv_voice_gauge", tr("FFXIV Voice Gauge"), ":/run_environment/graphics/tool/XIV_off.png", nullptr, true, false, "View"};
 
     // Cursor Time Display (widget) — Phase 41 (tempo.png reused as a
     // time-themed placeholder icon until a dedicated clock glyph exists)
-    actions << ToolbarActionInfo{"time_display", "Cursor Time", ":/run_environment/graphics/tool/tempo.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"time_display", tr("Cursor Time"), ":/run_environment/graphics/tool/tempo.png", nullptr, true, false, "View"};
 
     // MidiPilot toggle
-    actions << ToolbarActionInfo{"separator14", "--- Separator ---", "", nullptr, true, false, "Separator"};
-    actions << ToolbarActionInfo{"toggle_midipilot", "MidiPilot", ":/run_environment/graphics/tool/midipilot.png", nullptr, true, false, "View"};
+    actions << ToolbarActionInfo{"separator14", tr("--- Separator ---"), "", nullptr, true, false, "Separator"};
+    actions << ToolbarActionInfo{"toggle_midipilot", tr("MidiPilot"), ":/run_environment/graphics/tool/midipilot.png", nullptr, true, false, "View"};
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     // The dock's other tabs, off by default. They have no icon of their own, so
     // their toolbar buttons show the name instead.
-    actions << ToolbarActionInfo{"show_song_plan", "Song Plan", "", nullptr, false, false, "View"};
-    actions << ToolbarActionInfo{"show_midicreator", "MidiCreator", "", nullptr, false, false, "View"};
-    actions << ToolbarActionInfo{"show_transcribe", "Transcribe", "", nullptr, false, false, "View"};
-    actions << ToolbarActionInfo{"show_monitor", "Monitor", "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_song_plan", tr("Song Plan"), "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_midicreator", tr("MidiCreator"), "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_transcribe", tr("Transcribe"), "", nullptr, false, false, "View"};
+    actions << ToolbarActionInfo{"show_monitor", tr("Monitor"), "", nullptr, false, false, "View"};
 #endif
 
     return actions;
@@ -1058,13 +1058,13 @@ QList<ToolbarActionInfo> LayoutSettingsWidget::getEssentialActionInfos() {
     // Used for fallback scenarios when full action info is needed
     // Includes separator2 after redo because customizable actions don't start with separators
     QList<ToolbarActionInfo> essential;
-    essential << ToolbarActionInfo{"new", "New", ":/run_environment/graphics/tool/new.png", nullptr, true, true, "File"};
-    essential << ToolbarActionInfo{"open", "Open", ":/run_environment/graphics/tool/load.png", nullptr, true, true, "File"};
-    essential << ToolbarActionInfo{"save", "Save", ":/run_environment/graphics/tool/save.png", nullptr, true, true, "File"};
-    essential << ToolbarActionInfo{"separator1", "--- Separator ---", "", nullptr, true, true, "Separator"};
-    essential << ToolbarActionInfo{"undo", "Undo", ":/run_environment/graphics/tool/undo.png", nullptr, true, true, "Edit"};
-    essential << ToolbarActionInfo{"redo", "Redo", ":/run_environment/graphics/tool/redo.png", nullptr, true, true, "Edit"};
-    essential << ToolbarActionInfo{"separator2", "--- Separator ---", "", nullptr, true, true, "Separator"};
+    essential << ToolbarActionInfo{"new", tr("New"), ":/run_environment/graphics/tool/new.png", nullptr, true, true, "File"};
+    essential << ToolbarActionInfo{"open", tr("Open"), ":/run_environment/graphics/tool/load.png", nullptr, true, true, "File"};
+    essential << ToolbarActionInfo{"save", tr("Save"), ":/run_environment/graphics/tool/save.png", nullptr, true, true, "File"};
+    essential << ToolbarActionInfo{"separator1", tr("--- Separator ---"), "", nullptr, true, true, "Separator"};
+    essential << ToolbarActionInfo{"undo", tr("Undo"), ":/run_environment/graphics/tool/undo.png", nullptr, true, true, "Edit"};
+    essential << ToolbarActionInfo{"redo", tr("Redo"), ":/run_environment/graphics/tool/redo.png", nullptr, true, true, "Edit"};
+    essential << ToolbarActionInfo{"separator2", tr("--- Separator ---"), "", nullptr, true, true, "Separator"};
     return essential;
 }
 

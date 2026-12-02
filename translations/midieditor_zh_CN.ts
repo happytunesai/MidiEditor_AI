@@ -1232,6 +1232,10 @@ system signature check that this platform does not provide.</source>
 <context>
     <name>AppearanceSettingsWidget</name>
     <message>
+        <source>Appearance</source>
+        <translation>外观</translation>
+    </message>
+    <message>
         <location filename="../src/gui/AppearanceSettingsWidget.cpp" line="50"/>
         <source>Theme</source>
         <translation>主题</translation>
@@ -6164,6 +6168,290 @@ Code: %1
 </context>
 <context>
     <name>LayoutSettingsWidget</name>
+    <message>
+        <source>Customize Toolbar</source>
+        <translation>自定义工具栏</translation>
+    </message>
+    <message>
+        <source>Standard Tool</source>
+        <translation>标准工具</translation>
+    </message>
+    <message>
+        <source>Select Left</source>
+        <translation>向左选择</translation>
+    </message>
+    <message>
+        <source>Select Right</source>
+        <translation>向右选择</translation>
+    </message>
+    <message>
+        <source>Select Single</source>
+        <translation>单选</translation>
+    </message>
+    <message>
+        <source>Select Box</source>
+        <translation>框选</translation>
+    </message>
+    <message>
+        <source>--- Separator ---</source>
+        <translation>--- 分隔符 ---</translation>
+    </message>
+    <message>
+        <source>New Note</source>
+        <translation>新建音符</translation>
+    </message>
+    <message>
+        <source>Remove Notes</source>
+        <translation>删除音符</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>粘贴</translation>
+    </message>
+    <message>
+        <source>Glue Notes (Same Channel)</source>
+        <translation>连接音符（同一通道）</translation>
+    </message>
+    <message>
+        <source>Glue Notes (All Channels)</source>
+        <translation>连接音符（所有通道）</translation>
+    </message>
+    <message>
+        <source>Scissors</source>
+        <translation>剪刀</translation>
+    </message>
+    <message>
+        <source>Delete Overlaps</source>
+        <translation>删除重叠音符</translation>
+    </message>
+    <message>
+        <source>Back to Begin</source>
+        <translation>回到开头</translation>
+    </message>
+    <message>
+        <source>Back Marker</source>
+        <translation>回到标记</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>后退</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation>停止</translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation>录制</translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation>前进</translation>
+    </message>
+    <message>
+        <source>Forward Marker</source>
+        <translation>前进到标记</translation>
+    </message>
+    <message>
+        <source>Metronome</source>
+        <translation>节拍器</translation>
+    </message>
+    <message>
+        <source>Align Left</source>
+        <translation>左对齐</translation>
+    </message>
+    <message>
+        <source>Equalize</source>
+        <translation>均衡</translation>
+    </message>
+    <message>
+        <source>Align Right</source>
+        <translation>右对齐</translation>
+    </message>
+    <message>
+        <source>Zoom Horizontal In</source>
+        <translation>水平放大</translation>
+    </message>
+    <message>
+        <source>Zoom Horizontal Out</source>
+        <translation>水平缩小</translation>
+    </message>
+    <message>
+        <source>Zoom Vertical In</source>
+        <translation>垂直放大</translation>
+    </message>
+    <message>
+        <source>Zoom Vertical Out</source>
+        <translation>垂直缩小</translation>
+    </message>
+    <message>
+        <source>Lock Screen</source>
+        <translation>锁定屏幕</translation>
+    </message>
+    <message>
+        <source>Quantize</source>
+        <translation>量化</translation>
+    </message>
+    <message>
+        <source>Magnet</source>
+        <translation>吸附</translation>
+    </message>
+    <message>
+        <source>MIDI Thru</source>
+        <translation>MIDI 直通</translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation>小节</translation>
+    </message>
+    <message>
+        <source>Time Signature</source>
+        <translation>拍号</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>速度</translation>
+    </message>
+    <message>
+        <source>Move All Directions</source>
+        <translation>全方向移动</translation>
+    </message>
+    <message>
+        <source>Move Left/Right</source>
+        <translation>左右移动</translation>
+    </message>
+    <message>
+        <source>Move Up/Down</source>
+        <translation>上下移动</translation>
+    </message>
+    <message>
+        <source>Size Change</source>
+        <translation>改变大小</translation>
+    </message>
+    <message>
+        <source>MIDI Panic</source>
+        <translation>MIDI 紧急停止</translation>
+    </message>
+    <message>
+        <source>Transpose Selection</source>
+        <translation>移调所选</translation>
+    </message>
+    <message>
+        <source>Transpose Up</source>
+        <translation>升调</translation>
+    </message>
+    <message>
+        <source>Transpose Down</source>
+        <translation>降调</translation>
+    </message>
+    <message>
+        <source>Explode Chords to Tracks</source>
+        <translation>将和弦拆分到轨道</translation>
+    </message>
+    <message>
+        <source>Split Channels to Tracks</source>
+        <translation>将通道拆分到轨道</translation>
+    </message>
+    <message>
+        <source>Fix X|V Channels</source>
+        <translation>修复 X|V 通道</translation>
+    </message>
+    <message>
+        <source>FFXIV Drum Split</source>
+        <translation>FFXIV 鼓音拆分</translation>
+    </message>
+    <message>
+        <source>Check FFXIV Playability</source>
+        <translation>检查 FFXIV 可演奏性</translation>
+    </message>
+    <message>
+        <source>MIDI Visualizer</source>
+        <translation>MIDI 可视化器</translation>
+    </message>
+    <message>
+        <source>Lyric Visualizer</source>
+        <translation>歌词可视化器</translation>
+    </message>
+    <message>
+        <source>MCP Server</source>
+        <translation>MCP 服务器</translation>
+    </message>
+    <message>
+        <source>FFXIV SoundFont Mode</source>
+        <translation>FFXIV 音色库模式</translation>
+    </message>
+    <message>
+        <source>C64 SoundFont Mode</source>
+        <translation>C64 音色库模式</translation>
+    </message>
+    <message>
+        <source>C64 Engine Switch (SF2/EMU)</source>
+        <translation>C64 引擎切换（SF2/EMU）</translation>
+    </message>
+    <message>
+        <source>FFXIV Voice Gauge</source>
+        <translation>FFXIV 声部表</translation>
+    </message>
+    <message>
+        <source>Cursor Time</source>
+        <translation>光标时间</translation>
+    </message>
+    <message>
+        <source>MidiPilot</source>
+        <translation>MidiPilot</translation>
+    </message>
+    <message>
+        <source>Song Plan</source>
+        <translation>歌曲规划</translation>
+    </message>
+    <message>
+        <source>MidiCreator</source>
+        <translation>MidiCreator</translation>
+    </message>
+    <message>
+        <source>Transcribe</source>
+        <translation>转录</translation>
+    </message>
+    <message>
+        <source>Monitor</source>
+        <translation>监视器</translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation>新建</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>打开</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation>撤销</translation>
+    </message>
+    <message>
+        <source>Redo</source>
+        <translation>重做</translation>
+    </message>
+    <message>
+        <source> (Essential)</source>
+        <translation>（必需）</translation>
+    </message>
     <message>
         <location filename="../src/gui/LayoutSettingsWidget.cpp" line="162"/>
         <source>Enable Customize Toolbar</source>
@@ -13216,6 +13504,10 @@ MidiPilot 可以分析、转换和生成 MIDI 事件。</translation>
 </context>
 <context>
     <name>MidiSettingsWidget</name>
+    <message>
+        <source>Midi I/O</source>
+        <translation>MIDI 输入/输出</translation>
+    </message>
     <message>
         <location filename="../src/gui/MidiSettingsWidget.cpp" line="224"/>
         <source>Choose the Midi ports on your machine to which MidiEditor connects in order to play and record Midi data.</source>

@@ -23,7 +23,7 @@
 #include "UiLanguage.h"
 
 AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
-    : SettingsWidget("Appearance", parent) {
+    : SettingsWidget(tr("Appearance"), parent) {
 
     // Outer layout: a single QScrollArea filling the whole widget
     QVBoxLayout *outerLayout = new QVBoxLayout(this);
