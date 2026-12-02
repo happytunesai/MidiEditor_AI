@@ -3421,6 +3421,15 @@ if(Python3_Interpreter_FOUND)
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_check_translations.py")
     add_test(NAME CheckTranslationFiles
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/check_translations.py")
+    # The release's language assets (scripts/build_language_assets.py): the
+    # manifest, Qt's file per locale, and a whole run with Qt's lrelease.
+    add_test(NAME BuildLanguageAssets
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_build_language_assets.py")
+    if(TARGET Qt6::lrelease)
+        get_target_property(_lrelease_for_assets Qt6::lrelease LOCATION)
+        set_tests_properties(BuildLanguageAssets PROPERTIES
+            ENVIRONMENT "MIDIEDITOR_LRELEASE=${_lrelease_for_assets}")
+    endif()
 else()
     message(STATUS "CheckTranslations skipped: no Python 3 interpreter found")
 endif()
