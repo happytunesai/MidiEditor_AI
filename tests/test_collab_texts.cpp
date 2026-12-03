@@ -11,12 +11,18 @@
  * identifier plus the English name (src/tool/ToolNames, "activeToolId"): the
  * viewer shows its own name and falls back to the received one. A translator
  * of the test changes the words; the wire must stay English.
+ *
+ * Undo step names with a number or a field in them (src/protocol/UndoNames.h)
+ * are whole texts: the label a live frame carries (LiveSession::actionLabelFor)
+ * is their English rendering, with English plural forms, under any translator.
  */
 
 #include "LiveRejection.h"
+#include "LiveSyncRules.h"
 #include "SessionMode.h"
 
 #include "../src/UiText.h"
+#include "../src/protocol/UndoNames.h"
 #include "../src/tool/ToolNames.h"
 
 #include <QCoreApplication>
@@ -30,9 +36,27 @@ namespace {
 // the pseudo translator answers for every other text.
 class CollabTextTranslator : public QTranslator {
 public:
-    QString translate(const char *context, const char *source, const char *, int) const override {
+    QString translate(const char *context, const char *source, const char *, int n) const override {
         const QByteArray ctx(context ? context : "");
         const QByteArray src(source ? source : "");
+        if (ctx == "MainWindow") {
+            if (src == "Remove all events from channel %1")
+                return QStringLiteral("Alle Ereignisse aus Kanal %1 entfernen");
+            if (src == "Move selected events to channel %1")
+                return QStringLiteral("Auswahl in Kanal %1 verschieben");
+            if (src == "Move selected events to track %1")
+                return QStringLiteral("Auswahl in Spur %1 verschieben");
+        }
+        if (ctx == "EventTool") {
+            if (src == "Paste %n event(s)")
+                return n == 1 ? QStringLiteral("%n Ereignis einf\u00FCgen")
+                              : QStringLiteral("%n Ereignisse einf\u00FCgen");
+            if (src == "Paste %n event(s) from shared clipboard")
+                return n == 1 ? QStringLiteral("%n Ereignis aus der gemeinsamen Ablage einf\u00FCgen")
+                              : QStringLiteral("%n Ereignisse aus der gemeinsamen Ablage einf\u00FCgen");
+        }
+        if (ctx == "EventWidget" && src == "Edited velocity")
+            return QStringLiteral("Anschlag ge\u00E4ndert");
         if (ctx == "LanLiveSession") {
             if (src == "Couldn't build a merge bundle from your history.")
                 return QStringLiteral("Aus deinem Verlauf ließ sich kein Paket bauen.");
@@ -47,7 +71,7 @@ public:
         }
         if (ctx == "ReturningPeerDialog" && src == "Host dismissed the merge prompt.")
             return QStringLiteral("Der Host hat die Frage geschlossen.");
-        if (ctx == "QObject" && src == "Select Events (Box)")
+        if (ctx == "ToolNames" && src == "Select Events (Box)")
             return QStringLiteral("Ereignisse wählen (Rahmen)");
         return QString();
     }
@@ -82,6 +106,11 @@ private slots:
     void tool_unknownIdFallsBackToTheReceivedName();
     void tool_wireCarriesIdAndEnglishName();
     void tool_everyIdHasAName();
+
+    // Undo step names
+    void undoNames_peersGetEnglish();
+    void undoNames_shownInTheInterfaceLanguage();
+    void undoNames_everyFieldHasAName();
 
 private:
     CollabTextTranslator *_translator = nullptr;
@@ -279,6 +308,50 @@ void TestCollabTexts::tool_everyIdHasAName() {
         const UiText name = ToolNames::name(QLatin1String(id));
         QVERIFY2(!name.isEmpty(), id);
         QVERIFY2(!name.english().isEmpty(), id);
+    }
+}
+
+void TestCollabTexts::undoNames_peersGetEnglish() {
+    const auto label = [](const UiText &name) {
+        return LiveSession::actionLabelFor(ProtocolOrigin::Local, name);
+    };
+    QCOMPARE(label(UndoNames::removeAllEventsFromChannel(3)),
+             QStringLiteral("Remove all events from channel 3"));
+    QCOMPARE(label(UndoNames::moveEventsToChannel(9)), QStringLiteral("Move selected events to channel 9"));
+    QCOMPARE(label(UndoNames::moveEventsToTrack(2)), QStringLiteral("Move selected events to track 2"));
+    QCOMPARE(label(UndoNames::pasteEvents(1)), QStringLiteral("Paste 1 event"));
+    QCOMPARE(label(UndoNames::pasteEvents(12)), QStringLiteral("Paste 12 events"));
+    QCOMPARE(label(UndoNames::pasteSharedEvents(1)), QStringLiteral("Paste 1 event from shared clipboard"));
+    QCOMPARE(label(UndoNames::pasteSharedEvents(4)), QStringLiteral("Paste 4 events from shared clipboard"));
+    QCOMPARE(label(UndoNames::editedField(QStringLiteral("Velocity"))), QStringLiteral("Edited velocity"));
+    QCOMPARE(label(UndoNames::editedField(QStringLiteral("On Tick"))), QStringLiteral("Edited on tick"));
+    QCOMPARE(label(UndoNames::editedField(QStringLiteral("Something else"))), QStringLiteral("Edited event"));
+
+    // A step the collaboration engine recorded gives no label at all.
+    QVERIFY(LiveSession::actionLabelFor(ProtocolOrigin::CollabLive, UndoNames::pasteEvents(2)).isEmpty());
+}
+
+void TestCollabTexts::undoNames_shownInTheInterfaceLanguage() {
+    QCOMPARE(UndoNames::removeAllEventsFromChannel(3).display(),
+             QStringLiteral("Alle Ereignisse aus Kanal 3 entfernen"));
+    QCOMPARE(UndoNames::moveEventsToTrack(2).display(), QStringLiteral("Auswahl in Spur 2 verschieben"));
+    QCOMPARE(UndoNames::pasteEvents(1).display(), QStringLiteral("1 Ereignis einf\u00FCgen"));
+    QCOMPARE(UndoNames::pasteEvents(5).display(), QStringLiteral("5 Ereignisse einf\u00FCgen"));
+    QCOMPARE(UndoNames::pasteSharedEvents(2).display(),
+             QStringLiteral("2 Ereignisse aus der gemeinsamen Ablage einf\u00FCgen"));
+    QCOMPARE(UndoNames::editedField(QStringLiteral("Velocity")).display(),
+             QStringLiteral("Anschlag ge\u00E4ndert"));
+}
+
+void TestCollabTexts::undoNames_everyFieldHasAName() {
+    // The English labels of EventWidget::getFields().
+    const char *labels[] = {"On Tick", "Off Tick", "Duration", "Value", "Channel", "Control", "Note",
+                            "Key", "Velocity", "Program", "Data", "Tempo", "Type", "Text",
+                            "Numerator", "Denominator", "Track"};
+    for (const char *label : labels) {
+        const QString english = UndoNames::editedField(QLatin1String(label)).english();
+        QVERIFY2(english != QStringLiteral("Edited event"), label);
+        QVERIFY2(english.startsWith(QStringLiteral("Edited ")), label);
     }
 }
 

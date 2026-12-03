@@ -2,11 +2,71 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en" sourcelanguage="en">
 <context>
+    <name>EventTool</name>
+    <message numerus="yes">
+        <source>%n program change(s) not pasted onto another channel - the channel keeps its instrument</source>
+        <translation>
+            <numerusform>%n program change not pasted onto another channel - the channel keeps its instrument</numerusform>
+            <numerusform>%n program changes not pasted onto another channel - the channel keeps its instrument</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Pasted %n event(s) (%1 skipped)</source>
+        <translation>
+            <numerusform>Pasted %n event (%1 skipped)</numerusform>
+            <numerusform>Pasted %n events (%1 skipped)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n already-present note(s)</source>
+        <comment>Pasted %n event(s) (%1 skipped)</comment>
+        <translation>
+            <numerusform>%n already-present note</numerusform>
+            <numerusform>%n already-present notes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n program change(s) not pasted onto the edit channel - the channel keeps its instrument</source>
+        <translation>
+            <numerusform>%n program change not pasted onto the edit channel - the channel keeps its instrument</numerusform>
+            <numerusform>%n program changes not pasted onto the edit channel - the channel keeps its instrument</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copy %n event(s) to track %1</source>
+        <translation>
+            <numerusform>Copy %n event to track %1</numerusform>
+            <numerusform>Copy %n events to track %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copy %n event(s) to channel %1</source>
+        <translation>
+            <numerusform>Copy %n event to channel %1</numerusform>
+            <numerusform>Copy %n events to channel %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Paste %n event(s)</source>
+        <translation>
+            <numerusform>Paste %n event</numerusform>
+            <numerusform>Paste %n events</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Paste %n event(s) from shared clipboard</source>
+        <translation>
+            <numerusform>Paste %n event from shared clipboard</numerusform>
+            <numerusform>Paste %n events from shared clipboard</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
     <message numerus="yes">
         <source>%n program change(s) stayed on their channel - a channel keeps its instrument</source>
         <translation>
-            <numerusform>%n program change stayed on their channel - a channel keeps its instrument</numerusform>
+            <numerusform>%n program change stayed on its channel - a channel keeps its instrument</numerusform>
             <numerusform>%n program changes stayed on their channel - a channel keeps its instrument</numerusform>
         </translation>
     </message>
@@ -45,6 +105,168 @@
             <numerusform>Recovered %n documents from auto-save backups</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>%n pending review</source>
+        <comment>live session status: hunks waiting for review</comment>
+        <translation>
+            <numerusform>%n pending review</numerusform>
+            <numerusform>%n pending review</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: hosting (%2) — %n peer(s)</source>
+        <translation>
+            <numerusform>%1: hosting (%2) — %n peer</numerusform>
+            <numerusform>%1: hosting (%2) — %n peers</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Only the first of the %n files opens.</source>
+        <translation>
+            <numerusform>Only the first of the %n files opens.</numerusform>
+            <numerusform>Only the first of the %n files opens.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <comment>Split %1 into %2 (%3 moved)</comment>
+        <translation>
+            <numerusform>%n channel</numerusform>
+            <numerusform>%n channels</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <comment>Split %1 into %2 (%3 moved)</comment>
+        <translation>
+            <numerusform>%n track</numerusform>
+            <numerusform>%n tracks</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n event(s)</source>
+        <comment>Split %1 into %2 (%3 moved)</comment>
+        <translation>
+            <numerusform>%n event</numerusform>
+            <numerusform>%n events</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n percussion track(s)</source>
+        <comment>FFXIV drum split: created ...</comment>
+        <translation>
+            <numerusform>%n percussion track</numerusform>
+            <numerusform>%n percussion tracks</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>FFXIV drum split: created %1, moved %n overlapping note(s)</source>
+        <translation>
+            <numerusform>FFXIV drum split: created %1, moved %n overlapping note</numerusform>
+            <numerusform>FFXIV drum split: created %1, moved %n overlapping notes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>FFXIV drum split: created %1, removed %n overlapping note(s)</source>
+        <translation>
+            <numerusform>FFXIV drum split: created %1, removed %n overlapping note</numerusform>
+            <numerusform>FFXIV drum split: created %1, removed %n overlapping notes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Raw peak %1/16 voices in %n overflow range(s) - more notes sound at once than the game mixes; Auto-Fit can thin them</source>
+        <translation>
+            <numerusform>Raw peak %1/16 voices in %n overflow range - more notes sound at once than the game mixes; Auto-Fit can thin them</numerusform>
+            <numerusform>Raw peak %1/16 voices in %n overflow ranges - more notes sound at once than the game mixes; Auto-Fit can thin them</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Spread %n event(s)</source>
+        <translation>
+            <numerusform>Spread %n event</numerusform>
+            <numerusform>Spread %n events</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Stripped hunk data from %n commit(s).</source>
+        <translation>
+            <numerusform>Stripped hunk data from %n commit.</numerusform>
+            <numerusform>Stripped hunk data from %n commits.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Would keep &lt;b&gt;%1&lt;/b&gt; of %Ln event(s) (removing %2). Largest timing shift anywhere in the piece: %L3 ms, end of the file: %L4 ms.</source>
+        <translation>
+            <numerusform>Would keep &lt;b&gt;%1&lt;/b&gt; of %Ln event (removing %2). Largest timing shift anywhere in the piece: %L3 ms, end of the file: %L4 ms.</numerusform>
+            <numerusform>Would keep &lt;b&gt;%1&lt;/b&gt; of %Ln events (removing %2). Largest timing shift anywhere in the piece: %L3 ms, end of the file: %L4 ms.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Tempo map thinned: %1 -&gt; %Ln event(s), largest timing shift %L2 ms from the file as opened.</source>
+        <translation>
+            <numerusform>Tempo map thinned: %1 -&gt; %Ln event, largest timing shift %L2 ms from the file as opened.</numerusform>
+            <numerusform>Tempo map thinned: %1 -&gt; %Ln events, largest timing shift %L2 ms from the file as opened.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n lyric block(s) from SRT file.</source>
+        <translation>
+            <numerusform>Imported %n lyric block from SRT file.</numerusform>
+            <numerusform>Imported %n lyric blocks from SRT file.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n lyric phrase(s).</source>
+        <translation>
+            <numerusform>Imported %n lyric phrase.</numerusform>
+            <numerusform>Imported %n lyric phrases.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n lyric block(s) to SRT file.</source>
+        <translation>
+            <numerusform>Exported %n lyric block to SRT file.</numerusform>
+            <numerusform>Exported %n lyric blocks to SRT file.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n lyric block(s) from LRC file.</source>
+        <translation>
+            <numerusform>Imported %n lyric block from LRC file.</numerusform>
+            <numerusform>Imported %n lyric blocks from LRC file.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n lyric block(s) to LRC file.</source>
+        <translation>
+            <numerusform>Exported %n lyric block to LRC file.</numerusform>
+            <numerusform>Exported %n lyric blocks to LRC file.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n part(s) to MusicXML: %1</source>
+        <translation>
+            <numerusform>Exported %n part to MusicXML: %1</numerusform>
+            <numerusform>Exported %n parts to MusicXML: %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Embedded %n lyric event(s) into the MIDI file.</source>
+        <translation>
+            <numerusform>Embedded %n lyric event into the MIDI file.</numerusform>
+            <numerusform>Embedded %n lyric events into the MIDI file.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Are you sure you want to remove all %n lyric block(s)?
+This action can be undone with Ctrl+Z.</source>
+        <translation>
+            <numerusform>Are you sure you want to remove all %n lyric block?
+This action can be undone with Ctrl+Z.</numerusform>
+            <numerusform>Are you sure you want to remove all %n lyric blocks?
+This action can be undone with Ctrl+Z.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>NativeModelsDialog</name>
@@ -81,23 +303,6 @@
         <translation>
             <numerusform>%n could not be checked (%1).</numerusform>
             <numerusform>%n could not be checked (%1).</numerusform>
-        </translation>
-    </message>
-</context>
-<context>
-    <name>QObject</name>
-    <message numerus="yes">
-        <source>%n program change(s) not pasted onto another channel - the channel keeps its instrument</source>
-        <translation>
-            <numerusform>%n program change not pasted onto another channel - the channel keeps its instrument</numerusform>
-            <numerusform>%n program changes not pasted onto another channel - the channel keeps its instrument</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n program change(s) not pasted onto the edit channel - the channel keeps its instrument</source>
-        <translation>
-            <numerusform>%n program change not pasted onto the edit channel - the channel keeps its instrument</numerusform>
-            <numerusform>%n program changes not pasted onto the edit channel - the channel keeps its instrument</numerusform>
         </translation>
     </message>
 </context>

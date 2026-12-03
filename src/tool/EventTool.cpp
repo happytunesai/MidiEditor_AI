@@ -36,6 +36,7 @@
 #include "../midi/MidiTrack.h"
 #include "../midi/TrackNames.h"
 #include "../protocol/Protocol.h"
+#include "../protocol/UndoNames.h"
 #include "../gui/PasteSpecialDialog.h"
 #include "NewNoteTool.h"
 #include "Selection.h"
@@ -45,6 +46,7 @@
 #include <set>
 #include <vector>
 #include <cmath>
+#include <QCoreApplication>
 #include <QSet>
 #include <QStatusBar>
 
@@ -329,13 +331,14 @@ void EventTool::pasteAction() {
     }
     if (programsLeftOut > 0 && _mainWindow) {
         _mainWindow->statusBar()->showMessage(
-            QObject::tr("%n program change(s) not pasted onto another channel - the channel keeps its instrument",
-                        "", programsLeftOut), 6000);
+            QCoreApplication::translate("EventTool",
+                "%n program change(s) not pasted onto another channel - the channel keeps its instrument",
+                nullptr, programsLeftOut), 6000);
     }
 
     if (copiedCopiedEvents.count() > 0) {
         // Begin a new ProtocolAction
-        currentFile()->protocol()->startNewAction(QObject::tr("Paste ") + QString::number(copiedCopiedEvents.count()) + QObject::tr(" events"));
+        currentFile()->protocol()->startNewAction(UndoNames::pasteEvents(int(copiedCopiedEvents.count())));
 
         double tickscale = 1;
         if (_copiedTicksPerQuarter > 0 && currentFile()->ticksPerQuarter() != _copiedTicksPerQuarter) {
@@ -629,14 +632,14 @@ bool EventTool::pasteFromSharedClipboardWithOptions(const PasteSpecialOptions &o
             sharedEvents.clear();
             if (_mainWindow) {
                 _mainWindow->statusBar()->showMessage(
-                    QObject::tr("All pasted notes are already present here - nothing pasted"),
+                    QCoreApplication::translate("EventTool", "All pasted notes are already present here - nothing pasted"),
                     4000);
             }
             return true;
         }
 
         // Begin a new ProtocolAction
-        currentFile()->protocol()->startNewAction(QObject::tr("Paste ") + QString::number(insertCount) + QObject::tr(" events from shared clipboard"));
+        currentFile()->protocol()->startNewAction(UndoNames::pasteSharedEvents(int(insertCount)));
 
         // Phase 36.x -- rescale source ticks into the target file's tick
         // grid when the two MidiFiles use different ticksPerQuarter. The
@@ -1004,14 +1007,16 @@ bool EventTool::pasteFromSharedClipboardWithOptions(const PasteSpecialOptions &o
 
         if (skippedNotes > 0 && _mainWindow) {
             _mainWindow->statusBar()->showMessage(
-                QObject::tr("Pasted %1 events (%2 already-present note(s) skipped)")
-                    .arg(insertCount).arg(skippedNotes),
+                QCoreApplication::translate("EventTool", "Pasted %n event(s) (%1 skipped)", nullptr, int(insertCount))
+                    .arg(QCoreApplication::translate("EventTool", "%n already-present note(s)",
+                                                     "Pasted %n event(s) (%1 skipped)", int(skippedNotes))),
                 4000);
         }
         if (programsLeftOut > 0 && _mainWindow) {
             _mainWindow->statusBar()->showMessage(
-                QObject::tr("%n program change(s) not pasted onto the edit channel - the channel keeps its instrument",
-                            "", programsLeftOut), 6000);
+                QCoreApplication::translate("EventTool",
+                    "%n program change(s) not pasted onto the edit channel - the channel keeps its instrument",
+                    nullptr, programsLeftOut), 6000);
         }
     }
 
@@ -1191,8 +1196,7 @@ bool EventTool::copySelectionToTrack(MidiTrack *target) {
     if (selected.isEmpty()) return false;
 
     file->protocol()->startNewAction(
-        UiText::translate("QObject", "Copy %1 events to track %2")
-            .arg(selected.size())
+        UiText::translate("EventTool", "Copy %n event(s) to track %1", nullptr, int(selected.size()))
             .arg(target->number()));
 
     // Snapshot every channel that will receive an insert exactly once.
@@ -1263,8 +1267,7 @@ bool EventTool::copySelectionToChannel(int channel) {
     if (!anyCopy) return false;
 
     file->protocol()->startNewAction(
-        UiText::translate("QObject", "Copy %1 events to channel %2")
-            .arg(selected.size())
+        UiText::translate("EventTool", "Copy %n event(s) to channel %1", nullptr, int(selected.size()))
             .arg(channel));
 
     // Snapshot the target channel + every source channel.

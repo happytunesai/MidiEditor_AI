@@ -2202,6 +2202,21 @@ When unchecked: Process overlaps across all channels.</source>
     </message>
 </context>
 <context>
+    <name>DeleteOverlapsTool</name>
+    <message>
+        <source>Delete overlaps (mono)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete overlaps (poly)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete doubles</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>DownloadSoundFontDialog</name>
     <message>
         <source>FFXIV Bard SoundFont (C3-C6 Fixed)</source>
@@ -2414,6 +2429,84 @@ Files will be saved to the soundfonts folder.</source>
     </message>
 </context>
 <context>
+    <name>EraserTool</name>
+    <message>
+        <source>Remove event</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EventMoveTool</name>
+    <message>
+        <source>Move events</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>EventTool</name>
+    <message numerus="yes">
+        <source>Paste %n event(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Paste %n event(s) from shared clipboard</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n program change(s) not pasted onto another channel - the channel keeps its instrument</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>All pasted notes are already present here - nothing pasted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Pasted %n event(s) (%1 skipped)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n already-present note(s)</source>
+        <comment>Pasted %n event(s) (%1 skipped)</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n program change(s) not pasted onto the edit channel - the channel keeps its instrument</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copy %n event(s) to track %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Copy %n event(s) to channel %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>EventWidget</name>
     <message>
         <source>Property</source>
@@ -2461,10 +2554,6 @@ Files will be saved to the soundfonts folder.</source>
     </message>
     <message>
         <source>Sysex Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Temo Change Event</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2540,22 +2629,94 @@ Files will be saved to the soundfonts folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Track </source>
+        <source>Track %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tempo Change Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited on tick</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited off tick</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited duration</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited control</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited note</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited velocity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited program</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited tempo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited numerator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited denominator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edited event</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
     <name>EventWidgetDelegate</name>
     <message>
-        <source>Edited </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The entered type refers to known Meta Event (</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The data must not contain byte 0xF7 (End of SysEx)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The entered type refers to known Meta Event (%1)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3932,6 +4093,13 @@ Max in piece: %1 voices</source>
     </message>
 </context>
 <context>
+    <name>GlueTool</name>
+    <message>
+        <source>Glue notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>GradioClient</name>
     <message>
         <source>The server&apos;s answer is larger than %1 MB.</source>
@@ -4047,6 +4215,38 @@ Max in piece: %1 voices</source>
     </message>
     <message>
         <source>Server text: &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The connection failed. %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HTTP %1 - the server refused the Hugging Face token (Settings &gt; MIDI Models &gt; Hugging Face account: check the profile&apos;s token). %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HTTP %1 - the server refuses access without a login. %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HTTP 404 - not found (check the server address; a Space that was renamed or deleted answers this way too). %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HTTP 429 - too many requests; wait a moment and try again. %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake up); try again shortly. %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>HTTP %1 - the server ran into an error of its own. %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The server named a file address that is not fetched. Generated files are fetched only over https from the server itself, or over http from a server on this computer.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5256,10 +5456,6 @@ Voices</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Channel </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Track: </source>
         <translation type="unfinished"></translation>
     </message>
@@ -5309,18 +5505,6 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>  •  %1 pending review</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>  •  🎩 PRESENTING</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>  •  👀 Watching %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Local</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5333,10 +5517,6 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: hosting (%2) — %3 peer(s)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1: joined %2</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5346,10 +5526,6 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
     </message>
     <message>
         <source>%1 cannot be opened. %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Only the first of the %1 files opens.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5386,14 +5562,6 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
     </message>
     <message>
         <source>This file type cannot be opened</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and SID files</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>, and recordings for Transcribe</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5597,10 +5765,6 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> - Untitled Document[*]</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 created a new document</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5664,14 +5828,6 @@ It will be saved as a Standard MIDI file (.mid). Your original file stays untouc
     </message>
     <message>
         <source>Open file</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The file [</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>]does not exist!</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5804,14 +5960,6 @@ Would you like to recover the backup?</source>
         <source>Remove event(s)</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Remove all events from channel </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move selected events to channel </source>
-        <translation type="unfinished"></translation>
-    </message>
     <message numerus="yes">
         <source>%n program change(s) stayed on their channel - a channel keeps its instrument</source>
         <translation type="unfinished">
@@ -5819,20 +5967,12 @@ Would you like to recover the backup?</source>
             <numerusform></numerusform>
         </translation>
     </message>
-    <message>
-        <source>Move selected events to track </source>
-        <translation type="unfinished"></translation>
-    </message>
     <message numerus="yes">
         <source>%n program change(s) not copied - the channel keeps its instrument</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
-    </message>
-    <message>
-        <source>Track </source>
-        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Same as selected for new events</source>
@@ -5856,14 +5996,6 @@ Would you like to recover the backup?</source>
     </message>
     <message>
         <source>Set Track Name</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Track name (Track </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5944,10 +6076,6 @@ Would you like to recover the backup?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Split %1 channels into %2 tracks (%3 events moved)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>FFXIV Drum Split</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5963,18 +6091,6 @@ Continue anyway?</source>
     </message>
     <message>
         <source>FFXIV drum split</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>FFXIV drum split: created %1 percussion track(s)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>, moved %1 overlapping note(s)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>, removed %1 overlapping note(s)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6123,18 +6239,6 @@ Copy events in another MidiEditor window first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Spreaded </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> events</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Note: </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>File</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6252,10 +6356,6 @@ Continue?</source>
     </message>
     <message>
         <source>No older commits had hunk data — nothing to compact.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Stripped hunk data from %1 commit(s).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6922,10 +7022,6 @@ Ask them to update and rejoin to get the full experience.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>th note</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Triplets</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7087,14 +7183,6 @@ Ask them to update and rejoin to get the full experience.</source>
     </message>
     <message>
         <source>Show another open document next to the editor for comparison</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Toggle MidiPilot AI assistant panel (Ctrl+I)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Toggle the MidiPilot dock - the AI chat and the Song Plan, MidiCreator, Transcribe and Monitor tabs (Ctrl+I)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7354,27 +7442,11 @@ Opening the release page instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Would keep &lt;b&gt;%1&lt;/b&gt; of %2 events (removing %3). Largest timing shift anywhere in the piece: %4 ms, end of the file: %5 ms.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This tempo map has already been thinned in this session and sits %1 ms away from the file as opened - the figures above count from there, not from now.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The piece is already further away than %1 ms and the earlier thinning cannot be taken back from here - undo it first if the timing has to stay closer than that.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Thin</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Tempo map unchanged - every event carries part of the timing.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Tempo map thinned: %1 -&gt; %2 events, largest timing shift %3 ms from the file as opened.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7395,14 +7467,6 @@ Opening the release page instead.</source>
     </message>
     <message>
         <source>SRT Subtitle Files (*.srt);;All Files (*)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Imported %1 lyric blocks from SRT file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Imported %1 lyric phrases.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7430,10 +7494,6 @@ Opening the release page instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Exported %1 lyric blocks to SRT file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Failed to export lyrics to SRT file.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7450,15 +7510,7 @@ Opening the release page instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Imported %1 lyric blocks from LRC file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Export LRC Lyrics</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Exported %1 lyric blocks to LRC file.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7483,10 +7535,6 @@ Opening the release page instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Exported %1 part(s) to MusicXML: %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Embed Lyrics</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7495,20 +7543,11 @@ Opening the release page instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Embedded %1 lyric events into the MIDI file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Clear Lyrics</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>No lyrics to clear.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Are you sure you want to remove all %1 lyric blocks?
-This action can be undone with Ctrl+Z.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7557,6 +7596,256 @@ This action can be undone with Ctrl+Z.</source>
 %1
 
 Check that SoundFonts are loaded and the output path is writable.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n pending review</source>
+        <comment>live session status: hunks waiting for review</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>🎩 PRESENTING</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>👀 Watching %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1  •  %2</source>
+        <comment>live session status: two parts of the label</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: hosting (%2) — %n peer(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Only the first of the %n files opens.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and SID files, and recordings for Transcribe.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and SID files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 v%2 - Untitled Document[*]</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The file [%1] does not exist!</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track name (Track %1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split %1 into %2 (%3 moved)</source>
+        <comment>split channels: channels, tracks, events</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n channel(s)</source>
+        <comment>Split %1 into %2 (%3 moved)</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n track(s)</source>
+        <comment>Split %1 into %2 (%3 moved)</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n event(s)</source>
+        <comment>Split %1 into %2 (%3 moved)</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n percussion track(s)</source>
+        <comment>FFXIV drum split: created ...</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>FFXIV drum split: created %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>FFXIV drum split: created %1, moved %n overlapping note(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>FFXIV drum split: created %1, removed %n overlapping note(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Raw peak %1/16 voices in %n overflow range(s) - more notes sound at once than the game mixes; Auto-Fit can thin them</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Channel %1: %2 notes/sec around tick %3 (cap %4) - the game drops notes above the rate; Auto-Fit&apos;s density thinning helps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Spread %n event(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Note: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Stripped hunk data from %n commit(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1th note</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle MidiPilot AI assistant panel (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toggle the MidiPilot dock - the AI chat and the Song Plan, MidiCreator, Transcribe and Monitor tabs (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Would keep &lt;b&gt;%1&lt;/b&gt; of %Ln event(s) (removing %2). Largest timing shift anywhere in the piece: %L3 ms, end of the file: %L4 ms.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>This tempo map has already been thinned in this session and sits %L1 ms away from the file as opened - the figures above count from there, not from now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The piece is already further away than %L1 ms and the earlier thinning cannot be taken back from here - undo it first if the timing has to stay closer than that.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Tempo map thinned: %1 -&gt; %Ln event(s), largest timing shift %L2 ms from the file as opened.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n lyric block(s) from SRT file.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n lyric phrase(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n lyric block(s) to SRT file.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Imported %n lyric block(s) from LRC file.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n lyric block(s) to LRC file.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Exported %n part(s) to MusicXML: %1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Embedded %n lyric event(s) into the MIDI file.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Are you sure you want to remove all %n lyric block(s)?
+This action can be undone with Ctrl+Z.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Remove all events from channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move selected events to channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move selected events to track %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -11561,6 +11850,53 @@ Off: on the processor.</source>
     </message>
 </context>
 <context>
+    <name>NewNoteTool</name>
+    <message>
+        <source>Create note</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Program Change Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Time Signature Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Tempo Change Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Key Signature Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Control Change Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Key Pressure Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Channel Pressure Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Text Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Unknown Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create SysEx Event</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>OrpheusBackend</name>
     <message>
         <source>The Space does not offer the expected handlers (update_state_from_dropdown, generate_music_and_state) - it may have changed.</source>
@@ -12512,14 +12848,6 @@ Open the SoundFont download dialog now?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Raw peak %1/16 voices in %2 overflow range(s) - more notes sound at once than the game mixes; Auto-Fit can thin them</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel %1: %2 notes/sec around tick %3 (cap %4) - the game drops notes above the rate; Auto-Fit&apos;s density thinning helps</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Today</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12585,172 +12913,6 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message>
         <source>Giving up: MIDI port not found</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete overlaps (mono)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete overlaps (poly)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Delete doubles</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Eraser (remove Events)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move Events (all directions)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move Events (up and down)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move Events (left and right)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Move events</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n program change(s) not pasted onto another channel - the channel keeps its instrument</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Paste </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> events</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>All pasted notes are already present here - nothing pasted</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> events from shared clipboard</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pasted %1 events (%2 already-present note(s) skipped)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n program change(s) not pasted onto the edit channel - the channel keeps its instrument</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Copy %1 events to track %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Copy %1 events to channel %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Glue notes</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create new Events</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create note</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Program Change Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Time Signature Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Tempo Change Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Key Signature Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Control Change Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Key Pressure Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Channel Pressure Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Text Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Unknown Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create SysEx Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Split notes</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select Events (Box)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select single Events</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select all Events on the left side</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Select all Events on the right side</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Change the duration of the selected event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Change Event Duration</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Standard Tool</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Strum notes</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -13190,9 +13352,23 @@ Open the SoundFont download dialog now?</source>
     </message>
 </context>
 <context>
+    <name>ScissorsTool</name>
+    <message>
+        <source>Split notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>SettingsDialog</name>
     <message>
         <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SizeChangeTool</name>
+    <message>
+        <source>Change Event Duration</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -14325,6 +14501,13 @@ Notes keep their original track assignment.</source>
     </message>
 </context>
 <context>
+    <name>StrummerTool</name>
+    <message>
+        <source>Strum notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TempoConversionDialog</name>
     <message>
         <source>Convert Tempo (Preserve Duration)</source>
@@ -14498,6 +14681,53 @@ Right-click: cycle colour theme.</source>
     <name>TimeSignatureDialog</name>
     <message>
         <source>Change Meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ToolNames</name>
+    <message>
+        <source>Standard Tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create new Events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Eraser (remove Events)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select single Events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Events (Box)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select all Events on the left side</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select all Events on the right side</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Events (all directions)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Events (up and down)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Events (left and right)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change the duration of the selected event</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

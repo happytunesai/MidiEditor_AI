@@ -70,7 +70,7 @@ void StrummerTool::performStrum(int startStrengthMs, double startTension, int en
     }
 
     // Start protocol action
-    currentProtocol()->startNewAction(UiText::translate("QObject", "Strum notes"), image());
+    currentProtocol()->startNewAction(UiText::translate("StrummerTool", "Strum notes"), image());
 
     // Process each track independently
     for (auto it = notesByTrack.begin(); it != notesByTrack.end(); ++it) {

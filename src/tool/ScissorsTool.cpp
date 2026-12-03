@@ -115,7 +115,7 @@ void ScissorsTool::performSplitOperation() {
     }
 
     // Start protocol action
-    currentProtocol()->startNewAction(UiText::translate("QObject", "Split notes"), image());
+    currentProtocol()->startNewAction(UiText::translate("ScissorsTool", "Split notes"), image());
 
     // Split each note
     for (NoteOnEvent *note: notesToSplit) {

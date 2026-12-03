@@ -184,7 +184,7 @@ bool EventMoveTool::release() {
         return true;
     }
 
-    currentProtocol()->startNewAction(UiText::translate("QObject", "Move events"), image());
+    currentProtocol()->startNewAction(UiText::translate("EventMoveTool", "Move events"), image());
 
     // backwards to hold stability
     for (int i = Selection::instance()->selectedEvents().count() - 1; i >= 0; i--) {

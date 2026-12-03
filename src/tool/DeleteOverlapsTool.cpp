@@ -110,13 +110,13 @@ void DeleteOverlapsTool::performDeleteOverlapsOperation(OverlapMode mode, bool r
     UiText actionName;
     switch (mode) {
         case MONO_MODE:
-            actionName = UiText::translate("QObject", "Delete overlaps (mono)");
+            actionName = UiText::translate("DeleteOverlapsTool", "Delete overlaps (mono)");
             break;
         case POLY_MODE:
-            actionName = UiText::translate("QObject", "Delete overlaps (poly)");
+            actionName = UiText::translate("DeleteOverlapsTool", "Delete overlaps (poly)");
             break;
         case DOUBLES_MODE:
-            actionName = UiText::translate("QObject", "Delete doubles");
+            actionName = UiText::translate("DeleteOverlapsTool", "Delete doubles");
             break;
     }
 

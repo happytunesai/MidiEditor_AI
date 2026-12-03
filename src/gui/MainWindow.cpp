@@ -219,6 +219,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 
 #include "../Terminal.h"
 #include "../protocol/Protocol.h"
+#include "../protocol/UndoNames.h"
 #include "../ai/FFXIVChannelFixer.h"
 #include "FFXIVFixerDialog.h"
 #include "FfxivEqualizerDialog.h"
@@ -1226,7 +1227,7 @@ MainWindow::MainWindow(QString initFile)
     _chooseEditChannel = new QComboBox(chooserWidget);
     for (int i = 0; i < 16; i++) {
         if (i == 9) _chooseEditChannel->addItem(tr("Percussion channel"));
-        else _chooseEditChannel->addItem(tr("Channel ") + QString::number(i)); // TODO: Display channel instrument | UDP: But **file** is *nullptr*
+        else _chooseEditChannel->addItem(tr("Channel %1").arg(i)); // TODO: Display channel instrument | UDP: But **file** is *nullptr*
     }
     connect(_chooseEditChannel, SIGNAL(activated(int)), this, SLOT(editChannel(int)));
 
@@ -1500,17 +1501,17 @@ MainWindow::MainWindow(QString initFile)
         LanLiveSession *svc = LanLiveSession::instance();
         // Suffix for pending-review queue (Phase 9.5h, §11.10c).
         int pending = svc->pendingReviewHunkCount();
-        QString reviewSuffix = pending > 0
-            ? tr("  •  %1 pending review").arg(pending)
+        const QString reviewPart = pending > 0
+            ? tr("%n pending review", "live session status: hunks waiting for review", pending)
             : QString();
         // Phase 9.9e §15.2: Show-mode indicator suffix. 🎩 = presenter,
         // 👀 = viewer (with the presenter's display name when known).
         // Empty in Edit mode. Placed before reviewSuffix so the visual
         // hierarchy reads "session → role → review state".
-        QString showSuffix;
+        QString showPart;
         if (svc->mode() == LanLiveSession::SessionMode::Show) {
             if (svc->isPresenter()) {
-                showSuffix = tr("  •  🎩 PRESENTING");
+                showPart = tr("🎩 PRESENTING");
             } else {
                 // Resolve the presenter's display name from the peer
                 // list (host-side) or fall back to the host name (joiner
@@ -1536,9 +1537,19 @@ MainWindow::MainWindow(QString initFile)
                 if (presenterName.isEmpty()) {
                     presenterName = svc->presenterMachineId().left(8);
                 }
-                showSuffix = tr("  •  👀 Watching %1").arg(presenterName);
+                showPart = tr("👀 Watching %1").arg(presenterName);
             }
         }
+        // The parts of the label in a row: "session  •  role  •  review".
+        const auto withParts = [showPart, reviewPart](const QString &core) {
+            QString label = core;
+            for (const QString &part : {showPart, reviewPart}) {
+                if (!part.isEmpty()) {
+                    label = tr("%1  •  %2", "live session status: two parts of the label").arg(label, part);
+                }
+            }
+            return label;
+        };
         // Transport tag: musicians don't think in LAN/WAN, so surface it
         // as Local/Online (Plan §11.10k).
         QString transportTag;
@@ -1555,15 +1566,14 @@ MainWindow::MainWindow(QString initFile)
                 int n = svc->peerCount();
                 QString core = (n == 0)
                     ? tr("%1: hosting (%2) — waiting for peers").arg(prefix, svc->pairingCode())
-                    : tr("%1: hosting (%2) — %3 peer(s)").arg(prefix, svc->pairingCode()).arg(n);
-                _statusLiveSessionLabel->setText(core + showSuffix + reviewSuffix);
+                    : tr("%1: hosting (%2) — %n peer(s)", nullptr, n).arg(prefix, svc->pairingCode());
+                _statusLiveSessionLabel->setText(withParts(core));
                 _statusLiveSessionLabel->show();
                 break;
             }
             case LanLiveSession::Role::Joined:
                 _statusLiveSessionLabel->setText(
-                    tr("%1: joined %2").arg(prefix, svc->hostDisplayName())
-                        + showSuffix + reviewSuffix);
+                    withParts(tr("%1: joined %2").arg(prefix, svc->hostDisplayName())));
                 _statusLiveSessionLabel->show();
                 break;
             case LanLiveSession::Role::Idle:
@@ -2133,7 +2143,7 @@ void MainWindow::updateFileDropOverlay(const QMimeData *mime, const QPoint &wind
     if (_fileDropOverlay && _fileDropOverlay->isVisible() && area == _fileDropArea) return;  // unchanged
 
     const QString name = QFileInfo(path).fileName();
-    const QString more = files > 1 ? QStringLiteral("\n") + tr("Only the first of the %1 files opens.").arg(files)
+    const QString more = files > 1 ? QStringLiteral("\n") + tr("Only the first of the %n files opens.", nullptr, files)
                                    : QString();
     QString title, detail;
     bool ok = true;
@@ -2191,12 +2201,13 @@ bool MainWindow::opensAsDocument(const QString &path) {
 }
 
 QString MainWindow::openableFilesText() {
-    QString text = tr("The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and "
-                      "SID files");
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
-    text += tr(", and recordings for Transcribe");
+    return tr("The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and "
+              "SID files, and recordings for Transcribe.");
+#else
+    return tr("The editor opens MIDI files (.mid, .midi, .kar), Guitar Pro, MusicXML, MuseScore, MML and "
+              "SID files.");
 #endif
-    return text + QLatin1Char('.');
 }
 
 void MainWindow::hideFileDropOverlay() {
@@ -5241,7 +5252,7 @@ QJsonObject MainWindow::aiNewDocument(int ticksPerQuarter, const QString &source
     }
     openInNewTab(f);
     editTrack(1);
-    setWindowTitle(QApplication::applicationName() + " v" + QApplication::applicationVersion() + tr(" - Untitled Document[*]"));
+    setWindowTitle(tr("%1 v%2 - Untitled Document[*]").arg(QApplication::applicationName(), QApplication::applicationVersion()));
 
     r["success"] = true;
     r["documentIndex"] = documentListIndexOf(f);
@@ -6251,7 +6262,7 @@ void MainWindow::openFile(QString filePath) {
     QFile nf(filePath);
 
     if (!nf.exists()) {
-        QMessageBox::warning(this, tr("Error"), QString(tr("The file [") + filePath + tr("]does not exist!")));
+        QMessageBox::warning(this, tr("Error"), tr("The file [%1] does not exist!").arg(filePath));
         return;
     }
 
@@ -6781,7 +6792,7 @@ void MainWindow::newFile() {
     openInNewTab(f);
 
     editTrack(1);
-    setWindowTitle(QApplication::applicationName() + " v" + QApplication::applicationVersion() + tr(" - Untitled Document[*]"));
+    setWindowTitle(tr("%1 v%2 - Untitled Document[*]").arg(QApplication::applicationName(), QApplication::applicationVersion()));
 }
 
 void MainWindow::panic() {
@@ -7328,7 +7339,7 @@ void MainWindow::deleteChannel(QAction *action) {
     }
 
     int num = action->data().toInt();
-    file->protocol()->startNewAction(tr("Remove all events from channel ") + QString::number(num));
+    file->protocol()->startNewAction(UndoNames::removeAllEventsFromChannel(num));
     foreach(MidiEvent* event, file->channel(num)->eventMap()->values()) {
         if (Selection::instance()->selectedEvents().contains(event)) {
             EventTool::deselectEvent(event);
@@ -7357,7 +7368,7 @@ void MainWindow::moveSelectedEventsToChannel(QAction *action) {
     const QList<MidiEvent *> movable = MidiFile::channelMoveCandidates(
         Selection::instance()->selectedEvents(), num, &stayed);
     if (!movable.isEmpty()) {
-        file->protocol()->startNewAction(tr("Move selected events to channel ") + QString::number(num));
+        file->protocol()->startNewAction(UndoNames::moveEventsToChannel(num));
         file->moveEventsToChannel(movable, num);
         file->protocol()->endAction();
     }
@@ -7377,7 +7388,7 @@ void MainWindow::moveSelectedEventsToTrack(QAction *action) {
     MidiTrack *track = file->track(num);
 
     if (Selection::instance()->selectedEvents().size() > 0) {
-        file->protocol()->startNewAction(tr("Move selected events to track ") + QString::number(num));
+        file->protocol()->startNewAction(UndoNames::moveEventsToTrack(num));
         foreach(MidiEvent* ev, Selection::instance()->selectedEvents()) {
             ev->setTrack(track, true);
             OnEvent *onevent = dynamic_cast<OnEvent *>(ev);
@@ -7591,7 +7602,7 @@ void MainWindow::updateTrackMenu() {
     }
 
     for (int i = 0; i < file->numTracks(); i++) {
-        _chooseEditTrack->addItem(tr("Track ") + QString::number(i) + ": " + TrackNames::shown(file->tracks()->at(i)));
+        _chooseEditTrack->addItem(tr("Track %1: %2").arg(QString::number(i), TrackNames::shown(file->tracks()->at(i))));
     }
     if (NewNoteTool::editTrack() >= file->numTracks()) {
         NewNoteTool::setEditTrack(0);
@@ -7617,7 +7628,7 @@ void MainWindow::updateTrackMenu() {
         } else if (i == -1) {
             text = tr("Keep track");
         } else {
-            text = tr("Track ") + QString::number(i) + ": " + TrackNames::shown(file->tracks()->at(i));
+            text = tr("Track %1: %2").arg(QString::number(i), TrackNames::shown(file->tracks()->at(i)));
         }
         // Menu-parented so _pasteToTrackMenu->clear() deletes it (see above).
         QAction *pasteToTrackAction = new QAction(text, _pasteToTrackMenu);
@@ -7738,7 +7749,7 @@ void MainWindow::renameTrack(int tracknumber) {
     // the track).
     MidiFile *f = file;
     bool ok;
-    QString text = QInputDialog::getText(this, tr("Set Track Name"), tr("Track name (Track ") + QString::number(tracknumber) + tr(")"), QLineEdit::Normal, f->tracks()->at(tracknumber)->name(), &ok);
+    QString text = QInputDialog::getText(this, tr("Set Track Name"), tr("Track name (Track %1)").arg(tracknumber), QLineEdit::Normal, f->tracks()->at(tracknumber)->name(), &ok);
     if (!ok || text.isEmpty()) {
         return;
     }
@@ -8577,10 +8588,10 @@ void MainWindow::splitChannelsToTracks(MidiTrack *sourceTrack) {
 
     file->protocol()->endAction();
 
-    statusBar()->showMessage(tr("Split %1 channels into %2 tracks (%3 events moved)")
-        .arg(activeChannels.size())
-        .arg(newTracks.size())
-        .arg(movedEvents), 5000);
+    statusBar()->showMessage(tr("Split %1 into %2 (%3 moved)", "split channels: channels, tracks, events")
+        .arg(tr("%n channel(s)", "Split %1 into %2 (%3 moved)", int(activeChannels.size())),
+             tr("%n track(s)", "Split %1 into %2 (%3 moved)", int(newTracks.size())),
+             tr("%n event(s)", "Split %1 into %2 (%3 moved)", int(movedEvents))), 5000);
 
     updateAll();
 }
@@ -8900,11 +8911,14 @@ void MainWindow::ffxivDrumSplit() {
     }
 
     file->protocol()->endAction();
-    QString msg = tr("FFXIV drum split: created %1 percussion track(s)").arg(newTracks.size());
-    if (overlapsHandled > 0) {
-        msg += (overlapAction == FFXIVDrumSplitDialog::MoveOverlaps)
-                   ? tr(", moved %1 overlapping note(s)").arg(overlapsHandled)
-                   : tr(", removed %1 overlapping note(s)").arg(overlapsHandled);
+    const QString created = tr("%n percussion track(s)", "FFXIV drum split: created ...", int(newTracks.size()));
+    QString msg;
+    if (overlapsHandled <= 0) {
+        msg = tr("FFXIV drum split: created %1").arg(created);
+    } else if (overlapAction == FFXIVDrumSplitDialog::MoveOverlaps) {
+        msg = tr("FFXIV drum split: created %1, moved %n overlapping note(s)", nullptr, overlapsHandled).arg(created);
+    } else {
+        msg = tr("FFXIV drum split: created %1, removed %n overlapping note(s)", nullptr, overlapsHandled).arg(created);
     }
     statusBar()->showMessage(msg, 5000);
     updateAll();
@@ -9066,12 +9080,11 @@ static FfxivPlayabilityReport buildPlayabilityReport(MidiFile *f,
                 issue.tick = v->midiTime();
         }
         if (issue.tick < 0) issue.tick = 0;
-        // English for the AI prompt, translated in the dialog (I18N-308/309);
-        // the catalog context stays "QObject"
-        issue.details = UiText::translate("QObject",
-            "Raw peak %1/16 voices in %2 overflow range(s) - more notes "
-            "sound at once than the game mixes; Auto-Fit can thin them")
-                .arg(rawR.peakBefore).arg(rawR.overflowRangeCount);
+        // English for the AI prompt, translated in the dialog (I18N-308/309)
+        issue.details = UiText::translate("MainWindow",
+            "Raw peak %1/16 voices in %n overflow range(s) - more notes "
+            "sound at once than the game mixes; Auto-Fit can thin them", nullptr, rawR.overflowRangeCount)
+                .arg(rawR.peakBefore);
         report.issues.append(issue);
     }
 
@@ -9083,7 +9096,7 @@ static FfxivPlayabilityReport buildPlayabilityReport(MidiFile *f,
             issue.type = FfxivPlayabilityIssue::Type::NoteRate;
             issue.track = -1;
             issue.tick = h.startTick;
-            issue.details = UiText::translate("QObject",
+            issue.details = UiText::translate("MainWindow",
                 "Channel %1: %2 notes/sec around tick %3 (cap %4) - the game "
                 "drops notes above the rate; Auto-Fit's density thinning helps")
                     .arg(h.channel)
@@ -10546,7 +10559,7 @@ void MainWindow::spreadSelection() {
     }
     file->protocol()->endAction();
 
-    QMessageBox::information(this, tr("Spreading done"), QString(tr("Spreaded ") + QString::number(numSpreads) + tr(" events")));
+    QMessageBox::information(this, tr("Spreading done"), tr("Spread %n event(s)", nullptr, numSpreads));
 }
 
 void MainWindow::manual() {
@@ -10596,7 +10609,7 @@ void MainWindow::changeMiscMode(int mode) {
             }
         } else {
             for (int i = 0; i < 128; i++) {
-                _miscController->addItem(tr("Note: ") + QString::number(i));
+                _miscController->addItem(tr("Note: %1").arg(i));
             }
         }
 
@@ -10787,7 +10800,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
         int n = svc->compactHistory(kKeepLast);
         QMessageBox::information(this, tr("Compact history"),
             n == 0 ? tr("No older commits had hunk data — nothing to compact.")
-                   : tr("Stripped hunk data from %1 commit(s).").arg(n));
+                   : tr("Stripped hunk data from %n commit(s).", nullptr, n));
     });
 
     QAction *collabImportPrAction = new QAction(tr("Import PR..."), this);
@@ -12312,7 +12325,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
             if (noteValue == 32) {
                 text = tr("32nd note");
             } else {
-                text = QString::number(noteValue) + tr("th note");
+                text = tr("%1th note").arg(noteValue);
             }
         }
         QAction *a = new QAction(text, this);
@@ -12617,10 +12630,12 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     Appearance::setActionIcon(_toggleMidiPilotAction, ":/run_environment/graphics/tool/midipilot.png");
     _toggleMidiPilotAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
     _defaultShortcuts["toggle_midipilot"] = QList<QKeySequence>() << _toggleMidiPilotAction->shortcut();
-    _toggleMidiPilotAction->setToolTip(tr("Toggle MidiPilot AI assistant panel (Ctrl+I)"));
+    _toggleMidiPilotAction->setToolTip(tr("Toggle MidiPilot AI assistant panel (%1)")
+                                           .arg(QKeySequence(Qt::CTRL | Qt::Key_I).toString(QKeySequence::NativeText)));
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     _toggleMidiPilotAction->setToolTip(tr("Toggle the MidiPilot dock - the AI chat and the Song Plan, MidiCreator, "
-                                          "Transcribe and Monitor tabs (Ctrl+I)"));
+                                          "Transcribe and Monitor tabs (%1)")
+                                           .arg(QKeySequence(Qt::CTRL | Qt::Key_I).toString(QKeySequence::NativeText)));
 #endif
     connect(_toggleMidiPilotAction, &QAction::triggered, this, [this](bool checked) {
         if (checked && _midiPilotWidget) {
@@ -12803,7 +12818,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
             if (noteValue == 32) {
                 text = tr("32nd note");
             } else {
-                text = QString::number(noteValue) + tr("th note");
+                text = tr("%1th note").arg(noteValue);
             }
         }
         QAction *a = new QAction(text, this);
@@ -15106,11 +15121,10 @@ void MainWindow::thinTempoMap() {
                 "carrying part of the timing.");
         } else {
             text = MainWindow::tr(
-                       "Would keep <b>%1</b> of %2 events (removing %3). "
-                       "Largest timing shift anywhere in the piece: %4 ms, end "
-                       "of the file: %5 ms.")
+                       "Would keep <b>%1</b> of %Ln event(s) (removing %2). "
+                       "Largest timing shift anywhere in the piece: %L3 ms, end "
+                       "of the file: %L4 ms.", nullptr, r.before)
                        .arg(QLocale().toString(r.kept))
-                       .arg(QLocale().toString(r.before))
                        .arg(QLocale().toString(r.removed))
                        .arg(r.maxDriftMs, 0, 'f', 2)
                        .arg(r.endDriftMs, 0, 'f', 2);
@@ -15123,14 +15137,14 @@ void MainWindow::thinTempoMap() {
             text += QStringLiteral("<br>")
                 + MainWindow::tr(
                       "This tempo map has already been thinned in this "
-                      "session and sits %1 ms away from the file as opened - "
+                      "session and sits %L1 ms away from the file as opened - "
                       "the figures above count from there, not from now.")
                       .arg(r.alreadyDriftedMs, 0, 'f', 2);
         }
         if (r.maxDriftMs > tolerance + 0.005) {
             text += QStringLiteral("<br><b>")
                 + MainWindow::tr(
-                      "The piece is already further away than %1 ms and the "
+                      "The piece is already further away than %L1 ms and the "
                       "earlier thinning cannot be taken back from here - undo "
                       "it first if the timing has to stay closer than that.")
                       .arg(tolerance, 0, 'f', 1)
@@ -15171,10 +15185,9 @@ void MainWindow::thinTempoMap() {
         return;
     }
     statusBar()->showMessage(
-        tr("Tempo map thinned: %1 -> %2 events, largest timing shift %3 ms "
-           "from the file as opened.")
+        tr("Tempo map thinned: %1 -> %Ln event(s), largest timing shift %L2 ms "
+           "from the file as opened.", nullptr, r.kept)
             .arg(QLocale().toString(r.before))
-            .arg(QLocale().toString(r.kept))
             .arg(r.maxDriftMs, 0, 'f', 2),
         8000);
     updateAll();
@@ -15895,7 +15908,7 @@ void MainWindow::importLyricsSrt() {
     updateAll();
 
     QMessageBox::information(this, tr("Import Lyrics"),
-        tr("Imported %1 lyric blocks from SRT file.").arg(mgr->count()));
+        tr("Imported %n lyric block(s) from SRT file.", nullptr, mgr->count()));
 }
 
 void MainWindow::importLyricsText() {
@@ -15962,7 +15975,7 @@ void MainWindow::importLyricsText() {
     updateAll();
 
     QMessageBox::information(this, tr("Import Lyrics"),
-        tr("Imported %1 lyric phrases.").arg(mgr->count()));
+        tr("Imported %n lyric phrase(s).", nullptr, mgr->count()));
 
     // If user chose "Import & Sync Now", launch the sync dialog immediately
     if (dialog.importMode() == LyricImportDialog::SyncNow) {
@@ -16030,7 +16043,7 @@ void MainWindow::exportLyricsSrt() {
 
     if (mgr->exportToSrt(path)) {
         QMessageBox::information(this, tr("Export Lyrics"),
-            tr("Exported %1 lyric blocks to SRT file.").arg(mgr->count()));
+            tr("Exported %n lyric block(s) to SRT file.", nullptr, mgr->count()));
     } else {
         QMessageBox::warning(this, tr("Export Lyrics"),
             tr("Failed to export lyrics to SRT file."));
@@ -16094,7 +16107,7 @@ void MainWindow::importLyricsLrc() {
     markEdited();
 
     QMessageBox::information(this, tr("Import Lyrics"),
-        tr("Imported %1 lyric blocks from LRC file.").arg(blocks.size()));
+        tr("Imported %n lyric block(s) from LRC file.", nullptr, int(blocks.size())));
 }
 
 void MainWindow::exportLyricsLrc() {
@@ -16121,7 +16134,7 @@ void MainWindow::exportLyricsLrc() {
 
     if (LrcExporter::exportLrc(path, mgr->allBlocks(), file, metadata)) {
         QMessageBox::information(this, tr("Export Lyrics"),
-            tr("Exported %1 lyric blocks to LRC file.").arg(mgr->count()));
+            tr("Exported %n lyric block(s) to LRC file.", nullptr, mgr->count()));
     } else {
         QMessageBox::warning(this, tr("Export Lyrics"),
             tr("Failed to export lyrics to LRC file."));
@@ -16181,7 +16194,7 @@ void MainWindow::exportMusicXml() {
     }
 
     statusBar()->showMessage(
-        tr("Exported %1 part(s) to MusicXML: %2").arg(s.parts.size()).arg(QFileInfo(path).fileName()),
+        tr("Exported %n part(s) to MusicXML: %1", nullptr, int(s.parts.size())).arg(QFileInfo(path).fileName()),
         5000);
 }
 
@@ -16202,7 +16215,7 @@ void MainWindow::embedLyricsInMidi() {
     updateAll();
 
     QMessageBox::information(this, tr("Embed Lyrics"),
-        tr("Embedded %1 lyric events into the MIDI file.").arg(mgr->count()));
+        tr("Embedded %n lyric event(s) into the MIDI file.", nullptr, mgr->count()));
 }
 
 void MainWindow::clearAllLyrics() {
@@ -16219,7 +16232,7 @@ void MainWindow::clearAllLyrics() {
 
     QMessageBox::StandardButton reply = QMessageBox::question(this,
         tr("Clear All Lyrics"),
-        tr("Are you sure you want to remove all %1 lyric blocks?\nThis action can be undone with Ctrl+Z.").arg(mgr->count()),
+        tr("Are you sure you want to remove all %n lyric block(s)?\nThis action can be undone with Ctrl+Z.", nullptr, mgr->count()),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 
     if (reply != QMessageBox::Yes)
