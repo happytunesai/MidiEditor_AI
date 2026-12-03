@@ -8995,18 +8995,21 @@ void MainWindow::askMidiPilotAboutSelection() {
     const int firstBar = file->measure(firstTick, &measureStart, &measureEnd);
     const int lastBar = file->measure(lastTick, &measureStart, &measureEnd);
 
+    // The question goes to the model as it is: English, like every text an
+    // AI reads (Phase 54, I18N-307); the prompts of the playability check are
+    // English as well.
     QString where = (firstBar == lastBar)
-        ? tr("bar %1").arg(firstBar)
-        : tr("bars %1-%2").arg(firstBar).arg(lastBar);
+        ? QStringLiteral("bar %1").arg(firstBar)
+        : QStringLiteral("bars %1-%2").arg(firstBar).arg(lastBar);
     QString onWhat;
     if (trackNumbers.size() == 1) {
         const int n = *trackNumbers.constBegin();
         MidiTrack *t = file->track(n);
         const QString name = (t && !t->name().isEmpty()) ? t->name() : QString();
-        onWhat = name.isEmpty() ? tr(" on track %1").arg(n)
-                                : tr(" on track %1 (%2)").arg(n).arg(name);
+        onWhat = name.isEmpty() ? QStringLiteral(" on track %1").arg(n)
+                                : QStringLiteral(" on track %1 (%2)").arg(n).arg(name);
     } else {
-        onWhat = tr(" across %1 tracks").arg(trackNumbers.size());
+        onWhat = QStringLiteral(" across %1 tracks").arg(trackNumbers.size());
     }
     // Sent IMMEDIATELY as a neutral analysis request - one right-click, one
     // answer (per user feedback; the first iteration only prefilled the
@@ -9018,8 +9021,8 @@ void MainWindow::askMidiPilotAboutSelection() {
     // so instead of silently dropping the question (same reporting channel as
     // the "no provider" case above).
     const bool accepted = _midiPilotWidget->submitPrompt(
-        tr("About my selection of %1 note(s) in %2%3, range %4-%5: "
-           "what stands out, and is there anything worth improving?")
+        QStringLiteral("About my selection of %1 note(s) in %2%3, range %4-%5: "
+                       "what stands out, and is there anything worth improving?")
             .arg(notes.size())
             .arg(where)
             .arg(onWhat)

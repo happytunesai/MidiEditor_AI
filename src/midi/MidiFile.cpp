@@ -121,7 +121,7 @@ MidiFile::MidiFile(QString path, bool *ok, QStringList *log) {
 
     if (!f->open(QIODevice::ReadOnly)) {
         *ok = false;
-        log->append(tr("Error: File could not be opened."));
+        log->append(QStringLiteral("Error: File could not be opened."));
         printLog(log);
         if (deleteLog) {
             delete log;
@@ -195,7 +195,7 @@ MidiFile::MidiFile(QIODevice *device, bool *ok, QStringList *log) {
         stream.setByteOrder(QDataStream::BigEndian);
         *ok = readMidiFile(&stream, log);
     } else {
-        log->append(tr("Error: File could not be opened."));
+        log->append(QStringLiteral("Error: File could not be opened."));
     }
     if (*ok) {
         // as the path constructor: the loader wrote into channel 17 directly
@@ -298,13 +298,15 @@ MidiFile::~MidiFile() {
     }
 }
 
+// The loader's messages go to the log (printLog() -> qWarning) only, so they
+// are English and not translated (Phase 54, I18N-313).
 bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     OffEvent::clearOnEvents();
     _orphanOffEvents.clear();
 
     quint8 tempByte;
 
-    QString badHeader = tr("Error: Bad format in file header (Expected MThd).");
+    QString badHeader = QStringLiteral("Error: Bad format in file header (Expected MThd).");
     (*content) >> tempByte;
     if (tempByte != 'M') {
         log->append(badHeader);
@@ -329,14 +331,14 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     quint32 MThdTrackLength;
     (*content) >> MThdTrackLength;
     if (MThdTrackLength != 6) {
-        log->append(tr("Error: MThdTrackLength wrong (expected 6)."));
+        log->append(QStringLiteral("Error: MThdTrackLength wrong (expected 6)."));
         return false;
     }
 
     quint16 midiFormat;
     (*content) >> midiFormat;
     if (midiFormat > 1) {
-        log->append(tr("Error: MidiFormat v. 2 cannot be loaded with this Editor."));
+        log->append(QStringLiteral("Error: MidiFormat v. 2 cannot be loaded with this Editor."));
         return false;
     }
 
@@ -352,7 +354,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     // computation divides by it - fall back instead of loading a file that
     // makes quantization() and the tempo math degenerate.
     if (timePerQuarter <= 0) {
-        log->append(tr("Warning: header division is 0 - using the default resolution."));
+        log->append(QStringLiteral("Warning: header division is 0 - using the default resolution."));
         timePerQuarter = MidiFile::defaultTimePerQuarter;
     }
 
@@ -360,7 +362,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     for (int num = 0; num < numTracks; num++) {
         ok = readTrack(content, num, log);
         if (!ok) {
-            log->append(tr("Error in Track ") + QString::number(num));
+            log->append(QStringLiteral("Error in Track ") + QString::number(num));
             // Essential: don't fail completely on one bad track
             // Try to skip to next track
             while (!content->atEnd()) {
@@ -403,7 +405,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
             if (!best || on->midiTime() < best->midiTime()) best = on;
         }
         if (!best) {
-            log->append(tr("Warning: detected offEvent without prior onEvent. Skipping!"));
+            log->append(QStringLiteral("Warning: detected offEvent without prior onEvent. Skipping!"));
             delete off;
             continue;
         }
@@ -425,7 +427,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
                         // Safely remove the event
                         MidiChannel* ch = channel(eventChannel);
                         if (ch) {
-                            log->append(tr("Warning: found OnEvent without OffEvent (line ") + QString::number(onevent->line()) + tr(") - removing..."));
+                            log->append(QStringLiteral("Warning: found OnEvent without OffEvent (line ") + QString::number(onevent->line()) + QStringLiteral(") - removing..."));
                             ch->removeEvent(onevent);
                         }
                     } catch (...) {
@@ -455,7 +457,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
         def = nullptr;
     };
     dropSupersededDefault(_loaderDefaultTimeSig, 18,
-        tr("Warning: no TimeSignatureEvent detected at tick 0. Adding default value."));
+        QStringLiteral("Warning: no TimeSignatureEvent detected at tick 0. Adding default value."));
     dropSupersededDefault(_loaderDefaultTempo, 17,
         QStringLiteral("Warning: no TempoChangeEvent detected at tick 0. Adding default value."));
     invalidateTempoCache();
@@ -481,7 +483,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
 bool MidiFile::readTrack(QDataStream *content, int num, QStringList *log) {
     quint8 tempByte;
 
-    QString badHeader = tr("Error: Bad format in track header (Track ") + QString::number(num) + tr(", Expected MTrk).");
+    QString badHeader = QStringLiteral("Error: Bad format in track header (Track ") + QString::number(num) + QStringLiteral(", Expected MTrk).");
     (*content) >> tempByte;
     if (tempByte != 'M') {
         while (!content->atEnd()) {
@@ -593,7 +595,7 @@ bool MidiFile::readTrack(QDataStream *content, int num, QStringList *log) {
 
     // end of track
     (*content) >> tempByte;
-    QString errorText = tr("Error: track ") + QString::number(num) + tr("not ended as expected. ");
+    QString errorText = QStringLiteral("Error: track ") + QString::number(num) + QStringLiteral("not ended as expected. ");
     if (tempByte != 0x00) {
         log->append(errorText);
         return false;

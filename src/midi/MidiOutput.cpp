@@ -65,7 +65,8 @@ int MidiOutput::_stdChannel = 0;
 void MidiOutput::init() {
     // RtMidiOut constructor
     try {
-        _midiOut = new RtMidiOut(RtMidi::UNSPECIFIED, QString(tr("MidiEditor output")).toStdString());
+        // the client name is an identifier other programs see: English (I18N-315)
+        _midiOut = new RtMidiOut(RtMidi::UNSPECIFIED, std::string("MidiEditor output"));
     } catch (RtMidiError &error) {
         error.printMessage();
     }

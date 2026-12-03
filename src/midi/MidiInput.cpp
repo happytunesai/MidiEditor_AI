@@ -49,7 +49,8 @@ bool MidiInput::_thru = false;
 void MidiInput::init() {
     // RtMidiIn constructor
     try {
-        _midiIn = new RtMidiIn(RtMidi::UNSPECIFIED, QString(tr("MidiEditor input")).toStdString());
+        // the client name is an identifier other programs see: English (I18N-314)
+        _midiIn = new RtMidiIn(RtMidi::UNSPECIFIED, std::string("MidiEditor input"));
         //_midiIn->setQueueSizeLimit(65535);
         _midiIn->ignoreTypes(false, true, true);
         _midiIn->setCallback(&receiveMessage);
