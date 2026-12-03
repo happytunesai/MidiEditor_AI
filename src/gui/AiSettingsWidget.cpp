@@ -80,7 +80,7 @@ QString fixedProviderLabel(const QString &id) {
 } // namespace
 
 AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
-    : SettingsWidget("MidiPilot AI", parent), _settings(settings), _keyVisible(false), _lastProvider() {
+    : SettingsWidget(tr("MidiPilot AI"), parent), _settings(settings), _keyVisible(false), _lastProvider() {
 
     QGridLayout *layout = new QGridLayout(this);
     setLayout(layout);

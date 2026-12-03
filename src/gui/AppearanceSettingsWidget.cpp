@@ -253,9 +253,9 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     channelList->setSelectionMode(QAbstractItemView::NoSelection);
     channelList->setStyleSheet(Appearance::listBorderStyle());
     for (int i = 0; i < 17; i++) {
-        QString name = "Channel " + QString::number(i);
+        QString name = tr("Channel %1").arg(i);
         if (i == 16) {
-            name = "General Events (affecting all channels)";
+            name = tr("General Events (affecting all channels)");
         }
         QColor *channelColor = Appearance::channelColor(i);
         QColor safeColor = channelColor ? *channelColor : QColor(100, 100, 100);
@@ -293,7 +293,7 @@ AppearanceSettingsWidget::AppearanceSettingsWidget(QWidget *parent)
     for (int i = 0; i < 16; i++) {
         QColor *trackColor = Appearance::trackColor(i);
         QColor safeColor = trackColor ? *trackColor : QColor(100, 100, 100);
-        NamedColorWidgetItem *trackItem = new NamedColorWidgetItem(i, "Track " + QString::number(i),
+        NamedColorWidgetItem *trackItem = new NamedColorWidgetItem(i, tr("Track %1").arg(i),
                                                                    safeColor, content);
         QListWidgetItem *item = new QListWidgetItem();
         item->setSizeHint(QSize(0, ROW_HEIGHT));
