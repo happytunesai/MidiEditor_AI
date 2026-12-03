@@ -309,8 +309,8 @@ void FfxivPlayabilityDialog::rebuildTree() {
             // File-level findings (voice limit, rate hotspots) carry track -1.
             item->setText(0, issue.track >= 0
                                  ? tr("Track %1: %2").arg(issue.track)
-                                                     .arg(issue.details)
-                                 : issue.details);
+                                                     .arg(issue.details.display())
+                                 : issue.details.display());
             item->setData(0, kIssueIndexRole, idx);
         }
         group->setExpanded(count <= 20);
@@ -511,8 +511,8 @@ QString FfxivPlayabilityDialog::buildAnalysisPrompt() const {
         // hotspots) carry track -1 and were reaching the AI as "Track -1: ...".
         lines << (issue.track >= 0
                       ? QStringLiteral("- Track %1: %2").arg(issue.track)
-                                                        .arg(issue.details)
-                      : QStringLiteral("- File: %1").arg(issue.details));
+                                                        .arg(issue.details.english())
+                      : QStringLiteral("- File: %1").arg(issue.details.english()));
     }
     if (_report.issues.size() > cap)
         lines << QStringLiteral("(%1 more findings omitted)")

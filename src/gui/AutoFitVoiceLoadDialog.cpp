@@ -484,7 +484,7 @@ void AutoFitVoiceLoadDialog::refreshPreview() {
 
     _lastDry = AutoFitVoiceLoadService::apply(_file, currentOptions(true));
     if (!_lastDry.ok) {
-        _summaryLabel->setText(tr("Analysis failed: %1").arg(_lastDry.error));
+        _summaryLabel->setText(tr("Analysis failed: %1").arg(_lastDry.error.display()));
         _previewButton->setEnabled(false);
         _selectButton->setEnabled(false);
         _applyButton->setEnabled(false);
@@ -597,7 +597,7 @@ void AutoFitVoiceLoadDialog::onSelectClicked() {
 void AutoFitVoiceLoadDialog::onApplyClicked() {
     const AutoFitResult r = AutoFitVoiceLoadService::apply(_file, currentOptions(false));
     if (!r.ok) {
-        _summaryLabel->setText(tr("Apply failed: %1").arg(r.error));
+        _summaryLabel->setText(tr("Apply failed: %1").arg(r.error.display()));
         return;
     }
     _resultSummary = tr("Auto-fit voice load: removed %1 note(s), peak %2 -> %3 voices")

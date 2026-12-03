@@ -54,7 +54,7 @@ AutoFitResult AutoFitVoiceLoadService::apply(MidiFile *file,
 {
     AutoFitResult result;
     if (!file) {
-        result.error = QStringLiteral("No MIDI file.");
+        result.error = UiText::translate("AutoFitVoiceLoadService", "No MIDI file.");
         return result;
     }
 
@@ -68,7 +68,7 @@ AutoFitResult AutoFitVoiceLoadService::apply(MidiFile *file,
     // Both ticks are INCLUSIVE (tool schema contract), so an equal pair is a
     // valid one-instant scope covering the notes that start at that tick.
     if (scopeEnd < scopeStart) {
-        result.error = QStringLiteral("Empty tick range.");
+        result.error = UiText::translate("AutoFitVoiceLoadService", "Empty tick range.");
         return result;
     }
 
@@ -452,7 +452,7 @@ AutoFitResult AutoFitVoiceLoadService::apply(MidiFile *file,
         // names the actor); otherwise the service names itself - the dialog's
         // label stays byte-identical.
         file->protocol()->startNewAction(opts.actionLabel.isEmpty()
-                                             ? QStringLiteral("Auto-fit voice load")
+                                             ? UiText::translate("AutoFitVoiceLoadService", "Auto-fit voice load")
                                              : opts.actionLabel);
         QMap<int, QList<NoteOnEvent *>> byChannel;
         for (const FitNote &n : notes) {

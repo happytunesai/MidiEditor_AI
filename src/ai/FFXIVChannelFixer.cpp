@@ -11,6 +11,7 @@
 #include "../MidiEvent/SysExEvent.h"
 #include "../MidiEvent/TextEvent.h"
 #include "../protocol/ProtocolEntry.h"
+#include "../UiTextJoin.h"
 
 #include <QMap>
 #include <QPair>
@@ -113,10 +114,25 @@ bool FFXIVChannelFixer::isEditorOnlyChannelEvent(MidiEvent *event) {
 // ---------------------------------------------------------------------------
 
 namespace {
-const char *kNoFfxivNamesText =
+// The gate's texts: English in the gate's JSON (the AI tool returns it),
+// translated in display() - see eligibilityReason() (Phase 54).
+const char kFixerContext[] = "FFXIVChannelFixer";
+const char *kNoFfxivNamesText = QT_TRANSLATE_NOOP("FFXIVChannelFixer",
     "No FFXIV instrument names detected. "
     "Track names must match FFXIV instruments (e.g. Piano, Flute, "
-    "ElectricGuitarOverdriven, Snare Drum, etc.).";
+    "ElectricGuitarOverdriven, Snare Drum, etc.).");
+const char *kUnnamedTrack = QT_TRANSLATE_NOOP("FFXIVChannelFixer", "(unnamed)");
+
+// Rule (c)'s refusal; the mode names are the dialog's radio labels.
+UiText tier2ReasonFor(int noteTrackCount) {
+    return UiText::translate("FFXIVChannelFixer",
+        "This file has melodic tracks with notes beyond track 16 (MIDI has "
+        "only 16 channels) - %1 would merge them onto channel 15. Use %2 "
+        "instead, or merge tracks first. (%3 tracks with notes)")
+        .arg(FFXIVChannelFixer::tierName(2))
+        .arg(FFXIVChannelFixer::tierName(3))
+        .arg(noteTrackCount);
+}
 
 // True when `track` has at least one NoteOn on channel `ch`. Shared by the
 // Preserve program fallback in fixChannels() and analyzeFile()'s listing of
@@ -194,18 +210,21 @@ QJsonObject FFXIVChannelFixer::checkEligibility(MidiFile *file) {
     out["eligible"]      = false;
     out["tier2Eligible"] = false;
     out["reason"]        = QString();
+    out["reasonCode"]    = QString();
     out["tier2Reason"]   = QString();
     out["noteTrackCount"]           = 0;
     out["ffxivNamedNoteTrackCount"] = 0;
     out["nonFfxivNoteTracks"]       = QJsonArray();
 
     if (!file) {
-        out["reason"] = QStringLiteral("No file loaded.");
+        out["reasonCode"] = QStringLiteral("no_file");
+        out["reason"] = eligibilityReason(out).english();
         return out;
     }
     const int trackCount = file->numTracks();
     if (trackCount == 0) {
-        out["reason"] = QStringLiteral("No tracks in file.");
+        out["reasonCode"] = QStringLiteral("no_tracks");
+        out["reason"] = eligibilityReason(out).english();
         return out;
     }
 
@@ -230,7 +249,6 @@ QJsonObject FFXIVChannelFixer::checkEligibility(MidiFile *file) {
     QSet<QString> guitarVariantsWithin16; // guitar variants Tier 2 places by index <= 15
     int ffxivNamedNoteTrackCount = 0;
     QJsonArray nonFfxivNoteTracks;
-    QStringList offenders;
 
     for (int t = 0; t < trackCount; t++) {
         MidiTrack *track = file->track(t);
@@ -279,12 +297,11 @@ QJsonObject FFXIVChannelFixer::checkEligibility(MidiFile *file) {
         if (bestCh == 9) continue;
 
         const QString shown = name.trimmed().isEmpty()
-            ? QStringLiteral("(unnamed)") : name.trimmed();
+            ? QString::fromLatin1(kUnnamedTrack) : name.trimmed();
         QJsonObject entry;
         entry["index"] = t;
         entry["name"]  = shown;
         nonFfxivNoteTracks.append(entry);
-        offenders << QStringLiteral("%1 %2").arg(t).arg(shown);
     }
 
     out["noteTrackCount"]           = noteTrackCount;
@@ -294,36 +311,94 @@ QJsonObject FFXIVChannelFixer::checkEligibility(MidiFile *file) {
     // (c) is reported independently of (a)/(b) so the dialog can grey out
     // Rebuild while Preserve stays available.
     if (clampRisk) {
-        out["tier2Reason"] = QStringLiteral(
-            "This file has melodic tracks with notes beyond track 16 (MIDI has "
-            "only 16 channels) - Rebuild (Full Reassignment) would merge them "
-            "onto channel 15. Use Preserve (Minimal Changes) instead, or merge "
-            "tracks first. (%1 tracks with notes)").arg(noteTrackCount);
+        out["tier2Reason"] = tier2ReasonFor(noteTrackCount).english();
     } else {
         out["tier2Eligible"] = true;
     }
 
     // (a) zero FFXIV names anywhere - the long-standing message stays.
     if (ffxivNameCount == 0) {
-        out["reason"] = QString::fromLatin1(kNoFfxivNamesText);
+        out["reasonCode"] = QStringLiteral("no_ffxiv_names");
+        out["reason"] = eligibilityReason(out).english();
         return out;
     }
 
     // (b) note-carrying tracks that are not FFXIV instruments.
-    if (!offenders.isEmpty()) {
-        const int kMaxListed = 12;
-        QStringList listed = offenders.mid(0, kMaxListed);
-        QString list = listed.join(QStringLiteral(", "));
-        if (offenders.size() > kMaxListed)
-            list += QStringLiteral(" and %1 more").arg(offenders.size() - kMaxListed);
-        out["reason"] = (offenders.size() == 1)
-            ? QStringLiteral("Track %1 is not an FFXIV instrument - rename it first.").arg(list)
-            : QStringLiteral("Tracks %1 are not FFXIV instruments - rename them first.").arg(list);
+    if (!nonFfxivNoteTracks.isEmpty()) {
+        out["reasonCode"] = QStringLiteral("not_ffxiv_tracks");
+        out["reason"] = eligibilityReason(out).english();
         return out;
     }
 
     out["eligible"] = true;
     return out;
+}
+
+UiText FFXIVChannelFixer::trackLabel(const QJsonObject &entry) {
+    const QString name = entry.value(QStringLiteral("name")).toString();
+    // the English placeholder checkEligibility() wrote, shown translated
+    const UiText shown = name == QLatin1String(kUnnamedTrack)
+        ? UiText::translate(kFixerContext, kUnnamedTrack)
+        : UiText::verbatim(name);
+    return UiTextJoin::spaced(
+        UiText::verbatim(QString::number(entry.value(QStringLiteral("index")).toInt())),
+        shown);
+}
+
+UiText FFXIVChannelFixer::eligibilityReason(const QJsonObject &gate) {
+    const QString code = gate.value(QStringLiteral("reasonCode")).toString();
+    if (code == QLatin1String("no_file"))
+        return UiText::translate("FFXIVChannelFixer", "No file loaded.");
+    if (code == QLatin1String("no_tracks"))
+        return UiText::translate("FFXIVChannelFixer", "No tracks in file.");
+    if (code == QLatin1String("no_ffxiv_names"))
+        return UiText::translate(kFixerContext, kNoFfxivNamesText);
+    if (code == QLatin1String("not_ffxiv_tracks")) {
+        const QJsonArray tracks = gate.value(QStringLiteral("nonFfxivNoteTracks")).toArray();
+        const int kMaxListed = 12;
+        UiText list;
+        for (int i = 0; i < tracks.size() && i < kMaxListed; ++i) {
+            const UiText item = trackLabel(tracks.at(i).toObject());
+            list = list.isEmpty()
+                ? item
+                : UiTextJoin::adjoined(list, UiTextJoin::adjoined(
+                      UiText::verbatim(QStringLiteral(", ")), item));
+        }
+        if (tracks.size() > kMaxListed)
+            list = UiText::translate("FFXIVChannelFixer", "%1 and %2 more")
+                       .arg(list).arg(int(tracks.size() - kMaxListed));
+        return tracks.size() == 1
+            ? UiText::translate("FFXIVChannelFixer",
+                  "Track %1 is not an FFXIV instrument - rename it first.").arg(list)
+            : UiText::translate("FFXIVChannelFixer",
+                  "Tracks %1 are not FFXIV instruments - rename them first.").arg(list);
+    }
+    // no code: the gate passed (or comes from elsewhere) - its text as it is
+    return UiText::verbatim(gate.value(QStringLiteral("reason")).toString());
+}
+
+UiText FFXIVChannelFixer::tier2Reason(const QJsonObject &gate) {
+    if (gate.value(QStringLiteral("tier2Reason")).toString().isEmpty())
+        return UiText();
+    return tier2ReasonFor(gate.value(QStringLiteral("noteTrackCount")).toInt());
+}
+
+UiText FFXIVChannelFixer::errorText(const QJsonObject &result) {
+    const QJsonObject gate = result.value(QStringLiteral("eligibility")).toObject();
+    if (!gate.isEmpty()) {
+        if (!gate.value(QStringLiteral("eligible")).toBool())
+            return eligibilityReason(gate);
+        const UiText rebuild = tier2Reason(gate);
+        if (!rebuild.isEmpty())
+            return rebuild;
+    }
+    return UiText::verbatim(result.value(QStringLiteral("error")).toString());
+}
+
+UiText FFXIVChannelFixer::tierName(int tier) {
+    return tier == 2
+        ? UiText::translate("FFXIVFixerDialog", "Rebuild (Full Reassignment)")
+        : UiText::translate("FFXIVFixerDialog", "Preserve (Minimal Changes)");
 }
 
 // ---------------------------------------------------------------------------
@@ -536,18 +611,16 @@ QJsonObject FFXIVChannelFixer::fixChannels(MidiFile *file, int forcedTier,
     };
 
     QJsonObject result;
-    if (!file) {
+    if (!file || file->numTracks() == 0) {
+        // the gate's own refusal, so the dialog can show it translated
+        const QJsonObject gate = checkEligibility(file);
         result["success"] = false;
-        result["error"] = QStringLiteral("No file loaded.");
+        result["error"] = gate["reason"].toString();
+        result["eligibility"] = gate;
         return result;
     }
 
     const int trackCount = file->numTracks();
-    if (trackCount == 0) {
-        result["success"] = false;
-        result["error"] = QStringLiteral("No tracks in file.");
-        return result;
-    }
 
     // All 5 guitar variant names
     static const QStringList allGuitarVariants = {
@@ -1667,9 +1740,7 @@ QJsonObject FFXIVChannelFixer::fixChannels(MidiFile *file, int forcedTier,
 
     result["success"] = true;
     result["tier"] = tier;
-    result["tierDescription"] = (tier == 2)
-        ? QStringLiteral("Rebuild (Full Reassignment)")
-        : QStringLiteral("Preserve (Minimal Changes)");
+    result["tierDescription"] = tierName(tier).english();
     result["channelMap"] = channelMapArr;
     result["guitarSwitchProgramChanges"] = switchCount;
     result["removedProgramChanges"] = removedPcCount;

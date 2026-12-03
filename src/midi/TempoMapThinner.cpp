@@ -306,16 +306,16 @@ int TempoMapThinner::tempoEventCount(MidiFile *file) {
 
 TempoMapThinner::Result TempoMapThinner::thin(MidiFile *file, double toleranceMs,
                                               bool dryRun,
-                                              const QString &actionLabel) {
+                                              const UiText &actionLabel) {
     Result r;
     r.dryRun = dryRun;
     if (!file) {
-        r.error = QStringLiteral("No file loaded.");
+        r.error = UiText::translate("TempoMapThinner", "No file loaded.");
         return r;
     }
     MidiChannel *channel = file->channel(17);
     if (!channel) {
-        r.error = QStringLiteral("This file has no tempo channel.");
+        r.error = UiText::translate("TempoMapThinner", "This file has no tempo channel.");
         return r;
     }
     if (toleranceMs < 0.0) {
@@ -452,10 +452,10 @@ TempoMapThinner::Result TempoMapThinner::thin(MidiFile *file, double toleranceMs
         }
     }
 
-    const QString label =
+    const UiText label =
         actionLabel.isEmpty()
-            ? QStringLiteral("Thin tempo map: %1 -> %2 events")
-                  .arg(groupedNumber(r.before), groupedNumber(r.kept))
+            ? UiText::translate("TempoMapThinner", "Thin tempo map: %1 -> %2 events")
+                  .arg(groupedNumber(r.before)).arg(groupedNumber(r.kept))
             : actionLabel;
 
     Protocol *protocol = file->protocol();

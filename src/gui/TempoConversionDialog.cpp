@@ -288,7 +288,7 @@ void TempoConversionDialog::runPreviewNow() {
     const TempoConversionOptions opts = currentOptions();
     const TempoConversionResult r = TempoConversionService::preview(_file, opts);
     if (!r.ok) {
-        _previewLabel->setText(tr("Error: %1").arg(r.error));
+        _previewLabel->setText(tr("Error: %1").arg(r.error.display()));
         _warningLabel->hide();
         return;
     }
@@ -305,7 +305,7 @@ void TempoConversionDialog::runPreviewNow() {
     }
     _previewLabel->setText(text);
     if (!r.warning.isEmpty()) {
-        _warningLabel->setText(r.warning);
+        _warningLabel->setText(r.warning.display());
         _warningLabel->show();
     } else {
         _warningLabel->hide();
@@ -316,7 +316,7 @@ void TempoConversionDialog::onAccept() {
     const TempoConversionOptions opts = currentOptions();
     const TempoConversionResult r = TempoConversionService::convert(_file, opts);
     if (!r.ok) {
-        _previewLabel->setText(tr("Error: %1").arg(r.error));
+        _previewLabel->setText(tr("Error: %1").arg(r.error.display()));
         return;
     }
     accept();

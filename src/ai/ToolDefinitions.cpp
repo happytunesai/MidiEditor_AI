@@ -2626,7 +2626,7 @@ QJsonObject ToolDefinitions::execValidateFFXIV(const QJsonObject &args, MidiFile
         FfxivPlayabilityValidator::validate(file, toolChecks);
     if (!report.ok) {
         result["success"] = false;
-        result["error"] = report.error;
+        result["error"] = report.error.english();
         return result;
     }
 
@@ -2663,7 +2663,7 @@ QJsonObject ToolDefinitions::execValidateFFXIV(const QJsonObject &args, MidiFile
         issue["track"] = i.track;
         issue["issue"] = typeString(i.type);
         issue["tick"] = i.tick;
-        issue["details"] = i.details;
+        issue["details"] = i.details.english();
         issues.append(issue);
     }
 
@@ -3350,13 +3350,13 @@ QJsonObject ToolDefinitions::execAutoFitVoiceLoad(const QJsonObject &args,
     // so it uses the same "<actor>: Agent <verb>" format as every other
     // agent/MCP action; the service keeps its own label for the dialog.
     // Prefix concatenated, not .arg()-substituted - see execTransposeEvents.
-    opts.actionLabel = protocolActorPrefix(source)
-                       + QStringLiteral(": Agent auto-fit voice load");
+    opts.actionLabel = UiText::verbatim(protocolActorPrefix(source)
+                                        + QStringLiteral(": Agent auto-fit voice load"));
 
     const AutoFitResult r = AutoFitVoiceLoadService::apply(file, opts);
     if (!r.ok) {
         result["success"] = false;
-        result["error"] = r.error;
+        result["error"] = r.error.english();
         return result;
     }
     if (!opts.dryRun && r.removedCount > 0) {
@@ -3604,18 +3604,18 @@ QJsonObject ToolDefinitions::execConvertTempoPreserveDuration(const QJsonObject 
     // so it uses the same "<actor>: Agent <verb> - <detail>" format as every
     // other agent/MCP action; the service keeps its own label for the dialog.
     // Prefix concatenated, not .arg()-substituted - see execTransposeEvents.
-    opts.actionLabel = protocolActorPrefix(source)
-                       + QStringLiteral(": Agent convert tempo - %1 to %2 BPM "
-                                        "(duration preserved)")
-                             .arg(opts.sourceBpm, 0, 'f', 2)
-                             .arg(opts.targetBpm, 0, 'f', 2);
+    opts.actionLabel = UiText::verbatim(protocolActorPrefix(source)
+                                        + QStringLiteral(": Agent convert tempo - %1 to %2 BPM "
+                                                         "(duration preserved)")
+                                              .arg(opts.sourceBpm, 0, 'f', 2)
+                                              .arg(opts.targetBpm, 0, 'f', 2));
 
     const bool dryRun = args.value("dryRun").toBool(true); // safe default
     const TempoConversionResult r = dryRun ? TempoConversionService::preview(file, opts)
                                            : TempoConversionService::convert(file, opts);
     if (!r.ok) {
         result["success"] = false;
-        result["error"] = r.error;
+        result["error"] = r.error.english();
         return result;
     }
     if (!dryRun && (r.affectedEvents > 0 || r.tempoEventsRemoved > 0)) {
@@ -3641,12 +3641,12 @@ QJsonObject ToolDefinitions::execConvertTempoPreserveDuration(const QJsonObject 
     result["oldDurationMs"] = static_cast<double>(r.oldDurationMs);
     result["newDurationMs"] = static_cast<double>(r.newDurationMs);
     if (!r.warning.isEmpty())
-        result["warning"] = r.warning;
+        result["warning"] = r.warning.english();
 
     QString summary;
     if (r.affectedEvents == 0 && r.tempoEventsRemoved == 0) {
         summary = !r.warning.isEmpty()
-                      ? r.warning
+                      ? r.warning.english()
                       : QStringLiteral("Nothing in scope - no events to convert.");
     } else {
         summary = QStringLiteral("%1 %2 event(s) from %3 to %4 BPM (ticks x%5); tempo events: "
@@ -3715,10 +3715,10 @@ QJsonObject ToolDefinitions::execThinTempoMap(const QJsonObject &args,
                      + QStringLiteral(": Agent thin tempo map");
 
     const TempoMapThinner::Result r =
-        TempoMapThinner::thin(file, toleranceMs, dryRun, label);
+        TempoMapThinner::thin(file, toleranceMs, dryRun, UiText::verbatim(label));
     if (!r.ok) {
         result["success"] = false;
-        result["error"] = r.error;
+        result["error"] = r.error.english();
         return result;
     }
 

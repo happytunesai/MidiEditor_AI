@@ -6986,12 +6986,13 @@ void MainWindow::fixFFXIVChannels() {
     // the AI tool; refused before any Protocol action is opened.
     const QJsonObject eligibility = analysis["eligibility"].toObject();
     if (!analysis["valid"].toBool() || !eligibility["eligible"].toBool()) {
-        QString reason = eligibility["reason"].toString();
-        if (reason.isEmpty())
-            reason = tr("No FFXIV instrument names detected. "
-                        "Track names must match FFXIV instruments "
-                        "(e.g. Piano, Flute, ElectricGuitarOverdriven, Snare Drum, etc.).");
-        QMessageBox::warning(this, tr("Fix X|V Channels"), reason);
+        UiText reason = FFXIVChannelFixer::eligibilityReason(eligibility);
+        if (reason.isEmpty()) {
+            QJsonObject noNames;
+            noNames["reasonCode"] = QStringLiteral("no_ffxiv_names");
+            reason = FFXIVChannelFixer::eligibilityReason(noNames);
+        }
+        QMessageBox::warning(this, tr("Fix X|V Channels"), reason.display());
         return;
     }
 
@@ -7037,7 +7038,7 @@ void MainWindow::fixFFXIVChannels() {
         updateAll();
 
         // Build rich HTML result summary
-        QString mode = result["tierDescription"].toString();
+        QString mode = FFXIVChannelFixer::tierName(result["tier"].toInt()).display();
         int trackCount = result["trackCount"].toInt();
         int removedPCs = result["removedProgramChanges"].toInt();
         int switchPCs  = result["guitarSwitchProgramChanges"].toInt();
@@ -7181,7 +7182,7 @@ void MainWindow::fixFFXIVChannels() {
         infoBox.exec();
     } else {
         QMessageBox::warning(this, tr("Fix X|V Channels"),
-                             result["error"].toString());
+                             FFXIVChannelFixer::errorText(result).display());
     }
 }
 
@@ -9062,7 +9063,9 @@ static FfxivPlayabilityReport buildPlayabilityReport(MidiFile *f,
                 issue.tick = v->midiTime();
         }
         if (issue.tick < 0) issue.tick = 0;
-        issue.details = QObject::tr(
+        // English for the AI prompt, translated in the dialog (I18N-308/309);
+        // the catalog context stays "QObject"
+        issue.details = UiText::translate("QObject",
             "Raw peak %1/16 voices in %2 overflow range(s) - more notes "
             "sound at once than the game mixes; Auto-Fit can thin them")
                 .arg(rawR.peakBefore).arg(rawR.overflowRangeCount);
@@ -9077,13 +9080,13 @@ static FfxivPlayabilityReport buildPlayabilityReport(MidiFile *f,
             issue.type = FfxivPlayabilityIssue::Type::NoteRate;
             issue.track = -1;
             issue.tick = h.startTick;
-            issue.details = QObject::tr(
+            issue.details = UiText::translate("QObject",
                 "Channel %1: %2 notes/sec around tick %3 (cap %4) - the game "
                 "drops notes above the rate; Auto-Fit's density thinning helps")
                     .arg(h.channel)
-                    .arg(h.notesPerSecond, 0, 'f', 1)
+                    .arg(h.notesPerSecond, 'f', 1)
                     .arg(h.startTick)
-                    .arg(FfxivVoiceAnalyzer::kNoteRateCeilingPerChannel);
+                    .arg(int(FfxivVoiceAnalyzer::kNoteRateCeilingPerChannel));
             report.issues.append(issue);
         }
     }
@@ -15090,7 +15093,7 @@ void MainWindow::thinTempoMap() {
         const TempoMapThinner::Result r =
             TempoMapThinner::thin(targetFile, tolerance, true);
         if (!r.ok) {
-            preview->setText(r.error);
+            preview->setText(r.error.display());
             return;
         }
         QString text;
@@ -15155,7 +15158,7 @@ void MainWindow::thinTempoMap() {
     const TempoMapThinner::Result r =
         TempoMapThinner::thin(targetFile, toleranceBox->value(), false);
     if (!r.ok) {
-        QMessageBox::warning(this, tr("Thin Tempo Map"), r.error);
+        QMessageBox::warning(this, tr("Thin Tempo Map"), r.error.display());
         return;
     }
     if (r.removed == 0) {

@@ -1,5 +1,7 @@
 #include "FFXIVFixerDialog.h"
 
+#include "../ai/FFXIVChannelFixer.h"
+
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QGroupBox>
@@ -51,8 +53,7 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
         QStringList nv;
         for (const auto &v : nonFfxivArr) {
             QJsonObject e = v.toObject();
-            nv << QString("%1 %2").arg(e["index"].toInt())
-                                  .arg(e["name"].toString().toHtmlEscaped());
+            nv << FFXIVChannelFixer::trackLabel(e).display().toHtmlEscaped();
         }
         infoText += QString("<br>Not FFXIV: <b>%1</b>").arg(nv.join(", "));
     }
@@ -126,7 +127,7 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
     infoText += QString("<br><br>Auto-detected: <b>%1</b>").arg(tierLabel);
     if (!tier2Eligible) {
         infoText += QString("<br><span style='color:#c62828;'>%1</span>")
-            .arg(eligibility["tier2Reason"].toString().toHtmlEscaped());
+            .arg(FFXIVChannelFixer::tier2Reason(eligibility).display().toHtmlEscaped());
     }
 
     QLabel *infoLabel = new QLabel(infoText, infoGroup);
@@ -218,7 +219,7 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
     // the rest onto channel 15, so only Preserve is offered.
     if (!tier2Eligible) {
         _tier2Radio->setEnabled(false);
-        _tier2Radio->setToolTip(eligibility["tier2Reason"].toString());
+        _tier2Radio->setToolTip(FFXIVChannelFixer::tier2Reason(eligibility).display());
         tier2Desc->setEnabled(false);
     }
 

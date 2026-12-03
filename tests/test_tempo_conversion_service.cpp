@@ -49,6 +49,8 @@
  */
 
 #include <QtTest/QtTest>
+
+#include "support/ScramblingTranslator.h"
 #include <QObject>
 #include <QList>
 #include <QMultiMap>
@@ -358,6 +360,7 @@ private slots:
 
     void convert_roundTrip_returnsToOrigin();
     void convert_scaleTempoMap_keepsExactTempo();
+    void texts_englishForTheToolShownTranslated();
 };
 
 // -------------------------------------------------------------------------
@@ -535,18 +538,18 @@ void TestTempoConversionService::convert_partialScope_rejectsTempoMapModes() {
         opts.tempoMode = mode;
 
         // The shared validator names the reason...
-        const QString conflict = TempoConversionService::scopeModeConflict(opts);
+        const UiText conflict = TempoConversionService::scopeModeConflict(opts);
         QVERIFY(!conflict.isEmpty());
-        QVERIFY(conflict.contains(QStringLiteral("partial scope")));
+        QVERIFY(conflict.english().contains(QStringLiteral("partial scope")));
 
         // ...and both entry points refuse.
         const auto p = TempoConversionService::preview(f.file, opts);
         QVERIFY(!p.ok);
-        QCOMPARE(p.error, conflict);
+        QCOMPARE(p.error.english(), conflict.english());
 
         const auto r = TempoConversionService::convert(f.file, opts);
         QVERIFY(!r.ok);
-        QCOMPARE(r.error, conflict);
+        QCOMPARE(r.error.english(), conflict.english());
         QCOMPARE(r.affectedEvents, 0);
         QCOMPARE(r.tempoEventsRemoved, 0);
         QCOMPARE(r.tempoEventsInserted, 0);
@@ -667,13 +670,49 @@ void TestTempoConversionService::convert_scaleTempoMap_keepsExactTempo() {
 
     auto preview = TempoConversionService::preview(f.file, opts);
     QVERIFY(preview.ok);
-    QVERIFY2(preview.warning.isEmpty(), qPrintable(preview.warning));
+    QVERIFY2(preview.warning.isEmpty(), qPrintable(preview.warning.english()));
 
     auto r = TempoConversionService::convert(f.file, opts);
     QVERIFY(r.ok);
     QCOMPARE(tempo->microsPerQuarter(), qRound(60000000.0 / 128.5)); // exact, not 129 BPM
     QCOMPARE(tempo->beatsPerQuarter(), 128);                         // truncated display value
     QCOMPARE(on->midiTime(), qRound(480 * 128.5 / 120.0));
+}
+
+// Phase 54: refusals and warnings carry two renderings - English for the AI
+// tool, translated for the dialog - and a translator changes no decision.
+void TestTempoConversionService::texts_englishForTheToolShownTranslated() {
+    ScopedScrambling scrambling;
+    TempoConversionOptions opts;
+    opts.sourceBpm = 120.0;
+    opts.targetBpm = 240.0;
+    const auto none = TempoConversionService::preview(nullptr, opts);
+    QVERIFY(!none.ok);
+    QCOMPARE(none.error.english(), QStringLiteral("No file loaded."));
+    QCOMPARE(none.error.display(), ScramblingTranslator::scramble(QStringLiteral("No file loaded.")));
+
+    // The partial-scope refusal names the dialog's option by its label, in
+    // the language the dialog shows it in.
+    TempoConversionOptions partial = opts;
+    partial.scope = TempoConversionScope::SelectedTracks;
+    partial.trackIds = {1};
+    partial.tempoMode = TempoConversionTempoMode::ScaleTempoMap;
+    const UiText conflict = TempoConversionService::scopeModeConflict(partial);
+    const QString option = QStringLiteral("Scale events only (leave tempo map untouched)");
+    QVERIFY2(conflict.english().contains(QStringLiteral("\"") + option + QStringLiteral("\"")),
+             qPrintable(conflict.english()));
+    QVERIFY2(conflict.display().contains(ScramblingTranslator::scramble(option)),
+             qPrintable(conflict.display()));
+
+    ScopedFile f;
+    f.addNote(0, 0, 480);
+    TempoConversionOptions same;
+    same.sourceBpm = 120.0;
+    same.targetBpm = 120.0;
+    const auto r = TempoConversionService::preview(f.file, same);
+    QVERIFY(r.ok);
+    QVERIFY(r.warning.english().startsWith(QStringLiteral("Source and target BPM are identical")));
+    QCOMPARE(r.warning.display(), ScramblingTranslator::scramble(r.warning.english()));
 }
 
 QTEST_MAIN(TestTempoConversionService)
