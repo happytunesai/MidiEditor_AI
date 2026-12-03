@@ -11,7 +11,7 @@
 MeasureTool::MeasureTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/measure.png");
-    setToolTipText("Insert or delete measures");
+    setToolId(QStringLiteral("measure")); // name: ToolNames
     _firstSelectedMeasure = -1;
     _secondSelectedMeasure = -1;
     _selectionFile = nullptr;

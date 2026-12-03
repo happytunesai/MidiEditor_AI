@@ -36,13 +36,13 @@ EventMoveTool::EventMoveTool(bool upDown, bool leftRight)
     startY = 0;
     if (moveUpDown && moveLeftRight) {
         setImage(":/run_environment/graphics/tool/move_up_down_left_right.png");
-        setToolTipText(QObject::tr("Move Events (all directions)"));
+        setToolId(QStringLiteral("move_all")); // name: ToolNames
     } else if (moveUpDown) {
         setImage(":/run_environment/graphics/tool/move_up_down.png");
-        setToolTipText(QObject::tr("Move Events (up and down)"));
+        setToolId(QStringLiteral("move_up_down")); // name: ToolNames
     } else {
         setImage(":/run_environment/graphics/tool/move_left_right.png");
-        setToolTipText(QObject::tr("Move Events (left and right)"));
+        setToolId(QStringLiteral("move_left_right")); // name: ToolNames
     }
 }
 

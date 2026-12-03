@@ -35,7 +35,7 @@ SizeChangeTool::SizeChangeTool()
     xPos = 0;
     dragsOnEvent = false;
     setImage(":/run_environment/graphics/tool/change_size.png");
-    setToolTipText(QObject::tr("Change the duration of the selected event"));
+    setToolId(QStringLiteral("change_size")); // name: ToolNames
 }
 
 SizeChangeTool::SizeChangeTool(SizeChangeTool &other)

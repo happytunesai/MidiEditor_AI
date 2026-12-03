@@ -847,7 +847,7 @@ QStringList LanLiveSession::peerLabels() const {
     if (_role == Role::Hosting && _server) {
         for (IPeerLink *p : _server->peers()) {
             QString label = p->peerLabel();
-            if (label.isEmpty()) label = QStringLiteral("(anonymous)");
+            if (label.isEmpty()) label = anonymousPeerText().display();
             names.append(label);
         }
     } else if (_role == Role::Joined && !_hostDisplayName.isEmpty()) {
@@ -871,11 +871,16 @@ QList<QPair<QString, QString>> LanLiveSession::connectedPeerInfo() const {
     for (IPeerLink *p : _server->peers()) {
         QString mid = p->peerMachineId();
         if (mid.isEmpty()) continue;  // hello hasn't completed yet — skip
-        QString label = p->peerLabel();
-        if (label.isEmpty()) label = QStringLiteral("(anonymous)");
-        out.append(qMakePair(mid, label));
+        // The name is data (it goes into the hatTransferred frame): an
+        // unnamed peer stays empty here, the screen substitutes
+        // anonymousPeerText() (Phase 54).
+        out.append(qMakePair(mid, p->peerLabel()));
     }
     return out;
+}
+
+UiText LanLiveSession::anonymousPeerText() {
+    return UiText::translate("LanLiveSession", "(anonymous)");
 }
 
 // ---------------------------------------------------------------------
@@ -1068,8 +1073,7 @@ void LanLiveSession::handleIncomingHatTransferred(
         qCWarning(lanLog) << "server: hatTransferred with host-takeover "
                              "reason from remote peer rejected "
                              "(privilege escalation attempt)";
-        QByteArray frame = encodeHatRejected(
-            tr("Host-takeover is a host-only privilege."));
+        QByteArray frame = encodeHatRejected(LiveRejection::Hat::HostTakeoverDenied);
         fromPeer->sendMessage(frame);
         recordSent(frame.size(), 1);
         return;
@@ -1086,8 +1090,7 @@ void LanLiveSession::handleIncomingHatTransferred(
                               << senderMachineId.left(8)
                               << "rejected — sender is not the current presenter";
             if (fromPeer) {
-                QByteArray frame = encodeHatRejected(
-                    tr("Only the current presenter can transfer the hat."));
+                QByteArray frame = encodeHatRejected(LiveRejection::Hat::NotPresenter);
                 fromPeer->sendMessage(frame);
                 recordSent(frame.size(), 1);
             }
@@ -1106,19 +1109,18 @@ void LanLiveSession::handleIncomingHatTransferred(
         }
     }
     if (!targetReachable) {
-        QString reasonText = tr("%1 has disconnected — the hat stays with you.")
-                                 .arg(newPresenterDisplayName.isEmpty()
-                                      ? tr("the target peer")
-                                      : newPresenterDisplayName);
         qCInfo(lanLog) << "server: hatTransferred target not connected ("
                        << newPresenterMachineId.left(8) << "), rejecting";
         if (fromPeer) {
-            QByteArray frame = encodeHatRejected(reasonText);
+            QByteArray frame = encodeHatRejected(LiveRejection::Hat::TargetDisconnected,
+                                                 newPresenterDisplayName);
             fromPeer->sendMessage(frame);
             recordSent(frame.size(), 1);
         } else {
             // Host's own transfer attempt failed — surface locally.
-            emit hatTransferRejected(reasonText);
+            emit hatTransferRejected(LiveRejection::text(LiveRejection::Hat::TargetDisconnected,
+                                                         newPresenterDisplayName)
+                                         .display());
         }
         return;
     }
@@ -1158,9 +1160,14 @@ void LanLiveSession::handleClientHatTransferred(
     emit sessionModeChanged();
 }
 
-void LanLiveSession::handleIncomingHatRejected(const QString &reason) {
-    qCInfo(lanLog) << "session: hat transfer rejected:" << reason;
-    emit hatTransferRejected(reason);
+void LanLiveSession::handleIncomingHatRejected(const QString &reason,
+                                               const QString &reasonCode,
+                                               const QString &targetName) {
+    qCInfo(lanLog) << "session: hat transfer rejected:" << reasonCode << reason;
+    // Worded here from the code (Phase 54); an older host sends only the
+    // sentence, which is shown as it came.
+    emit hatTransferRejected(
+        LiveRejection::hatRejectedMessage(reasonCode, reason, targetName).display());
 }
 
 void LanLiveSession::handleIncomingYieldHat(IPeerLink *fromPeer) {
@@ -1899,9 +1906,9 @@ void LanLiveSession::onClientMessage(const QByteArray &payload) {
         return;
     }
     if (type == QLatin1String("hatRejected")) {
-        QString reason;
-        LiveSession::decodeHatRejectedJson(obj, &reason);
-        handleIncomingHatRejected(reason);
+        QString reason, reasonCode, targetName;
+        LiveSession::decodeHatRejectedJson(obj, &reason, &reasonCode, &targetName);
+        handleIncomingHatRejected(reason, reasonCode, targetName);
         return;
     }
     if (type == QLatin1String("chat")) {
@@ -1953,7 +1960,9 @@ void LanLiveSession::onClientMessage(const QByteArray &payload) {
             obj.value(QStringLiteral("bytesB64")).toString().toLatin1());
         handleIncomingFileTransfer(filename, bytes);
     } else if (type == QLatin1String("joinrejected")) {
-        handleIncomingJoinRejected(obj.value(QStringLiteral("reason")).toString());
+        QString reason, reasonCode;
+        LiveSession::decodeJoinRejectedJson(obj, &reason, &reasonCode);
+        handleIncomingJoinRejected(reason, reasonCode);
     } else if (type == QLatin1String("historyrequest")) {
         // Host classified us as a returning peer with commits it lacks
         // and asks for our slice. Without this branch the frame was
@@ -2279,17 +2288,18 @@ void LanLiveSession::onServerMessage(IPeerLink *peer, const QByteArray &payload)
             // saved path (unsaved file), or the file exceeds the
             // ~24 MB transport budget. Tell the peer explicitly so
             // they don't sit waiting indefinitely, then drop the connection.
-            QString reason = (_file && !_file->path().isEmpty())
-                ? tr("Host file is too large for the LAN transport "
-                     "(over 24 MB). Save a slimmer .mid before sharing.")
-                : tr("Host hasn't saved this file yet. Tell the host "
-                     "to save the .mid before joining.");
-            qCWarning(lanLog) << "session: rejecting" << name << "—" << reason;
-            peer->sendMessage(encodeJoinRejected(reason));
+            // The joiner gets a code plus the English sentence and words
+            // it itself; our own status bar shows our language (Phase 54).
+            const LiveRejection::Join why = (_file && !_file->path().isEmpty())
+                ? LiveRejection::Join::FileTooLarge
+                : LiveRejection::Join::FileNotSaved;
+            const UiText reason = LiveRejection::text(why);
+            qCWarning(lanLog) << "session: rejecting" << name << "—" << reason.english();
+            peer->sendMessage(encodeJoinRejected(why));
             // Close the link; the server's onPeerDisconnected will then
             // prune our peer list.
             peer->closeConnection();
-            emit statusMessage(reason);
+            emit statusMessage(reason.display());
         } else {
             qCInfo(lanLog) << "session: shipping" << bytes.size()
                            << "bytes of" << filename << "to" << name;
@@ -2631,8 +2641,12 @@ QByteArray LanLiveSession::encodeHatTransferred(
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
-QByteArray LanLiveSession::encodeHatRejected(const QString &reason) const {
-    QJsonObject o = LiveSession::encodeHatRejectedJson(reason);
+QByteArray LanLiveSession::encodeHatRejected(LiveRejection::Hat why,
+                                             const QString &targetName) const {
+    // "reason" stays the English sentence for peers on older versions.
+    QJsonObject o = LiveSession::encodeHatRejectedJson(
+        LiveRejection::text(why, targetName).english(), LiveRejection::code(why),
+        targetName);
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
@@ -2788,10 +2802,14 @@ QByteArray LanLiveSession::encodeFileTransfer(const QString &filename,
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
-QByteArray LanLiveSession::encodeJoinRejected(const QString &reason) const {
-    QJsonObject o;
-    o.insert(QStringLiteral("type"), QStringLiteral("joinrejected"));
-    o.insert(QStringLiteral("reason"), reason);
+QByteArray LanLiveSession::encodeJoinRejected(LiveRejection::Join why,
+                                              const QString &typedReason) const {
+    // A typed reason is the host's own words: as it is, no code. Otherwise
+    // the code plus the English sentence for peers on older versions.
+    QJsonObject o = typedReason.isEmpty()
+        ? LiveSession::encodeJoinRejectedJson(LiveRejection::text(why).english(),
+                                              LiveRejection::code(why))
+        : LiveSession::encodeJoinRejectedJson(typedReason);
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 
@@ -3060,11 +3078,12 @@ void LanLiveSession::handleIncomingFileTransfer(const QString &filename,
     emit fileTransferOffered(filename, bytes);
 }
 
-void LanLiveSession::handleIncomingJoinRejected(const QString &reason) {
-    qCWarning(lanLog) << "session: host rejected our join —" << reason;
-    emit joinFailed(reason.isEmpty()
-                    ? tr("Host rejected the connection.")
-                    : reason);
+void LanLiveSession::handleIncomingJoinRejected(const QString &reason,
+                                                const QString &reasonCode) {
+    qCWarning(lanLog) << "session: host rejected our join —" << reasonCode << reason;
+    // Worded here from the code (Phase 54); a typed reason or an older
+    // host's sentence is shown as it came.
+    emit joinFailed(LiveRejection::joinRejectedMessage(reasonCode, reason).display());
     leaveSession();
 }
 
@@ -3112,8 +3131,8 @@ void LanLiveSession::handleIncomingHistoryBundle(const QJsonArray &commits,
         if (!bundle.isValid()) {
             qCWarning(lanLog) << "session: synthesized bundle is invalid; "
                               << "auto-rejecting peer" << pm.peerName;
-            rejectReturningPeer(peerMachineId,
-                                tr("Couldn't build a merge bundle from your history."));
+            rejectReturningPeer(peerMachineId, QString(),
+                                LiveRejection::Join::MergeBundleFailed);
             return;
         }
         // Remember the slice for a later rejection (see rejectReturningPeer).
@@ -3422,14 +3441,15 @@ void LanLiveSession::discardPendingReview() {
 }
 
 void LanLiveSession::rejectReturningPeer(const QString &peerToken,
-                                          const QString &reason) {
+                                          const QString &typedReason,
+                                          LiveRejection::Join why) {
     auto it = _pendingMerges.find(peerToken);
     if (it == _pendingMerges.end()) return;
     PendingMerge pm = it.value();
     _pendingMerges.erase(it);
     if (!pm.peer) return;
     qCInfo(lanLog) << "session: host rejected returning peer"
-                   << pm.peerName << "—" << reason;
+                   << pm.peerName << "—" << LiveRejection::code(why) << typedReason;
     // Converge the peer (review R231-06): first a merge result that rejects
     // every hunk of its slice, so the peer reverts those edits through its
     // normal path (with the _diverged.mid backup) and its FILE matches ours;
@@ -3446,10 +3466,7 @@ void LanLiveSession::rejectReturningPeer(const QString &peerToken,
         const QJsonObject sidecar = CollabService::instance()->currentSidecarJson(_file);
         if (!sidecar.isEmpty()) pm.peer->sendMessage(encodeCollabSync(sidecar));
     }
-    pm.peer->sendMessage(encodeJoinRejected(
-        reason.isEmpty()
-            ? tr("Host doesn't want to merge your changes right now.")
-            : reason));
+    pm.peer->sendMessage(encodeJoinRejected(why, typedReason));
     pm.peer->closeConnection();
 }
 

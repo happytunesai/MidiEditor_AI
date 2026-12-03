@@ -28,7 +28,7 @@
 EraserTool::EraserTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/eraser.png");
-    setToolTipText(QObject::tr("Eraser (remove Events)"));
+    setToolId(QStringLiteral("eraser")); // name: ToolNames
     _pressed = false;
 }
 

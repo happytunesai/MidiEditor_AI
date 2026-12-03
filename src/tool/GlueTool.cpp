@@ -35,7 +35,7 @@
 GlueTool::GlueTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/glue.png");
-    setToolTipText("Glue notes");
+    setToolId(QStringLiteral("glue")); // name: ToolNames
 }
 
 GlueTool::GlueTool(GlueTool &other)

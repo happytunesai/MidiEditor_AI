@@ -36,6 +36,7 @@
 #include <QStringList>
 
 #include "../UiText.h"
+#include "LiveRejection.h"
 #include "LanDiscovery.h"
 #include "LanTransport.h"
 #include "PrBundle.h"
@@ -335,9 +336,14 @@ public:
     /**
      * \brief Host-side response to \ref returningPeerArrived: drop the
      *        connection because the host doesn't want to merge.
+     *
+     * \a typedReason is a reason the host typed; it goes to the peer as it
+     * is. Without one the peer gets \a why as a code plus its English
+     * sentence and words it in its own language.
      */
     void rejectReturningPeer(const QString &peerToken,
-                             const QString &reason);
+                             const QString &typedReason,
+                             LiveRejection::Join why = LiveRejection::Join::MergeDeclined);
 
     /**
      * \brief Leave whatever session we're in (host or client) and
@@ -359,14 +365,20 @@ public:
      *  host sent no name. */
     UiText hostNameText() const;
 
-    /** \brief Display names of currently connected peers (host-side only). */
+    /** \brief Display names of currently connected peers (host-side only),
+     *  for the screen: a peer without a name shows \ref anonymousPeerText. */
     QStringList peerLabels() const;
 
     /** \brief (machineId, displayName) pairs for currently connected
      *  peers — host-side only, used by the Show-mode hat-pass submenu
      *  to render the "Pass to…" target list. Empty list when not
-     *  hosting. Self (host) is not included. */
+     *  hosting. Self (host) is not included. The name is data (it goes
+     *  into the hatTransferred frame): empty when the peer sent none;
+     *  the screen shows \ref anonymousPeerText instead (Phase 54). */
     QList<QPair<QString, QString>> connectedPeerInfo() const;
+
+    /** \brief What the screen shows for a peer without a display name. */
+    static UiText anonymousPeerText();
 
 signals:
     void roleChanged(Role newRole);
@@ -619,7 +631,10 @@ private:
     QByteArray encodeHatTransferred(const QString &newPresenterMachineId,
                                     const QString &newPresenterDisplayName,
                                     const QString &reason) const;
-    QByteArray encodeHatRejected(const QString &reason) const;
+    /** \brief The reason travels as a code plus its English sentence
+     *  (Phase 54); \a targetName goes along for TargetDisconnected. */
+    QByteArray encodeHatRejected(LiveRejection::Hat why,
+                                 const QString &targetName = QString()) const;
     QByteArray encodeYieldHat() const;
     /** \brief Chat side-channel frame (Phase 9.11 §15.3). */
     QByteArray encodeChat(const QString &text, qint64 timestampMs) const;
@@ -642,7 +657,11 @@ private:
     QByteArray encodeHeartbeat() const;
     QByteArray encodeCollabSync(const QJsonObject &sidecar) const;
     QByteArray encodeFileTransfer(const QString &filename, const QByteArray &bytes) const;
-    QByteArray encodeJoinRejected(const QString &reason) const;
+    /** \brief A known reason travels as a code plus its English sentence;
+     *  a non-empty \a typedReason (the host's own words) travels as it is,
+     *  without a code (Phase 54). */
+    QByteArray encodeJoinRejected(LiveRejection::Join why,
+                                  const QString &typedReason = QString()) const;
     QByteArray encodeHistoryRequest(const QString &fromHash, const QString &toHash) const;
     QByteArray encodeHistoryBundle(const QJsonArray &commits, const QString &fromHash) const;
     QByteArray encodeMergeResult(const QString &baseHead,
@@ -697,7 +716,10 @@ private:
     void rewireProtocolListener();
     void handleIncomingCollabSync(const QJsonObject &sidecar);
     void handleIncomingFileTransfer(const QString &filename, const QByteArray &bytes);
-    void handleIncomingJoinRejected(const QString &reason);
+    /** \brief \a reasonCode is empty from an older host or for a typed
+     *  reason; see LiveRejection::joinRejectedMessage. */
+    void handleIncomingJoinRejected(const QString &reason,
+                                    const QString &reasonCode = QString());
     void handleIncomingHistoryRequest(IPeerLink *peer,
                                       const QString &fromHash,
                                       const QString &toHash);
@@ -747,8 +769,11 @@ private:
 
     /** \brief Either side: the host couldn't land our outgoing
      *  transfer. Surface the reason via \ref hatTransferRejected for
-     *  the UI to toast. */
-    void handleIncomingHatRejected(const QString &reason);
+     *  the UI to toast. The receiver words a known \a reasonCode itself
+     *  and shows \a reason as received otherwise (older host). */
+    void handleIncomingHatRejected(const QString &reason,
+                                   const QString &reasonCode = QString(),
+                                   const QString &targetName = QString());
 
     /** \brief Server-side: a presenter sent yieldHat. Validates the
      *  sender is the current presenter, then broadcasts a regular

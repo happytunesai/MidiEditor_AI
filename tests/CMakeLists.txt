@@ -3638,6 +3638,29 @@ if(WIN32)
 endif()
 
 # -----------------------------------------------------------------------------
+# test_collab_texts
+# -----------------------------------------------------------------------------
+# Decision D7 of the display bridge (Phase 54): texts that cross the live-
+# session wire. Reject reasons travel as a code plus the English sentence
+# (src/collab/LiveRejection, "reasonCode" in SessionMode.h), the presenter's
+# tool as its identifier plus the English name (src/tool/ToolNames,
+# "activeToolId"); the receiver words both in its own language and falls back
+# to the received text for an older or newer peer. Pure Qt Core.
+add_executable(test_collab_texts
+    test_collab_texts.cpp
+    ../src/UiText.cpp
+    ../src/collab/LiveRejection.cpp
+    ../src/tool/ToolNames.cpp
+)
+target_include_directories(test_collab_texts PRIVATE ../src/collab)
+target_link_libraries(test_collab_texts PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME CollabTexts COMMAND test_collab_texts)
+if(WIN32)
+    set_tests_properties(CollabTexts PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
 # The pseudo-language guard (Phase 54, the display bridge) - KEEP THIS LAST
 # -----------------------------------------------------------------------------
 # Every test_* executable above gets tests/support/PseudoLanguage.cpp. With

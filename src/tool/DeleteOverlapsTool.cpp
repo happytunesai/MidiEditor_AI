@@ -35,7 +35,7 @@
 DeleteOverlapsTool::DeleteOverlapsTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/deleteoverlap.png");
-    setToolTipText("Delete overlapping notes");
+    setToolId(QStringLiteral("delete_overlaps")); // name: ToolNames
 }
 
 DeleteOverlapsTool::DeleteOverlapsTool(DeleteOverlapsTool &other)

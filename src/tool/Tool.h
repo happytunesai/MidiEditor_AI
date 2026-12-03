@@ -24,6 +24,7 @@
 #include <QString>
 
 // Project includes
+#include "../UiText.h"
 #include "../protocol/ProtocolEntry.h"
 
 // Forward declarations
@@ -91,13 +92,26 @@ public:
     QString iconPath() const;
 
     /**
-     * \brief Sets the tool's tooltip text.
+     * \brief Sets the tool's tooltip text (a tool without an identifier).
      * \param text The tooltip text to display
      */
     void setToolTipText(QString text);
 
     /**
-     * \brief Returns the tool's tooltip text.
+     * \brief Sets the tool's stable identifier (ToolNames); its name then
+     *        comes from ToolNames in the interface language (Phase 54).
+     */
+    void setToolId(const QString &id);
+
+    /** \brief The tool's stable identifier; empty when it has none. */
+    QString toolId() const;
+
+    /** \brief The tool's name in both renderings: ToolNames for the
+     *        identifier, else the tooltip text as it was set. */
+    UiText toolName() const;
+
+    /**
+     * \brief Returns the tool's tooltip text, for the screen.
      * \return The tooltip string
      */
     QString toolTip();
@@ -201,6 +215,11 @@ protected:
      * \brief The tooltip text the button should display.
      */
     QString _toolTip;
+
+    /**
+     * \brief The stable identifier (ToolNames); empty when not set.
+     */
+    QString _toolId;
 
     /**
      * \brief The standard tool reference.

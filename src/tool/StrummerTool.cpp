@@ -21,7 +21,7 @@
 
 StrummerTool::StrummerTool()
     : EventTool() {
-    setToolTipText("Strummer");
+    setToolId(QStringLiteral("strummer")); // name: ToolNames
 }
 
 StrummerTool::StrummerTool(StrummerTool &other)

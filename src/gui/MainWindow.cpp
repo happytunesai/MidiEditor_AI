@@ -214,6 +214,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "../tool/TimeSignatureTool.h"
 #include "../tool/EditorTool.h"
 #include "../tool/Tool.h"
+#include "../tool/ToolNames.h"
 #include "../tool/ToolButton.h"
 
 #include "../Terminal.h"
@@ -1519,7 +1520,9 @@ MainWindow::MainWindow(QString initFile)
                 if (svc->role() == LanLiveSession::Role::Hosting) {
                     for (const auto &p : svc->connectedPeerInfo()) {
                         if (p.first == svc->presenterMachineId()) {
-                            presenterName = p.second;
+                            presenterName = p.second.isEmpty()
+                                ? LanLiveSession::anonymousPeerText().display()
+                                : p.second;
                             break;
                         }
                     }
@@ -2344,7 +2347,12 @@ void MainWindow::broadcastLocalViewState() {
     // working and which tool they're using.
     vp.cursorTick = file->cursorTick();
     EditorTool *t = Tool::currentTool();
-    if (t) vp.activeToolName = t->toolTip();
+    // The tool travels as its identifier; the English name stays for
+    // viewers on older versions (Phase 54) - never this interface's words.
+    if (t) {
+        vp.activeToolName = t->toolName().english();
+        vp.activeToolId = t->toolId();
+    }
     // Selection mirror (user follow-up, 2026-05-21): ship the
     // presenter's selected events as identity tuples so the viewer
     // can highlight the same notes. Empty when nothing's selected.
@@ -2438,9 +2446,12 @@ void MainWindow::applyRemoteViewState(
     // presenter is using. Re-fires on every viewState update — the
     // status bar's auto-clear timeout means it stays visible while
     // the presenter is active, then fades when the throttle stops.
-    if (!viewport.activeToolName.isEmpty()) {
+    // Our own name for the presenter's tool; the received name when the
+    // presenter sent no identifier (older version) or one we don't know.
+    const QString shownTool = ToolNames::shown(viewport.activeToolId, viewport.activeToolName);
+    if (!shownTool.isEmpty()) {
         statusBar()->showMessage(
-            tr("Presenter is using: %1").arg(viewport.activeToolName), 3000);
+            tr("Presenter is using: %1").arg(shownTool), 3000);
     }
 
     // Selection mirror (2026-05-21): rebuild the local selection from
@@ -11325,8 +11336,12 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
                 tr("No peers are currently connected to pass the hat to."));
             return;
         }
+        // Shown names: an unnamed peer gets the placeholder here; the
+        // name sent with the transfer below stays the data (Phase 54).
         QStringList labels;
-        for (const auto &p : peers) labels.append(p.second);
+        for (const auto &p : peers)
+            labels.append(p.second.isEmpty() ? LanLiveSession::anonymousPeerText().display()
+                                             : p.second);
         bool ok = false;
         QString chosen = QInputDialog::getItem(this, tr("Pass the hat"),
             tr("Choose a peer to hand editing rights to:"),
@@ -11405,8 +11420,11 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     // Successful transfer — toast on every peer (status bar already
     // refreshes via the connection wired earlier).
     connect(LanLiveSession::instance(), &LanLiveSession::hatTransferred,
-            this, [this](const QString &mid, const QString &name, const QString &reason) {
+            this, [this](const QString &mid, const QString &sentName, const QString &reason) {
                 Q_UNUSED(mid);
+                const QString name = sentName.isEmpty()
+                    ? LanLiveSession::anonymousPeerText().display()
+                    : sentName;
                 if (reason == QLatin1String("host-takeover")) {
                     statusBar()->showMessage(
                         tr("Host took the hat (presenter was silent)."), 4000);

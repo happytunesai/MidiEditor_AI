@@ -26,6 +26,7 @@
 #include <QObject>
 #include <QSignalSpy>
 #include <QString>
+#include <QTranslator>
 
 #include "../src/protocol/ProtocolEntry.h"
 
@@ -546,6 +547,50 @@ private slots:
         QCOMPARE(p.undoStep(0)->name().display(), QString("New file"));
         QVERIFY(p.undoStep(0)->name().isVerbatim());
         QCOMPARE(p.undoStep(0)->origin(), ProtocolOrigin::Local);
+    }
+
+    // -----------------------------------------------------------------
+    // The Protocol list shows name().display() (ProtocolWidget); what
+    // leaves the editor (collaboration labels, the shared history file)
+    // takes description(), the English rendering - also while a
+    // translator changes the words.
+    void translatedName_isShownTranslatedAndKeptEnglish() {
+        int argc = 1;
+        char arg0[] = "test_protocol";
+        char *argv[] = {arg0, nullptr};
+        QScopedPointer<QCoreApplication> ownApp;
+        if (!QCoreApplication::instance()) ownApp.reset(new QCoreApplication(argc, argv));
+
+        class StepTranslator : public QTranslator {
+        public:
+            QString translate(const char *context, const char *source, const char *, int) const override {
+                if (QByteArray(context) == "TestProtocol" && QByteArray(source) == "Move %1 notes")
+                    return QStringLiteral("%1 Noten verschoben");
+                return QString();
+            }
+            bool isEmpty() const override { return false; }
+        } translator;
+        QVERIFY(QCoreApplication::installTranslator(&translator));
+
+        MidiFile file;
+        Protocol p(&file);
+        FakeEntry target;
+        ProtocolEntry *snapshot = target.copy();
+        target.value = 3;
+        p.startNewAction(UiText::translate("TestProtocol", "Move %1 notes").arg(3));
+        p.enterUndoStep(new ProtocolItem(snapshot, &target));
+        p.endAction();
+
+        QCOMPARE(p.undoStep(0)->name().display(), QString("3 Noten verschoben"));
+        QCOMPARE(p.undoStep(0)->description(), QString("Move 3 notes"));
+        QCOMPARE(p.undoStep(0)->origin(), ProtocolOrigin::Local);
+
+        // Undo and redo keep the name, not a rendering of it.
+        p.undo();
+        QCOMPARE(p.redoStep(0)->name().display(), QString("3 Noten verschoben"));
+        p.redo();
+        QCOMPARE(p.undoStep(0)->description(), QString("Move 3 notes"));
+        QCoreApplication::removeTranslator(&translator);
     }
 };
 

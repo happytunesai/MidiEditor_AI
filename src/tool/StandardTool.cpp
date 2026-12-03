@@ -45,7 +45,7 @@ StandardTool::StandardTool()
     newNoteTool = new NewNoteTool();
     newNoteTool->setStandardTool(this);
 
-    setToolTipText(QObject::tr("Standard Tool"));
+    setToolId(QStringLiteral("standard")); // name: ToolNames
 }
 
 StandardTool::StandardTool(StandardTool &other)

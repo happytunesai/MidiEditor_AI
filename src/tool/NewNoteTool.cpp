@@ -47,7 +47,7 @@ NewNoteTool::NewNoteTool()
     line = 0;
     xPos = 0;
     setImage(":/run_environment/graphics/tool/newnote.png");
-    setToolTipText(QObject::tr("Create new Events"));
+    setToolId(QStringLiteral("new_note")); // name: ToolNames
 }
 
 NewNoteTool::NewNoteTool(NewNoteTool &other)

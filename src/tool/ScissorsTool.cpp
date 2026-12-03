@@ -35,7 +35,7 @@
 ScissorsTool::ScissorsTool()
     : EventTool(), _splitTick(0) {
     setImage(":/run_environment/graphics/tool/scissors.png");
-    setToolTipText("Split notes");
+    setToolId(QStringLiteral("scissors")); // name: ToolNames
 }
 
 ScissorsTool::ScissorsTool(ScissorsTool &other)
