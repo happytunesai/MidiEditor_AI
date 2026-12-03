@@ -29,6 +29,9 @@
 #include <QString>
 #include <QStringList>
 
+#include "../UiText.h"
+#include "../protocol/ProtocolOrigin.h"
+
 class MidiEvent;
 class MidiFile;
 
@@ -70,7 +73,25 @@ public:
      *                hunks are deltas, and an addition identical to an
      *                existing event can be a deliberate second copy (a
      *                stacked duplicate) that has to arrive as one.
+     * \param origin  The undo step's origin. Every apply is recorded by the
+     *                collaboration side (a peer's edits, a merge, an
+     *                accepted PR), so the live session never sends it back
+     *                as a local edit; CollabLive for live frames.
+     *
+     * Phase 54: \a message is part of the undo step's name (shown in the
+     * Protocol list in the interface language); its English rendering goes
+     * into the shared history file (non-silent applies) and the log.
      */
+    static Result apply(MidiFile *file,
+                        const QList<QJsonObject> &hunks,
+                        const QString &author,
+                        const UiText &message,
+                        bool silent = false,
+                        bool skipPresent = false,
+                        ProtocolOrigin origin = ProtocolOrigin::CollabMerge);
+
+    /** The same with a finished message (taken as it is - a PR's or a
+     *  commit's own message). */
     static Result apply(MidiFile *file,
                         const QList<QJsonObject> &hunks,
                         const QString &author,
@@ -103,7 +124,18 @@ public:
      * Same Protocol-action wrapping as apply(). Returns a Result with
      * inverted counts (addedCount = events un-added; removedCount =
      * events restored; modifiedCount = events reverted).
+     *
+     * \a origin: Local for the user's own revert (the AI review), so it
+     * goes to the peers of a live session like any edit; CollabMerge when
+     * the session reverts what the host turned down.
      */
+    static Result applyInverted(MidiFile *file,
+                                const QList<QJsonObject> &hunks,
+                                const QString &author,
+                                const UiText &message,
+                                ProtocolOrigin origin = ProtocolOrigin::Local);
+
+    /** The same with a finished message (taken as it is). */
     static Result applyInverted(MidiFile *file,
                                 const QList<QJsonObject> &hunks,
                                 const QString &author,

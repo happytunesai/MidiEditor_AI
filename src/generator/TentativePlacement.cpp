@@ -120,11 +120,12 @@ void TentativePlacement::clearRecord() {
     _file = nullptr;
     _placed = false;
     _variant = -1;
-    _label.clear();
+    _label = UiText();
     _inserted.clear();
     _removed.clear();
     _shortened.clear();
     _step = nullptr;
+    _stepId = 0;
     _depth = 0;
     _savedBefore = false;
     _marks = 0;
@@ -177,8 +178,10 @@ bool TentativePlacement::stepOnTop() const {
         return false;
     }
     ProtocolStep *top = protocol->undoStep(depth - 1);
-    // the label too: a freed step's address may come back for a new one
-    if (!top || top->description() != _label) {
+    // the id too: a freed step's address may come back for a new one (the
+    // id, unlike the name, does not change with the interface language and
+    // no other step has it)
+    if (!top || top->id() != _stepId) {
         return false;
     }
     if (top == _step) {
@@ -318,7 +321,8 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
     _file = file;
     _placed = true;
     _variant = variant;
-    _label = _step ? _step->description() : label; // a single step keeps the name it was recorded with
+    _label = _step ? _step->name() : UiText::verbatim(label); // a single step keeps the name it was recorded with
+    _stepId = _step ? _step->id() : 0;
     _inserted = inserted;
     _removed = removed;
     _shortened = shortened;
@@ -443,12 +447,12 @@ bool TentativePlacement::takeBack() {
             // there with everything that was recorded on top of it (undone
             // before it, in front of it in the list); what was recorded before
             // it stays redoable.
-            // The front of the redo list was recorded last: the first step with
-            // the label is this placement's, an older one with the same label (a
-            // section of the same name kept earlier) stays redoable.
+            // The front of the redo list was recorded last; the step is found
+            // by its id, so an older one with the same name (a section of the
+            // same name kept earlier) stays redoable.
             int waiting = -1;
-            for (int i = 0; i < protocol->stepsForward(); ++i) {
-                if (protocol->redoStep(i)->description() == _label) {
+            for (int i = 0; _stepId != 0 && i < protocol->stepsForward(); ++i) {
+                if (protocol->redoStep(i)->id() == _stepId) {
                     waiting = i;
                     break;
                 }
@@ -458,7 +462,7 @@ bool TentativePlacement::takeBack() {
                 protocol->dropRedoSteps(waiting + 1);
             }
         } else {
-            protocol->startNewAction(tr("%1 - taken back").arg(_label));
+            protocol->startNewAction(UiText::translate("TentativePlacement", "%1 - taken back").arg(_label));
             dropFromSelection(file, outAll);
             QList<int> channels = out.keys();
             for (int ch : in.keys() + ends.keys()) {
@@ -548,7 +552,7 @@ void GrowingUndoStep::start(MidiFile *file, const QString &label, bool stepIsLas
     _depth = protocol->stepsBack();
     _marks = file->changeMarks();
     _hasStep = stepIsLast && _depth > 0;
-    _stepName = _hasStep ? protocol->undoStep(_depth - 1)->description() : QString();
+    _stepId = _hasStep ? protocol->undoStep(_depth - 1)->id() : 0;
 }
 
 bool GrowingUndoStep::isLast() const {
@@ -561,7 +565,7 @@ bool GrowingUndoStep::isLast() const {
     // the step on top is the action's. Redo builds a new object for a step
     // undone by hand, so the depth and the marks decide, not the address.
     return depth == _depth && depth > 0 && _file->changeMarks() == _marks
-           && protocol->undoStep(depth - 1)->description() == _stepName;
+           && protocol->undoStep(depth - 1)->id() == _stepId;
 }
 
 int GrowingUndoStep::add(const std::function<int()> &part, bool *joined) {
@@ -590,7 +594,7 @@ int GrowingUndoStep::add(const std::function<int()> &part, bool *joined) {
     }
     // the grown step - or the part's own - is what the next part joins
     _hasStep = true;
-    _stepName = step->description();
+    _stepId = step->id();
     _depth = protocol->stepsBack();
     _marks = file->changeMarks();
     return notes;
@@ -600,7 +604,7 @@ void GrowingUndoStep::clear() {
     _file = nullptr;
     _label.clear();
     _hasStep = false;
-    _stepName.clear();
+    _stepId = 0;
     _depth = 0;
     _marks = 0;
 }

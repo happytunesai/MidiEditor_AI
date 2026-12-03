@@ -35,6 +35,8 @@
 
 #include <functional>
 
+#include "../UiText.h"
+
 class MidiEvent;
 class MidiFile;
 class MidiTrack;
@@ -129,11 +131,12 @@ private:
     QPointer<MidiFile> _file;
     bool _placed = false;
     int _variant = -1;
-    QString _label;
+    UiText _label;                  ///< its undo step's name (the take-back step is named after it)
     QList<MidiEvent *> _inserted;   ///< the notes put in (note-ons; for comparing with the channel maps)
     QList<Original> _removed;       ///< the notes taken out
     QList<Shortened> _shortened;    ///< the document's notes it ended early
-    ProtocolStep *_step = nullptr;  ///< its undo step (compared, together with the label)
+    ProtocolStep *_step = nullptr;  ///< its undo step (compared, together with the id)
+    quint64 _stepId = 0;            ///< ProtocolStep::id() of its undo step - kept through undo and redo
     int _depth = 0;                 ///< undo steps right after the placement
     bool _savedBefore = false;      ///< the document was unmodified before the placement
     quint64 _marks = 0;             ///< MidiFile::changeMarks() right after the placement
@@ -170,7 +173,7 @@ private:
     QPointer<MidiFile> _file;
     QString _label;
     bool _hasStep = false;          ///< false: the next part cannot join anything
-    QString _stepName;              ///< the action's step as it was named
+    quint64 _stepId = 0;            ///< ProtocolStep::id() of the action's step
     int _depth = 0;                 ///< undo steps right after it
     quint64 _marks = 0;             ///< MidiFile::changeMarks() right after it
 };

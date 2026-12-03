@@ -35,6 +35,7 @@
 #include <QString>
 #include <QStringList>
 
+#include "../UiText.h"
 #include "LanDiscovery.h"
 #include "LanTransport.h"
 #include "PrBundle.h"
@@ -349,6 +350,14 @@ public:
     QString pairingCode() const { return _pairingCode; }
     int peerCount() const;
     QString hostDisplayName() const { return _hostDisplayName; }
+
+    /** \brief The host's name as data (commit authors, PrApply authors in
+     *  the shared history file): its display name, or "host" (English,
+     *  Phase 54) when it sent none. */
+    QString hostNameForData() const;
+    /** \brief The same for the screen: the translated placeholder when the
+     *  host sent no name. */
+    UiText hostNameText() const;
 
     /** \brief Display names of currently connected peers (host-side only). */
     QStringList peerLabels() const;

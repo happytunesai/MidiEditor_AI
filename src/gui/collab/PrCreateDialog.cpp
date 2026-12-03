@@ -317,7 +317,9 @@ void PrCreateDialog::onPostWebhook() {
         ->value("Collab/webhookUrl").toString().trimmed();
     if (webhookUrl.isEmpty()) return;
 
-    QString fileLabel = tr("PR (%1 hunks)").arg(b.hunks.size());
+    // Goes into the Discord post (title and attachment name), which is
+    // English like the rest of the embed - not a text of this window.
+    QString fileLabel = QStringLiteral("PR (%1 hunks)").arg(b.hunks.size());
 
     // Replace any prior connection so multi-clicks don't stack lambdas.
     // markCurrentAsShared is deferred until the POST returns success —

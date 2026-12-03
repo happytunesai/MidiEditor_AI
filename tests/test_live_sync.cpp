@@ -15,7 +15,11 @@
 //   - a joining peer gets the live document, unsaved edits included
 //     (MidiFile::toSmf), not the file as last saved;
 //   - the end-tick rules for a peer's frame (LiveSession::decideRemoteEndTick):
-//     a stale length never cuts the file below the last event.
+//     a stale length never cuts the file below the last event;
+//   - undo step names (Phase 54): only the steps made here label the next
+//     frame (LiveSession::actionLabelFor decides on the step's origin, not on
+//     its name), the label and the shared history file are English while a
+//     translator changes every name the Protocol list shows.
 //
 // The target compiles the midi core with the same ODR shims as
 // test_collab_history_file; QSettings are sandboxed via the AppPaths seam.
@@ -28,16 +32,21 @@
 #include "MidiSnapshot.h"
 #include "PrApply.h"
 
+#include "CollabService.h"
+
 #include "../src/AppPaths.h"
 #include "../src/MidiEvent/MidiEvent.h"
 #include "../src/MidiEvent/NoteOnEvent.h"
+#include "../src/UiText.h"
 #include "../src/ai/MidiEventSerializer.h"
 #include "../src/midi/MidiChannel.h"
 #include "../src/midi/MidiFile.h"
 #include "../src/midi/MidiTrack.h"
 #include "../src/protocol/Protocol.h"
+#include "../src/protocol/ProtocolStep.h"
 
 #include <QFile>
+#include <QTranslator>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLoggingCategory>
@@ -71,6 +80,34 @@ void EventWidget::setEvents(QList<MidiEvent *>) {}
 void EventWidget::reload() {}
 QList<MidiEvent *> EventWidget::events() { return {}; }
 
+namespace {
+
+// Changes the wording of the undo step names these tests make; in the
+// pseudo-language run the pseudo translator answers for every other text.
+class LabelTranslator : public QTranslator {
+public:
+    QString translate(const char *context, const char *source, const char *, int) const override {
+        const QByteArray ctx(context ? context : "");
+        const QByteArray src(source ? source : "");
+        if (ctx == "PrApply") {
+            if (src == "Merge PR from %1: %2") return QStringLiteral("PR von %1 übernommen: %2");
+            if (src == "Merge PR: %1") return QStringLiteral("PR übernommen: %1");
+            if (src == "Revert from %1: %2") return QStringLiteral("Zurückgenommen von %1: %2");
+            if (src == "Revert: %1") return QStringLiteral("Zurückgenommen: %1");
+        }
+        if (ctx == "LanLiveSession" && src == "Sync: extend file length")
+            return QStringLiteral("Abgleich: Datei verlängert");
+        if (ctx == "PrReviewDialog" && src == "revert all AI changes")
+            return QStringLiteral("alle KI-Änderungen zurücknehmen");
+        if (ctx == "TestLiveSync" && src == "Explode chords")
+            return QStringLiteral("Akkorde aufteilen");
+        return QString();
+    }
+    bool isEmpty() const override { return false; }
+};
+
+} // namespace
+
 class TestLiveSync : public QObject {
     Q_OBJECT
 
@@ -99,7 +136,27 @@ private slots:
     void endTick_peerMeasureDeletionStillShrinks();
     void endTick_growEqualAndInvalid();
 
+    // Undo step names: origin, English label, shared file (keep these last:
+    // the second one switches the collaboration service on)
+    void labels_onlyStepsMadeHereLabelTheNextFrame();
+    void labels_mergedPrIsEnglishInTheSharedFile();
+
 private:
+    static ProtocolStep *lastStep(MidiFile *f) {
+        const int n = f->protocol()->stepsBack();
+        return n > 0 ? f->protocol()->undoStep(n - 1) : nullptr;
+    }
+
+    // A hunk that adds one note (made in a scratch document).
+    static QJsonArray addNoteHunk(int note, int tick) {
+        MidiFile scratch;
+        NoteOnEvent *n = nullptr;
+        edit(&scratch, [&] { n = scratch.channel(0)->insertNote(note, tick, tick + 240, 100, scratch.track(1)); });
+        QJsonArray hunks;
+        hunks.append(hunkWith(QJsonArray(), QJsonArray{serialized(&scratch, n)}));
+        return hunks;
+    }
+
     // One undoable edit, as the editor makes it.
     static void edit(MidiFile *f, const std::function<void()> &change) {
         f->protocol()->startNewAction(QStringLiteral("Test edit"));
@@ -556,6 +613,133 @@ void TestLiveSync::endTick_growEqualAndInvalid() {
                                          /*lastEvent=*/0);
     QCOMPARE(d.setTo, -1);
     QVERIFY(!d.adoptAsSynced);
+}
+
+// ---------------------------------------------------------------------
+// Undo step names (Phase 54)
+// ---------------------------------------------------------------------
+
+// rewireProtocolListener takes the label of the next frame from the last
+// finished step through LiveSession::actionLabelFor. A step made here gives
+// its English name, however the Protocol list shows it; every step the
+// collaboration side recorded (a peer's frame, a merge, the mirrored file
+// length, the host's revert) gives none - also when its name is translated,
+// which the old prefix match ("Sync:", "Merge PR", "Live") did not survive.
+void TestLiveSync::labels_onlyStepsMadeHereLabelTheNextFrame() {
+    LabelTranslator translator;
+    QVERIFY(QCoreApplication::installTranslator(&translator));
+    MidiFile *f = new MidiFile();
+
+    // An edit made here, with a translatable name.
+    f->protocol()->startNewAction(UiText::translate("TestLiveSync", "Explode chords"));
+    f->channel(0)->insertNote(60, 0, 240, 100, f->track(1));
+    f->protocol()->endAction();
+    ProtocolStep *local = lastStep(f);
+    QVERIFY(local);
+    QCOMPARE(local->origin(), ProtocolOrigin::Local);
+    QCOMPARE(local->name().display(), QStringLiteral("Akkorde aufteilen")); // the Protocol list
+    const QString label = LiveSession::actionLabelFor(local->origin(), local->name());
+    QCOMPARE(label, QStringLiteral("Explode chords")); // the wire
+    QCOMPARE(LiveSession::liveCommitMessage(label, 3),
+             QStringLiteral("Explode chords - 3 change(s)")); // the shared history file
+    QCOMPARE(LiveSession::liveCommitMessage(QString(), 1), QStringLiteral("Live: 1 change(s)"));
+
+    // A peer's live frame, applied as handleIncomingHunks applies it.
+    PrApply::Result r = PrApply::apply(f, toList(addNoteHunk(62, 480)), QStringLiteral("Peer"),
+                                       UiText::verbatim(QStringLiteral("Live sync from Peer")),
+                                       /*silent=*/true, /*skipPresent=*/false,
+                                       ProtocolOrigin::CollabLive);
+    QVERIFY(r.success);
+    QCOMPARE(r.addedCount, 1);
+    ProtocolStep *live = lastStep(f);
+    QCOMPARE(live->origin(), ProtocolOrigin::CollabLive);
+    QCOMPARE(live->description(), QStringLiteral("Merge PR from Peer: Live sync from Peer"));
+    QCOMPARE(live->name().display(), QStringLiteral("PR von Peer übernommen: Live sync from Peer"));
+    QVERIFY(LiveSession::actionLabelFor(live->origin(), live->name()).isEmpty());
+
+    // A merge through the plain-text overload (a PR's or a commit's message).
+    r = PrApply::apply(f, toList(addNoteHunk(64, 960)), QString(), QStringLiteral("fast-forward"),
+                       /*silent=*/true);
+    QVERIFY(r.success);
+    ProtocolStep *merge = lastStep(f);
+    QCOMPARE(merge->origin(), ProtocolOrigin::CollabMerge);
+    QCOMPARE(merge->description(), QStringLiteral("Merge PR: fast-forward"));
+    QVERIFY(LiveSession::actionLabelFor(merge->origin(), merge->name()).isEmpty());
+
+    // The file length mirrored from a peer.
+    f->protocol()->startNewAction(UiText::translate("LanLiveSession", "Sync: extend file length"),
+                                  nullptr, ProtocolOrigin::CollabSync);
+    f->channel(0)->insertNote(65, 1440, 1680, 100, f->track(1));
+    f->protocol()->endAction();
+    ProtocolStep *sync = lastStep(f);
+    QCOMPARE(sync->origin(), ProtocolOrigin::CollabSync);
+    QVERIFY(sync->name().display() != sync->description()); // translated on the screen
+    QVERIFY(LiveSession::actionLabelFor(sync->origin(), sync->name()).isEmpty());
+
+    // The user's own revert (Review AI changes) is a local edit: it goes to
+    // the peers, labelled in English.
+    r = PrApply::applyInverted(f, toList(addNoteHunk(64, 960)), QStringLiteral("MidiPilot"),
+                               UiText::translate("PrReviewDialog", "revert all AI changes"));
+    QVERIFY(r.success);
+    ProtocolStep *revert = lastStep(f);
+    QCOMPARE(revert->origin(), ProtocolOrigin::Local);
+    QCOMPARE(revert->name().display(),
+             QStringLiteral("Zurückgenommen von MidiPilot: alle KI-Änderungen zurücknehmen"));
+    QCOMPARE(LiveSession::actionLabelFor(revert->origin(), revert->name()),
+             QStringLiteral("Revert from MidiPilot: revert all AI changes"));
+
+    // The host's revert of a returning peer's rejected edits is not.
+    r = PrApply::applyInverted(f, toList(addNoteHunk(62, 480)), QStringLiteral("host"),
+                               UiText::verbatim(QStringLiteral("Reverted by merge: host rejected 1 hunk(s)")),
+                               ProtocolOrigin::CollabMerge);
+    QVERIFY(r.success);
+    QCOMPARE(lastStep(f)->origin(), ProtocolOrigin::CollabMerge);
+    QVERIFY(LiveSession::actionLabelFor(lastStep(f)->origin(), lastStep(f)->name()).isEmpty());
+
+    // Undo and redo keep the origin: an undone-and-redone peer step still
+    // gives no label.
+    f->protocol()->undo();
+    f->protocol()->redo();
+    QCOMPARE(lastStep(f)->origin(), ProtocolOrigin::CollabMerge);
+
+    delete f;
+}
+
+// An accepted PR is written into the shared history file as
+// "Merged from <author>: <message>" - in English, with the English rendering
+// of a translatable message.
+void TestLiveSync::labels_mergedPrIsEnglishInTheSharedFile() {
+    LabelTranslator translator;
+    QVERIFY(QCoreApplication::installTranslator(&translator));
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    CollabService *svc = CollabService::instance();
+    svc->setEnabled(true);
+
+    MidiFile *f = new MidiFile();
+    edit(f, [&] { f->channel(0)->insertNote(60, 0, 240, 100, f->track(1)); });
+    const QString path = dir.filePath(QStringLiteral("song.mid"));
+    QVERIFY(f->save(path));
+    f->setPath(path);
+    svc->onFileLoaded(f, path);
+    QVERIFY(svc->initializeCurrentFile(f, QStringLiteral("init")));
+    const int before = int(svc->history().size());
+
+    const PrApply::Result r = PrApply::apply(f, toList(addNoteHunk(62, 480)), QStringLiteral("Peer"),
+                                             UiText::translate("TestLiveSync", "Explode chords"));
+    QVERIFY(r.success);
+    QVERIFY(r.warnings.isEmpty());
+    QCOMPARE(lastStep(f)->name().display(), QStringLiteral("PR von Peer übernommen: Akkorde aufteilen"));
+    const QJsonArray history = svc->history();
+    QCOMPARE(int(history.size()), before + 1);
+    const QJsonObject commit = history.last().toObject();
+    QCOMPARE(commit.value(QStringLiteral("message")).toString(),
+             QStringLiteral("Merged from Peer: Explode chords"));
+    QCOMPARE(commit.value(QStringLiteral("author")).toString(), QStringLiteral("Peer"));
+
+    svc->onFileLoaded(nullptr, QString());
+    svc->setEnabled(false);
+    delete f;
 }
 
 QTEST_GUILESS_MAIN(TestLiveSync)

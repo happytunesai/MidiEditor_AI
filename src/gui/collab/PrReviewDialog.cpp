@@ -298,8 +298,11 @@ void PrReviewDialog::onApply() {
         return;
     }
 
+    // Part of the undo step's name: shown translated in the Protocol list,
+    // sent in English to the peers of a live session.
     PrApply::Result r = PrApply::applyInverted(_file, rejected, _bundle.author,
-        tr("rejected %1 of %2 hunks").arg(rejected.size()).arg(_hunks.size()));
+        UiText::translate("PrReviewDialog", "rejected %1 of %2 hunks")
+            .arg(int(rejected.size())).arg(int(_hunks.size())));
     if (!r.success) {
         QMessageBox::warning(this, tr("Revert failed"),
             tr("Some hunks could not be reverted. %1").arg(r.warnings.value(0)));
@@ -322,7 +325,7 @@ void PrReviewDialog::onCancel() {
     }
     // ReviewApplied: revert ALL hunks — agent's run is undone in full.
     PrApply::Result r = PrApply::applyInverted(_file, _hunks, _bundle.author,
-        tr("revert all AI changes"));
+        UiText::translate("PrReviewDialog", "revert all AI changes"));
     if (!r.success) {
         QMessageBox::warning(this, tr("Revert failed"),
             tr("Some hunks could not be reverted. %1").arg(r.warnings.value(0)));

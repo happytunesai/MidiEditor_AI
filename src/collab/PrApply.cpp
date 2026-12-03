@@ -259,6 +259,17 @@ PrApply::Result PrApply::apply(MidiFile *file,
                                 const QString &message,
                                 bool silent,
                                 bool skipPresent) {
+    return apply(file, hunks, author, UiText::verbatim(message), silent, skipPresent,
+                 ProtocolOrigin::CollabMerge);
+}
+
+PrApply::Result PrApply::apply(MidiFile *file,
+                                const QList<QJsonObject> &hunks,
+                                const QString &author,
+                                const UiText &message,
+                                bool silent,
+                                bool skipPresent,
+                                ProtocolOrigin origin) {
     Result r;
     if (!file) {
         r.warnings.append(QStringLiteral("No file is currently open."));
@@ -269,18 +280,21 @@ PrApply::Result PrApply::apply(MidiFile *file,
         return r;
     }
 
-    QString actionLabel = author.isEmpty()
-        ? QStringLiteral("Merge PR: %1").arg(message)
-        : QStringLiteral("Merge PR from %1: %2").arg(author, message);
+    // Phase 54: the undo step's name is shown in the Protocol list in the
+    // interface language; the live session leaves the step out by its origin
+    // (it used to match the English "Merge PR" prefix).
+    const UiText actionLabel = author.isEmpty()
+        ? UiText::translate("PrApply", "Merge PR: %1").arg(message)
+        : UiText::translate("PrApply", "Merge PR from %1: %2").arg(author).arg(message);
     qCInfo(lanLog) << "PrApply: entering — hunks=" << hunks.size()
                    << "silent=" << silent << "skipPresent=" << skipPresent
-                   << "label=" << actionLabel;
+                   << "label=" << actionLabel.english();
     if (!file->protocol()) {
         qCWarning(lanLog) << "PrApply: file->protocol() is null — aborting";
         r.warnings.append(QStringLiteral("File has no protocol — cannot apply."));
         return r;
     }
-    file->protocol()->startNewAction(actionLabel);
+    file->protocol()->startNewAction(actionLabel, nullptr, origin);
     qCInfo(lanLog) << "PrApply: protocol action started";
 
     // skipPresent: events this apply created or counted as already present.
@@ -403,7 +417,8 @@ PrApply::Result PrApply::apply(MidiFile *file,
     //      whichever Save-As the user does next, still with the merge
     //      marker active.
     if (!silent && !file->path().isEmpty()) {
-        CollabService::instance()->markPendingMerge(author, message);
+        // the shared history file is English, whatever the interface language
+        CollabService::instance()->markPendingMerge(author, message.english());
         if (file->save(file->path())) {
             // file->save() bypasses MainWindow::save(), so the
             // CollabService::onFileSaved hook is not triggered automatically.
@@ -423,6 +438,14 @@ PrApply::Result PrApply::applyInverted(MidiFile *file,
                                         const QList<QJsonObject> &hunks,
                                         const QString &author,
                                         const QString &message) {
+    return applyInverted(file, hunks, author, UiText::verbatim(message), ProtocolOrigin::Local);
+}
+
+PrApply::Result PrApply::applyInverted(MidiFile *file,
+                                        const QList<QJsonObject> &hunks,
+                                        const QString &author,
+                                        const UiText &message,
+                                        ProtocolOrigin origin) {
     Result r;
     if (!file) {
         r.warnings.append(QStringLiteral("No file is currently open."));
@@ -433,10 +456,12 @@ PrApply::Result PrApply::applyInverted(MidiFile *file,
         return r;
     }
 
-    QString actionLabel = author.isEmpty()
-        ? QStringLiteral("Revert: %1").arg(message)
-        : QStringLiteral("Revert from %1: %2").arg(author, message);
-    file->protocol()->startNewAction(actionLabel);
+    // A Local revert (the user's own) goes to live peers with the next frame,
+    // labelled with the English rendering of this name.
+    const UiText actionLabel = author.isEmpty()
+        ? UiText::translate("PrApply", "Revert: %1").arg(message)
+        : UiText::translate("PrApply", "Revert from %1: %2").arg(author).arg(message);
+    file->protocol()->startNewAction(actionLabel, nullptr, origin);
 
     for (const QJsonObject &hunk : hunks) {
         // Inverse of "added" — events the hunk wanted to add are now removed.

@@ -101,13 +101,9 @@ int hunkChangeCount(const QJsonArray &hunks) {
     }
     return n;
 }
-
-QString liveCommitMessage(const QString &actionLabel, int changes) {
-    return actionLabel.isEmpty()
-        ? QStringLiteral("Live: %1 change(s)").arg(changes)
-        : QStringLiteral("%1 - %2 change(s)").arg(actionLabel).arg(changes);
-}
 }  // namespace
+
+using LiveSession::liveCommitMessage;
 
 LanLiveSession::LanLiveSession(QObject *parent) : QObject(parent) {
     // The session stays bound to _file whichever editor tab is active:
@@ -441,7 +437,7 @@ QString LanLiveSession::startHosting(MidiFile *file, SessionMode mode) {
     if (!file->path().isEmpty()
         && !CollabService::instance()->isInitialized(file)) {
         CollabService::instance()->initializeFile(
-            file, tr("Auto-init for live session"));
+            file, QStringLiteral("Auto-init for live session"));
     }
 
     _file = file;
@@ -527,7 +523,7 @@ void LanLiveSession::joinSession(MidiFile *file, const QString &pairingCode) {
     if (file && !file->path().isEmpty()
         && !CollabService::instance()->isInitialized(file)) {
         CollabService::instance()->initializeFile(
-            file, tr("Auto-init for live session"));
+            file, QStringLiteral("Auto-init for live session"));
     }
     if (file) {
         qCInfo(lanLog) << "session: joinSession code=" << _pairingCode
@@ -563,7 +559,7 @@ bool LanLiveSession::startHostingWan(MidiFile *file, SessionMode mode) {
     if (!file->path().isEmpty()
         && !CollabService::instance()->isInitialized(file)) {
         CollabService::instance()->initializeFile(
-            file, tr("Auto-init for live session"));
+            file, QStringLiteral("Auto-init for live session"));
     }
 
     _file = file;
@@ -726,7 +722,7 @@ void LanLiveSession::joinSessionWan(MidiFile *file, const QString &code) {
     if (file && !file->path().isEmpty()
         && !CollabService::instance()->isInitialized(file)) {
         CollabService::instance()->initializeFile(
-            file, tr("Auto-init for live session"));
+            file, QStringLiteral("Auto-init for live session"));
     }
     qCInfo(lanLog) << "session: joinSessionWan code=" << upper
                    << "(localFile=" << (file != nullptr) << ")";
@@ -858,6 +854,15 @@ QStringList LanLiveSession::peerLabels() const {
         names.append(_hostDisplayName);
     }
     return names;
+}
+
+QString LanLiveSession::hostNameForData() const {
+    return _hostDisplayName.isEmpty() ? QStringLiteral("host") : _hostDisplayName;
+}
+
+UiText LanLiveSession::hostNameText() const {
+    return _hostDisplayName.isEmpty() ? UiText::translate("LanLiveSession", "host")
+                                      : UiText::verbatim(_hostDisplayName);
 }
 
 QList<QPair<QString, QString>> LanLiveSession::connectedPeerInfo() const {
@@ -2461,11 +2466,14 @@ QString LanLiveSession::handleIncomingHunks(const QString &author,
     // "Chord Explode (PC2)" instead of the generic "Live sync from
     // PC2". Falls back to the generic phrase when the peer's build
     // didn't include `actionLabel` (older builds before §11.10p).
-    QString applyLabel = actionLabel.isEmpty()
+    // The peer's label is English (an older peer may send its own
+    // language): taken as it is. The step is a collaboration step.
+    const UiText applyLabel = UiText::verbatim(actionLabel.isEmpty()
         ? QStringLiteral("Live sync from %1").arg(author)
-        : QStringLiteral("%1 (from %2)").arg(actionLabel, author);
+        : QStringLiteral("%1 (from %2)").arg(actionLabel, author));
     const QJsonArray before = MidiSnapshot::ofFile(_file);
-    PrApply::Result r = PrApply::apply(_file, hunkList, author, applyLabel, /*silent=*/true);
+    PrApply::Result r = PrApply::apply(_file, hunkList, author, applyLabel, /*silent=*/true,
+                                       /*skipPresent=*/false, ProtocolOrigin::CollabLive);
     qCInfo(lanLog) << "session: apply result added=" << r.addedCount
                    << "removed=" << r.removedCount
                    << "modified=" << r.modifiedCount
@@ -2555,10 +2563,11 @@ void LanLiveSession::handleIncomingSnapshot(const QJsonArray &events) {
     QList<QJsonObject> hunkList;
     hunkList.reserve(hunks.size());
     for (const QJsonValue &v : hunks) hunkList.append(v.toObject());
-    QString hostName = _hostDisplayName.isEmpty() ? QStringLiteral("host") : _hostDisplayName;
+    const QString hostName = hostNameForData();
     qCInfo(lanLog) << "session: applying initial-sync hunks from" << hostName;
     PrApply::Result r = PrApply::apply(_file, hunkList, hostName,
-                   tr("Joined LAN session — synced from %1").arg(hostName),
+                   UiText::translate("LanLiveSession", "Joined LAN session — synced from %1")
+                       .arg(hostNameText()),
                    /*silent=*/true);
     qCInfo(lanLog) << "session: initial-sync result added=" << r.addedCount
                    << "removed=" << r.removedCount
@@ -2895,11 +2904,13 @@ void LanLiveSession::applyFileMaxTickFromFrame(const QJsonObject &frame) {
                        << current << "→" << d.setTo
                        << "(frame" << incomingPrev << "→" << incoming
                        << ", last local event" << lastEventTick << ")";
-        QString actionLabel = (d.setTo > current)
-            ? tr("Sync: extend file length")
-            : tr("Sync: shrink file length");
+        // Recorded as a collaboration step: rewireProtocolListener leaves it
+        // out by its origin, whatever language the name is shown in.
+        const UiText actionLabel = (d.setTo > current)
+            ? UiText::translate("LanLiveSession", "Sync: extend file length")
+            : UiText::translate("LanLiveSession", "Sync: shrink file length");
         if (_file->protocol()) {
-            _file->protocol()->startNewAction(actionLabel);
+            _file->protocol()->startNewAction(actionLabel, nullptr, ProtocolOrigin::CollabSync);
             _file->setEndTick(d.setTo);
             _file->protocol()->endAction();
         } else {
@@ -2984,16 +2995,15 @@ void LanLiveSession::rewireProtocolListener() {
             if (n <= 0) return;
             ProtocolStep *step = proto->undoStep(n - 1);
             if (!step) return;
-            QString label = step->description().trimmed();
-            // Skip generic / framework labels that don't tell the user
-            // which tool ran. The `Sync: …` labels are produced by our
-            // own apply paths and would create a feedback loop; the
-            // empty case happens when an action ends without a
-            // description (rare).
+            // Steps our own apply paths recorded (a peer's edits, the
+            // mirrored file length, merges) would create a feedback loop:
+            // they are left out by their origin (Phase 54 - they were
+            // matched by English name prefixes, which a translated name
+            // missed). Peers and the shared history file get the English
+            // rendering of the name. The empty case happens when an action
+            // ends without a description (rare).
+            const QString label = LiveSession::actionLabelFor(step->origin(), step->name());
             if (label.isEmpty()) return;
-            if (label.startsWith(QStringLiteral("Sync:"))) return;
-            if (label.startsWith(QStringLiteral("Merge PR"))) return;
-            if (label.startsWith(QStringLiteral("Live"))) return;
             _lastActionLabel = label;
         });
 }
@@ -3164,12 +3174,12 @@ void LanLiveSession::handleIncomingHistoryBundle(const QJsonArray &commits,
         }
     }
     advanceSyncBaseline(before, appliedHunks);
-    QString hostName = _hostDisplayName.isEmpty()
-        ? QStringLiteral("host") : _hostDisplayName;
-    emit welcomeBackOffered(hostName, totalApplied, /*rejected=*/0,
+    // for the screen: the translated placeholder when the host sent no name
+    const QString hostShown = hostNameText().display();
+    emit welcomeBackOffered(hostShown, totalApplied, /*rejected=*/0,
                             /*divergedFilePath=*/QString());
     emit statusMessage(tr("Welcome back — fast-forwarded %1 change(s) from %2.")
-                            .arg(totalApplied).arg(hostName));
+                            .arg(totalApplied).arg(hostShown));
 }
 
 void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
@@ -3208,8 +3218,8 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
         if (!ok) divergedPath.clear();
     }
 
-    QString hostName = _hostDisplayName.isEmpty()
-        ? QStringLiteral("host") : _hostDisplayName;
+    // data (commit author, PrApply author): English "host" without a name
+    const QString hostName = hostNameForData();
 
     // Both steps below are the host's decision, not local edits: the sync
     // baseline takes them in afterwards (see advanceSyncBaseline).
@@ -3222,10 +3232,13 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
         QList<QJsonObject> revertList;
         revertList.reserve(rejectedHunks.size());
         for (const QJsonValue &h : rejectedHunks) revertList.append(h.toObject());
+        // a collaboration step: the host's decision is not sent back as a
+        // local edit (its name is still the plain English text - stage 5)
         PrApply::Result rr = PrApply::applyInverted(
             _file, revertList, hostName,
-            QStringLiteral("Reverted by merge: host rejected %1 hunk(s)")
-                .arg(rejectedHunks.size()));
+            UiText::verbatim(QStringLiteral("Reverted by merge: host rejected %1 hunk(s)")
+                                 .arg(rejectedHunks.size())),
+            ProtocolOrigin::CollabMerge);
         reverted = rr.addedCount + rr.removedCount + rr.modifiedCount;
     }
 
@@ -3242,8 +3255,8 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
     for (const QJsonValue &h : acceptedHunks) applyList.append(h.toObject());
     PrApply::Result r = PrApply::apply(
         _file, applyList, hostName,
-        QStringLiteral("Merge result from %1").arg(hostName),
-        /*silent=*/true, /*skipPresent=*/true);
+        UiText::verbatim(QStringLiteral("Merge result from %1").arg(hostName)),
+        /*silent=*/true, /*skipPresent=*/true, ProtocolOrigin::CollabMerge);
     int applied = r.addedCount + r.removedCount + r.modifiedCount;
     advanceSyncBaseline(before, acceptedHunks);
 
@@ -3255,7 +3268,7 @@ void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,
             acceptedHunks);
     }
 
-    emit welcomeBackOffered(hostName, applied,
+    emit welcomeBackOffered(hostNameText().display(), applied,
                             rejectedCommitHashes.size(), divergedPath);
 }
 
@@ -3305,8 +3318,8 @@ void LanLiveSession::acceptReturningPeerMerge(const QString &peerToken,
         const QJsonArray before = MidiSnapshot::ofFile(_file);
         PrApply::Result r = PrApply::apply(
             _file, hunkList, pm.peerName,
-            QStringLiteral("Merge from %1 (returning peer)").arg(pm.peerName),
-            /*silent=*/true);
+            UiText::verbatim(QStringLiteral("Merge from %1 (returning peer)").arg(pm.peerName)),
+            /*silent=*/true, /*skipPresent=*/false, ProtocolOrigin::CollabMerge);
         advanceSyncBaseline(before, acceptedHunks);
         if (r.addedCount + r.removedCount + r.modifiedCount > 0) {
             // The other peers record this commit from the hunks frame below,
