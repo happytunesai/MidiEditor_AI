@@ -70,7 +70,7 @@ SettingsDialog::SettingsDialog(QString title, QSettings *settings, QWidget *pare
 
     // the list on the left side
     _listWidget = new QListWidget(central);
-    _listWidget->setFixedWidth(170);
+    _listWidget->setFixedWidth(170);  // at least; addSetting() widens it for longer page names
 
     connect(_listWidget, SIGNAL(currentRowChanged(int)), this,
             SLOT(rowChanged(int)));
@@ -137,6 +137,11 @@ void SettingsDialog::addSetting(SettingsWidget *settingWidget) {
     QListWidgetItem *newItem = new QListWidgetItem(settingWidget->title());
     newItem->setIcon(settingWidget->icon());
     _listWidget->addItem(newItem);
+    // a page name in another language can be longer than the English one
+    const int needed = _listWidget->sizeHintForColumn(0) + 2 * _listWidget->frameWidth() + 8;
+    if (needed > _listWidget->width()) {
+        _listWidget->setFixedWidth(needed);
+    }
 
     // set the index to 1 if its the first widget
     if (_settingsWidgets.count() == 1) {

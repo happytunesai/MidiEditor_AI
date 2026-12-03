@@ -187,7 +187,7 @@ const char *const kControllers[128] = {
     nullptr, // 35
     QT_TRANSLATE_NOOP("MidiFile", "Foot Controller (LSB)"), // 36
     QT_TRANSLATE_NOOP("MidiFile", "Portamento Time (LSB)"), // 37
-    QT_TRANSLATE_NOOP("MidiFile", "Data Entry (LSB) Channel"), // 38
+    QT_TRANSLATE_NOOP("MidiFile", "Data Entry (LSB)"), // 38
     QT_TRANSLATE_NOOP("MidiFile", "Channel Volume (LSB)"), // 39
     QT_TRANSLATE_NOOP("MidiFile", "Balance (LSB)"), // 40
     nullptr, // 41
@@ -248,9 +248,9 @@ const char *const kControllers[128] = {
     QT_TRANSLATE_NOOP("MidiFile", "Data Increment"), // 96
     QT_TRANSLATE_NOOP("MidiFile", "Data Decrement"), // 97
     QT_TRANSLATE_NOOP("MidiFile", "Non-Registered Parameter Number (LSB)"), // 98
-    QT_TRANSLATE_NOOP("MidiFile", "Non-Registered Parameter Number(MSB)"), // 99
+    QT_TRANSLATE_NOOP("MidiFile", "Non-Registered Parameter Number (MSB)"), // 99
     QT_TRANSLATE_NOOP("MidiFile", "Registered Parameter Number (LSB)"), // 100
-    QT_TRANSLATE_NOOP("MidiFile", "Registered Parameter Number(MSB)"), // 101
+    QT_TRANSLATE_NOOP("MidiFile", "Registered Parameter Number (MSB)"), // 101
     nullptr, // 102
     nullptr, // 103
     nullptr, // 104

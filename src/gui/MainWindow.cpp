@@ -1310,7 +1310,7 @@ MainWindow::MainWindow(QString initFile)
                                         "runs on this PC"));
     // A task manager for local models: samples only while the dock is open.
     _resourceMonitor = new ResourceMonitorWidget(this);
-    _midiPilotTabs->addTab(_resourceMonitor, tr("Monitor"));
+    _midiPilotTabs->addTab(_resourceMonitor, tr("Monitor", "tab name: the resource monitor"));
     _midiPilotTabs->setTabToolTip(4, tr("CPU, memory, GPU and video memory, and "
                                         "what the local model servers use"));
     connect(_midiPilotDock, &QDockWidget::visibilityChanged, _resourceMonitor,
@@ -2947,7 +2947,7 @@ void MainWindow::ensureGroup1() {
         // Comparison sync-lock toggle: makes this group follow the left one
         // (scroll/cursor/playback) as a read-only reference.
         QToolButton *syncBtn = new QToolButton();
-        syncBtn->setText(tr("Sync"));
+        syncBtn->setText(tr("Sync", "toggle: this view follows the left one"));
         syncBtn->setCheckable(true);
         syncBtn->setChecked(_syncViews);
         syncBtn->setAutoRaise(true);
@@ -4062,13 +4062,13 @@ QToolBar *MainWindow::buildTabToolsBar(QWidget *parent, int iconSize) {
     connect(newTabAct, &QAction::triggered, this, [this] { newFile(); });
     bar->addAction(newTabAct);
 
-    QAction *splitAct = new QAction(tr("Split"), bar);
+    QAction *splitAct = new QAction(tr("Split", "verb: split the editor area"), bar);
     splitAct->setIcon(makeSplitViewIcon(iconSize));
     splitAct->setToolTip(tr("Split into a second editor group / close it again"));
     connect(splitAct, &QAction::triggered, this, &MainWindow::toggleCompareView);
     bar->addAction(splitAct);
 
-    QAction *cloneAct = new QAction(tr("Clone"), bar);
+    QAction *cloneAct = new QAction(tr("Clone", "verb: duplicate the document into a new tab"), bar);
     Appearance::setActionIcon(cloneAct, ":/run_environment/graphics/tool/copy.png");
     cloneAct->setToolTip(tr("Duplicate the current document into a new tab"));
     connect(cloneAct, &QAction::triggered, this, &MainWindow::cloneCurrentDocument);
@@ -12666,7 +12666,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
              tr("Show the MidiCreator tab: continue, compose and re-pitch with MIDI models"), _midiCreatorWidget},
             {"show_transcribe", tr("Transcribe"), tr("Show the Transcribe tab: a recording to MIDI on this PC"),
              _transcribeWidget},
-            {"show_monitor", tr("Monitor"),
+            {"show_monitor", tr("Monitor", "tab name: the resource monitor"),
              tr("Show the Monitor tab: processor, memory and graphics card, and what local models use"),
              _resourceMonitor},
         };
@@ -13059,7 +13059,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     speedGroup->setExclusive(true);
 
     foreach(double s, speeds) {
-        QAction *speedAction = new QAction(QString::number(s), this);
+        QAction *speedAction = new QAction(QLocale().toString(s), this);  // shown: the locale's decimal mark
         speedAction->setData(QVariant::fromValue(s));
         speedMenu->addAction(speedAction);
         speedGroup->addAction(speedAction);
@@ -15157,7 +15157,7 @@ void MainWindow::thinTempoMap() {
 
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    buttons->button(QDialogButtonBox::Ok)->setText(tr("Thin"));
+    buttons->button(QDialogButtonBox::Ok)->setText(tr("Thin", "verb: thin out the tempo map"));
     connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addWidget(buttons);

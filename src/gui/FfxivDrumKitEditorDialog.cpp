@@ -11,6 +11,7 @@
 #endif
 
 #include <QCloseEvent>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -540,9 +541,10 @@ void FfxivDrumKitEditorDialog::setStatus(const QString &text, bool isError) {
 
 QString FfxivDrumKitEditorDialog::previewHardBlocker() const {
     if (!FluidSynthEngine::instance()->isInitialized()) {
+        // %1: the output's label as the MIDI settings list shows it
         return tr("The built-in synthesizer is not running - select "
-                  "\"FluidSynth (Built-in Synthesizer)\" as the MIDI output "
-                  "to hear previews.");
+                  "\"%1\" as the MIDI output to hear previews.")
+            .arg(QCoreApplication::translate("MidiSettingsWidget", "FluidSynth (Built-in Synthesizer)"));
     }
     if (MidiPlayer::isPlaying()) {
         return tr("Stop playback to hear previews.");

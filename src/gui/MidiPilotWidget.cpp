@@ -840,7 +840,7 @@ void MidiPilotWidget::setupUi() {
     _setupDescLabel = setupDesc;
 
     QPushButton *openSettings = new QPushButton("Open Settings", _setupWidget);
-    openSettings->setFixedWidth(150);
+    openSettings->setMinimumWidth(150);  // a translated text may need more
     connect(openSettings, &QPushButton::clicked, this, [this]() {
         // On the plan, land on the account card - that is what is missing.
         if (_client && AiProviderIds::isChatGpt(_client->provider()))
@@ -1484,19 +1484,17 @@ void MidiPilotWidget::populateFooterModels() {
         const bool simpleBlocked = AiClient::streamingBlockedForSession(provider, id, false);
         const bool agentBlocked  = AiClient::streamingBlockedForSession(provider, id, true);
         if (simpleBlocked || agentBlocked) {
-            QString suffix;
             QString tip;
             if (simpleBlocked && agentBlocked) {
-                suffix = tr(" (Simple+Agent)");
+                itemLabel = tr("⚠ %1 (Simple+Agent)").arg(itemLabel);
                 tip = tr("Live streaming failed for this model in both Simple and Agent mode this session. Open MidiPilot Settings and click Force Streaming to try again.");
             } else if (simpleBlocked) {
-                suffix = tr(" (Simple)");
+                itemLabel = tr("⚠ %1 (Simple)").arg(itemLabel);
                 tip = tr("Live streaming failed in Simple Mode this session. Agent Mode still streams. Open MidiPilot Settings and click Force Streaming to retry.");
             } else {
-                suffix = tr(" (Agent)");
+                itemLabel = tr("⚠ %1 (Agent)").arg(itemLabel);
                 tip = tr("Live streaming failed in Agent Mode this session. Simple Mode still streams. Open MidiPilot Settings and click Force Streaming to retry.");
             }
-            itemLabel = tr("⚠ %1%2").arg(itemLabel, suffix);
             _modelCombo->addItem(itemLabel, id);
             _modelCombo->setItemData(_modelCombo->count() - 1, tip, Qt::ToolTipRole);
         } else {
@@ -5621,7 +5619,8 @@ void MidiPilotWidget::showHistoryMenu()
 
     QDialog *dlg = new QDialog(this, Qt::Popup);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
-    dlg->setFixedSize(420, 480);
+    dlg->setMinimumSize(420, 480);  // grows when translated texts need more
+    dlg->resize(420, 480);
     dlg->setStyleSheet(QString("QDialog { background-color: %1; border: 1px solid %2; }")
                        .arg(bgCol, borderCol));
 

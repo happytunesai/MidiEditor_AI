@@ -3567,7 +3567,7 @@ Best for: New or unconfigured MIDI files.</source>
         </translation>
     </message>
     <message>
-        <source>The built-in synthesizer is not running - select &quot;FluidSynth (Built-in Synthesizer)&quot; as the MIDI output to hear previews.</source>
+        <source>The built-in synthesizer is not running - select &quot;%1&quot; as the MIDI output to hear previews.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8262,22 +8262,27 @@ This action can be undone with Ctrl+Z.</source>
     </message>
     <message>
         <source>Monitor</source>
+        <comment>tab name: the resource monitor</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Sync</source>
+        <comment>toggle: this view follows the left one</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Split</source>
+        <comment>verb: split the editor area</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Clone</source>
+        <comment>verb: duplicate the document into a new tab</comment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Thin</source>
+        <comment>verb: thin out the tempo map</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -10254,15 +10259,15 @@ The GPU quota of your Hugging Face account is used up for now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Data Entry (LSB) Channel</source>
+        <source>Data Entry (LSB)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Non-Registered Parameter Number(MSB)</source>
+        <source>Non-Registered Parameter Number (MSB)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Registered Parameter Number(MSB)</source>
+        <source>Registered Parameter Number (MSB)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -10935,19 +10940,15 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Simple+Agent)</source>
+        <source>⚠ %1 (Simple+Agent)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Simple)</source>
+        <source>⚠ %1 (Simple)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Agent)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>⚠ %1%2</source>
+        <source>⚠ %1 (Agent)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -12430,6 +12431,11 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
 Off: on the processor.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>&lt; %1</source>
+        <comment>less than a size</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>NewNoteTool</name>
@@ -13011,11 +13017,11 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/&apos;&gt;Website&lt;/a&gt;</source>
+        <source>&lt;a href=&apos;%1&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;%2&apos;&gt;Website&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;i&gt;Could not load patch notes. Check the &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;website&lt;/a&gt; for details.&lt;/i&gt;</source>
+        <source>&lt;i&gt;Could not load patch notes. Check the &lt;a href=&apos;%1&apos;&gt;website&lt;/a&gt; for details.&lt;/i&gt;</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -16964,11 +16970,11 @@ Right-click: cycle colour theme.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/&apos;&gt;Website&lt;/a&gt;</source>
+        <source>&lt;a href=&apos;%1&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;%2&apos;&gt;Website&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;i&gt;Could not load changelog. Check the &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;website&lt;/a&gt; for details.&lt;/i&gt;</source>
+        <source>&lt;i&gt;Could not load changelog. Check the &lt;a href=&apos;%1&apos;&gt;website&lt;/a&gt; for details.&lt;/i&gt;</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

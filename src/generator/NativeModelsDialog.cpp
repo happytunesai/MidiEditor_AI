@@ -9,6 +9,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QGroupBox>
 #include <QDialogButtonBox>
@@ -22,6 +23,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QLockFile>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -44,10 +46,10 @@
 
 namespace {
 
+// shown text: units and number format of the interface language
 QString sizeText(qint64 megabytes) {
     if (megabytes <= 0) return QStringLiteral("?");
-    return megabytes >= 1024 ? QStringLiteral("%1 GB").arg(double(megabytes) / 1024.0, 0, 'f', 1)
-                             : QStringLiteral("%1 MB").arg(megabytes);
+    return QLocale().formattedDataSize(megabytes << 20, megabytes >= 1024 ? 1 : 0, QLocale::DataSizeTraditionalFormat);
 }
 
 qint64 onnxMegabytes(const QString &folder) {
@@ -1127,7 +1129,13 @@ void NativeModelsDialog::updateButtons() {
     if (!row->entry.terms.isEmpty()) {
         text += QLatin1Char(' ') + tr("Its authors' conditions of use are shown before the download.");
     }
-    if (info.ok && !info.lastModified.isEmpty()) text += QLatin1Char(' ') + tr("Updated %1.").arg(info.lastModified.left(10));
+    if (info.ok && !info.lastModified.isEmpty()) {
+        // the hub's ISO time, shown as a date of the interface language
+        const QDateTime updated = QDateTime::fromString(info.lastModified, Qt::ISODateWithMs);
+        text += QLatin1Char(' ') + tr("Updated %1.").arg(updated.isValid()
+                                                         ? QLocale().toString(updated.toLocalTime().date(), QLocale::ShortFormat)
+                                                         : info.lastModified.left(10));
+    }
     if (installed) text += QLatin1Char(' ') + tr("Folder: %1").arg(QDir::toNativeSeparators(row->folder));
     if (!runnable)
         text += QLatin1Char(' ') + tr("This build of the editor cannot run models on this PC, so it downloads none.");
@@ -1318,7 +1326,9 @@ void NativeModelsDialog::downloadNext() {
         _progress->setValue(int(qMin<qint64>(1000, now * 1000 / qMax<qint64>(1, _bytesTotal))));
         // sizeText() says "?" for an unknown size: less than a megabyte is known, just small
         const auto amount = [](qint64 bytes, bool known) {
-            return known && bytes < (qint64(1) << 20) ? QStringLiteral("< 1 MB") : sizeText(bytes >> 20);
+            return known && bytes < (qint64(1) << 20)
+                       ? tr("< %1", "less than a size").arg(sizeText(1))
+                       : sizeText(bytes >> 20);
         };
         _status->setText(tr("Downloading %1: %2 of %3")
                              .arg(_downloading.name, amount(now, true), amount(_bytesTotal, _bytesTotal > 0)));

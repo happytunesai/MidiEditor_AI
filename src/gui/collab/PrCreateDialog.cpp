@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QLocale>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -124,10 +125,9 @@ PrBundle bundleFromAggregate(const QString &userMessage, AggregateResult *outAgg
     return b;
 }
 
+// shown text: units and number format of the interface language
 QString humanByteSize(int bytes) {
-    if (bytes < 1024) return QStringLiteral("%1 B").arg(bytes);
-    double kb = bytes / 1024.0;
-    return QString::number(kb, 'f', 1) + QStringLiteral(" KB");
+    return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
 }
 
 }

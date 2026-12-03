@@ -74,20 +74,20 @@ AboutDialog::AboutDialog(QWidget *parent)
     // passed on under the MIT license, which wants its notice to go with them,
     // and the models belong to their authors - the place that states each
     // model's license is named here instead of a list that would go stale.
-    // The label does not wrap, so the lines are broken by hand.
+    // Whole sentences: the label wraps them (a translation has its own length).
     QString nativeLibraries;
     QString nativeModels;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     nativeLibraries = "<br>"
                       "<a href=\"https://github.com/microsoft/onnxruntime\">ONNX Runtime</a>"
                       " (Copyright (c) Microsoft Corporation)<br>"
-                      "&nbsp;&nbsp;MIT License - runs the models on this PC, downloaded<br>"
-                      "&nbsp;&nbsp;on demand with its LICENSE.txt and ThirdPartyNotices.txt";
+                      "MIT License - runs the models on this PC, downloaded "
+                      "on demand with its LICENSE.txt and ThirdPartyNotices.txt";
     nativeModels = "<h3>Models</h3>"
                    "<p>"
-                   "The models for MidiCreator, Song Plan and Transcribe are<br>"
-                   "downloaded on demand and are licensed by their authors.<br>"
-                   "The Native models window (Models...) shows each model's<br>"
+                   "The models for MidiCreator, Song Plan and Transcribe are "
+                   "downloaded on demand and are licensed by their authors. "
+                   "The Native models window (Models...) shows each model's "
                    "license; its Hugging Face page button opens the model's page."
                    "</p>";
 #endif
@@ -132,6 +132,7 @@ AboutDialog::AboutDialog(QWidget *parent)
                                  + nativeModels +
                                  "</body>"
                                  "</html>");
+    content->setWordWrap(true);
     a->setWidgetResizable(true);
     a->setWidget(content);
     a->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
