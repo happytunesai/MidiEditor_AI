@@ -122,10 +122,10 @@ int NoteOnEvent::note() { return 0; }
 
 class Protocol {
 public:
-    void startNewAction(QString, QImage * = nullptr);
+    void startNewAction(const QString &, QImage * = nullptr); // the plain-text overload
     void endAction();
 };
-void Protocol::startNewAction(QString, QImage *) {}
+void Protocol::startNewAction(const QString &, QImage *) {}
 void Protocol::endAction() {}
 
 class MidiPilotWidget {
