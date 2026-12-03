@@ -15254,6 +15254,54 @@ the feature (no RS256 verifier).
   downloads from `releases/download/v<version>/` only (https, GitHub's asset hosts as redirects, strict file
   names, 8 MB per file / 256 KB manifest, `.part` + size + SHA-256, then rename) and offers the restart.
   `scripts/build_language.bat` turns one `.ts` into a usable `.qm` for a local try.
+* State 2026-12-03: loader, Language setting, check script and the download are built; a first live test with
+  a real language file works (switch, restart with the unsaved-files prompt, switch back). A map of all
+  600 source files followed (03_bugs.md REV-I18N): about 600 texts are plain literals, about 270 are shown
+  and used as logic at the same time, about 100 are in `tr()` but must stay English. With today's code a
+  complete language file would do damage (retry logic that reads the wording of error texts, track names
+  written into files in the interface language, translated names and errors handed to the AI, text prefixes
+  used as filters in collaboration) - so nothing is translated before the mechanics are separated.
+* **The display bridge (decided 2026-12-03).** The mechanics know English and codes only; a text is
+  translated in the last step before the screen, and a shown text never travels back into logic, a file, a
+  setting, the wire or a prompt. A missing or a wrong translation can then only change what is displayed.
+  - One message type with two renderings: English template + values + a kind/code; `english()` for the AI,
+    files, logs, the wire and logic, `display()` for widgets. Producers that serve a person and a model
+    (generator services and back ends, FFXIV fixer and playability check, tempo and auto-fit services,
+    MidiPilot's apply results) return this type instead of one finished sentence.
+  - Errors carry a kind (timeout, empty answer, truncated, tool call cut off, network, HTTP status, quota,
+    refused attachment, plan error, connection-test stage); nothing matches on wording any more.
+  - Lists and combo boxes keep their identifier in item data; shown text is never read back.
+  - Text written into a document stays English (track names, default names, split/copy suffixes); General
+    MIDI instrument, controller and drum names have an English accessor next to the translated one.
+  - Undo step names: translated in the Protocol list, an English label for collaboration peers and the
+    shared history file, a flag instead of the "Sync:" / "Merge PR" / "Live" prefix filters.
+  - Wire text (reject reasons, presenter tool, placeholder names) travels as a code and is worded by the
+    receiver.
+  - Defaults for the two open questions, cheap to change later because every text has both renderings:
+    prompts the editor writes in the user's name stay English; tool-result errors shown in the chat stay
+    English (they show what the model saw).
+  - Guard: the whole test suite runs a second time with a pseudo language installed in which every
+    translatable text is altered; any logic that still depends on a shown text fails a test there. No window
+    is involved. The run is part of the local test gate before a release.
+* Order of work - each stage ends with build, both test runs, the language check, a regenerated catalog and
+  a re-scan of the map (the stage's findings closed, no new ones):
+  1. Bridge and guard: the message type, the error kinds, the English name accessors, the pseudo-language
+     test run; first users converted as proof (one error family, one name consumer, one list).
+  2. Mechanics in English: every finding of the classes "in tr() but must stay English" and "shown and used
+     as logic" outside the dual-use producers - document content, names, lists, undo labels, wire text,
+     error classification.
+  3. Dual-use producers onto the message type (generator, FFXIV, services, MidiPilot apply results).
+  4. Source texts made translatable: plurals with %n (numerus forms also in the English catalog), glued
+     sentences into one text with placeholders, a translation context for plain classes and namespaces,
+     QLocale default following the chosen language, fixed widths that cut text. After this stage the source
+     texts are frozen for translators.
+  5. The visible gaps: the wraps of pull request 21 first, as its author's commits, without the ones the
+     map marks as mechanics; then the rest by area (Settings pages, MidiPilot panel and AI settings, agent
+     step names, the remaining dialogs).
+  6. Translations against the frozen catalog: German complete; Simplified Chinese from pull request 21
+     brought to the catalog, texts that changed listed for its author; Spanish and French if the effort
+     allows, marked as machine-made and unreviewed. A glossary of fixed terms per language first.
+  7. Owner's live test, then the release steps of 3.1.0.
 
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
