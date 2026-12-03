@@ -192,8 +192,14 @@ The tools, each with its rules in the header comment:
   template into the catalog) or `UiText::verbatim(text)` for a text without a
   template. There is no conversion to `QString`: every use site chooses.
   Errors carry a `UiErrorKind` (timeout, empty answer, truncated, tool call cut
-  off, network, HTTP status with the number, quota, refused attachment, plan
-  error, cancelled, other); code decides on the kind, never on the wording.
+  off, malformed tool call, network, HTTP status with the number, quota,
+  refused attachment, plan error, cancelled, other); code decides on the kind,
+  never on the wording.
+- `src/ai/AiError.h` - a failure of the AI client family: the sentence (a
+  `UiText` with its kind), the HTTP status it reports and, kept apart, the
+  provider's own words it quotes. The retry, replay, attachment and plan-error
+  decisions read these codes (`AiErrors::retryKind()`); the provider's words
+  are the only text they may still match.
 - `src/midi/GmNames.h` - the General MIDI instrument, controller and drum
   names: `MidiFile::instrumentName()` and friends for display,
   `MidiFile::instrumentNameEnglish()` and friends for file content (track

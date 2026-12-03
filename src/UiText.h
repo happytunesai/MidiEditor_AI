@@ -64,6 +64,7 @@ enum class UiErrorKind : quint8 {
     EmptyAnswer,       ///< an answer without content
     Truncated,         ///< cut off at the token limit (max tokens)
     ToolCallCutOff,    ///< a tool call that was cut off or cannot be parsed
+    MalformedToolCall, ///< the API rejected a tool call of the model as malformed
     Network,           ///< connection or transport failure
     HttpStatus,        ///< an HTTP error status (see UiText::httpStatus())
     Quota,             ///< quota, rate or usage limit reached

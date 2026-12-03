@@ -248,6 +248,7 @@ private slots:
         QCOMPARE(uiErrorKindName(UiErrorKind::Timeout), QStringLiteral("timeout"));
         QCOMPARE(uiErrorKindName(UiErrorKind::HttpStatus), QStringLiteral("http_status"));
         QCOMPARE(uiErrorKindName(UiErrorKind::ToolCallCutOff), QStringLiteral("tool_call_cut_off"));
+        QCOMPARE(uiErrorKindName(UiErrorKind::MalformedToolCall), QStringLiteral("malformed_tool_call"));
         QCOMPARE(uiErrorKindName(UiErrorKind::None), QStringLiteral("none"));
     }
 

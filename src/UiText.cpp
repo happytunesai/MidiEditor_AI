@@ -78,6 +78,7 @@ QString uiErrorKindName(UiErrorKind kind) {
     case UiErrorKind::EmptyAnswer: return QStringLiteral("empty_answer");
     case UiErrorKind::Truncated: return QStringLiteral("truncated");
     case UiErrorKind::ToolCallCutOff: return QStringLiteral("tool_call_cut_off");
+    case UiErrorKind::MalformedToolCall: return QStringLiteral("malformed_tool_call");
     case UiErrorKind::Network: return QStringLiteral("network");
     case UiErrorKind::HttpStatus: return QStringLiteral("http_status");
     case UiErrorKind::Quota: return QStringLiteral("quota");
