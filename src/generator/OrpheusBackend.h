@@ -202,6 +202,9 @@ public:
     /** The last native inpainting's new pitches: per variant, per chosen note
      *  (-1 = not found in the prompt, unchanged). */
     QList<QList<int>> lastPitches() const;
+    /** After failed(): the Space run ended on an exhausted GPU quota
+     *  (GradioClient::failureIsQuota()); always false for a model on this PC. */
+    bool failureIsQuota() const;
 
 signals:
     void statusChanged(const QString &text);
@@ -229,11 +232,12 @@ private:
     /** \a note (optional): said in the status line once the run is done -
      *  e.g. how many of the Space's files could not be downloaded. */
     void convertAndFinish(const QList<QByteArray> &raw, const QString &note = QString());
-    void fail(const QString &error);
+    void fail(const QString &error, bool quota = false);
 
     GradioClient *_client = nullptr;
     Schema _schema;
     bool _running = false;
+    bool _failedForQuota = false; ///< failureIsQuota()
     QString _session;
     QElapsedTimer _timer;
     bool _compose = false;

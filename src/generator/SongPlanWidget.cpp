@@ -255,7 +255,8 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
         QString text = tr("Build stopped: %1").arg(error);
         // Resume works while the song's tab is open: nothing of the build is
         // stored with the song, so "later" is said with that limit.
-        if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
+        // decided on the kind, never on the (translated) wording of the error
+        if (SongBuilder::instance()->failureKind() == UiErrorKind::Quota) {
             text += GeneratorAccount::token().isEmpty()
                 ? tr("\nFor your own GPU quota add a Hugging Face profile in Settings > MidiPilot AI "
                      "(base URL https://router.huggingface.co/v1) and choose it in Settings > MIDI "

@@ -52,6 +52,19 @@ constexpr int kProviderProfileRole = Qt::UserRole + 1;
 // The LAST fixed entry of the provider combo; everything after it is the
 // separator plus the stored profiles.
 constexpr const char *kCustomProvider = "custom";
+
+// The English name of a fixed provider entry, empty for another id. The combo
+// shows it today; it is also the suggested name of a new provider profile,
+// which is stored - so the suggestion never comes from the shown text.
+QString fixedProviderName(const QString &id) {
+    if (id == QLatin1String("openai")) return QStringLiteral("OpenAI");
+    if (id == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
+    if (id == QLatin1String("gemini")) return QStringLiteral("Google Gemini");
+    if (id == QLatin1String("anthropic")) return QStringLiteral("Anthropic Claude");
+    if (id == QLatin1String("ollama")) return QStringLiteral("Ollama (local)");
+    if (id == QLatin1String(kCustomProvider)) return QStringLiteral("Custom");
+    return QString();
+}
 } // namespace
 
 AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
@@ -140,12 +153,9 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // Provider selection
     layout->addWidget(new QLabel("Provider:"), row, 0);
     _providerCombo = new QComboBox(this);
-    _providerCombo->addItem("OpenAI", "openai");
-    _providerCombo->addItem("OpenRouter", "openrouter");
-    _providerCombo->addItem("Google Gemini", "gemini");
-    _providerCombo->addItem("Anthropic Claude", "anthropic");
-    _providerCombo->addItem("Ollama (local)", "ollama");
-    _providerCombo->addItem("Custom", "custom");
+    for (const char *id : {"openai", "openrouter", "gemini", "anthropic", "ollama", "custom"}) {
+        _providerCombo->addItem(fixedProviderName(QLatin1String(id)), QLatin1String(id));
+    }
     _providerCombo->setToolTip(
         tr("Where requests go. Below the separator, every saved provider profile\n"
            "appears as its own entry - picking one fills base URL, API key and\n"
@@ -905,9 +915,9 @@ void AiSettingsWidget::onTestConnection() {
     client->setProvider(provider);
     client->setApiBaseUrl(_baseUrlEdit->text().trimmed());
     client->setApiKey(key);
-    client->setModel(_modelCombo->currentData().toString().isEmpty()
-                      ? _modelCombo->currentText().trimmed()
-                      : _modelCombo->currentData().toString());
+    // currentModelId(): the id, or what the user typed - never the text of
+    // a placeholder entry such as "(enter model name)" (Phase 54, D5).
+    client->setModel(currentModelId());
     connect(client, &AiClient::connectionTestResult, this, &AiSettingsWidget::onTestResult);
     connect(client, &AiClient::connectionTestResult, client, &QObject::deleteLater);
     client->testConnection();
@@ -1436,9 +1446,7 @@ void AiSettingsWidget::updateStreamingBlockStatus()
     if (!_forceStreamingButton || !_modelCombo || !_providerCombo)
         return;
     QString provider = currentProviderId();
-    QString model = _modelCombo->currentData().toString();
-    if (model.isEmpty())
-        model = _modelCombo->currentText().trimmed();
+    const QString model = currentModelId(); // never a placeholder's shown text
     const bool simpleBlocked = AiClient::streamingBlockedForSession(provider, model, false);
     const bool agentBlocked  = AiClient::streamingBlockedForSession(provider, model, true);
     const bool blocked = simpleBlocked || agentBlocked;
@@ -1482,9 +1490,7 @@ void AiSettingsWidget::updateTokenLimitHint()
 void AiSettingsWidget::onForceStreamingForCurrentModel()
 {
     QString provider = currentProviderId();
-    QString model = _modelCombo->currentData().toString();
-    if (model.isEmpty())
-        model = _modelCombo->currentText().trimmed();
+    const QString model = currentModelId(); // never a placeholder's shown text
     if (model.isEmpty())
         return;
 
@@ -2075,8 +2081,14 @@ void AiSettingsWidget::onSaveProviderProfile()
     QString suggestion = _selectedProviderProfile;
     // The profile this save is an EDIT of, as far as the page can tell.
     const QString editing = suggestion;
-    if (suggestion.isEmpty())
-        suggestion = _providerCombo->currentText();
+    if (suggestion.isEmpty()) {
+        // The suggested name becomes stored data (the profile's name, also
+        // written into .midipilot.json presets): the fixed entry's English
+        // name, not its shown label (Phase 54, D5).
+        suggestion = fixedProviderName(_providerCombo->currentData().toString());
+        if (suggestion.isEmpty())
+            suggestion = _providerCombo->currentText(); // a profile entry: its own name
+    }
 
     bool ok = false;
     QString name = QInputDialog::getText(

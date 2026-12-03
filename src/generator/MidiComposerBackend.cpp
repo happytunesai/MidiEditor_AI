@@ -112,6 +112,10 @@ GradioClient *MidiComposerBackend::client() const {
     return _lookup;
 }
 
+bool MidiComposerBackend::failureIsQuota() const {
+    return _failedForQuota;
+}
+
 bool MidiComposerBackend::isRunning() const {
     return _running;
 }
@@ -380,6 +384,7 @@ void MidiComposerBackend::start(const Request &request) {
     if (_running) {
         return;
     }
+    _failedForQuota = false;
     _running = true;
     _timer.start();
     emit progressChanged(-1);
@@ -391,7 +396,7 @@ void MidiComposerBackend::start(const Request &request) {
             return;
         }
         if (!ok) {
-            fail(error);
+            fail(error, _client->failureIsQuota());
             return;
         }
         runSession(request);
@@ -419,7 +424,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                     return;
                 }
                 if (!ok) {
-                    fail(error);
+                    fail(error, _client->failureIsQuota());
                     return;
                 }
                 // run's outputs: [State, State, seed, js message] - the seed
@@ -442,7 +447,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                                  return;
                              }
                              if (!ok) {
-                                 fail(error);
+                                 fail(error, _client->failureIsQuota());
                                  return;
                              }
                              runAndFinish(promptPath);
@@ -464,7 +469,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                             return;
                         }
                         if (!ok) {
-                            fail(tr("Upload failed: %1").arg(error));
+                            fail(tr("Upload failed: %1").arg(error), _client->failureIsQuota());
                             return;
                         }
                         setModeThenRun(path);
@@ -496,7 +501,7 @@ void MidiComposerBackend::collectVariants(const QString &model, int attempt) {
                     });
                     return;
                 }
-                fail(error);
+                fail(error, _client->failureIsQuota());
                 return;
             }
             const QList<QUrl> urls = resultFiles(data, _schema, _client->rootUrl(), _client->apiPrefix());
@@ -586,7 +591,8 @@ void MidiComposerBackend::downloadAll(const QList<QUrl> &urls) {
     });
 }
 
-void MidiComposerBackend::fail(const QString &error) {
+void MidiComposerBackend::fail(const QString &error, bool quota) {
+    _failedForQuota = quota; // read before cancel(): a later request's end changes the client's flag
     _running = false;
     _client->cancel();
     emit failed(error);

@@ -140,6 +140,10 @@ public:
     void start(const Request &request);
     void cancel();
     bool isRunning() const;
+    /** After failed(): the run ended on an exhausted GPU quota
+     *  (GradioClient::failureIsQuota()) - what a widget decides its account
+     *  hint on, never the wording of the error (Phase 54). */
+    bool failureIsQuota() const;
     /** The client for lookups (the Space's status): not the runs' one, whose
      *  cancel() would drop a lookup in flight together with the run. */
     GradioClient *client() const;
@@ -178,7 +182,7 @@ signals:
 private:
     void runSession(const Request &request);
     void readSchema(GradioClient *client, std::function<void(bool ok, const QString &error)> done);
-    void fail(const QString &error);
+    void fail(const QString &error, bool quota = false);
     void onQueueMessage(const QJsonObject &msg);
     /** finish_run after the GPU step: asked again (\a attempt counts) when it
      *  fails in passing, then the files are downloaded. */
@@ -191,6 +195,7 @@ private:
     GradioClient *_lookup = nullptr;   ///< loadSchema() and client(): lookups a run's end must not drop
     Schema _schema;
     bool _running = false;
+    bool _failedForQuota = false; ///< failureIsQuota()
     QString _session;
     QElapsedTimer _timer;
     qint64 _seed = -1;

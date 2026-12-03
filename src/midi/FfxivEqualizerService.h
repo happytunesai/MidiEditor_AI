@@ -84,7 +84,8 @@ public:
 
     // === Preset management (persisted in QSettings) ===
 
-    /// Stable identifier for the built-in preset.
+    /// Stable identifier for the built-in preset - stored in the settings and
+    /// compared, so never translated; the dialog shows a translated label.
     static const QString &builtinPresetName();
 
     QString activePresetName() const { return _activePresetName; }

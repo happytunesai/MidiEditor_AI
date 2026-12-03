@@ -199,6 +199,10 @@ public:
     void stop();
 
     bool isRunning() const;
+    /** Inside a failed() handler: what ended the build (UiErrorKind::Quota
+     *  after a run that hit the GPU quota) - what the tab decides its hint on,
+     *  never the wording of the error (Phase 54). */
+    UiErrorKind failureKind() const;
     /** Job \a id was started by a build (the Song Plan tab's status and log
      *  show only these). */
     bool isBuildJob(int id) const;
@@ -337,7 +341,7 @@ private:
     void finishSong();
     /** Ends the build with \a error - after a "Generate Again" that could
      *  not start its run, the waiting variants are offered again instead. */
-    void fail(const QString &error);
+    void fail(const QString &error, UiErrorKind kind = UiErrorKind::None);
     /** What runSection() sets up for the section's run. "Generate Again"
      *  keeps it: the waiting variants are placed with the setup they were
      *  made with when they come back. */
@@ -381,6 +385,7 @@ private:
     QString _source;
     Options _options;
     bool _running = false;
+    UiErrorKind _failureKind = UiErrorKind::None; ///< failureKind()
     bool _started = false;
     int _generation = 0;   ///< bumped by stop()/start(): stale callbacks are dropped
     int _index = 0;        ///< the section being built

@@ -345,6 +345,7 @@ void OrpheusBackend::start(const MidiComposerBackend::Request &request) {
     if (_running) {
         return;
     }
+    _failedForQuota = false;
     if (NativeModels::isNativeName(request.model)) {
         startNative(request);
         return;
@@ -364,7 +365,7 @@ void OrpheusBackend::start(const MidiComposerBackend::Request &request) {
             return;
         }
         if (!ok) {
-            fail(error);
+            fail(error, _client->failureIsQuota());
             return;
         }
         runSession(request);
@@ -432,7 +433,7 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
                                 return;
                             }
                             if (!ok) {
-                                fail(tr("Upload failed: %1").arg(error));
+                                fail(tr("Upload failed: %1").arg(error), _client->failureIsQuota());
                                 return;
                             }
                             generate(request, path);
@@ -449,7 +450,7 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
                              return;
                          }
                          if (!ok) {
-                             fail(error);
+                             fail(error, _client->failureIsQuota());
                              return;
                          }
                          uploadAndGenerate();
@@ -470,7 +471,7 @@ void OrpheusBackend::generate(const MidiComposerBackend::Request &request, const
                 return;
             }
             if (!ok) {
-                fail(error);
+                fail(error, _client->failureIsQuota());
                 return;
             }
             const QList<QUrl> urls = resultFiles(outputs, _schema, _client->rootUrl(), _client->apiPrefix());
@@ -570,7 +571,12 @@ void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw, const QStrin
     emit finished(variants, _timer.elapsed(), _seedUsed);
 }
 
-void OrpheusBackend::fail(const QString &error) {
+bool OrpheusBackend::failureIsQuota() const {
+    return _failedForQuota;
+}
+
+void OrpheusBackend::fail(const QString &error, bool quota) {
+    _failedForQuota = quota; // read before cancel(): a later request's end changes the client's flag
     _running = false;
     _client->cancel();
     emit failed(error);

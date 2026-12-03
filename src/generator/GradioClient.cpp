@@ -200,9 +200,22 @@ void GradioClient::later(int delayMs, std::function<void()> step) {
     });
 }
 
-void GradioClient::noteFailure(int status) {
+void GradioClient::noteFailure(int status, bool quota) {
     _failureStatus = status;
     _failureWaited = false;
+    _failureQuota = quota;
+}
+
+bool GradioClient::failureIsQuota() const {
+    return _failureQuota;
+}
+
+bool GradioClient::mentionsQuota(const QString &serverWords) {
+    return serverWords.contains(QLatin1String("quota"), Qt::CaseInsensitive);
+}
+
+bool GradioClient::mentionsQuota(const QByteArray &serverWords) {
+    return mentionsQuota(QString::fromUtf8(serverWords.left(kMaxServerTextBytes)));
 }
 
 int GradioClient::failureStatus() const {
@@ -333,7 +346,7 @@ void GradioClient::getJson(const QUrl &url, JsonCallback done) {
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
             const QString error = describeReplyError(reply, body);
-            noteFailure(failureStatusOf(reply));
+            noteFailure(failureStatusOf(reply), mentionsQuota(body));
             done(false, QJsonObject(), error);
             return;
         }
@@ -410,7 +423,7 @@ void GradioClient::uploadAttempt(const QByteArray &bytes, const QString &fileNam
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
             const QString error = describeReplyError(reply, body);
-            noteFailure(failureStatusOf(reply));
+            noteFailure(failureStatusOf(reply), mentionsQuota(body));
             // refused by a starting Space: nothing was stored, the same upload goes again
             if (waitOutStarting(attempt, [this, bytes, fileName, attempt, done]() {
                     uploadAttempt(bytes, fileName, attempt + 1, done);
@@ -458,7 +471,7 @@ void GradioClient::joinAttempt(int fnIndex, const QJsonArray &data, const QStrin
         const QByteArray answer = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
             const QString error = describeReplyError(reply, answer);
-            noteFailure(failureStatusOf(reply));
+            noteFailure(failureStatusOf(reply), mentionsQuota(answer));
             // A join refused with 503 queued nothing: the same call joins again
             // once the Space is up - no GPU time is spent twice.
             if (waitOutStarting(attempt, [this, fnIndex, data, sessionHash, attempt, onMessage, done]() {
@@ -473,7 +486,7 @@ void GradioClient::joinAttempt(int fnIndex, const QJsonArray &data, const QStrin
             QJsonDocument::fromJson(answer).object().value(QStringLiteral("event_id")).toString();
         if (eventId.isEmpty()) {
             const QString said = serverText(QString::fromUtf8(answer.left(kMaxServerTextBytes)));
-            noteFailure(-1);
+            noteFailure(-1, mentionsQuota(answer));
             done(false, QJsonArray(),
                  said.isEmpty() ? tr("The Space did not accept the request.")
                                 : tr("The Space did not accept the request. %1").arg(said));
@@ -526,7 +539,8 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
                     // answered; an error the app reported is its answer.
                     const QString kind = msg.value(QStringLiteral("msg")).toString();
                     noteFailure(kind == QLatin1String("close_stream") || kind == QLatin1String("server_stopped")
-                                    ? 0 : -1);
+                                    ? 0 : -1,
+                                c.quota);
                 }
                 // The server closes the stream after close_stream anyway; drop
                 // it now so the connection is free for the next call. Queued
@@ -598,7 +612,7 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
             qCWarning(generatorLog).noquote() << "space: stream HTTP" << status << "-"
                                               << QString::fromUtf8(errorBody.left(200)).simplified();
             state->finished = true;
-            noteFailure(status);
+            noteFailure(status, mentionsQuota(errorBody));
             // (the reply may have been aborted once that start was in: the status
             // is the answer, not the abort)
             done(false, QJsonArray(),
@@ -669,7 +683,7 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
             const QString error = describeReplyError(reply, body);
-            noteFailure(failureStatusOf(reply));
+            noteFailure(failureStatusOf(reply), mentionsQuota(body));
             done(false, QByteArray(), error);
             return;
         }
@@ -823,7 +837,11 @@ GradioClient::Completion GradioClient::interpretMessage(const QJsonObject &msg,
             c.ok = true;
             c.data = output.value(QStringLiteral("data")).toArray();
         } else {
-            const QString said = serverText(output.value(QStringLiteral("error")).toString());
+            const QString raw = output.value(QStringLiteral("error")).toString();
+            const QString said = serverText(raw);
+            // Decided here, on the server's own words or on the missing message -
+            // never on the sentence below, which is translated (Phase 54, D2).
+            c.quota = said.isEmpty() || mentionsQuota(raw);
             c.error = said.isEmpty()
                 ? tr("The Space reported an error without a message (a wrong "
                      "input or an exhausted GPU quota are the usual causes).")
@@ -834,7 +852,9 @@ GradioClient::Completion GradioClient::interpretMessage(const QJsonObject &msg,
         c.error = tr("The Space closed the stream before the result arrived.");
     } else if (kind == QLatin1String("unexpected_error")) {
         c.finished = true;
-        const QString said = serverText(msg.value(QStringLiteral("message")).toString());
+        const QString raw = msg.value(QStringLiteral("message")).toString();
+        const QString said = serverText(raw);
+        c.quota = mentionsQuota(raw);
         c.error = said.isEmpty() ? tr("The Space reported an unexpected error.")
                                  : tr("The Space reported an unexpected error. %1").arg(said);
     } else if (kind == QLatin1String("server_stopped")) {

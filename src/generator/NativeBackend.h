@@ -65,6 +65,8 @@ public:
     void releaseModel();
     /** A model is loaded, or a run is using one. */
     bool holdsModel() const;
+    /** A model on this PC spends no quota: false (the backends answer alike). */
+    bool failureIsQuota() const { return false; }
 
 signals:
     void statusChanged(const QString &text);

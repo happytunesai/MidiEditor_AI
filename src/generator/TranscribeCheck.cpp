@@ -237,6 +237,8 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
         document.append(d);
     }
     double offset = 0.0;
+    // codes, never tr(): the AI reads them and the dialog decides on them and
+    // shows its own label (TranscribeCheckDialog, Phase 54)
     QString offsetFrom = QStringLiteral("none");
     bool unclearOffset = false;
     double unclearBest = 0.0;

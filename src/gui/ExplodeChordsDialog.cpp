@@ -80,7 +80,7 @@ ExplodeChordsDialog::ExplodeChordsDialog(MidiFile *file, MidiTrack *sourceTrack,
     QLabel *minNotesLabel = new QLabel(tr("Minimum simultaneous notes:"), this);
     _minNotesCombo = new QComboBox(this);
     for (int i = 2; i <= 10; ++i) {
-        _minNotesCombo->addItem(QString::number(i));
+        _minNotesCombo->addItem(QString::number(i), i); // the number is the item data
     }
     settingsLayout->addWidget(minNotesLabel, 0, 0);
     settingsLayout->addWidget(_minNotesCombo, 0, 1);
@@ -140,7 +140,7 @@ ExplodeChordsDialog::GroupMode ExplodeChordsDialog::groupMode() const {
 }
 
 int ExplodeChordsDialog::minimumNotes() const {
-    return _minNotesCombo->currentText().toInt();
+    return _minNotesCombo->currentData().toInt(); // never parsed from the shown text
 }
 
 bool ExplodeChordsDialog::insertAtEnd() const {

@@ -56,6 +56,17 @@ QString settingsKey(const char *name) {
     return QStringLiteral("Generator/") + QLatin1String(name);
 }
 
+/** The identifier of a compose-frame combo's choice (drum kit, meter, key):
+ *  its item data - never the shown text (Phase 54, D5) - or \a fallback for an
+ *  empty combo. */
+QString comboValue(const QComboBox *combo, const QString &fallback) {
+    if (!combo || combo->count() == 0) {
+        return fallback;
+    }
+    const QString value = combo->currentData().toString();
+    return value.isEmpty() ? fallback : value;
+}
+
 /** What Cancel does for a run of a model that runs on this PC or on a Space. */
 QString cancelTip(bool onThisPc) {
     return onThisPc ? MidiCreatorWidget::tr("Stops the run on this PC at its next step.")
@@ -497,12 +508,16 @@ void MidiCreatorWidget::loadSettings() {
 
     // The compose frame: the editor's own lists, there from the start - also
     // offline and with a model on this PC - with what was chosen last.
+    // Each item keeps its identifier in the item data (what the request, the
+    // stored setting and the comparisons use); the shown text is only a label.
     auto fillCombo = [](QComboBox *combo, const QStringList &items, const QString &wanted) {
         combo->clear();
-        combo->addItems(items);
-        int i = combo->findText(wanted);
+        for (const QString &item : items) {
+            combo->addItem(item, item);
+        }
+        int i = combo->findData(wanted);
         if (i < 0 && !wanted.isEmpty()) {
-            combo->addItem(wanted); // a value of a server of the user's own: kept, that server checks it
+            combo->addItem(wanted, wanted); // a value of a server of the user's own: kept, that server checks it
             i = combo->count() - 1;
         }
         combo->setCurrentIndex(qMax(0, i));
@@ -512,7 +527,9 @@ void MidiCreatorWidget::loadSettings() {
     fillCombo(_meter, ComposeFrame::meters(), s->value(settingsKey("meter"), QStringLiteral("auto")).toString());
     fillCombo(_key, ComposeFrame::keys(), s->value(settingsKey("key"), QStringLiteral("auto")).toString());
 
-    const QStringList names = ComposeFrame::instruments();
+    // shown in the interface language; each row keeps its program (the row
+    // number and the item data), which is what a run gets and what is stored
+    const QStringList names = ComposeFrame::instrumentsDisplay();
     _instruments->blockSignals(true);
     _instruments->clear();
     for (int program = 0; program < names.size(); ++program) {
@@ -572,7 +589,8 @@ QVariantList MidiCreatorWidget::settingsState() const {
     }
     return {int(mode()),           _contextBars->value(), _bars->value(),          _insertNewTracks->isChecked(),
             _length->intValue(),   _temperature->value(), _topP->value(),          _topK->intValue(),
-            _bpm->intValue(),      _drumKit->currentText(), _meter->currentText(), _key->currentText(),
+            _bpm->intValue(),      comboValue(_drumKit, QString()), comboValue(_meter, QString()),
+            comboValue(_key, QString()),
             QVariant(programs),    QVariant(_pendingInstrumentNames)};
 }
 
@@ -600,9 +618,9 @@ void MidiCreatorWidget::saveSettings() {
     s->setValue(settingsKey("top_k"), _topK->intValue());
     s->setValue(settingsKey("bpm"), _bpm->intValue());
     // (the model is stored the moment it changes: ModelChoice)
-    s->setValue(settingsKey("drum_kit"), _drumKit->currentText());
-    s->setValue(settingsKey("meter"), _meter->currentText());
-    s->setValue(settingsKey("key"), _key->currentText());
+    s->setValue(settingsKey("drum_kit"), comboValue(_drumKit, QString()));
+    s->setValue(settingsKey("meter"), comboValue(_meter, QString()));
+    s->setValue(settingsKey("key"), comboValue(_key, QString()));
     // The instruments by GM program: a name means something only in the list
     // it was taken from. Names of a session before that cannot be read yet
     // stay under the old key until they can.
@@ -1043,8 +1061,9 @@ void MidiCreatorWidget::takeInstrumentsFromDocument() {
         _instruments->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);
     }
     _instruments->blockSignals(false);
-    if (drums && _drumKit->findText(QStringLiteral("Standard")) >= 0 && _drumKit->currentText() == QLatin1String("None")) {
-        _drumKit->setCurrentText(QStringLiteral("Standard"));
+    const int standardKit = _drumKit->findData(QStringLiteral("Standard"));
+    if (drums && standardKit >= 0 && comboValue(_drumKit, QString()) == QLatin1String("None")) {
+        _drumKit->setCurrentIndex(standardKit);
     }
     updateInstrumentCount();
 }
@@ -1122,10 +1141,10 @@ void MidiCreatorWidget::generate() {
             setStatus(tr("At most %1 instruments.").arg(kMaxInstruments), true);
             return;
         }
-        request.drumKit = _drumKit->count() ? _drumKit->currentText() : QStringLiteral("None");
+        request.drumKit = comboValue(_drumKit, QStringLiteral("None"));
         request.bpm = _bpm->intValue();
-        request.timeSignature = _meter->count() ? _meter->currentText() : QStringLiteral("auto");
-        request.keySignature = _key->count() ? _key->currentText() : QStringLiteral("auto");
+        request.timeSignature = comboValue(_meter, QStringLiteral("auto"));
+        request.keySignature = comboValue(_key, QStringLiteral("auto"));
     }
 
     QString error;
@@ -1234,12 +1253,13 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
 }
 
 void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
-    Q_UNUSED(jobId);
     setBusy(false); // the list keeps the variants it showed
     refreshJobPicker();
     fillChoicesAfterJob();
     QString text = tr("Failed: %1").arg(error);
-    if (error.contains(QLatin1String("quota"), Qt::CaseInsensitive)) {
+    // decided on the job's kind, never on the (translated) wording of the error
+    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
+    if (job && job->errorKind == UiErrorKind::Quota) {
         text += GeneratorAccount::token().isEmpty()
             ? tr("\nFor your own account's GPU quota add a Hugging Face profile in Settings > "
                  "MidiPilot AI (base URL https://router.huggingface.co/v1) and choose it in Settings > "

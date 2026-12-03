@@ -284,9 +284,15 @@ void FfxivEqualizerDialog::refreshPresetCombo() {
     _suspendRowSignals = true;
     _presetCombo->clear();
     auto *svc = FfxivEqualizerService::instance();
-    QStringList names = svc->allPresetNames();
-    _presetCombo->addItems(names);
-    int idx = names.indexOf(svc->activePresetName());
+    // The preset's name is its identity (the stored active preset, the
+    // built-in check): it lives in the item data. Only the built-in preset
+    // gets a translated label; the user's presets show their own names.
+    const QStringList names = svc->allPresetNames();
+    for (const QString &name : names) {
+        _presetCombo->addItem(name == FfxivEqualizerService::builtinPresetName() ? tr("FFXIV Default") : name,
+                              name);
+    }
+    int idx = _presetCombo->findData(svc->activePresetName());
     if (idx >= 0) _presetCombo->setCurrentIndex(idx);
     _deleteBtn->setEnabled(svc->activePresetName()
                            != FfxivEqualizerService::builtinPresetName());
@@ -297,7 +303,7 @@ void FfxivEqualizerDialog::refreshPresetCombo() {
 void FfxivEqualizerDialog::onPresetChanged(int idx) {
     if (_suspendRowSignals) return;
     if (idx < 0) return;
-    QString name = _presetCombo->itemText(idx);
+    const QString name = _presetCombo->itemData(idx).toString();
     FfxivEqualizerService::instance()->setActivePreset(name);
     seedRowsFromService();
     _deleteBtn->setEnabled(name != FfxivEqualizerService::builtinPresetName());

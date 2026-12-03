@@ -968,7 +968,7 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
         if (regenerated && offerWaitingVariantsAgain(error)) {
             return;
         }
-        fail(tr("%1: %2").arg(s.name, error));
+        fail(tr("%1: %2").arg(s.name, error), job.errorKind);
         return;
     }
     // Score every variant for this section.
@@ -1115,7 +1115,7 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
             ? tr("This is the FIRST section: every later section continues it. A lead (%1) that is missing, "
                  "plays chords, has 4 or fewer distinct pitches or repeats a short figure, or many notes off "
                  "the grid, is out when another variant avoids it.\n")
-                  .arg(MidiFile::gmInstrumentName(_plan.lead))
+                  .arg(MidiFile::gmInstrumentNameEnglish(_plan.lead)) // the pick model's brief: English GM name
             : tr("This is the FIRST section: every later section continues it. A part repeating a short "
                  "figure, or many notes off the grid, is out when another variant avoids it.\n");
     }
@@ -1370,7 +1370,8 @@ void SongBuilder::completeSection(const GeneratorService::Job &job, int variant,
                                        QString::number(variant + 1), why);
     if (_composing && !_leftOut.value(variant).isEmpty()) {
         QStringList names;
-        for (int program : _leftOut.value(variant)) names << MidiFile::gmInstrumentName(program);
+        // (also the AI's report: the English GM name)
+        for (int program : _leftOut.value(variant)) names << MidiFile::gmInstrumentNameEnglish(program);
         r.how += tr(" - left out (no track of the band for it): %1").arg(names.join(QStringLiteral(", ")));
     }
     _pending = r;
@@ -2040,7 +2041,11 @@ void SongBuilder::finishSong() {
     emit finished(summary);
 }
 
-void SongBuilder::fail(const QString &error) {
+UiErrorKind SongBuilder::failureKind() const {
+    return _failureKind;
+}
+
+void SongBuilder::fail(const QString &error, UiErrorKind kind) {
     if (_regenerating) {
         // "Generate Again" could not start its run (no prompt, a model gone,
         // a busy device after waiting): the variants that waited come back
@@ -2064,6 +2069,7 @@ void SongBuilder::fail(const QString &error) {
     GeneratorService::instance()->release(this);
     qCWarning(generatorLog).noquote() << "song build" << _buildNumber << "failed at section" << _index + 1 << ":"
                                       << error.left(300);
+    _failureKind = kind;
     emit failed(error);
 }
 

@@ -45,6 +45,8 @@
 #include "NativeBackend.h"
 #include "OrpheusBackend.h"
 
+#include "../UiText.h" // UiErrorKind
+
 #include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
@@ -111,6 +113,9 @@ public:
         qint64 elapsedMs = 0;
         bool running = false;
         QString error;
+        /** What the failure was, for a decision (the account hint after a
+         *  quota): never decided on the wording of \a error (Phase 54). */
+        UiErrorKind errorKind = UiErrorKind::None;
         /** A model on this PC: its last status line of the run - what it could
          *  not be told (a key, a meter it chooses itself), where its variants
          *  stopped. Empty when it had nothing to say. */
@@ -376,7 +381,7 @@ signals:
 private:
     explicit GeneratorService(QObject *parent = nullptr);
     void onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
-    void onBackendFailed(const QString &error);
+    void onBackendFailed(const QString &error, UiErrorKind kind);
     Job *mutableJob(int id);
     /** The newest jobs of each caller stay (the running one always). */
     void trimJobs();

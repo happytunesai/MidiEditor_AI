@@ -123,6 +123,16 @@ public:
      *  may help (isTransientStatus()) - and this client has not already
      *  waited it out itself (a 503 while a Space starts). */
     bool failureIsTransient() const;
+    /** Inside a failure callback: the failure names an exhausted GPU quota -
+     *  the Space reported an error without a message (a wrong input or the
+     *  quota are the usual causes), or the server's own words say "quota".
+     *  What a caller decides on instead of the wording of the error text,
+     *  which is translated (UiErrorKind::Quota; Phase 54, D2). */
+    bool failureIsQuota() const;
+    /** True when a server's own words (an error message, an answer body)
+     *  mention the quota. Never used on a text of this client's. */
+    static bool mentionsQuota(const QString &serverWords);
+    static bool mentionsQuota(const QByteArray &serverWords);
 
     // ---- pure helpers (unit-tested, no network) ----------------------------
 
@@ -160,6 +170,7 @@ public:
         bool ok = false;
         QJsonArray data;       ///< output data on success
         QString error;         ///< readable error on failure
+        bool quota = false;    ///< the failure names an exhausted quota (failureIsQuota())
     };
     /** Interprets one queue message for event \a eventId: process_completed
      *  (success or error), close_stream/unexpected_error/server_stopped end
@@ -259,8 +270,9 @@ private:
      *  runs after the pause for \a attempt (and true is returned) - false
      *  when the answer was another one or the pauses are used up. */
     bool waitOutStarting(int attempt, std::function<void()> again);
-    /** Records how the request whose failure callback comes next failed. */
-    void noteFailure(int status);
+    /** Records how the request whose failure callback comes next failed
+     *  (\a quota: failureIsQuota()). */
+    void noteFailure(int status, bool quota = false);
     static QString describeReplyError(QNetworkReply *reply, const QByteArray &body);
 
     QNetworkAccessManager *_nam = nullptr;
@@ -272,6 +284,7 @@ private:
     int _waiting = 0;    ///< steps later() waits to run in this generation (busy())
     int _failureStatus = -1;      ///< failureStatus()
     bool _failureWaited = false;  ///< that failure's 503s were already waited out here
+    bool _failureQuota = false;   ///< failureIsQuota()
 };
 
 #endif // GRADIOCLIENT_H

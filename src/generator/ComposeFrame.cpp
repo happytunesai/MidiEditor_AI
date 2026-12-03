@@ -23,6 +23,15 @@ QStringList ComposeFrame::instruments() {
     QStringList names;
     names.reserve(128);
     for (int program = 0; program < 128; ++program) {
+        names << MidiFile::gmInstrumentNameEnglish(program);
+    }
+    return names;
+}
+
+QStringList ComposeFrame::instrumentsDisplay() {
+    QStringList names;
+    names.reserve(128);
+    for (int program = 0; program < 128; ++program) {
         names << MidiFile::gmInstrumentName(program);
     }
     return names;

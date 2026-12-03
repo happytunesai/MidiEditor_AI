@@ -249,7 +249,7 @@ QJsonObject GeneratorService::variantSummary(const Job &job, int index, const Ge
         } else if (it.key() == 9) {
             name = QStringLiteral("Drums");
         } else {
-            name = MidiFile::gmInstrumentName(m.programs.value(it.key(), 0));
+            name = MidiFile::gmInstrumentNameEnglish(m.programs.value(it.key(), 0)); // for the AI: English
         }
         if (!name.isEmpty()) {
             c[continueJob ? QStringLiteral("track") : QStringLiteral("instrument")] = name;
@@ -359,15 +359,17 @@ GeneratorService::GeneratorService(QObject *parent)
                     }
                     onBackendFinished(variants, elapsedMs, seed);
                 });
-        connect(backend, &Backend::failed, this, [this](const QString &error) {
+        connect(backend, &Backend::failed, this, [this, backend](const QString &error) {
+            // the kind is read now, while the backend still holds it
+            const UiErrorKind kind = backend->failureIsQuota() ? UiErrorKind::Quota : UiErrorKind::None;
             if (_starting) {
                 const int id = _runningId;
-                QMetaObject::invokeMethod(this, [this, id, error]() {
-                    if (id && _runningId == id) onBackendFailed(error);
+                QMetaObject::invokeMethod(this, [this, id, error, kind]() {
+                    if (id && _runningId == id) onBackendFailed(error, kind);
                 }, Qt::QueuedConnection);
                 return;
             }
-            onBackendFailed(error);
+            onBackendFailed(error, kind);
         });
     };
     wire(_backend);
@@ -420,7 +422,7 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     }
 }
 
-void GeneratorService::onBackendFailed(const QString &error) {
+void GeneratorService::onBackendFailed(const QString &error, UiErrorKind kind) {
     const int id = _runningId;
     _runningId = 0;
     const Done done = _done;
@@ -431,6 +433,7 @@ void GeneratorService::onBackendFailed(const QString &error) {
     }
     job->running = false;
     job->error = error;
+    job->errorKind = kind;
     qCWarning(generatorLog).noquote() << "job" << id << "failed:" << error.left(300);
     const Job snapshot = *job;
     emit jobFailed(id, error);

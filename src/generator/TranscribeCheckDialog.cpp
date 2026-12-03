@@ -25,6 +25,29 @@
 #include <QTextBrowser>
 #include <QVBoxLayout>
 
+namespace {
+
+// documentLaterFrom of a comparison (TranscribeCheck) is a code that the AI
+// reads as well: decided on as a code, shown through a label of its own -
+// never translated where it is made (Phase 54, D5).
+QString offsetSourceLabel(const QString &from) {
+    if (from == QLatin1String("argument")) {
+        //: where the shift of the document came from: given in the dialog (or by the AI)
+        return TranscribeCheckDialog::tr("argument");
+    }
+    if (from == QLatin1String("the file's marker")) {
+        //: where the shift of the document came from: a marker stored in the MIDI file
+        return TranscribeCheckDialog::tr("the file's marker");
+    }
+    if (from == QLatin1String("estimated from the notes")) {
+        //: where the shift of the document came from
+        return TranscribeCheckDialog::tr("estimated from the notes");
+    }
+    return from;
+}
+
+} // namespace
+
 TranscribeCheckDialog::TranscribeCheckDialog(MainWindow *mainWindow, QWidget *parent)
     : QDialog(parent), _mainWindow(mainWindow) {
     setWindowTitle(tr("Check Against the Recording"));
@@ -371,14 +394,14 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
                       .arg(esc(ids.join(QStringLiteral(", "))));
     }
     html += QStringLiteral("<br>") + tr("Missing (heard, not written): %1").arg(missing.value(QStringLiteral("notes")).toInt());
-    const QString from = r.value(QStringLiteral("documentLaterFrom")).toString();
+    const QString from = r.value(QStringLiteral("documentLaterFrom")).toString(); // a code, see offsetSourceLabel()
     if (from == QLatin1String("unclear")) {
         html += QStringLiteral("<br>") + tr("The document's shift against the recording is unclear: no shift was used. "
                                             "Give it above if you know it.");
     } else if (r.value(QStringLiteral("documentLaterBySeconds")).toDouble() != 0.0) {
         html += QStringLiteral("<br>") + tr("The document is %1 s later than the recording (%2).")
                                              .arg(r.value(QStringLiteral("documentLaterBySeconds")).toDouble())
-                                             .arg(esc(from));
+                                             .arg(esc(offsetSourceLabel(from)));
     }
     if (r.contains(QStringLiteral("snappedTranscription")))
         html += QStringLiteral("<br>") + tr("A snapped transcription: notes on the grid are compared with extra room.");
