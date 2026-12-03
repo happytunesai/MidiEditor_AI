@@ -47,6 +47,15 @@
 #include "../MidiEvent/UnknownEvent.h"
 
 #include "DataEditor.h"
+#include "TrackChoice.h"
+
+namespace {
+// The shown name of a track in the track field and in its list (one function
+// for both, so they always look alike; the list selects by number).
+QString trackLabel(MidiTrack *track) {
+    return EventWidget::tr("Track ") + QString::number(track->number()) + ": " + track->name();
+}
+} // namespace
 
 QSize EventWidgetDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const {
     EventWidget::EditorField field = static_cast<EventWidget::EditorField>(index.data(Qt::UserRole).toInt());
@@ -135,16 +144,18 @@ void EventWidgetDelegate::setEditorData(QWidget *editor, const QModelIndex &inde
             break;
         }
         case EventWidget::MidiEventTrack: {
+            // Select by track number (item data), never by comparing the
+            // shown texts (Phase 54, REV-I18N I18N-013).
             QComboBox *box = dynamic_cast<QComboBox *>(editor);
-            int i = 0;
+            QList<QPair<int, QString>> tracks;
             foreach(MidiTrack* track, *(eventWidget->file()->tracks())) {
-                QString text = "Track " + QString::number(track->number()) + ": " + track->name();
-                box->addItem(text);
-                if (!text.compare(index.data().toString())) {
-                    i = track->number();
-                }
+                tracks.append(qMakePair(track->number(), trackLabel(track)));
             }
-            box->setCurrentIndex(i);
+            QList<int> selectedTracks;
+            foreach(MidiEvent* event, eventWidget->events()) {
+                selectedTracks.append(event->track() ? event->track()->number() : -1);
+            }
+            TrackChoice::fill(box, tracks, TrackChoice::commonTrack(selectedTracks));
             break;
         }
         case EventWidget::MidiEventNote: {
@@ -902,7 +913,7 @@ QVariant EventWidget::fieldContent(EditorField field) {
             if (!track) {
                 return QVariant("");
             }
-            return QVariant(tr("Track ") + QString::number(track->number()) + ": " + track->name());
+            return QVariant(trackLabel(track));
         }
         case MidiEventNote: {
             int note = -1;

@@ -176,3 +176,42 @@ touched.
 
 Everything the AI reads (tool descriptions, tool results, system prompts), the
 log, and the manual.
+
+## For developers
+
+The rule of the display bridge: the mechanics know English and codes only. A
+text is translated in the last step before the screen, and a shown text never
+travels back into logic, a file, a setting, the wire or a prompt. A missing or
+a wrong translation can then only change what is displayed.
+
+The tools, each with its rules in the header comment:
+
+- `src/UiText.h` - a message with two renderings: `english()` for the AI,
+  files, logs, the wire and logic, `display()` for widgets. Made with
+  `UiText::translate("Context", "Template %1").arg(value)` (lupdate puts the
+  template into the catalog) or `UiText::verbatim(text)` for a text without a
+  template. There is no conversion to `QString`: every use site chooses.
+  Errors carry a `UiErrorKind` (timeout, empty answer, truncated, tool call cut
+  off, network, HTTP status with the number, quota, refused attachment, plan
+  error, cancelled, other); code decides on the kind, never on the wording.
+- `src/midi/GmNames.h` - the General MIDI instrument, controller and drum
+  names: `MidiFile::instrumentName()` and friends for display,
+  `MidiFile::instrumentNameEnglish()` and friends for file content (track
+  names), the AI and name matching.
+- Lists and combo boxes keep their identifier in item data (`Qt::UserRole`)
+  and are read with `currentData()` / `findData()`, never with
+  `currentText()` / `findText()`.
+
+The guard: every test executable can run with a pseudo language installed in
+which every translatable text is altered ("Open" becomes "⟦Öpén⟧"), so logic
+that still depends on a shown text fails a test (`tests/support/PseudoLanguage.h`).
+Run the whole suite in that mode from a Visual Studio developer prompt (cmd),
+after a normal run:
+
+```bat
+set MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1&& ctest --test-dir build -j4 --output-on-failure
+```
+
+Test executables that still depend on a shown text are listed with the reason
+and the finding in `tests/pseudo_language_exclusions.txt`; they run without the
+pseudo language and say so. The list must be empty before a language ships.

@@ -31,6 +31,8 @@
 #include <QObject>
 #include <QString>
 
+#include "WanTestFailure.h"
+
 class QTimer;
 class WebRtcTransport;
 class RtcRendezvousClient;
@@ -78,13 +80,22 @@ public:
     struct Result {
         bool ok = false;            ///< true if ping/pong completed
         Quality quality = Quality::Failed;
-        QString failureStage;       ///< "rendezvous", "ice", "dtls", "ping", "" if ok
-        QString failureReason;      ///< human-readable, suitable for tooltip
+        /// Where the test failed (None if ok) - a code; decide on this, never
+        /// on the wording (Phase 54). stageText() is it in words.
+        WanTestFailure::Stage failureStage = WanTestFailure::Stage::None;
+        /// RtcRendezvousClient's name of the failed call for the
+        /// RendezvousHost/RendezvousPeer stages ("postSession", ...).
+        QString failureCall;
+        /// Why it failed; kind() Timeout for "no response at all".
+        UiText failureReason;
         QString rendezvousCode;     ///< 4-char code we got from postOffer
         qint64 rendezvousMs = -1;   ///< postOffer → answerReceived
         qint64 handshakeMs = -1;    ///< answerReceived → connected (ICE+DTLS)
         qint64 pingRttMs = -1;      ///< ping outbound → pong inbound
         qint64 totalMs = -1;        ///< run() start → finished
+
+        /** The failure stage in words ("rendezvous (health)", ...). */
+        UiText stageText() const { return WanTestFailure::stageText(failureStage, failureCall); }
     };
 
     explicit WanConnectionTest(QObject *parent = nullptr);
@@ -98,7 +109,7 @@ public:
     /** \brief Best-effort abort; tears down both transports and the
      *  rendezvous clients, emits `finished` with quality=Failed if the
      *  test was still running. */
-    void abort(const QString &reason = QString());
+    void abort(const UiText &reason = UiText());
 
 signals:
     void phaseChanged(Phase phase, const QString &humanText);
@@ -106,7 +117,8 @@ signals:
 
 private:
     void setPhase(Phase phase, const QString &humanText);
-    void emitFailure(const QString &stage, const QString &reason);
+    void emitFailure(WanTestFailure::Stage stage, const UiText &reason,
+                     const QString &rendezvousCall = QString());
     void cleanup();
 
     Phase _phase = Phase::Idle;

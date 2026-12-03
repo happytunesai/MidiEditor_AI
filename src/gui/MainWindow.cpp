@@ -11170,7 +11170,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
         auto *probe = new RtcRendezvousClient(this);
         connect(probe, &RtcRendezvousClient::pingResult, this,
             [this, probe, flowName, proceedFn = std::move(proceed)]
-            (bool ok, qint64 latencyMs, const QString &reason) mutable {
+            (bool ok, qint64 latencyMs, const UiText &reason) mutable {
                 QApplication::restoreOverrideCursor();
                 statusBar()->clearMessage();
                 probe->deleteLater();
@@ -11186,7 +11186,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
                        "Open Settings → Collaboration → WAN Live Session — "
                        "rendezvous to switch to a different URL or clear "
                        "the field to use the bundled default.")
-                        .arg(reason, RtcRendezvousClient::configuredUrl()));
+                        .arg(reason.display(), RtcRendezvousClient::configuredUrl()));
             });
         probe->ping();
     };

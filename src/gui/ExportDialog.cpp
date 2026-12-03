@@ -19,6 +19,7 @@
 #ifdef FLUIDSYNTH_SUPPORT
 
 #include "ExportDialog.h"
+#include "ExportFormatSetting.h"
 
 #include "../AppPaths.h"
 
@@ -71,8 +72,10 @@ ExportDialog::ExportDialog(MidiFile *file, QWidget *parent)
     // group, so they cannot collide with the flat top-level keys.
     auto settings = AppPaths::settings();
     settings->beginGroup("Export");
-    int fmtIdx = _formatCombo->findText(settings->value("format").toString(),
-                                        Qt::MatchContains);
+    // The format is stored as its id (item data), never as the shown text;
+    // a shown text an older version stored is still understood.
+    int fmtIdx = _formatCombo->findData(
+        ExportFormatSetting::idFromStored(settings->value("format").toString()));
     if (fmtIdx >= 0) _formatCombo->setCurrentIndex(fmtIdx);
     int qIdx = settings->value("qualityPreset", 1).toInt();
     if (qIdx >= 0 && qIdx < _qualityPresetCombo->count())
@@ -410,7 +413,7 @@ void ExportDialog::onExportClicked() {
 
     // Save settings for next time
     settings->beginGroup("Export");
-    settings->setValue("format", _formatCombo->currentText());
+    settings->setValue("format", _formatCombo->currentData().toString());
     settings->setValue("qualityPreset", _qualityPresetCombo->currentIndex());
     settings->setValue("reverbTail", _reverbTailCheck->isChecked());
     settings->setValue("oggQuality", _oggQualitySlider->value());

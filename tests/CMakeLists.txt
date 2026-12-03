@@ -3500,10 +3500,26 @@ add_executable(test_ui_text
 target_link_libraries(test_ui_text PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME UiText COMMAND test_ui_text)
 
+# -----------------------------------------------------------------------------
+# test_display_bridge
+# -----------------------------------------------------------------------------
+# The first users of the display bridge (Phase 54): the WAN connection test's
+# failure stage and kinds (src/collab/WanTestFailure), the GM name tables
+# (src/midi/GmNames), the export format setting and the track list that keep
+# their identity in item data (header-only helpers in src/gui). A QComboBox is
+# created but never shown: offscreen platform.
+add_executable(test_display_bridge
+    test_display_bridge.cpp
+    ../src/UiText.cpp
+    ../src/collab/WanTestFailure.cpp
+    ../src/midi/GmNames.cpp
+)
+target_link_libraries(test_display_bridge PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
+add_test(NAME DisplayBridge COMMAND test_display_bridge)
 if(WIN32)
     get_target_property(_qt_core_loc_bridge Qt6::Core LOCATION)
     get_filename_component(_qt_bin_dir_bridge "${_qt_core_loc_bridge}" DIRECTORY)
-    set_tests_properties(UiText PROPERTIES
+    set_tests_properties(UiText DisplayBridge PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
 endif()
 

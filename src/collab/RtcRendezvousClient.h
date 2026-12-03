@@ -47,6 +47,8 @@
 #include <QSet>
 #include <QString>
 
+#include "../UiText.h"
+
 class QNetworkAccessManager;
 class QNetworkReply;
 class QTimer;
@@ -145,8 +147,9 @@ signals:
     void error(const QString &stage, const QString &reason);
 
     /** \brief Health-check result. \a latencyMs is the round-trip time
-     *  on success and -1 on failure. */
-    void pingResult(bool ok, qint64 latencyMs, const QString &reason);
+     *  on success and -1 on failure. \a reason (empty on success) carries a
+     *  kind: Timeout = no response at all, Network, HttpStatus, Cancelled. */
+    void pingResult(bool ok, qint64 latencyMs, const UiText &reason);
 
 private slots:
     void pollJoinerOffersOnce();

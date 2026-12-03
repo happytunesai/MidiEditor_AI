@@ -600,7 +600,7 @@ void CollabSettingsWidget::onRunConnectionTest() {
                     break;
                 case WanConnectionTest::Quality::Failed:
                     lightColor = QStringLiteral("#d9534f");  // red
-                    headline = tr("Connection failed: %1").arg(r.failureReason);
+                    headline = tr("Connection failed: %1").arg(r.failureReason.display());
                     break;
                 }
                 _connectionTestLight->setText(lightChar);
@@ -625,8 +625,8 @@ void CollabSettingsWidget::onRunConnectionTest() {
                 if (r.totalMs >= 0) {
                     lines << tr("total:       %1 ms").arg(r.totalMs);
                 }
-                if (!r.failureStage.isEmpty()) {
-                    lines << tr("failed at:   %1").arg(r.failureStage);
+                if (r.failureStage != WanTestFailure::Stage::None) {
+                    lines << tr("failed at:   %1").arg(r.stageText().display());
                 }
 
                 // Plan §11.10g failure-hint heuristic. Failure shape
@@ -658,12 +658,12 @@ void CollabSettingsWidget::onRunConnectionTest() {
                     // fresh-install PC where the same JSON URL worked
                     // in a browser + PowerShell but the Qt app's
                     // QNetworkAccessManager silently dropped.
-                    const bool silentBlockSig =
-                        r.failureStage == QStringLiteral("rendezvous (health)")
-                        && r.failureReason.contains(
-                            QStringLiteral("no response"), Qt::CaseInsensitive);
+                    // Decided on codes (stage + the reason's kind), never on
+                    // the wording - see WanTestFailure::hintFor().
+                    const WanTestFailure::Hint failureHint =
+                        WanTestFailure::hintFor(r.failureStage, r.failureReason.kind());
 
-                    if (silentBlockSig) {
+                    if (failureHint == WanTestFailure::Hint::SilentFirewallBlock) {
                         hint = tr(
                             "\nRendezvous URL is reachable from your browser but not\n"
                             "from this app — that's the classic 'silent firewall block'\n"
@@ -677,12 +677,12 @@ void CollabSettingsWidget::onRunConnectionTest() {
                             "Browser tip: open the URL above in your browser. If the\n"
                             "browser shows JSON but this test fails, it's almost\n"
                             "certainly an outbound-block on the .exe specifically.");
-                    } else if (r.failureStage.startsWith(QStringLiteral("rendezvous"))) {
+                    } else if (failureHint == WanTestFailure::Hint::RendezvousUnreachable) {
                         hint = tr(
                             "\nRendezvous service unreachable. Check the URL in\n"
                             "Settings → Collaboration → WAN Live Session — rendezvous,\n"
                             "or your firewall / proxy if the URL is correct.");
-                    } else if (r.failureStage == QStringLiteral("timeout")) {
+                    } else if (failureHint == WanTestFailure::Hint::OverallTimeout) {
                         hint = tr(
                             "\nTest exceeded its overall budget. If your network is\n"
                             "slow, raise ICE timeout in the WAN Live Session section\n"
