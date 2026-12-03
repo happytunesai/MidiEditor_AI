@@ -22,8 +22,19 @@
 
 #include "ProtocolItem.h"
 
-ProtocolStep::ProtocolStep(QString description, QImage *img) {
-    _stepDescription = description;
+#include <atomic>
+
+namespace {
+// Steps are made on the GUI thread; atomic anyway, it costs nothing.
+std::atomic<quint64> s_nextStepId{1};
+}
+
+ProtocolStep::ProtocolStep(const QString &description, QImage *img)
+    : ProtocolStep(UiText::verbatim(description), img, ProtocolOrigin::Local) {
+}
+
+ProtocolStep::ProtocolStep(const UiText &name, QImage *img, ProtocolOrigin origin)
+    : _name(name), _origin(origin), _id(s_nextStepId.fetch_add(1)) {
     _itemStack = new QStack<ProtocolItem *>;
     // WHY: the pointer is borrowed at some call sites (a tool's own icon) and
     // heap-allocated at others, and releaseStep() handed the same raw pointer
@@ -46,7 +57,8 @@ void ProtocolStep::addItem(ProtocolItem *item) {
 
 ProtocolStep *ProtocolStep::releaseStep() {
     // create the invere Step
-    ProtocolStep *step = new ProtocolStep(_stepDescription, _hasImage ? &_image : nullptr);
+    ProtocolStep *step = new ProtocolStep(_name, _hasImage ? &_image : nullptr, _origin);
+    step->_id = _id; // the same step, undone or redone
 
     // Copy the Single steps and release them
     while (!_itemStack->isEmpty()) {
@@ -73,7 +85,19 @@ int ProtocolStep::items() {
 }
 
 QString ProtocolStep::description() {
-    return _stepDescription;
+    return _name.english();
+}
+
+const UiText &ProtocolStep::name() const {
+    return _name;
+}
+
+ProtocolOrigin ProtocolStep::origin() const {
+    return _origin;
+}
+
+quint64 ProtocolStep::id() const {
+    return _id;
 }
 
 QImage *ProtocolStep::image() {

@@ -23,6 +23,9 @@
 #include <QImage>
 #include <QStack>
 
+#include "../UiText.h"
+#include "ProtocolOrigin.h"
+
 // Forward declarations
 class ProtocolItem;
 
@@ -44,16 +47,29 @@ class ProtocolItem;
  * For example, moving multiple selected notes would create one ProtocolStep
  * containing multiple ProtocolItems (one for each moved note). When undone,
  * all notes return to their original positions in a single operation.
+ *
+ * Phase 54 (the display bridge): the name is a UiText. The Protocol list shows
+ * name().display(); collaboration peers, the shared history file and every
+ * comparison use the English rendering (description()). Code recognises a
+ * step by its id() or its origin(), never by its name.
  */
 class ProtocolStep {
 public:
     /**
-     * \brief Creates a new ProtocolStep with the given description.
-     * \param description Human-readable description of this step
+     * \brief Creates a new ProtocolStep with the given name.
+     * \param name Name of this step (two renderings, see above)
      * \param img Optional icon image for UI display; copied (implicitly
      *            shared), the step never takes ownership of the pointer
+     * \param origin Who recorded the step (see ProtocolOrigin.h)
      */
-    ProtocolStep(QString description, QImage *img = 0);
+    ProtocolStep(const UiText &name, QImage *img = nullptr,
+                 ProtocolOrigin origin = ProtocolOrigin::Local);
+
+    /**
+     * \brief Creates a new ProtocolStep named by a finished text (taken as
+     *        it is for both renderings).
+     */
+    ProtocolStep(const QString &description, QImage *img = nullptr);
 
     /**
      * \brief Destroys the ProtocolStep and cleans up resources.
@@ -75,10 +91,27 @@ public:
     int items();
 
     /**
-     * \brief Gets the step's description.
-     * \return Human-readable description of this step
+     * \brief Gets the step's name in English.
+     * \return name().english() - for logic, the wire, files and tests; a
+     *         widget shows name().display()
      */
     QString description();
+
+    /** \brief The step's name with both renderings. */
+    const UiText &name() const;
+
+    /** \brief Who recorded the step. Kept through undo and redo. */
+    ProtocolOrigin origin() const;
+
+    /**
+     * \brief An identifier of the step, unique in this process.
+     *
+     * Undo and redo build a new object for the same step (releaseStep());
+     * that object keeps the id. A step made by joining others
+     * (Protocol::joinLastUndoSteps) gets a new one. For code that has to find
+     * its own step again - never compare names.
+     */
+    quint64 id() const;
 
     /**
      * \brief Gets the step's icon image.
@@ -106,8 +139,14 @@ public:
     void takeItems(ProtocolStep *from);
 
 private:
-    /** \brief Human-readable description of this step */
-    QString _stepDescription;
+    /** \brief Name of this step (English and shown rendering) */
+    UiText _name;
+
+    /** \brief Who recorded the step */
+    ProtocolOrigin _origin;
+
+    /** \brief See id() */
+    quint64 _id;
 
     /** \brief Optional icon image for UI display (own shared copy) */
     QImage _image;

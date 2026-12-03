@@ -473,6 +473,80 @@ private slots:
         p.dropRedoSteps(5); // more than there are: all of it
         QCOMPARE(p.stepsForward(), 0);
     }
+
+    // -----------------------------------------------------------------
+    // Phase 54: a step is found again by its id and recognised by its
+    // origin, never by its name. Undo and redo build new objects for the
+    // same step - they keep both.
+    void step_keepsOriginAndIdThroughUndoAndRedo() {
+        MidiFile file;
+        Protocol p(&file);
+        FakeEntry target;
+
+        ProtocolEntry *snapshot = target.copy();
+        target.value = 1;
+        p.startNewAction(UiText::verbatim(QStringLiteral("Sync: extend file length")), nullptr,
+                         ProtocolOrigin::CollabSync);
+        p.enterUndoStep(new ProtocolItem(snapshot, &target));
+        p.endAction();
+        changeValue(&p, &target, 2, "local edit");
+
+        ProtocolStep *sync = p.undoStep(0);
+        ProtocolStep *local = p.undoStep(1);
+        QCOMPARE(sync->origin(), ProtocolOrigin::CollabSync);
+        QCOMPARE(local->origin(), ProtocolOrigin::Local); // the QString overload records Local
+        QVERIFY(sync->id() != local->id());
+        const quint64 syncId = sync->id();
+        const quint64 localId = local->id();
+
+        p.undo();
+        p.undo();
+        QCOMPARE(p.redoStep(1)->id(), syncId);
+        QCOMPARE(p.redoStep(1)->origin(), ProtocolOrigin::CollabSync);
+        QCOMPARE(p.redoStep(0)->id(), localId);
+        p.redo();
+        p.redo();
+        QCOMPARE(p.undoStep(0)->id(), syncId);
+        QCOMPARE(p.undoStep(0)->origin(), ProtocolOrigin::CollabSync);
+        QCOMPARE(p.undoStep(0)->description(), QString("Sync: extend file length"));
+        QCOMPARE(p.undoStep(1)->id(), localId);
+        QCOMPARE(target.value, 2);
+    }
+
+    // -----------------------------------------------------------------
+    // A joined step is a new step: a new id, the last step's origin.
+    void joinLastUndoSteps_givesANewIdAndKeepsTheOrigin() {
+        MidiFile file;
+        Protocol p(&file);
+        FakeEntry target;
+        changeValue(&p, &target, 1, "a");
+        ProtocolEntry *snapshot = target.copy();
+        target.value = 2;
+        p.startNewAction(UiText::verbatim(QStringLiteral("b")), nullptr, ProtocolOrigin::CollabMerge);
+        p.enterUndoStep(new ProtocolItem(snapshot, &target));
+        p.endAction();
+        const quint64 first = p.undoStep(0)->id();
+        const quint64 second = p.undoStep(1)->id();
+
+        ProtocolStep *joined = p.joinLastUndoSteps(2, UiText::verbatim(QStringLiteral("joined")));
+        QVERIFY(joined);
+        QVERIFY(joined->id() != first);
+        QVERIFY(joined->id() != second);
+        QCOMPARE(joined->origin(), ProtocolOrigin::CollabMerge);
+        QCOMPARE(joined->description(), QString("joined"));
+    }
+
+    // -----------------------------------------------------------------
+    // A finished text is taken as it is: both renderings are the text.
+    void plainName_isTheSameInBothRenderings() {
+        MidiFile file;
+        Protocol p(&file);
+        p.addEmptyAction(QStringLiteral("New file"));
+        QCOMPARE(p.undoStep(0)->name().english(), QString("New file"));
+        QCOMPARE(p.undoStep(0)->name().display(), QString("New file"));
+        QVERIFY(p.undoStep(0)->name().isVerbatim());
+        QCOMPARE(p.undoStep(0)->origin(), ProtocolOrigin::Local);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestProtocol)

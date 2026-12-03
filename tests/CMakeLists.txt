@@ -437,6 +437,7 @@ add_executable(test_protocol
     test_protocol.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -662,6 +663,7 @@ add_executable(test_midi_track
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
 )
 target_include_directories(test_midi_track PRIVATE
     ../src/midi
@@ -1005,6 +1007,7 @@ add_executable(test_midi_channel
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1041,6 +1044,7 @@ add_executable(test_event_perf
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1115,6 +1119,7 @@ add_executable(test_tempo_conversion_service
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1157,6 +1162,7 @@ add_executable(test_auto_fit_voice_load
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1206,6 +1212,7 @@ add_executable(test_auto_fit_dialog
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1568,6 +1575,7 @@ add_executable(test_collab_history_file
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1643,6 +1651,7 @@ add_executable(test_live_sync
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1755,6 +1764,7 @@ add_executable(test_ffxiv_fixer_resync
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1810,6 +1820,7 @@ add_executable(test_track_order
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1863,6 +1874,7 @@ add_executable(test_midi_measure
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1918,6 +1930,7 @@ add_executable(test_ffxiv_playability
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2307,6 +2320,7 @@ add_executable(test_tempo_map_thinner
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2363,6 +2377,7 @@ add_executable(test_document_timing
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2448,6 +2463,7 @@ add_executable(test_shared_clipboard_lock
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2510,6 +2526,7 @@ add_executable(test_track_import
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2601,6 +2618,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -2660,6 +2678,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -2931,6 +2950,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -2997,6 +3017,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -3062,6 +3083,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -3417,6 +3439,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
