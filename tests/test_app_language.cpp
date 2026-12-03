@@ -13,6 +13,7 @@
 
 #include "../src/AppLanguage.h"
 #include "../src/AppPaths.h"
+#include "../src/UiText.h"
 #include "PseudoLanguage.h"
 
 namespace {
@@ -172,6 +173,44 @@ private slots:
         QCOMPARE(translated("TestContext", "Open"), QStringLiteral("Open"));
         QCOMPARE(translated("QPlatformTheme", "Cancel"), QStringLiteral("Cancel"));
         QVERIFY(AppLanguage::installedLocale().isEmpty());
+    }
+
+    void install_defaultLocaleFollowsTheLanguage() {
+        const QLocale before = QLocale();
+        QCOMPARE(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("de_AT"), _dir),
+                 QStringLiteral("de_AT"));
+        QCOMPARE(QLocale().name(), QStringLiteral("de_AT"));
+        QCOMPARE(QLocale().decimalPoint(), QStringLiteral(","));
+        QCOMPARE(QLocale().toString(1234.5, 'f', 1), QLocale(QStringLiteral("de_AT")).toString(1234.5, 'f', 1));
+
+        // English (or a language that fails) gives the formats back
+        QVERIFY(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("en"), _dir).isEmpty());
+        QCOMPARE(QLocale().name(), before.name());
+        QCOMPARE(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("de"), _dir),
+                 QStringLiteral("de"));
+        AppLanguage::uninstall(QCoreApplication::instance());
+        QCOMPARE(QLocale().name(), before.name());
+    }
+
+    // Under a German default locale: shown numbers use it, everything that is
+    // data (UiText::english(), QString::number/arg, QString::toDouble, the C
+    // locale) does not.
+    void germanDefaultLocale_dataStaysInTheCLocale() {
+        QCOMPARE(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("de"), _dir),
+                 QStringLiteral("de"));
+        QCOMPARE(QLocale().decimalPoint(), QStringLiteral(","));
+
+        const UiText text = UiText::translate("TestContext", "%L1 ms, %L2 events").arg(1234.5, 'f', 1).arg(12871);
+        QCOMPARE(text.english(), QStringLiteral("1234.5 ms, 12871 events"));
+        QCOMPARE(text.display(), QStringLiteral("1.234,5 ms, 12.871 events"));
+
+        QCOMPARE(QString::number(0.25), QStringLiteral("0.25"));
+        QCOMPARE(QStringLiteral("%1").arg(0.25), QStringLiteral("0.25"));
+        bool ok = false;
+        QCOMPARE(QStringLiteral("0.25").toDouble(&ok), 0.25);
+        QVERIFY(ok);
+        QCOMPARE(QLocale::c().toString(1234.5, 'f', 1), QStringLiteral("1234.5"));
+        AppLanguage::uninstall(QCoreApplication::instance());
     }
 
     void install_territoryUsesQtFileOfTheLanguage() {

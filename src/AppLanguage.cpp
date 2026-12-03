@@ -31,6 +31,13 @@ QPointer<QTranslator> s_editorTranslator;
 QPointer<QTranslator> s_qtTranslator;
 QString s_installedLocale;
 
+// The number and date formats before any language was installed (those of
+// Windows): the default locale again when no language is in use.
+QLocale formatsBeforeLanguage() {
+    static const QLocale before = QLocale();
+    return before;
+}
+
 // The file \a fileName directly inside \a dir, or an empty string when it is
 // missing, not a regular file, or resolves to a place outside \a dir.
 QString fileInside(const QString &dir, const QString &fileName) {
@@ -144,6 +151,7 @@ void uninstall(QCoreApplication *app) {
         *slot = nullptr;
     }
     s_installedLocale.clear();
+    QLocale::setDefault(formatsBeforeLanguage());
 }
 
 QString install(QCoreApplication *app, const QString &setting, const QString &dir) {
@@ -190,6 +198,10 @@ QString install(QCoreApplication *app, const QString &setting, const QString &di
     }
 
     s_installedLocale = locale;
+    // Number and date formats in the interface (QLocale(), "%L1") follow the
+    // chosen language; without one they stay those of Windows, as before.
+    // Files, settings, the wire, prompts and tool results use QLocale::c().
+    QLocale::setDefault(QLocale(locale));
     qInfo().noquote() << "Interface language:" << locale
                       << (s_qtTranslator ? QString() : QStringLiteral("(Qt's own texts in English)"));
     return locale;

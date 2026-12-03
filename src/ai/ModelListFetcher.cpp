@@ -480,7 +480,8 @@ QJsonArray ModelListFetcher::normaliseOllama(const QJsonArray &raw)
         if (!paramSize.isEmpty())
             badges << paramSize;
         if (bytes > 0)
-            badges << QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeSIFormat);
+            // the label is kept in the model list file: the same in every language
+            badges << QLocale::c().formattedDataSize(bytes, 1, QLocale::DataSizeSIFormat);
         QString display = badges.isEmpty()
             ? id
             : QStringLiteral("%1 (%2)").arg(id, badges.join(QStringLiteral(", ")));
