@@ -35,10 +35,10 @@ const char kTooLarge[] = "tooLarge";
 
 // Aborts the reply once its body outgrows kMaxBodyBytes; describeReplyError()
 // then reports the message instead of a timeout.
-void limitBody(QNetworkReply *reply, const QString &message) {
+void limitBody(QNetworkReply *reply, const UiText &message) {
     auto stopWhenTooLarge = [reply, message](qint64 received) {
         if (received > kMaxBodyBytes && reply->isRunning()) {
-            reply->setProperty(kTooLarge, message);
+            reply->setProperty(kTooLarge, QVariant::fromValue(message));
             reply->abort();
         }
     };
@@ -51,9 +51,23 @@ void limitBody(QNetworkReply *reply, const QString &message) {
                      [reply, stopWhenTooLarge]() { stopWhenTooLarge(reply->bytesAvailable()); });
 }
 
-QString answerTooLarge() {
-    return GradioClient::tr("The server's answer is larger than %1 MB.")
-        .arg(kMaxBodyBytes / (1024 * 1024));
+UiText answerTooLarge() {
+    return UiText::translate("GradioClient", "The server's answer is larger than %1 MB.")
+        .arg(kMaxBodyBytes / (1024 * 1024))
+        .withKind(UiErrorKind::Other);
+}
+
+// "<sentence>. <server text>" - the two parts in a row, each rendered in the
+// same language. The pattern has no catalog entry (lupdate reads string
+// literals in calls only); the glued form stays until the sentences become
+// whole ones with a placeholder.
+UiText withServerText(const UiText &sentence, const UiText &said) {
+    static const char kPattern[] = "%1. %2";
+    if (said.isEmpty()) {
+        return sentence;
+    }
+    return UiText::translate("GradioClient", kPattern).arg(sentence).arg(said)
+        .withKind(sentence.kind(), sentence.httpStatus());
 }
 
 // The HTTP status a failed reply failed with, 0 without one. A transfer that
@@ -69,7 +83,7 @@ int errorStatusOf(QNetworkReply *reply) {
 // status, 0 without one (connection, timeout), -1 for an answer that grew
 // over the limit - the same file would grow over it again.
 int failureStatusOf(QNetworkReply *reply) {
-    if (!reply->property(kTooLarge).toString().isEmpty()) {
+    if (reply->property(kTooLarge).isValid()) {
         return -1;
     }
     return errorStatusOf(reply);
@@ -83,7 +97,7 @@ struct GradioClient::DownloadBatch {
     QList<bool> arrived;
     int left = 0;
     int lost = 0;
-    QString firstError;
+    UiText firstError;
     FilesCallback done;
 };
 
@@ -261,19 +275,20 @@ bool GradioClient::waitOutStarting(int attempt, std::function<void()> again) {
     // (Gradio itself answers 503 when its queue is full - nothing was queued
     // then either, so the same wait fits)
     emit retrying(isHuggingFaceHost(_root)
-                      ? tr("The Space is starting (or its queue is full) - trying again in %1 s...").arg(seconds)
-                      : tr("The server is starting (or its queue is full) - trying again in %1 s...").arg(seconds));
+                      ? UiText::translate("GradioClient", "The Space is starting (or its queue is full) - trying again in %1 s...").arg(seconds)
+                      : UiText::translate("GradioClient", "The server is starting (or its queue is full) - trying again in %1 s...").arg(seconds));
     return true;
 }
 
-QString GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray &body) {
+UiText GradioClient::describeReplyError(QNetworkReply *reply, const QByteArray &body) {
     // Our own cancel() never gets here (the generation check drops it): an
     // abort is the transfer timeout or a download that grew too large.
     if (reply->error() == QNetworkReply::OperationCanceledError) {
-        const QString tooLarge = reply->property(kTooLarge).toString();
-        return !tooLarge.isEmpty()
-            ? tooLarge
-            : tr("No answer from the server for %1 s.").arg(kJsonTimeoutMs / 1000);
+        const QVariant tooLarge = reply->property(kTooLarge);
+        return tooLarge.isValid()
+            ? tooLarge.value<UiText>()
+            : UiText::translate("GradioClient", "No answer from the server for %1 s.").arg(kJsonTimeoutMs / 1000)
+                  .withKind(UiErrorKind::Timeout);
     }
     const int status = errorStatusOf(reply);
     // the host and the first bytes of the answer for the log - never the request or its headers
@@ -291,7 +306,7 @@ bool GradioClient::looksLikeHtml(const QByteArray &body) {
     return start.startsWith('<') || start.contains("<html") || start.contains("<!doctype");
 }
 
-QString GradioClient::errorText(int status, const QString &networkError, const QByteArray &body, bool tokenSent) {
+UiText GradioClient::errorText(int status, const QString &networkError, const QByteArray &body, bool tokenSent) {
     QString detail;
     const QJsonDocument doc = QJsonDocument::fromJson(body);
     if (doc.isObject()) {
@@ -305,32 +320,31 @@ QString GradioClient::errorText(int status, const QString &networkError, const Q
     if (detail.isEmpty() && !body.isEmpty() && !looksLikeHtml(body)) {
         detail = QString::fromUtf8(body.left(kMaxServerTextBytes));
     }
-    QString text;
+    UiText text;
     if (status <= 0) {
-        text = networkError.trimmed().isEmpty() ? tr("The connection failed.") : networkError.trimmed();
+        // Qt's own words about the failure: no template of ours
+        text = networkError.trimmed().isEmpty() ? UiText::translate("GradioClient", "The connection failed.")
+                                                : UiText::verbatim(networkError.trimmed());
     } else if (status == 401 || status == 403) {
         text = tokenSent
-            ? tr("HTTP %1 - the server refused the Hugging Face token (Settings > MIDI Models > Hugging Face "
+            ? UiText::translate("GradioClient", "HTTP %1 - the server refused the Hugging Face token (Settings > MIDI Models > Hugging Face "
                  "account: check the profile's token)").arg(status)
-            : tr("HTTP %1 - the server refuses access without a login").arg(status);
+            : UiText::translate("GradioClient", "HTTP %1 - the server refuses access without a login").arg(status);
     } else if (status == 404) {
-        text = tr("HTTP 404 - not found (check the server address; a Space that was renamed or deleted "
+        text = UiText::translate("GradioClient", "HTTP 404 - not found (check the server address; a Space that was renamed or deleted "
                   "answers this way too)");
     } else if (status == 429) {
-        text = tr("HTTP 429 - too many requests; wait a moment and try again");
+        text = UiText::translate("GradioClient", "HTTP 429 - too many requests; wait a moment and try again");
     } else if (status == 502 || status == 503 || status == 504) {
-        text = tr("HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake "
+        text = UiText::translate("GradioClient", "HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake "
                   "up); try again shortly").arg(status);
     } else if (status >= 500) {
-        text = tr("HTTP %1 - the server ran into an error of its own").arg(status);
+        text = UiText::translate("GradioClient", "HTTP %1 - the server ran into an error of its own").arg(status);
     } else {
-        text = QStringLiteral("HTTP %1").arg(status);
+        text = UiText::verbatim(QStringLiteral("HTTP %1").arg(status));
     }
-    const QString said = serverText(detail);
-    if (!said.isEmpty()) {
-        text += QStringLiteral(". ") + said;
-    }
-    return text;
+    text = status > 0 ? text.withKind(UiErrorKind::HttpStatus, status) : text.withKind(UiErrorKind::Network);
+    return withServerText(text, serverText(detail));
 }
 
 void GradioClient::getJson(const QUrl &url, JsonCallback done) {
@@ -345,7 +359,7 @@ void GradioClient::getJson(const QUrl &url, JsonCallback done) {
         }
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            const QString error = describeReplyError(reply, body);
+            const UiText error = describeReplyError(reply, body);
             noteFailure(failureStatusOf(reply), mentionsQuota(body));
             done(false, QJsonObject(), error);
             return;
@@ -353,10 +367,11 @@ void GradioClient::getJson(const QUrl &url, JsonCallback done) {
         const QJsonDocument doc = QJsonDocument::fromJson(body);
         if (!doc.isObject()) {
             noteFailure(-1);
-            done(false, QJsonObject(), tr("The server did not answer with JSON."));
+            done(false, QJsonObject(), UiText::translate("GradioClient", "The server did not answer with JSON.")
+                                           .withKind(UiErrorKind::Other));
             return;
         }
-        done(true, doc.object(), QString());
+        done(true, doc.object(), UiText());
     });
 }
 
@@ -364,11 +379,12 @@ void GradioClient::fetchConfig(JsonCallback done) {
     // Every run starts here. A root that download() would refuse is turned
     // down now and not after the generation, when the GPU time is spent.
     if (!acceptsFileUrl(_root, _root)) {
-        const QString error =
-            tr("The server address %1 cannot be used: a server on another computer needs an "
+        const UiText error =
+            UiText::translate("GradioClient", "The server address %1 cannot be used: a server on another computer needs an "
                "https address (plain http works only for a server on this computer, for "
                "example http://127.0.0.1:7860).")
-                .arg(_root.toDisplayString().left(120));
+                .arg(_root.toDisplayString().left(120))
+                .withKind(UiErrorKind::Other);
         const int gen = _generation;
         QMetaObject::invokeMethod(this, [this, gen, done, error]() {
             if (gen == _generation) {
@@ -383,7 +399,7 @@ void GradioClient::fetchConfig(JsonCallback done) {
 
 void GradioClient::fetchConfigAttempt(int attempt, JsonCallback done) {
     getJson(QUrl(baseOf(_root) + QStringLiteral("/config")),
-            [this, attempt, done](bool ok, const QJsonObject &config, const QString &error) {
+            [this, attempt, done](bool ok, const QJsonObject &config, const UiText &error) {
                 // A waking Space answers 503 until its app is up: the run waits
                 // for it instead of failing on the first answer.
                 if (!ok && waitOutStarting(attempt, [this, attempt, done]() { fetchConfigAttempt(attempt + 1, done); })) {
@@ -422,7 +438,7 @@ void GradioClient::uploadAttempt(const QByteArray &bytes, const QString &fileNam
         }
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            const QString error = describeReplyError(reply, body);
+            const UiText error = describeReplyError(reply, body);
             noteFailure(failureStatusOf(reply), mentionsQuota(body));
             // refused by a starting Space: nothing was stored, the same upload goes again
             if (waitOutStarting(attempt, [this, bytes, fileName, attempt, done]() {
@@ -433,7 +449,7 @@ void GradioClient::uploadAttempt(const QByteArray &bytes, const QString &fileNam
             done(false, QString(), error);
             return;
         }
-        QString error;
+        UiText error;
         const QString path = parseUploadResponse(body, &error);
         if (path.isEmpty()) {
             noteFailure(-1);
@@ -470,7 +486,7 @@ void GradioClient::joinAttempt(int fnIndex, const QJsonArray &data, const QStrin
         }
         const QByteArray answer = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            const QString error = describeReplyError(reply, answer);
+            const UiText error = describeReplyError(reply, answer);
             noteFailure(failureStatusOf(reply), mentionsQuota(answer));
             // A join refused with 503 queued nothing: the same call joins again
             // once the Space is up - no GPU time is spent twice.
@@ -485,11 +501,13 @@ void GradioClient::joinAttempt(int fnIndex, const QJsonArray &data, const QStrin
         const QString eventId =
             QJsonDocument::fromJson(answer).object().value(QStringLiteral("event_id")).toString();
         if (eventId.isEmpty()) {
-            const QString said = serverText(QString::fromUtf8(answer.left(kMaxServerTextBytes)));
+            const UiText said = serverText(QString::fromUtf8(answer.left(kMaxServerTextBytes)));
             noteFailure(-1, mentionsQuota(answer));
+            const UiErrorKind kind = mentionsQuota(answer) ? UiErrorKind::Quota : UiErrorKind::Other;
             done(false, QJsonArray(),
-                 said.isEmpty() ? tr("The Space did not accept the request.")
-                                : tr("The Space did not accept the request. %1").arg(said));
+                 (said.isEmpty() ? UiText::translate("GradioClient", "The Space did not accept the request.")
+                                 : UiText::translate("GradioClient", "The Space did not accept the request. %1").arg(said))
+                     .withKind(kind));
             return;
         }
         openStream(gen, sessionHash, eventId, onMessage, done);
@@ -566,8 +584,9 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
             noteFailure(-1);
             QMetaObject::invokeMethod(reply, "abort", Qt::QueuedConnection);
             done(false, QJsonArray(),
-                 tr("The server sent more than %1 MB without completing a message.")
-                     .arg(kMaxBodyBytes / (1024 * 1024)));
+                 UiText::translate("GradioClient", "The server sent more than %1 MB without completing a message.")
+                     .arg(kMaxBodyBytes / (1024 * 1024))
+                     .withKind(UiErrorKind::Other));
         }
     };
     connect(reply, &QNetworkReply::readyRead, this, [reply, state, pump]() {
@@ -631,17 +650,20 @@ void GradioClient::openStream(int generation, const QString &sessionHash, const 
         if (reply->error() != QNetworkReply::NoError
                 && reply->error() != QNetworkReply::OperationCanceledError) {
             // no HTTP error (that is answered above): the connection failed
-            const QString error = describeReplyError(reply, QByteArray());
+            const UiText error = describeReplyError(reply, QByteArray());
             noteFailure(failureStatusOf(reply));
             done(false, QJsonArray(), error);
         } else if (reply->error() == QNetworkReply::OperationCanceledError) {
             noteFailure(0);
             done(false, QJsonArray(),
-                 tr("The connection to the Space timed out (no data for %1 s).")
-                     .arg(kStreamInactivityMs / 1000));
+                 UiText::translate("GradioClient", "The connection to the Space timed out (no data for %1 s).")
+                     .arg(kStreamInactivityMs / 1000)
+                     .withKind(UiErrorKind::Timeout));
         } else {
             noteFailure(0);
-            done(false, QJsonArray(), tr("The Space closed the connection before the result arrived."));
+            done(false, QJsonArray(),
+                 UiText::translate("GradioClient", "The Space closed the connection before the result arrived.")
+                     .withKind(UiErrorKind::Network));
         }
     });
 }
@@ -653,12 +675,12 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
     // logon to whatever host it names - so the check comes before any request.
     if (!acceptsFileUrl(url, _root)) {
         // The address is the server's text like any other: short and marked.
-        const QString error =
-            tr("The server named a file address that is not fetched. Generated files are "
+        const UiText error =
+            UiText::translate("GradioClient", "The server named a file address that is not fetched. Generated files are "
                "fetched only over https from the server itself, or over http from a server on "
                "this computer. %1")
                 .arg(serverText(url.toDisplayString().left(120)))
-                .trimmed(); // an empty address leaves nothing to quote
+                .withKind(UiErrorKind::Other);
         QMetaObject::invokeMethod(this, [this, gen, done, error]() {
             if (gen == _generation) {
                 noteFailure(-1);
@@ -673,7 +695,9 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::SameOriginRedirectPolicy);
     QNetworkReply *reply = _nam->get(request);
-    limitBody(reply, tr("The file is larger than %1 MB.").arg(kMaxBodyBytes / (1024 * 1024)));
+    limitBody(reply, UiText::translate("GradioClient", "The file is larger than %1 MB.")
+                         .arg(kMaxBodyBytes / (1024 * 1024))
+                         .withKind(UiErrorKind::Other));
     trackReply(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, gen, done]() {
         reply->deleteLater();
@@ -682,12 +706,12 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
         }
         const QByteArray body = reply->readAll();
         if (reply->error() != QNetworkReply::NoError) {
-            const QString error = describeReplyError(reply, body);
+            const UiText error = describeReplyError(reply, body);
             noteFailure(failureStatusOf(reply), mentionsQuota(body));
             done(false, QByteArray(), error);
             return;
         }
-        done(true, body, QString());
+        done(true, body, UiText());
     });
 }
 
@@ -700,7 +724,7 @@ void GradioClient::downloadAll(const QList<QUrl> &urls, FilesCallback done) {
     batch->done = std::move(done);
     if (urls.isEmpty()) {
         // never from inside the call, like every other answer
-        later(0, [batch]() { batch->done(QList<QByteArray>(), 0, QString()); });
+        later(0, [batch]() { batch->done(QList<QByteArray>(), 0, UiText()); });
         return;
     }
     for (int i = 0; i < urls.size(); ++i) {
@@ -710,7 +734,7 @@ void GradioClient::downloadAll(const QList<QUrl> &urls, FilesCallback done) {
 
 void GradioClient::fetchForBatch(const std::shared_ptr<DownloadBatch> &batch, int index, int attempt) {
     download(batch->urls.at(index), [this, batch, index, attempt](bool ok, const QByteArray &bytes,
-                                                                 const QString &error) {
+                                                                 const UiText &error) {
         if (!ok) {
             // The files were made already (a run's GPU time is spent): a
             // download that failed in passing is worth another try.
@@ -809,15 +833,16 @@ QList<QByteArray> GradioClient::takeSseData(QByteArray &buffer) {
     return out;
 }
 
-QString GradioClient::parseUploadResponse(const QByteArray &body, QString *error) {
+QString GradioClient::parseUploadResponse(const QByteArray &body, UiText *error) {
     const QJsonDocument doc = QJsonDocument::fromJson(body);
     if (doc.isArray() && !doc.array().isEmpty() && doc.array().first().isString()) {
         return doc.array().first().toString();
     }
     if (error) {
-        const QString said = serverText(QString::fromUtf8(body.left(kMaxServerTextBytes)));
-        *error = said.isEmpty() ? tr("Unexpected upload answer.")
-                                : tr("Unexpected upload answer. %1").arg(said);
+        const UiText said = serverText(QString::fromUtf8(body.left(kMaxServerTextBytes)));
+        *error = (said.isEmpty() ? UiText::translate("GradioClient", "Unexpected upload answer.")
+                                 : UiText::translate("GradioClient", "Unexpected upload answer. %1").arg(said))
+                     .withKind(UiErrorKind::Other);
     }
     return QString();
 }
@@ -838,28 +863,32 @@ GradioClient::Completion GradioClient::interpretMessage(const QJsonObject &msg,
             c.data = output.value(QStringLiteral("data")).toArray();
         } else {
             const QString raw = output.value(QStringLiteral("error")).toString();
-            const QString said = serverText(raw);
+            const UiText said = serverText(raw);
             // Decided here, on the server's own words or on the missing message -
             // never on the sentence below, which is translated (Phase 54, D2).
             c.quota = said.isEmpty() || mentionsQuota(raw);
-            c.error = said.isEmpty()
-                ? tr("The Space reported an error without a message (a wrong "
+            c.error = (said.isEmpty()
+                ? UiText::translate("GradioClient", "The Space reported an error without a message (a wrong "
                      "input or an exhausted GPU quota are the usual causes).")
-                : tr("The Space reported an error. %1").arg(said);
+                : UiText::translate("GradioClient", "The Space reported an error. %1").arg(said))
+                .withKind(c.quota ? UiErrorKind::Quota : UiErrorKind::Other);
         }
     } else if (kind == QLatin1String("close_stream")) {
         c.finished = true;
-        c.error = tr("The Space closed the stream before the result arrived.");
+        c.error = UiText::translate("GradioClient", "The Space closed the stream before the result arrived.")
+                      .withKind(UiErrorKind::Network);
     } else if (kind == QLatin1String("unexpected_error")) {
         c.finished = true;
         const QString raw = msg.value(QStringLiteral("message")).toString();
-        const QString said = serverText(raw);
+        const UiText said = serverText(raw);
         c.quota = mentionsQuota(raw);
-        c.error = said.isEmpty() ? tr("The Space reported an unexpected error.")
-                                 : tr("The Space reported an unexpected error. %1").arg(said);
+        c.error = (said.isEmpty() ? UiText::translate("GradioClient", "The Space reported an unexpected error.")
+                                  : UiText::translate("GradioClient", "The Space reported an unexpected error. %1").arg(said))
+                      .withKind(c.quota ? UiErrorKind::Quota : UiErrorKind::Other);
     } else if (kind == QLatin1String("server_stopped")) {
         c.finished = true;
-        c.error = tr("The Space stopped (restart or sleep). Try again in a minute.");
+        c.error = UiText::translate("GradioClient", "The Space stopped (restart or sleep). Try again in a minute.")
+                      .withKind(UiErrorKind::Network);
     }
     return c;
 }
@@ -1067,7 +1096,7 @@ QUrl GradioClient::rootFromUserInput(const QString &text) {
     return url;
 }
 
-QString GradioClient::serverText(const QString &text) {
+UiText GradioClient::serverText(const QString &text) {
     QString clean;
     clean.reserve(qMin(text.size(), qsizetype(kMaxServerTextChars)) + 2);
     // Line breaks, control and format characters become single spaces: one
@@ -1104,10 +1133,10 @@ QString GradioClient::serverText(const QString &text) {
     }
     clean = clean.trimmed();
     if (clean.isEmpty()) {
-        return QString();
+        return UiText();
     }
     if (cut) {
         clean += QStringLiteral("...");
     }
-    return tr("Server text: \"%1\"").arg(clean);
+    return UiText::translate("GradioClient", "Server text: \"%1\"").arg(clean);
 }

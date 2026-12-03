@@ -75,7 +75,7 @@ MidiComposerBackend::MidiComposerBackend(QObject *parent)
     _client->setRootUrl(QUrl(QString::fromLatin1(kDefaultUrl)));
     _lookup->setRootUrl(_client->rootUrl());
     // a run that waits for a waking Space says so instead of looking stuck
-    connect(_client, &GradioClient::retrying, this, [this](const QString &text) {
+    connect(_client, &GradioClient::retrying, this, [this](const UiText &text) {
         if (_running) {
             emit statusChanged(text);
         }
@@ -128,13 +128,13 @@ MidiComposerBackend::Schema MidiComposerBackend::parseSchema(const QJsonObject &
     s.fnRun = GradioClient::fnIndexOf(config, QStringLiteral("run"));
     s.fnFinish = GradioClient::fnIndexOf(config, QStringLiteral("finish_run"));
     if (s.fnCompose < 0 || s.fnContinue < 0 || s.fnRun < 0 || s.fnFinish < 0) {
-        s.error = tr("The Space no longer offers the expected functions "
+        s.error = UiText::translate("MidiComposerBackend", "The Space no longer offers the expected functions "
                      "(lambda, lambda_1, run, finish_run) - its API has changed.");
         return s;
     }
     const QList<QJsonObject> inputs = GradioClient::inputComponentsOf(config, s.fnRun);
     if (inputs.size() != kRunInputCount) {
-        s.error = tr("The Space's generate function has changed (%1 inputs, expected %2).")
+        s.error = UiText::translate("MidiComposerBackend", "The Space's generate function has changed (%1 inputs, expected %2).")
                       .arg(inputs.size()).arg(kRunInputCount);
         return s;
     }
@@ -142,15 +142,15 @@ MidiComposerBackend::Schema MidiComposerBackend::parseSchema(const QJsonObject &
         const QString type = inputs[i].value(QStringLiteral("type")).toString();
         if (type != QLatin1String(kRunInputTypes[i])) {
             // The type name is the server's text: a short piece of it is enough.
-            s.error = tr("The Space's generate function has changed (input %1 is a %2, "
+            s.error = UiText::translate("MidiComposerBackend", "The Space's generate function has changed (input %1 is a %2, "
                          "expected a %3).")
-                          .arg(i).arg(type.simplified().left(40), QLatin1String(kRunInputTypes[i]));
+                          .arg(i).arg(type.simplified().left(40)).arg(QString::fromLatin1(kRunInputTypes[i]));
             return s;
         }
     }
     const QList<QJsonObject> finishInputs = GradioClient::inputComponentsOf(config, s.fnFinish);
     if (finishInputs.size() != 2) {
-        s.error = tr("The Space's result function has changed (%1 inputs, expected 2).")
+        s.error = UiText::translate("MidiComposerBackend", "The Space's result function has changed (%1 inputs, expected 2).")
                       .arg(finishInputs.size());
         return s;
     }
@@ -160,7 +160,7 @@ MidiComposerBackend::Schema MidiComposerBackend::parseSchema(const QJsonObject &
     bool finishListed = false;
     s.finishFiles = GradioClient::fileOutputsOf(config, s.fnFinish, &finishListed);
     if (finishListed && s.finishFiles.isEmpty()) {
-        s.error = tr("The Space's result function has changed (it returns no files).");
+        s.error = UiText::translate("MidiComposerBackend", "The Space's result function has changed (it returns no files).");
         return s;
     }
     bool runListed = false;
@@ -189,7 +189,7 @@ MidiComposerBackend::Schema MidiComposerBackend::parseSchema(const QJsonObject &
     s.maxPromptEvents = maximumOf(inputs[11], 512);
     s.maxGenerateEvents = maximumOf(inputs[18], 1024);
     if (s.models.isEmpty()) {
-        s.error = tr("The Space lists no models.");
+        s.error = UiText::translate("MidiComposerBackend", "The Space lists no models.");
         return s;
     }
     s.valid = true;
@@ -301,7 +301,7 @@ QString MidiComposerBackend::normalizeKey(const QString &key) {
     return out + m.captured(3);
 }
 
-QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
+UiText MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
     // The names come from the server's /config: an error text carries a
     // bounded piece of the list, never all of an oversized one.
     auto listed = [](const QStringList &values) {
@@ -313,14 +313,14 @@ QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
         return text;
     };
     if (!r.model.isEmpty() && !s.models.contains(r.model)) {
-        return tr("Unknown model \"%1\". Models: %2.").arg(r.model, listed(s.models));
+        return UiText::translate("MidiComposerBackend", "Unknown model \"%1\". Models: %2.").arg(r.model).arg(listed(s.models));
     }
     if (r.mode != Mode::Compose) {
-        return QString();
+        return UiText();
     }
     for (int program : r.instrumentPrograms) {
         if (program < 0 || program >= s.instruments.size()) {
-            return tr("Instrument program %1 is out of range (0-%2, General MIDI order).")
+            return UiText::translate("MidiComposerBackend", "Instrument program %1 is out of range (0-%2, General MIDI order).")
                 .arg(program).arg(s.instruments.size() - 1);
         }
         const QString name = s.instruments.at(program);
@@ -330,33 +330,33 @@ QString MidiComposerBackend::resolveRequest(Request &r, const Schema &s) {
     }
     r.instrumentPrograms.clear();
     if (r.instruments.size() > 15) {
-        return tr("At most 15 instruments (got %1).").arg(r.instruments.size());
+        return UiText::translate("MidiComposerBackend", "At most 15 instruments (got %1).").arg(r.instruments.size());
     }
     for (const QString &name : r.instruments) {
         if (!s.instruments.contains(name)) {
-            return tr("Unknown instrument \"%1\".").arg(name);
+            return UiText::translate("MidiComposerBackend", "Unknown instrument \"%1\".").arg(name);
         }
     }
     if (!s.drumKits.isEmpty() && !s.drumKits.contains(r.drumKit)) {
-        return tr("Unknown drum kit \"%1\". Drum kits: %2.").arg(r.drumKit, listed(s.drumKits));
+        return UiText::translate("MidiComposerBackend", "Unknown drum kit \"%1\". Drum kits: %2.").arg(r.drumKit).arg(listed(s.drumKits));
     }
     if (!s.timeSignatures.isEmpty() && !s.timeSignatures.contains(r.timeSignature)) {
-        return tr("Unknown time signature \"%1\". Accepted: %2.")
-            .arg(r.timeSignature, listed(s.timeSignatures));
+        return UiText::translate("MidiComposerBackend", "Unknown time signature \"%1\". Accepted: %2.")
+            .arg(r.timeSignature).arg(listed(s.timeSignatures));
     }
     if (!s.keySignatures.isEmpty() && !s.keySignatures.contains(r.keySignature)) {
-        return tr("Unknown key \"%1\". Accepted: %2.").arg(r.keySignature, listed(s.keySignatures));
+        return UiText::translate("MidiComposerBackend", "Unknown key \"%1\". Accepted: %2.").arg(r.keySignature).arg(listed(s.keySignatures));
     }
-    return QString();
+    return UiText();
 }
 
-void MidiComposerBackend::loadSchema(std::function<void(bool, const QString &)> done) {
+void MidiComposerBackend::loadSchema(std::function<void(bool, const UiText &)> done) {
     readSchema(_lookup, std::move(done));
 }
 
-void MidiComposerBackend::readSchema(GradioClient *client, std::function<void(bool, const QString &)> done) {
+void MidiComposerBackend::readSchema(GradioClient *client, std::function<void(bool, const UiText &)> done) {
     const QUrl asked = client->rootUrl();
-    client->fetchConfig([this, client, asked, done](bool ok, const QJsonObject &config, const QString &error) {
+    client->fetchConfig([this, client, asked, done](bool ok, const QJsonObject &config, const UiText &error) {
         if (client->rootUrl() != asked) {
             // The server was changed while its configuration was on the way:
             // the old server's schema must not stand for the new one. Dropped
@@ -364,7 +364,8 @@ void MidiComposerBackend::readSchema(GradioClient *client, std::function<void(bo
             return;
         }
         if (!ok) {
-            done(false, tr("Could not read the Space's configuration: %1").arg(error));
+            done(false, UiText::translate("MidiComposerBackend", "Could not read the Space's configuration: %1").arg(error)
+                            .withKind(error.kind(), error.httpStatus()));
             return;
         }
         const Schema schema = parseSchema(config);
@@ -388,10 +389,10 @@ void MidiComposerBackend::start(const Request &request) {
     _running = true;
     _timer.start();
     emit progressChanged(-1);
-    emit statusChanged(tr("Reading the Space's configuration..."));
+    emit statusChanged(UiText::translate("MidiComposerBackend", "Reading the Space's configuration..."));
     // The schema is re-read for every session: a Space can be updated any
     // time, and the positional inputs make a stale schema a silent failure.
-    readSchema(_client, [this, request](bool ok, const QString &error) {
+    readSchema(_client, [this, request](bool ok, const UiText &error) {
         if (!_running) {
             return;
         }
@@ -405,7 +406,7 @@ void MidiComposerBackend::start(const Request &request) {
 
 void MidiComposerBackend::runSession(const Request &requestIn) {
     Request request = requestIn;
-    const QString invalid = resolveRequest(request, _schema);
+    const UiText invalid = resolveRequest(request, _schema);
     if (!invalid.isEmpty()) {
         fail(invalid);
         return;
@@ -415,11 +416,11 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
     const bool compose = request.mode == Mode::Compose;
 
     auto runAndFinish = [this, request](const QString &promptPath) {
-        emit statusChanged(tr("Waiting for the GPU..."));
+        emit statusChanged(UiText::translate("MidiComposerBackend", "Waiting for the GPU..."));
         _client->predict(
             _schema.fnRun, buildRunData(request, _schema, promptPath), _session,
             [this](const QJsonObject &msg) { onQueueMessage(msg); },
-            [this, request](bool ok, const QJsonArray &runData, const QString &error) {
+            [this, request](bool ok, const QJsonArray &runData, const UiText &error) {
                 if (!_running) {
                     return;
                 }
@@ -433,7 +434,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
                 if (seedAt >= 0 && runData.size() > seedAt && runData.at(seedAt).isDouble()) {
                     _seed = qint64(runData.at(seedAt).toDouble());
                 }
-                emit statusChanged(tr("Collecting the variants..."));
+                emit statusChanged(UiText::translate("MidiComposerBackend", "Collecting the variants..."));
                 collectVariants(request.model.isEmpty() ? _schema.defaultModel : request.model, 0);
             });
     };
@@ -442,7 +443,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
         _client->predict(compose ? _schema.fnCompose : _schema.fnContinue, QJsonArray(), _session,
                          nullptr,
                          [this, runAndFinish, promptPath](bool ok, const QJsonArray &,
-                                                          const QString &error) {
+                                                          const UiText &error) {
                              if (!_running) {
                                  return;
                              }
@@ -459,17 +460,19 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
         return;
     }
     if (request.promptSmf.isEmpty()) {
-        fail(tr("There is no prompt material to continue."));
+        fail(UiText::translate("MidiComposerBackend", "There is no prompt material to continue."));
         return;
     }
-    emit statusChanged(tr("Uploading the prompt..."));
+    emit statusChanged(UiText::translate("MidiComposerBackend", "Uploading the prompt..."));
     _client->upload(request.promptSmf, QStringLiteral("prompt.mid"),
-                    [this, setModeThenRun](bool ok, const QString &path, const QString &error) {
+                    [this, setModeThenRun](bool ok, const QString &path, const UiText &error) {
                         if (!_running) {
                             return;
                         }
                         if (!ok) {
-                            fail(tr("Upload failed: %1").arg(error), _client->failureIsQuota());
+                            fail(UiText::translate("MidiComposerBackend", "Upload failed: %1").arg(error)
+                                     .withKind(error.kind(), error.httpStatus()),
+                                 _client->failureIsQuota());
                             return;
                         }
                         setModeThenRun(path);
@@ -479,7 +482,7 @@ void MidiComposerBackend::runSession(const Request &requestIn) {
 void MidiComposerBackend::collectVariants(const QString &model, int attempt) {
     _client->predict(
         _schema.fnFinish, QJsonArray{model, QJsonValue::Null}, _session, nullptr,
-        [this, model, attempt](bool ok, const QJsonArray &data, const QString &error) {
+        [this, model, attempt](bool ok, const QJsonArray &data, const UiText &error) {
             if (!_running) {
                 return;
             }
@@ -492,7 +495,7 @@ void MidiComposerBackend::collectVariants(const QString &model, int attempt) {
                 if (delay >= 0) {
                     qCInfo(generatorLog).noquote() << "space: finish_run failed (status" << _client->failureStatus()
                                                    << ") - try" << attempt + 2 << "in" << delay << "ms";
-                    emit statusChanged(tr("Collecting the variants failed - trying again in %1 s...")
+                    emit statusChanged(UiText::translate("MidiComposerBackend", "Collecting the variants failed - trying again in %1 s...")
                                            .arg(qMax(1, delay / 1000)));
                     _client->later(delay, [this, model, attempt]() {
                         if (_running) {
@@ -506,10 +509,10 @@ void MidiComposerBackend::collectVariants(const QString &model, int attempt) {
             }
             const QList<QUrl> urls = resultFiles(data, _schema, _client->rootUrl(), _client->apiPrefix());
             if (urls.isEmpty()) {
-                fail(tr("The Space returned no MIDI files."));
+                fail(UiText::translate("MidiComposerBackend", "The Space returned no MIDI files."));
                 return;
             }
-            emit statusChanged(tr("Downloading %1 variants...").arg(urls.size()));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "Downloading %1 variants...").arg(urls.size()));
             downloadAll(urls);
         });
 }
@@ -520,18 +523,18 @@ void MidiComposerBackend::onQueueMessage(const QJsonObject &msg) {
         const int rank = msg.value(QStringLiteral("rank")).toInt();
         const int size = msg.value(QStringLiteral("queue_size")).toInt();
         if (rank > 0) {
-            emit statusChanged(tr("Queued: position %1 of %2...").arg(rank + 1).arg(size));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "Queued: position %1 of %2...").arg(rank + 1).arg(size));
         } else {
-            emit statusChanged(tr("Waiting for the GPU..."));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "Waiting for the GPU..."));
         }
     } else if (kind == QLatin1String("process_starts")) {
-        emit statusChanged(tr("Generating..."));
+        emit statusChanged(UiText::translate("MidiComposerBackend", "Generating..."));
     } else if (kind == QLatin1String("process_generating")) {
         const int p = progressPercent(
             msg.value(QStringLiteral("output")).toObject().value(QStringLiteral("data")).toArray());
         if (p >= 0) {
             emit progressChanged(p);
-            emit statusChanged(tr("Generating... %1 %").arg(p));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "Generating... %1 %").arg(p));
         }
     }
 }
@@ -569,33 +572,35 @@ void MidiComposerBackend::downloadAll(const QList<QUrl> &urls) {
     // after a failure in passing, and kept in their order. The run's GPU time
     // is spent by now: when only some arrive, the run ends with those.
     const int wanted = int(urls.size());
-    _client->downloadAll(urls, [this, wanted](const QList<QByteArray> &files, int lost, const QString &firstError) {
+    _client->downloadAll(urls, [this, wanted](const QList<QByteArray> &files, int lost, const UiText &firstError) {
         if (!_running) {
             return;
         }
         if (files.isEmpty()) {
-            fail(tr("Download failed: %1").arg(firstError));
+            fail(UiText::translate("MidiComposerBackend", "Download failed: %1").arg(firstError)
+                     .withKind(firstError.kind(), firstError.httpStatus()));
             return;
         }
         _running = false;
         emit progressChanged(100);
         if (lost > 0) {
             qCWarning(generatorLog).noquote() << "space:" << lost << "of" << wanted
-                                              << "variant downloads failed -" << firstError.left(200);
+                                              << "variant downloads failed -" << firstError.english().left(200);
             // one pass: a "%" in the server's error text must not take a number meant for the sentence
-            emit statusChanged(tr("%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
-                                   .arg(QString::number(lost), QString::number(wanted), firstError,
-                                        QString::number(files.size())));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
+                                   .arg(lost).arg(wanted).arg(firstError).arg(int(files.size())));
         }
         emit finished(files, _timer.elapsed(), _seed);
     });
 }
 
-void MidiComposerBackend::fail(const QString &error, bool quota) {
+void MidiComposerBackend::fail(const UiText &error, bool quota) {
     _failedForQuota = quota; // read before cancel(): a later request's end changes the client's flag
     _running = false;
     _client->cancel();
-    emit failed(error);
+    // the kind says it, not the wording (Phase 54): a quota is a quota
+    emit failed(quota ? error.withKind(UiErrorKind::Quota)
+                      : error.kind() == UiErrorKind::None ? error.withKind(UiErrorKind::Other) : error);
 }
 
 void MidiComposerBackend::cancel() {

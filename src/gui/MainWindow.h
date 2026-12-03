@@ -56,6 +56,7 @@ class DocumentManager;
 class Document;
 class AutoSaveScheduler;
 class UntitledBackupStore;
+class UiText;
 
 #ifdef FLUIDSYNTH_SUPPORT
 struct ExportOptions;
@@ -175,10 +176,11 @@ public:
      * \brief MidiCreator: opens generated MIDI as a
      *        new untitled tab (the cloneCurrentDocument() pattern).
      * \return The new document, or nullptr with \a error set - no message
-     *         box: agent and MCP calls land here too.
+     *         box: agent and MCP calls land here too (english() for them,
+     *         display() for a widget).
      */
     MidiFile *openGeneratedDocument(const QByteArray &smf, const QString &title,
-                                    QString *error = nullptr, const QString &model = QString());
+                                    UiText *error = nullptr, const QString &model = QString());
     /** The title its tab shows (a generated or transcribed document has one of
      *  its own while it has no file yet); else documentTabTitle(). */
     QString documentShownTitle(MidiFile *f) const;
@@ -220,7 +222,8 @@ public:
     /** \brief Empty, or the sentence that says why the generator features
      *         (MidiCreator, Song Plan, Transcribe, Creator mode) are refused
      *         right now: a live collaboration session is running. For the
-     *         surfaces that only know this window (the piano roll's menus). */
+     *         surfaces that only know this window (the piano roll's menus):
+     *         shown only. */
     QString generatorRefusal() const;
 
     /** \brief \a document is a transcription: the Transcribe tab's last result,

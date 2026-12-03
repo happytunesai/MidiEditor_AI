@@ -192,7 +192,7 @@ bool TentativePlacement::stepOnTop() const {
     return _file->changeMarks() == _marks && depth == _depth;
 }
 
-int TentativePlacement::place(MidiFile *file, int variant, const QString &label, int clearFrom, int clearTo,
+int TentativePlacement::place(MidiFile *file, int variant, const UiText &label, int clearFrom, int clearTo,
                               const QSet<int> &clearChannels, const std::function<int()> &fill) {
     takeBack(); // one variant at a time
     if (!file || !fill) {
@@ -321,7 +321,7 @@ int TentativePlacement::place(MidiFile *file, int variant, const QString &label,
     _file = file;
     _placed = true;
     _variant = variant;
-    _label = _step ? _step->name() : UiText::verbatim(label); // a single step keeps the name it was recorded with
+    _label = _step ? _step->name() : label; // a single step keeps the name it was recorded with
     _stepId = _step ? _step->id() : 0;
     _inserted = inserted;
     _removed = removed;
@@ -541,7 +541,7 @@ bool TentativePlacement::anyInDocument(const MidiFile *file) {
 
 // ---- GrowingUndoStep ------------------------------------------------------------------------
 
-void GrowingUndoStep::start(MidiFile *file, const QString &label, bool stepIsLast) {
+void GrowingUndoStep::start(MidiFile *file, const UiText &label, bool stepIsLast) {
     clear();
     if (!file) {
         return;
@@ -602,7 +602,7 @@ int GrowingUndoStep::add(const std::function<int()> &part, bool *joined) {
 
 void GrowingUndoStep::clear() {
     _file = nullptr;
-    _label.clear();
+    _label = UiText();
     _hasStep = false;
     _stepId = 0;
     _depth = 0;

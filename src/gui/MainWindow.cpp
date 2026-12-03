@@ -2143,7 +2143,7 @@ void MainWindow::updateFileDropOverlay(const QMimeData *mime, const QPoint &wind
         ok = false;
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
     } else if (TranscribeService::isAudioFile(path)) {
-        const QString reason = TranscribeService::unreadableReason(path);
+        const QString reason = TranscribeService::unreadableReason(path).display();
         if (reason.isEmpty()) {
             title = tr("Drop to transcribe");
             detail = name + QStringLiteral("\n\n") + tr("The recording goes to the Transcribe tab.");
@@ -4155,11 +4155,11 @@ void MainWindow::cloneCurrentDocument() {
 static const char *const kGeneratedBy = "generatedBy";
 
 MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &title,
-                                            QString *error, const QString &model) {
+                                            UiText *error, const QString &model) {
     // Same round trip as cloneCurrentDocument(): temp .mid -> MidiFile ->
     // untitled, unsaved tab the user saves explicitly.
     if (_shuttingDown) {
-        if (error) *error = tr("The editor is shutting down.");
+        if (error) *error = UiText::translate("MainWindow", "The editor is shutting down.");
         return nullptr;
     }
     // A live collaboration session stays on its one document: the tab strips
@@ -4168,7 +4168,7 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString
     // tab. Every caller keeps its result (a variant, a transcription) and can
     // open it after the session.
     if (_collabTabsLocked || collabLiveActive()) {
-        if (error) *error = tr("A live collaboration session keeps the editor on one document - the "
+        if (error) *error = UiText::translate("MainWindow", "A live collaboration session keeps the editor on one document - the "
                                "result can be opened as a tab when the session has ended.");
         return nullptr;
     }
@@ -4176,7 +4176,7 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString
     // editor window writes in the same millisecond.
     MidiFile *generated = MidiFile::fromSmf(smf);
     if (!generated) {
-        if (error) *error = tr("The generated file could not be read.");
+        if (error) *error = UiText::translate("MainWindow", "The generated file could not be read.");
         return nullptr;
     }
     generated->setPath(QString());
@@ -4200,7 +4200,7 @@ MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString
 }
 
 QString MainWindow::generatorRefusal() const {
-    return GeneratorService::instance()->liveSessionRefusal();
+    return GeneratorService::instance()->liveSessionRefusal().display();
 }
 
 void MainWindow::settleGeneratorForLiveSession() {
@@ -4216,7 +4216,7 @@ void MainWindow::settleGeneratorForLiveSession() {
     bool ended = false;
     CreatorSession *creator = CreatorSession::instance();
     if (creator->isWaitingForPick()) {
-        QString ignored;
+        UiText ignored;
         ended = creator->discard(&ignored);
     } else if (creator->isBusy()) {
         // Its model is still writing: the variants would be placed for

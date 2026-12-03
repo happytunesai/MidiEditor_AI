@@ -78,9 +78,17 @@ int ticksPerBar(MidiFile *song, const SongPlan::Plan &plan);
  *  \a leftOutPrograms (may be null) gets the programs of parts with notes in
  *  the section that no band track takes. Returns the notes placed. */
 int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
-                  const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
+                  const QHash<int, MidiTrack *> &tracks, int start, int end, const UiText &label,
                   int entryTick = 0, const QSet<int> &onlyChannels = {}, QList<int> *leftOutPrograms = nullptr,
                   bool rangeReplaced = false);
+/** placeComposed() with a plain undo step name (UiText::verbatim). */
+inline int placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
+                         const QHash<int, MidiTrack *> &tracks, int start, int end, const QString &label,
+                         int entryTick = 0, const QSet<int> &onlyChannels = {},
+                         QList<int> *leftOutPrograms = nullptr, bool rangeReplaced = false) {
+    return placeComposed(song, variant, layout, tracks, start, end, UiText::verbatim(label), entryTick, onlyChannels,
+                         leftOutPrograms, rangeReplaced);
+}
 
 /** The channels of a COMPOSE variant (its own numbers, as its analysis has
  *  them) that placeComposed() puts into the song with the same \a layout and
@@ -99,8 +107,16 @@ QSet<int> composedChannels(const GeneratedSplice::Analysis &variant, const BandL
  *  fall silent). */
 int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                       const MidiSnippet::Result &prompt, const QHash<int, MidiTrack *> &tracks,
-                      int start, int end, const QString &label, int shift = 0,
+                      int start, int end, const UiText &label, int shift = 0,
                       const QSet<int> &onlyChannels = {}, bool rangeReplaced = false);
+/** placeContinuation() with a plain undo step name (UiText::verbatim). */
+inline int placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
+                             const MidiSnippet::Result &prompt, const QHash<int, MidiTrack *> &tracks,
+                             int start, int end, const QString &label, int shift = 0,
+                             const QSet<int> &onlyChannels = {}, bool rangeReplaced = false) {
+    return placeContinuation(song, plan, prompt, tracks, start, end, UiText::verbatim(label), shift, onlyChannels,
+                             rangeReplaced);
+}
 
 /** Pitch classes of the pitched notes (not channel 9, nor \a exceptChannels)
  *  sounding in [from, to), weighted by their duration inside the range - a
@@ -111,22 +127,37 @@ QVector<double> pitchClassProfile(MidiFile *song, int from, int to, const QSet<i
 /** Copies the notes starting in [from, to) to \a at (same tracks and
  *  channels); pitched notes transposed by \a transpose semitones.
  *  \a onlyChannels, when not empty: the notes of these channels only. */
-int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const QString &label,
+int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const UiText &label,
                   const QSet<int> &onlyChannels = {});
+/** repeatSection() with a plain undo step name (UiText::verbatim). */
+inline int repeatSection(MidiFile *song, int from, int to, int at, int transpose, const QString &label,
+                         const QSet<int> &onlyChannels = {}) {
+    return repeatSection(song, from, to, at, transpose, UiText::verbatim(label), onlyChannels);
+}
 
 /** Section markers (tick, name) on the first track, one undo step; returns
  *  how many (0: no step recorded). The Song Builder adds each section's
  *  marker into that section's own undo step (GrowingUndoStep). */
-int addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label);
+int addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const UiText &label);
+/** addMarkers() with a plain undo step name (UiText::verbatim). */
+inline int addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers, const QString &label) {
+    return addMarkers(song, markers, UiText::verbatim(label));
+}
 
 /** Removes the notes (channels 0-15, or only \a onlyChannels) that START in
  *  [from, to) - their note-offs go with them; a note that ends at \a from
  *  stays. One undo step; \a beforeRemoval sees the notes inside that step
  *  first (e.g. to take them out of a selection). Returns the notes removed
  *  (0: no step recorded). */
-int removeNotes(MidiFile *song, int from, int to, const QString &label,
+int removeNotes(MidiFile *song, int from, int to, const UiText &label,
                 const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval = {},
                 const QSet<int> &onlyChannels = {});
+/** removeNotes() with a plain undo step name (UiText::verbatim). */
+inline int removeNotes(MidiFile *song, int from, int to, const QString &label,
+                       const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval = {},
+                       const QSet<int> &onlyChannels = {}) {
+    return removeNotes(song, from, to, UiText::verbatim(label), beforeRemoval, onlyChannels);
+}
 
 /** How many notes (channels 0-15, or only \a onlyChannels) start in [from, to). */
 int notesStartingIn(MidiFile *song, int from, int to, const QSet<int> &onlyChannels = {});

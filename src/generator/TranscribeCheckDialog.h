@@ -16,6 +16,8 @@
  * ends. Closing it while it listens cancels the listening (without waiting).
  */
 
+#include "../UiText.h"
+
 #include <QDialog>
 #include <QJsonObject>
 #include <QList>
@@ -57,11 +59,13 @@ private:
     void fillTracks(int trackIndex);
     void browse();
     void start();
-    void finish(const QJsonObject &result);
+    /** \a shown: the error or why nothing was changed, for a person (the
+     *  answer itself is written for a tool, in English). */
+    void finish(const QJsonObject &result, const UiText &shown);
     void updateUi();
     void setStatus(const QString &text, bool error = false);
     /** The answer of TranscribeCheck::run() as text for people. */
-    static QString reportHtml(const QJsonObject &r);
+    static QString reportHtml(const QJsonObject &r, const UiText &notEdited, bool untitled);
 
     MainWindow *_mainWindow = nullptr;
     QPointer<MidiFile> _document;

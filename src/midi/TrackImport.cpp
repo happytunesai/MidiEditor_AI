@@ -115,7 +115,7 @@ void resolveSamePitch(MidiChannel *channel, const QList<QPair<MidiEvent *, MidiT
 
 } // namespace
 
-int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const QString &label,
+int TrackImport::apply(MidiFile *dst, const QVector<Track> &tracks, const UiText &label,
                        const std::function<int(int)> &tickMap,
                        const std::function<int(MidiEvent *)> &channelMap,
                        const std::function<void(MidiEvent *)> &adjust, const Options &options) {

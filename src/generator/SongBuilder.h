@@ -85,7 +85,7 @@ public:
         /** Bars at the section's end that more runs wrote after the variant. */
         int filledBars = 0;
         int fillRuns = 0;  ///< the runs that added notes there
-        QString how;   ///< "compose v5 - AI: strong anthem melody", "repeat of Chorus (+2)"
+        UiText how;    ///< "compose v5 - AI: strong anthem melody", "repeat of Chorus (+2)"
     };
 
     /** How a plan is built. */
@@ -109,9 +109,9 @@ public:
      *  MidiPilot) - the tab's planner view shows it. 0 = refused (another
      *  plan request runs, no description, no language model): \a error says
      *  why, and no signal is sent. */
-    int requestPlan(const SongPlan::Brief &brief, const QString &source, QString *error);
+    int requestPlan(const SongPlan::Brief &brief, const QString &source, UiText *error);
     /** Asks it to change \a planJson as \a instruction says; as requestPlan(). */
-    int refinePlan(const QString &planJson, const QString &instruction, const QString &source, QString *error);
+    int refinePlan(const QString &planJson, const QString &instruction, const QString &source, UiText *error);
     /** Ends the running plan request (\a requestId 0: whichever runs, else
      *  only that one) - at once, without waiting for the network: the reply
      *  is aborted and planCancelled() is sent. False when there was none. */
@@ -183,13 +183,13 @@ public:
 
     /** Builds \a plan into a new tab. */
     bool start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
-               const QString &source, QString *error);
+               const QString &source, UiText *error);
     /** Continues a stopped or failed build at the section where it stopped,
      *  with the build's own plan. \a options (null = the build's own): the
      *  MIDI model, the picker, weirdness, accuracy, style and exclude to go on
      *  with - after a quota stop the next sections can come from a model on
      *  this PC. The new MIDI model is checked as start() checks it. */
-    bool resume(QString *error, const Options *options = nullptr);
+    bool resume(UiText *error, const Options *options = nullptr);
     /** Stops at once: the section being generated is dropped, and resume()
      *  generates it again. Variants that are complete stay: stopped while the
      *  language model picks, resume() asks it again; a waiting pick's variant
@@ -225,14 +225,14 @@ public:
     int placedNotes(int variant) const override;
     /** Puts \a variant into the song for listening, exactly as it would be
      *  used; 0 = it has nothing for the section's band. */
-    int previewVariant(int variant, QString *error) override;
+    int previewVariant(int variant, UiText *error) override;
     /** Keeps \a variant for the section; the build goes on. */
-    bool choose(int variant, QString *error) override;
+    bool choose(int variant, UiText *error) override;
     /** New variants for the waiting section. */
-    bool generateAgain(QString *error) override;
+    bool generateAgain(UiText *error) override;
     /** The score (or with aiPicks the language model) picks this section and
      *  the rest - the build no longer waits. */
-    bool handOver(QString *error) override;
+    bool handOver(UiText *error) override;
 
 signals:
     /** A section waits for the user's pick (pickOffer()). */
@@ -258,18 +258,20 @@ signals:
      *  parse() had to correct in the planner's answer (\a warnings) - the
      *  written plan itself reads without them. */
     void planReady(int requestId, const QString &planJson, const QStringList &warnings);
-    void planFailed(int requestId, const QString &error);
+    void planFailed(int requestId, const UiText &error);
     /** Request \a requestId was cancelled (cancelPlan()). */
     void planCancelled(int requestId);
     /** A progress line of plan request \a requestId ("Planning the song with
      *  ...", a retry) - the build's lines come with status(). */
-    void planStatus(int requestId, const QString &text);
+    void planStatus(int requestId, const UiText &text);
     /** A build began - from the Song Plan tab, MidiPilot or an MCP client. */
     void started(const QString &planJson, const QString &source);
-    void status(const QString &text);
-    void sectionDone(int index, const QString &text);
-    void finished(const QString &summary);
-    void failed(const QString &error);
+    /** The build's lines are UiText (Phase 54): english() for MCP job
+     *  progress and the tools, display() for the tab. */
+    void status(const UiText &text);
+    void sectionDone(int index, const UiText &text);
+    void finished(const UiText &summary);
+    void failed(const UiText &error);
     void stopped();
 
 private:
@@ -279,7 +281,7 @@ private:
      *  MidiPilot's stored connection); false = no usable connection. */
     bool prepareLanguageModel(AiClient *client);
     /** Why a plan request cannot go out now (empty = it can). */
-    QString planRefusal() const;
+    UiText planRefusal() const;
 
     void runSection();
     /** Starts a run for the section (\a fill: one that fills its end); false
@@ -289,13 +291,13 @@ private:
                          const MidiSnippet::Result &prompt, bool fill = false);
     void onGenerated(const GeneratorService::Job &job);
     void askLanguageModel(const GeneratorService::Job &job, int bestByScore);
-    void place(const GeneratorService::Job &job, int variant, const QString &why);
+    void place(const GeneratorService::Job &job, int variant, const UiText &why);
     /** Puts \a variant into the song at the current section: its notes, -1 on error. */
-    int placeVariant(const GeneratorService::Job &job, int variant, QString *error);
+    int placeVariant(const GeneratorService::Job &job, int variant, UiText *error);
     /** The section's variant is in the song (\a stepIsLast: its undo step is
      *  the last one, so fills can join it): the run's density is learned, then
      *  its end is filled or the section is done. */
-    void completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why,
+    void completeSection(const GeneratorService::Job &job, int variant, int notes, const UiText &why,
                          bool stepIsLast);
     /** Fills the section's empty end with one more run, or completes it. */
     void fillOrFinishSection();
@@ -303,7 +305,7 @@ private:
     bool startFill(const SongPlan::FillStep &step);
     void onFillGenerated(const GeneratorService::Job &job);
     /** One fill variant into the gap on \a channels: its notes, -1 on error. */
-    int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error);
+    int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, UiText *error);
     /** The section's result as the song holds it now (empty and filled bars);
      *  ends the filling. */
     SectionResult finalResult();
@@ -321,7 +323,7 @@ private:
      *  still the last one, else exactly its notes are removed as one step). */
     void takeBackPreview();
     /** The name of a variant's undo step in the section being built. */
-    QString variantLabel(int variant) const;
+    UiText variantLabel(int variant) const;
     /** The band channels a composed variant of \a section is placed on. */
     QSet<int> composeBand(const SongPlan::Section &section) const;
     /** The channels of a continuation that are kept (the section's own band,
@@ -339,9 +341,10 @@ private:
     /** Stops a preview (and the song's playback): no edit under a playing song. */
     void stopPlayback();
     void finishSong();
-    /** Ends the build with \a error - after a "Generate Again" that could
-     *  not start its run, the waiting variants are offered again instead. */
-    void fail(const QString &error, UiErrorKind kind = UiErrorKind::None);
+    /** Ends the build with \a error (its kind is failureKind()) - after a
+     *  "Generate Again" that could not start its run, the waiting variants
+     *  are offered again instead. */
+    void fail(const UiText &error);
     /** What runSection() sets up for the section's run. "Generate Again"
      *  keeps it: the waiting variants are placed with the setup they were
      *  made with when they come back. */
@@ -359,11 +362,11 @@ private:
     /** After a "Generate Again" that failed or could not start: the variants
      *  that waited go back on offer with their setup (\a error is said);
      *  false when there is nothing to offer (the build then ends). */
-    bool offerWaitingVariantsAgain(const QString &error);
+    bool offerWaitingVariantsAgain(const UiText &error);
     void onPlanResponse(const QString &content);
-    void onPlanError(const QString &error);
+    void onPlanError(const UiText &error);
     void onPickResponse(const QString &content);
-    void onPickError(const QString &error);
+    void onPickError(const UiText &error);
     int sectionStart() const;
     int sectionEnd() const;
     bool bandTracksIntact() const;
@@ -411,7 +414,7 @@ private:
     bool _waitingForDevice = false;    ///< the section's run waits for this PC's processor or graphics card
     bool _regenerating = false;        ///< "Generate Again" runs: a failure offers the waiting variants again
     SectionSetup _beforeRegenerate;    ///< the setup the waiting variants were made with
-    QString _regenerateError;          ///< why the last "Generate Again" brought them back
+    UiText _regenerateError;           ///< why the last "Generate Again" brought them back
 
     // the user's pick
     bool _waitingForPick = false;

@@ -245,7 +245,7 @@ private slots:
         QVERIFY(generated);
         const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v5"));
         delete generated;
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.tracks.size(), 1);
         QCOMPARE(p.tracks.value(0).name, QStringLiteral("Channel 3 - gen v5"));
     }
@@ -299,7 +299,8 @@ private slots:
         QVERIFY(c.finished);
         QVERIFY(!c.ok);
         QVERIFY(c.quota);
-        QVERIFY(!c.error.contains(QLatin1String("quota"), Qt::CaseInsensitive));
+        QVERIFY(!c.error.display().contains(QLatin1String("quota"), Qt::CaseInsensitive));
+        QCOMPARE(c.error.kind(), UiErrorKind::Quota);
         // the server's own words name the quota (they stay as the server wrote them)
         c = GradioClient::interpretMessage(
             failedCompletion(QStringLiteral("You have exceeded your GPU quota (60s requested vs. 0s left).")),

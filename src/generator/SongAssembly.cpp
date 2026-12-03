@@ -223,7 +223,7 @@ int SongAssembly::ticksPerBar(MidiFile *song, const SongPlan::Plan &plan) {
 
 int SongAssembly::placeComposed(MidiFile *song, MidiFile *variant, const BandLayout &layout,
                                 const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                const QString &label, int entryTick, const QSet<int> &onlyChannels,
+                                const UiText &label, int entryTick, const QSet<int> &onlyChannels,
                                 QList<int> *leftOutPrograms, bool rangeReplaced) {
     if (leftOutPrograms) {
         leftOutPrograms->clear();
@@ -320,7 +320,7 @@ QSet<int> SongAssembly::composedChannels(const GeneratedSplice::Analysis &varian
 int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan &plan,
                                     const MidiSnippet::Result &prompt,
                                     const QHash<int, MidiTrack *> &tracks, int start, int end,
-                                    const QString &label, int shift, const QSet<int> &onlyChannels,
+                                    const UiText &label, int shift, const QSet<int> &onlyChannels,
                                     bool rangeReplaced) {
     if (!song || !plan.ok || end <= start) {
         return 0;
@@ -370,7 +370,7 @@ int SongAssembly::placeContinuation(MidiFile *song, const GeneratedSplice::Plan 
 }
 
 int SongAssembly::repeatSection(MidiFile *song, int from, int to, int at, int transpose,
-                                const QString &label, const QSet<int> &onlyChannels) {
+                                const UiText &label, const QSet<int> &onlyChannels) {
     if (!song || to <= from) {
         return 0;
     }
@@ -430,7 +430,7 @@ QVector<double> SongAssembly::pitchClassProfile(MidiFile *song, int from, int to
 }
 
 int SongAssembly::addMarkers(MidiFile *song, const QList<QPair<int, QString>> &markers,
-                             const QString &label) {
+                             const UiText &label) {
     if (!song || markers.isEmpty() || !song->track(0)) {
         return 0;
     }
@@ -549,7 +549,7 @@ int SongAssembly::freeChannel(MidiFile *file, bool drums) {
     return -1;
 }
 
-int SongAssembly::removeNotes(MidiFile *song, int from, int to, const QString &label,
+int SongAssembly::removeNotes(MidiFile *song, int from, int to, const UiText &label,
                               const std::function<void(const QList<MidiEvent *> &)> &beforeRemoval,
                               const QSet<int> &onlyChannels) {
     if (!song || to <= from) {

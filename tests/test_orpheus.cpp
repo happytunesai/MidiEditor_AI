@@ -36,6 +36,8 @@
 #include <cmath>
 #include <vector>
 
+#include "support/ScramblingTranslator.h"
+
 #include "../src/generator/GeneratedSplice.h"
 #include "../src/generator/MidiSnippet.h"
 #include "../src/generator/OrpheusBackend.h"
@@ -731,7 +733,7 @@ private slots:
         };
         // three States, then per variant audio, plot and the MIDI file
         const OrpheusBackend::Schema s = OrpheusBackend::parseSchema(config(QJsonArray{2, 18, 19, 30, 31, 32, 33, 34, 35}));
-        QVERIFY2(s.valid, qPrintable(s.error));
+        QVERIFY2(s.valid, qPrintable(s.error.english()));
         QCOMPARE(s.fileOutputs, QList<int>({5, 8}));
         const QJsonArray answer{QJsonValue(), QJsonValue(), QJsonValue(),
                                 QJsonObject{{"path", "a.wav"}}, QJsonObject{{"path", "a.png"}}, QJsonObject{{"path", "a.mid"}},
@@ -744,7 +746,16 @@ private slots:
         // a Space that returns no MIDI file any more is refused with a reason
         const OrpheusBackend::Schema changed = OrpheusBackend::parseSchema(config(QJsonArray{2, 18, 19, 30, 31}));
         QVERIFY(!changed.valid);
-        QVERIFY(changed.error.contains(QStringLiteral("no MIDI files")));
+        QVERIFY(changed.error.english().contains(QStringLiteral("no MIDI files")));
+
+        // Phase 54: the reason is the AI's tool error (English) and the tab's
+        // status line (translated); the schema is refused either way
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        const OrpheusBackend::Schema again = OrpheusBackend::parseSchema(config(QJsonArray{2, 18, 19, 30, 31}));
+        QVERIFY(!again.valid);
+        QCOMPARE(again.error.english(), changed.error.english());
+        QVERIFY2(!again.error.display().contains(QStringLiteral("no MIDI files")), qPrintable(again.error.display()));
     }
 
     void repitch_planAndFile() {
@@ -837,7 +848,7 @@ private slots:
             return QJsonObject{{"api_prefix", "/gradio_api"}, {"components", components}, {"dependencies", deps}};
         };
         const OrpheusBackend::Schema huge = OrpheusBackend::parseSchema(config(1e30, 1e30));
-        QVERIFY2(huge.valid, qPrintable(huge.error));
+        QVERIFY2(huge.valid, qPrintable(huge.error.english()));
         QCOMPARE(huge.maxPromptTokens, 6656);
         QCOMPARE(huge.maxGenerateTokens, 1024);
         const OrpheusBackend::Schema tiny = OrpheusBackend::parseSchema(config(0, 4));
@@ -877,7 +888,7 @@ private slots:
                         {"inputs", QJsonArray{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 2, 21}}}};
         const QJsonObject config{{"api_prefix", "/gradio_api"}, {"components", components}, {"dependencies", deps}};
         const OrpheusBackend::Schema s = OrpheusBackend::parseSchema(config);
-        QVERIFY2(s.valid, qPrintable(s.error));
+        QVERIFY2(s.valid, qPrintable(s.error.english()));
         QCOMPARE(s.fnSetModel, 3);
         QCOMPARE(s.fnGenerate, 4);
         QCOMPARE(s.models, QStringList({"Medium Base Model", "Large Base Model", "Large Fine-Tuned Model"}));
@@ -904,7 +915,7 @@ private slots:
         broken["dependencies"] = d2;
         const OrpheusBackend::Schema b = OrpheusBackend::parseSchema(broken);
         QVERIFY(!b.valid);
-        QVERIFY(b.error.contains("13"));
+        QVERIFY(b.error.english().contains("13"));
     }
 
     // What one run reads and writes. A run on this PC is limited by the
@@ -944,7 +955,7 @@ private slots:
         // more asked for than one run writes: said, with the number that fits
         QVERIFY(OrpheusBackend::shortRunNote(100, 1024).isEmpty());
         QVERIFY(OrpheusBackend::shortRunNote(465, 1024).isEmpty());
-        const QString note = OrpheusBackend::shortRunNote(1000, 1024);
+        const QString note = OrpheusBackend::shortRunNote(1000, 1024).english();
         QVERIFY2(note.contains("465") && note.contains("1000"), qPrintable(note));
     }
 

@@ -14,6 +14,8 @@
 #include <QPointer>
 #include <QString>
 
+#include "../UiText.h"
+
 class MidiFile;
 
 class VariantPicker {
@@ -63,20 +65,22 @@ public:
     virtual int placedNotes(int variant) const = 0;
     /** Puts \a variant into the document for listening, exactly as it would be
      *  used (the one before is taken back first). Its notes, 0 = it has
-     *  nothing to place (nothing placed), -1 = error. */
-    virtual int previewVariant(int variant, QString *error) = 0;
+     *  nothing to place (nothing placed), -1 = error. The errors of these
+     *  calls are UiText (Phase 54): english() for a tool result, display()
+     *  for the pick window. */
+    virtual int previewVariant(int variant, UiText *error) = 0;
     /** Keeps \a variant. */
-    virtual bool choose(int variant, QString *error) = 0;
+    virtual bool choose(int variant, UiText *error) = 0;
     /** New variants for the same range. */
-    virtual bool generateAgain(QString *error) = 0;
+    virtual bool generateAgain(UiText *error) = 0;
     /** Offer::handOverText: someone else picks from here on. */
-    virtual bool handOver(QString *error) {
-        *error = QStringLiteral("Not available here.");
+    virtual bool handOver(UiText *error) {
+        *error = UiText::verbatim(QStringLiteral("Not available here."));
         return false;
     }
     /** Offer::discardText: none is kept, the document is as before. */
-    virtual bool discard(QString *error) {
-        *error = QStringLiteral("Not available here.");
+    virtual bool discard(UiText *error) {
+        *error = UiText::verbatim(QStringLiteral("Not available here."));
         return false;
     }
 };

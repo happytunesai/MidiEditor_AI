@@ -1035,7 +1035,8 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
     // rights on meanwhile would change only its own copy. During a live
     // collaboration session none of them starts.
     if (ToolDefinitions::isAsyncTool(toolName, ToolCaller::Mcp)) {
-        const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+        // (the tool result is English: Phase 54)
+        const QString refusal = GeneratorService::instance()->liveSessionRefusal().english();
         if (!refusal.isEmpty()) {
             session.toolCallCount++; // counts against the rate limit like a call that ran
             emit toolCalled(session.id, session.clientName, toolName, false, refusal);
@@ -1441,27 +1442,28 @@ void McpServer::connectJobProgress() {
     const QStringList listening{QStringLiteral("transcribe_audio"), QStringLiteral("compare_with_recording")};
     const QStringList generating{QStringLiteral("generate_midi")};
     connect(TranscribeService::instance(), &TranscribeService::statusChanged, this,
-            [this, listening](const QString &text) { _jobs.setProgress(listening, text, -1); });
+            [this, listening](const UiText &text) { _jobs.setProgress(listening, text.english(), -1); });
     connect(TranscribeService::instance(), &TranscribeService::progressChanged, this,
             [this, listening](int percent) { _jobs.setProgress(listening, QString(), percent); });
     connect(GeneratorService::instance(), &GeneratorService::jobStatus, this,
-            [this, generating](int, const QString &text) { _jobs.setProgress(generating, text, -1); });
+            [this, generating](int, const UiText &text) { _jobs.setProgress(generating, text.english(), -1); });
     connect(GeneratorService::instance(), &GeneratorService::jobProgress, this,
             [this, generating](int, int percent) { _jobs.setProgress(generating, QString(), percent); });
     // The Song Builder's lines by their origin: a plan request's lines go to
     // the job of that request, a build's to the job of that build (tags set
     // when the job started) - whoever else plans or builds at the same time.
     SongBuilder *builder = SongBuilder::instance();
-    connect(builder, &SongBuilder::planStatus, this, [this](int requestId, const QString &text) {
-        _jobs.setTaggedProgress(QStringLiteral("plan:%1").arg(requestId), text, -1);
+    // (the progress lines reach the MCP client: English)
+    connect(builder, &SongBuilder::planStatus, this, [this](int requestId, const UiText &text) {
+        _jobs.setTaggedProgress(QStringLiteral("plan:%1").arg(requestId), text.english(), -1);
     });
-    connect(builder, &SongBuilder::status, this, [this, builder](const QString &text) {
+    connect(builder, &SongBuilder::status, this, [this, builder](const UiText &text) {
         if (builder->isRunning()) {
-            _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text, -1);
+            _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text.english(), -1);
         }
     });
-    connect(builder, &SongBuilder::sectionDone, this, [this, builder](int, const QString &text) {
-        _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text, -1);
+    connect(builder, &SongBuilder::sectionDone, this, [this, builder](int, const UiText &text) {
+        _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text.english(), -1);
     });
 #endif
 }

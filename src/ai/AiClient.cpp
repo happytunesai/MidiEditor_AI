@@ -1612,8 +1612,8 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
             const int waitSec = (retryDelayMs + 999) / 1000;
             logApi(QStringLiteral("[RETRY] Scheduling retry %1/%2 in %3ms for HTTP %4 (retry-after=%5ms)")
                        .arg(_retryCount).arg(kMaxRetries).arg(retryDelayMs).arg(statusCode).arg(retryAfterMs));
-            emit retrying((rateLimited ? tr("Rate limited - retrying in %1 s (%2/%3)...")
-                                       : tr("Service busy - retrying in %1 s (%2/%3)..."))
+            emit retrying((rateLimited ? UiText::translate("AiClient", "Rate limited - retrying in %1 s (%2/%3)...")
+                                       : UiText::translate("AiClient", "Service busy - retrying in %1 s (%2/%3)..."))
                               .arg(waitSec).arg(_retryCount).arg(kMaxRetries));
             const quint64 gen = _sendGeneration;
             QTimer::singleShot(retryDelayMs, this, [this, gen]() {
@@ -2225,7 +2225,7 @@ bool AiClient::tryStreamingFallback(const QString &reason, bool transient)
             UiErrorKind::Network, statusInFallbackReason(reason)));
         return true;
     }
-    emit retrying(tr("Streaming failed (%1) — retrying without streaming…").arg(reason));
+    emit retrying(UiText::translate("AiClient", "Streaming failed (%1) — retrying without streaming…").arg(reason));
 
     if (wasSimple) {
         const QString currentProvider = _provider;
@@ -5010,7 +5010,7 @@ bool AiClient::scheduleChatGptRetry(int baseDelayMs, int retryAfterMs, const QSt
             return;
         requestChatGptToken();
     });
-    emit retrying(tr("ChatGPT plan busy - retrying in %1 s (%2/%3)...")
+    emit retrying(UiText::translate("AiClient", "ChatGPT plan busy - retrying in %1 s (%2/%3)...")
                       .arg(waitSec).arg(_cg.retryCount).arg(kMaxRetries));
     return true;
 }

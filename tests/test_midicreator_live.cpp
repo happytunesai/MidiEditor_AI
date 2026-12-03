@@ -126,7 +126,7 @@ private slots:
         o.startTick = 0;
         o.endTick = 4 * 768;
         const MidiSnippet::Result prompt = MidiSnippet::build(f, o);
-        QVERIFY2(prompt.ok, qPrintable(prompt.error));
+        QVERIFY2(prompt.ok, qPrintable(prompt.error.english()));
         QCOMPARE(prompt.notes.size(), 28);
 
         MidiComposerBackend backend;
@@ -156,7 +156,7 @@ private slots:
         qInfo("v1: %d prompt notes found, %d missing, %d new, %d dropped, first new tick %d",
               plan.promptNotesFound, plan.promptNotesMissing, plan.newNotes, plan.droppedNotes,
               plan.firstNewTick);
-        QVERIFY2(plan.ok, qPrintable(plan.error));
+        QVERIFY2(plan.ok, qPrintable(plan.error.english()));
         QCOMPARE(plan.promptNotesFound, 28);
         QVERIFY(plan.newNotes > 0);
         for (const TrackImport::Track &t : plan.tracks) {

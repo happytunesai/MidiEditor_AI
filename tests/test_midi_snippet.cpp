@@ -30,6 +30,8 @@
 #include <QDir>
 #include <QFile>
 
+#include "support/ScramblingTranslator.h"
+
 #include "../src/generator/GeneratedSplice.h"
 #include "../src/generator/MidiSnippet.h"
 #include "../src/midi/MidiChannel.h"
@@ -168,7 +170,7 @@ private slots:
         o.startTick = 768 + 100; // inside bar 2 -> back to its bar line
         o.endTick = 4 * 768;     // the end of bar 4
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         QCOMPARE(r.startTick, 768);
         QCOMPARE(r.endTick, 4 * 768);
         QCOMPARE(r.ticksPerQuarter, 192);
@@ -217,7 +219,7 @@ private slots:
         o.endTick = 4 * 768;
         o.seedChannels = {5, 3}; // 3 plays anyway - not doubled
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         QCOMPARE(r.channels, QList<int>({0, 3, 5}));
         QCOMPARE(r.seeded, QList<int>({5}));
         QCOMPARE(r.programs.value(0), 0);
@@ -254,7 +256,7 @@ private slots:
         // full window: 16 + 4 notes + 2 programs + 3 meta = 25 events
         o.maxEvents = 16;
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         // bar 3 on: 8 + 2 notes + 2 + 3 = 15 <= 16 (bar 2 on would be 20)
         QCOMPARE(r.barsDropped, 2);
         QCOMPARE(r.startTick, 2 * 768);
@@ -284,7 +286,20 @@ private slots:
         const MidiSnippet::Result r = MidiSnippet::build(f, o);
         QVERIFY2(!r.ok, qPrintable(QStringLiteral("ok with %1 notes, %2 bars dropped")
                                        .arg(r.notes.size()).arg(r.barsDropped)));
-        QVERIFY(r.error.contains(QStringLiteral("too dense")));
+        QVERIFY(r.error.english().contains(QStringLiteral("too dense")));
+
+        // Phase 54: the refusal is the AI's tool error (English) and the tab's
+        // status line (translated) - the decision is the same under a
+        // translator that alters every sentence
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        const MidiSnippet::Result again = MidiSnippet::build(f, o);
+        QVERIFY(!again.ok);
+        QVERIFY(again.nothingAudible == r.nothingAudible);
+        QCOMPARE(again.error.english(), r.error.english());
+        QVERIFY2(!again.error.display().contains(QStringLiteral("too dense")), qPrintable(again.error.display()));
+        QVERIFY2(again.error.display().contains(ScramblingTranslator::scramble(QStringLiteral("too dense"))),
+                 qPrintable(again.error.display()));
     }
 
     // A tempo curve puts its tempo events into the prompt's conductor: they
@@ -301,7 +316,7 @@ private slots:
         // (counting the conductor as 3 events said 25 and kept every bar)
         o.maxEvents = 40;
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         // bar 2 on: 15 + 2 + (1 + 23) + 2 + 1 = 44; bar 3 on: 10 + 2 + (1 + 15) + 2 + 1 = 31
         // (the last 1: the meter restated at the window's end, a bar line)
         QCOMPARE(r.barsDropped, 2);
@@ -313,7 +328,7 @@ private slots:
         o.maxEvents = 30;
         o.seedChannels = {5};
         const MidiSnippet::Result seeded = MidiSnippet::build(s.f, o);
-        QVERIFY2(seeded.ok, qPrintable(seeded.error));
+        QVERIFY2(seeded.ok, qPrintable(seeded.error.english()));
         QCOMPARE(seeded.barsDropped, 3);
         QVERIFY(seeded.eventCount <= o.maxEvents);
     }
@@ -325,7 +340,7 @@ private slots:
         o.endTick = 4 * 768;
         o.onlyEvents = {s.melodyNotes[5], s.melodyNotes[6]};
         const MidiSnippet::Result sel = MidiSnippet::build(s.f, o);
-        QVERIFY2(sel.ok, qPrintable(sel.error));
+        QVERIFY2(sel.ok, qPrintable(sel.error.english()));
         QCOMPARE(sel.notes.size(), 2);
         QCOMPARE(sel.channels, QList<int>({0}));
 
@@ -334,7 +349,7 @@ private slots:
         all.endTick = 4 * 768;
         s.strings->setMuted(true);
         const MidiSnippet::Result unmuted = MidiSnippet::build(s.f, all);
-        QVERIFY2(unmuted.ok, qPrintable(unmuted.error));
+        QVERIFY2(unmuted.ok, qPrintable(unmuted.error.english()));
         QCOMPARE(unmuted.channels, QList<int>({0}));
         QCOMPARE(unmuted.notes.size(), 16);
     }
@@ -370,7 +385,7 @@ private slots:
         QVERIFY(muted.nothingAudible);
         all.skipMuted = false;
         const MidiSnippet::Result heard = MidiSnippet::build(s.f, all);
-        QVERIFY2(heard.ok, qPrintable(heard.error));
+        QVERIFY2(heard.ok, qPrintable(heard.error.english()));
         QCOMPARE(heard.channels, QList<int>({0, 3}));
         QCOMPARE(heard.notes.size(), 20);
         s.melody->setMuted(false);
@@ -382,11 +397,11 @@ private slots:
         s.f->protocol()->endAction();
         all.skipMuted = true;
         const MidiSnippet::Result soloed = MidiSnippet::build(s.f, all);
-        QVERIFY2(soloed.ok, qPrintable(soloed.error));
+        QVERIFY2(soloed.ok, qPrintable(soloed.error.english()));
         QCOMPARE(soloed.channels, QList<int>({3}));
         all.skipMuted = false;
         const MidiSnippet::Result whole = MidiSnippet::build(s.f, all);
-        QVERIFY2(whole.ok, qPrintable(whole.error));
+        QVERIFY2(whole.ok, qPrintable(whole.error.english()));
         QCOMPARE(whole.channels, QList<int>({0, 3}));
         QCOMPARE(whole.notes.size(), 20);
     }
@@ -418,7 +433,7 @@ private slots:
         QVERIFY(generated);
 
         const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.generatedTpq, 480);
         QCOMPARE(p.promptNotesFound, 2);
         QCOMPARE(p.promptNotesMissing, 0);
@@ -483,7 +498,7 @@ private slots:
         MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
         QVERIFY(generated);
         const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.newNotes, 3);
         QCOMPARE(p.droppedNotes, 0);
         QHash<int, int> perChannel;
@@ -537,7 +552,7 @@ private slots:
         MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
         QVERIFY(generated);
         const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QHash<int, QList<int>> pitches; // document channel -> new pitches
         for (const TrackImport::Track &t : p.tracks) {
             for (MidiEvent *ev : t.events) pitches[t.assignedChannel] << dynamic_cast<NoteOnEvent *>(ev)->note();
@@ -590,7 +605,7 @@ private slots:
         MidiFile *generated = load(smf);
         QVERIFY(generated);
         const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v1"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.promptNotesMissing, 0);
         QHash<int, QList<int>> pitches; // document channel -> new pitches
         for (const TrackImport::Track &t : p.tracks) {
@@ -625,7 +640,7 @@ private slots:
         MidiFile *generated = load(MidiSnippet::writeSmf(480, tracks));
         QVERIFY(generated);
         const GeneratedSplice::Plan p = GeneratedSplice::plan(generated, prompt, QStringLiteral("v5"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.tracks.value(0).name, QStringLiteral("Strings - gen v5"));
     }
 
@@ -649,7 +664,7 @@ private slots:
         o.endTick = 4 * 768;
         o.seedChannels = {6};
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         QCOMPARE(r.programs.value(2), 33);
         QCOMPARE(r.programs.value(6), 52);
         QCOMPARE(r.programs.value(3), 48);
@@ -664,14 +679,14 @@ private slots:
         o.startTick = 0;
         o.endTick = 6 * 768; // two empty bars before the end
         const MidiSnippet::Result r = MidiSnippet::build(s.f, o);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         QVERIFY(r.endAnchored);
         MidiFile *back = load(r.smf);
         QVERIFY(back);
         QVERIFY(back->timeSignatureEvents()->contains(6 * 768));
         o.endTick = 6 * 768 - 100;
         const MidiSnippet::Result inside = MidiSnippet::build(s.f, o);
-        QVERIFY2(inside.ok, qPrintable(inside.error));
+        QVERIFY2(inside.ok, qPrintable(inside.error.english()));
         QVERIFY(!inside.endAnchored);
         QCOMPARE(inside.eventCount, r.eventCount - 1);
     }

@@ -37,12 +37,6 @@ struct MatchStats {
     int missing = 0;
 };
 
-// The translation context of this unit's texts (a namespace has no tr() of its
-// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
-struct Tr {
-    Q_DECLARE_TR_FUNCTIONS(GeneratedSplice)
-};
-
 // The splice decision shared by plan() and analyze(): prompt notes found in
 // the output (same pitch, start within 1/16 beat - the model's grid, nearest
 // unmatched candidate wins; drums only with drums) are flagged isPrompt;
@@ -350,7 +344,7 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
                                             const QString &variantLabel) {
     Plan p;
     if (!generated) {
-        p.error = Tr::tr("The variant could not be read.");
+        p.error = UiText::translate("GeneratedSplice", "The variant could not be read.");
         return p;
     }
     p.generatedTpq = generated->ticksPerQuarter();
@@ -426,8 +420,8 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
     }
     if (p.tracks.isEmpty()) {
         p.error = p.droppedNotes > 0
-            ? Tr::tr("The variant only added notes on instruments the prompt does not have.")
-            : Tr::tr("The variant contains no new notes.");
+            ? UiText::translate("GeneratedSplice", "The variant only added notes on instruments the prompt does not have.")
+            : UiText::translate("GeneratedSplice", "The variant contains no new notes.");
         return p;
     }
     p.ok = true;

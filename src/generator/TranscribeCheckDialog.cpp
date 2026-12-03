@@ -306,32 +306,34 @@ void TranscribeCheckDialog::start() {
     // the service's progress while the readings are made (nothing comes when they exist)
     TranscribeService *service = TranscribeService::instance();
     _progressConnections << connect(service, &TranscribeService::statusChanged, this,
-                                    [this](const QString &text) { setStatus(text); });
+                                    [this](const UiText &text) { setStatus(text.display()); });
     _progressConnections << connect(service, &TranscribeService::progressChanged, this,
                                     [this](int percent) { _progress->setValue(percent); });
     setStatus(tr("Checking..."));
     _report->clear();
     const QPointer<TranscribeCheckDialog> self(this);
-    _cancel = TranscribeTools::startComparison(comparison, _document, tr("Transcribe"),
-                                               [self](const QJsonObject &result) {
-                                                   if (self) self->finish(result);
+    // (the undo history names the tab: translated there, English for the AI)
+    _cancel = TranscribeTools::startComparison(comparison, _document, UiText::translate("TranscribeCheckDialog", "Transcribe"),
+                                               [self](const QJsonObject &result, const UiText &shown) {
+                                                   if (self) self->finish(result, shown);
                                                });
     updateUi();
 }
 
-void TranscribeCheckDialog::finish(const QJsonObject &result) {
+void TranscribeCheckDialog::finish(const QJsonObject &result, const UiText &shown) {
     _cancel = nullptr;
     for (const QMetaObject::Connection &c : _progressConnections) QObject::disconnect(c);
     _progressConnections.clear();
     _progress->setValue(result.value(QStringLiteral("success")).toBool() ? 100 : 0);
     if (!result.value(QStringLiteral("success")).toBool()) {
-        setStatus(result.value(QStringLiteral("error")).toString(), true);
+        // (the answer's "error" is English, for a tool: the person reads its own text)
+        setStatus(shown.isEmpty() ? result.value(QStringLiteral("error")).toString() : shown.display(), true);
     } else {
         const bool edited = result.value(QStringLiteral("removed")).toInt() + result.value(QStringLiteral("added")).toInt() > 0;
         setStatus(edited ? tr("Done - the clean-up is one undo step (Edit > Undo). The numbers describe the document "
                               "before it.")
                          : tr("Done."));
-        _report->setHtml(reportHtml(result));
+        _report->setHtml(reportHtml(result, shown, _document && _document->path().isEmpty()));
         // the edit-boxes asked for one clean-up: a second click should not repeat it unasked
         if (edited) {
             _remove->setChecked(false);
@@ -349,7 +351,7 @@ void TranscribeCheckDialog::reject() {
     QDialog::reject();
 }
 
-QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
+QString TranscribeCheckDialog::reportHtml(const QJsonObject &r, const UiText &notEdited, bool untitled) {
     const auto esc = [](const QString &s) { return s.toHtmlEscaped(); };
     const QJsonObject doc = r.value(QStringLiteral("document")).toObject();
     const QJsonObject missing = r.value(QStringLiteral("missing")).toObject();
@@ -357,7 +359,8 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
     QString html;
     // one call: a "%3" in a file name would take the next value of a chained arg()
     html += tr("<p><b>%1</b> checked against <b>%2</b> - %3 reading(s)%4.</p>")
-                .arg(esc(r.value(QStringLiteral("documentName")).toString()),
+                .arg(esc(untitled ? tr("(untitled)")  // (the answer's word is English, I18N-104)
+                                  : r.value(QStringLiteral("documentName")).toString()),
                      esc(r.value(QStringLiteral("recording")).toString()), QString::number(readings),
                      r.value(QStringLiteral("readingsReused")).toBool() ? tr(", used again") : QString());
 
@@ -377,8 +380,10 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
             html += tr("<p>%n held note(s) now end where an added note of the same pitch starts.</p>", nullptr,
                        r.value(QStringLiteral("heldNotesEndedAtAnAddedOne")).toInt());
     }
+    // why nothing was changed, in the person's words (the answer's names the tool's parameters)
     if (r.contains(QStringLiteral("notEdited")))
-        html += QStringLiteral("<p><b>%1</b></p>").arg(esc(r.value(QStringLiteral("notEdited")).toString()));
+        html += QStringLiteral("<p><b>%1</b></p>")
+                    .arg(esc(notEdited.isEmpty() ? r.value(QStringLiteral("notEdited")).toString() : notEdited.display()));
 
     html += QStringLiteral("<p>");
     html += tr("Notes in scope: %1 - heard by every reading: %2 - by none: %3")
@@ -456,8 +461,12 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
         QStringList list;
         for (const QJsonValue &v : lacking) {
             const QJsonObject n = v.toObject();
+            // an instrument without a name: by its program, in the person's words (I18N-105)
+            const QString instrument = n.contains(QStringLiteral("program"))
+                ? tr("program %1").arg(n.value(QStringLiteral("program")).toInt())
+                : n.value(QStringLiteral("instrument")).toString();
             list << noteText(n) + tr(" (%1, heard by %2)")
-                                      .arg(esc(n.value(QStringLiteral("instrument")).toString()),
+                                      .arg(esc(instrument),
                                            QString::number(n.value(QStringLiteral("heardBy")).toInt()));
         }
         html += tr("<p><b>Missing notes</b> (most readings first): %1").arg(list.join(QStringLiteral("; ")));

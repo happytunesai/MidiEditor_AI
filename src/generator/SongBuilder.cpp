@@ -1,5 +1,7 @@
 #include "SongBuilder.h"
 
+#include "../UiTextJoin.h"
+
 #include "GeneratedSplice.h"
 #include "GeneratorLog.h"
 #include "ModelChoice.h"
@@ -44,12 +46,12 @@ LanguageModelChoice &languageModelChoice() {
 }
 
 // The run that fills a section's end, counted after the section's own run.
-QString fillRunName(int fillIndex) {
-    return fillIndex <= 0 ? SongBuilder::tr("a second run") : SongBuilder::tr("a third run");
+UiText fillRunName(int fillIndex) {
+    return fillIndex <= 0 ? UiText::translate("SongBuilder", "a second run") : UiText::translate("SongBuilder", "a third run");
 }
 
-QString lastBarsText(int bars) {
-    return bars == 1 ? SongBuilder::tr("the last bar") : SongBuilder::tr("the last %1 bars").arg(bars);
+UiText lastBarsText(int bars) {
+    return bars == 1 ? UiText::translate("SongBuilder", "the last bar") : UiText::translate("SongBuilder", "the last %1 bars").arg(bars);
 }
 
 QList<int> sortedChannels(const QSet<int> &channels) {
@@ -104,13 +106,13 @@ SongBuilder::SongBuilder(QObject *parent)
     connect(_ai, &AiClient::streamReasoningDelta, this, [this](const QString &text) {
         if (_planning) emit planThinking(text);
     });
-    connect(_ai, &AiClient::retrying, this, [this](const QString &message) {
+    connect(_ai, &AiClient::retrying, this, [this](const UiText &message) {
         if (_planning) emit planStatus(_planRequest, message);
     });
-    // The shown sentence, as before: the builder's own error texts are not on
-    // the display bridge yet (Phase 54).
+    // the message with both renderings: English for a tool caller, the user's
+    // language for the tab (Phase 54)
     connect(_ai, &AiClient::errorOccurred, this,
-            [this](const AiError &error) { onPlanError(error.message.display()); });
+            [this](const AiError &error) { onPlanError(error.message); });
     // The pick: a connection of its own, so that a plan asked for during a
     // build (by MidiPilot, an MCP client) never takes it from the build.
     connect(_pickAi, &AiClient::responseReceived, this,
@@ -118,7 +120,7 @@ SongBuilder::SongBuilder(QObject *parent)
     connect(_pickAi, &AiClient::streamFinished, this,
             [this](const QString &content, const QJsonObject &) { onPickResponse(content); });
     connect(_pickAi, &AiClient::errorOccurred, this,
-            [this](const AiError &error) { onPickError(error.message.display()); });
+            [this](const AiError &error) { onPickError(error.message); });
     // Cancelled elsewhere (the MidiCreator tab, an agent): the build stops
     // there - Resume generates the section again.
     connect(GeneratorService::instance(), &GeneratorService::jobCancelled, this, [this](int id) {
@@ -133,11 +135,11 @@ SongBuilder::SongBuilder(QObject *parent)
         if (_filling) {
             // the section's variant is in the song: it stays, as it is
             appendResult(finalResult());
-            fail(tr("The run that filled a section's end was cancelled - the section stays as it is; Resume "
+            fail(UiText::translate("SongBuilder", "The run that filled a section's end was cancelled - the section stays as it is; Resume "
                     "continues with the next one."));
             return;
         }
-        fail(tr("The generation was cancelled - Resume builds the section again."));
+        fail(UiText::translate("SongBuilder", "The generation was cancelled - Resume builds the section again."));
     });
     _placement.setBeforeEdit([this]() { stopPlayback(); });
 }
@@ -164,7 +166,7 @@ void SongBuilder::reserveGenerator() {
                           || (composer.ok() && GeneratorService::runsOnThisPc(composer.model));
     GeneratorService *service = GeneratorService::instance();
     service->reserve(this,
-                     tr("A song is being built - its next section needs the MIDI model. Wait until it is done, or stop "
+                     UiText::translate("SongBuilder", "A song is being built - its next section needs the MIDI model. Wait until it is done, or stop "
                         "it in the Song Plan tab."),
                      onThisPc);
     service->setReservationWaiting(this, false);
@@ -240,30 +242,30 @@ bool SongBuilder::prepareLanguageModel(AiClient *client) {
     return client->isConfigured() && !client->model().isEmpty();
 }
 
-QString SongBuilder::planRefusal() const {
+UiText SongBuilder::planRefusal() const {
     if (_planning) {
         return _planSource.isEmpty()
-            ? tr("The planner is busy with a request from the Song Plan tab - wait for it or cancel it there.")
-            : tr("The planner is busy with a request from %1 - wait for it, or cancel it in the Song Plan tab.")
-                  .arg(_planSource);
+            ? UiText::translate("SongBuilder", "The planner is busy with a request from the Song Plan tab - wait for it or cancel it there.")
+            : UiText::translate("SongBuilder", "The planner is busy with a request from %1 - wait for it, or cancel it in the Song Plan tab.")
+                  .arg(GeneratorService::sourceText(_planSource));
     }
-    return QString();
+    return UiText();
 }
 
 // The texts below reach the tab and tool callers alike (plan_song): they name
 // places either can find.
-int SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &source, QString *error) {
-    QString refusal = planRefusal();
+int SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &source, UiText *error) {
+    UiText refusal = planRefusal();
     if (refusal.isEmpty()) {
         // the build it is for is refused during a live session (the Song Plan's
         // features are one): said now, before a language model is paid for it
         refusal = GeneratorService::instance()->liveSessionRefusal();
     }
     if (refusal.isEmpty() && brief.style.trimmed().isEmpty() && brief.description.trimmed().isEmpty()) {
-        refusal = tr("Describe the style or the song first.");
+        refusal = UiText::translate("SongBuilder", "Describe the style or the song first.");
     }
     if (refusal.isEmpty() && !prepareLanguageModel(_ai)) {
-        refusal = tr("No language model - choose one in the Song Plan tab or set up MidiPilot's provider in "
+        refusal = UiText::translate("SongBuilder", "No language model - choose one in the Song Plan tab or set up MidiPilot's provider in "
                      "the Settings.");
     }
     if (!refusal.isEmpty()) {
@@ -275,7 +277,7 @@ int SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &source
     _planSource = source;
     _planText.clear();
     const QString message = SongPlan::plannerUserMessage(brief);
-    emit planStatus(id, tr("Planning the song with %1...").arg(_ai->model()));
+    emit planStatus(id, UiText::translate("SongBuilder", "Planning the song with %1...").arg(_ai->model()));
     emit planRequested(_ai->model(), message, false, source, QString());
     emit planBrief(brief, source);
     // A plan is a long answer: thinking and effort as MidiPilot has them, but
@@ -288,16 +290,16 @@ int SongBuilder::requestPlan(const SongPlan::Brief &brief, const QString &source
 }
 
 int SongBuilder::refinePlan(const QString &planJson, const QString &instruction, const QString &source,
-                            QString *error) {
-    QString refusal = planRefusal();
+                            UiText *error) {
+    UiText refusal = planRefusal();
     if (refusal.isEmpty()) {
         refusal = GeneratorService::instance()->liveSessionRefusal(); // as requestPlan()
     }
     if (refusal.isEmpty() && instruction.trimmed().isEmpty()) {
-        refusal = tr("Say what should change.");
+        refusal = UiText::translate("SongBuilder", "Say what should change.");
     }
     if (refusal.isEmpty() && !prepareLanguageModel(_ai)) {
-        refusal = tr("No language model - choose one in the Song Plan tab or set up MidiPilot's provider in "
+        refusal = UiText::translate("SongBuilder", "No language model - choose one in the Song Plan tab or set up MidiPilot's provider in "
                      "the Settings.");
     }
     if (!refusal.isEmpty()) {
@@ -308,7 +310,7 @@ int SongBuilder::refinePlan(const QString &planJson, const QString &instruction,
     const int id = ++_planRequest;
     _planSource = source;
     _planText.clear();
-    emit planStatus(id, tr("Changing the plan with %1...").arg(_ai->model()));
+    emit planStatus(id, UiText::translate("SongBuilder", "Changing the plan with %1...").arg(_ai->model()));
     // the plan the change is made to - the tab shows what changed against it
     emit planRequested(_ai->model(), instruction.trimmed(), true, source, planJson);
     _ai->useTransientRequestSettings(_ai->thinkingEnabled(), QString(), 0); // as in requestPlan()
@@ -333,13 +335,13 @@ bool SongBuilder::cancelPlan(int requestId) {
 }
 
 bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, const Options &options,
-                        const QString &source, QString *error) {
+                        const QString &source, UiText *error) {
     if (_running) {
-        *error = tr("A song is already being built.");
+        *error = UiText::translate("SongBuilder", "A song is already being built.");
         return false;
     }
     if (!plan.ok) {
-        *error = plan.error.isEmpty() ? tr("The plan is not valid.") : plan.error;
+        *error = plan.error.isEmpty() ? UiText::translate("SongBuilder", "The plan is not valid.") : UiText::verbatim(plan.error);
         return false;
     }
     // Orpheus only continues: the first section and every other compose
@@ -353,16 +355,16 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
         return false;
     }
     if (!mainWindow) {
-        *error = tr("Main window not available.");
+        *error = UiText::translate("SongBuilder", "Main window not available.");
         return false;
     }
     if (GeneratorService::instance()->isBusy()) {
-        *error = tr("A generation is running - wait for it first.");
+        *error = UiText::translate("SongBuilder", "A generation is running - wait for it first.");
         return false;
     }
     // e.g. a transcription on the same processor or graphics card: asked BEFORE the
     // song's tab opens, not at the first section - for both models a build runs
-    QString blocked = GeneratorService::instance()->refusalFor(midiModel, this);
+    UiText blocked = GeneratorService::instance()->refusalFor(midiModel, this);
     if (blocked.isEmpty() && composer.model != midiModel) {
         blocked = GeneratorService::instance()->refusalFor(composer.model, this);
     }
@@ -371,9 +373,11 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
         return false;
     }
     SongAssembly::BandLayout layout = SongAssembly::layoutFor(plan);
-    QString openError;
+    UiText openError;
+    // the new tab's title (a document name, shown)
     MidiFile *song = mainWindow->openGeneratedDocument(
-        SongAssembly::emptySongSmf(plan, layout), tr("Song: %1").arg(plan.title), &openError, midiModel);
+        SongAssembly::emptySongSmf(plan, layout), UiText::translate("SongBuilder", "Song: %1").arg(plan.title).display(), &openError,
+        midiModel);
     if (!song) {
         *error = openError;
         return false;
@@ -412,22 +416,26 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
     _songWatch = connect(song, &QObject::destroyed, this, [this]() { onSongGone(); });
     const int generation = ++_generation;
     emit started(SongPlan::toJson(plan), _source);
-    const QString picker = options.userPicks
-        ? (options.aiPicks ? tr("you pick the variants, the language model suggests")
-                           : tr("you pick the variants"))
-        : options.aiPicks ? tr("the language model picks the variants")
-                          : tr("the score picks the variants");
-    emit status(tr("Building \"%1\" for %2: %3 sections, %4 bars (weirdness %5%, accuracy %6%, %7).")
-                    .arg(plan.title, _source.isEmpty() ? tr("the Song Builder") : _source,
-                         QString::number(plan.sections.size()), QString::number(plan.totalBars()),
-                         QString::number(int(std::lround(options.weirdness * 100))),
-                         QString::number(int(std::lround(options.accuracy * 100))), picker));
+    const UiText picker = options.userPicks
+        ? (options.aiPicks ? UiText::translate("SongBuilder", "you pick the variants, the language model suggests")
+                           : UiText::translate("SongBuilder", "you pick the variants"))
+        : options.aiPicks ? UiText::translate("SongBuilder", "the language model picks the variants")
+                          : UiText::translate("SongBuilder", "the score picks the variants");
+    emit status(UiText::translate("SongBuilder", "Building \"%1\" for %2: %3 sections, %4 bars (weirdness %5%, accuracy %6%, %7).")
+                    .arg(plan.title)
+                    .arg(GeneratorService::sourceText(_source.isEmpty() ? QStringLiteral("the Song Builder") : _source))
+                    .arg(QString::number(plan.sections.size()))
+                    .arg(QString::number(plan.totalBars()))
+                    .arg(QString::number(int(std::lround(options.weirdness * 100))))
+                    .arg(QString::number(int(std::lround(options.accuracy * 100))))
+                    .arg(picker));
     // which model writes, and where: said before the first note is asked for
     GeneratorService *service = GeneratorService::instance();
     emit status(composer.model == midiModel
-                    ? tr("MIDI model: %1.").arg(service->describeModel(midiModel))
-                    : tr("MIDI model: %1; new material and bars with drums only: %2.")
-                          .arg(service->describeModel(midiModel), service->describeModel(composer.model)));
+                    ? UiText::translate("SongBuilder", "MIDI model: %1.").arg(service->describeModel(midiModel))
+                    : UiText::translate("SongBuilder", "MIDI model: %1; new material and bars with drums only: %2.")
+                          .arg(service->describeModel(midiModel))
+                          .arg(service->describeModel(composer.model)));
     QTimer::singleShot(0, this, [this, generation]() {
         if (generation == _generation) {
             runSection();
@@ -436,13 +444,13 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
     return true;
 }
 
-bool SongBuilder::resume(QString *error, const Options *options) {
+bool SongBuilder::resume(UiText *error, const Options *options) {
     if (!canResume()) {
-        *error = tr("There is no stopped song to continue.");
+        *error = UiText::translate("SongBuilder", "There is no stopped song to continue.");
         return false;
     }
     // also the offer that needs no generation: its variants go into the song
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live;
         return false;
@@ -466,7 +474,7 @@ bool SongBuilder::resume(QString *error, const Options *options) {
         }
         _options = *options;
         if (newModel != oldModel) {
-            emit status(tr("Resumed with another MIDI model: %1.")
+            emit status(UiText::translate("SongBuilder", "Resumed with another MIDI model: %1.")
                             .arg(GeneratorService::instance()->describeModel(newModel)));
         }
     };
@@ -474,7 +482,7 @@ bool SongBuilder::resume(QString *error, const Options *options) {
     // the generator back (reserveGenerator()), and its next run would find it
     // busy with someone else's.
     if (GeneratorService::instance()->isBusy()) {
-        *error = tr("A generation is running - wait for it first.");
+        *error = UiText::translate("SongBuilder", "A generation is running - wait for it first.");
         return false;
     }
     if (_pickOnResume && !_pendingJob.variants.isEmpty()) {
@@ -515,14 +523,14 @@ bool SongBuilder::resume(QString *error, const Options *options) {
                 if (_options.aiPicks) {
                     askLanguageModel(job, best);
                 } else {
-                    place(job, best, tr("score %1: %2").arg(_scores.value(best).total, 0, 'f', 2)
+                    place(job, best, UiText::translate("SongBuilder", "score %1: %2").arg(_scores.value(best).total, 'f', 2)
                                          .arg(_scores.value(best).reason));
                 }
             });
         }
         return true;
     }
-    QString blocked = GeneratorService::instance()->refusalFor(newModel, this);
+    UiText blocked = GeneratorService::instance()->refusalFor(newModel, this);
     const ModelChoice::Companion composer = ModelChoice::companionFor(newModel);
     if (blocked.isEmpty() && composer.ok() && composer.model != newModel) {
         blocked = GeneratorService::instance()->refusalFor(composer.model, this);
@@ -617,7 +625,7 @@ void SongBuilder::onSongGone() {
     const int generation = _generation;
     QTimer::singleShot(0, this, [this, generation]() {
         if (generation == _generation) {
-            emit failed(tr("The song's tab was closed."));
+            emit failed(UiText::translate("SongBuilder", "The song's tab was closed."));
         }
     });
 }
@@ -645,7 +653,7 @@ void SongBuilder::runSection() {
         return;
     }
     if (!_song) {
-        fail(tr("The song's tab was closed."));
+        fail(UiText::translate("SongBuilder", "The song's tab was closed."));
         return;
     }
     if (_index >= _plan.sections.size()) {
@@ -653,12 +661,12 @@ void SongBuilder::runSection() {
         return;
     }
     if (!bandTracksIntact()) {
-        fail(tr("A band track of the song was removed - the build cannot continue."));
+        fail(UiText::translate("SongBuilder", "A band track of the song was removed - the build cannot continue."));
         return;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    emit status(tr("Section %1/%2: %3 (%4 bars)...").arg(_index + 1).arg(_plan.sections.size())
-                    .arg(s.name, QString::number(s.bars)));
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 (%4 bars)...").arg(_index + 1).arg(_plan.sections.size())
+                    .arg(s.name).arg(QString::number(s.bars)));
 
     if (s.source == SongPlan::Source::Repeat) {
         const SectionResult *original = nullptr;
@@ -676,7 +684,7 @@ void SongBuilder::runSection() {
             // a copy of the song's bars: the original's filled end comes with
             // it, and so do bars that stayed empty
             r.emptyBarsAtEnd = original->emptyBarsAtEnd;
-            const QString label = tr("Song: %1 (repeat of %2)").arg(s.name, s.repeatOf);
+            const UiText label = UiText::translate("SongBuilder", "Song: %1 (repeat of %2)").arg(s.name).arg(s.repeatOf);
             qCInfo(generatorLog) << "song build" << _buildNumber << "section" << _index + 1 << "of"
                                  << _plan.sections.size() << ": repeat, no model";
             Protocol *protocol = _song->protocol();
@@ -687,10 +695,11 @@ void SongBuilder::runSection() {
             _sectionStep.start(_song, label, protocol->stepsBack() > depthBefore);
             addSectionMarker(r.startTick, s.name);
             _sectionStep.clear();
-            r.how = s.transpose ? tr("repeat of %1 (%2%3)")
-                                      .arg(s.repeatOf, s.transpose > 0 ? QStringLiteral("+") : QString(),
-                                           QString::number(s.transpose))
-                                : tr("repeat of %1").arg(s.repeatOf);
+            r.how = s.transpose ? UiText::translate("SongBuilder", "repeat of %1 (%2%3)")
+                                      .arg(s.repeatOf)
+                                      .arg(s.transpose > 0 ? QStringLiteral("+") : QString())
+                                      .arg(QString::number(s.transpose))
+                                : UiText::translate("SongBuilder", "repeat of %1").arg(s.repeatOf);
             advance(r);
             return;
         }
@@ -785,7 +794,7 @@ void SongBuilder::runSection() {
             // continues drums alone (with its own prompt length)
             const ModelChoice::Companion companion = ModelChoice::companionFor(midiModel);
             if (!companion.ok()) {
-                fail(tr("%1: %2").arg(s.name, companion.refusal));
+                fail(UiText::translate("SongBuilder", "%1: %2").arg(s.name).arg(companion.refusal));
                 return;
             }
             request.model = companion.model;
@@ -805,7 +814,7 @@ void SongBuilder::runSection() {
         case PromptOutcome::Fail:
             // not "nothing to continue": a new idea in the middle of the song
             // would break its red thread without a word
-            fail(tr("%1: %2").arg(s.name, prompt.error));
+            fail(UiText::translate("SongBuilder", "%1: %2").arg(s.name).arg(prompt.error));
             return;
         }
     }
@@ -818,7 +827,7 @@ void SongBuilder::runSection() {
             const ModelChoice::Companion companion = ModelChoice::companionFor(midiModel);
             if (!companion.ok()) {
                 // (start() asks too; a model deleted since then ends here)
-                fail(tr("%1: %2").arg(s.name, companion.refusal));
+                fail(UiText::translate("SongBuilder", "%1: %2").arg(s.name).arg(companion.refusal));
                 return;
             }
             request.model = companion.model;
@@ -871,10 +880,11 @@ void SongBuilder::runSection() {
     // the model of THIS section and where it runs (compose sections and
     // drums-only bars of an Orpheus build have another one) - before the
     // warning below, which stays the last line then
-    emit status(tr("Section %1/%2: %3 - %4 with %5...")
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4 with %5...")
                     .arg(_index + 1).arg(_plan.sections.size())
-                    .arg(s.name, _composing ? tr("new material") : tr("continued"),
-                         GeneratorService::instance()->describeModel(request.model)));
+                    .arg(s.name)
+                    .arg(_composing ? UiText::translate("SongBuilder", "new material") : UiText::translate("SongBuilder", "continued"))
+                    .arg(GeneratorService::instance()->describeModel(request.model)));
     // A section longer than one run fills is not filled by that run, whatever
     // is asked for: said before the run and with the section's result.
     const int newBars = sized.source == SongPlan::Source::Vary ? qMax(1, s.bars - s.keep) : s.bars;
@@ -883,13 +893,15 @@ void SongBuilder::runSection() {
     if (_runBars >= newBars) {
         _runBars = 0; // one run is enough
     } else if (fillSectionsEnabled()) {
-        emit status(tr("Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
                        "more runs continue it to the end.")
-                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name, QString::number(_runBars), QString::number(newBars), QString::number(voices)));
+                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(QString::number(_runBars))
+                        .arg(QString::number(newBars)).arg(QString::number(voices)));
     } else {
-        emit status(tr("Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
                        "the last bars may stay empty (shorter sections or fewer instruments fill them).")
-                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name, QString::number(_runBars), QString::number(newBars), QString::number(voices)));
+                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(QString::number(_runBars))
+                        .arg(QString::number(newBars)).arg(QString::number(voices)));
     }
     qCInfo(generatorLog).noquote() << "song build" << _buildNumber << "section" << _index + 1 << "of"
                                    << _plan.sections.size() << ":"
@@ -906,13 +918,15 @@ bool SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
     // (it uses no device then): the section's run on this PC waits for it
     // instead of stopping the build. A fill run is not worth the wait.
     if (!fill && !service->isBusy() && service->liveSessionRefusal().isEmpty()) {
-        const QString device = service->deviceRefusal(request.model);
+        const UiText device = service->deviceRefusal(request.model);
         if (!device.isEmpty()) {
             if (!_waitingForDevice) {
                 _waitingForDevice = true;
-                emit status(tr("Section %1/%2: %3 - waits until this PC's processor or graphics card is free (%4)")
-                                .arg(QString::number(_index + 1), QString::number(_plan.sections.size()),
-                                     _plan.sections.at(_index).name, device));
+                emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - waits until this PC's processor or graphics card is free (%4)")
+                                .arg(QString::number(_index + 1))
+                                .arg(QString::number(_plan.sections.size()))
+                                .arg(_plan.sections.at(_index).name)
+                                .arg(device));
             }
             QTimer::singleShot(1000, this, [this, generation, request, prompt]() {
                 if (generation == _generation && _running) {
@@ -923,9 +937,10 @@ bool SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
         }
     }
     _waitingForDevice = false;
-    QString error;
+    UiText error;
+    // the source is a key (GeneratorService::sourceText() shows it)
     const int jobId = service->start(
-        request, prompt, _song, _source.isEmpty() ? tr("the Song Builder") : _source,
+        request, prompt, _song, _source.isEmpty() ? QStringLiteral("the Song Builder") : _source,
         [this, generation, fill](const GeneratorService::Job &job) {
             if (generation != _generation) {
                 return;
@@ -941,9 +956,11 @@ bool SongBuilder::startGeneration(const MidiComposerBackend::Request &request,
     if (!jobId) {
         if (fill) {
             // the section is in the song already: it stays as it is
-            emit status(tr("Section %1/%2: %3 - the run for its last bars could not start (%4).")
-                            .arg(QString::number(_index + 1), QString::number(_plan.sections.size()),
-                                 _plan.sections.at(_index).name, error));
+            emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - the run for its last bars could not start (%4).")
+                            .arg(QString::number(_index + 1))
+                            .arg(QString::number(_plan.sections.size()))
+                            .arg(_plan.sections.at(_index).name)
+                            .arg(error));
         } else {
             fail(error);
         }
@@ -958,7 +975,7 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
     }
     _jobId = 0;
     if (!_song) {
-        fail(tr("The song's tab was closed."));
+        fail(UiText::translate("SongBuilder", "The song's tab was closed."));
         return;
     }
     _tried.clear();
@@ -966,13 +983,14 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
     const bool regenerated = _regenerating;
     _regenerating = false;
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
-        const QString error = job.error.isEmpty() ? tr("no variants") : job.error;
+        const UiText error = job.error.isEmpty() ? UiText::translate("SongBuilder", "no variants") : job.error;
         // A failed "Generate Again" (a quota, a queue): the variants that
         // waited come back - the earlier offer is not lost to a retry.
         if (regenerated && offerWaitingVariantsAgain(error)) {
             return;
         }
-        fail(tr("%1: %2").arg(s.name, error), job.errorKind);
+        // the job's kind goes with it (a quota: the tab's account hint)
+        fail(UiText::translate("SongBuilder", "%1: %2").arg(s.name).arg(error).withKind(error.kind(), error.httpStatus()));
         return;
     }
     // Score every variant for this section.
@@ -1057,7 +1075,7 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
         offerPick(job, -1, QString());
         return;
     }
-    place(job, best, tr("score %1: %2").arg(_scores.at(best).total, 0, 'f', 2)
+    place(job, best, UiText::translate("SongBuilder", "score %1: %2").arg(_scores.at(best).total, 'f', 2)
                          .arg(_scores.at(best).reason));
 }
 
@@ -1079,8 +1097,8 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
             offerPick(job, -1, QString());
             return;
         }
-        place(job, bestByScore, tr("score %1 (the only variant that fills the section): %2")
-                                    .arg(_scores.at(bestByScore).total, 0, 'f', 2)
+        place(job, bestByScore, UiText::translate("SongBuilder", "score %1 (the only variant that fills the section): %2")
+                                    .arg(_scores.at(bestByScore).total, 'f', 2)
                                     .arg(_scores.at(bestByScore).reason));
         return;
     }
@@ -1089,22 +1107,25 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
             offerPick(job, -1, QString());
             return;
         }
-        place(job, bestByScore, tr("score %1 (no AI pick - no language model): %2")
-                                    .arg(_scores.at(bestByScore).total, 0, 'f', 2)
+        place(job, bestByScore, UiText::translate("SongBuilder", "score %1 (no AI pick - no language model): %2")
+                                    .arg(_scores.at(bestByScore).total, 'f', 2)
                                     .arg(_scores.at(bestByScore).reason));
         return;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    QString message = tr("Song \"%1\": %2 BPM, %3, key %4.\n").arg(_plan.title, QString::number(_plan.bpm), _plan.timeSignature, _plan.key);
+    // The pick model's brief is English, whatever language the editor shows
+    // (Phase 54): it is read by a language model, never shown.
+    QString message = QStringLiteral("Song \"%1\": %2 BPM, %3, key %4.\n")
+                          .arg(_plan.title, QString::number(_plan.bpm), _plan.timeSignature, _plan.key);
     if (!_options.style.trimmed().isEmpty()) {
-        message += tr("Style: %1\n").arg(_options.style.trimmed());
+        message += QStringLiteral("Style: %1\n").arg(_options.style.trimmed());
     }
     if (!_options.exclude.trimmed().isEmpty()) {
-        message += tr("Avoid: %1\n").arg(_options.exclude.trimmed());
+        message += QStringLiteral("Avoid: %1\n").arg(_options.exclude.trimmed());
     }
-    message += tr("Accuracy %1 (the higher, the more strictly the variant must have the wanted "
-                  "instruments, stay in key and fit the style).\n").arg(_options.accuracy, 0, 'f', 2);
-    message += tr("Section %1/%2: %3, %4 bars, %5. Intent: %6\n")
+    message += QStringLiteral("Accuracy %1 (the higher, the more strictly the variant must have the wanted "
+                              "instruments, stay in key and fit the style).\n").arg(_options.accuracy, 0, 'f', 2);
+    message += QStringLiteral("Section %1/%2: %3, %4 bars, %5. Intent: %6\n")
                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name, QString::number(s.bars),
                         _composing ? QStringLiteral("new material")
                         : _varyFrom >= 0 ? QStringLiteral("a variation of %1: its first bars, then new").arg(s.repeatOf)
@@ -1116,12 +1137,12 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
         const bool leadWanted = _plan.lead >= 0
                                 && (s.instruments.isEmpty() ? _plan.band : s.instruments).contains(_plan.lead);
         message += leadWanted
-            ? tr("This is the FIRST section: every later section continues it. A lead (%1) that is missing, "
-                 "plays chords, has 4 or fewer distinct pitches or repeats a short figure, or many notes off "
-                 "the grid, is out when another variant avoids it.\n")
+            ? QStringLiteral("This is the FIRST section: every later section continues it. A lead (%1) that is "
+                             "missing, plays chords, has 4 or fewer distinct pitches or repeats a short figure, or "
+                             "many notes off the grid, is out when another variant avoids it.\n")
                   .arg(MidiFile::gmInstrumentNameEnglish(_plan.lead)) // the pick model's brief: English GM name
-            : tr("This is the FIRST section: every later section continues it. A part repeating a short "
-                 "figure, or many notes off the grid, is out when another variant avoids it.\n");
+            : QStringLiteral("This is the FIRST section: every later section continues it. A part repeating a "
+                             "short figure, or many notes off the grid, is out when another variant avoids it.\n");
     }
     // The numbers are the ones each score was made from: the section's bars
     // and the instruments that are kept - not the count-in, the bars past the
@@ -1136,7 +1157,7 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
     }
     _pendingJob = job;
     _picking = true;
-    emit status(tr("Section %1/%2: %3 - the language model picks a variant...")
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - the language model picks a variant...")
                     .arg(_index + 1).arg(_plan.sections.size()).arg(s.name));
     // A pick is one small JSON answer from numbers: asked without thinking and
     // with low effort, whatever is set for MidiPilot's agent work - on every
@@ -1159,7 +1180,7 @@ void SongBuilder::onPlanResponse(const QString &content) {
     const SongPlan::Plan plan = SongPlan::parse(content);
     if (!plan.ok) {
         qCWarning(generatorLog).noquote() << "plan request" << id << "reply unusable:" << plan.error.left(300);
-        emit planFailed(id, tr("The plan could not be read: %1").arg(plan.error));
+        emit planFailed(id, UiText::translate("SongBuilder", "The plan could not be read: %1").arg(plan.error));
         return;
     }
     // What parse() corrected goes with the plan: the plan as written reads
@@ -1168,12 +1189,12 @@ void SongBuilder::onPlanResponse(const QString &content) {
     emit planReady(id, SongPlan::toJson(plan), plan.warnings);
 }
 
-void SongBuilder::onPlanError(const QString &error) {
+void SongBuilder::onPlanError(const UiText &error) {
     if (!_planning) {
         return;
     }
     _planning = false;
-    qCWarning(generatorLog).noquote() << "plan request" << _planRequest << "failed:" << error.left(300);
+    qCWarning(generatorLog).noquote() << "plan request" << _planRequest << "failed:" << error.english().left(300);
     emit planFailed(_planRequest, error);
 }
 
@@ -1193,47 +1214,47 @@ void SongBuilder::onPickResponse(const QString &content) {
     const bool usable = variant >= 1 && variant <= job.variants.size() && _offered.contains(variant - 1);
     if (_options.userPicks) {
         if (!usable) {
-            emit status(tr("The language model's answer could not be read - no suggestion."));
+            emit status(UiText::translate("SongBuilder", "The language model's answer could not be read - no suggestion."));
         }
         offerPick(job, usable ? variant - 1 : -1, pick.value(QStringLiteral("reason")).toString());
         return;
     }
     if (usable) {
-        place(job, variant - 1, tr("AI: %1").arg(pick.value(QStringLiteral("reason")).toString()));
+        place(job, variant - 1, UiText::translate("SongBuilder", "AI: %1").arg(pick.value(QStringLiteral("reason")).toString()));
     } else {
-        place(job, best, tr("score %1 (AI answer unusable): %2")
-                             .arg(_scores.at(best).total, 0, 'f', 2).arg(_scores.at(best).reason));
+        place(job, best, UiText::translate("SongBuilder", "score %1 (AI answer unusable): %2")
+                             .arg(_scores.at(best).total, 'f', 2).arg(_scores.at(best).reason));
     }
 }
 
-void SongBuilder::onPickError(const QString &error) {
+void SongBuilder::onPickError(const UiText &error) {
     if (!_picking) {
         return;
     }
     _picking = false;
     if (_running) {
         if (_options.userPicks) {
-            emit status(tr("The language model could not suggest a variant: %1").arg(error.left(120)));
+            emit status(UiText::translate("SongBuilder", "The language model could not suggest a variant: %1").arg(error));
             offerPick(_pendingJob, -1, QString());
             return;
         }
         const int best = SongPlan::candidates(_scores, 1).value(0, 0);
-        place(_pendingJob, best, tr("score %1 (AI error: %2)").arg(_scores.at(best).total, 0, 'f', 2)
-                                     .arg(error.left(60)));
+        place(_pendingJob, best, UiText::translate("SongBuilder", "score %1 (AI error: %2)").arg(_scores.at(best).total, 'f', 2)
+                                     .arg(error));
     }
 }
 
-void SongBuilder::place(const GeneratorService::Job &job, int variant, const QString &why) {
+void SongBuilder::place(const GeneratorService::Job &job, int variant, const UiText &why) {
     if (!_running || !_song) {
-        fail(tr("The song's tab was closed."));
+        fail(UiText::translate("SongBuilder", "The song's tab was closed."));
         return;
     }
     if (!bandTracksIntact()) {
-        fail(tr("A band track of the song was removed - the build cannot continue."));
+        fail(UiText::translate("SongBuilder", "A band track of the song was removed - the build cannot continue."));
         return;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    QString error;
+    UiText error;
     Protocol *protocol = _song->protocol();
     const int depthBefore = protocol->stepsBack();
     const int notes = placeVariant(job, variant, &error);
@@ -1248,7 +1269,7 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
         protocol->clearRedoSteps();
     }
     if (notes < 0) {
-        fail(tr("%1: %2").arg(s.name, error));
+        fail(UiText::translate("SongBuilder", "%1: %2").arg(s.name).arg(error));
         return;
     }
     // One undo step for the section, whatever the assembly recorded (a
@@ -1268,18 +1289,18 @@ void SongBuilder::place(const GeneratorService::Job &job, int variant, const QSt
             }
         }
         if (next >= 0) {
-            place(job, next, tr("score %1 (v%2 had nothing to place): %3")
-                                 .arg(_scores.at(next).total, 0, 'f', 2).arg(variant + 1)
+            place(job, next, UiText::translate("SongBuilder", "score %1 (v%2 had nothing to place): %3")
+                                 .arg(_scores.at(next).total, 'f', 2).arg(variant + 1)
                                  .arg(_scores.at(next).reason));
         } else {
-            fail(tr("%1: no variant had notes for the section - Resume generates it again.").arg(s.name));
+            fail(UiText::translate("SongBuilder", "%1: no variant had notes for the section - Resume generates it again.").arg(s.name));
         }
         return;
     }
     completeSection(job, variant, notes, why, recorded > 0);
 }
 
-int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QString *error) {
+int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, UiText *error) {
     const SongPlan::Section &s = _plan.sections.at(_index);
     const int start = sectionStart();
     const int end = sectionEnd();
@@ -1287,7 +1308,7 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
     if (!generated) {
         return -1;
     }
-    const QString label = variantLabel(variant);
+    const UiText label = variantLabel(variant);
     int notes = 0;
     if (_composing) {
         // the section's own band only (a model may add instruments of its
@@ -1302,7 +1323,7 @@ int SongBuilder::placeVariant(const GeneratorService::Job &job, int variant, QSt
         if (plan.ok && _varyFrom >= 0) {
             // the bars taken over play the variation's band too, as its new part does
             const int kept = SongAssembly::repeatSection(_song, _varyFrom, _varyFrom + _varyKeepTicks, start, 0,
-                                                         tr("Song: %1 (start of %2)").arg(s.name, s.repeatOf),
+                                                         UiText::translate("SongBuilder", "Song: %1 (start of %2)").arg(s.name).arg(s.repeatOf),
                                                          keptChannels());
             const int added = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks,
                                                               start + _varyKeepTicks, end, label, start - _varyFrom,
@@ -1347,15 +1368,15 @@ void SongBuilder::addSectionMarker(int tick, const QString &name) {
     // joined with the section's step while that is the last one, else a step
     // of its own - an edit made meanwhile is never swallowed
     _sectionStep.add([this, tick, &name]() {
-        return SongAssembly::addMarkers(_song, {qMakePair(tick, name)}, tr("Song: %1 (marker)").arg(name));
+        return SongAssembly::addMarkers(_song, {qMakePair(tick, name)}, UiText::translate("SongBuilder", "Song: %1 (marker)").arg(name));
     });
 }
 
-QString SongBuilder::variantLabel(int variant) const {
-    return tr("Song: %1 (v%2)").arg(_plan.sections.at(_index).name, QString::number(variant + 1));
+UiText SongBuilder::variantLabel(int variant) const {
+    return UiText::translate("SongBuilder", "Song: %1 (v%2)").arg(_plan.sections.at(_index).name).arg(QString::number(variant + 1));
 }
 
-void SongBuilder::completeSection(const GeneratorService::Job &job, int variant, int notes, const QString &why,
+void SongBuilder::completeSection(const GeneratorService::Job &job, int variant, int notes, const UiText &why,
                                   bool stepIsLast) {
     const SongPlan::Section &s = _plan.sections.at(_index);
     SectionResult r;
@@ -1364,19 +1385,22 @@ void SongBuilder::completeSection(const GeneratorService::Job &job, int variant,
     r.endTick = sectionEnd();
     r.bars = s.bars;
     r.notes = notes;
-    r.how = tr("%1 (%2) v%3 - %4").arg(_composing ? QStringLiteral("compose")
-                                       : _varyFrom >= 0 ? QStringLiteral("variation of %1").arg(s.repeatOf)
-                                                        : QStringLiteral("continue"),
-                                       NativeModels::isNativeName(job.request.model)
-                                           ? job.request.model  // e.g. "Music-Llama-Medium (native)"
-                                       : OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
-                                                                                          : QStringLiteral("midi-composer"),
-                                       QString::number(variant + 1), why);
+    r.how = UiText::translate("SongBuilder", "%1 (%2) v%3 - %4")
+                .arg(_composing ? QStringLiteral("compose")
+                     : _varyFrom >= 0 ? QStringLiteral("variation of %1").arg(s.repeatOf)
+                                      : QStringLiteral("continue"))
+                .arg(NativeModels::isNativeName(job.request.model)
+                         ? job.request.model  // e.g. "Music-Llama-Medium (native)"
+                     : OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
+                                                                        : QStringLiteral("midi-composer"))
+                .arg(QString::number(variant + 1))
+                .arg(why);
     if (_composing && !_leftOut.value(variant).isEmpty()) {
         QStringList names;
         // (also the AI's report: the English GM name)
         for (int program : _leftOut.value(variant)) names << MidiFile::gmInstrumentNameEnglish(program);
-        r.how += tr(" - left out (no track of the band for it): %1").arg(names.join(QStringLiteral(", ")));
+        r.how = UiTextJoin::adjoined(
+            r.how, UiText::translate("SongBuilder", " - left out (no track of the band for it): %1").arg(names.join(QStringLiteral(", "))));
     }
     _pending = r;
     _sectionModel = job.request.model;
@@ -1439,10 +1463,10 @@ bool SongBuilder::startFill(const SongPlan::FillStep &step) {
     GeneratorService *service = GeneratorService::instance();
     // the model that wrote the kept variant continues it
     QString model = _sectionModel;
-    const QString blocked = service->isBusy() ? tr("another generation is running") : service->refusalFor(model, this);
+    const UiText blocked = service->isBusy() ? UiText::translate("SongBuilder", "another generation is running") : service->refusalFor(model, this);
     if (!blocked.isEmpty()) {
-        emit status(tr("Section %1/%2: %3 - no run for its empty end: %4")
-                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name, blocked));
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - no run for its empty end: %4")
+                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(blocked));
         return false;
     }
     const int tpb = SongAssembly::ticksPerBar(_song, _plan);
@@ -1509,9 +1533,13 @@ bool SongBuilder::startFill(const SongPlan::FillStep &step) {
     }
     int from = 0, to = 0;
     const int bar = _song->measure(step.fromTick, &from, &to);
-    emit status(tr("Section %1/%2: %3 - its last %4 bar(s) stayed empty; %5 continues it from bar %6 with %7...")
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - its last %4 bar(s) stayed empty; %5 continues it from bar %6 with %7...")
                     .arg(_index + 1).arg(_plan.sections.size())
-                    .arg(s.name, QString::number(step.bars), fillRunName(_fillsDone), QString::number(bar), service->describeModel(model)));
+                    .arg(s.name)
+                    .arg(QString::number(step.bars))
+                    .arg(fillRunName(_fillsDone))
+                    .arg(QString::number(bar))
+                    .arg(service->describeModel(model)));
     _fillFrom = step.fromTick;
     _fillBars = step.bars;
     _fillVoices = voices;
@@ -1533,27 +1561,29 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
     _jobId = 0;
     _filling = false;
     if (!_song) {
-        fail(tr("The song's tab was closed."));
+        fail(UiText::translate("SongBuilder", "The song's tab was closed."));
         return;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    const QString ordinal = fillRunName(_fillsDone);
+    const UiText ordinal = fillRunName(_fillsDone);
     ++_fillsDone;
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
         // the section's own variant is in the song: it stays as it is
         _fillNotes = 0;
-        emit status(tr("Section %1/%2: %3 - %4 for its last bars failed (%5); the section stays as it is.")
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4 for its last bars failed (%5); the section stays as it is.")
                         .arg(_index + 1).arg(_plan.sections.size())
-                        .arg(s.name, ordinal, job.error.isEmpty() ? tr("no variants") : job.error.left(160)));
+                        .arg(s.name)
+                        .arg(ordinal)
+                        .arg(job.error.isEmpty() ? UiText::translate("SongBuilder", "no variants") : job.error));
         advance(finalResult());
         return;
     }
     if (!bandTracksIntact()) {
         appendResult(finalResult());
-        fail(tr("A band track of the song was removed - the build cannot continue."));
+        fail(UiText::translate("SongBuilder", "A band track of the song was removed - the build cannot continue."));
         return;
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         emit status(live);
         advance(finalResult());
@@ -1609,7 +1639,7 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
     bool joined = false;
     for (int i : order) {
         if (channels.isEmpty()) break;
-        QString error;
+        UiText error;
         notes = _sectionStep.add([this, &job, i, &channels, &error]() { return placeFill(job, i, channels, &error); },
                                  &joined);
         if (notes > 0) {
@@ -1619,8 +1649,8 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
     }
     _fillNotes = qMax(0, notes);
     if (used < 0) {
-        emit status(tr("Section %1/%2: %3 - %4 had nothing for its last bars.")
-                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name, ordinal));
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4 had nothing for its last bars.")
+                        .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(ordinal));
         fillOrFinishSection();
         return;
     }
@@ -1629,17 +1659,17 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
     GeneratorService::recordRunDensity(job, used, _fillFrom, _fillBars, _plan.quartersPerBar(), _fillVoices);
     const int emptyAfter = sectionEmptyBars();
     const int filled = qMax(0, emptyBefore - emptyAfter);
-    QString text = emptyAfter == 0
-        ? tr("filled %1 with %2").arg(lastBarsText(filled)).arg(ordinal)
-        : tr("%1 filled %2 of its %3 empty bars at the end").arg(ordinal).arg(filled).arg(emptyBefore);
+    UiText text = emptyAfter == 0
+        ? UiText::translate("SongBuilder", "filled %1 with %2").arg(lastBarsText(filled)).arg(ordinal)
+        : UiText::translate("SongBuilder", "%1 filled %2 of its %3 empty bars at the end").arg(ordinal).arg(filled).arg(emptyBefore);
     if (!joined) {
-        text += tr(" (an undo step of its own: the song was edited meanwhile)");
+        text = UiTextJoin::adjoined(text, UiText::translate("SongBuilder", " (an undo step of its own: the song was edited meanwhile)"));
     }
-    emit status(tr("Section %1/%2: %3 - %4").arg(_index + 1).arg(_plan.sections.size()).arg(s.name, text));
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4").arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(text));
     fillOrFinishSection();
 }
 
-int SongBuilder::placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error) {
+int SongBuilder::placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, UiText *error) {
     MidiFile *generated = GeneratorService::loadVariant(job.variants.at(variant), error);
     if (!generated) {
         return -1;
@@ -1648,8 +1678,9 @@ int SongBuilder::placeFill(const GeneratorService::Job &job, int variant, const 
     const GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, job.prompt, QStringLiteral("v%1").arg(variant + 1));
     if (plan.ok) {
         notes = SongAssembly::placeContinuation(_song, plan, job.prompt, _tracks, _fillFrom, sectionEnd(),
-                                                tr("Song: %1 (end, v%2)")
-                                                    .arg(_plan.sections.at(_index).name, QString::number(variant + 1)),
+                                                UiText::translate("SongBuilder", "Song: %1 (end, v%2)")
+                                                    .arg(_plan.sections.at(_index).name)
+                                                    .arg(QString::number(variant + 1)),
                                                 0, channels);
     }
     // the song holds copies: the variant's own events go with its file
@@ -1666,17 +1697,20 @@ SongBuilder::SectionResult SongBuilder::finalResult() {
     r.fillRuns = _fillRunsUsed;
     r.filledBars = _fillRunsUsed > 0 ? qMax(0, _emptyBefore - r.emptyBarsAtEnd) : 0;
     if (r.filledBars > 0) {
-        const QString runs = r.fillRuns == 1 ? tr("a second run") : tr("two more runs");
-        r.how += r.emptyBarsAtEnd == 0 ? tr(" - filled %1 with %2").arg(lastBarsText(r.filledBars)).arg(runs)
-                                       : tr(" - %1 filled %2 more bar(s)").arg(runs).arg(r.filledBars);
+        const UiText runs = r.fillRuns == 1 ? UiText::translate("SongBuilder", "a second run") : UiText::translate("SongBuilder", "two more runs");
+        r.how = UiTextJoin::adjoined(
+            r.how, r.emptyBarsAtEnd == 0
+                       ? UiText::translate("SongBuilder", " - filled %1 with %2").arg(lastBarsText(r.filledBars)).arg(runs)
+                       : UiText::translate("SongBuilder", " - %1 filled %2 more bar(s)").arg(runs).arg(r.filledBars));
     }
     // A section that still ends early leaves silent bars in the song: said
     // with the result (and in the tool's report), not found by ear.
     if (r.emptyBarsAtEnd > 0) {
-        r.how += _runBars > 0
-            ? tr(" - the last %1 of its %2 bars are empty: one run of the model writes about %3 bars for this "
+        r.how = UiTextJoin::adjoined(
+            r.how, _runBars > 0
+                       ? UiText::translate("SongBuilder", " - the last %1 of its %2 bars are empty: one run of the model writes about %3 bars for this "
                  "band").arg(r.emptyBarsAtEnd).arg(s.bars).arg(_runBars)
-            : tr(" - the last %1 of its %2 bars are empty").arg(r.emptyBarsAtEnd).arg(s.bars);
+                       : UiText::translate("SongBuilder", " - the last %1 of its %2 bars are empty").arg(r.emptyBarsAtEnd).arg(s.bars));
     }
     _sectionStep.clear();
     return r;
@@ -1696,8 +1730,8 @@ void SongBuilder::offerPick(const GeneratorService::Job &job, int suggested, con
     _placement.takeBack(); // (nothing is in the song at this point)
     _placedNotes.clear();
     const SongPlan::Section &s = _plan.sections.at(_index);
-    emit status(tr("Section %1/%2: %3 - %4 variants wait for your pick (listen to them in the pick window).")
-                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name, QString::number(job.variants.size())));
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4 variants wait for your pick (listen to them in the pick window).")
+                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(QString::number(job.variants.size())));
     emit pickWanted();
 }
 
@@ -1711,9 +1745,11 @@ VariantPicker::Offer SongBuilder::pickOffer() const {
         return o;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    const QString how = _composing ? tr("new material")
-                        : _varyFrom >= 0 ? tr("a variation of %1").arg(s.repeatOf)
-                                         : tr("continues the song");
+    // the pick window's texts: shown only
+    const QString how = (_composing ? UiText::translate("SongBuilder", "new material")
+                         : _varyFrom >= 0 ? UiText::translate("SongBuilder", "a variation of %1").arg(s.repeatOf)
+                                          : UiText::translate("SongBuilder", "continues the song"))
+                            .display();
     int firstBar = 0;
     if (_song) {
         o.document = _song;
@@ -1723,15 +1759,22 @@ VariantPicker::Offer SongBuilder::pickOffer() const {
         int from = 0, to = 0;
         firstBar = _song->measure(o.startTick, &from, &to);
     }
-    o.title = tr("<b>Section %1/%2: %3</b> - %4 bars from bar %5, %6. Listen to the variants, then use one.")
+    o.title = UiText::translate("SongBuilder", "<b>Section %1/%2: %3</b> - %4 bars from bar %5, %6. Listen to the variants, then use one.")
                   .arg(_index + 1).arg(_plan.sections.size())
-                  .arg(s.name.toHtmlEscaped(), QString::number(s.bars), QString::number(firstBar), how.toHtmlEscaped());
+                  .arg(s.name.toHtmlEscaped())
+                  .arg(QString::number(s.bars))
+                  .arg(QString::number(firstBar))
+                  .arg(how.toHtmlEscaped())
+                  .display();
     o.musicAfter = false; // the song ends where the section ends
-    o.useTip = tr("Keeps the selected variant for this section - the next section is built on it.");
-    o.handOverText = _options.aiPicks ? tr("Let the Language Model Pick the Rest") : tr("Let the Score Pick the Rest");
-    o.handOverTip = _options.aiPicks
-        ? tr("The language model picks this section and the remaining ones - the build no longer waits.")
-        : tr("The score picks this section and the remaining ones - the build no longer waits.");
+    o.useTip = UiText::translate("SongBuilder", "Keeps the selected variant for this section - the next section is built on it.").display();
+    o.handOverText = (_options.aiPicks ? UiText::translate("SongBuilder", "Let the Language Model Pick the Rest")
+                                       : UiText::translate("SongBuilder", "Let the Score Pick the Rest"))
+                         .display();
+    o.handOverTip = (_options.aiPicks
+        ? UiText::translate("SongBuilder", "The language model picks this section and the remaining ones - the build no longer waits.")
+        : UiText::translate("SongBuilder", "The score picks this section and the remaining ones - the build no longer waits."))
+                        .display();
     // the score's order: the ones that fill the section first, then the rest
     const int count = int(qMin(_pendingJob.variants.size(), _scores.size()));
     QList<int> order = SongPlan::candidates(_scores.mid(0, count), count);
@@ -1788,29 +1831,29 @@ void SongBuilder::endPick(bool keep) {
     _pickOnResume = keep && _song && !_pendingJob.variants.isEmpty();
 }
 
-int SongBuilder::previewVariant(int variant, QString *error) {
+int SongBuilder::previewVariant(int variant, UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No section waits for a pick.");
+        *error = UiText::translate("SongBuilder", "No section waits for a pick.");
         return -1;
     }
     if (variant < 0 || variant >= _pendingJob.variants.size()) {
-        *error = tr("There is no variant %1.").arg(variant + 1);
+        *error = UiText::translate("SongBuilder", "There is no variant %1.").arg(variant + 1);
         return -1;
     }
     if (!_song) {
-        *error = tr("The song's tab was closed.");
+        *error = UiText::translate("SongBuilder", "The song's tab was closed.");
         fail(*error);
         return -1;
     }
     if (!bandTracksIntact()) {
-        *error = tr("A band track of the song was removed - the build cannot continue.");
+        *error = UiText::translate("SongBuilder", "A band track of the song was removed - the build cannot continue.");
         fail(*error);
         return -1;
     }
     if (variant == _placement.variant() && _placement.isInDocument()) {
         return _placedNotes.value(variant, 0);
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live; // a variant placed for listening would reach every peer
         return -1;
@@ -1829,26 +1872,26 @@ int SongBuilder::previewVariant(int variant, QString *error) {
     return notes; // 0: nothing of it for this band - nothing stayed in the song
 }
 
-bool SongBuilder::choose(int variant, QString *error) {
+bool SongBuilder::choose(int variant, UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No section waits for a pick.");
+        *error = UiText::translate("SongBuilder", "No section waits for a pick.");
         return false;
     }
     if (variant < 0 || variant >= _pendingJob.variants.size()) {
-        *error = tr("There is no variant %1.").arg(variant + 1);
+        *error = UiText::translate("SongBuilder", "There is no variant %1.").arg(variant + 1);
         return false;
     }
     if (!_song) {
-        *error = tr("The song's tab was closed.");
+        *error = UiText::translate("SongBuilder", "The song's tab was closed.");
         fail(*error);
         return false;
     }
     if (!bandTracksIntact()) {
-        *error = tr("A band track of the song was removed - the build cannot continue.");
+        *error = UiText::translate("SongBuilder", "A band track of the song was removed - the build cannot continue.");
         fail(*error);
         return false;
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live;
         return false;
@@ -1867,7 +1910,7 @@ bool SongBuilder::choose(int variant, QString *error) {
         }
         _placedNotes.insert(variant, notes);
         if (notes == 0) {
-            *error = tr("v%1 has nothing for the section's instruments - pick another one.").arg(variant + 1);
+            *error = UiText::translate("SongBuilder", "v%1 has nothing for the section's instruments - pick another one.").arg(variant + 1);
             return false;
         }
     }
@@ -1876,12 +1919,14 @@ bool SongBuilder::choose(int variant, QString *error) {
     const bool stepIsLast = _placement.stepIsLast();
     _placement.keep(); // from here on it is the song's: its one undo step stays
     const int scoreBest = SongPlan::candidates(_scores, 1).value(0, 0);
-    QString why = tr("your pick");
+    UiText why = UiText::translate("SongBuilder", "your pick");
     if (_suggested >= 0) {
-        why += _suggested == variant ? tr(" - the language model's too: %1").arg(_suggestion)
-                                     : tr(" (the language model suggested v%1: %2)").arg(_suggested + 1).arg(_suggestion);
+        why = UiTextJoin::adjoined(
+            why, _suggested == variant
+                     ? UiText::translate("SongBuilder", " - the language model's too: %1").arg(_suggestion)
+                     : UiText::translate("SongBuilder", " (the language model suggested v%1: %2)").arg(_suggested + 1).arg(_suggestion));
     } else if (variant != scoreBest) {
-        why += tr(" (the score's: v%1)").arg(scoreBest + 1);
+        why = UiTextJoin::adjoined(why, UiText::translate("SongBuilder", " (the score's: v%1)").arg(scoreBest + 1));
     }
     _waitingForPick = false;
     GeneratorService::instance()->setReservationWaiting(this, false);
@@ -1891,17 +1936,17 @@ bool SongBuilder::choose(int variant, QString *error) {
     return true;
 }
 
-bool SongBuilder::generateAgain(QString *error) {
+bool SongBuilder::generateAgain(UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No section waits for a pick.");
+        *error = UiText::translate("SongBuilder", "No section waits for a pick.");
         return false;
     }
     if (GeneratorService::instance()->isBusy()) {
-        *error = tr("A generation is running - wait for it first.");
+        *error = UiText::translate("SongBuilder", "A generation is running - wait for it first.");
         return false;
     }
     // the model that wrote the waiting variants writes the new ones
-    const QString blocked = GeneratorService::instance()->refusalFor(_pendingJob.request.model, this);
+    const UiText blocked = GeneratorService::instance()->refusalFor(_pendingJob.request.model, this);
     if (!blocked.isEmpty()) {
         *error = blocked;
         return false;
@@ -1916,7 +1961,7 @@ bool SongBuilder::generateAgain(QString *error) {
     // the waiting variants were made with this setup and are placed with it
     // when they come back
     _beforeRegenerate = sectionSetup();
-    _regenerateError.clear();
+    _regenerateError = UiText();
     _regenerating = true; // a run that fails brings the waiting variants back
     runSection(); // the same section, new variants
     if (isWaitingForPick()) {
@@ -1949,43 +1994,43 @@ void SongBuilder::restoreSectionSetup(const SectionSetup &setup) {
     _songProfile = setup.songProfile;
 }
 
-bool SongBuilder::offerWaitingVariantsAgain(const QString &error) {
+bool SongBuilder::offerWaitingVariantsAgain(const UiText &error) {
     if (!_running || !_song || !_options.userPicks || _pendingJob.variants.isEmpty()
         || _index >= _plan.sections.size()) {
         return false;
     }
     restoreSectionSetup(_beforeRegenerate);
     const SongPlan::Section &s = _plan.sections.at(_index);
-    _regenerateError = tr("New variants could not be made (%1); the earlier ones wait for your pick again.")
-                           .arg(error.left(160));
-    emit status(tr("Section %1/%2: %3 - %4").arg(_index + 1).arg(_plan.sections.size()).arg(s.name, _regenerateError));
+    _regenerateError = UiText::translate("SongBuilder", "New variants could not be made (%1); the earlier ones wait for your pick again.")
+                           .arg(error);
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4").arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(_regenerateError));
     offerPick(_pendingJob, -1, QString());
     return true;
 }
 
-bool SongBuilder::handOver(QString *error) {
+bool SongBuilder::handOver(UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No section waits for a pick.");
+        *error = UiText::translate("SongBuilder", "No section waits for a pick.");
         return false;
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live;
         return false;
     }
     _options.userPicks = false;
     int variant = SongPlan::candidates(_scores, 1).value(0, 0);
-    QString why = tr("score %1: %2").arg(_scores.value(variant).total, 0, 'f', 2).arg(_scores.value(variant).reason);
+    UiText why = UiText::translate("SongBuilder", "score %1: %2").arg(_scores.value(variant).total, 'f', 2).arg(_scores.value(variant).reason);
     if (_suggested >= 0) {
         variant = _suggested;
-        why = tr("AI: %1").arg(_suggestion);
+        why = UiText::translate("SongBuilder", "AI: %1").arg(_suggestion);
     }
     stopPlayback();
     takeBackPreview();
     _waitingForPick = false;
     GeneratorService::instance()->setReservationWaiting(this, false);
-    emit status(_options.aiPicks ? tr("The language model picks the remaining sections.")
-                                 : tr("The score picks the remaining sections."));
+    emit status(_options.aiPicks ? UiText::translate("SongBuilder", "The language model picks the remaining sections.")
+                                 : UiText::translate("SongBuilder", "The score picks the remaining sections."));
     if (_options.aiPicks && _suggested < 0) {
         // No suggestion for this section (its request failed, or its answer
         // could not be read): "the language model picks this section" is kept
@@ -2004,9 +2049,13 @@ void SongBuilder::appendResult(const SectionResult &result) {
     r.firstBar = _song ? _song->measure(r.startTick, &s1, &e1) : 0;
     _results.append(r);
     _tick = r.endTick;
-    emit sectionDone(_index, tr("%1. %2 (bars %3-%4, %5 notes): %6")
+    emit sectionDone(_index, UiText::translate("SongBuilder", "%1. %2 (bars %3-%4, %5 notes): %6")
                                  .arg(_index + 1)
-                                 .arg(r.name, QString::number(r.firstBar), QString::number(r.firstBar + r.bars - 1), QString::number(r.notes), r.how));
+                                 .arg(r.name)
+                                 .arg(QString::number(r.firstBar))
+                                 .arg(QString::number(r.firstBar + r.bars - 1))
+                                 .arg(QString::number(r.notes))
+                                 .arg(r.how));
     ++_index;
 }
 
@@ -2030,14 +2079,17 @@ void SongBuilder::finishSong() {
         if (r.filledBars > 0) ++filled;
     }
     const int seconds = int(std::lround(double(bars) * _plan.quartersPerBar() * 60.0 / double(_plan.bpm)));
-    QString summary = tr("\"%1\" is done: %2 sections, %3 bars, about %4:%5.")
-                          .arg(_plan.title, QString::number(_results.size()), QString::number(bars), QString::number(seconds / 60),
-                               QStringLiteral("%1").arg(seconds % 60, 2, 10, QLatin1Char('0')));
+    UiText summary = UiText::translate("SongBuilder", "\"%1\" is done: %2 sections, %3 bars, about %4:%5.")
+                         .arg(_plan.title)
+                         .arg(QString::number(_results.size()))
+                         .arg(QString::number(bars))
+                         .arg(QString::number(seconds / 60))
+                         .arg(QStringLiteral("%1").arg(seconds % 60, 2, 10, QLatin1Char('0')));
     if (filled > 0) {
-        summary += tr(" %1 section(s) were filled to their end by more runs.").arg(filled);
+        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %1 section(s) were filled to their end by more runs.").arg(filled));
     }
     if (endingEmpty > 0) {
-        summary += tr(" %1 section(s) end with empty bars - the list says which.").arg(endingEmpty);
+        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %1 section(s) end with empty bars - the list says which.").arg(endingEmpty));
     }
     GeneratorService::instance()->release(this);
     qCInfo(generatorLog) << "song build" << _buildNumber << "finished:" << _results.size() << "sections," << bars
@@ -2049,7 +2101,7 @@ UiErrorKind SongBuilder::failureKind() const {
     return _failureKind;
 }
 
-void SongBuilder::fail(const QString &error, UiErrorKind kind) {
+void SongBuilder::fail(const UiText &error) {
     if (_regenerating) {
         // "Generate Again" could not start its run (no prompt, a model gone,
         // a busy device after waiting): the variants that waited come back
@@ -2072,8 +2124,8 @@ void SongBuilder::fail(const QString &error, UiErrorKind kind) {
     _running = false;
     GeneratorService::instance()->release(this);
     qCWarning(generatorLog).noquote() << "song build" << _buildNumber << "failed at section" << _index + 1 << ":"
-                                      << error.left(300);
-    _failureKind = kind;
+                                      << error.english().left(300);
+    _failureKind = error.kind();
     emit failed(error);
 }
 
@@ -2088,7 +2140,7 @@ QJsonObject SongBuilder::report(MainWindow *mainWindow) const {
     for (const SectionResult &s : _results) {
         bars += s.bars;
         QJsonObject section{{"name", s.name}, {"firstBar", s.firstBar}, {"bars", s.bars},
-                            {"notes", s.notes}, {"how", s.how}};
+                            {"notes", s.notes}, {"how", s.how.english()}};
         if (s.emptyBarsAtEnd > 0) {
             section[QStringLiteral("emptyBarsAtEnd")] = s.emptyBarsAtEnd; // the variant stopped early
         }
@@ -2105,12 +2157,12 @@ QJsonObject SongBuilder::report(MainWindow *mainWindow) const {
     const QString midiModel = _options.midiModel.isEmpty() ? _plan.model : _options.midiModel;
     const GeneratorService *service = GeneratorService::instance();
     r[QStringLiteral("midiModel")] = midiModel.isEmpty() ? QStringLiteral("(midi-composer default)") : midiModel;
-    r[QStringLiteral("backend")] = service->backendName(midiModel);
+    r[QStringLiteral("backend")] = service->backendName(midiModel).english();
     const ModelChoice::Companion composer = ModelChoice::companionFor(midiModel);
     if (composer.ok() && composer.model != midiModel) {
         r[QStringLiteral("composeModel")] =
             composer.model.isEmpty() ? QStringLiteral("(midi-composer default)") : composer.model;
-        r[QStringLiteral("composeBackend")] = service->backendName(composer.model);
+        r[QStringLiteral("composeBackend")] = service->backendName(composer.model).english();
     }
     if (mainWindow && _song) {
         r[QStringLiteral("documentIndex")] = mainWindow->documentListIndexOf(_song);

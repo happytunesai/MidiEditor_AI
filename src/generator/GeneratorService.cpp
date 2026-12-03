@@ -49,19 +49,20 @@ constexpr int kRepitchEventBudget = 2000; // a re-pitch prompt: the context and 
 // window could use at the same moment, and none for a virus scanner to open
 // at every click. The file is only read from and goes back through
 // MidiFile::destroyDetached() - a plain delete leaves its events behind.
-MidiFile *loadMidi(const QByteArray &bytes, QString *error) {
+MidiFile *loadMidi(const QByteArray &bytes, UiText *error) {
     MidiFile *mf = MidiFile::fromSmf(bytes);
     if (!mf) {
-        *error = GeneratorService::tr("The variant is not a readable MIDI file.");
+        *error = UiText::translate("GeneratorService", "The variant is not a readable MIDI file.");
         return nullptr;
     }
     return mf;
 }
 
-QJsonObject failure(const QString &error) {
+// A tool result: English for the language model (Phase 54).
+QJsonObject failure(const UiText &error) {
     QJsonObject r;
     r[QStringLiteral("success")] = false;
-    r[QStringLiteral("error")] = error;
+    r[QStringLiteral("error")] = error.english();
     return r;
 }
 
@@ -327,7 +328,7 @@ GeneratorService::GeneratorService(QObject *parent)
     // Both backends report alike; whichever runs, the job is the running one.
     auto wire = [this](auto *backend) {
         using Backend = std::remove_pointer_t<decltype(backend)>;
-        connect(backend, &Backend::statusChanged, this, [this](const QString &text) {
+        connect(backend, &Backend::statusChanged, this, [this](const UiText &text) {
             if (_runningId) {
                 // a model on this PC ends its run with a line of what it did
                 // differently than asked (onBackendFinished)
@@ -359,17 +360,19 @@ GeneratorService::GeneratorService(QObject *parent)
                     }
                     onBackendFinished(variants, elapsedMs, seed);
                 });
-        connect(backend, &Backend::failed, this, [this, backend](const QString &error) {
-            // the kind is read now, while the backend still holds it
-            const UiErrorKind kind = backend->failureIsQuota() ? UiErrorKind::Quota : UiErrorKind::None;
+        connect(backend, &Backend::failed, this, [this](const UiText &reported) {
+            // The failure brings its kind (a quota is marked by the backend); a
+            // backend that names none failed for a reason of its own.
+            const UiText error = reported.kind() == UiErrorKind::None ? reported.withKind(UiErrorKind::Other)
+                                                                     : reported;
             if (_starting) {
                 const int id = _runningId;
-                QMetaObject::invokeMethod(this, [this, id, error, kind]() {
-                    if (id && _runningId == id) onBackendFailed(error, kind);
+                QMetaObject::invokeMethod(this, [this, id, error]() {
+                    if (id && _runningId == id) onBackendFailed(error);
                 }, Qt::QueuedConnection);
                 return;
             }
-            onBackendFailed(error, kind);
+            onBackendFailed(error);
         });
     };
     wire(_backend);
@@ -403,8 +406,8 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     // not be told (a key, a meter) or where its variants stopped, and how many
     // variants a Space run could not download. Every backend reports progress
     // 100 right before that line, so a Space's "where it was" line never counts.
-    if (_statusAfterProgress && !_lastStatus.trimmed().isEmpty()) {
-        job->modelNote = _lastStatus.trimmed();
+    if (_statusAfterProgress && !_lastStatus.english().trimmed().isEmpty()) {
+        job->modelNote = _lastStatus;
     }
     if (job->request.model.isEmpty() && _backend->schema().valid) {
         // the server's default model ran: the run read which one that is
@@ -422,7 +425,7 @@ void GeneratorService::onBackendFinished(const QList<QByteArray> &variants, qint
     }
 }
 
-void GeneratorService::onBackendFailed(const QString &error, UiErrorKind kind) {
+void GeneratorService::onBackendFailed(const UiText &error) {
     const int id = _runningId;
     _runningId = 0;
     const Done done = _done;
@@ -433,8 +436,7 @@ void GeneratorService::onBackendFailed(const QString &error, UiErrorKind kind) {
     }
     job->running = false;
     job->error = error;
-    job->errorKind = kind;
-    qCWarning(generatorLog).noquote() << "job" << id << "failed:" << error.left(300);
+    qCWarning(generatorLog).noquote() << "job" << id << "failed:" << error.english().left(300);
     const Job snapshot = *job;
     emit jobFailed(id, error);
     if (done) {
@@ -565,23 +567,41 @@ QStringList GeneratorService::allModels() const {
     return models;
 }
 
-QString GeneratorService::backendName(const QString &model) const {
+UiText GeneratorService::backendName(const QString &model) const {
     if (NativeModels::isNativeName(model)) {
-        return tr("this PC");
+        return UiText::translate("GeneratorService", "this PC");
     }
     if (OrpheusBackend::isOrpheusModel(model)) {
-        return _orpheus->spaceId().isEmpty() ? tr("the Orpheus server %1").arg(serverName(_orpheus->rootUrl()))
-                                             : tr("the Orpheus Space");
+        return _orpheus->spaceId().isEmpty() ? UiText::translate("GeneratorService", "the Orpheus server %1").arg(serverName(_orpheus->rootUrl()))
+                                             : UiText::translate("GeneratorService", "the Orpheus Space");
     }
-    return _backend->spaceId().isEmpty() ? tr("the midi-composer server %1").arg(serverName(_backend->rootUrl()))
-                                         : tr("the midi-composer Space");
+    return _backend->spaceId().isEmpty() ? UiText::translate("GeneratorService", "the midi-composer server %1").arg(serverName(_backend->rootUrl()))
+                                         : UiText::translate("GeneratorService", "the midi-composer Space");
 }
 
-QString GeneratorService::describeModel(const QString &model) const {
+UiText GeneratorService::describeModel(const QString &model) const {
     if (model.trimmed().isEmpty()) {
-        return tr("the default model of %1").arg(backendName(model));
+        return UiText::translate("GeneratorService", "the default model of %1").arg(backendName(model));
     }
-    return tr("%1 on %2").arg(model, backendName(model));
+    return UiText::translate("GeneratorService", "%1 on %2").arg(model).arg(backendName(model));
+}
+
+UiText GeneratorService::sourceText(const QString &source) {
+    // the keys the editor's own callers use (MidiCreatorWidget, CreatorSession,
+    // SongBuilder, SongPlanWidget); a tool caller's name ("MidiPilot", "MidiPilotMCP (...)") is a name
+    if (source == QLatin1String("the MidiCreator tab")) {
+        return UiText::translate("MidiCreatorWidget", "the MidiCreator tab");
+    }
+    if (source == QLatin1String("MidiPilot (Creator)")) {
+        return UiText::translate("CreatorSession", "MidiPilot (Creator)");
+    }
+    if (source == QLatin1String("the Song Builder")) {
+        return UiText::translate("SongBuilder", "the Song Builder");
+    }
+    if (source == QLatin1String("the Song Plan tab")) {
+        return UiText::translate("SongPlanWidget", "the Song Plan tab");
+    }
+    return UiText::verbatim(source);
 }
 
 void GeneratorService::reloadSettings() {
@@ -660,7 +680,7 @@ QList<int> GeneratorService::jobIds() const {
 MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSpec &spec) {
     MidiSnippet::Result r;
     if (!file) {
-        r.error = tr("No document is open.");
+        r.error = UiText::translate("GeneratorService", "No document is open.");
         return r;
     }
     MidiSnippet::Options options;
@@ -670,7 +690,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     for (int t : spec.trackIndexes) {
         MidiTrack *track = t >= 0 ? file->track(t) : nullptr;
         if (!track) {
-            r.error = tr("Invalid track index %1 (the document has %2 tracks).")
+            r.error = UiText::translate("GeneratorService", "Invalid track index %1 (the document has %2 tracks).")
                           .arg(t).arg(file->numTracks());
             return r;
         }
@@ -690,7 +710,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
             last = qMax(last, on->offEvent()->midiTime());
         }
         if (first < 0) {
-            r.error = tr("No notes are selected.");
+            r.error = UiText::translate("GeneratorService", "No notes are selected.");
             return r;
         }
         options.startTick = first;
@@ -700,7 +720,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     }
     case PromptSpec::Source::Range:
         if (spec.startTick < 0 || spec.endTick <= spec.startTick) {
-            r.error = tr("The prompt range needs 0 <= startTick < endTick.");
+            r.error = UiText::translate("GeneratorService", "The prompt range needs 0 <= startTick < endTick.");
             return r;
         }
         options.startTick = spec.startTick;
@@ -709,7 +729,7 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     case PromptSpec::Source::BarsBefore: {
         const int at = spec.atTick >= 0 ? spec.atTick : file->cursorTick();
         if (at <= 0) {
-            r.error = tr("Place the cursor (or give atTick) after the music to continue.");
+            r.error = UiText::translate("GeneratorService", "Place the cursor (or give atTick) after the music to continue.");
             return r;
         }
         int barStart = 0, barEnd = 0;
@@ -726,7 +746,7 @@ MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int con
                                                          QList<MidiComposerBackend::NoteRef> *notes) {
     MidiSnippet::Result r;
     if (!file) {
-        r.error = tr("No document is open.");
+        r.error = UiText::translate("GeneratorService", "No document is open.");
         return r;
     }
     const QList<NoteOnEvent *> chosen = selectedNotes(file);
@@ -736,7 +756,7 @@ MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int con
         last = qMax(last, on->offEvent()->midiTime());
     }
     if (chosen.isEmpty()) {
-        r.error = tr("Select the notes that should get new pitches.");
+        r.error = UiText::translate("GeneratorService", "Select the notes that should get new pitches.");
         return r;
     }
     MidiSnippet::Options options;
@@ -772,23 +792,24 @@ MidiSnippet::Result GeneratorService::buildRepitchPrompt(MidiFile *file, int con
     }
     if (notes->isEmpty()) {
         r.ok = false;
-        r.error = tr("The selection is too long for one run - select fewer bars.");
+        r.error = UiText::translate("GeneratorService", "The selection is too long for one run - select fewer bars.");
     }
     return r;
 }
 
 int GeneratorService::start(const MidiComposerBackend::Request &request,
                             const MidiSnippet::Result &prompt, MidiFile *origin,
-                            const QString &source, Done done, QString *error, const QObject *owner) {
+                            const QString &source, Done done, UiText *error, const QObject *owner) {
     if (isBusy()) {
         const Job *running = job(_runningId);
-        *error = tr("A generation is already running (started by %1). Wait for it, or cancel it "
+        *error = UiText::translate("GeneratorService", "A generation is already running (started by %1). Wait for it, or cancel it "
                     "in the MidiCreator tab.")
-                     .arg(running ? running->source : tr("someone else"));
+                     .arg(running ? sourceText(running->source)
+                                  : UiText::translate("GeneratorService", "someone else"));
         return 0;
     }
     // a live session, a build's reservation, the other work on this PC
-    const QString blocked = refusalFor(request.model, owner);
+    const UiText blocked = refusalFor(request.model, owner);
     if (!blocked.isEmpty()) {
         *error = blocked;
         return 0;
@@ -799,12 +820,12 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     const bool nativeOrpheus = NativeModels::isNativeName(request.model) && NativeModels::isOrpheusName(request.model);
     if ((nativeOrpheus && _native->isStopping())
         || (NativeBackend::isNativeModel(request.model) && _orpheus->isStopping())) {
-        *error = tr("The cancelled generation is still stopping - try again in a moment.");
+        *error = UiText::translate("GeneratorService", "The cancelled generation is still stopping - try again in a moment.");
         return 0;
     }
     if (NativeModels::isHelperName(request.model)) {
         // it would fall through to the Space, which does not know it either
-        *error = tr("\"%1\" belongs to the Transcribe tab (recordings to MIDI) - it cannot compose.").arg(request.model);
+        *error = UiText::translate("GeneratorService", "\"%1\" belongs to the Transcribe tab (recordings to MIDI) - it cannot compose.").arg(request.model);
         return 0;
     }
     if (NativeModels::isNativeName(request.model)) {
@@ -813,12 +834,12 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         // runtime) ends with a sentence - it is never handed to a server, and
         // the caller hears it from this call instead of in the middle of it.
         if (!NativeBackend::available()) {
-            *error = tr("This build has no ONNX Runtime - \"%1\" cannot run on this PC. Choose a Space model.")
+            *error = UiText::translate("GeneratorService", "This build has no ONNX Runtime - \"%1\" cannot run on this PC. Choose a Space model.")
                          .arg(request.model);
             return 0;
         }
         if (NativeModels::folderFor(request.model).isEmpty()) {
-            *error = tr("The model \"%1\" is not installed on this PC - \"Models...\" in the MidiCreator tab "
+            *error = UiText::translate("GeneratorService", "The model \"%1\" is not installed on this PC - \"Models...\" in the MidiCreator tab "
                         "downloads it, or choose another model.")
                          .arg(request.model);
             return 0;
@@ -827,16 +848,16 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     const bool repitchJob = request.mode == MidiComposerBackend::Mode::Inpaint;
     const bool continueJob = request.mode == MidiComposerBackend::Mode::Continue || repitchJob;
     if (continueJob && (!prompt.ok || prompt.smf.isEmpty())) {
-        *error = prompt.error.isEmpty() ? tr("There is no prompt to continue.") : prompt.error;
+        *error = prompt.error.isEmpty() ? UiText::translate("GeneratorService", "There is no prompt to continue.") : prompt.error;
         return 0;
     }
     if (repitchJob && !(NativeModels::isOrpheusName(request.model) && OrpheusBackend::nativeAvailable())) {
-        *error = tr("Re-pitching runs with a native Orpheus model: choose one as the model (MidiCreator > "
+        *error = UiText::translate("GeneratorService", "Re-pitching runs with a native Orpheus model: choose one as the model (MidiCreator > "
                     "Models... downloads one).");
         return 0;
     }
     if (repitchJob && request.repitch.isEmpty()) {
-        *error = tr("No notes to re-pitch.");
+        *error = UiText::translate("GeneratorService", "No notes to re-pitch.");
         return 0;
     }
     reloadSettings();
@@ -856,7 +877,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
             }
         }
         if (!unknown.isEmpty()) {
-            *error = tr("Unknown instrument \"%1\" - instruments are named as in General MIDI.")
+            *error = UiText::translate("GeneratorService", "Unknown instrument \"%1\" - instruments are named as in General MIDI.")
                          .arg(unknown.first().simplified().left(60));
             return 0;
         }
@@ -865,7 +886,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     // channels a prompt has: refused as the tools and the tab refuse it,
     // instead of the extra instruments being dropped without a word.
     if (programs.size() > 15) {
-        *error = tr("At most 15 instruments (%1 were asked for, names and program numbers together).")
+        *error = UiText::translate("GeneratorService", "At most 15 instruments (%1 were asked for, names and program numbers together).")
                      .arg(programs.size());
         return 0;
     }
@@ -893,7 +914,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     trimJobs();
     _done = done;
     qCInfo(generatorLog).noquote() << "job" << job.id << "starts:" << modeName(request.mode) << "with"
-                                   << logModel(request.model) << "on" << job.backend << "for" << source;
+                                   << logModel(request.model) << "on" << job.backend.english() << "for" << source;
 
     MidiComposerBackend::Request r = request;
     if (continueJob) {
@@ -919,7 +940,7 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
     } else if (nativeOrpheus && !_native->isRunning()) {
         _native->releaseModel();
     }
-    _lastStatus.clear();
+    _lastStatus = UiText();
     _statusAfterProgress = false;
     // (an end the backend reports from inside its start() arrives queued)
     _starting = true;
@@ -954,7 +975,7 @@ void GeneratorService::cancel() {
         return;
     }
     job->running = false;
-    job->error = tr("Cancelled.");
+    job->error = UiText::translate("GeneratorService", "Cancelled.").withKind(UiErrorKind::Cancelled);
     const Job snapshot = *job;
     emit jobCancelled(id);
     // Whoever started it hears the end too (an MCP reply, an agent step) -
@@ -1001,7 +1022,7 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
                                  : job.request.model.isEmpty() ? QStringLiteral("(Space default)")
                                                                : job.request.model;
     if (!job.backend.isEmpty()) {
-        s[QStringLiteral("backend")] = job.backend; // "this PC", or the server the prompt went to
+        s[QStringLiteral("backend")] = job.backend.english(); // "this PC", or the server the prompt went to
     }
     if (job.mode == MidiComposerBackend::Mode::Continue) {
         QJsonObject p;
@@ -1042,10 +1063,10 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
         }
     }
     if (!job.error.isEmpty()) {
-        s[QStringLiteral("error")] = job.error;
+        s[QStringLiteral("error")] = job.error.english();
     }
     if (!job.modelNote.isEmpty()) {
-        s[QStringLiteral("modelNote")] = job.modelNote; // what the model was not told, where it stopped
+        s[QStringLiteral("modelNote")] = job.modelNote.english(); // what the model was not told, where it stopped
     }
     QJsonArray variants;
     for (int i = 0; i < job.variants.size(); ++i) {
@@ -1057,7 +1078,7 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
 
 QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int maxNotes) {
     if (variantIndex < 0 || variantIndex >= job.variants.size()) {
-        return failure(tr("Variant %1 does not exist (the job has %2 variants).")
+        return failure(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %2 variants).")
                            .arg(variantIndex + 1).arg(job.variants.size()));
     }
     if (job.mode == MidiComposerBackend::Mode::Inpaint) {
@@ -1085,7 +1106,7 @@ QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int
     }
     const GeneratedSplice::Analysis a = analysis(job, variantIndex);
     if (!a.ok) {
-        return failure(tr("The variant is not a readable MIDI file."));
+        return failure(UiText::translate("GeneratorService", "The variant is not a readable MIDI file."));
     }
     const TickMapper map{job, a.ticksPerQuarter, a.meterNumerator, a.meterDenominator};
     const int limit = qBound(1, maxNotes, 2000);
@@ -1119,51 +1140,56 @@ QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int
     return r;
 }
 
-QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks) {
+QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks,
+                                            UiText *error) {
+    const auto refused = [error](const UiText &why) {
+        if (error) *error = why;
+        return failure(why);
+    };
     const Job *j = job(jobId);
     if (!j) {
-        return failure(tr("Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
+        return refused(UiText::translate("GeneratorService", "Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
     }
     if (j->running) {
-        return failure(tr("Job %1 is still running.").arg(jobId));
+        return refused(UiText::translate("GeneratorService", "Job %1 is still running.").arg(jobId));
     }
     if (variantIndex < 0 || variantIndex >= j->variants.size()) {
-        return failure(tr("Variant %1 does not exist (the job has %2 variants).")
+        return refused(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %2 variants).")
                            .arg(variantIndex + 1).arg(j->variants.size()));
     }
     if (j->owner) {
         // The Song Plan's build or MidiPilot's Creator placed its variant
         // itself: inserting one again places a section twice or breaks a pick.
-        return failure(tr("Job %1 belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself - "
+        return refused(UiText::translate("GeneratorService", "Job %1 belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself - "
                           "open the variant as a new document to look at it.").arg(jobId));
     }
     // During a live session every edit reaches the peers, and a viewer's
     // insert would change only its own copy (the tab's Insert refuses too).
-    const QString live = liveSessionRefusal();
+    const UiText live = liveSessionRefusal();
     if (!live.isEmpty()) {
-        return failure(live);
+        return refused(live);
     }
     if (j->mode == MidiComposerBackend::Mode::Inpaint) {
-        return applyRepitch(jobId, variantIndex, actor);
+        return applyRepitch(jobId, variantIndex, actor, error);
     }
     if (j->mode != MidiComposerBackend::Mode::Continue) {
-        return failure(tr("Insert is for continue jobs - open a compose variant as a new document."));
+        return refused(UiText::translate("GeneratorService", "Insert is for continue jobs - open a compose variant as a new document."));
     }
     MidiFile *origin = j->origin;
     if (!origin) {
-        return failure(tr("The source document of job %1 was closed - open the variant as a new "
+        return refused(UiText::translate("GeneratorService", "The source document of job %1 was closed - open the variant as a new "
                           "document instead.").arg(jobId));
     }
-    QString error;
-    MidiFile *generated = loadMidi(j->variants.at(variantIndex), &error);
+    UiText unreadable;
+    MidiFile *generated = loadMidi(j->variants.at(variantIndex), &unreadable);
     if (!generated) {
-        return failure(error);
+        return refused(unreadable);
     }
     const QString label = QStringLiteral("v%1").arg(variantIndex + 1);
     GeneratedSplice::Plan plan = GeneratedSplice::plan(generated, j->prompt, label);
     if (!plan.ok) {
         MidiFile::destroyDetached(generated);
-        return failure(plan.error);
+        return refused(plan.error);
     }
     // Continuing a piece step by step must not grow a track per step: the
     // notes go into the track that plays the channel in the prompt's bars -
@@ -1242,28 +1268,32 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
     return r;
 }
 
-QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QString &actor) {
+QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QString &actor, UiText *error) {
+    const auto refused = [error](const UiText &why) {
+        if (error) *error = why;
+        return failure(why);
+    };
     const Job *j = job(jobId);
     if (!j) {
-        return failure(tr("Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
+        return refused(UiText::translate("GeneratorService", "Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
     }
     if (j->running) {
-        return failure(tr("Job %1 is still running.").arg(jobId));
+        return refused(UiText::translate("GeneratorService", "Job %1 is still running.").arg(jobId));
     }
     if (j->mode != MidiComposerBackend::Mode::Inpaint || variantIndex < 0 || variantIndex >= j->pitches.size()) {
-        return failure(tr("Variant %1 of job %2 has no new pitches.").arg(variantIndex + 1).arg(jobId));
+        return refused(UiText::translate("GeneratorService", "Variant %1 of job %2 has no new pitches.").arg(variantIndex + 1).arg(jobId));
     }
     if (j->owner) {
-        return failure(tr("Job %1 belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself.")
+        return refused(UiText::translate("GeneratorService", "Job %1 belongs to the Song Plan or MidiPilot's Creator, which placed its variant itself.")
                            .arg(jobId));
     }
-    const QString live = liveSessionRefusal(); // as insertVariant()
+    const UiText live = liveSessionRefusal(); // as insertVariant()
     if (!live.isEmpty()) {
-        return failure(live);
+        return refused(live);
     }
     MidiFile *origin = j->origin;
     if (!origin) {
-        return failure(tr("The source document of job %1 was closed - open the variant as a new "
+        return refused(UiText::translate("GeneratorService", "The source document of job %1 was closed - open the variant as a new "
                           "document instead.").arg(jobId));
     }
     // find each note again (the user may have edited meanwhile): its note-on at
@@ -1381,34 +1411,38 @@ QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QS
     return r;
 }
 
-QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindow *mainWindow) {
+QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindow *mainWindow, UiText *error) {
+    const auto refused = [error](const UiText &why) {
+        if (error) *error = why;
+        return failure(why);
+    };
     const Job *j = job(jobId);
     if (!j) {
-        return failure(tr("Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
+        return refused(UiText::translate("GeneratorService", "Unknown jobId %1 (only the last %2 jobs of each caller are kept).").arg(jobId).arg(kKeptJobs));
     }
     if (j->running) {
-        return failure(tr("Job %1 is still running.").arg(jobId));
+        return refused(UiText::translate("GeneratorService", "Job %1 is still running.").arg(jobId));
     }
     if (variantIndex < 0 || variantIndex >= j->variants.size()) {
-        return failure(tr("Variant %1 does not exist (the job has %2 variants).")
+        return refused(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %2 variants).")
                            .arg(variantIndex + 1).arg(j->variants.size()));
     }
     if (!mainWindow) {
-        return failure(tr("Main window not available."));
+        return refused(UiText::translate("GeneratorService", "Main window not available."));
     }
     // a live session keeps the editor on its one document: no new tab (the
     // tab's Open refuses too)
-    const QString live = liveSessionRefusal();
+    const UiText live = liveSessionRefusal();
     if (!live.isEmpty()) {
-        return failure(live);
+        return refused(live);
     }
     const QString title = tr("MidiCreator #%1 v%2").arg(jobId).arg(variantIndex + 1);
-    QString error;
+    UiText notOpened;
     // the model that wrote it (the server's default, read from the run, when none was named)
     const QString model = j->request.model.isEmpty() ? j->modelName : j->request.model;
-    MidiFile *doc = mainWindow->openGeneratedDocument(j->variants.at(variantIndex), title, &error, model);
+    MidiFile *doc = mainWindow->openGeneratedDocument(j->variants.at(variantIndex), title, &notOpened, model);
     if (!doc) {
-        return failure(error);
+        return refused(notOpened);
     }
     QJsonObject r;
     r[QStringLiteral("success")] = true;
@@ -1423,7 +1457,7 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
     return r;
 }
 
-MidiFile *GeneratorService::loadVariant(const QByteArray &bytes, QString *error) {
+MidiFile *GeneratorService::loadVariant(const QByteArray &bytes, UiText *error) {
     return loadMidi(bytes, error);
 }
 
@@ -1435,14 +1469,14 @@ bool GeneratorService::runsOnThisPc(const QString &model) {
     return NativeModels::isNativeName(model);
 }
 
-QString GeneratorService::deviceRefusal(const QString &model) const {
+UiText GeneratorService::deviceRefusal(const QString &model) const {
     // A Space or a server of the user's own shares no processor or graphics
     // card with the work on this PC.
-    return runsOnThisPc(model) && _blocker ? _blocker() : QString();
+    return runsOnThisPc(model) && _blocker ? _blocker() : UiText();
 }
 
-QString GeneratorService::refusalFor(const QString &model, const QObject *owner) const {
-    const QString live = liveSessionRefusal();
+UiText GeneratorService::refusalFor(const QString &model, const QObject *owner) const {
+    const UiText live = liveSessionRefusal();
     if (!live.isEmpty()) {
         return live;
     }
@@ -1454,18 +1488,18 @@ QString GeneratorService::refusalFor(const QString &model, const QObject *owner)
     return deviceRefusal(model);
 }
 
-QString GeneratorService::blockedReason() const {
-    const QString live = liveSessionRefusal();
+UiText GeneratorService::blockedReason() const {
+    const UiText live = liveSessionRefusal();
     if (!live.isEmpty()) {
         return live;
     }
     if (_reservation.owner) {
         return _reservation.refusal;
     }
-    return _blocker ? _blocker() : QString();
+    return _blocker ? _blocker() : UiText();
 }
 
-bool GeneratorService::reserve(const QObject *owner, const QString &refusal, bool onThisPc) {
+bool GeneratorService::reserve(const QObject *owner, const UiText &refusal, bool onThisPc) {
     if (!owner || (_reservation.owner && _reservation.owner != owner)) {
         return false;
     }
@@ -1491,26 +1525,26 @@ void GeneratorService::release(const QObject *owner) {
     }
 }
 
-QString GeneratorService::localWorkRefusal() const {
-    const QString live = liveSessionRefusal();
+UiText GeneratorService::localWorkRefusal() const {
+    const UiText live = liveSessionRefusal();
     if (!live.isEmpty()) {
         return live;
     }
     if (isWindingDown()) {
-        return tr("The cancelled generation is still stopping - try again in a moment.");
+        return UiText::translate("GeneratorService", "The cancelled generation is still stopping - try again in a moment.");
     }
     const Job *running = job(_runningId);
     if (_runningId && running && runsOnThisPc(running->request.model)) {
-        return tr("The MidiCreator is generating on this PC - wait for it or cancel it first.");
+        return UiText::translate("GeneratorService", "The MidiCreator is generating on this PC - wait for it or cancel it first.");
     }
     // A build whose runs are on this PC: between its sections (the language
     // model picks) the next one starts any moment. Waiting for the user's
     // pick it uses nothing - the transcription may run, and the build's next
     // section waits for it (SongBuilder).
     if (_reservation.owner && _reservation.onThisPc && !_reservation.waiting) {
-        return tr("A song is being built on this PC - wait for it or stop it first.");
+        return UiText::translate("GeneratorService", "A song is being built on this PC - wait for it or stop it first.");
     }
-    return QString();
+    return UiText();
 }
 
 void GeneratorService::coordinateLocalJobs() {
@@ -1520,11 +1554,11 @@ void GeneratorService::coordinateLocalJobs() {
     GeneratorService::instance()->setBlocker([]() {
         TranscribeService *transcriber = TranscribeService::instance();
         if (transcriber->isWindingDown()) {
-            return tr("The cancelled transcription is still finishing its last step - try again in a moment.");
+            return UiText::translate("GeneratorService", "The cancelled transcription is still finishing its last step - try again in a moment.");
         }
         return transcriber->isBusy()
-                   ? tr("A transcription is running on this PC - wait for it or cancel it in the Transcribe tab.")
-                   : QString();
+                   ? UiText::translate("GeneratorService", "A transcription is running on this PC - wait for it or cancel it in the Transcribe tab.")
+                   : UiText();
     });
     // A transcription on the graphics card needs its memory: an idle
     // generator's loaded models load again at its next run anyway.
@@ -1542,15 +1576,15 @@ void GeneratorService::setLiveSessionCheck(std::function<bool()> active) {
     _liveSession = std::move(active);
 }
 
-QString GeneratorService::liveSessionRefusal() const {
+UiText GeneratorService::liveSessionRefusal() const {
     if (!_liveSession || !_liveSession()) {
-        return QString();
+        return UiText();
     }
     // Whatever a generation places - also a variant that is only in the
     // document for listening - would reach every peer as an edit. One
     // sentence for every refused feature (generating, a song build,
     // MidiPilot's Creator, opening a result as a tab).
-    return tr("The MidiCreator features are not available during a live collaboration session - end the "
+    return UiText::translate("GeneratorService", "The MidiCreator features are not available during a live collaboration session - end the "
               "session first.");
 }
 

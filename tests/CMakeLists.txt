@@ -2576,6 +2576,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_gradio_client.cpp
         ../src/generator/GradioClient.cpp
         ../src/generator/MidiComposerBackend.cpp
+        ../src/UiText.cpp # Phase 54: the client's errors are UiText
     )
     target_include_directories(test_gradio_client PRIVATE ../src/generator)
     target_link_libraries(test_gradio_client PRIVATE
@@ -2591,6 +2592,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_gradio_server.cpp
         ../src/generator/GradioClient.cpp
         ../src/generator/MidiComposerBackend.cpp
+        ../src/UiText.cpp # Phase 54: the client's errors are UiText
     )
     target_include_directories(test_gradio_server PRIVATE ../src/generator)
     target_link_libraries(test_gradio_server PRIVATE
@@ -3376,6 +3378,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
             ../src/generator/NativeModels.cpp
             ../src/generator/NativeDevice.cpp
             ../src/AppPaths.cpp
+            ../src/UiText.cpp # Phase 54: the transcriber's status and errors are UiText
         )
         target_include_directories(test_transcribe_service PRIVATE ../src/generator ../src)
         target_link_libraries(test_transcribe_service PRIVATE Qt6::Core Qt6::Gui Qt6::Multimedia Qt6::Test)

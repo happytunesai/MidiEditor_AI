@@ -521,8 +521,8 @@ MidiPilotWidget::MidiPilotWidget(MainWindow *mainWindow, QWidget *parent)
 
     connect(_client, &AiClient::responseReceived, this, &MidiPilotWidget::onResponseReceived);
     connect(_client, &AiClient::errorOccurred, this, &MidiPilotWidget::onErrorOccurred);
-    connect(_client, &AiClient::retrying, this, [this](const QString &msg) {
-        addChatBubble("system", msg);
+    connect(_client, &AiClient::retrying, this, [this](const UiText &msg) {
+        addChatBubble("system", msg.display());
     });
     connect(_client, &AiClient::streamDelta, this, &MidiPilotWidget::onStreamDelta);
     connect(_client, &AiClient::streamFinished, this, &MidiPilotWidget::onStreamFinished);
@@ -2274,10 +2274,10 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     // clear() below: the draft stays, and no request is spent on a run whose
     // only tool would refuse.
     if (currentMode() == QLatin1String("creator")) {
-        const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+        const UiText refusal = GeneratorService::instance()->liveSessionRefusal();
         if (!refusal.isEmpty()) {
             setStatus("Not during a live session", "red");
-            addChatBubble(QStringLiteral("system"), refusal);
+            addChatBubble(QStringLiteral("system"), refusal.display());
             return false;
         }
     }

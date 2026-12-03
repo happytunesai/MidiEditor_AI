@@ -35,6 +35,8 @@
 #include <QList>
 #include <QString>
 
+#include "../UiText.h"
+
 class MidiEvent;
 class MidiFile;
 class MidiTrack;
@@ -67,7 +69,7 @@ struct Options {
 
 struct Result {
     bool ok = false;
-    QString error;
+    UiText error;  ///< english() for tool results, display() for the tab
     /** Failed because no note sounds in the window (a rest, or everything in
      *  it muted or left out) - the one failure after which there is nothing
      *  to continue; every other one (a prompt too dense, an empty range, no

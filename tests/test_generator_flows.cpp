@@ -41,6 +41,8 @@
 #include <climits>
 #include <cmath>
 
+#include "support/ScramblingTranslator.h"
+
 #include "../src/AppPaths.h"
 #include "../src/generator/CreatorSession.h"
 #include "../src/generator/GeneratorService.h"
@@ -80,9 +82,9 @@ QList<MidiEvent *> EventWidget::events() { return {}; }
 #include "../src/gui/MainWindow.h"
 // The song a build opens: its bytes read into a real document, as the editor
 // does (no tab, no window).
-MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &, QString *error, const QString &) {
+MidiFile *MainWindow::openGeneratedDocument(const QByteArray &smf, const QString &, UiText *error, const QString &) {
     MidiFile *file = MidiFile::fromSmf(smf);
-    if (!file && error) *error = QStringLiteral("the song could not be read");
+    if (!file && error) *error = UiText::verbatim(QStringLiteral("the song could not be read"));
     return file;
 }
 int MainWindow::documentListIndexOf(MidiFile *) const { return -1; }
@@ -280,7 +282,7 @@ private:
     static void finishRun(const QList<QByteArray> &variants) {
         emit service()->backend()->finished(variants, 1200, 42);
     }
-    static void failRun(const QString &error) { emit service()->backend()->failed(error); }
+    static void failRun(const QString &error) { emit service()->backend()->failed(UiText::verbatim(error)); }
     bool waitForRuns(int count) {
         return QTest::qWaitFor([this, count]() { return _runs.size() >= count; }, 5000);
     }
@@ -288,7 +290,7 @@ private:
 
     // Starts MidiPilot's Creator on bars 3-4 of \a doc (channel 0); \a answer
     // gets the asker's answer.
-    bool startCreator(MidiFile *doc, QJsonObject *answer, bool *answered, QString *error) {
+    bool startCreator(MidiFile *doc, QJsonObject *answer, bool *answered, UiText *error) {
         CreatorSession::Request request;
         request.document = doc;
         request.startTick = kRangeStart;
@@ -339,9 +341,9 @@ private slots:
         SongBuilder *builder = SongBuilder::instance();
         QSignalSpy finished(builder, &SongBuilder::finished);
         QSignalSpy failed(builder, &SongBuilder::failed);
-        QString error;
+        UiText error;
         QVERIFY2(builder->start(plan, fakeMainWindow(), SongBuilder::Options(), QStringLiteral("a test"), &error),
-                 qPrintable(error));
+                 qPrintable(error.english()));
         MidiFile *song = builder->song();
         QVERIFY(song);
         QVERIFY(waitForRuns(1));
@@ -358,7 +360,7 @@ private slots:
         QCOMPARE(_runs.size(), 1); // nothing was left empty: no run for the end
         const QList<SongBuilder::SectionResult> results = builder->results();
         QCOMPARE(results.size(), 1);
-        QVERIFY2(results.first().how.contains(QStringLiteral("v2")), qPrintable(results.first().how));
+        QVERIFY2(results.first().how.english().contains(QStringLiteral("v2")), qPrintable(results.first().how.english()));
         QCOMPARE(results.first().emptyBarsAtEnd, 0);
         QCOMPARE(pitchesOn(song, 0), kTune);
         QCOMPARE(notesOn(song, 1).size(), kBass.size());
@@ -376,9 +378,9 @@ private slots:
         SongBuilder *builder = SongBuilder::instance();
         QSignalSpy finished(builder, &SongBuilder::finished);
         QSignalSpy failed(builder, &SongBuilder::failed);
-        QString error;
+        UiText error;
         QVERIFY2(builder->start(plan, fakeMainWindow(), SongBuilder::Options(), QStringLiteral("a test"), &error),
-                 qPrintable(error));
+                 qPrintable(error.english()));
         MidiFile *song = builder->song();
         QVERIFY(song);
         QVERIFY(waitForRuns(1));
@@ -424,8 +426,8 @@ private slots:
         QSignalSpy finished(builder, &SongBuilder::finished);
         SongBuilder::Options options;
         options.userPicks = true;
-        QString error;
-        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error.english()));
         MidiFile *song = builder->song();
         QVERIFY(waitForRuns(1));
         finishRun({fullVariant(), fullVariant(kOtherTune)});
@@ -439,17 +441,17 @@ private slots:
         QCOMPARE(service()->start(foreign, MidiSnippet::Result(), nullptr, QStringLiteral("someone else"), nullptr,
                                   &error),
                  0);
-        QVERIFY2(error.contains(QStringLiteral("A song is being built")), qPrintable(error));
+        QVERIFY2(error.english().contains(QStringLiteral("A song is being built")), qPrintable(error.english()));
         MidiFile *doc = melodySong();
         QJsonObject answer;
         bool answered = false;
-        error.clear();
+        error = UiText();
         QVERIFY(!startCreator(doc, &answer, &answered, &error));
-        QVERIFY2(error.contains(QStringLiteral("A song is being built")), qPrintable(error));
+        QVERIFY2(error.english().contains(QStringLiteral("A song is being built")), qPrintable(error.english()));
         QCOMPARE(_runs.size(), 1);
 
         // a variant for listening, then Stop: it leaves the song
-        QVERIFY2(builder->previewVariant(1, &error) > 0, qPrintable(error));
+        QVERIFY2(builder->previewVariant(1, &error) > 0, qPrintable(error.english()));
         QCOMPARE(builder->previewedVariant(), 1);
         QCOMPARE(pitchesOn(song, 0), kOtherTune);
         builder->stop();
@@ -459,15 +461,15 @@ private slots:
         QVERIFY(service()->refusalFor(QString()).isEmpty()); // a stopped build holds nothing
 
         // Resume: the same variants again, no run
-        QVERIFY2(builder->resume(&error), qPrintable(error));
+        QVERIFY2(builder->resume(&error), qPrintable(error.english()));
         QTRY_COMPARE(wanted.count(), 2);
         QCOMPARE(_runs.size(), 1);
         QCOMPARE(builder->pickOffer().variants.size(), 2);
         QVERIFY(!service()->refusalFor(QString()).isEmpty());
-        QVERIFY2(builder->choose(0, &error), qPrintable(error));
+        QVERIFY2(builder->choose(0, &error), qPrintable(error.english()));
         QTRY_COMPARE(finished.count(), 1);
         QCOMPARE(pitchesOn(song, 0), kTune);
-        const QString how = builder->results().value(0).how;
+        const QString how = builder->results().value(0).how.english();
         QVERIFY2(how.contains(QStringLiteral("v1")) && how.contains(QStringLiteral("your pick")), qPrintable(how));
     }
 
@@ -481,14 +483,14 @@ private slots:
         QSignalSpy failed(builder, &SongBuilder::failed);
         SongBuilder::Options options;
         options.userPicks = true;
-        QString error;
-        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error.english()));
         MidiFile *song = builder->song();
         QVERIFY(waitForRuns(1));
         finishRun({shortVariant(), fullVariant()});
         QTRY_COMPARE(wanted.count(), 1);
 
-        QVERIFY2(builder->generateAgain(&error), qPrintable(error));
+        QVERIFY2(builder->generateAgain(&error), qPrintable(error.english()));
         QCOMPARE(_runs.size(), 2);
         QVERIFY(!builder->isWaitingForPick());
         failRun(QStringLiteral("You have exceeded your GPU quota."));
@@ -497,7 +499,7 @@ private slots:
         QVERIFY(builder->isWaitingForPick());
         QCOMPARE(builder->pickOffer().variants.size(), 2);
         // the score takes over: the variant that fills the section
-        QVERIFY2(builder->handOver(&error), qPrintable(error));
+        QVERIFY2(builder->handOver(&error), qPrintable(error.english()));
         QTRY_COMPARE(finished.count(), 1);
         QCOMPARE(pitchesOn(song, 0), kTune);
     }
@@ -510,24 +512,24 @@ private slots:
         SongBuilder *builder = SongBuilder::instance();
         QSignalSpy finished(builder, &SongBuilder::finished);
         QSignalSpy failed(builder, &SongBuilder::failed);
-        QString error;
+        UiText error;
         QVERIFY2(builder->start(plan, fakeMainWindow(), SongBuilder::Options(), QStringLiteral("a test"), &error),
-                 qPrintable(error));
+                 qPrintable(error.english()));
         MidiFile *song = builder->song();
         QVERIFY(waitForRuns(1));
         service()->cancel();
         QTRY_COMPARE(failed.count(), 1);
-        QVERIFY2(failed.first().first().toString().contains(QStringLiteral("cancelled")),
-                 qPrintable(failed.first().first().toString()));
+        QVERIFY2(failed.first().first().value<UiText>().english().contains(QStringLiteral("cancelled")),
+                 qPrintable(failed.first().first().value<UiText>().english()));
         QVERIFY(builder->canResume());
         QVERIFY(service()->refusalFor(QString()).isEmpty());
 
-        QVERIFY2(builder->resume(&error), qPrintable(error));
+        QVERIFY2(builder->resume(&error), qPrintable(error.english()));
         QVERIFY(waitForRuns(2));
         builder->stop();
         QVERIFY(!service()->isBusy()); // its own run went with it
         QVERIFY(builder->canResume());
-        QVERIFY2(builder->resume(&error), qPrintable(error));
+        QVERIFY2(builder->resume(&error), qPrintable(error.english()));
         QVERIFY(waitForRuns(3));
         finishRun({fullVariant()});
         QTRY_COMPARE(finished.count(), 1);
@@ -545,8 +547,8 @@ private slots:
         QSignalSpy failed(builder, &SongBuilder::failed);
         SongBuilder::Options options;
         options.userPicks = true;
-        QString error;
-        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error.english()));
         MidiFile *song = builder->song();
         QVERIFY(waitForRuns(1));
         finishRun({shortVariant(), fullVariant()});
@@ -555,9 +557,9 @@ private slots:
         song->protocol()->startNewAction(QStringLiteral("remove a track"));
         QVERIFY(song->removeTrack(song->track(2)));
         song->protocol()->endAction();
-        error.clear();
+        error = UiText();
         QVERIFY(!builder->generateAgain(&error));
-        QVERIFY2(error.contains(QStringLiteral("earlier ones wait")), qPrintable(error));
+        QVERIFY2(error.english().contains(QStringLiteral("earlier ones wait")), qPrintable(error.english()));
         QCOMPARE(_runs.size(), 1);
         QCOMPARE(failed.count(), 0);
         QVERIFY(builder->isRunning());
@@ -575,8 +577,8 @@ private slots:
         QSignalSpy wanted(builder, &SongBuilder::pickWanted);
         SongBuilder::Options options;
         options.userPicks = true;
-        QString error;
-        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(builder->start(plan, fakeMainWindow(), options, QStringLiteral("a test"), &error), qPrintable(error.english()));
         QVERIFY(waitForRuns(1));
         finishRun({fullVariant(), fullVariant(kOtherTune)});
         QTRY_COMPARE(wanted.count(), 1);
@@ -587,14 +589,14 @@ private slots:
         foreign.mode = Mode::Compose;
         QVERIFY2(service()->start(foreign, MidiSnippet::Result(), nullptr, QStringLiteral("someone else"), nullptr,
                                   &error),
-                 qPrintable(error));
-        error.clear();
+                 qPrintable(error.english()));
+        error = UiText();
         QVERIFY(!builder->resume(&error));
-        QVERIFY2(error.contains(QStringLiteral("generation is running")), qPrintable(error));
+        QVERIFY2(error.english().contains(QStringLiteral("generation is running")), qPrintable(error.english()));
         QVERIFY(!builder->isRunning());
         service()->cancel();
 
-        QVERIFY2(builder->resume(&error), qPrintable(error));
+        QVERIFY2(builder->resume(&error), qPrintable(error.english()));
         QTRY_COMPARE(wanted.count(), 2);
         QCOMPARE(builder->pickOffer().variants.size(), 2);
     }
@@ -676,8 +678,8 @@ private slots:
         MidiFile *doc = melodySong();
         QJsonObject answer;
         bool answered = false;
-        QString error;
-        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error.english()));
         QVERIFY(waitForRuns(1));
         QCOMPARE(_runs.last().mode, Mode::Continue);
         const GeneratorService::Job *job = runningJob();
@@ -692,14 +694,14 @@ private slots:
 
         const QList<int> before = pitchesOn(doc, 0, 0, kRangeStart);
         const int steps = doc->protocol()->stepsBack();
-        QVERIFY2(session->previewVariant(0, &error) == 8, qPrintable(error));
+        QVERIFY2(session->previewVariant(0, &error) == 8, qPrintable(error.english()));
         QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kWritten);
-        QVERIFY2(session->previewVariant(1, &error) == 8, qPrintable(error));
+        QVERIFY2(session->previewVariant(1, &error) == 8, qPrintable(error.english()));
         QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kWrittenToo);
         QCOMPARE(session->previewedVariant(), 1);
         QCOMPARE(doc->protocol()->stepsBack(), steps + 1);
 
-        QVERIFY2(session->choose(1, &error), qPrintable(error));
+        QVERIFY2(session->choose(1, &error), qPrintable(error.english()));
         QVERIFY(!answered);
         QTRY_VERIFY(answered);
         QVERIFY2(answer.value(QStringLiteral("success")).toBool(), qPrintable(answer.value("error").toString()));
@@ -721,8 +723,8 @@ private slots:
         MidiFile *doc = melodySong();
         QJsonObject answer;
         bool answered = false;
-        QString error;
-        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error.english()));
         QVERIFY(waitForRuns(1));
         const GeneratorService::Job *job = runningJob();
         QVERIFY(job);
@@ -730,10 +732,10 @@ private slots:
         CreatorSession *session = CreatorSession::instance();
         QTRY_VERIFY(session->isWaitingForPick());
         const int steps = doc->protocol()->stepsBack();
-        QVERIFY2(session->previewVariant(0, &error) > 0, qPrintable(error));
+        QVERIFY2(session->previewVariant(0, &error) > 0, qPrintable(error.english()));
         QVERIFY(!doc->saved());
 
-        QVERIFY2(session->discard(&error), qPrintable(error));
+        QVERIFY2(session->discard(&error), qPrintable(error.english()));
         QTRY_VERIFY(answered);
         QVERIFY(answer.value(QStringLiteral("success")).toBool());
         QVERIFY(answer.contains(QStringLiteral("kept")));
@@ -751,17 +753,17 @@ private slots:
         MidiFile *doc = melodySong();
         QJsonObject answer;
         bool answered = false;
-        QString error;
-        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error.english()));
         QVERIFY(waitForRuns(1));
         const GeneratorService::Job *job = runningJob();
         QVERIFY(job);
         finishRun({rangeVariant(*job, kWritten), rangeVariant(*job, kWrittenToo)});
         CreatorSession *session = CreatorSession::instance();
         QTRY_VERIFY(session->isWaitingForPick());
-        QVERIFY2(session->previewVariant(1, &error) > 0, qPrintable(error));
+        QVERIFY2(session->previewVariant(1, &error) > 0, qPrintable(error.english()));
 
-        QVERIFY2(session->generateAgain(&error), qPrintable(error));
+        QVERIFY2(session->generateAgain(&error), qPrintable(error.english()));
         QCOMPARE(_runs.size(), 2);
         QVERIFY(!session->isWaitingForPick());
         QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kMelody);
@@ -769,10 +771,14 @@ private slots:
         QTRY_VERIFY(session->isWaitingForPick());
         const VariantPicker::Offer offer = session->pickOffer();
         QCOMPARE(offer.variants.size(), 2);
-        QVERIFY2(offer.title.contains(QStringLiteral("the earlier ones are on offer again")), qPrintable(offer.title));
+        // the title is shown only: it holds the note in the display language
+        const QString note = QCoreApplication::translate(
+            "CreatorSession", "New variants could not be made (%1) - the earlier ones are on offer again.");
+        const QString tail = note.mid(note.indexOf(QLatin1String("%1")) + 2).toHtmlEscaped();
+        QVERIFY2(offer.title.contains(tail), qPrintable(offer.title));
         QVERIFY(!answered);
 
-        QVERIFY2(session->choose(0, &error), qPrintable(error));
+        QVERIFY2(session->choose(0, &error), qPrintable(error.english()));
         QTRY_VERIFY(answered);
         QCOMPARE(answer.value(QStringLiteral("kept")).toString(), QStringLiteral("v1"));
         QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kWritten);
@@ -785,15 +791,15 @@ private slots:
         MidiFile *doc = melodySong();
         QJsonObject answer;
         bool answered = false;
-        QString error;
-        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error.english()));
         QVERIFY(waitForRuns(1));
         const GeneratorService::Job *job = runningJob();
         QVERIFY(job);
         finishRun({rangeVariant(*job, kWritten), rangeVariant(*job, kWrittenToo)});
         CreatorSession *session = CreatorSession::instance();
         QTRY_VERIFY(session->isWaitingForPick());
-        QVERIFY2(session->generateAgain(&error), qPrintable(error));
+        QVERIFY2(session->generateAgain(&error), qPrintable(error.english()));
         QVERIFY(!session->isWaitingForPick());
 
         service()->setLiveSessionCheck([]() { return true; });
@@ -808,6 +814,40 @@ private slots:
         QVERIFY2(answer.value(QStringLiteral("error")).toString().contains(QStringLiteral("live collaboration")),
                  qPrintable(answer.value(QStringLiteral("error")).toString()));
         QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kMelody); // the bars as they were
+    }
+
+    // Phase 54, the display bridge: a whole Creator round under a translator
+    // that alters every sentence. The answer to MidiPilot stays English
+    // (I18N-033, I18N-035: "tracks", "note"), the pick window's refusals are
+    // translated, and the round decides what it decides without it.
+    void creator_answerStaysEnglishUnderATranslator() {
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        MidiFile *doc = melodySong();
+        QJsonObject answer;
+        bool answered = false;
+        UiText error;
+        QVERIFY2(startCreator(doc, &answer, &answered, &error), qPrintable(error.english()));
+        QVERIFY(waitForRuns(1));
+        const GeneratorService::Job *job = runningJob();
+        QVERIFY(job);
+        finishRun({rangeVariant(*job, kWritten), rangeVariant(*job, kWrittenToo)});
+        CreatorSession *session = CreatorSession::instance();
+        QTRY_VERIFY(session->isWaitingForPick());
+        // a refusal for the pick window: translated there, English underneath
+        QCOMPARE(session->previewVariant(7, &error), -1);
+        QCOMPARE(error.english(), QStringLiteral("There is no variant 8."));
+        QCOMPARE(error.display(), ScramblingTranslator::scramble(QStringLiteral("There is no variant %1.")).arg(8));
+        QVERIFY2(session->choose(1, &error), qPrintable(error.english()));
+        QTRY_VERIFY(answered);
+        QVERIFY(answer.value(QStringLiteral("success")).toBool());
+        QCOMPARE(answer.value(QStringLiteral("kept")).toString(), QStringLiteral("v2"));
+        const QString note = answer.value(QStringLiteral("note")).toString();
+        QVERIFY2(note.startsWith(QStringLiteral("The user listened to the variants and kept v2")), qPrintable(note));
+        const QString tracks = answer.value(QStringLiteral("tracks")).toString();
+        QVERIFY2(!tracks.isEmpty() && !tracks.contains(ScramblingTranslator::scramble(QStringLiteral("channel"))),
+                 qPrintable(tracks));
+        QCOMPARE(pitchesOn(doc, 0, kRangeStart, kRangeEnd), kWrittenToo);
     }
 };
 

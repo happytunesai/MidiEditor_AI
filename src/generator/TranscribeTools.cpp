@@ -32,6 +32,11 @@ QJsonObject failure(const QString &error) {
     return r;
 }
 
+// A message of a producer that serves the tab too: the tool result is English (Phase 54).
+QJsonObject failure(const UiText &error) {
+    return failure(error.english());
+}
+
 QJsonObject nullable(const QJsonObject &schema, const QString &description) {
     return QJsonObject{{"anyOf", QJsonArray{schema, QJsonObject{{"type", "null"}}}}, {"description", description}};
 }
@@ -462,7 +467,7 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
         if (result.request.tempo == TranscribeService::Request::Tempo::Detect && result.request.beatsPerBar > 0
             && result.beatsPerBar > 0)
             tempo[QStringLiteral("timeSignature")] = QStringLiteral("%1/4").arg(result.beatsPerBar);
-        if (!result.tempoNote.isEmpty()) tempo[QStringLiteral("note")] = result.tempoNote;
+        if (!result.tempoNote.isEmpty()) tempo[QStringLiteral("note")] = result.tempoNote.english();
     }
     r[QStringLiteral("tempo")] = tempo;
 
@@ -579,41 +584,52 @@ QJsonObject TranscribeTools::execute(const QString &toolName, const QJsonObject 
     return r;
 }
 
-std::function<void()> TranscribeTools::startComparison(const Comparison &given, MidiFile *file, const QString &actor,
-                                                       std::function<void(const QJsonObject &)> done) {
+std::function<void()> TranscribeTools::startComparison(const Comparison &given, MidiFile *file, const UiText &actor,
+                                                       std::function<void(const QJsonObject &, const UiText &)> done) {
     // errors before the run starts are delivered on the next event-loop pass as well:
     // the caller never sees done() inside this call
-    auto deliverLater = [done](const QJsonObject &result) {
-        QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
+    auto deliverLater = [done](const QJsonObject &result, const UiText &shown) {
+        QTimer::singleShot(0, QCoreApplication::instance(), [done, result, shown]() { done(result, shown); });
         return std::function<void()>([]() {});
     };
+    // a refusal: English for the tool, the same sentence translated for a person
+    auto refuseLater = [deliverLater](const UiText &why) { return deliverLater(failure(why), why); };
     // its edits would reach every peer of the session as edits, and a job ending minutes
     // later is checked against nobody's rights then
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
-    if (!live.isEmpty()) return deliverLater(failure(live));
-    if (!file) return deliverLater(failure(QStringLiteral("No document is open.")));
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
+    if (!live.isEmpty()) return refuseLater(live);
+    if (!file) return refuseLater(UiText::translate("TranscribeCheck", "No document is open."));
     Comparison comparison = given;
     TranscribeService *service = TranscribeService::instance();
     if (comparison.audioPath.isEmpty()) {
         comparison.audioPath = service->evidence().audioPath;
     } else {
         // a path the caller gave: only a format this installation reads
-        const QString unreadable = TranscribeService::unreadableReason(comparison.audioPath);
-        if (!unreadable.isEmpty()) return deliverLater(failure(unreadable));
+        const UiText unreadable = TranscribeService::unreadableReason(comparison.audioPath);
+        if (!unreadable.isEmpty()) return refuseLater(unreadable);
     }
-    if (comparison.audioPath.isEmpty())
+    if (comparison.audioPath.isEmpty()) {
+        // (the tool's caller gives audioPath; the check dialog's person chooses a recording)
         return deliverLater(failure(QStringLiteral("No recording was transcribed or compared in this session yet: "
-                                                   "give audioPath.")));
+                                                   "give audioPath.")),
+                            UiText::translate("TranscribeTools", "No recording was transcribed or compared in this session yet: "
+                                              "choose the recording to compare with."));
+    }
     const QPointer<MidiFile> document(file);
     const TranscribeCheck::Options options = comparison.options;
     const int wanted = comparison.readings;
-    const auto check = [document, options, wanted, actor, service](bool reused) {
-        if (!document) return failure(QStringLiteral("The document was closed meanwhile."));
+    // the answer, and the text for a person in *shown
+    const auto check = [document, options, wanted, actor, service](bool reused, UiText *shown) {
+        const auto refuse = [shown](const UiText &why) {
+            *shown = why;
+            return failure(why);
+        };
+        if (!document) return refuse(UiText::translate("TranscribeTools", "The document was closed meanwhile."));
         // A live session that began while the readings were made: the edits would reach
         // its peers all the same. (The readings stay and are used again after the session.)
         if (options.removeHeardByFewerThan > 0 || options.addHeardByAtLeast > 0) {
-            const QString liveNow = GeneratorService::instance()->liveSessionRefusal();
-            if (!liveNow.isEmpty()) return failure(liveNow);
+            const UiText liveNow = GeneratorService::instance()->liveSessionRefusal();
+            if (!liveNow.isEmpty()) return refuse(liveNow);
         }
         // as many readings as were asked for, also when more exist (the edit thresholds
         // were checked against that number) - the free ones first, and with each one the
@@ -626,7 +642,7 @@ std::function<void()> TranscribeTools::startComparison(const Comparison &given, 
             readings << evidence.readings.at(i);
             withLimits.readingLimits << evidence.limits.value(i);
         }
-        QJsonObject r = TranscribeCheck::run(document, readings, withLimits, actor);
+        QJsonObject r = TranscribeCheck::run(document, readings, withLimits, actor, shown);
         if (r.value(QStringLiteral("success")).toBool()) {
             r[QStringLiteral("recording")] = QFileInfo(evidence.audioPath).fileName();
             r[QStringLiteral("readingsReused")] = reused;
@@ -634,34 +650,44 @@ std::function<void()> TranscribeTools::startComparison(const Comparison &given, 
         return r;
     };
     // readings of this very file exist: no model has to run
-    if (service->hasEvidenceFor(comparison.audioPath, comparison.model, comparison.readings)) return deliverLater(check(true));
+    if (service->hasEvidenceFor(comparison.audioPath, comparison.model, comparison.readings)) {
+        UiText shown;
+        const QJsonObject r = check(true, &shown);
+        return deliverLater(r, shown);
+    }
 
     QString error;
     TranscribeService::Request request;
     request.audioPath = comparison.audioPath;
     request.model = resolveModel(comparison.model, &error);
-    if (!error.isEmpty()) return deliverLater(failure(error));
+    if (!error.isEmpty()) return refuseLater(UiText::verbatim(error));  // (a model name the tool was given)
+    UiText refused;
     request.readings = comparison.readings;
     request.listenOnly = true;
-    request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;   // the tab opens nothing of it
+    request.source = actor.isEmpty() ? QStringLiteral("tool") : actor.english();   // the tab opens nothing of it
     auto pending = std::make_shared<bool>(true);
     auto connections = std::make_shared<QList<QMetaObject::Connection>>();
-    auto finish = [pending, connections, done](const QJsonObject &result) {
+    auto finish = [pending, connections, done](const QJsonObject &result, const UiText &shown) {
         if (!*pending) return;
         *pending = false;
         for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
-        done(result);
+        done(result, shown);
     };
-    connections->append(QObject::connect(service, &TranscribeService::listened, service,
-                                         [finish, check]() { finish(check(false)); }));
+    connections->append(QObject::connect(service, &TranscribeService::listened, service, [finish, check]() {
+        UiText shown;
+        const QJsonObject r = check(false, &shown);
+        finish(r, shown);
+    }));
     connections->append(QObject::connect(service, &TranscribeService::failed, service,
-        [finish](const QString &why) { finish(failure(why)); }));
-    connections->append(QObject::connect(service, &TranscribeService::cancelled, service,
-        [finish]() { finish(failure(QStringLiteral("Listening to the recording was cancelled."))); }));
-    if (!service->start(request, &error)) {
+        [finish](const UiText &why) { finish(failure(why), why); }));
+    connections->append(QObject::connect(service, &TranscribeService::cancelled, service, [finish]() {
+        const UiText why = UiText::translate("TranscribeTools", "Listening to the recording was cancelled.");
+        finish(failure(why), why);
+    }));
+    if (!service->start(request, &refused)) {
         *pending = false;
         for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
-        return deliverLater(failure(error));
+        return refuseLater(refused);
     }
     return [pending, connections, service]() {
         if (!*pending) return;
@@ -686,8 +712,8 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
         if (!error.isEmpty()) return deliverLater(failure(error));
         const QPointer<MidiFile> document(file);
         const QPointer<MainWindow> window(mainWindow);
-        return startComparison(comparison, file, actor.isEmpty() ? QStringLiteral("MidiPilot") : actor,
-                               [done, document, window](const QJsonObject &result) {
+        return startComparison(comparison, file, UiText::verbatim(actor.isEmpty() ? QStringLiteral("MidiPilot") : actor),
+                               [done, document, window](const QJsonObject &result, const UiText &) {
                                    QJsonObject r = result;
                                    if (r.value(QStringLiteral("success")).toBool() && window && document)
                                        r[QStringLiteral("documentIndex")] = window->documentListIndexOf(document);
@@ -700,14 +726,14 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
     bool openAsTab = true;
     QString error = requestFromArgs(args, &request, &openAsTab);
     // an audio file by its name is not yet one this installation has a decoder for
-    if (error.isEmpty()) error = TranscribeService::unreadableReason(request.audioPath);
+    if (error.isEmpty()) error = TranscribeService::unreadableReason(request.audioPath).english();
     if (error.isEmpty()) request.model = resolveModel(request.model, &error);
     if (!error.isEmpty()) return deliverLater(failure(error));
     request.source = actor.isEmpty() ? QStringLiteral("tool") : actor;   // the tab does not open this job's result
     // its result opens as a tab, which a live session refuses: said now rather than
     // after minutes of work
     if (openAsTab) {
-        const QString live = GeneratorService::instance()->liveSessionRefusal();
+        const UiText live = GeneratorService::instance()->liveSessionRefusal();
         if (!live.isEmpty()) return deliverLater(failure(live));
     }
 
@@ -728,7 +754,7 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
             QJsonObject r = resultJson(result);
             if (openAsTab && window) {
                 MainWindow *opener = window.data();
-                QString openError;
+                UiText openError;
                 MidiFile *doc = opener->openGeneratedDocument(result.midi, result.title, &openError,
                                                               result.request.model);
                 if (doc) {
@@ -745,20 +771,21 @@ std::function<void()> TranscribeTools::executeAsync(const QString &toolName, con
                         "switch_document with documentIndex %1; an MCP client: call get_editor_state, which binds "
                         "the session to the tab in front.").arg(index);
                 } else {
-                    r[QStringLiteral("openError")] = openError;
+                    r[QStringLiteral("openError")] = openError.english();
                 }
             }
             finish(r);
         }));
     connections->append(QObject::connect(service, &TranscribeService::failed, service,
-        [finish](const QString &why) { finish(failure(why)); }));
+        [finish](const UiText &why) { finish(failure(why)); }));
     connections->append(QObject::connect(service, &TranscribeService::cancelled, service,
         [finish]() { finish(failure(QStringLiteral("The transcription was cancelled."))); }));
 
-    if (!service->start(request, &error)) {
+    UiText refused;
+    if (!service->start(request, &refused)) {
         *pending = false;
         for (const QMetaObject::Connection &c : *connections) QObject::disconnect(c);
-        return deliverLater(failure(error));
+        return deliverLater(failure(refused));
     }
     return [pending, connections, service]() {
         if (!*pending) return;

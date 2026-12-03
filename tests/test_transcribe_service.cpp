@@ -37,6 +37,8 @@
 #include <limits>
 #include <vector>
 
+#include "support/ScramblingTranslator.h"
+
 #include "../src/generator/MuScriptorGenerator.h"
 #include "../src/generator/TranscribeService.h"
 
@@ -423,10 +425,23 @@ private slots:
         QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.wav")).isEmpty());
         for (const QString &path : {QStringLiteral("C:/music/song.xyz"), QStringLiteral("C:/music/song")}) {
             QVERIFY(!TranscribeService::isReadableAudioFile(path));
-            const QString reason = TranscribeService::unreadableReason(path);
+            const QString reason = TranscribeService::unreadableReason(path).english();
             QVERIFY2(reason.contains(here.join(QStringLiteral(", "))), qPrintable(reason));
         }
-        QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.xyz")).contains(QStringLiteral(".xyz")));
+        QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.xyz")).english().contains(QStringLiteral(".xyz")));
+
+        // Phase 54: the reason is the transcribe tool's error (English) and the
+        // drop overlay's text (translated); the same files are refused under a
+        // translator that alters every sentence
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        QVERIFY(TranscribeService::unreadableReason(QStringLiteral("C:/music/song.wav")).isEmpty());
+        const UiText reason = TranscribeService::unreadableReason(QStringLiteral("C:/music/song.xyz"));
+        QVERIFY(!reason.isEmpty());
+        QVERIFY2(reason.english().contains(QStringLiteral(".xyz")) && reason.english().contains(here.join(QStringLiteral(", "))),
+                 qPrintable(reason.english()));
+        QVERIFY(reason.display() != reason.english());
+        QVERIFY2(reason.display().contains(QStringLiteral(".xyz")), qPrintable(reason.display()));  // the file's ending stays
     }
 
     void foundInstrumentsOfAResult() {
@@ -528,16 +543,16 @@ private slots:
         QSignalSpy started(service, &TranscribeService::started);
         QSignalSpy failed(service, &TranscribeService::failed);
         QSignalSpy cancelled(service, &TranscribeService::cancelled);
-        QString error;
+        UiText error;
         QVERIFY(!service->start(request, &error));
         QVERIFY(!error.isEmpty());
         QVERIFY(!service->isBusy());
 
         // a blocker's reason comes back as it is - asked before anything else
-        service->setBlocker([]() { return QStringLiteral("busy elsewhere"); });
-        error.clear();
+        service->setBlocker([]() { return UiText::verbatim(QStringLiteral("busy elsewhere")); });
+        error = UiText();
         QVERIFY(!service->start(request, &error));
-        QCOMPARE(error, QStringLiteral("busy elsewhere"));
+        QCOMPARE(error.english(), QStringLiteral("busy elsewhere"));
         service->setBlocker({});
         service->cancel();  // nothing runs
         QTest::qWait(50);
@@ -552,9 +567,9 @@ private slots:
         TranscribeService::Request request;
         request.audioPath = QStringLiteral("C:/no/such/recording.wav");
         request.modelFolder = modelDir;
-        QString error;
+        UiText error;
         QVERIFY(!TranscribeService::instance()->start(request, &error));
-        QVERIFY(error.contains(QStringLiteral("recording.wav")));
+        QVERIFY(error.english().contains(QStringLiteral("recording.wav")));
         QVERIFY(!TranscribeService::instance()->isBusy());
     }
 
@@ -636,14 +651,14 @@ private slots:
             const QMetaObject::Connection watch = connect(service, &TranscribeService::failed, this, [&]() {
                 if (insideStart) ++failedInsideStart;
             });
-            QString error;
+            UiText error;
             const bool accepted = service->start(request, &error);
             insideStart = false;
             disconnect(watch);
-            QVERIFY2(accepted, qPrintable(error));
+            QVERIFY2(accepted, qPrintable(error.english()));
             QCOMPARE(failedInsideStart, 0);
             QTRY_COMPARE_WITH_TIMEOUT(int(failed.size()), 1, 30000);
-            QVERIFY2(!failed.first().first().toString().isEmpty(), qPrintable(file));
+            QVERIFY2(!failed.first().first().value<UiText>().isEmpty(), qPrintable(file));
             QTRY_VERIFY_WITH_TIMEOUT(!service->isBusy() && !service->isWindingDown(), 30000);
             QTest::qWait(100);
             QCOMPARE(int(failed.size()), 1);
@@ -672,13 +687,13 @@ private slots:
         request.agreement = qEnvironmentVariableIntValue("MUSCRIPTOR_AGREEMENT");
         // MUSCRIPTOR_FIND_INSTRUMENTS=0: every reading free (default: the first finds the instruments)
         request.findInstruments = qEnvironmentVariable("MUSCRIPTOR_FIND_INSTRUMENTS") != QLatin1String("0");
-        QString error;
+        UiText error;
 
         // a cancel while it works: one signal, free again, and no late result
         QSignalSpy cancelled(service, &TranscribeService::cancelled);
         QSignalSpy finished(service, &TranscribeService::finished);
         QSignalSpy failed(service, &TranscribeService::failed);
-        QVERIFY2(service->start(request, &error), qPrintable(error));
+        QVERIFY2(service->start(request, &error), qPrintable(error.english()));
         QVERIFY(service->isBusy());
         QTest::qWait(1500);
         service->cancel();
@@ -688,7 +703,7 @@ private slots:
         // late result of it arrives - neither as a result nor as a failure
         if (service->isWindingDown()) {
             QVERIFY(!service->start(request, &error));
-            QVERIFY(error.contains(QStringLiteral("still finishing")));
+            QVERIFY(error.english().contains(QStringLiteral("still finishing")));
         }
         QTRY_VERIFY_WITH_TIMEOUT(!service->isWindingDown(), 120000);
         QTest::qWait(300);
@@ -701,12 +716,12 @@ private slots:
         QSignalSpy status(service, &TranscribeService::statusChanged);
         QElapsedTimer clock;
         clock.start();
-        connect(service, &TranscribeService::statusChanged, this, [&clock](const QString &text) {
+        connect(service, &TranscribeService::statusChanged, this, [&clock](const UiText &text) {
             static int n = 0;
-            if (n++ % 10 == 0 || !text.startsWith(QLatin1String("Transcribing")))
-                qInfo("%6.1f s  %s", clock.elapsed() / 1000.0, qPrintable(text));
+            if (n++ % 10 == 0 || !text.english().startsWith(QLatin1String("Transcribing")))
+                qInfo("%6.1f s  %s", clock.elapsed() / 1000.0, qPrintable(text.english()));
         });
-        QVERIFY2(service->start(request, &error), qPrintable(error));
+        QVERIFY2(service->start(request, &error), qPrintable(error.english()));
         {
             // a real event loop, as in the editor: the decoder hands over one buffer
             // per turn of the loop, and QTRY_*'s polling would slow it to a crawl
@@ -717,7 +732,7 @@ private slots:
             loop.exec();
         }
         QVERIFY(finished.size() + failed.size() > 0);
-        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().first().toString()));
+        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().first().value<UiText>().english()));
         const TranscribeService::Result &r = service->lastResult();
         qInfo("%s: %d notes on %d tracks, %d tokens, %.0f s of audio in %.1f s on the %s%s", qPrintable(r.title),
               r.notes, int(r.tracks.size()), r.tokens, r.audioSeconds, r.elapsedSeconds,
@@ -730,9 +745,9 @@ private slots:
                   100.0 * r.meterAgreement, r.steady ? "steady" : "follows the performance",
                   r.tempoChanges, r.barOffset, 1000.0 * r.onsetDelay, r.subdivision, r.quantized ? ", snapped" : "");
         } else if (!r.tempoNote.isEmpty()) {
-            qInfo("   %s", qPrintable(r.tempoNote));
+            qInfo("   %s", qPrintable(r.tempoNote.english()));
         }
-        if (!request.beatFolder.isEmpty()) QVERIFY2(r.tempoDetected, qPrintable(r.tempoNote));
+        if (!request.beatFolder.isEmpty()) QVERIFY2(r.tempoDetected, qPrintable(r.tempoNote.english()));
         QCOMPARE(r.readings, qMin(request.readings, TranscribeService::kMaxReadings));
         // the first of several readings finds the instruments unless a list was given or it was turned off
         const bool scouted = r.readings > 1 && request.findInstruments && request.instruments.isEmpty();

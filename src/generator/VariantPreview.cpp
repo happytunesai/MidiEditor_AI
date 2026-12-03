@@ -169,10 +169,10 @@ bool VariantPreview::playBytes(MainWindow *mainWindow, const QByteArray &smf, do
         return false;
     }
     stopEverything(mainWindow);
-    QString loadError;
+    UiText loadError;
     MidiFile *file = GeneratorService::loadVariant(smf, &loadError);
     if (!file) {
-        *error = loadError.isEmpty() ? tr("The variant could not be read.") : loadError;
+        *error = loadError.isEmpty() ? tr("The variant could not be read.") : loadError.display();
         return false;
     }
     file->setPauseTick(-1);

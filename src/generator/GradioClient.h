@@ -15,6 +15,11 @@
  * What a server answers is untrusted: a file address is fetched only when
  * acceptsFileUrl() says so, bodies and the stream buffer have a size limit,
  * and server text in an error is shortened and marked (serverText()).
+ * Every error is a UiText (Phase 54, the display bridge): english() for the
+ * AI tools' results and the log, display() for the status line. Its kind says
+ * what failed (HttpStatus with the status, Network, Timeout, Quota, Other);
+ * the server's own words are a value inserted into the sentence, never part
+ * of its template, and never read back.
  * The simpler /call/<api> route binds every call to a throwaway session of
  * its own, so per-session State (midi-composer keeps the prompt mode and the
  * generated sequences there) would not survive from one call to the next.
@@ -48,6 +53,8 @@
 #include <functional>
 #include <memory>
 
+#include "../UiText.h"
+
 class QNetworkAccessManager;
 class QNetworkReply;
 
@@ -68,11 +75,11 @@ public:
     void setApiPrefix(const QString &prefix);
     QString apiPrefix() const;
 
-    using JsonCallback = std::function<void(bool ok, const QJsonObject &obj, const QString &error)>;
-    using UploadCallback = std::function<void(bool ok, const QString &serverPath, const QString &error)>;
-    using BytesCallback = std::function<void(bool ok, const QByteArray &bytes, const QString &error)>;
+    using JsonCallback = std::function<void(bool ok, const QJsonObject &obj, const UiText &error)>;
+    using UploadCallback = std::function<void(bool ok, const QString &serverPath, const UiText &error)>;
+    using BytesCallback = std::function<void(bool ok, const QByteArray &bytes, const UiText &error)>;
     using MessageCallback = std::function<void(const QJsonObject &msg)>;
-    using PredictCallback = std::function<void(bool ok, const QJsonArray &data, const QString &error)>;
+    using PredictCallback = std::function<void(bool ok, const QJsonArray &data, const UiText &error)>;
 
     /** GET <root>/config - the app's components and event handlers. Fails
      *  right away for a root whose files could not be fetched later
@@ -96,7 +103,7 @@ public:
     /** \a files: the ones that arrived, in the order of the addresses (a lost
      *  one is left out); \a lost: how many could not be fetched; \a firstError:
      *  why the first of those failed (empty when none did). */
-    using FilesCallback = std::function<void(const QList<QByteArray> &files, int lost, const QString &firstError)>;
+    using FilesCallback = std::function<void(const QList<QByteArray> &files, int lost, const UiText &firstError)>;
     /** Downloads every file of \a urls at once (the network layer spreads
      *  them over its connections). A file whose download fails in passing
      *  (failureIsTransient()) is fetched again after a short pause, up to
@@ -163,13 +170,13 @@ public:
      *  takes the events out, so the buffer starts anew). */
     static bool hasEventEnd(const QByteArray &buffer, qsizetype &searched);
     /** Server path of the first uploaded file, or empty + \a error. */
-    static QString parseUploadResponse(const QByteArray &body, QString *error);
+    static QString parseUploadResponse(const QByteArray &body, UiText *error);
 
     struct Completion {
         bool finished = false; ///< this message ends the call
         bool ok = false;
         QJsonArray data;       ///< output data on success
-        QString error;         ///< readable error on failure
+        UiText error;          ///< readable error on failure (its kind: Quota, Network, Other)
         bool quota = false;    ///< the failure names an exhausted quota (failureIsQuota())
     };
     /** Interprets one queue message for event \a eventId: process_completed
@@ -225,8 +232,9 @@ public:
      *  "detail" or "error", or other plain text, is quoted with serverText();
      *  a web page is not (its markup says nothing). 401/403, 404, 429 and
      *  502-504 get a hint what to do; \a tokenSent: the request carried the
-     *  Hugging Face token, so a 401/403 is about the token. */
-    static QString errorText(int status, const QString &networkError, const QByteArray &body, bool tokenSent);
+     *  Hugging Face token, so a 401/403 is about the token. The kind is
+     *  HttpStatus (with \a status) or, without a status, Network. */
+    static UiText errorText(int status, const QString &networkError, const QByteArray &body, bool tokenSent);
     /** True when \a body is a web page rather than an API answer. */
     static bool looksLikeHtml(const QByteArray &body);
     /** True for Hugging Face hosts (*.hf.space, huggingface.co). */
@@ -241,8 +249,9 @@ public:
      *  server's words ('Server text: "..."' - a quotation mark inside becomes
      *  an apostrophe). Empty for empty text. Errors reach the status line and
      *  the results of the AI tools, so a server must not get unlimited or
-     *  unmarked text in there. */
-    static QString serverText(const QString &text);
+     *  unmarked text in there. The server's words are the value of the
+     *  frame, never part of its template. */
+    static UiText serverText(const QString &text);
     /** \a root as a string without query, fragment and trailing slashes (the
      *  base for paths). */
     static QString baseOf(const QUrl &root);
@@ -250,7 +259,7 @@ public:
 signals:
     /** A request waits for its next try: \a text is for the status line
      *  ("The Space is starting - trying again in 6 s..."). */
-    void retrying(const QString &text);
+    void retrying(const UiText &text);
 
 private:
     struct DownloadBatch;
@@ -273,7 +282,7 @@ private:
     /** Records how the request whose failure callback comes next failed
      *  (\a quota: failureIsQuota()). */
     void noteFailure(int status, bool quota = false);
-    static QString describeReplyError(QNetworkReply *reply, const QByteArray &body);
+    static UiText describeReplyError(QNetworkReply *reply, const QByteArray &body);
 
     QNetworkAccessManager *_nam = nullptr;
     QUrl _root;

@@ -101,7 +101,7 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
         if (!request.source.isEmpty() && !request.listenOnly) showRequest(request);
         updateUi();
     });
-    connect(service, &TranscribeService::statusChanged, this, [this](const QString &text) { setStatus(text); });
+    connect(service, &TranscribeService::statusChanged, this, [this](const UiText &text) { setStatus(text.display()); });
     connect(service, &TranscribeService::progressChanged, this, [this](int percent) { _progress->setValue(percent); });
     connect(service, &TranscribeService::finished, this, &TranscribeWidget::onFinished);
     // A tool opens its result after this tab has shown it (its handler is connected
@@ -115,8 +115,8 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
                            QString::number(service->evidence().readings.size())));
         updateUi();
     });
-    connect(service, &TranscribeService::failed, this, [this](const QString &error) {
-        setStatus(error, true);
+    connect(service, &TranscribeService::failed, this, [this](const UiText &error) {
+        setStatus(error.display(), true);
         _progress->setValue(0);
         updateUi();
     });
@@ -625,7 +625,7 @@ void TranscribeWidget::setAudioFile(const QString &path) {
     // A recording that was dropped (here or on the editor window): one in a format this
     // installation has no decoder for is not taken, and the reason names the formats
     // that work. (Browse... and a typed path stay free to try any file.)
-    const QString reason = TranscribeService::unreadableReason(path);
+    const QString reason = TranscribeService::unreadableReason(path).display();
     if (!reason.isEmpty()) {
         setStatus(reason, true);
         return;
@@ -648,9 +648,9 @@ void TranscribeWidget::browse() {
 void TranscribeWidget::start() {
     // A transcription ends in a new tab; a live collaboration session keeps
     // the editor on one document. Said now rather than after minutes of work.
-    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    const UiText refusal = GeneratorService::instance()->liveSessionRefusal();
     if (!refusal.isEmpty()) {
-        setStatus(refusal, true);
+        setStatus(refusal.display(), true);
         return;
     }
     saveSettings();
@@ -673,8 +673,8 @@ void TranscribeWidget::start() {
     request.agreement = _agreement->currentData().toInt();
     request.markUnsure = _markUnsure->isChecked();
     request.findInstruments = _scout->isChecked();
-    QString error;
-    if (!TranscribeService::instance()->start(request, &error)) setStatus(error, true);
+    UiText error;
+    if (!TranscribeService::instance()->start(request, &error)) setStatus(error.display(), true);
     updateUi();
 }
 
@@ -726,7 +726,7 @@ void TranscribeWidget::onFinished() {
             text += QLatin1Char(' ') + tr("Snapping put %n note(s) onto the next one of the same key: they are one "
                                           "note in the file.", nullptr, r.notesMergedBySnap);
     } else if (!r.tempoNote.isEmpty()) {
-        text += QLatin1Char('\n') + r.tempoNote;
+        text += QLatin1Char('\n') + r.tempoNote.display();
         if (r.request.tempo == TranscribeService::Request::Tempo::Detect && r.request.beatsPerBar > 0)
             text += QLatin1Char(' ') + tr("The bars are %1/4, as asked.").arg(r.beatsPerBar);
     }
@@ -787,9 +787,10 @@ void TranscribeWidget::onFinished() {
 void TranscribeWidget::openResult() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     if (r.midi.isEmpty() || !_mainWindow) return;
-    QString error;
-    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &error, r.request.model);
+    UiText refused;
+    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &refused, r.request.model);
     if (!document) {
+        QString error = refused.display();
         // Refused for a live collaboration session that began while the
         // recording was transcribed: the result is kept.
         if (!GeneratorService::instance()->liveSessionRefusal().isEmpty()) {
@@ -995,7 +996,7 @@ void TranscribeWidget::showDropOverlay(const QString &path) {
     DropOverlay *overlay = _dropOverlay;
     // the tab as it is, before the overlay covers it
     const QPixmap snapshot = overlay->isVisible() ? QPixmap() : grab();
-    const QString reason = TranscribeService::unreadableReason(path);
+    const QString reason = TranscribeService::unreadableReason(path).display();
     const QString name = QFileInfo(path).fileName();
     if (!reason.isEmpty()) {
         const QString title = TranscribeService::isAudioFile(path) ? tr("This recording cannot be read")

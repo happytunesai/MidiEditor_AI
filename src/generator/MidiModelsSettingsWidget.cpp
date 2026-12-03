@@ -490,7 +490,7 @@ MidiModelsSettingsWidget::MidiModelsSettingsWidget(QWidget *parent)
     GeneratorService *service = GeneratorService::instance();
     connect(service, &GeneratorService::jobStarted, this, [this](int) { updateBusy(); });
     connect(service, &GeneratorService::jobFinished, this, [this](int) { updateBusy(); });
-    connect(service, &GeneratorService::jobFailed, this, [this](int, const QString &) { updateBusy(); });
+    connect(service, &GeneratorService::jobFailed, this, [this](int, const UiText &) { updateBusy(); });
     connect(service, &GeneratorService::jobCancelled, this, [this](int) { updateBusy(); });
 
     updateBusy();

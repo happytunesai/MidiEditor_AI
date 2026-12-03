@@ -9,6 +9,7 @@
 #include "VariantPreview.h"
 
 #include "../AppPaths.h"
+#include "../UiTextJoin.h"
 #include "../MidiEvent/KeySignatureEvent.h"
 #include "../MidiEvent/TempoChangeEvent.h"
 #include "../MidiEvent/TimeSignatureEvent.h"
@@ -41,6 +42,11 @@ constexpr int kLookBackBars = 32;
 
 QJsonObject failure(const QString &error) {
     return QJsonObject{{"success", false}, {"error", error}};
+}
+
+// A message the pick window shows too: the answer to MidiPilot is English (Phase 54).
+QJsonObject failure(const UiText &error) {
+    return failure(error.english());
 }
 
 QList<int> sortedChannels(const QSet<int> &channels) {
@@ -149,8 +155,8 @@ CreatorSession *CreatorSession::instance() {
 
 CreatorSession::CreatorSession(QObject *parent) : QObject(parent) {
     // the MIDI model's progress shows in the pick window while it writes
-    connect(GeneratorService::instance(), &GeneratorService::jobStatus, this, [this](int id, const QString &text) {
-        if (_active && id == _jobId && _dialog) _dialog->setStatusText(text);
+    connect(GeneratorService::instance(), &GeneratorService::jobStatus, this, [this](int id, const UiText &text) {
+        if (_active && id == _jobId && _dialog) _dialog->setStatusText(text.display());
     });
     _placement.setBeforeEdit([this]() { stopPlayback(); });
 }
@@ -189,8 +195,8 @@ int CreatorSession::lastBar() const {
     return _document->measure(qMax(_request.startTick, _request.endTick - 1), &s, &e);
 }
 
-QString CreatorSession::channelText() const {
-    QStringList names;
+UiText CreatorSession::channelText() const {
+    UiText names;
     QList<int> channels(_channels.begin(), _channels.end());
     std::sort(channels.begin(), channels.end());
     for (int ch : channels) {
@@ -198,9 +204,13 @@ QString CreatorSession::channelText() const {
         // a track removed meanwhile is not named (it is no longer the song's)
         const bool there = t && _document && _document->tracks()->contains(t);
         const QString name = there ? t->name() : QString();
-        names << (name.isEmpty() ? tr("channel %1").arg(ch) : name);
+        const UiText named = name.isEmpty() ? UiText::translate("CreatorSession", "channel %1").arg(ch)
+                                            : UiText::verbatim(name);
+        names = names.isEmpty() ? named
+                                : UiTextJoin::adjoined(UiTextJoin::adjoined(names, UiText::verbatim(QStringLiteral(", "))),
+                                                       named);
     }
-    return names.join(QStringLiteral(", "));
+    return names;
 }
 
 int CreatorSession::rangeBars() const {
@@ -241,26 +251,26 @@ int CreatorSession::emptyBars() const {
                      : 0;
 }
 
-bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done done, QString *error) {
+bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done done, UiText *error) {
     if (_active) {
-        *error = tr("MidiPilot's Creator already works on bars (a generation or a pick) - finish that first.");
+        *error = UiText::translate("CreatorSession", "MidiPilot's Creator already works on bars (a generation or a pick) - finish that first.");
         return false;
     }
     MidiFile *doc = request.document;
     if (!doc || request.endTick <= request.startTick) {
-        *error = tr("No document or no bars to write.");
+        *error = UiText::translate("CreatorSession", "No document or no bars to write.");
         return false;
     }
     GeneratorService *service = GeneratorService::instance();
     if (service->isBusy()) {
-        *error = tr("A generation is running - wait for it first.");
+        *error = UiText::translate("CreatorSession", "A generation is running - wait for it first.");
         return false;
     }
     // the model the request names, else the one the MidiCreator tab shows
     QString model = ModelChoice::resolve(ModelChoice::Purpose::Generate, request.model);
     // a live session, a song build between its sections, a transcription on
     // this PC for a model on this PC (the run's own start asks again)
-    const QString blocked = service->refusalFor(model, this);
+    const UiText blocked = service->refusalFor(model, this);
     if (!blocked.isEmpty()) {
         *error = blocked;
         return false;
@@ -276,7 +286,7 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         doc->measure(tick, &from, &to);
         if (to - from != ticksPerBar) {
             int s = 0, e = 0;
-            *error = tr("The meter changes inside these bars (at bar %1) - write the bars before and after the change "
+            *error = UiText::translate("CreatorSession", "The meter changes inside these bars (at bar %1) - write the bars before and after the change "
                         "separately.").arg(doc->measure(tick, &s, &e));
             return false;
         }
@@ -350,7 +360,7 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     // replace the bars with music that does not follow what came before.
     const bool compose = request.startTick <= 0 || (!prompt.ok && prompt.nothingAudible);
     if (!compose && !prompt.ok) {
-        *error = tr("The bars before bar %1 cannot be the model's prompt: %2").arg(bar).arg(prompt.error);
+        *error = UiText::translate("CreatorSession", "The bars before bar %1 cannot be the model's prompt: %2").arg(bar).arg(prompt.error);
         return false;
     }
     QSet<int> channels = request.channels;
@@ -364,7 +374,7 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         }
     }
     if (channels.isEmpty()) {
-        *error = tr("Nothing plays before or in bar %1 - name the channels to write (a new track: "
+        *error = UiText::translate("CreatorSession", "Nothing plays before or in bar %1 - name the channels to write (a new track: "
                     "add_instrument_track first), or compose something new in the MidiCreator tab or the Song Plan.")
                      .arg(bar);
         return false;
@@ -378,7 +388,7 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         }
     }
     if (channels.isEmpty()) {
-        *error = tr("No track of the document plays the channel(s) %1 - nothing could be written there.")
+        *error = UiText::translate("CreatorSession", "No track of the document plays the channel(s) %1 - nothing could be written there.")
                      .arg(missing.join(QStringLiteral(", ")));
         return false;
     }
@@ -451,14 +461,14 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     const bool fill = SongBuilder::fillSectionsEnabled();
     const int most = fill ? qMin(kMostBars, runBars * (1 + SongPlan::kMaxFillRuns)) : runBars;
     if (bars > most) {
-        const QString why = compose
-            ? tr("the model writes about %1 bars per run for %2 voices").arg(runBars).arg(voices)
-            : tr("the model continues every instrument that plays before the bars (%1 voices), not only the "
+        const UiText why = compose
+            ? UiText::translate("CreatorSession", "the model writes about %1 bars per run for %2 voices").arg(runBars).arg(voices)
+            : UiText::translate("CreatorSession", "the model continues every instrument that plays before the bars (%1 voices), not only the "
                  "written channels, and writes about %2 bars of that per run").arg(voices).arg(runBars);
         *error = fill
-            ? tr("%1 bars are too many: %2, and a range is written in at most %3 runs. Ask for at most %4 bars, "
+            ? UiText::translate("CreatorSession", "%1 bars are too many: %2, and a range is written in at most %3 runs. Ask for at most %4 bars, "
                  "then for the next bars from there.").arg(bars).arg(why).arg(1 + SongPlan::kMaxFillRuns).arg(most)
-            : tr("%1 bars are too many for one run: %2. Ask for at most %3 bars, then for the next bars from "
+            : UiText::translate("CreatorSession", "%1 bars are too many for one run: %2. Ask for at most %3 bars, then for the next bars from "
                  "there.").arg(bars).arg(why).arg(runBars);
         return false;
     }
@@ -534,17 +544,17 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     disconnect(_documentWatch);
     _documentWatch = connect(doc, &QObject::destroyed, this, [this]() { onDocumentGone(); });
     // with the model and where it runs: what the tab shows is what writes
-    showDialog(true, tr("The MIDI model writes bars %1-%2 (%3) - %4...")
+    showDialog(true, UiText::translate("CreatorSession", "The MIDI model writes bars %1-%2 (%3) - %4...")
                          .arg(firstBar()).arg(lastBar())
-                         .arg(channelText(), service->describeModel(_generatorRequest.model)));
+                         .arg(channelText()).arg(service->describeModel(_generatorRequest.model)));
     return true;
 }
 
-bool CreatorSession::generate(QString *error) {
+bool CreatorSession::generate(UiText *error) {
     const int run = _run;
     // (its own jobs: the session places their variants itself)
     const int jobId = GeneratorService::instance()->start(
-        _generatorRequest, _prompt, _document, _request.actor.isEmpty() ? tr("MidiPilot (Creator)") : _request.actor,
+        _generatorRequest, _prompt, _document, _request.actor.isEmpty() ? QStringLiteral("MidiPilot (Creator)") : _request.actor,
         [this, run](const GeneratorService::Job &job) {
             if (run == _run) onGenerated(job);
         },
@@ -563,18 +573,20 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
         // A live session that began meanwhile cancelled the run: the pick ends
         // with it (the session refuses every pick), the asker hears why.
-        const QString live = GeneratorService::instance()->liveSessionRefusal();
-        const QString error = !live.isEmpty() ? live
-                              : job.error.isEmpty() ? tr("The model returned no variants.") : job.error;
-        qCWarning(generatorLog).noquote() << "creator session" << _run << "- no variants:" << error.left(300);
+        const UiText live = GeneratorService::instance()->liveSessionRefusal();
+        const UiText error = !live.isEmpty() ? live
+                             : job.error.isEmpty() ? UiText::translate("CreatorSession", "The model returned no variants.")
+                                                   : job.error;
+        qCWarning(generatorLog).noquote() << "creator session" << _run << "- no variants:" << error.english().left(300);
         if (regenerated && _document && !_previousJob.variants.isEmpty() && live.isEmpty()) {
             // A failed "Generate Again" (a quota, a queue): the variants that
             // were on offer come back, the user can still keep one of them.
             _job = _previousJob;
             _scores = _previousScores;
             _entryTicks = _previousEntryTicks;
+            // (shown in the pick window only)
             _offerNote = tr("New variants could not be made (%1) - the earlier ones are on offer again.")
-                             .arg(error.left(200));
+                             .arg(error.display().left(200));
             _waiting = true;
             _placedNotes.clear();
             showDialog(false);
@@ -586,21 +598,22 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
         if (!job.modelName.isEmpty()) {
             r[QStringLiteral("model")] = job.modelName;
         }
-        r[QStringLiteral("backend")] = job.backend;
+        r[QStringLiteral("backend")] = job.backend.english();
         // nothing was written: an empty track made for these bars goes again
         dropAddedEmptyTracks(&r);
         finish(r);
         return;
     }
     if (!_document) {
-        finish(failure(tr("The document was closed.")));
+        finish(failure(UiText::translate("CreatorSession", "The document was closed.")));
         return;
     }
     if (barGrid(_document) != _barGrid) {
         // e.g. measures inserted or deleted: the range would hold other music
         // than the model continued, and the variants would land in it
-        QJsonObject r = failure(tr("The document's bars changed while the model was writing (its length or its "
-                                   "meter) - nothing was placed. Ask again for the bars as they are now."));
+        // (for MidiPilot's agent only: English, not translated)
+        QJsonObject r = failure(QStringLiteral("The document's bars changed while the model was writing (its length or its "
+                                               "meter) - nothing was placed. Ask again for the bars as they are now."));
         dropAddedEmptyTracks(&r);
         finish(r);
         return;
@@ -675,7 +688,7 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
     const QString what = _request.description.trimmed().isEmpty() ? tr("new bars") : _request.description.trimmed();
     o.title = tr("<b>MidiPilot Creator: %1</b> - bars %2-%3 (%4)%5. Listen to the variants, then use one or keep "
                  "none.")
-                  .arg(what.toHtmlEscaped(), QString::number(firstBar()), QString::number(lastBar()), channelText().toHtmlEscaped(),
+                  .arg(what.toHtmlEscaped(), QString::number(firstBar()), QString::number(lastBar()), channelText().display().toHtmlEscaped(),
                        _compose ? tr(", composed new (nothing plays before)") : QString());
     const int count = int(qMin(_job.variants.size(), _scores.size()));
     QList<int> order = SongPlan::candidates(_scores.mid(0, count), count);
@@ -714,7 +727,7 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
     return o;
 }
 
-void CreatorSession::showDialog(bool waiting, const QString &text) {
+void CreatorSession::showDialog(bool waiting, const UiText &text) {
     if (!_mainWindow) {
         return;
     }
@@ -735,7 +748,7 @@ void CreatorSession::showDialog(bool waiting, const QString &text) {
         });
     }
     if (waiting) {
-        _dialog->waitForNext(text);
+        _dialog->waitForNext(text.display());
         _dialog->present(false);
     } else {
         _dialog->showOffer();
@@ -782,20 +795,20 @@ void CreatorSession::onDocumentGone() {
     _filling = false;
     _regenerating = false;
     qCInfo(generatorLog) << "creator session" << _run << "ended: its document was closed";
-    finish(failure(tr("The document was closed.")));
+    finish(failure(UiText::translate("CreatorSession", "The document was closed.")));
 }
 
 QString CreatorSession::modelText() const {
     return _job.modelName.isEmpty() ? QStringLiteral("(midi-composer default)") : _job.modelName;
 }
 
-QString CreatorSession::variantLabel(int variant) const {
+UiText CreatorSession::variantLabel(int variant) const {
     const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
-    return tr("%1 Creator: bars %2-%3 (v%4)")
-        .arg(actor, QString::number(firstBar()), QString::number(lastBar()), QString::number(variant + 1));
+    return UiText::translate("CreatorSession", "%1 Creator: bars %2-%3 (v%4)")
+        .arg(actor).arg(firstBar()).arg(lastBar()).arg(variant + 1);
 }
 
-int CreatorSession::fillVariant(int variant, QString *error) {
+int CreatorSession::fillVariant(int variant, UiText *error) {
     MidiFile *doc = _document;
     MidiFile *generated = GeneratorService::loadVariant(_job.variants.at(variant), error);
     if (!generated) {
@@ -814,7 +827,7 @@ int CreatorSession::fillVariant(int variant, QString *error) {
     for (auto it = _tracks.constBegin(); it != _tracks.constEnd(); ++it) {
         if (doc->tracks()->contains(it.value())) tracks.insert(it.key(), it.value());
     }
-    const QString label = variantLabel(variant);
+    const UiText label = variantLabel(variant);
     QList<int> leftOut;
     const int notes = _compose
         // (the placement takes the range's old notes on these channels out
@@ -830,24 +843,24 @@ int CreatorSession::fillVariant(int variant, QString *error) {
     return notes;
 }
 
-int CreatorSession::previewVariant(int variant, QString *error) {
+int CreatorSession::previewVariant(int variant, UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No variants wait for a pick.");
+        *error = UiText::translate("CreatorSession", "No variants wait for a pick.");
         return -1;
     }
     if (variant < 0 || variant >= _job.variants.size()) {
-        *error = tr("There is no variant %1.").arg(variant + 1);
+        *error = UiText::translate("CreatorSession", "There is no variant %1.").arg(variant + 1);
         return -1;
     }
     if (!_document) {
-        *error = tr("The document was closed.");
+        *error = UiText::translate("CreatorSession", "The document was closed.");
         finish(failure(*error));
         return -1;
     }
     if (variant == _placement.variant() && _placement.isInDocument()) {
         return _placedNotes.value(variant, 0);
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live; // a variant placed for listening would reach every peer
         return -1;
@@ -857,7 +870,7 @@ int CreatorSession::previewVariant(int variant, QString *error) {
         // window was open: the range holds other music than the variants
         // continue. The length is not compared - every variant placed for
         // listening may change it, and so does any edit at the song's end.
-        *error = tr("The document's meter changed since the variants were made - they no longer fit bars %1-%2. "
+        *error = UiText::translate("CreatorSession", "The document's meter changed since the variants were made - they no longer fit bars %1-%2. "
                     "Keep None, then ask again for the bars as they are now.")
                      .arg(firstBar()).arg(lastBar());
         return -1;
@@ -875,21 +888,21 @@ int CreatorSession::previewVariant(int variant, QString *error) {
     return notes; // 0: nothing of it for the written channels - the old notes stayed
 }
 
-bool CreatorSession::choose(int variant, QString *error) {
+bool CreatorSession::choose(int variant, UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No variants wait for a pick.");
+        *error = UiText::translate("CreatorSession", "No variants wait for a pick.");
         return false;
     }
     if (variant < 0 || variant >= _job.variants.size()) {
-        *error = tr("There is no variant %1.").arg(variant + 1);
+        *error = UiText::translate("CreatorSession", "There is no variant %1.").arg(variant + 1);
         return false;
     }
     if (!_document) {
-        *error = tr("The document was closed.");
+        *error = UiText::translate("CreatorSession", "The document was closed.");
         finish(failure(*error));
         return false;
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
         *error = live;
         return false;
@@ -900,7 +913,10 @@ bool CreatorSession::choose(int variant, QString *error) {
         // is placed now - "kept" is never said of bars that hold something else
         // (one that is there stays as it is, edits included)
         if (previewVariant(variant, error) <= 0) {
-            if (error->isEmpty()) *error = tr("v%1 has nothing for the written channels - pick another one.").arg(variant + 1);
+            if (error->isEmpty()) {
+                *error = UiText::translate("CreatorSession", "v%1 has nothing for the written channels - pick another one.")
+                             .arg(variant + 1);
+            }
             return false;
         }
     }
@@ -934,11 +950,11 @@ bool CreatorSession::choose(int variant, QString *error) {
     r[QStringLiteral("firstBar")] = firstBar();
     r[QStringLiteral("lastBar")] = lastBar();
     r[QStringLiteral("channels")] = channels;
-    r[QStringLiteral("tracks")] = channelText();
+    r[QStringLiteral("tracks")] = channelText().english();
     r[QStringLiteral("score")] = _scores.value(variant).total;
     r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
     r[QStringLiteral("model")] = modelText();
-    r[QStringLiteral("backend")] = _job.backend;
+    r[QStringLiteral("backend")] = _job.backend.english();
     r[QStringLiteral("how")] = _compose ? QStringLiteral("composed (nothing played before the bars)")
                                         : QStringLiteral("continued the bars before");
     if (!_leftOut.value(variant).isEmpty()) {
@@ -951,9 +967,9 @@ bool CreatorSession::choose(int variant, QString *error) {
         for (int ch : _sharedProgram) shared.append(ch);
         r[QStringLiteral("channelsNotWritten")] = shared;
         r[QStringLiteral("channelsNotWrittenNote")] =
-            tr("These channels play the same instrument as another written channel. Composing, the model writes one "
-               "part per instrument, so they keep their notes - write_passage with channels: [one of them] writes "
-               "it on its own.");
+            QStringLiteral("These channels play the same instrument as another written channel. Composing, the model "
+                           "writes one part per instrument, so they keep their notes - write_passage with channels: "
+                           "[one of them] writes it on its own.");
     }
     qCInfo(generatorLog) << "creator session" << _run << "- kept variant" << variant + 1;
     _kept = r;
@@ -988,7 +1004,9 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
     MidiFile *doc = _document;
     // the model that wrote the kept variant continues it
     QString model = _generatorRequest.model;
-    const QString blocked = service->isBusy() ? tr("Another generation is running.") : service->refusalFor(model, this);
+    // (the reasons go into the answer for MidiPilot's agent: English)
+    const QString blocked = service->isBusy() ? QStringLiteral("Another generation is running.")
+                                              : service->refusalFor(model, this).english();
     if (!doc || !blocked.isEmpty()) {
         if (!blocked.isEmpty()) _kept[QStringLiteral("fillError")] = blocked;
         return false;
@@ -1010,7 +1028,7 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
         // Orpheus needs a pitched note to go on from
         const ModelChoice::Companion companion = ModelChoice::companionFor(model);
         if (!companion.ok()) {
-            _kept[QStringLiteral("fillError")] = companion.refusal;
+            _kept[QStringLiteral("fillError")] = companion.refusal.english();
             return false;
         }
         model = companion.model;
@@ -1020,7 +1038,7 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
     }
     if (!prompt.ok) {
         // the answer says why the end stayed empty
-        _kept[QStringLiteral("fillError")] = prompt.error;
+        _kept[QStringLiteral("fillError")] = prompt.error.english();
         return false;
     }
     // the written channels that are silent in the gap (one that plays on keeps its bars)
@@ -1059,15 +1077,15 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
         }
     }
     const int run = _run;
-    QString error;
+    UiText error;
     const int jobId = service->start(
-        r, prompt, doc, _request.actor.isEmpty() ? tr("MidiPilot (Creator)") : _request.actor,
+        r, prompt, doc, _request.actor.isEmpty() ? QStringLiteral("MidiPilot (Creator)") : _request.actor,
         [this, run](const GeneratorService::Job &job) {
             if (run == _run) onFillGenerated(job);
         },
         &error, this);
     if (!jobId) {
-        _kept[QStringLiteral("fillError")] = error;
+        _kept[QStringLiteral("fillError")] = error.english();
         return false;
     }
     _jobId = jobId;
@@ -1080,7 +1098,7 @@ bool CreatorSession::startFill(const SongPlan::FillStep &step) {
     _barGrid = barGrid(doc);
     int s = 0, e = 0;
     const int bar = doc->measure(step.fromTick, &s, &e);
-    showDialog(true, tr("v%1 is kept; it stops before bar %2. The MIDI model continues it from there and writes bars "
+    showDialog(true, UiText::translate("CreatorSession", "v%1 is kept; it stops before bar %2. The MIDI model continues it from there and writes bars "
                         "%2-%3 (%4)...")
                          .arg(_keptVariant + 1).arg(bar).arg(lastBar()).arg(service->describeModel(model)));
     return true;
@@ -1094,25 +1112,26 @@ void CreatorSession::onFillGenerated(const GeneratorService::Job &job) {
     _filling = false;
     ++_fillsDone;
     if (!_document) {
-        finish(failure(tr("The document was closed.")));
+        finish(failure(UiText::translate("CreatorSession", "The document was closed.")));
         return;
     }
     if (!job.error.isEmpty() || job.variants.isEmpty()) {
         // the kept variant stays as it is; the answer says why its end is empty
         _fillNotes = 0;
-        _kept[QStringLiteral("fillError")] = job.error.isEmpty() ? tr("The model returned no variants.") : job.error;
+        _kept[QStringLiteral("fillError")] = job.error.isEmpty() ? QStringLiteral("The model returned no variants.")
+                                                                 : job.error.english();
         finishKept();
         return;
     }
     if (barGrid(_document) != _barGrid) {
-        _kept[QStringLiteral("fillError")] =
-            tr("The document's bars changed while the model was writing the rest of the range - it was not written.");
+        _kept[QStringLiteral("fillError")] = QStringLiteral(
+            "The document's bars changed while the model was writing the rest of the range - it was not written.");
         finishKept();
         return;
     }
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
-        _kept[QStringLiteral("fillError")] = live;
+        _kept[QStringLiteral("fillError")] = live.english();
         finishKept();
         return;
     }
@@ -1159,7 +1178,7 @@ void CreatorSession::onFillGenerated(const GeneratorService::Job &job) {
     bool joined = false;
     for (int i : order) {
         if (channels.isEmpty()) break;
-        QString error;
+        UiText error;
         notes = _keptStep.add([this, &job, i, &channels, &error]() { return placeFill(job, i, channels, &error); },
                               &joined);
         if (notes > 0) {
@@ -1178,7 +1197,7 @@ void CreatorSession::onFillGenerated(const GeneratorService::Job &job) {
 }
 
 int CreatorSession::placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels,
-                              QString *error) {
+                              UiText *error) {
     MidiFile *doc = _document;
     MidiFile *generated = GeneratorService::loadVariant(job.variants.at(variant), error);
     if (!generated) {
@@ -1193,9 +1212,8 @@ int CreatorSession::placeFill(const GeneratorService::Job &job, int variant, con
     if (plan.ok) {
         const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
         notes = SongAssembly::placeContinuation(doc, plan, job.prompt, tracks, _fillFrom, _request.endTick,
-                                                tr("%1 Creator: bars %2-%3 (end, v%4)")
-                                                    .arg(actor, QString::number(firstBar()),
-                                                         QString::number(lastBar()), QString::number(variant + 1)),
+                                                UiText::translate("CreatorSession", "%1 Creator: bars %2-%3 (end, v%4)")
+                                                    .arg(actor).arg(firstBar()).arg(lastBar()).arg(variant + 1),
                                                 0, channels);
     }
     // the document holds copies: the variant's own events go with its file
@@ -1218,31 +1236,32 @@ void CreatorSession::finishKept() {
     if (empty > 0) {
         r[QStringLiteral("emptyBarsAtEnd")] = empty;
         r[QStringLiteral("emptyBarsNote")] =
-            tr("The written channels have no notes in the last %1 bar(s) of the range%2. write_passage for those "
-               "bars continues from there.")
+            QStringLiteral("The written channels have no notes in the last %1 bar(s) of the range%2. write_passage "
+                           "for those bars continues from there.")
                 .arg(empty)
-                .arg(_fillsDone > 0 ? tr(", also after more runs") : QString());
+                .arg(_fillsDone > 0 ? QStringLiteral(", also after more runs") : QString());
     }
-    QString note = tr("The user listened to the variants and kept v%1 for bars %2-%3.")
+    // (the answer goes to MidiPilot's agent only: English, not translated)
+    QString note = QStringLiteral("The user listened to the variants and kept v%1 for bars %2-%3.")
                        .arg(_keptVariant + 1).arg(firstBar()).arg(lastBar());
     if (filled > 0) {
-        note += tr(" It stopped before the end: %1 continued it and wrote %2 more bar(s) there.")
-                    .arg(_fillRunsUsed == 1 ? tr("a second run") : tr("two more runs"))
+        note += QStringLiteral(" It stopped before the end: %1 continued it and wrote %2 more bar(s) there.")
+                    .arg(_fillRunsUsed == 1 ? QStringLiteral("a second run") : QStringLiteral("two more runs"))
                     .arg(filled);
     }
-    note += _fillSeparate ? tr(" The document was edited while the end was written: undo takes the end and the kept "
-                               "variant back in separate steps.")
-                          : tr(" One undo step takes it back.");
-    note += tr(" The model did not hear the other notes in those bars while it wrote; the variants were ordered by "
-               "how well they fit them.");
+    note += _fillSeparate ? QStringLiteral(" The document was edited while the end was written: undo takes the end "
+                                           "and the kept variant back in separate steps.")
+                          : QStringLiteral(" One undo step takes it back.");
+    note += QStringLiteral(" The model did not hear the other notes in those bars while it wrote; the variants were "
+                           "ordered by how well they fit them.");
     r[QStringLiteral("note")] = note;
     _keptStep.clear();
     finish(r);
 }
 
-bool CreatorSession::discard(QString *error) {
+bool CreatorSession::discard(UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No variants wait for a pick.");
+        *error = UiText::translate("CreatorSession", "No variants wait for a pick.");
         return false;
     }
     takeBackPreview();
@@ -1255,10 +1274,10 @@ bool CreatorSession::discard(QString *error) {
     r[QStringLiteral("firstBar")] = firstBar();
     r[QStringLiteral("lastBar")] = lastBar();
     r[QStringLiteral("model")] = modelText();
-    r[QStringLiteral("backend")] = _job.backend;
-    r[QStringLiteral("note")] = tr("The user listened to the variants and kept none - bars %1-%2 are as they were. "
-                                   "Ask what should be different (other bars, other channels, calmer or wilder) "
-                                   "before writing again.")
+    r[QStringLiteral("backend")] = _job.backend.english();
+    r[QStringLiteral("note")] = QStringLiteral("The user listened to the variants and kept none - bars %1-%2 are as "
+                                               "they were. Ask what should be different (other bars, other channels, "
+                                               "calmer or wilder) before writing again.")
                                     .arg(firstBar()).arg(lastBar());
     // "Keep None leaves everything as it was": an empty track made for this
     // part goes too
@@ -1276,8 +1295,8 @@ QStringList CreatorSession::dropAddedEmptyTracks(QJsonObject *result) {
     QJsonArray names;
     for (const QString &name : removed) names.append(name);
     (*result)[QStringLiteral("removedEmptyTracks")] = names;
-    const QString said = tr("The empty track(s) %1 made for this part were removed again (one undo step brings "
-                            "them back); add_instrument_track makes one anew before another try.")
+    const QString said = QStringLiteral("The empty track(s) %1 made for this part were removed again (one undo step "
+                                        "brings them back); add_instrument_track makes one anew before another try.")
                              .arg(removed.join(QStringLiteral(", ")));
     const QString note = result->value(QStringLiteral("note")).toString();
     (*result)[QStringLiteral("note")] = note.isEmpty() ? said : note + QLatin1Char(' ') + said;
@@ -1352,19 +1371,19 @@ QJsonArray CreatorSession::instrumentNames(const QList<int> &programs) {
     return names;
 }
 
-bool CreatorSession::generateAgain(QString *error) {
+bool CreatorSession::generateAgain(UiText *error) {
     if (!isWaitingForPick()) {
-        *error = tr("No variants wait for a pick.");
+        *error = UiText::translate("CreatorSession", "No variants wait for a pick.");
         return false;
     }
     GeneratorService *service = GeneratorService::instance();
     if (service->isBusy()) {
-        *error = tr("A generation is running - wait for it first.");
+        *error = UiText::translate("CreatorSession", "A generation is running - wait for it first.");
         return false;
     }
     // asked before the variant in the document goes: a run that cannot start
     // leaves the offer as it is
-    const QString blocked = service->refusalFor(_generatorRequest.model, this);
+    const UiText blocked = service->refusalFor(_generatorRequest.model, this);
     if (!blocked.isEmpty()) {
         *error = blocked;
         return false;
@@ -1383,7 +1402,8 @@ bool CreatorSession::generateAgain(QString *error) {
         return false;
     }
     if (_active) { // (a run that ended already has closed the window with its answer)
-        showDialog(true, tr("The MIDI model writes new variants for bars %1-%2...").arg(firstBar()).arg(lastBar()));
+        showDialog(true, UiText::translate("CreatorSession", "The MIDI model writes new variants for bars %1-%2...")
+                             .arg(firstBar()).arg(lastBar()));
     }
     return true;
 }

@@ -38,6 +38,11 @@ QJsonObject failure(const QString &error) {
     return r;
 }
 
+// A message of a producer that serves the tab too: the tool result is English (Phase 54).
+QJsonObject failure(const UiText &error) {
+    return failure(error.english());
+}
+
 QJsonObject nullable(const QJsonObject &schema, const QString &description) {
     return QJsonObject{{"anyOf", QJsonArray{schema, QJsonObject{{"type", "null"}}}},
                        {"description", description}};
@@ -666,7 +671,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::planFailed, builder,
-            [finish, mine](int id, const QString &error) {
+            [finish, mine](int id, const UiText &error) {
                 if (mine(id)) finish(failure(error));
             }));
         connections->append(QObject::connect(builder, &SongBuilder::planCancelled, builder,
@@ -674,7 +679,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 if (mine(id)) finish(failure(QStringLiteral("The plan request was cancelled in the editor.")));
             }));
         const QString source = actor.isEmpty() ? QStringLiteral("MidiPilot") : actor;
-        QString refusal;
+        UiText refusal;
         const int id = toolName == kChangePlan ? builder->refinePlan(planJson, change, source, &refusal)
                                                : builder->requestPlan(brief, source, &refusal);
         if (id <= 0) {
@@ -744,20 +749,20 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         // window is gone reports without it.
         const QPointer<MainWindow> window(mainWindow);
         connections->append(QObject::connect(builder, &SongBuilder::finished, builder,
-            [builder, window, warnings, finish, withBinding](const QString &summary) {
+            [builder, window, warnings, finish, withBinding](const UiText &summary) {
                 QJsonObject r = withBinding(builder->report(window.data()));
                 r[QStringLiteral("success")] = true;
-                r[QStringLiteral("summary")] = summary;
+                r[QStringLiteral("summary")] = summary.english();
                 if (!warnings.isEmpty()) {
                     r[QStringLiteral("planWarnings")] = QJsonArray::fromStringList(warnings);
                 }
                 finish(r);
             }));
         connections->append(QObject::connect(builder, &SongBuilder::failed, builder,
-            [builder, window, finish, withBinding](const QString &error) {
+            [builder, window, finish, withBinding](const UiText &error) {
                 QJsonObject r = withBinding(builder->report(window.data()));
                 r[QStringLiteral("success")] = false;
-                r[QStringLiteral("error")] = error;
+                r[QStringLiteral("error")] = error.english();
                 r[QStringLiteral("note")] = QStringLiteral(
                     "The song so far stays open; the Song Plan tab can resume the build.");
                 finish(r);
@@ -769,7 +774,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 r[QStringLiteral("error")] = QStringLiteral("The build was stopped.");
                 finish(r);
             }));
-        QString error;
+        UiText error;
         if (!builder->start(plan, mainWindow, options, actor, &error)) {
             *pending = false;
             for (const QMetaObject::Connection &c : *connections) {
@@ -810,7 +815,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
     }
     GeneratorService *service = GeneratorService::instance();
     auto pending = std::make_shared<bool>(true);
-    QString startError;
+    UiText startError;
     const int jobId = service->start(
         request, prompt, file, actor,
         [done, pending](const GeneratorService::Job &job) {
@@ -827,7 +832,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 if (!job.modelName.isEmpty()) {
                     result[QStringLiteral("model")] = job.modelName;
                 }
-                result[QStringLiteral("backend")] = job.backend;
+                result[QStringLiteral("backend")] = job.backend.english();
             } else {
                 result = GeneratorService::jobSummary(job);
                 result[QStringLiteral("success")] = true;
@@ -849,7 +854,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
         if (!request.model.isEmpty()) {
             refused[QStringLiteral("model")] = request.model;
         }
-        refused[QStringLiteral("backend")] = service->backendName(request.model);
+        refused[QStringLiteral("backend")] = service->backendName(request.model).english();
         return deliverLater(refused);
     }
     return [pending, service, jobId]() {

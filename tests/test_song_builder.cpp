@@ -643,12 +643,12 @@ private slots:
         usable.ok = true;
         QVERIFY(SongBuilder::promptOutcome(usable, false) == SongBuilder::PromptOutcome::Continue);
         MidiSnippet::Result rest;
-        rest.error = QStringLiteral("There are no audible notes in the prompt range.");
+        rest.error = UiText::verbatim(QStringLiteral("There are no audible notes in the prompt range."));
         rest.nothingAudible = true;
         QVERIFY(SongBuilder::promptOutcome(rest, false) == SongBuilder::PromptOutcome::LookFurtherBack);
         QVERIFY(SongBuilder::promptOutcome(rest, true) == SongBuilder::PromptOutcome::Compose);
         MidiSnippet::Result dense;
-        dense.error = QStringLiteral("The prompt is too dense: the last bar alone has more than 480 events.");
+        dense.error = UiText::verbatim(QStringLiteral("The prompt is too dense: the last bar alone has more than 480 events."));
         QVERIFY(SongBuilder::promptOutcome(dense, false) == SongBuilder::PromptOutcome::Fail);
         QVERIFY(SongBuilder::promptOutcome(dense, true) == SongBuilder::PromptOutcome::Fail);
     }
@@ -1618,7 +1618,7 @@ private slots:
         MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
         QVERIFY(variant);
         const GeneratedSplice::Plan plan = GeneratedSplice::plan(variant, prompt, QStringLiteral("v1"));
-        QVERIFY2(plan.ok, qPrintable(plan.error));
+        QVERIFY2(plan.ok, qPrintable(plan.error.english()));
         const int tracksBefore = song->numTracks();
         const int placed = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920, 3840,
                                                            QStringLiteral("Song: Verse (v1)"));
@@ -1673,7 +1673,7 @@ private slots:
         MidiFile *variant = load(MidiSnippet::writeSmf(480, t));
         QVERIFY(variant);
         const GeneratedSplice::Plan plan = GeneratedSplice::plan(variant, prompt, QStringLiteral("v1"));
-        QVERIFY2(plan.ok, qPrintable(plan.error));
+        QVERIFY2(plan.ok, qPrintable(plan.error.english()));
         const int placed = SongAssembly::placeContinuation(song, plan, prompt, tracks, 1920, 3840,
                                                            QStringLiteral("Song: Verse (v1)"));
         QCOMPARE(placed, 1);

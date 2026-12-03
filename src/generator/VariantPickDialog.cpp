@@ -333,11 +333,11 @@ void VariantPickDialog::preview(bool autoPlay) {
         updateUi();
         return;
     }
-    QString error;
+    UiText error;
     const int notes = _picker->previewVariant(variant, &error);
     updateRow(variant);
     if (notes < 0) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
     } else if (notes == 0) {
         setStatus(tr("v%1 has nothing that fits the range - pick another one.").arg(variant + 1), true);
     } else {
@@ -411,9 +411,9 @@ void VariantPickDialog::useSelected() {
     if (variant < 0) {
         return;
     }
-    QString error;
+    UiText error;
     if (!_picker->choose(variant, &error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateRow(variant);
         updateUi();
         return;
@@ -425,9 +425,9 @@ void VariantPickDialog::useSelected() {
 }
 
 void VariantPickDialog::generateAgain() {
-    QString error;
+    UiText error;
     if (!_picker->generateAgain(&error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateUi();
         return;
     }
@@ -435,9 +435,9 @@ void VariantPickDialog::generateAgain() {
 }
 
 void VariantPickDialog::handOver() {
-    QString error;
+    UiText error;
     if (!_picker->handOver(&error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateUi();
         return;
     }
@@ -445,9 +445,9 @@ void VariantPickDialog::handOver() {
 }
 
 void VariantPickDialog::discard() {
-    QString error;
+    UiText error;
     if (!_picker->discard(&error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateUi();
         return;
     }

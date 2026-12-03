@@ -177,9 +177,9 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     }
     // The track is made for write_passage, which a live session refuses: it
     // would stay behind empty (and reach every peer).
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
-        return failure(live);
+        return failure(live.english());  // the tool result is English (Phase 54)
     }
     const QString name = args.value(QStringLiteral("name")).toString().trimmed().left(60);
     const bool drums = args.value(QStringLiteral("drums")).toBool(false);
@@ -296,9 +296,9 @@ std::function<void()> CreatorTools::executeAsync(const QString &toolName, const 
     request.description = args.value(QStringLiteral("description")).toString().left(120);
     request.actor = actor.isEmpty() ? QStringLiteral("MidiPilot") : actor;
     CreatorSession *session = CreatorSession::instance();
-    QString error;
+    UiText error;
     if (!session->start(request, mainWindow, done, &error)) {
-        return fail(error);
+        return fail(error.english());  // the tool result is English (Phase 54)
     }
     const int run = session->run();
     return [run]() {

@@ -719,7 +719,7 @@ signals:
      * \brief Emitted when a request is being retried after a transient error.
      * \param message Description (e.g. "Retrying... (1/1)")
      */
-    void retrying(const QString &message);
+    void retrying(const UiText &message);
 
     /**
      * \brief Something happened to the ChatGPT plan: the usage limit was

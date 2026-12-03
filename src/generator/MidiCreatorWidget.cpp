@@ -87,12 +87,13 @@ MidiCreatorWidget::MidiCreatorWidget(MainWindow *mainWindow, QWidget *parent)
     // MidiPilot or an MCP client starts.
     GeneratorService *service = GeneratorService::instance();
     connect(service, &GeneratorService::jobStarted, this, &MidiCreatorWidget::onJobStarted);
-    connect(service, &GeneratorService::jobStatus, this, [this](int id, const QString &text) {
+    connect(service, &GeneratorService::jobStatus, this, [this](int id, const UiText &text) {
         // with the model and where it runs: a run on a server is never taken
         // for one on this PC
         GeneratorService *s = GeneratorService::instance();
         const GeneratorService::Job *job = s->job(id);
-        setStatus(job ? tr("%1\nModel: %2").arg(text, s->describeModel(job->request.model)) : text);
+        setStatus(job ? tr("%1\nModel: %2").arg(text.display(), s->describeModel(job->request.model).display())
+                      : text.display());
     });
     connect(service, &GeneratorService::jobProgress, this, [this](int, int percent) {
         if (percent < 0) {
@@ -736,13 +737,13 @@ void MidiCreatorWidget::checkSpace() {
     }
     _spaceStatus->setText(tr("Space: checking..."));
     QPointer<MidiCreatorWidget> self(this);
-    backend->client()->fetchSpaceInfo(id, [self](bool ok, const QJsonObject &info, const QString &error) {
+    backend->client()->fetchSpaceInfo(id, [self](bool ok, const QJsonObject &info, const UiText &error) {
         if (!self) {
             return;
         }
         MidiCreatorWidget *w = self;
         if (!ok) {
-            w->_spaceStatus->setText(tr("Space: status unknown (%1)").arg(error));
+            w->_spaceStatus->setText(tr("Space: status unknown (%1)").arg(error.display()));
             return;
         }
         const QString stage = info.value(QStringLiteral("runtime")).toObject()
@@ -767,13 +768,13 @@ void MidiCreatorWidget::refreshSchema(bool reportToUser) {
     }
     _schemaAsked.start();
     QPointer<MidiCreatorWidget> self(this);
-    service->backend()->loadSchema([self, reportToUser](bool ok, const QString &error) {
+    service->backend()->loadSchema([self, reportToUser](bool ok, const UiText &error) {
         if (!self) {
             return;
         }
         if (!ok) {
             if (reportToUser) {
-                self->setStatus(error, true);
+                self->setStatus(error.display(), true);
             }
             return; // asked again later (readSchemaIfWanted)
         }
@@ -1086,9 +1087,9 @@ void MidiCreatorWidget::generate() {
     }
     // Refused during a live collaboration session - said before a prompt is
     // built from the document.
-    const QString refusal = service->liveSessionRefusal();
+    const UiText refusal = service->liveSessionRefusal();
     if (!refusal.isEmpty()) {
-        setStatus(refusal, true);
+        setStatus(refusal.display(), true);
         return;
     }
     applyConnection();
@@ -1118,7 +1119,7 @@ void MidiCreatorWidget::generate() {
                                                       GeneratorService::promptBudget(request.model),
                                                       &request.repitch);
         if (!prompt.ok) {
-            setStatus(prompt.error, true);
+            setStatus(prompt.error.display(), true);
             return;
         }
     } else if (request.mode == MidiComposerBackend::Mode::Continue) {
@@ -1129,7 +1130,7 @@ void MidiCreatorWidget::generate() {
         spec.maxEvents = GeneratorService::promptBudget(request.model);
         prompt = GeneratorService::buildPrompt(_file, spec);
         if (!prompt.ok) {
-            setStatus(prompt.error, true);
+            setStatus(prompt.error.display(), true);
             return;
         }
     } else {
@@ -1147,10 +1148,11 @@ void MidiCreatorWidget::generate() {
         request.keySignature = comboValue(_key, QStringLiteral("auto"));
     }
 
-    QString error;
-    const int jobId = service->start(request, prompt, _file, tr("the MidiCreator tab"), nullptr, &error);
+    UiText error;
+    // (the job's source is a key: GeneratorService::sourceText() shows it)
+    const int jobId = service->start(request, prompt, _file, QStringLiteral("the MidiCreator tab"), nullptr, &error);
     if (!jobId) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         return;
     }
     // What the run does differently than asked for. Said now and again with
@@ -1203,8 +1205,9 @@ void MidiCreatorWidget::onJobStarted(int jobId) {
         // what Cancel does depends on where this run is, whoever started it
         _cancelButton->setToolTip(cancelTip(ModelChoice::runsOnThisPc(job->request.model)));
     }
-    if (job && job->source != tr("the MidiCreator tab")) {
-        setStatus(tr("%1 started a generation (job #%2)...").arg(job->source, QString::number(jobId)));
+    if (job && job->source != QLatin1String("the MidiCreator tab")) {
+        setStatus(tr("%1 started a generation (job #%2)...")
+                      .arg(GeneratorService::sourceText(job->source).display(), QString::number(jobId)));
     }
 }
 
@@ -1214,7 +1217,7 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
     // This tab's own run takes the list; a run of MidiPilot or an MCP client
     // only an empty one. The Song Plan's and the Creator's runs place their
     // variants themselves: they stay in the job list.
-    const bool own = finished && finished->source == tr("the MidiCreator tab");
+    const bool own = finished && finished->source == QLatin1String("the MidiCreator tab");
     const bool shownGone = !_shownJobId || !service->job(_shownJobId);
     if (finished && (own || (!finished->owner && shownGone))) {
         showJob(jobId);
@@ -1228,7 +1231,8 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
     }
     if (_shownJobId != jobId) {
         setStatus(tr("Job #%1 (%2) is done: %3 variants - choose it in the job list to see them.")
-                      .arg(QString::number(jobId), job->source, QString::number(job->variants.size())));
+                      .arg(QString::number(jobId), GeneratorService::sourceText(job->source).display(),
+                           QString::number(job->variants.size())));
         return;
     }
     QString text = tr("Job #%1: %2 variants in %3 s").arg(jobId).arg(job->variants.size())
@@ -1237,9 +1241,9 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
         text += tr(" (seed %1)").arg(job->seed);
     }
     // the model that wrote them, and where it ran
-    text += tr(" with %1").arg(GeneratorService::instance()->describeModel(job->modelName));
-    if (job->source != tr("the MidiCreator tab")) {
-        text += tr(", started by %1").arg(job->source);
+    text += tr(" with %1").arg(GeneratorService::instance()->describeModel(job->modelName).display());
+    if (job->source != QLatin1String("the MidiCreator tab")) {
+        text += tr(", started by %1").arg(GeneratorService::sourceText(job->source).display());
     }
     text += job->mode == MidiComposerBackend::Mode::Continue
                 ? tr(". Insert one into the source (Ctrl+Z removes it again) or open it as a tab.")
@@ -1252,14 +1256,13 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
     setStatus(text);
 }
 
-void MidiCreatorWidget::onJobFailed(int jobId, const QString &error) {
+void MidiCreatorWidget::onJobFailed(int jobId, const UiText &error) {
     setBusy(false); // the list keeps the variants it showed
     refreshJobPicker();
     fillChoicesAfterJob();
-    QString text = tr("Failed: %1").arg(error);
-    // decided on the job's kind, never on the (translated) wording of the error
-    const GeneratorService::Job *job = GeneratorService::instance()->job(jobId);
-    if (job && job->errorKind == UiErrorKind::Quota) {
+    QString text = tr("Failed: %1").arg(error.display());
+    // decided on the error's kind, never on the (translated) wording of the error
+    if (error.kind() == UiErrorKind::Quota) {
         text += GeneratorAccount::token().isEmpty()
             ? tr("\nFor your own account's GPU quota add a Hugging Face profile in Settings > "
                  "MidiPilot AI (base URL https://router.huggingface.co/v1) and choose it in Settings > "
@@ -1323,7 +1326,9 @@ void MidiCreatorWidget::refreshJobPicker() {
         const QString state = job->running        ? tr("running")
                               : !job->error.isEmpty() ? tr("failed")
                                                       : tr("%1 variants").arg(job->variants.size());
-        _jobPicker->addItem(tr("#%1 %2 - %3 (%4)").arg(QString::number(id), mode, job->source, state), id);
+        _jobPicker->addItem(tr("#%1 %2 - %3 (%4)")
+                                .arg(QString::number(id), mode, GeneratorService::sourceText(job->source).display(), state),
+                            id);
     }
     if (_jobPicker->count() == 0) {
         _jobPicker->addItem(tr("No runs yet"), 0);
@@ -1357,14 +1362,15 @@ void MidiCreatorWidget::openVariant(int index) {
     }
     // A live collaboration session keeps the editor on one document: no new
     // tab. The variants stay in the list for after the session.
-    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    const UiText refusal = GeneratorService::instance()->liveSessionRefusal();
     if (!refusal.isEmpty()) {
-        setStatus(refusal, true);
+        setStatus(refusal.display(), true);
         return;
     }
-    const QJsonObject r = GeneratorService::instance()->openVariant(_shownJobId, index, _mainWindow);
+    UiText error;
+    const QJsonObject r = GeneratorService::instance()->openVariant(_shownJobId, index, _mainWindow, &error);
     if (!r.value(QStringLiteral("success")).toBool()) {
-        setStatus(r.value(QStringLiteral("error")).toString(), true);
+        setStatus(error.display(), true);  // (the result's "error" is English: for a tool)
         return;
     }
     setStatus(tr("Opened as \"%1\".").arg(r.value(QStringLiteral("title")).toString()));
@@ -1380,9 +1386,9 @@ void MidiCreatorWidget::insertVariant(int index) {
     // rights: a viewer's insert never reaches the others and the copies
     // differ from then on, and the source's tab cannot be brought to the
     // front while the tabs are locked.
-    const QString refusal = service->liveSessionRefusal();
+    const UiText refusal = service->liveSessionRefusal();
     if (!refusal.isEmpty()) {
-        setStatus(refusal, true);
+        setStatus(refusal.display(), true);
         return;
     }
     const bool repitch = job->mode == MidiComposerBackend::Mode::Inpaint;
@@ -1412,9 +1418,10 @@ void MidiCreatorWidget::insertVariant(int index) {
             return;
         }
     }
-    const QJsonObject r = service->insertVariant(_shownJobId, index, QString(), _insertNewTracks->isChecked());
+    UiText error;
+    const QJsonObject r = service->insertVariant(_shownJobId, index, QString(), _insertNewTracks->isChecked(), &error);
     if (!r.value(QStringLiteral("success")).toBool()) {
-        setStatus(r.value(QStringLiteral("error")).toString(), true);
+        setStatus(error.display(), true);  // (the result's "error" is English: for a tool)
         return;
     }
     if (repitch) {

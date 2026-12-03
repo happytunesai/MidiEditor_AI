@@ -128,17 +128,21 @@ bool markedSnap(MidiFile *file, int *subdivision, double *strength) {
     return false;
 }
 
-QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Options &options, const QString &actor) {
+QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Options &options, const UiText &actor,
+                UiText *shown) {
     QJsonObject r;
-    if (!file) {
+    // a refusal: English in the answer, the same sentence translated for a person
+    const auto refuse = [&r, shown](const UiText &why) {
         r[QStringLiteral("success")] = false;
-        r[QStringLiteral("error")] = QStringLiteral("No document is open.");
+        r[QStringLiteral("error")] = why.english();
+        if (shown) *shown = why;
         return r;
+    };
+    if (!file) {
+        return refuse(UiText::translate("TranscribeCheck", "No document is open."));
     }
     if (readings.isEmpty()) {
-        r[QStringLiteral("success")] = false;
-        r[QStringLiteral("error")] = QStringLiteral("There is no reading of the recording to compare with.");
-        return r;
+        return refuse(UiText::translate("TranscribeCheck", "There is no reading of the recording to compare with."));
     }
     const int readingCount = int(readings.size());
     const int startTick = options.fromMeasure > 0 ? file->startTickOfMeasure(options.fromMeasure) : 0;
@@ -202,9 +206,7 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
         }
     }
     if (written.isEmpty()) {
-        r[QStringLiteral("success")] = false;
-        r[QStringLiteral("error")] = QStringLiteral("The document has no notes.");
-        return r;
+        return refuse(UiText::translate("TranscribeCheck", "The document has no notes."));
     }
 
     // ---- a snapped transcription: its notes may sit half a grid step off ----
@@ -501,6 +503,7 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
         if (!l.note.drum) o[QStringLiteral("note")] = noteName(l.note.pitch);
         o[QStringLiteral("heardBy")] = l.note.votes;
         o[QStringLiteral("instrument")] = l.instrument.isEmpty() ? QStringLiteral("program %1").arg(l.note.program) : l.instrument;
+        if (l.instrument.isEmpty()) o[QStringLiteral("program")] = l.note.program;  // (the dialog says it in its own words)
         o[QStringLiteral("trackIndex")] = l.home.track ? QJsonValue(l.home.track->number()) : QJsonValue();
         missingList.append(o);
     }
@@ -598,8 +601,8 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
     for (const QHash<NoteOnEvent *, int> &held : shortenByChannel) shortened += int(held.size());
     const int added = int(plannedAdds.size());
     if (removed + added > 0) {
-        file->protocol()->startNewAction(
-            QStringLiteral("%1: Check against the recording - %2 removed, %3 added").arg(actor).arg(removed).arg(added));
+        file->protocol()->startNewAction(UiText::translate("TranscribeCheck", "%1: Check against the recording - %2 removed, %3 added")
+                                             .arg(actor).arg(removed).arg(added));
         // Notes about to be removed must not stay in a selection - changed inside the
         // action, so that its undo brings the selection back with the notes.
         if (removed > 0) {
@@ -649,23 +652,40 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
         if (shortened > 0) r[QStringLiteral("heldNotesEndedAtAnAddedOne")] = shortened;
     }
     if (wantsEdit && !mayEdit) {
+        // Two wordings of one reason (I18N-106): the answer names the tool's
+        // parameters for the AI, the check dialog's person gets the reason
+        // without them, translated.
         QString why;
+        UiText forPerson;
         if (unclearOffset) {
             why = QStringLiteral("Nothing was changed: the document has no marker of its shift against the recording, "
                                  "and the shift that fits best (%1 s) fits hardly better than another one - music that "
                                  "repeats every beat or bar does that. Give documentLaterBySeconds.")
                       .arg(roundTo(unclearBest, 0.01));
+            forPerson = UiText::translate("TranscribeCheck", "Nothing was changed: the document has no marker of its shift against the "
+                                          "recording, and the shift that fits best (%1 s) fits hardly better than "
+                                          "another one - music that repeats every beat or bar does that.")
+                            .arg(roundTo(unclearBest, 0.01));
         } else if (judgedAll == 0) {
             why = QStringLiteral("Nothing was changed: none of the document's notes is of an instrument every reading "
                                  "could write (readingsLimitedTo), so nothing tells whether it lines up with the "
                                  "recording.");
+            forPerson = UiText::translate("TranscribeCheck", "Nothing was changed: none of the document's notes is of an instrument "
+                                          "every reading could write, so nothing tells whether it lines up with the "
+                                          "recording.");
         } else {
             why = QStringLiteral("Nothing was changed: %1 of this document's %2 notes are in no reading, so it is not a "
                                  "transcription of this recording as it stands (the wrong document is bound, or it does "
                                  "not line up).")
                       .arg(unheardInAll)
                       .arg(judgedAll);
+            forPerson = UiText::translate("TranscribeCheck", "Nothing was changed: %1 of this document's %2 notes are in no reading, "
+                                          "so it is not a transcription of this recording as it stands (the wrong "
+                                          "document, or it does not line up).")
+                            .arg(unheardInAll)
+                            .arg(judgedAll);
         }
+        if (shown) *shown = forPerson;
         r[QStringLiteral("notEdited")] = why;
         qCInfo(generatorLog).noquote() << "check against the recording: edits refused -" << why;
     }

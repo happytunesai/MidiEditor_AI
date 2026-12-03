@@ -24,6 +24,7 @@
  */
 
 #include "TranscribeMidi.h"
+#include "../UiText.h"
 
 #include <QByteArray>
 #include <QDateTime>
@@ -148,7 +149,7 @@ public:
         double onsetDelay = 0.0;   ///< seconds the notes were moved back onto the beats
         int subdivision = 0;       ///< steps per beat the notes sit on (0 = none found)
         bool quantized = false;
-        QString tempoNote;         ///< why tempo and bars were not detected although asked for
+        UiText tempoNote;          ///< why tempo and bars were not detected although asked for
         int readings = 1;          ///< how often the recording was read
         int mergedReadings = 1;    ///< the readings the notes come from (of two with a scout: the limited one alone)
         QStringList instrumentsFound;  ///< what the first reading found and the others were limited to
@@ -176,10 +177,10 @@ public:
      *  (A worker that has delivered its result is not winding down.) */
     bool isWindingDown() const;
     /** Starts a job; false with \a error when it cannot (busy, no model, no file). */
-    bool start(const Request &request, QString *error);
+    bool start(const Request &request, UiText *error);
     void cancel();
     /** Asked before a start: a non-empty answer is the reason not to. */
-    void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
+    void setBlocker(std::function<UiText()> blocker) { _blocker = std::move(blocker); }
     /** Called when a job is about to start (every check passed), before its
      *  models load: the generator gives idle models' memory back
      *  (GeneratorService::coordinateLocalJobs). */
@@ -233,7 +234,7 @@ public:
     static bool isReadableAudioFile(const QString &path);
     /** Empty for a file isReadableAudioFile() takes; else the sentence that
      *  says so and names the formats that work. */
-    static QString unreadableReason(const QString &path);
+    static UiText unreadableReason(const QString &path);
     /** A path a tool's caller gave: empty when it may be looked at, else the
      *  error for the caller. Refused - before anything touches the file
      *  system - are paths on another machine and device paths, relative paths
@@ -288,15 +289,17 @@ public:
     static bool isUsableSampleRate(int hertz);
 
 signals:
+    /** Status lines and errors are UiText (Phase 54): english() for MCP job
+     *  progress and the AI tools, display() for the tab. */
     void started();
-    void statusChanged(const QString &text);
+    void statusChanged(const UiText &text);
     void progressChanged(int percent);
     void finished();
     /** resultDocument() was set or cleared (the tab's "Select Unsure" follows it). */
     void resultDocumentChanged();
     /** A listenOnly job is done: evidence() is its recording's. */
     void listened();
-    void failed(const QString &error);
+    void failed(const UiText &error);
     void cancelled();
 
 private:
@@ -304,7 +307,7 @@ private:
     void onBufferReady();
     void onDurationKnown(qint64 milliseconds);
     void onDecoded();
-    void fail(const QString &error);
+    void fail(const UiText &error);
     void releaseDecoder();
     void waitForWorker();
 
@@ -334,7 +337,7 @@ private:
      *  to the service, so a worker that outlives the service (quit during a model
      *  load) always has an object to post to - the call then finds no owner. */
     std::shared_ptr<QObject> _relay;
-    std::function<QString()> _blocker;
+    std::function<UiText()> _blocker;
     std::function<void()> _beforeStart;
 };
 

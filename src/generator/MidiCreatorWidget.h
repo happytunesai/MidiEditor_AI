@@ -124,7 +124,7 @@ private:
     void cancel();
     void onJobStarted(int jobId);
     void onJobFinished(int jobId);
-    void onJobFailed(int jobId, const QString &error);
+    void onJobFailed(int jobId, const UiText &error);
     void showJob(int jobId);
     /** The job list: every kept job, newest first, the shown one selected. */
     void refreshJobPicker();

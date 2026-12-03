@@ -93,8 +93,9 @@ public:
     static CreatorSession *instance();
 
     /** Generates, then opens the pick window; \a done gets the user's decision
-     *  (never synchronously). False with \a error when it cannot start. */
-    bool start(const Request &request, MainWindow *mainWindow, Done done, QString *error);
+     *  (never synchronously; its texts are English: it goes to MidiPilot's
+     *  agent). False with \a error when it cannot start. */
+    bool start(const Request &request, MainWindow *mainWindow, Done done, UiText *error);
     /** The asker stopped: the generation is cancelled, a variant placed for
      *  listening goes again, no answer is given. An empty track
      *  add_instrument_track made for the bars is removed (the status bar
@@ -119,18 +120,18 @@ public:
     Offer pickOffer() const override;
     int previewedVariant() const override;
     int placedNotes(int variant) const override;
-    int previewVariant(int variant, QString *error) override;
-    bool choose(int variant, QString *error) override;
-    bool generateAgain(QString *error) override;
-    bool discard(QString *error) override;
+    int previewVariant(int variant, UiText *error) override;
+    bool choose(int variant, UiText *error) override;
+    bool generateAgain(UiText *error) override;
+    bool discard(UiText *error) override;
 
 private:
     explicit CreatorSession(QObject *parent = nullptr);
-    bool generate(QString *error);
+    bool generate(UiText *error);
     void onGenerated(const GeneratorService::Job &job);
     /** The variant's notes into the range (the placement's fill): how many, -1 on error. */
-    int fillVariant(int variant, QString *error);
-    QString variantLabel(int variant) const;
+    int fillVariant(int variant, UiText *error);
+    UiText variantLabel(int variant) const;
     /** The model that wrote the variants on offer, for the answer. */
     QString modelText() const;
     void takeBackPreview();
@@ -139,10 +140,12 @@ private:
     /** The document was closed: the generation is cancelled, the asker hears it. */
     void onDocumentGone();
     void finish(const QJsonObject &result);
-    void showDialog(bool waiting, const QString &text = QString());
+    void showDialog(bool waiting, const UiText &text = UiText());
     int firstBar() const;
     int lastBar() const;
-    QString channelText() const;
+    /** The written channels by their track names: english() for the answer,
+     *  display() for the pick window (I18N-033). */
+    UiText channelText() const;
     /** The range's length in whole bars. */
     int rangeBars() const;
     /** Quarter notes per bar of the range. */
@@ -159,7 +162,7 @@ private:
     bool startFill(const SongPlan::FillStep &step);
     void onFillGenerated(const GeneratorService::Job &job);
     /** One fill variant into the gap on \a channels: its notes, -1 on error. */
-    int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, QString *error);
+    int placeFill(const GeneratorService::Job &job, int variant, const QSet<int> &channels, UiText *error);
     /** The answer for the kept variant, with the bars as the document holds them now. */
     void finishKept();
     /** Keep None, a failed run, Stop: the written channels' tracks that
