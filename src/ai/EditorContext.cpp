@@ -214,7 +214,7 @@ QJsonObject EditorContext::captureKeySignature(MidiFile *file, int tick)
         }
     }
 
-    ksObj[QStringLiteral("display")] = KeySignatureEvent::toString(tonality, isMinor);
+    ksObj[QStringLiteral("display")] = KeySignatureEvent::englishName(tonality, isMinor); // for the AI: English
 
     return ksObj;
 }

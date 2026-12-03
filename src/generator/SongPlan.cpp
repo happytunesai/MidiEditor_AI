@@ -209,8 +209,10 @@ QString sourceName(SongPlan::Source s) {
     }
 }
 
+// The English GM name: describe() and the score reasons are read by the AI
+// (Phase 54, D4; their conversion to UiText for the tab is stage 3).
 QString instrumentName(int program) {
-    return MidiFile::gmInstrumentName(program);
+    return MidiFile::gmInstrumentNameEnglish(program);
 }
 
 int tonicPitchClass(const QString &key) {
@@ -1148,7 +1150,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     if (maxDoubling >= 0.5) {
         // (the programs are keyed like the notes: document channels in a continuation)
         auto name = [&a](int ch) {
-            return a.programs.contains(ch) ? MidiFile::gmInstrumentName(a.programs.value(ch))
+            return a.programs.contains(ch) ? MidiFile::gmInstrumentNameEnglish(a.programs.value(ch))
                                            : QStringLiteral("channel %1").arg(ch);
         };
         doublingText = QStringLiteral("%1 doubles %2 %3%")

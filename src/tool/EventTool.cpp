@@ -34,6 +34,7 @@
 #include "../midi/MidiFile.h"
 #include "../midi/MidiPlayer.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../protocol/Protocol.h"
 #include "../gui/PasteSpecialDialog.h"
 #include "NewNoteTool.h"
@@ -696,7 +697,7 @@ bool EventTool::pasteFromSharedClipboardWithOptions(const PasteSpecialOptions &o
                 // matcher and the creator below MUST agree on this name, or the
                 // match never succeeds and every paste appends another track.
                 const QString preserveName = sourceName.isEmpty()
-                    ? QObject::tr("Pasted Track %1").arg(sourceId)
+                    ? TrackNames::pastedTrack(sourceId) // document content: English (Phase 54)
                     : sourceName;
 
                 if (opts.assignment == PasteAssignment::PreserveSourceMapping) {
@@ -723,8 +724,8 @@ bool EventTool::pasteFromSharedClipboardWithOptions(const PasteSpecialOptions &o
                         QString newName;
                         if (opts.assignment == PasteAssignment::NewTracksPerSource) {
                             newName = sourceName.isEmpty()
-                                          ? QObject::tr("Pasted Track %1").arg(sourceId)
-                                          : QObject::tr("Pasted: %1").arg(sourceName);
+                                          ? TrackNames::pastedTrack(sourceId)
+                                          : TrackNames::pasted(sourceName);
                         } else { // PreserveSourceMapping with no match
                             newName = preserveName;
                         }

@@ -90,7 +90,12 @@ void KeySignatureEvent::setMinor(bool minor) {
     protocol(toCopy, this);
 }
 
-QString KeySignatureEvent::toString(int tonality, bool minor) {
+QString KeySignatureEvent::displayName(int tonality, bool minor) {
+    // not translated yet (Phase 54, stage 5): the English name
+    return englishName(tonality, minor);
+}
+
+QString KeySignatureEvent::englishName(int tonality, bool minor) {
     QString text = "";
 
     if (!minor) {

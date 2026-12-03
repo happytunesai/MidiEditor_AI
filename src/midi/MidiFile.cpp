@@ -43,6 +43,7 @@
 #include "LyricManager.h"
 #include "MidiChannel.h"
 #include "MidiTrack.h"
+#include "TrackNames.h"
 #include "InstrumentDefinitions.h"
 #include "math.h"
 
@@ -68,12 +69,14 @@ MidiFile::MidiFile() {
 
     _tracks = new QList<MidiTrack *>();
     MidiTrack *tempoTrack = new MidiTrack(this);
-    tempoTrack->setName(tr("Tempo Track"));
+    // Document content: the two names are English in every interface language
+    // (Phase 54; in FFXIV the track name picks the instrument).
+    tempoTrack->setName(TrackNames::tempoTrack());
     tempoTrack->setNumber(0);
     _tracks->append(tempoTrack);
 
     MidiTrack *instrumentTrack = new MidiTrack(this);
-    instrumentTrack->setName(tr("New Instrument"));
+    instrumentTrack->setName(TrackNames::newInstrument());
     instrumentTrack->setNumber(1);
     _tracks->append(instrumentTrack);
 
@@ -1737,7 +1740,7 @@ void MidiFile::addTrack() {
         track->assignChannel(track->number() - 1);
     }
     _tracks->append(track);
-    track->setName("New Track");
+    track->setName(TrackNames::newTrack());
     int n = 0;
     foreach(MidiTrack* track, *_tracks) {
         track->setNumber(n++);

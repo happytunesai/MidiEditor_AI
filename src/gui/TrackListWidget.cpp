@@ -24,6 +24,7 @@
 
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../protocol/Protocol.h"
 
 #include <QAction>
@@ -156,7 +157,7 @@ void TrackListItem::removeTrack() {
 }
 
 void TrackListItem::onBeforeUpdate() {
-    trackNameLabel->setText(track->name());
+    trackNameLabel->setText(TrackNames::shown(track));
 
     // FOCUS-DEADEYE-001: the eye shows what the user SEES - hidden(), the
     // workbench's focus overlay included - so a dimmed track reads as hidden

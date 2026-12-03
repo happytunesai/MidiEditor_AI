@@ -48,12 +48,13 @@
 
 #include "DataEditor.h"
 #include "TrackChoice.h"
+#include "../midi/TrackNames.h"
 
 namespace {
 // The shown name of a track in the track field and in its list (one function
 // for both, so they always look alike; the list selects by number).
 QString trackLabel(MidiTrack *track) {
-    return EventWidget::tr("Track ") + QString::number(track->number()) + ": " + track->name();
+    return EventWidget::tr("Track ") + QString::number(track->number()) + ": " + TrackNames::shown(track);
 }
 } // namespace
 
@@ -233,7 +234,8 @@ void EventWidgetDelegate::setEditorData(QWidget *editor, const QModelIndex &inde
             for (int i = 0; i < 128; i++) {
                 QString name = MidiFile::controlChangeName(i);
                 QString text;
-                if (name == MidiFile::tr("undefined")) {
+                // decided on the English name, shown in the interface language
+                if (MidiFile::controlChangeNameEnglish(i) == QLatin1String("undefined")) {
                     text = QString::number(i) + ": ";
                 } else {
                     text = QString::number(i) + ": " + name;
@@ -1084,7 +1086,7 @@ QVariant EventWidget::fieldContent(EditorField field) {
                 return QVariant("");
             }
             QString name = MidiFile::controlChangeName(control);
-            if (name == MidiFile::tr("undefined")) {
+            if (MidiFile::controlChangeNameEnglish(control) == QLatin1String("undefined")) {
                 return QVariant(QString::number(control) + ": ");
             }
             return QVariant(QString::number(control) + ": " + name);
@@ -1249,7 +1251,7 @@ QVariant EventWidget::fieldContent(EditorField field) {
     return QVariant("");
 }
 
-// SMF allows sf = -7..+7, but KeySignatureEvent::toString() only names -6..+6 and
+// SMF allows sf = -7..+7, but KeySignatureEvent::displayName() only names -6..+6 and
 // would return a rootless " major"/" minor" for the outer two - name them here so
 // every entry of the key list stays unique and selectable.
 static QString keySignatureName(int tonality, bool minor) {
@@ -1259,7 +1261,7 @@ static QString keySignatureName(int tonality, bool minor) {
     if (tonality == -7) {
         return minor ? QStringLiteral("a flat minor") : QStringLiteral("C flat major");
     }
-    return KeySignatureEvent::toString(tonality, minor);
+    return KeySignatureEvent::displayName(tonality, minor);
 }
 
 QStringList EventWidget::keyStrings() {

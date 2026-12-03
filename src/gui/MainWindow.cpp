@@ -1,4 +1,4 @@
-﻿/*
+/*
  * MidiEditor
  * Copyright (C) 2010  Markus Schwenk
  *
@@ -246,6 +246,7 @@ Q_LOGGING_CATEGORY(memLog, "midieditor.memory")
 #include "../midi/MidiOutput.h"
 #include "../midi/MidiPlayer.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../midi/PlayerThread.h"
 #include "../midi/InstrumentDefinitions.h"
 #include "../midi/TempoMapThinner.h"
@@ -876,7 +877,8 @@ MainWindow::MainWindow(QString initFile)
     _miscController = new QComboBox(_miscWidgetControl);
     for (int i = 0; i < 128; i++) {
         QString name = MidiFile::controlChangeName(i);
-        if (name == MidiFile::tr("undefined")) {
+        // decided on the English name, shown in the interface language
+        if (MidiFile::controlChangeNameEnglish(i) == QLatin1String("undefined")) {
             _miscController->addItem(QString::number(i) + ": ");
         } else {
             _miscController->addItem(QString::number(i) + ": " + name);
@@ -7486,7 +7488,9 @@ void MainWindow::updateChannelMenu() {
             if (!file) continue;
             QString label = QString::number(channel) + ": "
                 + MidiFile::instrumentName(file->channel(channel)->progAtTick(0));
-            if (channel == 9 && !label.contains('('))
+            // Decided on the English name: a translation may write its brackets
+            // differently (or none), the GM names that carry one do not change.
+            if (channel == 9 && !MidiFile::instrumentNameEnglish(file->channel(channel)->progAtTick(0)).contains('('))
                 label += " (Drums)";
             action->setText(label);
             action->setIcon(file->channel(channel)->visible() ? visIcon : hidIcon);
@@ -7544,7 +7548,7 @@ void MainWindow::updateTrackMenu() {
         // so that QMenu::clear() at the top of updateTrackMenu() actually
         // deletes the previous batch (otherwise we leak numTracks
         // QActions per refresh).
-        QAction *moveToTrackAction = new QAction(QString::number(i) + " " + file->tracks()->at(i)->name(), _moveSelectedEventsToTrackMenu);
+        QAction *moveToTrackAction = new QAction(QString::number(i) + " " + TrackNames::shown(file->tracks()->at(i)), _moveSelectedEventsToTrackMenu);
         moveToTrackAction->setData(variant);
 
         QString formattedKeySequence = QString("Shift+%1").arg(i);
@@ -7557,7 +7561,7 @@ void MainWindow::updateTrackMenu() {
             QIcon hidIcon(":/run_environment/graphics/tool/all_invisible.png");
             MidiTrack *trk = file->tracks()->at(i);
             QAction *copyToTrackAction = new QAction(
-                QString::number(i) + ": " + trk->name(), _copySelectedEventsToTrackMenu);
+                QString::number(i) + ": " + TrackNames::shown(trk), _copySelectedEventsToTrackMenu);
             copyToTrackAction->setData(variant);
             copyToTrackAction->setIcon(trk->hidden() ? hidIcon : visIcon);
             _copySelectedEventsToTrackMenu->addAction(copyToTrackAction);
@@ -7569,13 +7573,13 @@ void MainWindow::updateTrackMenu() {
         // Parent to the menu (not MainWindow) so the clear() at the top of
         // this function deletes the previous batch instead of leaking it
         // on every trackChanged refresh (same as the move-to-track loop).
-        QAction *select = new QAction(QString::number(i) + " " + file->tracks()->at(i)->name(), _selectAllFromTrackMenu);
+        QAction *select = new QAction(QString::number(i) + " " + TrackNames::shown(file->tracks()->at(i)), _selectAllFromTrackMenu);
         select->setData(variant);
         _selectAllFromTrackMenu->addAction(select);
     }
 
     for (int i = 0; i < file->numTracks(); i++) {
-        _chooseEditTrack->addItem(tr("Track ") + QString::number(i) + ": " + file->tracks()->at(i)->name());
+        _chooseEditTrack->addItem(tr("Track ") + QString::number(i) + ": " + TrackNames::shown(file->tracks()->at(i)));
     }
     if (NewNoteTool::editTrack() >= file->numTracks()) {
         NewNoteTool::setEditTrack(0);
@@ -7601,7 +7605,7 @@ void MainWindow::updateTrackMenu() {
         } else if (i == -1) {
             text = tr("Keep track");
         } else {
-            text = tr("Track ") + QString::number(i) + ": " + file->tracks()->at(i)->name();
+            text = tr("Track ") + QString::number(i) + ": " + TrackNames::shown(file->tracks()->at(i));
         }
         // Menu-parented so _pasteToTrackMenu->clear() deletes it (see above).
         QAction *pasteToTrackAction = new QAction(text, _pasteToTrackMenu);
@@ -7763,7 +7767,9 @@ void MainWindow::removeTrack(int tracknumber) {
 void MainWindow::addTrack() {
     if (file) {
         bool ok;
-        QString text = QInputDialog::getText(this, tr("Set Track Name"), tr("Track name (New Track)"), QLineEdit::Normal, tr("New Track"), &ok);
+        // The pre-filled name is what the document gets when it is accepted:
+        // English like every name the editor makes up (Phase 54).
+        QString text = QInputDialog::getText(this, tr("Set Track Name"), tr("Track name (New Track)"), QLineEdit::Normal, TrackNames::newTrack(), &ok);
         if (ok && !text.isEmpty()) {
             file->protocol()->startNewAction("Add track");
             file->addTrack();
@@ -8281,7 +8287,7 @@ void MainWindow::explodeChordsToTracks(MidiTrack *sourceTrack) {
         // Single destination track
         file->addTrack();
         MidiTrack *dst = file->tracks()->last();
-        dst->setName(sourceTrack->name() + tr(" - Chord 1"));
+        dst->setName(TrackNames::chord(sourceTrack->name(), 1)); // document content: English
         newTracks.append(dst);
         for (const auto &grp : chordGroups) {
             for (const NoteWrap &nw : grp) {
@@ -8294,7 +8300,7 @@ void MainWindow::explodeChordsToTracks(MidiTrack *sourceTrack) {
             std::sort(grp.begin(), grp.end(), sortByPitchDesc);
             file->addTrack();
             MidiTrack *dst = file->tracks()->last();
-            dst->setName(sourceTrack->name() + tr(" - Chord ") + QString::number(idx++));
+            dst->setName(TrackNames::chord(sourceTrack->name(), idx++));
             newTracks.append(dst);
             for (const NoteWrap &nw : grp) {
                 processNote(nw.on, dst);
@@ -8310,7 +8316,7 @@ void MainWindow::explodeChordsToTracks(MidiTrack *sourceTrack) {
         for (int v = 0; v < maxSize; ++v) {
             file->addTrack();
             MidiTrack *dst = file->tracks()->last();
-            dst->setName(sourceTrack->name() + tr(" - Chord ") + QString::number(v + 1));
+            dst->setName(TrackNames::chord(sourceTrack->name(), v + 1));
             voiceTracks.append(dst);
             newTracks.append(dst);
         }
@@ -8420,14 +8426,9 @@ void MainWindow::splitChannelsToTracks(MidiTrack *sourceTrack) {
         }
 
         if (eventCount > 0) {
-            QString name;
-            if (ch == 9) {
-                name = tr("Drums");
-            } else if (prog >= 0) {
-                name = MidiFile::gmInstrumentName(prog);
-            } else {
-                name = tr("Channel %1").arg(ch);
-            }
+            // The name the new track gets - document content, English (the
+            // dialog's "Track Name" column shows exactly what is written).
+            const QString name = TrackNames::forChannel(ch, prog);
             activeChannels.append({ch, eventCount, noteCount, prog, name});
         }
     }
@@ -8508,7 +8509,7 @@ void MainWindow::splitChannelsToTracks(MidiTrack *sourceTrack) {
             if (!remaining.isEmpty()) {
                 file->addTrack();
                 MidiTrack *dst = file->tracks()->last();
-                dst->setName(tr("Drums (Other)"));
+                dst->setName(TrackNames::drumsOther());
                 dst->assignChannel(9);
                 newTracks.append(dst);
                 for (MidiEvent *ev : remaining) {
@@ -8592,7 +8593,7 @@ void MainWindow::ffxivDrumSplit() {
     static const QStringList splitProductNames = {
         QStringLiteral("Bass Drum"), QStringLiteral("Snare Drum"),
         QStringLiteral("Cymbal"), QStringLiteral("Bongo"),
-        QStringLiteral("Other Percussion"), QStringLiteral("Overlaps")};
+        TrackNames::otherPercussion(), QStringLiteral("Overlaps")};
     if (splitProductNames.contains(sourceTrack->name())) {
         if (QMessageBox::warning(this, tr("FFXIV Drum Split"),
                 tr("This track looks like the result of a previous drum split. "
@@ -8757,7 +8758,7 @@ void MainWindow::ffxivDrumSplit() {
         if (!remaining.isEmpty()) {
             file->addTrack();
             MidiTrack *dst = file->tracks()->last();
-            dst->setName(tr("Other Percussion"));
+            dst->setName(TrackNames::otherPercussion()); // the re-run guard above knows this name
             dst->assignChannel(9);
             newTracks.append(dst);
             for (MidiEvent *ev : remaining) {
@@ -9379,7 +9380,7 @@ void MainWindow::cloneTrack(MidiTrack *track) {
 
     f->addTrack();
     MidiTrack *newTrack = f->tracks()->last();
-    newTrack->setName(track->name() + tr(" (copy)"));
+    newTrack->setName(TrackNames::copyOf(track->name())); // document content: English
     newTrack->assignChannel(track->assignedChannel());
 
     int originalIndex = f->tracks()->indexOf(track);
@@ -9812,7 +9813,7 @@ void MainWindow::paste() {
                     && !file->path().isEmpty()
                     && QFile(file->path()).exists()) {
                     CollabService::instance()->initializeCurrentFile(
-                        file, tr("Auto-init for PR import"));
+                        file, QStringLiteral("Auto-init for PR import")); // sidecar commit message: English
                 }
                 PrReviewDialog dlg(bundle, file, PrReviewDialog::Mode::PreApply, this);
                 int result = dlg.exec();
@@ -10570,7 +10571,7 @@ void MainWindow::changeMiscMode(int mode) {
         if (mode == ControllEditor) {
             for (int i = 0; i < 128; i++) {
                 QString name = MidiFile::controlChangeName(i);
-                if (name == MidiFile::tr("undefined")) {
+                if (MidiFile::controlChangeNameEnglish(i) == QLatin1String("undefined")) {
                     _miscController->addItem(QString::number(i) + ": ");
                 } else {
                     _miscController->addItem(QString::number(i) + ": " + name);
@@ -10739,7 +10740,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
                     tr("Save the file first — collaboration history is stored in a sidecar next to the .mid on disk."));
                 return;
             }
-            if (!svc->initializeCurrentFile(file, tr("Auto-init for PR"))) {
+            if (!svc->initializeCurrentFile(file, QStringLiteral("Auto-init for PR"))) {
                 QMessageBox::warning(this, tr("Could not initialize collaboration"),
                     tr("Could not write the collaboration sidecar. Check directory "
                        "permissions for the folder containing the MIDI file."));
@@ -10798,7 +10799,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
         if (!svc->isCurrentFileInitialized()
             && !file->path().isEmpty()
             && QFile(file->path()).exists()) {
-            svc->initializeCurrentFile(file, tr("Auto-init for PR import"));
+            svc->initializeCurrentFile(file, QStringLiteral("Auto-init for PR import")); // sidecar commit message: English
         }
         // Applying saves the document: without a variant that is only placed
         // in it for listening.

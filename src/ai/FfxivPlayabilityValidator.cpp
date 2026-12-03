@@ -537,7 +537,7 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 issue.details = QStringLiteral(
                     "Program change to %1 (%2) at tick %3 on CH%4 - the editor plays "
                     "it from here, in game the track name stays the instrument")
-                        .arg(MidiFile::gmInstrumentName(after)).arg(after)
+                        .arg(MidiFile::gmInstrumentNameEnglish(after)).arg(after) // read by the AI: English GM name
                         .arg(tick).arg(ch);
                 report.issues.append(issue);
             }

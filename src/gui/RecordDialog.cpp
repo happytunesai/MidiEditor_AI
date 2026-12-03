@@ -37,6 +37,7 @@
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../protocol/Protocol.h"
 #include "../tool/NewNoteTool.h"
 
@@ -57,7 +58,7 @@ RecordDialog::RecordDialog(MidiFile *file, QMultiMap<int, MidiEvent *> data, QSe
     _trackBox = new QComboBox(this);
     _trackBox->addItem(tr("Same as selected for new events"));
     for (int i = 0; i < _file->numTracks(); i++) {
-        _trackBox->addItem(tr("Track ") + QString::number(i) + ": " + _file->track(i)->name());
+        _trackBox->addItem(tr("Track ") + QString::number(i) + ": " + TrackNames::shown(_file->track(i)));
     }
     layout->addWidget(_trackBox, 1, 1, 1, 3);
     int oldTrack = _settings->value("record_track_index", 0).toInt();

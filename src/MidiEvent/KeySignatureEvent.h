@@ -121,12 +121,20 @@ public:
     void setMinor(bool minor);
 
     /**
-     * \brief Converts tonality and mode to a readable string.
+     * \brief The English name of a key ("G major", "e minor") - for the AI
+     *        and every other consumer that is not a widget (Phase 54).
      * \param tonality Number of sharps (positive) or flats (negative)
      * \param minor True for minor key, false for major key
-     * \return Human-readable key signature string (e.g., "G major", "E minor")
      */
-    static QString toString(int tonality, bool minor);
+    static QString englishName(int tonality, bool minor);
+
+    /**
+     * \brief The name of a key as a widget shows it. Today the same English
+     *        text (the key names are not translated yet); a function of its
+     *        own so that the display can be translated without changing what
+     *        the AI reads.
+     */
+    static QString displayName(int tonality, bool minor);
 
 private:
     /** \brief Number of sharps (positive) or flats (negative) */

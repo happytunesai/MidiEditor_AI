@@ -215,7 +215,7 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     r[QStringLiteral("trackName")] = name;
     r[QStringLiteral("channel")] = channel;
     r[QStringLiteral("program")] = program;
-    r[QStringLiteral("instrument")] = drums ? QStringLiteral("Drums") : MidiFile::gmInstrumentName(program);
+    r[QStringLiteral("instrument")] = drums ? QStringLiteral("Drums") : MidiFile::gmInstrumentNameEnglish(program);
     r[QStringLiteral("next")] = QStringLiteral("The track is empty. To have the MIDI model write it, call "
                                                "write_passage with channels: [%1] and the bars it should play. "
                                                "If the user keeps none of the variants, or that run fails or is "

@@ -2277,7 +2277,7 @@ QJsonObject ToolDefinitions::execGetTimingMap(MidiFile *file) {
                 o["tick"] = it.key();
                 o["tonality"] = ks->tonality(); // -7 (7 flats) .. 7 (7 sharps)
                 o["minor"] = ks->minor();
-                o["name"] = KeySignatureEvent::toString(ks->tonality(), ks->minor());
+                o["name"] = KeySignatureEvent::englishName(ks->tonality(), ks->minor()); // for the AI: English
                 keys.append(o);
                 continue;
             }

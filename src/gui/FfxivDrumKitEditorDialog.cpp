@@ -288,7 +288,7 @@ void FfxivDrumKitEditorDialog::addRow(int groupIndex, int sourceNote,
     // A dynamic suffix names the drum without needing a second column or a
     // custom item delegate.
     auto updateSourceSuffix = [source](int value) {
-        const QString name = GmNames::drumEnglish(value);
+        const QString name = GmNames::drumDisplay(value); // shown only
         source->setSuffix(name.isEmpty() ? QString()
                                          : QStringLiteral("  ") + name);
     };
@@ -634,14 +634,14 @@ void FfxivDrumKitEditorDialog::previewMapping(int sourceNote, int targetNote,
                           "SoundFont is loaded, the target may not use the "
                           "in-game sound.")
                            .arg(sourceNote)
-                           .arg(GmNames::drumEnglish(sourceNote))
+                           .arg(GmNames::drumDisplay(sourceNote))
                            .arg(groupName)
                            .arg(pitchName(targetNote)),
                        true);
     } else {
         setPreviewHint(tr("Playing GM %1 (%2), then %3 at %4.")
                            .arg(sourceNote)
-                           .arg(GmNames::drumEnglish(sourceNote))
+                           .arg(GmNames::drumDisplay(sourceNote))
                            .arg(groupName)
                            .arg(pitchName(targetNote)),
                        false);

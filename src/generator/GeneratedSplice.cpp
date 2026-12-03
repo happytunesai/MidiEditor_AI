@@ -3,6 +3,7 @@
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
 #include "../MidiEvent/ProgChangeEvent.h"
@@ -416,7 +417,7 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
         // growing "Flute - gen v3 - gen v5 - gen v2".
         QString base = baseTrackName(prompt.trackNames.value(it.key()));
         if (base.isEmpty()) {
-            base = Tr::tr("Channel %1").arg(it.key());
+            base = TrackNames::channel(it.key()); // document content: English (Phase 54)
         }
         t.name = base + QStringLiteral(" - gen ") + variantLabel;
         t.assignedChannel = it.key();

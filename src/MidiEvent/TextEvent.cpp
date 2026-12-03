@@ -69,7 +69,9 @@ QByteArray TextEvent::save() {
 }
 
 QString TextEvent::typeString() {
-    return QObject::tr("Text Event");
+    // An identity key like every typeString(): sent over the collaboration
+    // wire and compared by the viewer (MainWindow), so never translated.
+    return QStringLiteral("Text Event");
 }
 
 ProtocolEntry *TextEvent::copy() {

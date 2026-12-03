@@ -33,6 +33,7 @@
 #include "../midi/MidiPlayer.h"
 #include "../midi/SidAudioPlayer.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../midi/PlayerThread.h"
 #include "../protocol/Protocol.h"
 #include "../tool/EditorTool.h"
@@ -2679,7 +2680,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     int numTracks = file->numTracks();
     for (int i = 0; i < numTracks; i++) {
         MidiTrack *trk = file->track(i);
-        QString label = QString::number(i) + ": " + trk->name();
+        QString label = QString::number(i) + ": " + TrackNames::shown(trk);
         QAction *a = trackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
@@ -2697,7 +2698,9 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             if (!instr.isEmpty())
                 label += ": " + instr;
         }
-        if (i == 9 && !label.contains("("))
+        // decided on the English name: a translation may write its brackets
+        // differently (or none); the GM names that carry one do not change
+        if (i == 9 && !(file && MidiFile::instrumentNameEnglish(file->channel(i)->progAtTick(0)).contains('(')))
             label += " (Drums)";
         QAction *a = channelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
@@ -2714,7 +2717,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     QMenu *copyTrackMenu = menu.addMenu(tr("Copy to Track"));
     for (int i = 0; i < numTracks; i++) {
         MidiTrack *trk = file->track(i);
-        QString label = QString::number(i) + ": " + trk->name();
+        QString label = QString::number(i) + ": " + TrackNames::shown(trk);
         QAction *a = copyTrackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
@@ -2731,7 +2734,9 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             if (!instr.isEmpty())
                 label += ": " + instr;
         }
-        if (i == 9 && !label.contains("("))
+        // decided on the English name: a translation may write its brackets
+        // differently (or none); the GM names that carry one do not change
+        if (i == 9 && !(file && MidiFile::instrumentNameEnglish(file->channel(i)->progAtTick(0)).contains('(')))
             label += " (Drums)";
         QAction *a = copyChannelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);

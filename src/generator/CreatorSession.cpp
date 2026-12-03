@@ -1347,7 +1347,7 @@ QStringList CreatorSession::removeAddedEmptyTracks() {
 QJsonArray CreatorSession::instrumentNames(const QList<int> &programs) {
     QJsonArray names;
     for (int program : programs) {
-        names.append(MidiFile::gmInstrumentName(program));
+        names.append(MidiFile::gmInstrumentNameEnglish(program)); // handed to the AI: English
     }
     return names;
 }
