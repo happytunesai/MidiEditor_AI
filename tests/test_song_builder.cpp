@@ -1134,7 +1134,7 @@ private slots:
         in.wantedChannels = {1, 2};
         const SongPlan::Score s = SongPlan::scoreVariant(a, in);
         const QString expected = QStringLiteral("%1 doubles %2 100%")
-                                     .arg(MidiFile::gmInstrumentName(73), MidiFile::gmInstrumentName(48));
+                                     .arg(MidiFile::gmInstrumentNameEnglish(73), MidiFile::gmInstrumentNameEnglish(48));
         QVERIFY2(s.reason.contains(expected), qPrintable(s.reason));
     }
 
@@ -1401,7 +1401,11 @@ private slots:
         const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
         const QByteArray smf = SongAssembly::emptySongSmf(p, layout);
+        // the plan summary the AI reads names the band in English too (D4)
+        const QString described = SongPlan::describe(p);
         QCoreApplication::removeTranslator(&german);
+        QVERIFY2(described.contains(QStringLiteral("Accordion")), qPrintable(described));
+        QVERIFY2(!described.contains(QStringLiteral("Akkordeon")), qPrintable(described));
         QVERIFY(smf.contains("Accordion"));
         QVERIFY(!smf.contains("Akkordeon"));
     }

@@ -3353,6 +3353,10 @@ tracks and their channels stay as they are.</source>
         <source>Reset all instruments to the built-in FFXIV Default values?</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>FFXIV Default</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>FfxivPlayabilityDialog</name>
@@ -3681,10 +3685,6 @@ Max in piece: %1 voices</source>
     <name>GeneratedSplice</name>
     <message>
         <source>The variant could not be read.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5827,10 +5827,6 @@ Would you like to recover the backup?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>New Track</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show track</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5879,22 +5875,6 @@ Would you like to recover the backup?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> - Chord 1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> - Chord </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drums</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Split Channels to Tracks</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5904,10 +5884,6 @@ Would you like to recover the backup?</source>
     </message>
     <message>
         <source>Split channels to tracks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Drums (Other)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5930,10 +5906,6 @@ Continue anyway?</source>
     </message>
     <message>
         <source>FFXIV drum split</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Other Percussion</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5986,10 +5958,6 @@ Continue anyway?</source>
     </message>
     <message>
         <source>Clone Track</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (copy)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6050,10 +6018,6 @@ Falling back to a regular paste.</source>
 %1
 
 Switch to it and apply the PR there?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Auto-init for PR import</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -6211,10 +6175,6 @@ Copy events in another MidiEditor window first.</source>
     </message>
     <message>
         <source>Save the file first — collaboration history is stored in a sidecar next to the .mid on disk.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Auto-init for PR</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8446,14 +8406,6 @@ The GPU quota of your Hugging Face account is used up for now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Tempo Track</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New Instrument</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>File opened</source>
         <translation type="unfinished"></translation>
     </message>
@@ -10366,6 +10318,10 @@ Please check your audio setup.</source>
         <source>The following SoundFonts could not be loaded:
 
 %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FluidSynth (Built-in Synthesizer)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -12570,10 +12526,6 @@ Open the SoundFont download dialog now?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Text Event</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>General text</source>
         <translation type="unfinished"></translation>
     </message>
@@ -12678,14 +12630,6 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message>
         <source> events from shared clipboard</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pasted Track %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pasted: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -14935,6 +14879,21 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>&lt;p&gt;A note no reading has is probably not in the recording - but a reading misses notes too: keep one that the harmony, the rhythm or a repeat of the passage asks for.&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>argument</source>
+        <extracomment>where the shift of the document came from: given in the dialog (or by the AI)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the file&apos;s marker</source>
+        <extracomment>where the shift of the document came from: a marker stored in the MIDI file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>estimated from the notes</source>
+        <extracomment>where the shift of the document came from</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>

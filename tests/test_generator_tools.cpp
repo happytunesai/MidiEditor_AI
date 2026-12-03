@@ -757,8 +757,11 @@ private slots:
     void composeFrame_isBuiltInAndMapsByGeneralMidi() {
         const QStringList names = ComposeFrame::instruments();
         QCOMPARE(names.size(), 128);
-        QCOMPARE(names.at(0), MidiFile::gmInstrumentName(0));
-        QCOMPARE(names.at(127), MidiFile::gmInstrumentName(127));
+        // English (matching, stored names, the AI); the shown list is the translated one
+        QCOMPARE(names.at(0), MidiFile::gmInstrumentNameEnglish(0));
+        QCOMPARE(names.at(127), MidiFile::gmInstrumentNameEnglish(127));
+        QCOMPARE(ComposeFrame::instrumentsDisplay().size(), 128);
+        QCOMPARE(ComposeFrame::instrumentsDisplay().at(40), MidiFile::gmInstrumentName(40));
         const QStringList kits = ComposeFrame::drumKits();
         QCOMPARE(kits.first(), QStringLiteral("None"));
         QVERIFY(kits.size() > 1);
@@ -778,8 +781,8 @@ private slots:
         QVERIFY(keys.contains(sharp("F", "m")));
 
         // names to programs without a server
-        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentName(33)), 33);
-        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentName(0).toUpper()), 0);
+        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentNameEnglish(33)), 33);
+        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentNameEnglish(0).toUpper()), 0);
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("Acoustic Grand")), 0); // a shorter spelling of one
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("Acoustic")), -1);      // of several: not told apart
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("nothing like it")), -1);
@@ -789,8 +792,8 @@ private slots:
         for (int i = 0; i < 128; ++i) server << QStringLiteral("I%1").arg(i);
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("I40"), server), 40);
         QStringList unknown;
-        QCOMPARE(ComposeFrame::programsOf({MidiFile::gmInstrumentName(0), QStringLiteral("bogus"),
-                                           MidiFile::gmInstrumentName(0), MidiFile::gmInstrumentName(40)},
+        QCOMPARE(ComposeFrame::programsOf({MidiFile::gmInstrumentNameEnglish(0), QStringLiteral("bogus"),
+                                           MidiFile::gmInstrumentNameEnglish(0), MidiFile::gmInstrumentNameEnglish(40)},
                                           QStringList(), &unknown),
                  QList<int>({0, 40}));
         QCOMPARE(unknown, QStringList({QStringLiteral("bogus")}));
@@ -807,7 +810,7 @@ private slots:
         MidiComposerBackend::Request request;
         request.mode = Mode::Compose;
         request.model = QStringLiteral("Orpheus Medium Base Model");
-        request.instruments = {MidiFile::gmInstrumentName(0), QStringLiteral("No Such Instrument")};
+        request.instruments = {MidiFile::gmInstrumentNameEnglish(0), QStringLiteral("No Such Instrument")};
         QString error;
         QCOMPARE(service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"), nullptr, &error), 0);
         QVERIFY2(error.contains(QStringLiteral("No Such Instrument")), qPrintable(error));
@@ -1012,7 +1015,7 @@ private slots:
         QCOMPARE(v.value("lastBar").toInt(), 2); // tick 1440 = bar 2 of 3/4 at 480 tpq
         const QJsonArray channels = v.value("channels").toArray();
         QCOMPARE(channels.size(), 2);
-        QCOMPARE(channels.at(0).toObject().value("instrument").toString(), MidiFile::gmInstrumentName(73));
+        QCOMPARE(channels.at(0).toObject().value("instrument").toString(), MidiFile::gmInstrumentNameEnglish(73));
         QCOMPARE(channels.at(0).toObject().value("lowest").toString(), QStringLiteral("C5"));
         QCOMPARE(channels.at(0).toObject().value("highest").toString(), QStringLiteral("D5"));
         QCOMPARE(channels.at(0).toObject().value("maxPolyphony").toInt(), 1);
