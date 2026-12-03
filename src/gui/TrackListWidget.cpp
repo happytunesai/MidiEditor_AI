@@ -129,9 +129,9 @@ void TrackListItem::toggleVisibility(bool visible) {
         }
         return;
     }
-    QString text = tr("Hide track");
+    UiText text = UiText::translate("TrackListItem", "Hide track");
     if (visible) {
-        text = tr("Show track");
+        text = UiText::translate("TrackListItem", "Show track");
     }
     trackList->midiFile()->protocol()->startNewAction(text);
     track->setHidden(!visible); // also ends the focus overlay for this track
@@ -139,9 +139,9 @@ void TrackListItem::toggleVisibility(bool visible) {
 }
 
 void TrackListItem::toggleAudibility(bool audible) {
-    QString text = tr("Mute track");
+    UiText text = UiText::translate("TrackListItem", "Mute track");
     if (audible) {
-        text = tr("Track audible");
+        text = UiText::translate("TrackListItem", "Track audible");
     }
     trackList->midiFile()->protocol()->startNewAction(text);
     track->setMuted(!audible);
@@ -350,7 +350,7 @@ void TrackListWidget::reorderTracks(int fromIndex, int toIndex) {
     }
 
     // Start protocol action for undo/redo support
-    file->protocol()->startNewAction(tr("Reorder tracks"));
+    file->protocol()->startNewAction(UiText::translate("TrackListWidget", "Reorder tracks"));
 
     // Move through the protocolled primitive instead of rewriting _tracks by
     // hand: MidiFile::moveTrack snapshots the FILE, so undo restores the list

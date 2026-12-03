@@ -1330,7 +1330,7 @@ QStringList CreatorSession::removeAddedEmptyTracks() {
     }
     stopPlayback(); // no edit under a playing preview or the playing document
     const QString actor = _request.actor.isEmpty() ? QStringLiteral("MidiPilot") : _request.actor;
-    doc->protocol()->startNewAction(tr("%1 Creator: remove empty track").arg(actor));
+    doc->protocol()->startNewAction(UiText::translate("CreatorSession", "%1 Creator: remove empty track").arg(actor));
     for (MidiTrack *track : empty) {
         const QString name = track->name();
         if (doc->removeTrack(track)) {

@@ -69,7 +69,7 @@ InstrumentChooser::InstrumentChooser(MidiFile *f, int channel, QWidget *parent)
 }
 
 void InstrumentChooser::accept() {
-    _file->protocol()->startNewAction(tr("Edited instrument for channel"));
+    _file->protocol()->startNewAction(UiText::translate("InstrumentChooser", "Edited instrument for channel"));
     applyProgram(_file, _channel, _box->currentIndex(), _removeOthers->isChecked());
     _file->protocol()->endAction();
     QDialog::accept();

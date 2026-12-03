@@ -848,7 +848,7 @@ QString TranscribeWidget::selectUnsure() {
         setStatus(none);
         return none;
     }
-    file->protocol()->startNewAction(tr("Select unsure notes"));
+    file->protocol()->startNewAction(UiText::translate("TranscribeWidget", "Select unsure notes"));
     EventTool::batchSelectEvents(unsure);
     file->protocol()->endAction();
     QString text = tr("%n unsure note(s) selected (velocity below %1) - play them, look at them in the velocity "

@@ -315,7 +315,8 @@ AutoFitVoiceLoadDialog::AutoFitVoiceLoadDialog(MidiFile *file, int startTick,
             });
             connect(eye, &QToolButton::toggled, this, [this, t](bool visible) {
                 _file->protocol()->startNewAction(
-                    visible ? tr("Show track") : tr("Hide track"));
+                    visible ? UiText::translate("AutoFitVoiceLoadDialog", "Show track")
+                            : UiText::translate("AutoFitVoiceLoadDialog", "Hide track"));
                 t->setHidden(!visible);
                 _file->protocol()->endAction();
             });

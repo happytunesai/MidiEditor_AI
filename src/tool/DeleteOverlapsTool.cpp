@@ -107,16 +107,16 @@ void DeleteOverlapsTool::performDeleteOverlapsOperation(OverlapMode mode, bool r
     }
 
     // Start protocol action
-    QString actionName;
+    UiText actionName;
     switch (mode) {
         case MONO_MODE:
-            actionName = QObject::tr("Delete overlaps (mono)");
+            actionName = UiText::translate("QObject", "Delete overlaps (mono)");
             break;
         case POLY_MODE:
-            actionName = QObject::tr("Delete overlaps (poly)");
+            actionName = UiText::translate("QObject", "Delete overlaps (poly)");
             break;
         case DOUBLES_MODE:
-            actionName = QObject::tr("Delete doubles");
+            actionName = UiText::translate("QObject", "Delete doubles");
             break;
     }
 

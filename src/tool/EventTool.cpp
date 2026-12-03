@@ -1191,7 +1191,7 @@ bool EventTool::copySelectionToTrack(MidiTrack *target) {
     if (selected.isEmpty()) return false;
 
     file->protocol()->startNewAction(
-        QObject::tr("Copy %1 events to track %2")
+        UiText::translate("QObject", "Copy %1 events to track %2")
             .arg(selected.size())
             .arg(target->number()));
 
@@ -1263,7 +1263,7 @@ bool EventTool::copySelectionToChannel(int channel) {
     if (!anyCopy) return false;
 
     file->protocol()->startNewAction(
-        QObject::tr("Copy %1 events to channel %2")
+        UiText::translate("QObject", "Copy %1 events to channel %2")
             .arg(selected.size())
             .arg(channel));
 

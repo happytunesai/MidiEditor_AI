@@ -153,7 +153,7 @@ void RecordDialog::enter() {
     }
 
     if (_data.size() > 0) {
-        _file->protocol()->startNewAction(tr("Added recorded events"));
+        _file->protocol()->startNewAction(UiText::translate("RecordDialog", "Added recorded events"));
 
         // first enlarge the file ( last event + 1000 ms)
         QMultiMap<int, MidiEvent *>::iterator it = _data.end();

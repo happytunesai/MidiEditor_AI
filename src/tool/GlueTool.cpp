@@ -100,7 +100,7 @@ void GlueTool::performGlueOperation(bool respectChannels) {
     }
 
     // Start protocol action
-    currentProtocol()->startNewAction(QObject::tr("Glue notes"), image());
+    currentProtocol()->startNewAction(UiText::translate("QObject", "Glue notes"), image());
 
     bool anyNotesGlued = false;
 

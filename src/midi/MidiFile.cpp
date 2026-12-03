@@ -114,7 +114,7 @@ MidiFile::MidiFile(QString path, bool *ok, QStringList *log) {
     midiTicks = 0;
     _cursorTick = 0;
     prot = new Protocol(this);
-    prot->addEmptyAction(tr("File opened"));
+    prot->addEmptyAction(UiText::translate("MidiFile", "File opened"));
     _path = path;
     _tracks = new QList<MidiTrack *>();
     QFile *f = new QFile(path);
@@ -180,7 +180,7 @@ MidiFile::MidiFile(QIODevice *device, bool *ok, QStringList *log) {
     midiTicks = 0;
     _cursorTick = 0;
     prot = new Protocol(this);
-    prot->addEmptyAction(tr("File opened"));
+    prot->addEmptyAction(UiText::translate("MidiFile", "File opened"));
     _tracks = new QList<MidiTrack *>();
     // Everything the destructor looks at exists before the first byte is read:
     // a file that could not be read can be given to destroyDetached().

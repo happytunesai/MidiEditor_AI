@@ -50,7 +50,7 @@ FileLengthDialog::FileLengthDialog(MidiFile *f, QWidget *parent)
 }
 
 void FileLengthDialog::accept() {
-    _file->protocol()->startNewAction(tr("Change file duration"));
+    _file->protocol()->startNewAction(UiText::translate("FileLengthDialog", "Change file duration"));
     _file->setMaxLengthMs(_box->value());
     _file->protocol()->endAction();
     hide();

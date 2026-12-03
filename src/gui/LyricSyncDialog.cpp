@@ -512,7 +512,7 @@ void LyricSyncDialog::onDone() {
 
     // Apply recorded timings to LyricManager blocks
     if (_lyricManager && _file && _file->protocol()) {
-        _file->protocol()->startNewAction(tr("Sync Lyrics"));
+        _file->protocol()->startNewAction(UiText::translate("LyricSyncDialog", "Sync Lyrics"));
 
         for (int i = 0; i < _recordedTimings.size() && i < _totalPhrases; i++) {
             int startMs = _recordedTimings[i].first;

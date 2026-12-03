@@ -116,9 +116,9 @@ ChannelListItem::ChannelListItem(int ch, ChannelListWidget *parent)
 }
 
 void ChannelListItem::toggleVisibility(bool visible) {
-    QString text = tr("Hide channel");
+    UiText text = UiText::translate("ChannelListItem", "Hide channel");
     if (visible) {
-        text = tr("Show channel");
+        text = UiText::translate("ChannelListItem", "Show channel");
     }
     channelList->midiFile()->protocol()->startNewAction(text);
 
@@ -137,9 +137,9 @@ void ChannelListItem::toggleVisibility(bool visible) {
 }
 
 void ChannelListItem::toggleAudibility(bool audible) {
-    QString text = tr("Mute channel");
+    UiText text = UiText::translate("ChannelListItem", "Mute channel");
     if (audible) {
-        text = tr("Channel audible");
+        text = UiText::translate("ChannelListItem", "Channel audible");
     }
     channelList->midiFile()->protocol()->startNewAction(text);
     channelList->midiFile()->channel(channel)->setMute(!audible);

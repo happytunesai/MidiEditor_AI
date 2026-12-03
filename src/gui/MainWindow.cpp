@@ -6423,7 +6423,7 @@ EventWidget *MainWindow::eventWidget() {
 void MainWindow::muteAllChannels() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("Mute all channels"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Mute all channels"));
     for (int i = 0; i < 19; i++) {
         file->channel(i)->setMute(true);
     }
@@ -6434,7 +6434,7 @@ void MainWindow::muteAllChannels() {
 void MainWindow::unmuteAllChannels() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("All channels audible"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "All channels audible"));
     for (int i = 0; i < 19; i++) {
         file->channel(i)->setMute(false);
     }
@@ -6445,7 +6445,7 @@ void MainWindow::unmuteAllChannels() {
 void MainWindow::allChannelsVisible() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("All channels visible"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "All channels visible"));
 
     // Use global visibility manager to avoid corrupted MidiChannel access
     for (int i = 0; i < 19; i++) {
@@ -6466,7 +6466,7 @@ void MainWindow::allChannelsVisible() {
 void MainWindow::allChannelsInvisible() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("Hide all channels"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Hide all channels"));
 
     // Use global visibility manager to avoid corrupted MidiChannel access
     for (int i = 0; i < 19; i++) {
@@ -6812,7 +6812,7 @@ void MainWindow::scaleSelection() {
             const qint64 t = qint64((tick - minTime) * scale) + minTime;
             return int(qBound(qint64(0), t, qint64(INT_MAX)));
         };
-        file->protocol()->startNewAction(tr("Scale events"), 0);
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Scale events"), 0);
         foreach(MidiEvent* e, Selection::instance()->selectedEvents()) {
             e->setMidiTime(scaledTick(e->midiTime()));
             OnEvent *on = dynamic_cast<OnEvent *>(e);
@@ -6835,7 +6835,7 @@ void MainWindow::alignLeft() {
             }
         }
 
-        { QImage icon(":/run_environment/graphics/tool/align_left.png"); file->protocol()->startNewAction(tr("Align left"), &icon); }  // icon copied by ProtocolStep - no heap QImage
+        { QImage icon(":/run_environment/graphics/tool/align_left.png"); file->protocol()->startNewAction(UiText::translate("MainWindow", "Align left"), &icon); }  // icon copied by ProtocolStep - no heap QImage
         foreach(MidiEvent* e, Selection::instance()->selectedEvents()) {
             int onTime = e->midiTime();
             e->setMidiTime(minTime);
@@ -6863,7 +6863,7 @@ void MainWindow::alignRight() {
             }
         }
 
-        { QImage icon(":/run_environment/graphics/tool/align_right.png"); file->protocol()->startNewAction(tr("Align right"), &icon); }  // icon copied by ProtocolStep - no heap QImage
+        { QImage icon(":/run_environment/graphics/tool/align_right.png"); file->protocol()->startNewAction(UiText::translate("MainWindow", "Align right"), &icon); }  // icon copied by ProtocolStep - no heap QImage
         foreach(MidiEvent* e, Selection::instance()->selectedEvents()) {
             int onTime = e->midiTime();
             OnEvent *on = dynamic_cast<OnEvent *>(e);
@@ -6901,7 +6901,7 @@ void MainWindow::equalize() {
             const int startTick = int(qBound(qint64(0), avgStart, qint64(INT_MAX)));
             const int endTick = int(qBound(qint64(0), avgStart + avgTime, qint64(INT_MAX)));
 
-            { QImage icon(":/run_environment/graphics/tool/equalize.png"); file->protocol()->startNewAction(tr("Equalize"), &icon); }  // icon copied by ProtocolStep - no heap QImage
+            { QImage icon(":/run_environment/graphics/tool/equalize.png"); file->protocol()->startNewAction(UiText::translate("MainWindow", "Equalize"), &icon); }  // icon copied by ProtocolStep - no heap QImage
             foreach(MidiEvent* e, Selection::instance()->selectedEvents()) {
                 OnEvent *on = dynamic_cast<OnEvent *>(e);
                 if (on) {
@@ -7019,7 +7019,7 @@ void MainWindow::fixFFXIVChannels() {
     progressDlg.setValue(0);
     QApplication::processEvents();
 
-    file->protocol()->startNewAction(tr("Fix X|V Channels"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Fix X|V Channels"));
 
     const bool resyncNonGuitar = (tier == 3) && dialog.resyncNonGuitarInstruments();
     QJsonObject result = FFXIVChannelFixer::fixChannels(file, tier,
@@ -7270,7 +7270,7 @@ void MainWindow::deleteSelectedEvents() {
         }
     }
     if (showsSelected && Selection::instance()->selectedEvents().size() > 0 && file) {
-        file->protocol()->startNewAction(tr("Remove event(s)"));
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Remove event(s)"));
 
         // Group events by channel to minimize protocol entries
         QMap<int, QList<MidiEvent *> > eventsByChannel;
@@ -7645,7 +7645,7 @@ void MainWindow::updateTrackMenu() {
 void MainWindow::muteChannel(QAction *action) {
     int channel = action->data().toInt();
     if (file) {
-        file->protocol()->startNewAction(tr("Mute channel"));
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Mute channel"));
         file->channel(channel)->setMute(action->isChecked());
         updateChannelMenu();
         channelWidget->update();
@@ -7656,7 +7656,7 @@ void MainWindow::muteChannel(QAction *action) {
 void MainWindow::soloChannel(QAction *action) {
     int channel = action->data().toInt();
     if (file) {
-        file->protocol()->startNewAction(tr("Select solo channel"));
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Select solo channel"));
         for (int i = 0; i < 16; i++) {
             file->channel(i)->setSolo(i == channel && action->isChecked());
         }
@@ -7669,7 +7669,7 @@ void MainWindow::soloChannel(QAction *action) {
 void MainWindow::viewChannel(QAction *action) {
     int channel = action->data().toInt();
     if (file) {
-        file->protocol()->startNewAction(tr("Channel visibility changed"));
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Channel visibility changed"));
         file->channel(channel)->setVisible(action->isChecked());
         updateChannelMenu();
         channelWidget->update();
@@ -7745,7 +7745,7 @@ void MainWindow::renameTrack(int tracknumber) {
         return; // document closed / track removed while the dialog was up
     }
 
-    f->protocol()->startNewAction(tr("Edit Track Name"));
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Edit Track Name"));
     f->tracks()->at(tracknumber)->setName(text);
     f->protocol()->endAction();
     updateTrackMenu();
@@ -7761,7 +7761,7 @@ void MainWindow::removeTrack(int tracknumber) {
         return;
     }
     MidiTrack *track = file->track(tracknumber);
-    file->protocol()->startNewAction(tr("Remove track"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Remove track"));
     foreach(MidiEvent* event, Selection::instance()->selectedEvents()) {
         if (event->track() == track) {
             EventTool::deselectEvent(event);
@@ -7795,7 +7795,7 @@ void MainWindow::addTrack() {
 void MainWindow::muteAllTracks() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("Mute all tracks"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Mute all tracks"));
     foreach(MidiTrack* track, *(file->tracks())) {
         track->setMuted(true);
     }
@@ -7806,7 +7806,7 @@ void MainWindow::muteAllTracks() {
 void MainWindow::unmuteAllTracks() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("All tracks audible"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "All tracks audible"));
     foreach(MidiTrack* track, *(file->tracks())) {
         track->setMuted(false);
     }
@@ -7837,7 +7837,7 @@ void MainWindow::allTracksVisible() {
         updateAll(); // includes _trackWidget->update()
         return;
     }
-    file->protocol()->startNewAction(tr("Show all tracks"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Show all tracks"));
     foreach(MidiTrack* track, *(file->tracks())) {
         track->setHidden(false);
     }
@@ -7848,7 +7848,7 @@ void MainWindow::allTracksVisible() {
 void MainWindow::allTracksInvisible() {
     if (!file)
         return;
-    file->protocol()->startNewAction(tr("Hide all tracks"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Hide all tracks"));
     foreach(MidiTrack* track, *(file->tracks())) {
         track->setHidden(true);
     }
@@ -7859,7 +7859,7 @@ void MainWindow::allTracksInvisible() {
 void MainWindow::showTrackMenuClicked(QAction *action) {
     int track = action->data().toInt();
     if (file) {
-        file->protocol()->startNewAction(tr("Show track"));
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Show track"));
         file->track(track)->setHidden(!(action->isChecked()));
         updateTrackMenu();
         _trackWidget->update();
@@ -7870,7 +7870,7 @@ void MainWindow::showTrackMenuClicked(QAction *action) {
 void MainWindow::muteTrackMenuClicked(QAction *action) {
     int track = action->data().toInt();
     if (file) {
-        file->protocol()->startNewAction(tr("Mute track"));
+        file->protocol()->startNewAction(UiText::translate("MainWindow", "Mute track"));
         file->track(track)->setMuted(action->isChecked());
         updateTrackMenu();
         _trackWidget->update();
@@ -8054,7 +8054,7 @@ void MainWindow::convertPitchBendToNotes() {
         }
     }
 
-    file->protocol()->startNewAction(tr("Convert pitch bends to notes"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Convert pitch bends to notes"));
 
     // Every event this pass unlinks from a channel map - it must leave the
     // Selection too (see below).
@@ -8266,7 +8266,7 @@ void MainWindow::explodeChordsToTracks(MidiTrack *sourceTrack) {
         return; // Nothing to do
     }
 
-    file->protocol()->startNewAction(tr("Explode chords to tracks"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Explode chords to tracks"));
 
     // Find source track index for insertion
     int sourceTrackIdx = file->tracks()->indexOf(sourceTrack);
@@ -8466,7 +8466,7 @@ void MainWindow::splitChannelsToTracks(MidiTrack *sourceTrack) {
     delete dialog;
 
     // Phase 3: Create tracks and move events
-    file->protocol()->startNewAction(tr("Split channels to tracks"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Split channels to tracks"));
 
     int sourceTrackIdx = file->tracks()->indexOf(sourceTrack);
     QList<MidiTrack *> newTracks;
@@ -8689,7 +8689,7 @@ void MainWindow::ffxivDrumSplit() {
         }
     }
 
-    file->protocol()->startNewAction(tr("FFXIV drum split"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "FFXIV drum split"));
 
     int sourceTrackIdx = file->tracks()->indexOf(sourceTrack);
     QList<MidiTrack *> newTracks;
@@ -9234,7 +9234,7 @@ void MainWindow::checkFfxivPlayability() {
     connect(dialog, &FfxivPlayabilityDialog::deleteEventsRequested, this,
             [this, checkedFile](const QList<MidiEvent *> &victims) {
                 if (file != checkedFile || victims.isEmpty()) return;
-                checkedFile->protocol()->startNewAction(tr("Delete colliding notes"));
+                checkedFile->protocol()->startNewAction(UiText::translate("MainWindow", "Delete colliding notes"));
                 // The removal the delete_ffxiv_collisions tool uses as well.
                 ffxivRemoveNotes(checkedFile, victims);
                 Selection::instance()->clearSelection();
@@ -9387,7 +9387,7 @@ void MainWindow::cloneTrack(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
 
-    f->protocol()->startNewAction(tr("Clone Track"));
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Clone Track"));
 
     f->addTrack();
     MidiTrack *newTrack = f->tracks()->last();
@@ -9456,7 +9456,7 @@ void MainWindow::mergeTrack(MidiTrack *source, MidiTrack *destination) {
     MidiFile *f = source ? source->file() : nullptr;
     if (!f || !destination || source == destination) return;
 
-    f->protocol()->startNewAction(tr("Merge Track"));
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Merge Track"));
 
     // Drop any selection on the source track before its events move / it is removed.
     for (MidiEvent *event : Selection::instance()->selectedEvents()) {
@@ -9498,7 +9498,7 @@ void MainWindow::moveTrackUp(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
 
-    f->protocol()->startNewAction(tr("Move Track Up"));
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Move Track Up"));
     f->moveTrack(track, -1); // protocolled list reorder (undo restores order)
     f->protocol()->endAction();
     updateAll();
@@ -9512,7 +9512,7 @@ void MainWindow::moveTrackDown(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
 
-    f->protocol()->startNewAction(tr("Move Track Down"));
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Move Track Down"));
     f->moveTrack(track, +1); // protocolled list reorder (undo restores order)
     f->protocol()->endAction();
     updateAll();
@@ -9523,7 +9523,7 @@ void MainWindow::quantizeTrack(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
     QList<int> ticks = f->quantization(_quantizationGrid);
-    f->protocol()->startNewAction(tr("Quantize Track"),
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Quantize Track"),
                                   new QImage(":/run_environment/graphics/tool/quantize.png"));
     // Musical channels only (0-15): never re-time tempo / time-sig / key events.
     for (int ch = 0; ch < 16; ++ch) {
@@ -9575,7 +9575,7 @@ void MainWindow::transposeTrack(MidiTrack *track) {
 void MainWindow::transposeTrackOctaveUp(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
-    f->protocol()->startNewAction(tr("Transpose Octave Up"),
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Transpose Octave Up"),
                                   new QImage(":/run_environment/graphics/tool/transpose_up.png"));
     for (int ch = 0; ch < 19; ++ch) {
         QMultiMap<int, MidiEvent *> *emap = f->channel(ch)->eventMap();
@@ -9595,7 +9595,7 @@ void MainWindow::transposeTrackOctaveUp(MidiTrack *track) {
 void MainWindow::transposeTrackOctaveDown(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
-    f->protocol()->startNewAction(tr("Transpose Octave Down"),
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Transpose Octave Down"),
                                   new QImage(":/run_environment/graphics/tool/transpose_down.png"));
     for (int ch = 0; ch < 19; ++ch) {
         QMultiMap<int, MidiEvent *> *emap = f->channel(ch)->eventMap();
@@ -9633,7 +9633,7 @@ void MainWindow::selectTrackEvents(MidiTrack *track) {
 void MainWindow::clearTrackEvents(MidiTrack *track) {
     MidiFile *f = track ? track->file() : nullptr;
     if (!f) return;
-    f->protocol()->startNewAction(tr("Clear Track Events"),
+    f->protocol()->startNewAction(UiText::translate("MainWindow", "Clear Track Events"),
                                   new QImage(":/run_environment/graphics/tool/eraser.png"));
     // Musical channels only (0-15): the track's name event (ch 16) and the
     // tempo/time-signature maps (17/18) are never wiped by this op.
@@ -9700,7 +9700,7 @@ void MainWindow::moveTrackEventsToChannel(MidiTrack *track, int channel) {
     int stayed = 0;
     const QList<MidiEvent *> movable = MidiFile::channelMoveCandidates(events, channel, &stayed);
     if (!movable.isEmpty()) {
-        f->protocol()->startNewAction(tr("Move Track Events to Channel"));
+        f->protocol()->startNewAction(UiText::translate("MainWindow", "Move Track Events to Channel"));
         f->moveEventsToChannel(movable, channel);
         f->protocol()->endAction();
     }
@@ -10497,7 +10497,7 @@ void MainWindow::spreadSelection() {
         }
     }
 
-    file->protocol()->startNewAction(tr("Spread events"));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Spread events"));
     int numSpreads = 0;
     for (int i = 0; i < 19; i++) {
         MidiChannel *channel = file->channel(i);
@@ -15182,7 +15182,7 @@ void MainWindow::quantizeSelection() {
     // get list with all quantization ticks
     QList<int> ticks = file->quantization(_quantizationGrid);
 
-    { QImage icon(":/run_environment/graphics/tool/quantize.png"); file->protocol()->startNewAction(tr("Quantify events"), &icon); }  // icon copied by ProtocolStep - no heap QImage
+    { QImage icon(":/run_environment/graphics/tool/quantize.png"); file->protocol()->startNewAction(UiText::translate("MainWindow", "Quantify events"), &icon); }  // icon copied by ProtocolStep - no heap QImage
     foreach(MidiEvent* e, Selection::instance()->selectedEvents()) {
         int onTime = e->midiTime();
         e->setMidiTime(quantize(onTime, ticks));
@@ -15250,7 +15250,7 @@ void MainWindow::quantizeNtole() {
     // get list with all quantization ticks
     QList<int> ticks = file->quantization(_quantizationGrid);
 
-    { QImage icon(":/run_environment/graphics/tool/quantize.png"); file->protocol()->startNewAction(tr("Quantify tuplet"), &icon); }  // icon copied by ProtocolStep - no heap QImage
+    { QImage icon(":/run_environment/graphics/tool/quantize.png"); file->protocol()->startNewAction(UiText::translate("MainWindow", "Quantify tuplet"), &icon); }  // icon copied by ProtocolStep - no heap QImage
     // find minimum starting time
     int startTick = -1;
     foreach(MidiEvent* e, Selection::instance()->selectedEvents()) {

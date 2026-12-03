@@ -95,7 +95,7 @@ bool EraserTool::release() {
         return true;
     }
 
-    currentProtocol()->startNewAction(QObject::tr("Remove event"), image());
+    currentProtocol()->startNewAction(UiText::translate("QObject", "Remove event"), image());
     foreach(MidiEvent* ev, toRemove) {
         file()->channel(ev->channel())->removeEvent(ev);
         if (Selection::instance()->selectedEvents().contains(ev)) {
