@@ -230,23 +230,36 @@ private slots:
     }
 
     void barShiftsInWords() {
-        // the bars the grid gave another length, as the summary names them
+        // the bars the grid gave another length, as the summary names them. The
+        // expected text is built from the same translatable texts, so the test
+        // holds in any interface language (Phase 54, the pseudo-language run).
+        const auto bar = [](int number, const char *at, int beats) {
+            const QString clock = QString::fromLatin1(at);
+            return TranscribeService::tr("bar %1 (at %2:%3) in %4/4")
+                .arg(number)
+                .arg(clock.section(QLatin1Char(':'), 0, 0))
+                .arg(clock.section(QLatin1Char(':'), 1, 1))
+                .arg(beats);
+        };
+        const auto summary = [](int count, const QString &list) {
+            return TranscribeService::tr("%n bar(s) got another length, because the downbeats moved to another "
+                                         "beat of the bar there and the bar lines follow them: %1.",
+                                         nullptr, count)
+                .arg(list);
+        };
         QVERIFY(TranscribeService::barShiftSummary({}).isEmpty());
         const std::vector<BeatGrid::BarShift> two{{92, 5, 169.14}, {143, 2, 264.83}};
         const QString text = TranscribeService::barShiftSummary(two);
-        QVERIFY2(text.startsWith(QStringLiteral("2 bar")), qPrintable(text));
-        QVERIFY2(text.contains(QStringLiteral("bar 92 (at 2:49) in 5/4")), qPrintable(text));
-        QVERIFY2(text.contains(QStringLiteral("bar 143 (at 4:25) in 2/4")), qPrintable(text));
-        QVERIFY(text.contains(QStringLiteral("downbeats")));
+        QCOMPARE(text, summary(2, bar(92, "2:49", 5) + QStringLiteral(", ") + bar(143, "4:25", 2)));
         // many: the first twenty by name, the rest as a number - every one is counted
         std::vector<BeatGrid::BarShift> many;
         for (int i = 0; i < 25; ++i) many.push_back({4 * i + 1, 3, 8.0 * i});
         const QString longText = TranscribeService::barShiftSummary(many);
-        QVERIFY2(longText.startsWith(QStringLiteral("25 bar")), qPrintable(longText));
-        QVERIFY(longText.contains(QStringLiteral("bar 1 (at 0:00) in 3/4")));
-        QVERIFY(longText.contains(QStringLiteral("bar 77 (at 2:32) in 3/4")));   // the twentieth
-        QVERIFY(!longText.contains(QStringLiteral("bar 81 ")));
-        QVERIFY(longText.contains(QStringLiteral("and 5 more")));
+        QVERIFY(longText.contains(bar(1, "0:00", 3)));
+        QVERIFY(longText.contains(bar(77, "2:32", 3)));   // the twentieth
+        QVERIFY(!longText.contains(bar(81, "2:40", 3)));
+        QVERIFY(longText.contains(TranscribeService::tr("and %n more", nullptr, 5)));
+        QVERIFY(longText.startsWith(summary(25, QString()).section(QLatin1Char(':'), 0, 0)));
     }
 
     void votingReadings_theScoutCannotBringBackWhatItLeftOut() {
@@ -395,7 +408,8 @@ private slots:
         const QStringList here = TranscribeService::readableEndings();
         QVERIFY(here.contains(QStringLiteral("wav")));
         const QString filter = TranscribeService::fileFilter();
-        QVERIFY(filter.contains(QStringLiteral("All files (*)")));
+        // the catch-all entry: its pattern, not its (translatable) words
+        QVERIFY(filter.contains(QStringLiteral(" (*)")));
         for (const QString &ending : here) {
             QVERIFY2(filter.contains(QStringLiteral("*.") + ending), qPrintable(ending));
             QVERIFY(TranscribeService::isAudioFile(QStringLiteral("a.") + ending));

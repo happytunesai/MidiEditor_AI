@@ -45,21 +45,26 @@ PasteClipboardSummary makeSummary() {
     return s;
 }
 
-QRadioButton *findRadioByText(PasteSpecialDialog *dlg, const QString &needle) {
-    const auto radios = dlg->findChildren<QRadioButton *>();
-    for (QRadioButton *r : radios) {
-        if (r->text().contains(needle, Qt::CaseInsensitive)) return r;
+// Found by identity (the button group's id) or by the dialog's own
+// translated text - never by English words inside a shown text, which fails
+// as soon as a language is installed (Phase 54, the pseudo-language run).
+QRadioButton *findRadio(PasteSpecialDialog *dlg, PasteAssignment assignment) {
+    auto *group = dlg->findChild<QButtonGroup *>();
+    return group ? qobject_cast<QRadioButton *>(group->button(static_cast<int>(assignment)))
+                 : nullptr;
+}
+
+QCheckBox *findCheck(PasteSpecialDialog *dlg, const char *sourceText) {
+    const QString shown = PasteSpecialDialog::tr(sourceText);
+    const auto boxes = dlg->findChildren<QCheckBox *>();
+    for (QCheckBox *c : boxes) {
+        if (c->text() == shown) return c;
     }
     return nullptr;
 }
 
-QCheckBox *findCheckByText(PasteSpecialDialog *dlg, const QString &needle) {
-    const auto boxes = dlg->findChildren<QCheckBox *>();
-    for (QCheckBox *c : boxes) {
-        if (c->text().contains(needle, Qt::CaseInsensitive)) return c;
-    }
-    return nullptr;
-}
+const char *const kDontAskAgain = "Don't ask again \u2014 use this for the rest of the session";
+const char *const kMakeDefault = "Make this the new default (persists across launches)";
 
 } // namespace
 
@@ -74,7 +79,7 @@ private slots:
                                PasteAssignment::NewTracksPerSource);
         QCOMPARE(dlg.chosenAssignment(), PasteAssignment::NewTracksPerSource);
 
-        QRadioButton *r = findRadioByText(&dlg, QStringLiteral("new tracks"));
+        QRadioButton *r = findRadio(&dlg, PasteAssignment::NewTracksPerSource);
         QVERIFY(r);
         QVERIFY(r->isChecked());
     }
@@ -85,7 +90,7 @@ private slots:
                                PasteAssignment::PreserveSourceMapping);
         QCOMPARE(dlg.chosenAssignment(), PasteAssignment::PreserveSourceMapping);
 
-        QRadioButton *r = findRadioByText(&dlg, QStringLiteral("preserve"));
+        QRadioButton *r = findRadio(&dlg, PasteAssignment::PreserveSourceMapping);
         QVERIFY(r);
         QVERIFY(r->isChecked());
     }
@@ -96,7 +101,7 @@ private slots:
                                PasteAssignment::CurrentEditTarget);
         QCOMPARE(dlg.chosenAssignment(), PasteAssignment::CurrentEditTarget);
 
-        QRadioButton *r = findRadioByText(&dlg, QStringLiteral("legacy"));
+        QRadioButton *r = findRadio(&dlg, PasteAssignment::CurrentEditTarget);
         QVERIFY(r);
         QVERIFY(r->isChecked());
     }
@@ -106,17 +111,17 @@ private slots:
         PasteSpecialDialog dlg(makeSummary(),
                                PasteAssignment::NewTracksPerSource);
 
-        QRadioButton *preserve = findRadioByText(&dlg, QStringLiteral("preserve"));
+        QRadioButton *preserve = findRadio(&dlg, PasteAssignment::PreserveSourceMapping);
         QVERIFY(preserve);
         preserve->setChecked(true);
         QCOMPARE(dlg.chosenAssignment(), PasteAssignment::PreserveSourceMapping);
 
-        QRadioButton *legacy = findRadioByText(&dlg, QStringLiteral("legacy"));
+        QRadioButton *legacy = findRadio(&dlg, PasteAssignment::CurrentEditTarget);
         QVERIFY(legacy);
         legacy->setChecked(true);
         QCOMPARE(dlg.chosenAssignment(), PasteAssignment::CurrentEditTarget);
 
-        QRadioButton *neu = findRadioByText(&dlg, QStringLiteral("new tracks"));
+        QRadioButton *neu = findRadio(&dlg, PasteAssignment::NewTracksPerSource);
         QVERIFY(neu);
         neu->setChecked(true);
         QCOMPARE(dlg.chosenAssignment(), PasteAssignment::NewTracksPerSource);
@@ -127,8 +132,8 @@ private slots:
         PasteSpecialDialog dlg(makeSummary(),
                                PasteAssignment::NewTracksPerSource);
 
-        QCheckBox *dontAsk = findCheckByText(&dlg, QStringLiteral("don't ask"));
-        QCheckBox *makeDef = findCheckByText(&dlg, QStringLiteral("default"));
+        QCheckBox *dontAsk = findCheck(&dlg, kDontAskAgain);
+        QCheckBox *makeDef = findCheck(&dlg, kMakeDefault);
         QVERIFY(dontAsk);
         QVERIFY(makeDef);
 
@@ -153,8 +158,8 @@ private slots:
         PasteSpecialDialog dlg(makeSummary(),
                                PasteAssignment::NewTracksPerSource);
 
-        QCheckBox *dontAsk = findCheckByText(&dlg, QStringLiteral("don't ask"));
-        QCheckBox *makeDef = findCheckByText(&dlg, QStringLiteral("default"));
+        QCheckBox *dontAsk = findCheck(&dlg, kDontAskAgain);
+        QCheckBox *makeDef = findCheck(&dlg, kMakeDefault);
         QVERIFY(dontAsk && makeDef);
 
         dontAsk->setChecked(true);

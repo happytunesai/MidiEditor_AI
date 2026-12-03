@@ -83,8 +83,14 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
         QVERIFY(NativeModels::checkFolder(QString()).size() > 0);
-        QVERIFY(NativeModels::checkFolder(dir.filePath(QStringLiteral("missing"))).contains(QStringLiteral("does not exist")));
-        QVERIFY(NativeModels::checkFolder(dir.path()).contains(QStringLiteral("model_base.onnx")));
+        // the shown text of the class itself, so the check holds in any interface language
+        QCOMPARE(NativeModels::checkFolder(dir.filePath(QStringLiteral("missing"))),
+                 NativeModels::tr("The folder does not exist."));
+        QCOMPARE(NativeModels::checkFolder(dir.path()),
+                 NativeModels::tr("It needs model_base.onnx and model_token.onnx (a midi-composer ONNX export), "
+                                  "orpheus.onnx (an Orpheus export for the editor), frontend.onnx, decoder.onnx and "
+                                  "muscriptor.json (a MuScriptor export for the editor), or beat_frontend.onnx, "
+                                  "beat_model.onnx and beat_this.json (the beat tracker)."));
         touch(dir.filePath(QStringLiteral("model_base.onnx")));
         QVERIFY(!NativeModels::checkFolder(dir.path()).isEmpty());  // the token model is missing
         touch(dir.filePath(QStringLiteral("model_token.onnx")));

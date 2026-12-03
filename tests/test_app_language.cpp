@@ -13,6 +13,7 @@
 
 #include "../src/AppLanguage.h"
 #include "../src/AppPaths.h"
+#include "PseudoLanguage.h"
 
 namespace {
 
@@ -71,6 +72,9 @@ private:
 
 private slots:
     void initTestCase() {
+        // This test installs real translators and checks the fallback to
+        // English, so the pseudo language of the test run must step aside.
+        TestPseudoLanguage::suspend();
         QVERIFY(_root.isValid());
         _dir = _root.filePath(QStringLiteral("languages"));
         QVERIFY(QDir().mkpath(_dir));
@@ -110,6 +114,7 @@ private slots:
         AppLanguage::uninstall(QCoreApplication::instance());
         QSettings(QLatin1String(kTestOrg), QLatin1String(kTestApp)).clear();
         AppPaths::setSettingsScopeForTests(QString(), QString());
+        TestPseudoLanguage::resume();
     }
 
     void cleanup() {

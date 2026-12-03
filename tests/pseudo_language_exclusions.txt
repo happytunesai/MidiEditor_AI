@@ -1,0 +1,25 @@
+# Test executables that run WITHOUT the pseudo language in the pseudo run
+# (Phase 54, the display bridge; see tests/support/PseudoLanguage.h).
+#
+# Each entry is a real dependency of logic on a shown text that a later stage
+# of Phase 54 removes. Every entry names the reason and the finding of the
+# REV-I18N map (Planning/03_bugs.md) or the file:line; the stage that fixes the
+# finding deletes the entry. The list must be empty before a language ships.
+# A test that merely asserted on a display text is fixed instead of listed.
+#
+# Format: <test executable> | <reason> (<I18N id or file:line>)
+#
+# Run the suite in the pseudo mode (Visual Studio developer prompt, cmd):
+#   set MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1&& ctest --test-dir build -j4 --output-on-failure
+
+test_midi_track | MidiTrack::name() falls back to tr("Untitled track"), which is also written into files and sent to the AI (I18N-001, MidiTrack.cpp:58)
+test_streaming_fallback | AiClient::errorIndicatesUnparsableToolCall() decides the retry by the wording of an error text (D2, I18N-066, AiClient.h:587)
+test_anthropic_messages | stream and HTTP error texts steer the retry classification and go to the model as tool results (D2, AnthropicMessages.cpp:593)
+test_chatgpt_responses | plan and transient errors are classified by their wording (D2, I18N-066)
+test_gradio_client | error texts serve the user and the AI at once: the "HTTP %1" prefix and 'Server text: "..."' are read back (D1, GradioClient.cpp:300-314, GradioClient.cpp:1092)
+test_gradio_server | the same dual-use error texts of the Gradio client, reached through the server flow (D1, GradioClient.cpp:300-314)
+test_midi_snippet | the "too dense" refusal is returned to the AI as the tool error (D1, MidiSnippet.cpp:267, MidiSnippet.cpp:281)
+test_generator_tools | tool errors and the "backend" field reach the AI in the display language; ComposeFrame maps server names through the shown GM names (D1, D4, ComposeFrame.cpp:26)
+test_generator_flows | song-build refusals and failures are returned to the AI as tool errors (D1)
+test_song_builder | SongPlan::describe() lists GM names for the AI and the variant score reasons feed the AI pick prompt (D1, I18N-300, SongPlan.cpp:213)
+test_orpheus | the "no MIDI files" failure is returned to the AI as the tool error (D1, OrpheusBackend.cpp:203, OrpheusBackend.cpp:478)

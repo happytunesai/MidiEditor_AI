@@ -2575,7 +2575,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2667,7 +2667,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool/Selection.cpp
         ../src/AppPaths.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2772,7 +2772,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool/Selection.cpp
         ../src/AppPaths.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2840,7 +2840,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GradioClient.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2905,7 +2905,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2969,7 +2969,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -3323,7 +3323,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-        ../src/midi/MidiChannel.cpp
+            ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -3468,3 +3468,62 @@ if(WIN32)
     get_filename_component(_qt_bin_dir_knob "${_qt_core_loc_knob}" DIRECTORY)
     set_tests_properties(KnobWidget PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_knob};$ENV{PATH}")
 endif()
+
+# -----------------------------------------------------------------------------
+# test_ui_text
+# -----------------------------------------------------------------------------
+# The message type of the display bridge (src/UiText, Phase 54): english() vs
+# display() under a translator of the test, values inserted in one pass,
+# nested messages, plural forms, verbatim texts, kinds and equality, the
+# metatype in a queued signal, display() on a worker thread. Qt Core only.
+add_executable(test_ui_text
+    test_ui_text.cpp
+    ../src/UiText.cpp
+)
+target_link_libraries(test_ui_text PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME UiText COMMAND test_ui_text)
+
+if(WIN32)
+    get_target_property(_qt_core_loc_bridge Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir_bridge "${_qt_core_loc_bridge}" DIRECTORY)
+    set_tests_properties(UiText PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# The pseudo-language guard (Phase 54, the display bridge) - KEEP THIS LAST
+# -----------------------------------------------------------------------------
+# Every test_* executable above gets tests/support/PseudoLanguage.cpp. With
+# MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1 in the environment it installs a translator
+# that alters every translatable text, so logic that depends on a shown text
+# fails a test (tests/support/PseudoLanguage.h). Without the variable it does
+# nothing. Executables that never make an application object get
+# MIDIEDITOR_TEST_NO_APP: the helper then makes a QCoreApplication in that mode,
+# because Qt translates nothing without one. Exemptions with their reasons:
+# tests/pseudo_language_exclusions.txt. Run the suite in that mode:
+#   set MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1&& ctest --test-dir build -j4 --output-on-failure
+get_property(_pseudo_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(_pseudo_target IN LISTS _pseudo_targets)
+    get_target_property(_pseudo_type ${_pseudo_target} TYPE)
+    if(NOT _pseudo_type STREQUAL "EXECUTABLE" OR NOT _pseudo_target MATCHES "^test_")
+        continue()
+    endif()
+    target_sources(${_pseudo_target} PRIVATE support/PseudoLanguage.cpp)
+    target_include_directories(${_pseudo_target} PRIVATE support)
+    target_compile_definitions(${_pseudo_target} PRIVATE
+        MIDIEDITOR_PSEUDO_EXCLUSIONS="${CMAKE_CURRENT_SOURCE_DIR}/pseudo_language_exclusions.txt")
+    get_target_property(_pseudo_sources ${_pseudo_target} SOURCES)
+    set(_pseudo_has_app FALSE)
+    foreach(_pseudo_source IN LISTS _pseudo_sources)
+        if(_pseudo_source MATCHES "^test_[A-Za-z0-9_]+\\.cpp$"
+           AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_pseudo_source}")
+            file(READ "${CMAKE_CURRENT_SOURCE_DIR}/${_pseudo_source}" _pseudo_text)
+            if(_pseudo_text MATCHES "QTEST_MAIN|QTEST_GUILESS_MAIN|Application app")
+                set(_pseudo_has_app TRUE)
+            endif()
+        endif()
+    endforeach()
+    if(NOT _pseudo_has_app)
+        target_compile_definitions(${_pseudo_target} PRIVATE MIDIEDITOR_TEST_NO_APP)
+    endif()
+endforeach()
