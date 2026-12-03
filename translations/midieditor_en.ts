@@ -4167,10 +4167,6 @@ Please resolve these conflicts before saving.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Auto-init for live session</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Could not open a TCP port for the LAN session.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -4408,6 +4404,14 @@ Please resolve these conflicts before saving.</source>
     </message>
     <message>
         <source>Host doesn&apos;t want to merge your changes right now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>host</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(anonymous)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -12047,6 +12051,25 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
     </message>
 </context>
 <context>
+    <name>PrApply</name>
+    <message>
+        <source>Merge PR: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge PR from %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revert: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Revert from %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>PrCreateDialog</name>
     <message>
         <source>Create PR</source>
@@ -12126,10 +12149,6 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
     </message>
     <message>
         <source>✓ Bundle saved to %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>PR (%1 hunks)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
