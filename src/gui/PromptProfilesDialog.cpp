@@ -36,7 +36,11 @@ constexpr int kIsWildcardRole = Qt::UserRole + 3;
 // ("chatgpt:<model>"), with a fallback to "openai:<model>" in
 // PromptProfileStore::resolveForModel so an OpenAI binding covers both.
 const char *kProviders[] = {"openai", "chatgpt", "openrouter", "gemini", "anthropic", "ollama", "custom"};
-const char *kProviderLabels[] = {"OpenAI", "OpenAI (ChatGPT plan)", "OpenRouter", "Gemini", "Claude", "Ollama", "Custom"};
+// Shown labels: the brand names stay, the descriptive ones are translated
+// where the row is made (display only - the row keeps the id in kProviderRole).
+const char *kProviderLabels[] = {"OpenAI", QT_TRANSLATE_NOOP("PromptProfilesDialog", "OpenAI (ChatGPT plan)"),
+                                 "OpenRouter", "Gemini", "Claude", "Ollama",
+                                 QT_TRANSLATE_NOOP("PromptProfilesDialog", "Custom")};
 constexpr int kProviderCount = int(sizeof(kProviders) / sizeof(kProviders[0]));
 static_assert(sizeof(kProviders) == sizeof(kProviderLabels),
               "every provider id needs its label");
@@ -254,7 +258,7 @@ void PromptProfilesDialog::populateModelTree()
 
     for (int i = 0; i < kProviderCount; ++i) {
         const QString provider = QString::fromLatin1(kProviders[i]);
-        const QString label = QString::fromLatin1(kProviderLabels[i]);
+        const QString label = tr(kProviderLabels[i]);
         auto *root = new QTreeWidgetItem(_modelTree);
         root->setText(0, label);
         // Mark this row so the click handler can identify provider headers.

@@ -427,7 +427,8 @@ public:
         if (awaitsUser) {
             // save_document asked "overwrite or copy?" and wrote nothing: a
             // green check read as "saved" right above the agent's question.
-            label->setText(QString("\xE2\x9D\x93 %1 - waiting for your answer").arg(name));  // ❓
+            label->setText(QString::fromUtf8("\xE2\x9D\x93 ")  // ❓
+                           + QCoreApplication::translate("MidiPilotWidget", "%1 - waiting for your answer", "agent step").arg(name));
             label->setStyleSheet(
                 QString("color: %1; font-size: 11px; padding: 1px 2px;")
                     .arg(dark ? "#CC9944" : "#CC7700"));
@@ -437,12 +438,14 @@ public:
                 QString("color: %1; font-size: 11px; padding: 1px 2px;")
                     .arg(dark ? "#66CC77" : "#2D8C3C"));
         } else if (recoverable) {
-            label->setText(QString("\xE2\x9A\xA0 %1 - retrying").arg(name));  // ⚠
+            label->setText(QString::fromUtf8("\xE2\x9A\xA0 ")  // ⚠
+                           + QCoreApplication::translate("MidiPilotWidget", "%1 - retrying", "agent step").arg(name));
             label->setStyleSheet(
                 QString("color: %1; font-size: 11px; padding: 1px 2px;")
                     .arg(dark ? "#CC9944" : "#CC7700"));
         } else {
-            label->setText(QString("\xE2\x9D\x8C %1 - failed").arg(name));  // ❌
+            label->setText(QString::fromUtf8("\xE2\x9D\x8C ")  // ❌
+                           + QCoreApplication::translate("MidiPilotWidget", "%1 - failed", "agent step").arg(name));
             label->setStyleSheet(
                 QString("color: %1; font-size: 11px; padding: 1px 2px;")
                     .arg(dark ? "#FF6666" : "#CC3333"));
@@ -475,13 +478,11 @@ private:
                 : QString("\xE2\x9A\xA0");  // ⚠
         }
         if (_totalSteps == 0) {
-            _headerBtn->setText(QString("%1 Agent Steps").arg(arrow));
+            _headerBtn->setText(arrow + QLatin1Char(' ') + QCoreApplication::translate("MidiPilotWidget", "Agent Steps"));
         } else {
-            _headerBtn->setText(QString("%1 %4 Steps (%2/%3)")
-                .arg(arrow)
-                .arg(_completedSteps)
-                .arg(_totalSteps)
-                .arg(status));
+            //: header of the Agent Steps pane: %1 steps done of %2
+            _headerBtn->setText(QStringLiteral("%1 %2 ").arg(arrow, status)
+                                + QCoreApplication::translate("MidiPilotWidget", "Steps (%1/%2)").arg(_completedSteps).arg(_totalSteps));
         }
     }
 
@@ -681,10 +682,12 @@ MidiPilotWidget::MidiPilotWidget(MainWindow *mainWindow, QWidget *parent)
         // the chat doesn't look frozen while the agent recovers.
         QString shortReason = reason.message.display();
         if (shortReason.length() > 160) shortReason = shortReason.left(157) + QStringLiteral("...");
+        //: %1 = attempt, %2 = most attempts, %3 = the error
         addChatBubble(QStringLiteral("system"),
-                      QStringLiteral("\u26A0 Agent self-healing retry %1/%2: %3")
-                          .arg(attempt).arg(maxAttempts).arg(shortReason));
-        setStatus(QString("Retrying (%1/%2)...").arg(attempt).arg(maxAttempts), "orange");
+                      QString::fromUtf8("\u26A0 ")
+                          + tr("Agent self-healing retry %1/%2: %3")
+                                .arg(QString::number(attempt), QString::number(maxAttempts), shortReason));
+        setStatus(tr("Retrying (%1/%2)...").arg(attempt).arg(maxAttempts), "orange");
     });
     connect(_agentRunner, &AgentRunner::tokenUsageUpdated, this, [this](int pt, int ct, int /*tt*/) {
         _lastPromptTokens = pt;
@@ -830,8 +833,8 @@ void MidiPilotWidget::setupUi() {
     // The text follows the connection (setupSetupPrompt): the ChatGPT plan needs a
     // sign-in, not a key.
     QLabel *setupDesc = new QLabel(
-        "Enter your OpenAI API key in Settings to get started.\n"
-        "MidiPilot can analyze, transform, and generate MIDI events.",
+        tr("Enter your API key in Settings to get started.\n"
+           "MidiPilot can analyze, transform, and generate MIDI events."),
         _setupWidget);
     setupDesc->setWordWrap(true);
     setupDesc->setAlignment(Qt::AlignCenter);
@@ -887,7 +890,7 @@ void MidiPilotWidget::setupUi() {
     inputOuterLayout->addWidget(_attachmentBar);
 
     ChatInputEdit *inputEdit = new ChatInputEdit(this);
-    inputEdit->setPlaceholderText("Ask MidiPilot... (Enter to send, Shift+Enter for newline)");
+    inputEdit->setPlaceholderText(tr("Ask MidiPilot... (Enter to send, Shift+Enter for newline)"));
     inputEdit->setMinimumHeight(60);
     inputEdit->setMaximumHeight(120);
     inputEdit->setAcceptRichText(false);
@@ -912,8 +915,8 @@ void MidiPilotWidget::setupUi() {
     _attachButton->setIcon(Appearance::adjustIconForDarkMode(":/run_environment/graphics/tool/attach.png"));
     _attachButton->setIconSize(QSize(18, 18));
     _attachButton->setFixedSize(28, 28);
-    _attachButton->setToolTip("Attach files - pictures, PDFs, text files and more\n"
-                              "(you can also drop them on the panel or paste a screenshot)");
+    _attachButton->setToolTip(tr("Attach files - pictures, PDFs, text files and more\n"
+                                 "(you can also drop them on the panel or paste a screenshot)"));
     _attachButton->setFlat(true);
     connect(_attachButton, &QPushButton::clicked, this, &MidiPilotWidget::onAttachClicked);
     _attachButton->setEnabled(_inputField->isEnabled());
@@ -977,8 +980,8 @@ void MidiPilotWidget::setupUi() {
 
     _tokenLabel = new QLabel(this);
     _tokenLabel->setStyleSheet("font-size: 10px; color: #888;");
-    _tokenLabel->setToolTip("Token usage: last request | session total\n"
-                            "Scissors icon (✂) = output token limit active");
+    _tokenLabel->setToolTip(tr("Token usage: last request | session total\n"
+                               "Scissors icon (✂) = output token limit active"));
     _lastPromptTokens = 0;
     _lastCompletionTokens = 0;
     _totalPromptTokens = 0;
@@ -1055,76 +1058,76 @@ void MidiPilotWidget::setupUi() {
         if (_dotPhase == 0 && (_msgPhase % 6) == 0) {
             static const char *msgs[] = {
                 // Classic music production
-                "Counting notes...",
-                "Analyzing chord progressions...",
-                "Tuning virtual instruments...",
-                "Checking harmony...",
-                "Crunching MIDI data...",
-                "Polishing melodies...",
-                "Transposing stuff...",
-                "Quantizing to the grid...",
-                "Calculating optimal velocity...",
-                "Arranging voices...",
-                "Warming up the synths...",
-                "Double-checking the time signature...",
-                "Choosing the perfect octave...",
-                "Resolving dissonances...",
-                "Fine-tuning dynamics...",
-                "Mixing channels...",
-                "Balancing frequencies...",
-                "Aligning staccatos...",
-                "Calibrating the sustain pedal...",
-                "Stacking harmonics...",
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Counting notes..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Analyzing chord progressions..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Tuning virtual instruments..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Checking harmony..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Crunching MIDI data..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Polishing melodies..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Transposing stuff..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Quantizing to the grid..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Calculating optimal velocity..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Arranging voices..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Warming up the synths..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Double-checking the time signature..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Choosing the perfect octave..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Resolving dissonances..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Fine-tuning dynamics..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Mixing channels..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Balancing frequencies..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Aligning staccatos..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Calibrating the sustain pedal..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Stacking harmonics..."),
                 // Vibes & attitude
-                "Adding musical rizz...",
-                "Making it slap...",
-                "Adding groove...",
-                "Vibing with the tempo...",
-                "Generating fresh bars...",
-                "Dropping the beat...",
-                "Cooking up a masterpiece...",
-                "Sprinkling reverb...",
-                "Rolling out the red carpet for notes...",
-                "Turning it up to eleven...",
-                "Making the bass go brrrr...",
-                "Yeeting bad notes...",
-                "Adding extra sauce...",
-                "Putting the lit in polyphonic literature...",
-                "Achieving maximum bop...",
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Adding musical rizz..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Making it slap..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Adding groove..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Vibing with the tempo..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Generating fresh bars..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Dropping the beat..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Cooking up a masterpiece..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Sprinkling reverb..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Rolling out the red carpet for notes..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Turning it up to eleven..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Making the bass go brrrr..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Yeeting bad notes..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Adding extra sauce..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Putting the lit in polyphonic literature..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Achieving maximum bop..."),
                 // Historical & classical
-                "Composing like it's 1791...",
-                "Channeling inner Mozart...",
-                "Consulting the music theory gods...",
-                "Summoning the ghost of Beethoven...",
-                "Asking Bach for permission...",
-                "Borrowing Chopin's left hand...",
-                "Debussy would be proud...",
-                "Vivaldi called, he wants his tempo back...",
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Composing like it's 1791..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Channeling inner Mozart..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Consulting the music theory gods..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Summoning the ghost of Beethoven..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Asking Bach for permission..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Borrowing Chopin's left hand..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Debussy would be proud..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Vivaldi called, he wants his tempo back..."),
                 // Nerdy & meta
-                "Defragmenting the MIDI bus...",
-                "Reticulating musical splines...",
-                "Converting feelings to hex...",
-                "Compiling emotions into bytecode...",
-                "Running notes through the algorithm...",
-                "Optimizing semibreve throughput...",
-                "Garbage-collecting unused rests...",
-                "Allocating memory for vibes...",
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Defragmenting the MIDI bus..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Reticulating musical splines..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Converting feelings to hex..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Compiling emotions into bytecode..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Running notes through the algorithm..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Optimizing semibreve throughput..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Garbage-collecting unused rests..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Allocating memory for vibes..."),
                 // Absurd & funny
-                "Teaching the AI to feel rhythm...",
-                "Bribing the metronome...",
-                "Negotiating with middle C...",
-                "Convincing the sharps to be natural...",
-                "Apologizing to the neighbors...",
-                "Hiding the wrong notes...",
-                "Pretending to know music theory...",
-                "Googling what a fermata is...",
-                "Telling the rests to be patient...",
-                "Feeding the MIDI hamster..."
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Teaching the AI to feel rhythm..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Bribing the metronome..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Negotiating with middle C..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Convincing the sharps to be natural..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Apologizing to the neighbors..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Hiding the wrong notes..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Pretending to know music theory..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Googling what a fermata is..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Telling the rests to be patient..."),
+                QT_TRANSLATE_NOOP("MidiPilotWidget", "Feeding the MIDI hamster...")
             };
             constexpr int msgCount = sizeof(msgs) / sizeof(msgs[0]);
             // Pick a random message instead of sequential
             int idx = QRandomGenerator::global()->bounded(msgCount);
-            _statusLabel->setText(QString::fromUtf8(msgs[idx]));
+            _statusLabel->setText(tr(msgs[idx]));
         }
         if (_dotPhase == 0) _msgPhase++;
     });
@@ -1139,8 +1142,8 @@ void MidiPilotWidget::setupUi() {
     footerLayout->setSpacing(6);
 
     _ffxivCheck = new QCheckBox("FFXIV", this);
-    _ffxivCheck->setToolTip("Enable FFXIV Bard Performance mode — constrains output to game rules\n"
-                            "(C3-C6 range, monophonic, max 8 tracks, FFXIV instrument names)");
+    _ffxivCheck->setToolTip(tr("Enable FFXIV Bard Performance mode — constrains output to game rules\n"
+                               "(C3-C6 range, monophonic, max 8 tracks, FFXIV instrument names)"));
     _ffxivCheck->setStyleSheet("font-size: 11px;");
     _ffxivCheck->setChecked(AppPaths::settings()->value("AI/ffxiv_mode", false).toBool());
     connect(_ffxivCheck, &QCheckBox::toggled, this, [this](bool checked) {
@@ -1247,12 +1250,14 @@ void MidiPilotWidget::setupUi() {
     footerLayout->addWidget(_refreshModelsButton);
 
     _effortCombo = new QComboBox(this);
-    _effortCombo->addItem(QString::fromUtf8("\xF0\x9F\x92\xAD off"), "none");
-    _effortCombo->addItem(QString::fromUtf8("\xF0\x9F\x92\xAD low"), "low");
-    _effortCombo->addItem(QString::fromUtf8("\xF0\x9F\x92\xAD med"), "medium");
-    _effortCombo->addItem(QString::fromUtf8("\xF0\x9F\x92\xAD high"), "high");
-    _effortCombo->addItem(QString::fromUtf8("\xF0\x9F\x92\xAD xhigh"), "xhigh");
-    _effortCombo->addItem(QString::fromUtf8("\xF0\x9F\x92\xAD max"), "max"); // gpt-6; others get xhigh
+    // Short words for the narrow footer; the item data is the effort id.
+    const QString thought = QString::fromUtf8("\xF0\x9F\x92\xAD ");
+    _effortCombo->addItem(thought + tr("off", "reasoning effort, short"), "none");
+    _effortCombo->addItem(thought + tr("low", "reasoning effort, short"), "low");
+    _effortCombo->addItem(thought + tr("med", "reasoning effort, short for medium"), "medium");
+    _effortCombo->addItem(thought + tr("high", "reasoning effort, short"), "high");
+    _effortCombo->addItem(thought + tr("xhigh", "reasoning effort, short for extra high"), "xhigh");
+    _effortCombo->addItem(thought + tr("max", "reasoning effort, short for maximum"), "max"); // gpt-6; others get xhigh
     _effortCombo->setFixedHeight(20);
     _effortCombo->setStyleSheet("font-size: 11px;");
     int effortIdx = _effortCombo->findData(_client->reasoningEffort());
@@ -1268,7 +1273,7 @@ void MidiPilotWidget::setupUi() {
     settingsBtn->setFlat(true);
     settingsBtn->setStyleSheet("font-size: 14px;");
     QMenu *settingsMenu = new QMenu(settingsBtn);
-    settingsMenu->addAction("MidiPilot Settings...", this, &MidiPilotWidget::onSettingsClicked);
+    settingsMenu->addAction(tr("MidiPilot Settings..."), this, &MidiPilotWidget::onSettingsClicked);
     settingsMenu->addSeparator();
     settingsMenu->addAction(tr("Prompt Profiles\u2026"), this, [this]() {
         PromptProfilesDialog dlg(_profileStore, this);
@@ -1373,7 +1378,7 @@ void MidiPilotWidget::setupUi() {
                   "green");
     });
     settingsMenu->addSeparator();
-    settingsMenu->addAction("Save AI preset for this file...", this, &MidiPilotWidget::savePresetForFile);
+    settingsMenu->addAction(tr("Save AI preset for this file..."), this, &MidiPilotWidget::savePresetForFile);
     connect(settingsBtn, &QPushButton::clicked, settingsBtn, [settingsBtn, settingsMenu]() {
         settingsMenu->exec(settingsBtn->mapToGlobal(QPoint(0, -settingsMenu->sizeHint().height())));
     });
@@ -1402,7 +1407,7 @@ void MidiPilotWidget::setupSetupPrompt() {
     _sendButton->setEnabled(configured && !_showModeLocked);
 
     if (configured) {
-        setStatus("Ready", "green");
+        setStatus(tr("Ready"), "green");
         // Sync provider combo with current settings (a stored custom profile
         // that matches the live endpoint shows its own entry, not "Custom").
         syncProviderComboSelection();
@@ -1459,7 +1464,7 @@ void MidiPilotWidget::setupSetupPrompt() {
         selectFooterModel(_client->model());
         _modelCombo->blockSignals(false);
     } else {
-        setStatus("Not configured", "orange");
+        setStatus(tr("Not configured"), "orange");
     }
     if (configured || !AiProviderIds::isChatGpt(_client->provider())) {
         if (_setupDescLabel)
@@ -1666,16 +1671,17 @@ void MidiPilotWidget::refreshContext() {
 
     QStringList parts;
     if (track >= 0) {
-        parts << QString("Track %1").arg(track);
+        parts << tr("Track %1").arg(track);
         if (!trackName.isEmpty())
             parts << QString("(%1)").arg(trackName);
     }
     if (channel >= 0)
-        parts << QString("Ch %1").arg(channel);
+        parts << tr("Ch %1", "channel, short").arg(channel);
     if (measure > 0)
-        parts << QString("Measure %1").arg(measure);
+        parts << tr("Measure %1").arg(measure);
     if (!sel.isEmpty())
-        parts << QString("%1 selected").arg(sel.size());
+        //: number of selected events
+        parts << tr("%n selected", nullptr, int(sel.size()));
 
     _contextLabel->setText(parts.join(" | "));
 }
@@ -1927,9 +1933,9 @@ void MidiPilotWidget::onNewChat() {
     if (!_conversationHistory.isEmpty()) {
         QMessageBox msgBox(this);
         msgBox.setIcon(QMessageBox::Question);
-        msgBox.setWindowTitle("New Chat");
-        msgBox.setText("Start a new conversation?");
-        msgBox.setInformativeText("This will clear the current chat history and token counters.");
+        msgBox.setWindowTitle(tr("New Chat"));
+        msgBox.setText(tr("Start a new conversation?"));
+        msgBox.setInformativeText(tr("This will clear the current chat history and token counters."));
         msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::Cancel);
         msgBox.setDefaultButton(QMessageBox::Cancel);
         if (msgBox.exec() != QMessageBox::Yes)
@@ -2031,8 +2037,7 @@ void MidiPilotWidget::addAttachmentFiles(const QStringList &paths)
             QImageReader reader(path);
             if (reader.canRead()) {
                 if (info.size() > 4 * ChatAttachments::kMaxFileBytes) {
-                    problems << QStringLiteral("\"") + info.fileName()
-                                    + QStringLiteral("\" is too large to attach.");
+                    problems << tr("\"%1\" is too large to attach.").arg(info.fileName());
                     continue;
                 }
                 const QImage image = reader.read();
@@ -2204,7 +2209,7 @@ void MidiPilotWidget::rebuildAttachmentBar()
 
     _attachmentBar->setVisible(!_pendingAttachments.isEmpty());
     _attachmentInfo->setText(tokens > 0
-        ? QStringLiteral("≈ %1 tokens").arg(QLocale().toString(tokens)) : QString());
+        ? tr("≈ %Ln token(s)", nullptr, tokens) : QString());
     _attachmentInfo->setToolTip(tr("Rough estimate for the attachments. In Agent mode the whole "
                                    "conversation, attachments included, is sent again with every "
                                    "step."));
@@ -2225,7 +2230,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     }
 
     if (_client->isBusy()) {
-        setStatus("Processing...", "orange");
+        setStatus(tr("Processing..."), "orange");
         return false;
     }
 
@@ -2237,7 +2242,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     // input while the real run continues. Ask the RUNNER, not the flag:
     // _isAgentRunning can be stale, isRunning() cannot.
     if (_agentRunner && _agentRunner->isRunning()) {
-        setStatus("Agent running...", "orange");
+        setStatus(tr("Agent running..."), "orange");
         return false;
     }
 
@@ -2251,7 +2256,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     // toolsIncapableForCurrentModel() depends on anything computed further down.
     if ((currentMode() == "agent" || currentMode() == "agent_pr" || currentMode() == "creator") &&
         _client->toolsIncapableForCurrentModel()) {
-        setStatus("Model does not support tools", "red");
+        setStatus(tr("Model does not support tools"), "red");
         addChatBubble(QStringLiteral("system"),
             tr("⚠ The selected model does not support tool calling and "
                "cannot be used in Agent mode.\n\n"
@@ -2274,7 +2279,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     if (currentMode() == QLatin1String("creator")) {
         const UiText refusal = GeneratorService::instance()->liveSessionRefusal();
         if (!refusal.isEmpty()) {
-            setStatus("Not during a live session", "red");
+            setStatus(tr("Not during a live session"), "red");
             addChatBubble(QStringLiteral("system"), refusal.display());
             return false;
         }
@@ -2342,8 +2347,8 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
             int totalEvents = surroundingEvents["totalEventCount"].toInt(0);
             if (totalEvents > 500) {
                 addChatBubble("system",
-                    QString("Note: Sending %1 surrounding events (~%2 tokens). "
-                            "Consider reducing the context range in Settings if responses are slow.")
+                    tr("Note: Sending %1 surrounding events (~%2 tokens). "
+                       "Consider reducing the context range in Settings if responses are slow.")
                     .arg(totalEvents).arg(totalEvents * 15));
             }
         }
@@ -2388,7 +2393,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
 
     // Add "thinking" indicator (Simple mode only; Agent uses steps widget)
 
-    setStatus("Processing...", "orange");
+    setStatus(tr("Processing..."), "orange");
     _inputField->setEnabled(false);
     _sendButton->setEnabled(false);
     setConnectionControlsEnabled(false);
@@ -2660,7 +2665,7 @@ void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObje
         }
     }
 
-    setStatus("Ready", "green");
+    setStatus(tr("Ready"), "green");
     // Phase 9.9c: respect the Show-mode viewer lock when re-enabling.
     _inputField->setEnabled(!_showModeLocked);
     _sendButton->setEnabled(!_showModeLocked);
@@ -2721,7 +2726,7 @@ void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObje
             } else if (!stepResults.isEmpty()) {
                 displayText += "\n" + stepResults.join("\n");
             }
-            addChatBubble("assistant", displayText.isEmpty() ? "Actions applied." : displayText);
+            addChatBubble("assistant", displayText.isEmpty() ? tr("Actions applied.") : displayText);
 
         } else if (response.contains("action")) {
             // Single action (existing behavior)
@@ -2732,9 +2737,9 @@ void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObje
                 if (action == "info") {
                     addChatBubble("assistant", explanation);
                 } else if (action == "error") {
-                    addChatBubble("assistant", "Error: " + explanation);
+                    addChatBubble("assistant", tr("Error: %1").arg(explanation));
                 } else {
-                    addChatBubble("assistant", explanation.isEmpty() ? "Done." : explanation);
+                    addChatBubble("assistant", explanation.isEmpty() ? tr("Done.") : explanation);
                 }
             } else {
                 addChatBubble("assistant", content);
@@ -2747,9 +2752,11 @@ void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObje
         // JSON parse failed — might be truncated output
         if (content.length() > 500 && !content.trimmed().endsWith('}')) {
             addChatBubble("assistant",
-                "\xe2\x9a\xa0 Response was truncated (output too large for Simple mode). "
-                "Switch to **Agent** mode for complex compositions — it handles "
-                "multi-step work like creating 8-track FFXIV songs.");
+                QString::fromUtf8("\xe2\x9a\xa0 ")
+                    //: the bubble shows Markdown: keep the ** around the mode name
+                    + tr("Response was truncated (output too large for Simple mode). "
+                         "Switch to **Agent** mode for complex compositions — it handles "
+                         "multi-step work like creating 8-track FFXIV songs."));
         } else {
             addChatBubble("assistant", content);
         }
@@ -2818,7 +2825,7 @@ void MidiPilotWidget::onStreamDelta(const QString &text) {
                     .arg(dark ? "#1E1E1E" : "#F0F0F0",
                          dark ? "#888"    : "#666",
                          dark ? "#444"    : "#CCC"));
-            _streamBubble->setText(QStringLiteral("⚙ Composing actions…"));
+            _streamBubble->setText(QStringLiteral("⚙ ") + tr("Composing actions…"));
         } else {
             _streamBubble->setStyleSheet(
                 QString("background-color: %1; color: %2; padding: 10px 14px; "
@@ -2914,10 +2921,13 @@ void MidiPilotWidget::onErrorOccurred(const AiError &error) {
         _simpleRetryCount++;
         QString shortReason = errorMessage;
         if (shortReason.length() > 160) shortReason = shortReason.left(157) + QStringLiteral("...");
+        //: %1 = attempt, %2 = most attempts, %3 = the error
         addChatBubble(QStringLiteral("system"),
-                      QStringLiteral("\u26A0 Self-healing retry %1/%2: %3")
-                          .arg(_simpleRetryCount).arg(_simpleMaxRetries).arg(shortReason));
-        setStatus(QString("Retrying (%1/%2)...").arg(_simpleRetryCount).arg(_simpleMaxRetries), "orange");
+                      QString::fromUtf8("\u26A0 ")
+                          + tr("Self-healing retry %1/%2: %3")
+                                .arg(QString::number(_simpleRetryCount), QString::number(_simpleMaxRetries),
+                                     shortReason));
+        setStatus(tr("Retrying (%1/%2)...").arg(_simpleRetryCount).arg(_simpleMaxRetries), "orange");
 
         // Remove the user message we appended on the original send so
         // the replay doesn't double-append it.
@@ -2967,7 +2977,7 @@ void MidiPilotWidget::onErrorOccurred(const AiError &error) {
         }
     }
 
-    setStatus("Error", "red");
+    setStatus(tr("Error"), "red");
     // Phase 9.9c: respect the Show-mode viewer lock when re-enabling.
     _inputField->setEnabled(!_showModeLocked);
     _sendButton->setEnabled(!_showModeLocked);
@@ -2978,8 +2988,8 @@ void MidiPilotWidget::onErrorOccurred(const AiError &error) {
 
     QString surfaced = errorMessage;
     if (_simpleRetryCount > 0)
-        surfaced = QStringLiteral("%1 (after %2 retry attempts)").arg(errorMessage).arg(_simpleRetryCount);
-    addChatBubble("system", "Error: " + surfaced);
+        surfaced = tr("%1 (after %n retry attempt(s))", nullptr, _simpleRetryCount).arg(errorMessage);
+    addChatBubble("system", tr("Error: %1").arg(surfaced));
     dropRefusedAttachments(error);
     // ANALYZE-LATCH-001: listeners waiting for the turn's outcome (the
     // playability workbench) must hear the terminal error too, or they wait
@@ -3184,12 +3194,12 @@ void MidiPilotWidget::rebindAgentRun(MidiFile *target, const QString &title) {
     // The unmissable, chat-visible announcement (same addChatBubble("system")
     // channel as TOOLFAIL-SILENT-001). Title CONCATENATED, never
     // .arg()-substituted - it comes from a file name and could contain '%N'.
+    //: %1 = the title of the tab (twice)
     addChatBubble(QStringLiteral("system"),
-                  QStringLiteral("\u21C4 Switched to '") + title
-                      + QStringLiteral("' \u2014 the agent now reads and edits that "
-                                       "tab. The view stays here; from now on its "
-                                       "edits (and their undo steps) are in '")
-                      + title + QStringLiteral("'."));
+                  QString::fromUtf8("\u21C4 ")
+                      + tr("Switched to '%1' — the agent now reads and edits that tab. The view "
+                           "stays here; from now on its edits (and their undo steps) are in '%1'.")
+                            .arg(title));
 }
 
 QStringList MidiPilotWidget::runDocumentLabels() const {
@@ -3202,7 +3212,7 @@ QStringList MidiPilotWidget::runDocumentLabels() const {
         if (label.isEmpty()) {
             // Not listed any more (closed between switch and summary; the
             // pointer was dropped by forgetDocument, never dereference it).
-            out << QStringLiteral("(closed document)");
+            out << tr("(closed document)");
             continue;
         }
         // The same title twice: add the folder so the two can be told apart.
@@ -3503,7 +3513,7 @@ void MidiPilotWidget::updateBillingIndicator() {
     const MidiPilotAuth::Billing billing = MidiPilotAuth::billingFor(
         provider, AiClient::providerRequiresKey(provider, _client->apiBaseUrl()),
         chatGptPlanReady(), planPaused, notEligible);
-    _billingLabel->setText(MidiPilotAuth::billingText(billing));
+    _billingLabel->setText(MidiPilotAuth::billingText(billing).display());
     QString tip;
     switch (billing) {
     case MidiPilotAuth::Billing::Plan:
@@ -3609,7 +3619,7 @@ void MidiPilotWidget::showPlanBanner(int kind) {
     layout->setContentsMargins(10, 8, 10, 8);
     layout->setSpacing(6);
 
-    auto *text = new QLabel(MidiPilotAuth::bannerText(event), banner);
+    auto *text = new QLabel(MidiPilotAuth::bannerText(event).display(), banner);
     text->setWordWrap(true);
     text->setTextFormat(Qt::PlainText);
     text->setStyleSheet(QString("color: %1; font-size: 12px; background: transparent; border: none;")
@@ -3700,7 +3710,7 @@ void MidiPilotWidget::useOpenAiKeyInstead() {
         }
     }
     switchToProvider(AiProviderIds::openAi());
-    addChatBubble(QStringLiteral("system"), MidiPilotAuth::switchedToApiKeyText());
+    addChatBubble(QStringLiteral("system"), MidiPilotAuth::switchedToApiKeyText().display());
     setStatus(tr("Using your OpenAI API key"), "green");
 }
 
@@ -3995,10 +4005,13 @@ void MidiPilotWidget::onEffortComboChanged(int index) {
     }
 }
 
-void MidiPilotWidget::onAgentStepsPlanned(int firstStep, const QStringList &toolNames) {
+void MidiPilotWidget::onAgentStepsPlanned(int firstStep, const QList<UiText> &labels) {
     if (_agentStepsWidget) {
         AgentStepsWidget *sw = static_cast<AgentStepsWidget *>(_agentStepsWidget);
-        sw->planSteps(firstStep, toolNames);
+        QStringList shown;
+        for (const UiText &label : labels)
+            shown << label.display();
+        sw->planSteps(firstStep, shown);
     }
 
     // Scroll to bottom to show all planned steps
@@ -4008,8 +4021,9 @@ void MidiPilotWidget::onAgentStepsPlanned(int firstStep, const QStringList &tool
     });
 }
 
-void MidiPilotWidget::onAgentStepStarted(int step, const QString &toolName) {
-    setStatus(QString("Agent step %1: %2...").arg(step).arg(toolName), "orange");
+void MidiPilotWidget::onAgentStepStarted(int step, const UiText &stepLabel) {
+    const QString toolName = stepLabel.display();
+    setStatus(tr("Agent step %1: %2...").arg(QString::number(step), toolName), "orange");
 
     // "Seal" the current thought block (if any) by appending a footer that
     // links it to the tool call it triggered, then drop the pointer so the
@@ -4017,7 +4031,7 @@ void MidiPilotWidget::onAgentStepStarted(int step, const QString &toolName) {
     // This makes it visually obvious which thoughts led to which step.
     if (_thoughtLabel) {
         if (_thoughtCursorTimer) _thoughtCursorTimer->stop();
-        QString footer = QStringLiteral("\n\n→ Step %1: %2").arg(step).arg(toolName);
+        QString footer = QStringLiteral("\n\n→ ") + tr("Step %1: %2").arg(QString::number(step), toolName);
         _thoughtBaseText += footer;
         _thoughtLabel->setText(_thoughtBaseText);
         // Re-style the now-finalized thought block to highlight it.
@@ -4070,19 +4084,19 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
     QString label;
     QString color;
     if (awaitsUser) {
-        label = QStringLiteral("waiting for your answer");
+        label = tr("waiting for your answer", "agent step");
         color = QStringLiteral("orange");
     } else if (success) {
-        label = QStringLiteral("OK");
+        label = tr("OK", "agent step");
         color = QStringLiteral("green");
     } else if (recoverable) {
-        label = QStringLiteral("retrying");
+        label = tr("retrying", "agent step");
         color = QStringLiteral("orange");
     } else {
-        label = QStringLiteral("failed");
+        label = tr("failed", "agent step");
         color = QStringLiteral("red");
     }
-    setStatus(QString("Step %1: %2").arg(step).arg(label), color);
+    setStatus(tr("Step %1: %2").arg(QString::number(step), label), color);
 
     // TOOLFAIL-SILENT-001: until now a rejected tool call told the MODEL why it
     // failed (the result's error/guidance fields) but told the USER only
@@ -4094,13 +4108,14 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
     if (!success) {
         const QString reason = result.value(QStringLiteral("error")).toString().trimmed();
         if (!reason.isEmpty()) {
-            QString line = QStringLiteral("\u26A0 Step %1 (%2): %3")
-                               .arg(step)
-                               .arg(toolName.isEmpty() ? QStringLiteral("tool") : toolName,
-                                    reason.left(300));
-            if (recoverable)
-                line += QStringLiteral(" - retrying with corrected instructions.");
-            addChatBubble(QStringLiteral("system"), line);
+            const QString tool = toolName.isEmpty() ? tr("tool", "a tool call without a name") : toolName;
+            //: %1 = step number, %2 = tool name, %3 = the reason the tool gave
+            const QString line = recoverable
+                ? tr("Step %1 (%2): %3 - retrying with corrected instructions.")
+                      .arg(QString::number(step), tool, reason.left(300))
+                //: %1 = step number, %2 = tool name, %3 = the reason the tool gave
+                : tr("Step %1 (%2): %3").arg(QString::number(step), tool, reason.left(300));
+            addChatBubble(QStringLiteral("system"), QString::fromUtf8("\u26A0 ") + line);
         }
     }
 
@@ -4112,15 +4127,18 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
                     || toolName == QStringLiteral("save_document_as"))) {
         const QString path = result.value(QStringLiteral("path")).toString();
         if (!path.isEmpty()) {
-            QString tail;
+            // One arg() call: a '%N' in the path stays as written.
+            QString saved;
             if (result.value(QStringLiteral("overwritten")).toBool(false)) {
-                tail = QStringLiteral(" — the file was overwritten, as you chose for this tab.");
+                saved = tr("Saved %1 — the file was overwritten, as you chose for this tab.").arg(path);
             } else if (!result.value(QStringLiteral("previousPath")).toString().isEmpty()) {
-                tail = QStringLiteral(" — the tab continues on this file, the previous file "
-                                      "is unchanged.");
+                saved = tr("Saved %1 — the tab continues on this file, the previous file "
+                           "is unchanged.").arg(path);
+            } else {
+                //: %1 = the path of the saved file
+                saved = tr("Saved %1").arg(path);
             }
-            addChatBubble(QStringLiteral("system"),
-                          QStringLiteral("\U0001F4BE Saved ") + path + tail);
+            addChatBubble(QStringLiteral("system"), QStringLiteral("\U0001F4BE ") + saved);
         }
         // The bound tab was renamed with the file: keep the per-step
         // document label current.
@@ -4136,7 +4154,7 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
         QPointer<MidiPilotWidget> self(this);
         QTimer::singleShot(700, this, [self]() {
             if (!self || !self->_isAgentRunning) return;
-            self->setStatus(QStringLiteral("Thinking\xE2\x80\xA6"), QStringLiteral("orange"));
+            self->setStatus(MidiPilotWidget::tr("Thinking\xE2\x80\xA6"), QStringLiteral("orange"));
         });
     }
 
@@ -4238,7 +4256,7 @@ void MidiPilotWidget::onAgentFinished(const UiText &finalText) {
     _stopButton->setVisible(false);
     _sendButton->setVisible(true);
 
-    setStatus("Ready", "green");
+    setStatus(tr("Ready"), "green");
     // Phase 9.9c: respect the Show-mode viewer lock when re-enabling.
     _inputField->setEnabled(!_showModeLocked);
     _sendButton->setEnabled(!_showModeLocked);
@@ -4252,13 +4270,13 @@ void MidiPilotWidget::onAgentFinished(const UiText &finalText) {
     // only when more than one document was actually bound. Titles
     // concatenated (file-name input, could contain '%N').
     if (_runDocs.size() > 1) {
+        //: %1 = the list of tab titles
         addChatBubble(QStringLiteral("system"),
-                      QStringLiteral("\u21C4 This run worked on %1 documents: ")
-                              .arg(_runDocs.size())
-                          + runDocumentLabels().join(QStringLiteral(", "))
-                          + QStringLiteral(". Undo steps live in the document "
-                                           "each edit was applied to - switch "
-                                           "to that tab to undo its steps."));
+                      QString::fromUtf8("\u21C4 ")
+                          + tr("This run worked on %n document(s): %1. Undo steps live in the document "
+                               "each edit was applied to - switch to that tab to undo its steps.",
+                               nullptr, int(_runDocs.size()))
+                                .arg(runDocumentLabels().join(QStringLiteral(", "))));
     }
     _runDocs.clear();
     _runStartFile = nullptr;
@@ -4367,25 +4385,25 @@ void MidiPilotWidget::onAgentError(const AiError &agentError) {
     _stopButton->setVisible(false);
     _sendButton->setVisible(true);
 
-    setStatus("Error", "red");
+    setStatus(tr("Error"), "red");
     // Phase 9.9c: respect the Show-mode viewer lock when re-enabling.
     _inputField->setEnabled(!_showModeLocked);
     _sendButton->setEnabled(!_showModeLocked);
     setConnectionControlsEnabled(true);
 
-    addChatBubble("system", "Agent error: " + error);
+    addChatBubble("system", tr("Agent error: %1").arg(error));
     dropRefusedAttachments(agentError);
     // v2.4.0 cross-tab: even an aborted multi-document run has already put
     // undo steps into other tabs' Protocols - same disclosure as the success
     // path so the user can find (and undo) what landed before the error.
     if (_runDocs.size() > 1) {
+        //: %1 = the list of tab titles
         addChatBubble(QStringLiteral("system"),
-                      QStringLiteral("\u21C4 This run worked on %1 documents: ")
-                              .arg(_runDocs.size())
-                          + runDocumentLabels().join(QStringLiteral(", "))
-                          + QStringLiteral(". Undo steps live in the document "
-                                           "each edit was applied to - switch "
-                                           "to that tab to undo its steps."));
+                      QString::fromUtf8("\u21C4 ")
+                          + tr("This run worked on %n document(s): %1. Undo steps live in the document "
+                               "each edit was applied to - switch to that tab to undo its steps.",
+                               nullptr, int(_runDocs.size()))
+                                .arg(runDocumentLabels().join(QStringLiteral(", "))));
     }
     _runDocs.clear();
     _runStartFile = nullptr;
@@ -4410,13 +4428,13 @@ void MidiPilotWidget::onAgentStepLimitReached(int currentStep, int maxSteps) {
     Q_UNUSED(maxSteps);
 
     QMessageBox msgBox(this);
-    msgBox.setWindowTitle("MidiPilot Agent");
-    msgBox.setText(QString("The agent has reached the step limit (%1 steps).\n\n"
-                           "The task may not be complete yet. "
-                           "Would you like to continue?").arg(currentStep));
+    msgBox.setWindowTitle(tr("MidiPilot Agent"));
+    msgBox.setText(tr("The agent has reached the step limit (%n step(s)).\n\n"
+                      "The task may not be complete yet. "
+                      "Would you like to continue?", nullptr, currentStep));
     msgBox.setIcon(QMessageBox::Question);
-    QPushButton *continueBtn = msgBox.addButton("Continue", QMessageBox::AcceptRole);
-    msgBox.addButton("Stop", QMessageBox::RejectRole);
+    QPushButton *continueBtn = msgBox.addButton(tr("Continue"), QMessageBox::AcceptRole);
+    msgBox.addButton(tr("Stop"), QMessageBox::RejectRole);
     msgBox.setDefaultButton(continueBtn);
     msgBox.exec();
 
@@ -4427,7 +4445,7 @@ void MidiPilotWidget::onAgentStepLimitReached(int currentStep, int maxSteps) {
         return;
 
     if (msgBox.clickedButton() == continueBtn) {
-        addChatBubble("system", QString("Step limit reached (%1 steps). Continuing...").arg(currentStep));
+        addChatBubble("system", tr("Step limit reached (%n step(s)). Continuing...", nullptr, currentStep));
         _agentRunner->continueRunning(maxSteps);  // Double the budget
     } else {
         _agentRunner->stopAtLimit();
@@ -4500,10 +4518,10 @@ void MidiPilotWidget::addChatBubble(const QString &role, const QString &text) {
             "QMenu::item { color: #E0E0E0; padding: 3px 14px; margin: 0px; }"
             "QMenu::item:selected { background-color: #094771; }"
             "QMenu::separator { height: 1px; background: #3F3F46; margin: 0px 6px; }");
-        QAction *copyAct = menu.addAction("Copy");
+        QAction *copyAct = menu.addAction(tr("Copy"));
         copyAct->setShortcut(QKeySequence::Copy);
         copyAct->setEnabled(bubble->hasSelectedText());
-        QAction *selectAllAct = menu.addAction("Select All");
+        QAction *selectAllAct = menu.addAction(tr("Select All"));
         QAction *chosen = menu.exec(bubble->mapToGlobal(pos));
         if (chosen == copyAct) {
             QApplication::clipboard()->setText(bubble->selectedText());
@@ -4698,7 +4716,7 @@ QJsonObject MidiPilotWidget::applyAiEdits(const QJsonObject &response, bool show
     if (!ok) {
         activeEditFile()->protocol()->endAction();
         if (showBubbles) {
-            addChatBubble("system", "Warning: Some events could not be applied.");
+            addChatBubble("system", tr("Warning: Some events could not be applied."));
         }
         result["success"] = false;
         result["error"] = QString("Some events could not be applied.");
@@ -4833,7 +4851,7 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         QString newName = response["newName"].toString();
 
         if (trackIndex < 0 || trackIndex >= activeEditFile()->numTracks() || newName.isEmpty()) {
-            if (showBubbles) addChatBubble("system", "Invalid track index or name for rename.");
+            if (showBubbles) addChatBubble("system", tr("Invalid track index or name for rename."));
             result["success"] = false;
             result["error"] = QString("Invalid track index or name for rename.");
             return result;
@@ -4852,13 +4870,13 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         int channel = response["channel"].toInt(-1);
 
         if (trackIndex < 0 || trackIndex >= activeEditFile()->numTracks()) {
-            if (showBubbles) addChatBubble("system", "Invalid track index for channel assignment.");
+            if (showBubbles) addChatBubble("system", tr("Invalid track index for channel assignment."));
             result["success"] = false;
             result["error"] = QString("Invalid track index for channel assignment.");
             return result;
         }
         if (channel < 0 || channel > 15) {
-            if (showBubbles) addChatBubble("system", "Channel must be 0-15.");
+            if (showBubbles) addChatBubble("system", tr("Channel must be 0-15."));
             result["success"] = false;
             result["error"] = QString("Channel must be 0-15.");
             return result;
@@ -4881,7 +4899,7 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         int trackIndex = response["trackIndex"].toInt(-1);
 
         if (trackIndex < 0 || trackIndex >= activeEditFile()->numTracks()) {
-            if (showBubbles) addChatBubble("system", "Invalid track index for remove.");
+            if (showBubbles) addChatBubble("system", tr("Invalid track index for remove."));
             result["success"] = false;
             result["error"] = QString("Invalid track index: %1").arg(trackIndex);
             return result;
@@ -4935,7 +4953,7 @@ QJsonObject MidiPilotWidget::applyMoveToTrack(const QJsonObject &response, bool 
 
     int targetTrackIndex = response["trackIndex"].toInt(-1);
     if (targetTrackIndex < 0 || targetTrackIndex >= activeEditFile()->numTracks()) {
-        if (showBubbles) addChatBubble("system", "Invalid target track index.");
+        if (showBubbles) addChatBubble("system", tr("Invalid target track index."));
         result["success"] = false;
         result["error"] = QString("Invalid target track index.");
         return result;
@@ -4970,7 +4988,7 @@ QJsonObject MidiPilotWidget::applyMoveToTrack(const QJsonObject &response, bool 
     }
 
     if (toMove.isEmpty()) {
-        if (showBubbles) addChatBubble("system", "No events found to move.");
+        if (showBubbles) addChatBubble("system", tr("No events found to move."));
         result["success"] = false;
         result["error"] = QString("No events found to move.");
         return result;
@@ -5122,7 +5140,7 @@ QJsonObject MidiPilotWidget::applyTimeSignatureAction(const QJsonObject &respons
     int denomActual = response["denominator"].toInt(-1);
 
     if (num <= 0 || num > 32) {
-        if (showBubbles) addChatBubble("system", "Invalid numerator (must be 1-32).");
+        if (showBubbles) addChatBubble("system", tr("Invalid numerator (must be 1-32)."));
         result["success"] = false;
         result["error"] = QString("Invalid numerator (must be 1-32).");
         return result;
@@ -5137,7 +5155,7 @@ QJsonObject MidiPilotWidget::applyTimeSignatureAction(const QJsonObject &respons
     else if (denomActual == 16) denomMidi = 4;
     else if (denomActual == 32) denomMidi = 5;
     else {
-        if (showBubbles) addChatBubble("system", "Invalid denominator (must be 1, 2, 4, 8, 16, or 32).");
+        if (showBubbles) addChatBubble("system", tr("Invalid denominator (must be 1, 2, 4, 8, 16, or 32)."));
         result["success"] = false;
         result["error"] = QString("Invalid denominator (must be 1, 2, 4, 8, 16, or 32).");
         return result;
@@ -5196,19 +5214,19 @@ QJsonObject MidiPilotWidget::applySelectAndEdit(const QJsonObject &response, boo
     QJsonArray events = response["events"].toArray();
 
     if (trackIndex < 0 || trackIndex >= activeEditFile()->numTracks()) {
-        if (showBubbles) addChatBubble("system", "Invalid track index for select_and_edit.");
+        if (showBubbles) addChatBubble("system", tr("Invalid track index for select_and_edit."));
         result["success"] = false;
         result["error"] = QString("Invalid track index for select_and_edit.");
         return result;
     }
     if (startTick < 0 || endTick < startTick) {
-        if (showBubbles) addChatBubble("system", "Invalid tick range for select_and_edit.");
+        if (showBubbles) addChatBubble("system", tr("Invalid tick range for select_and_edit."));
         result["success"] = false;
         result["error"] = QString("Invalid tick range for select_and_edit.");
         return result;
     }
     if (events.isEmpty()) {
-        if (showBubbles) addChatBubble("system", "No events provided for select_and_edit.");
+        if (showBubbles) addChatBubble("system", tr("No events provided for select_and_edit."));
         result["success"] = false;
         result["error"] = QString("No events provided for select_and_edit.");
         return result;
@@ -5281,13 +5299,13 @@ QJsonObject MidiPilotWidget::applySelectAndDelete(const QJsonObject &response, b
     int endTick = response["endTick"].toInt(-1);
 
     if (trackIndex < 0 || trackIndex >= activeEditFile()->numTracks()) {
-        if (showBubbles) addChatBubble("system", "Invalid track index for select_and_delete.");
+        if (showBubbles) addChatBubble("system", tr("Invalid track index for select_and_delete."));
         result["success"] = false;
         result["error"] = QString("Invalid track index for select_and_delete.");
         return result;
     }
     if (startTick < 0 || endTick < startTick) {
-        if (showBubbles) addChatBubble("system", "Invalid tick range for select_and_delete.");
+        if (showBubbles) addChatBubble("system", tr("Invalid tick range for select_and_delete."));
         result["success"] = false;
         result["error"] = QString("Invalid tick range for select_and_delete.");
         return result;
@@ -5510,13 +5528,12 @@ void MidiPilotWidget::dropRefusedAttachments(const AiError &error)
         }
         msg[QStringLiteral("content")] = content;
         _conversationHistory[i] = msg;
+        //: %1 = the file names
         addChatBubble(QStringLiteral("system"),
-                      removed.join(QStringLiteral(", "))
-                          + QStringLiteral(" left the conversation, so the next message can be "
-                                           "sent. Attach ")
-                          + (removed.size() > 1 ? QStringLiteral("them") : QStringLiteral("it"))
-                          + QStringLiteral(" again for a model that reads ")
-                          + (removed.size() > 1 ? QStringLiteral("them.") : QStringLiteral("it.")));
+                      tr("%n attachment(s) left the conversation, so the next message can be sent: %1. "
+                         "Attach them again for a model that reads them.",
+                         nullptr, int(removed.size()))
+                          .arg(removed.join(QStringLiteral(", "))));
         scheduleSave();
         return;
     }
@@ -5717,7 +5734,7 @@ void MidiPilotWidget::showHistoryMenu()
             for (const auto &conv : b.items) {
                 QString convId = conv.id;
                 QString convTitle = conv.title.isEmpty()
-                    ? QStringLiteral("(untitled)") : conv.title;
+                    ? tr("(untitled)") : conv.title;
 
                 QWidget *row = new QWidget(listContainer);
                 row->setStyleSheet(QString(
@@ -6026,7 +6043,8 @@ void MidiPilotWidget::loadConversation(const QString &id)
                         // keep saying so after a reload (undo lives there).
                         const QString doc = s.value(QStringLiteral("document")).toString();
                         if (!doc.isEmpty())
-                            part += QStringLiteral(" [in ") + doc + QLatin1Char(']');
+                            //: a step under a reloaded answer, %2 = the title of the tab it worked in
+                            part = tr("%1 [in %2]").arg(part, doc);
                         parts << part;
                     }
                     bool dark = Appearance::shouldUseDarkMode();
@@ -6038,7 +6056,7 @@ void MidiPilotWidget::loadConversation(const QString &id)
                                 "font-size: 11px; padding: 2px 8px; "
                                 "margin: 0 40px 4px 8px;")
                             .arg(dark ? "#888" : "#666"));
-                    stepsLbl->setText(QStringLiteral("🔧 Steps: ") + parts.join(QStringLiteral(", ")));
+                    stepsLbl->setText(QStringLiteral("🔧 ") + tr("Steps: %1").arg(parts.join(QStringLiteral(", "))));
                     _chatLayout->addWidget(stepsLbl);
                 }
             }
@@ -6166,7 +6184,7 @@ void MidiPilotWidget::loadPresetForFile(const QString &midiPath) {
     _customFileInstructions = obj[QStringLiteral("instructions")].toString();
 
     if (!_customFileInstructions.isEmpty()) {
-        addChatBubble("system", QString::fromUtf8("\xF0\x9F\x93\x8B Loaded AI preset for this file."));
+        addChatBubble("system", QString::fromUtf8("\xF0\x9F\x93\x8B ") + tr("Loaded AI preset for this file."));
     }
 }
 
@@ -6179,8 +6197,8 @@ void MidiPilotWidget::savePresetForFile() {
     QString filePath = _file->path();
     if (filePath.isEmpty()) {
         filePath = QFileDialog::getSaveFileName(
-            this, "Save AI Preset — choose MIDI file",
-            QString(), "MIDI Files (*.mid *.midi *.kar);;All Files (*)");
+            this, tr("Save AI Preset — choose MIDI file"),
+            QString(), tr("MIDI Files (*.mid *.midi *.kar);;All Files (*)"));
         if (filePath.isEmpty())
             return;
     }
@@ -6188,8 +6206,8 @@ void MidiPilotWidget::savePresetForFile() {
     // Ask for custom instructions
     bool ok = false;
     QString instructions = QInputDialog::getMultiLineText(
-        this, "Save AI Preset",
-        "Custom instructions for this file (optional):",
+        this, tr("Save AI Preset"),
+        tr("Custom instructions for this file (optional):"),
         _customFileInstructions, &ok);
     if (!ok)
         return;
@@ -6222,7 +6240,7 @@ void MidiPilotWidget::savePresetForFile() {
     QFile f(presetPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         QMessageBox::warning(this, tr("Save AI Preset"),
-            QString("Could not write preset file:\n%1").arg(presetPath));
+            tr("Could not write preset file:\n%1").arg(presetPath));
         return;
     }
 
@@ -6230,5 +6248,5 @@ void MidiPilotWidget::savePresetForFile() {
     f.close();
 
     _customFileInstructions = instructions;
-    addChatBubble("system", QString::fromUtf8("\xE2\x9C\x85 AI preset saved for this file."));
+    addChatBubble("system", QString::fromUtf8("\xE2\x9C\x85 ") + tr("AI preset saved for this file."));
 }

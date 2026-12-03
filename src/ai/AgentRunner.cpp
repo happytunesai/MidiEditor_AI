@@ -521,7 +521,7 @@ void AgentRunner::run(const QString &systemPrompt,
                       MidiPilotWidget *widget)
 {
     if (_running) {
-        emit errorOccurred(AiError::make(UiText::verbatim(QStringLiteral("Agent is already running.")),
+        emit errorOccurred(AiError::make(UiText::translate("AgentRunner", "Agent is already running."),
                                          UiErrorKind::Other));
         return;
     }
@@ -755,7 +755,7 @@ void AgentRunner::cancel()
     // and double-cleanup while we're still inside cancel().
     cleanup();
     _client->cancelRequest();
-    emit errorOccurred(AiError::make(UiText::verbatim(QStringLiteral("Agent cancelled by user.")),
+    emit errorOccurred(AiError::make(UiText::translate("AgentRunner", "Agent cancelled by user."),
                                      UiErrorKind::Cancelled));
 }
 
@@ -1061,7 +1061,7 @@ void AgentRunner::processToolCalls(const QJsonObject &assistantMessage)
 
     // Emit all planned steps with descriptive labels upfront
     int firstStep = _currentStep + 1;
-    QStringList plannedLabels;
+    QList<UiText> plannedLabels;
     for (const QJsonValue &tcVal : toolCalls) {
         QJsonObject fn = tcVal.toObject()["function"].toObject();
         QString name = fn["name"].toString();
@@ -1447,224 +1447,216 @@ QJsonObject AgentRunner::interceptSwitchDocument(const QJsonObject &args)
     return result;
 }
 
-QString AgentRunner::decorateStepLabel(const QString &label) const
+UiText AgentRunner::decorateStepLabel(const UiText &label) const
 {
     if (_boundDocTitle.isEmpty())
         return label;
-    return label + QStringLiteral(" [in ") + _boundDocTitle + QLatin1Char(']');
+    //: a step of the Agent Steps pane, %2 = the title of the tab the step works in
+    return UiText::translate("AgentRunner", "%1 [in %2]").arg(label).arg(_boundDocTitle);
 }
 
-QString AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &args)
+// The step labels of the Agent Steps pane - display only (the widget shows
+// display(); nothing compares them, nothing sends them to the model). Values
+// from the model or a file (names, queries, paths) are arg() values: UiText
+// inserts them in one pass, so a '%N' inside them stays as written.
+UiText AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &args)
 {
+    // "(dry run)" after a label that only reports what it would do.
+    auto dryRun = [](const UiText &label) {
+        //: a step label of a tool call that only reports what it would change
+        return UiText::translate("AgentRunner", "%1 (dry run)").arg(label);
+    };
+    auto eventCount = [](const QJsonObject &a) {
+        int count = a["events"].toArray().size();
+        if (count == 0) {
+            // Compact format: count semicolons + 1
+            const QString evts = a["events"].toString();
+            if (!evts.isEmpty()) count = evts.count(';') + 1;
+        }
+        return count;
+    };
+
     if (toolName == "add_instrument_track") {
         const QString name = args["name"].toString();
-        return name.isEmpty() ? QStringLiteral("New track")
-                              : QStringLiteral("New track \u2014 %1").arg(name);
+        return name.isEmpty() ? UiText::translate("AgentRunner", "New track") : UiText::translate("AgentRunner", "New track — %1").arg(name);
     }
     if (toolName == "write_passage") {
         // MidiPilot's Creator: the MIDI model writes, the user picks in the window
         const QString what = args["description"].toString();
         const int from = args["fromBar"].toInt(0);
         const int bars = args["bars"].toInt(0);
-        QString where;
-        if (from > 0 && bars > 0) where = QStringLiteral(" — bars %1-%2").arg(from).arg(from + bars - 1);
-        else if (from > 0) where = QStringLiteral(" — from bar %1").arg(from);
-        return QStringLiteral("Write%1%2 (pick a variant in the window)")
-            .arg(what.isEmpty() ? QString() : QStringLiteral(": ") + what, where);
+        if (from > 0 && bars > 0) {
+            return what.isEmpty()
+                ? UiText::translate("AgentRunner", "Write — bars %1-%2 (pick a variant in the window)").arg(from).arg(from + bars - 1)
+                : UiText::translate("AgentRunner", "Write: %1 — bars %2-%3 (pick a variant in the window)").arg(what).arg(from).arg(from + bars - 1);
+        }
+        if (from > 0) {
+            return what.isEmpty()
+                ? UiText::translate("AgentRunner", "Write — from bar %1 (pick a variant in the window)").arg(from)
+                : UiText::translate("AgentRunner", "Write: %1 — from bar %2 (pick a variant in the window)").arg(what).arg(from);
+        }
+        return what.isEmpty() ? UiText::translate("AgentRunner", "Write (pick a variant in the window)")
+                              : UiText::translate("AgentRunner", "Write: %1 (pick a variant in the window)").arg(what);
     }
     if (toolName == "create_track") {
-        QString name = args["trackName"].toString();
-        return name.isEmpty() ? QStringLiteral("Create track")
-                              : QStringLiteral("Create track \u2014 %1").arg(name);
+        const QString name = args["trackName"].toString();
+        return name.isEmpty() ? UiText::translate("AgentRunner", "Create track") : UiText::translate("AgentRunner", "Create track — %1").arg(name);
     }
     if (toolName == "insert_events") {
-        int track = args["trackIndex"].toInt(-1);
-        int count = args["events"].toArray().size();
-        if (count == 0) {
-            // Compact format: count semicolons + 1
-            QString evts = args["events"].toString();
-            if (!evts.isEmpty()) count = evts.count(';') + 1;
-        }
-        return QStringLiteral("Insert events \u2014 Track %1 (%2 events)").arg(track).arg(count);
+        const int count = eventCount(args);
+        return UiText::translate("AgentRunner", "Insert events — Track %1 (%n event(s))", nullptr, count).arg(args["trackIndex"].toInt(-1));
     }
     if (toolName == "replace_events") {
-        int track = args["trackIndex"].toInt(-1);
-        int count = args["events"].toArray().size();
-        if (count == 0) {
-            QString evts = args["events"].toString();
-            if (!evts.isEmpty()) count = evts.count(';') + 1;
-        }
-        return QStringLiteral("Replace events \u2014 Track %1 (%2 events)").arg(track).arg(count);
+        const int count = eventCount(args);
+        return UiText::translate("AgentRunner", "Replace events — Track %1 (%n event(s))", nullptr, count).arg(args["trackIndex"].toInt(-1));
     }
     if (toolName == "delete_events") {
-        int track = args["trackIndex"].toInt(-1);
-        return QStringLiteral("Delete events \u2014 Track %1").arg(track);
+        return UiText::translate("AgentRunner", "Delete events — Track %1").arg(args["trackIndex"].toInt(-1));
     }
     if (toolName == "delete_events_by_index") {
-        int n = args["indices"].toArray().size();
-        return QStringLiteral("Delete selected events \u2014 %1 by index").arg(n);
+        const int n = int(args["indices"].toArray().size());
+        return UiText::translate("AgentRunner", "Delete selected events — %n by index", nullptr, n);
     }
     if (toolName == "rename_track") {
-        int track = args["trackIndex"].toInt(-1);
-        QString name = args["newName"].toString();
-        return QStringLiteral("Rename track \u2014 Track %1 \u2192 %2").arg(track).arg(name);
+        return UiText::translate("AgentRunner", "Rename track — Track %1 → %2")
+            .arg(args["trackIndex"].toInt(-1)).arg(args["newName"].toString());
     }
     if (toolName == "set_channel") {
-        int track = args["trackIndex"].toInt(-1);
-        int ch = args["channel"].toInt(-1);
-        return QStringLiteral("Set channel \u2014 Track %1 \u2192 Ch %2").arg(track).arg(ch);
+        return UiText::translate("AgentRunner", "Set channel — Track %1 → Ch %2")
+            .arg(args["trackIndex"].toInt(-1)).arg(args["channel"].toInt(-1));
     }
     if (toolName == "remove_track") {
-        int track = args["trackIndex"].toInt(-1);
-        return QStringLiteral("Remove track \u2014 Track %1").arg(track);
+        return UiText::translate("AgentRunner", "Remove track — Track %1").arg(args["trackIndex"].toInt(-1));
     }
     if (toolName == "get_selection") {
-        return QStringLiteral("Read selection");
+        return UiText::translate("AgentRunner", "Read selection");
     }
     if (toolName == "set_tempo") {
         const int micros = args["microsecondsPerQuarter"].toInt(0);
         if (micros > 0)
-            return QStringLiteral("Set tempo \u2014 %1 \u00b5s/quarter").arg(micros);
+            return UiText::translate("AgentRunner", "Set tempo — %1 µs/quarter").arg(micros);
         const double bpm = args["bpm"].toDouble(0);
-        return bpm > 0 ? QStringLiteral("Set tempo \u2014 %1 BPM").arg(QString::number(bpm, 'g', 6))
-                       : QStringLiteral("Set tempo");
+        return bpm > 0 ? UiText::translate("AgentRunner", "Set tempo — %1 BPM").arg(QString::number(bpm, 'g', 6))
+                       : UiText::translate("AgentRunner", "Set tempo");
     }
     if (toolName == "get_timing_map") {
-        return QStringLiteral("Read timing map");
+        return UiText::translate("AgentRunner", "Read timing map");
     }
     if (toolName == "set_time_signature") {
-        int num = args["numerator"].toInt(0);
-        int den = args["denominator"].toInt(0);
-        return (num > 0 && den > 0)
-            ? QStringLiteral("Set time signature \u2014 %1/%2").arg(num).arg(den)
-            : QStringLiteral("Set time signature");
+        const int num = args["numerator"].toInt(0);
+        const int den = args["denominator"].toInt(0);
+        return (num > 0 && den > 0) ? UiText::translate("AgentRunner", "Set time signature — %1/%2").arg(num).arg(den)
+                                    : UiText::translate("AgentRunner", "Set time signature");
     }
     if (toolName == "move_events_to_track") {
-        int from = args["sourceTrackIndex"].toInt(-1);
-        int to = args["targetTrackIndex"].toInt(-1);
-        return QStringLiteral("Move events \u2014 Track %1 \u2192 Track %2").arg(from).arg(to);
+        return UiText::translate("AgentRunner", "Move events — Track %1 → Track %2")
+            .arg(args["sourceTrackIndex"].toInt(-1)).arg(args["targetTrackIndex"].toInt(-1));
     }
     if (toolName == "search_help") {
         const QString q = args["query"].toString();
-        return q.isEmpty() ? QStringLiteral("Search manual")
-                           : QStringLiteral("Search manual — \"%1\"").arg(q.left(40));
+        return q.isEmpty() ? UiText::translate("AgentRunner", "Search manual") : UiText::translate("AgentRunner", "Search manual — \"%1\"").arg(q.left(40));
     }
     if (toolName == "get_help_section") {
-        return QStringLiteral("Read manual — %1").arg(args["page"].toString());
+        return UiText::translate("AgentRunner", "Read manual — %1").arg(args["page"].toString());
     }
     if (toolName == "get_midicreator_guide") {
-        // Topic concatenated, never .arg()-substituted (model input).
-        return QStringLiteral("Read MidiCreator guide — ") + args["topic"].toString().left(40);
+        return UiText::translate("AgentRunner", "Read MidiCreator guide — %1").arg(args["topic"].toString().left(40));
     }
     if (toolName == "transpose_events") {
         const int semis = args["semitones"].toInt(0);
-        return args["foldToRange"].toBool(false)
-            ? QStringLiteral("Transpose %1%2 st + fold to C3-C6")
-                  .arg(semis > 0 ? QStringLiteral("+") : QString()).arg(semis)
-            : QStringLiteral("Transpose %1%2 st")
-                  .arg(semis > 0 ? QStringLiteral("+") : QString()).arg(semis);
+        // The signed number: "+3", "-2", "0".
+        const QString amount = (semis > 0 ? QStringLiteral("+") : QString()) + QString::number(semis);
+        //: %1 = semitones with sign (+3, -2); st = semitones
+        return args["foldToRange"].toBool(false) ? UiText::translate("AgentRunner", "Transpose %1 st + fold to C3-C6").arg(amount)
+                                                 //: %1 = semitones with sign (+3, -2); st = semitones
+                                                 : UiText::translate("AgentRunner", "Transpose %1 st").arg(amount);
     }
     if (toolName == "split_chords_to_tracks") {
-        int track = args["trackIndex"].toInt(-1);
-        return QStringLiteral("Split chords — Track %1 → voice tracks").arg(track);
+        return UiText::translate("AgentRunner", "Split chords — Track %1 → voice tracks").arg(args["trackIndex"].toInt(-1));
     }
     if (toolName == "copy_events_to_track") {
-        int from = args["sourceTrackIndex"].toInt(-1);
-        int to = args["targetTrackIndex"].toInt(-1);
-        return QStringLiteral("Copy notes — Track %1 → Track %2").arg(from).arg(to);
+        return UiText::translate("AgentRunner", "Copy notes — Track %1 → Track %2")
+            .arg(args["sourceTrackIndex"].toInt(-1)).arg(args["targetTrackIndex"].toInt(-1));
     }
     if (toolName == "convert_tempo_preserve_duration") {
         const double source = args["sourceBpm"].toDouble(0);
         const double target = args["targetBpm"].toDouble(0);
-        const bool dry = args["dryRun"].toBool(true);
-        QString label;
-        if (source > 0 && target > 0)
-            label = QStringLiteral("Convert tempo \u2014 %1 \u2192 %2 BPM").arg(source).arg(target);
-        else if (target > 0)
-            label = QStringLiteral("Convert tempo \u2014 to %1 BPM").arg(target);
-        else
-            label = QStringLiteral("Convert tempo");
-        if (dry) label += QStringLiteral(" (dry run)");
-        return label;
+        UiText label = (source > 0 && target > 0)
+            ? UiText::translate("AgentRunner", "Convert tempo — %1 → %2 BPM").arg(source).arg(target)
+            : target > 0 ? UiText::translate("AgentRunner", "Convert tempo — to %1 BPM").arg(target)
+                         : UiText::translate("AgentRunner", "Convert tempo");
+        return args["dryRun"].toBool(true) ? dryRun(label) : label;
     }
     if (toolName == "thin_tempo_map") {
-        QString label = QStringLiteral("Thin tempo map");
-        if (args["dryRun"].toBool(true)) label += QStringLiteral(" (dry run)");
-        return label;
+        const UiText label = UiText::translate("AgentRunner", "Thin tempo map");
+        return args["dryRun"].toBool(true) ? dryRun(label) : label;
     }
     if (toolName == "query_events") {
-        int track = args["trackIndex"].toInt(-1);
-        return QStringLiteral("Query events \u2014 Track %1").arg(track);
+        return UiText::translate("AgentRunner", "Query events — Track %1").arg(args["trackIndex"].toInt(-1));
     }
     if (toolName == "get_track_info") {
-        return QStringLiteral("Get track info");
+        return UiText::translate("AgentRunner", "Get track info");
     }
     if (toolName == "get_editor_state") {
-        return QStringLiteral("Get editor state");
+        return UiText::translate("AgentRunner", "Get editor state");
     }
     if (toolName == "list_documents") {
-        return QStringLiteral("List open documents");
+        return UiText::translate("AgentRunner", "List open documents");
     }
     if (toolName == "get_document_overview") {
-        return QStringLiteral("Read document overview \u2014 #%1")
-            .arg(args["documentIndex"].toInt(-1));
+        return UiText::translate("AgentRunner", "Read document overview — #%1").arg(args["documentIndex"].toInt(-1));
     }
     if (toolName == "import_tracks_from_document") {
         const int doc = args["documentIndex"].toInt(-1);
-        const int n = args["trackIndexes"].toArray().size();
-        QString label = n > 0
-            ? QStringLiteral("Import %1 track(s) \u2014 from document #%2").arg(n).arg(doc)
-            : QStringLiteral("Import tracks \u2014 from document #%1").arg(doc);
+        const int n = int(args["trackIndexes"].toArray().size());
+        const UiText label = n > 0
+            ? UiText::translate("AgentRunner", "Import %n track(s) — from document #%1", nullptr, n).arg(doc)
+            : UiText::translate("AgentRunner", "Import tracks — from document #%1").arg(doc);
         // dryRun defaults to true (STRICT-SCHEMA-001: null = true).
         const QJsonValue dry = args.value(QStringLiteral("dryRun"));
-        if (!dry.isBool() || dry.toBool())
-            label += QStringLiteral(" (dry run)");
-        return label;
+        return (!dry.isBool() || dry.toBool()) ? dryRun(label) : label;
     }
-    // v2.5.0 (Phase 51) document tools. File names are CONCATENATED, never
-    // .arg()-substituted (model/file-name input could contain '%N').
+    // v2.5.0 (Phase 51) document tools. File names are arg() values (one
+    // pass, a '%N' inside them stays as written).
     if (toolName == "save_document") {
-        return QStringLiteral("Save document");
+        return UiText::translate("AgentRunner", "Save document");
     }
     if (toolName == "save_document_as") {
         const QString name = args["name"].toString();
-        return name.isEmpty() ? QStringLiteral("Save as new file")
-                              : QStringLiteral("Save as — ") + name.left(60);
+        return name.isEmpty() ? UiText::translate("AgentRunner", "Save as new file") : UiText::translate("AgentRunner", "Save as — %1").arg(name.left(60));
     }
     if (toolName == "new_document") {
-        return QStringLiteral("New document");
+        return UiText::translate("AgentRunner", "New document");
     }
     if (toolName == "open_document") {
         const QString path = args["path"].toString();
         const QString shown = QFileInfo(QDir::fromNativeSeparators(path)).fileName();
-        return shown.isEmpty() ? QStringLiteral("Open document")
-                               : QStringLiteral("Open document — ") + shown.left(60);
+        return shown.isEmpty() ? UiText::translate("AgentRunner", "Open document") : UiText::translate("AgentRunner", "Open document — %1").arg(shown.left(60));
     }
     if (toolName == "close_document") {
-        return QStringLiteral("Close document — #%1").arg(args["documentIndex"].toInt(-1));
+        return UiText::translate("AgentRunner", "Close document — #%1").arg(args["documentIndex"].toInt(-1));
     }
     if (toolName == "switch_document") {
         // Deliberately distinct from every other step label (guard rail):
         // arrows + caps make the re-bind stand out in the steps dock.
-        return QStringLiteral("\u21C4 SWITCH DOCUMENT \u2192 #%1")
-            .arg(args["index"].toInt(-1));
+        //: written in capitals on purpose - it stands out among the other steps
+        return UiText::translate("AgentRunner", "⇄ SWITCH DOCUMENT → #%1").arg(args["index"].toInt(-1));
     }
     if (toolName == "validate_ffxiv") {
-        return QStringLiteral("Validate FFXIV constraints");
+        return UiText::translate("AgentRunner", "Validate FFXIV constraints");
     }
     if (toolName == "delete_ffxiv_collisions") {
-        return QStringLiteral("Delete colliding notes (FFXIV)");
+        return UiText::translate("AgentRunner", "Delete colliding notes (FFXIV)");
     }
     if (toolName == "setup_channel_pattern") {
-        return QStringLiteral("Setup channel pattern & guitar switches");
+        return UiText::translate("AgentRunner", "Setup channel pattern & guitar switches");
     }
     if (toolName == "convert_drums_ffxiv") {
-        int track = args["trackIndex"].toInt(-1);
-        return QStringLiteral("Convert GM drums \u2014 Track %1").arg(track);
+        return UiText::translate("AgentRunner", "Convert GM drums — Track %1").arg(args["trackIndex"].toInt(-1));
     }
     // Any other name comes from the model as written, offered or not (the
     // gate refuses it only after the step is shown): capped and cleaned.
-    return AgentToolPolicyUtil::safeToolName(toolName);
+    return UiText::verbatim(AgentToolPolicyUtil::safeToolName(toolName));
 }
 
 void AgentRunner::cleanup()

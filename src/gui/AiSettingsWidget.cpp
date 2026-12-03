@@ -89,8 +89,8 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     int row = 0;
 
     // Info box
-    layout->addWidget(createInfoBox("Configure the AI API connection for MidiPilot. "
-                                    "Select your provider, enter an API key (if required), and choose a model."),
+    layout->addWidget(createInfoBox(tr("Configure the AI API connection for MidiPilot. "
+                                       "Select your provider, enter an API key (if required), and choose a model.")),
                       row++, 0, 1, 3);
 
     layout->addWidget(separator(), row++, 0, 1, 3);
@@ -532,14 +532,14 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // Live streaming for the agent loop (Phase 25.1)
     layout->addWidget(new QLabel(tr("Live Streaming:")), row, 0);
     _streamingCheck = new QCheckBox(
-        "Stream agent responses live (text + tool-call arguments)", this);
+        tr("Stream agent responses live (text + tool-call arguments)"), this);
     _streamingCheck->setToolTip(
-        "When enabled, MidiPilot streams the AI's response token-by-token "
-        "instead of waiting for the full reply. Recommended; turn off only "
-        "if your network is flaky or your provider's SSE implementation is "
-        "buggy.\n"
-        "The ChatGPT plan always streams - OpenAI requires it for plan "
-        "requests - whatever this setting says.");
+        tr("When enabled, MidiPilot streams the AI's response token-by-token "
+           "instead of waiting for the full reply. Recommended; turn off only "
+           "if your network is flaky or your provider's SSE implementation is "
+           "buggy.\n"
+           "The ChatGPT plan always streams - OpenAI requires it for plan "
+           "requests - whatever this setting says."));
     QString streamMode = _settings->value("AI/streaming_mode", "on").toString();
     _streamingCheck->setChecked(streamMode != "off");
     layout->addWidget(_streamingCheck, row, 1, 1, 2);
@@ -552,11 +552,17 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     _contextMeasuresSpin = new QSpinBox(this);
     _contextMeasuresSpin->setRange(0, 50);
     _contextMeasuresSpin->setValue(_settings->value("AI/context_measures", 5).toInt());
-    _contextMeasuresSpin->setSuffix(" measures");
-    _contextMeasuresSpin->setSpecialValueText("Off (no surrounding context)");
-    _contextMeasuresSpin->setToolTip("Number of measures before and after the cursor to include as context.\n"
-                                     "Higher values give the AI more musical context but cost more tokens.\n"
-                                     "Set to 0 to disable surrounding context.");
+    // The unit after the number follows the number (1 measure, 2 measures).
+    auto updateMeasuresSuffix = [this](int measures) {
+        //: spin box suffix after the number of measures (with its leading space)
+        _contextMeasuresSpin->setSuffix(tr(" measure(s)", "spin box suffix", measures));
+    };
+    updateMeasuresSuffix(_contextMeasuresSpin->value());
+    connect(_contextMeasuresSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, updateMeasuresSuffix);
+    _contextMeasuresSpin->setSpecialValueText(tr("Off (no surrounding context)"));
+    _contextMeasuresSpin->setToolTip(tr("Number of measures before and after the cursor to include as context.\n"
+                                        "Higher values give the AI more musical context but cost more tokens.\n"
+                                        "Set to 0 to disable surrounding context."));
     layout->addWidget(_contextMeasuresSpin, row, 1);
 
     _contextEstimateLabel = new QLabel(this);
@@ -568,12 +574,12 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(new QLabel(tr("FFXIV Mode:")), row, 0);
     _ffxivCheck = new QCheckBox(tr("Enable FFXIV Bard Performance mode"), this);
     _ffxivCheck->setChecked(_settings->value("AI/ffxiv_mode", false).toBool());
-    _ffxivCheck->setToolTip("When enabled, MidiPilot constrains output to FFXIV Bard Performance rules:\n"
-                            "- All notes in C3-C6 (MIDI 48-84), player auto-transposes\n"
-                            "- Monophonic per track (one note at a time)\n"
-                            "- Track names must match valid instrument names\n"
-                            "- Drums are separate tonal tracks (no GM drum kit)\n"
-                            "- Each track needs its own channel with program_change at tick 0");
+    _ffxivCheck->setToolTip(tr("When enabled, MidiPilot constrains output to FFXIV Bard Performance rules:\n"
+                               "- All notes in C3-C6 (MIDI 48-84), player auto-transposes\n"
+                               "- Monophonic per track (one note at a time)\n"
+                               "- Track names must match valid instrument names\n"
+                               "- Drums are separate tonal tracks (no GM drum kit)\n"
+                               "- Each track needs its own channel with program_change at tick 0"));
     layout->addWidget(_ffxivCheck, row, 1, 1, 2);
     row++;
 
@@ -585,10 +591,10 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(_editPromptsButton, row, 1);
     _promptsStatusLabel = new QLabel(this);
     if (EditorContext::hasCustomPrompts()) {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f Custom"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f ") + tr("Custom", "system prompts: customised"));
         _promptsStatusLabel->setStyleSheet("color: green;");
     } else {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b Default"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b ") + tr("Default", "system prompts: the built-in ones"));
         _promptsStatusLabel->setStyleSheet("color: gray;");
     }
     layout->addWidget(_promptsStatusLabel, row, 2);
@@ -604,14 +610,14 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         h->setContentsMargins(0, 0, 0, 0);
         _agentLimitStepsCheck = new QCheckBox(tr("Limit steps per request"), box);
         _agentLimitStepsCheck->setChecked(AgentStepLimit::enabled(*_settings));
-        _agentLimitStepsCheck->setToolTip("Off: the Agent keeps working until the task is done - Stop in the panel\n"
-                                          "ends a run at any time. On: at the number set, the Agent asks whether\n"
-                                          "to continue.");
+        _agentLimitStepsCheck->setToolTip(tr("Off: the Agent keeps working until the task is done - Stop in the panel\n"
+                                             "ends a run at any time. On: at the number set, the Agent asks whether\n"
+                                             "to continue."));
         _agentMaxStepsSpin = new QSpinBox(box);
         _agentMaxStepsSpin->setRange(AgentStepLimit::kMinSteps, AgentStepLimit::kMaxSteps);
         _agentMaxStepsSpin->setValue(AgentStepLimit::steps(*_settings));
-        _agentMaxStepsSpin->setToolTip("Steps (rounds of tool calls) per request before the Agent asks whether\n"
-                                       "to continue (1-999).");
+        _agentMaxStepsSpin->setToolTip(tr("Steps (rounds of tool calls) per request before the Agent asks whether\n"
+                                          "to continue (1-999)."));
         _agentMaxStepsSpin->setEnabled(_agentLimitStepsCheck->isChecked());
         connect(_agentLimitStepsCheck, &QCheckBox::toggled, _agentMaxStepsSpin, &QWidget::setEnabled);
         h->addWidget(_agentLimitStepsCheck);
@@ -631,13 +637,14 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
             _settings->value("AI/existing_file_save", QStringLiteral("ask")).toString());
         _existingFileSaveCombo->setCurrentIndex(idx >= 0 ? idx : 0);
     }
+    //: the three choices are the items of this list (Ask each time / Always save a copy / Always overwrite)
     _existingFileSaveCombo->setToolTip(
-        "When MidiPilot or an MCP client saves a document you opened from a MIDI file:\n"
-        "- Ask each time: the AI asks you whether to overwrite the file or save a copy\n"
-        "  (<name>.midipilot.mid / <name>.mcp.mid); your answer counts for that tab.\n"
-        "- Always save a copy: the file stays untouched, the tab continues on the copy.\n"
-        "- Always overwrite: the file itself is saved, like Ctrl+S.\n"
-        "Other files are never overwritten by the AI.");
+        tr("When MidiPilot or an MCP client saves a document you opened from a MIDI file:\n"
+           "- Ask each time: the AI asks you whether to overwrite the file or save a copy\n"
+           "  (<name>.midipilot.mid / <name>.mcp.mid); your answer counts for that tab.\n"
+           "- Always save a copy: the file stays untouched, the tab continues on the copy.\n"
+           "- Always overwrite: the file itself is saved, like Ctrl+S.\n"
+           "Other files are never overwritten by the AI."));
     layout->addWidget(_existingFileSaveCombo, row, 1);
     row++;
 
@@ -648,7 +655,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         } else {
             // Rough estimate: ~10-30 tokens per event, ~4-16 events per measure per track
             // Conservative: ~15 tokens/event * 8 events/measure * N tracks * 2*M measures
-            _contextEstimateLabel->setText(QString::fromUtf8("\xc2\xb1%1 measures around cursor").arg(m));
+            _contextEstimateLabel->setText(tr("\xc2\xb1%n measure(s) around cursor", nullptr, m));
         }
     };
     connect(_contextMeasuresSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, updateEstimate);
@@ -662,10 +669,10 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(new QLabel(tr("Enable:")), row, 0);
     _mcpEnableCheck = new QCheckBox(tr("Start MCP server on launch"), this);
     _mcpEnableCheck->setChecked(_settings->value("MCP/enabled", false).toBool());
-    _mcpEnableCheck->setToolTip("When enabled, MidiEditor exposes its MIDI editing tools via the\n"
-                                "Model Context Protocol (MCP). Any MCP-compatible AI client\n"
-                                "(Claude Desktop, VS Code Copilot, Cursor, etc.) can connect\n"
-                                "and use the tools to edit MIDI files.");
+    _mcpEnableCheck->setToolTip(tr("When enabled, MidiEditor exposes its MIDI editing tools via the\n"
+                                   "Model Context Protocol (MCP). Any MCP-compatible AI client\n"
+                                   "(Claude Desktop, VS Code Copilot, Cursor, etc.) can connect\n"
+                                   "and use the tools to edit MIDI files."));
     connect(_mcpEnableCheck, &QCheckBox::toggled, this, [this](bool checked) {
         // Live start/stop the MCP server when checkbox changes
         if (!_mcpServer) return;
@@ -701,10 +708,10 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(new QLabel(tr("Auth Token:")), row, 0);
     _mcpTokenEdit = new QLineEdit(this);
     _mcpTokenEdit->setEchoMode(QLineEdit::Password);
-    _mcpTokenEdit->setPlaceholderText("(optional - leave empty for no auth)");
+    _mcpTokenEdit->setPlaceholderText(tr("(optional - leave empty for no auth)"));
     _mcpTokenEdit->setText(_settings->value("MCP/auth_token").toString());
-    _mcpTokenEdit->setToolTip("Optional Bearer token for authentication.\n"
-                              "If set, MCP clients must include it in the Authorization header.");
+    _mcpTokenEdit->setToolTip(tr("Optional Bearer token for authentication.\n"
+                                 "If set, MCP clients must include it in the Authorization header."));
     layout->addWidget(_mcpTokenEdit, row, 1);
 
     QPushButton *generateTokenBtn = new QPushButton(tr("Generate"), this);
@@ -719,8 +726,8 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // Copy config button
     layout->addWidget(new QLabel(tr("Client Config:")), row, 0);
     _mcpCopyConfigButton = new QPushButton(tr("Copy MCP Config to Clipboard"), this);
-    _mcpCopyConfigButton->setToolTip("Copies the JSON config snippet that MCP clients need.\n"
-                                     "Paste it into your client's MCP configuration file.");
+    _mcpCopyConfigButton->setToolTip(tr("Copies the JSON config snippet that MCP clients need.\n"
+                                        "Paste it into your client's MCP configuration file."));
     connect(_mcpCopyConfigButton, &QPushButton::clicked, this, [this]() {
         int port = _mcpPortSpin->value();
         QString token = _mcpTokenEdit->text().trimmed();
@@ -789,7 +796,7 @@ void AiSettingsWidget::updateMcpStatus() {
     _mcpEnableCheck->blockSignals(false);
 
     if (running) {
-        _mcpStatusLabel->setText(QString("Running on port %1").arg(_mcpServer->port()));
+        _mcpStatusLabel->setText(tr("Running on port %1").arg(_mcpServer->port()));
         _mcpStatusLabel->setStyleSheet("color: green;");
     } else {
         _mcpStatusLabel->setText(tr("Stopped"));
@@ -1443,7 +1450,7 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
                  QString());
     } else {
         // Custom provider — no presets, user types the model
-        addModel("(enter model name)", "");
+        addModel(tr("(enter model name)"), "");
     }
     updateStreamingBlockStatus();
 }
@@ -2309,10 +2316,10 @@ void AiSettingsWidget::onEditSystemPrompts()
 
     // Update status indicator after dialog closes
     if (EditorContext::hasCustomPrompts()) {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f Custom"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f ") + tr("Custom", "system prompts: customised"));
         _promptsStatusLabel->setStyleSheet("color: green;");
     } else {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b Default"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b ") + tr("Default", "system prompts: the built-in ones"));
         _promptsStatusLabel->setStyleSheet("color: gray;");
     }
 }

@@ -7,6 +7,15 @@
         <source>About</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Version: %1 (%2-Bit)</source>
+        <extracomment>%1 = version number, %2 = 32 or 64</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AdditionalMidiSettingsWidget</name>
@@ -75,6 +84,263 @@
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Agent is already running.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent cancelled by user.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 [in %2]</source>
+        <extracomment>a step of the Agent Steps pane, %2 = the title of the tab the step works in</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (dry run)</source>
+        <extracomment>a step label of a tool call that only reports what it would change</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New track — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write — bars %1-%2 (pick a variant in the window)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write: %1 — bars %2-%3 (pick a variant in the window)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write — from bar %1 (pick a variant in the window)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write: %1 — from bar %2 (pick a variant in the window)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write (pick a variant in the window)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Write: %1 (pick a variant in the window)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create track — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Insert events — Track %1 (%n event(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Replace events — Track %1 (%n event(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Delete events — Track %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete selected events — %n by index</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Rename track — Track %1 → %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set channel — Track %1 → Ch %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove track — Track %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set tempo — %1 µs/quarter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set tempo — %1 BPM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set tempo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read timing map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set time signature — %1/%2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Set time signature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move events — Track %1 → Track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search manual</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search manual — &quot;%1&quot;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read manual — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read MidiCreator guide — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transpose %1 st + fold to C3-C6</source>
+        <extracomment>%1 = semitones with sign (+3, -2); st = semitones</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transpose %1 st</source>
+        <extracomment>%1 = semitones with sign (+3, -2); st = semitones</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split chords — Track %1 → voice tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy notes — Track %1 → Track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert tempo — %1 → %2 BPM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert tempo — to %1 BPM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert tempo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thin tempo map</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Query events — Track %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Get track info</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Get editor state</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>List open documents</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Read document overview — #%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Import %n track(s) — from document #%1</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Import tracks — from document #%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as new file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save as — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open document</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open document — %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close document — #%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⇄ SWITCH DOCUMENT → #%1</source>
+        <extracomment>written in capitals on purpose - it stands out among the other steps</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Validate FFXIV constraints</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete colliding notes (FFXIV)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Setup channel pattern &amp; guitar switches</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert GM drums — Track %1</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -724,6 +990,306 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
         <source>⚠ %1 (Agent)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Ollama (local)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Provider profile:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Provider:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base URL:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>API Key:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Token Limit:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thinking:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable reasoning (for o-series and GPT-5.x models)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reasoning Effort:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None (no reasoning, fastest)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Low (fast, less thorough)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Medium (balanced)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>High (thorough, slower)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Extra High (most thorough)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Max (GPT-6 Astra, Claude; other models use Extra High)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Live Streaming:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Context Range:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFXIV Mode:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable FFXIV Bard Performance mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System Prompts:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit System Prompts...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the system prompt editor to customize AI behavior</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent Max Steps:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Limit steps per request</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AI saves your file:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ask each time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Always save a copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Always overwrite</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No extra context</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;MCP Server&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start MCP server on launch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Port:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>TCP port for the MCP server (localhost only).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auth Token:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Generate</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Client Config:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy MCP Config to Clipboard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied!</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Test Connection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Please enter an API key first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Testing connection...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiPilot AI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Configure the AI API connection for MidiPilot. Select your provider, enter an API key (if required), and choose a model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stream agent responses live (text + tool-call arguments)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When enabled, MidiPilot streams the AI&apos;s response token-by-token instead of waiting for the full reply. Recommended; turn off only if your network is flaky or your provider&apos;s SSE implementation is buggy.
+The ChatGPT plan always streams - OpenAI requires it for plan requests - whatever this setting says.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source> measure(s)</source>
+        <comment>spin box suffix</comment>
+        <extracomment>spin box suffix after the number of measures (with its leading space)</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Off (no surrounding context)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of measures before and after the cursor to include as context.
+Higher values give the AI more musical context but cost more tokens.
+Set to 0 to disable surrounding context.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When enabled, MidiPilot constrains output to FFXIV Bard Performance rules:
+- All notes in C3-C6 (MIDI 48-84), player auto-transposes
+- Monophonic per track (one note at a time)
+- Track names must match valid instrument names
+- Drums are separate tonal tracks (no GM drum kit)
+- Each track needs its own channel with program_change at tick 0</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <comment>system prompts: customised</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <comment>system prompts: the built-in ones</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off: the Agent keeps working until the task is done - Stop in the panel
+ends a run at any time. On: at the number set, the Agent asks whether
+to continue.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steps (rounds of tool calls) per request before the Agent asks whether
+to continue (1-999).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When MidiPilot or an MCP client saves a document you opened from a MIDI file:
+- Ask each time: the AI asks you whether to overwrite the file or save a copy
+  (&lt;name&gt;.midipilot.mid / &lt;name&gt;.mcp.mid); your answer counts for that tab.
+- Always save a copy: the file stays untouched, the tab continues on the copy.
+- Always overwrite: the file itself is saved, like Ctrl+S.
+Other files are never overwritten by the AI.</source>
+        <extracomment>the three choices are the items of this list (Ask each time / Always save a copy / Always overwrite)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>±%n measure(s) around cursor</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>When enabled, MidiEditor exposes its MIDI editing tools via the
+Model Context Protocol (MCP). Any MCP-compatible AI client
+(Claude Desktop, VS Code Copilot, Cursor, etc.) can connect
+and use the tools to edit MIDI files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(optional - leave empty for no auth)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Optional Bearer token for authentication.
+If set, MCP clients must include it in the Authorization header.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copies the JSON config snippet that MCP clients need.
+Paste it into your client&apos;s MCP configuration file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running on port %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(enter model name)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AnthropicMessages</name>
@@ -749,6 +1315,64 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
     </message>
     <message>
         <source>Claude produced a tool call with invalid JSON arguments (%1) - usually because one call tried to write too much at once.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>Appearance</name>
+    <message>
+        <source>Default</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rainbow</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Neon</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fire</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ocean</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pastel</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sakura</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AMOLED</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Emerald</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Punk</source>
+        <comment>colour preset</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unknown</source>
+        <comment>colour preset</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -805,6 +1429,150 @@ Your current file will be saved and reopened automatically.</source>
     </message>
     <message>
         <source>Later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System (Auto)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Light</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Classic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sakura</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AMOLED</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Material Dark</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiEditor AI (Default)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Application Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strip Style</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight between octaves</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight notes by keys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Highlight alternatively</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Event Opacity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show C3/C6 Range Lines</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth Playback Scrolling</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Program Change Markers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Control Change Markers</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show Text/Marker Events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-show Lyric Timeline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lyric Color Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fixed Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lyric Block Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Marker Color Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By Track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By Channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel Colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track Colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset Colors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>General Events (affecting all channels)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2888,6 +3656,10 @@ Files will be saved to the soundfonts folder.</source>
     </message>
     <message>
         <source>The entered type refers to known Meta Event (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5331,6 +6103,334 @@ Code: %1
     </message>
     <message>
         <source>The languages folder %1 cannot be created.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>LayoutSettingsWidget</name>
+    <message>
+        <source>%1 (Essential)</source>
+        <extracomment>%1 = the name of a toolbar action that cannot be removed</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Customize Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable Customize Toolbar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable this to customize individual actions and their order. When disabled, uses ideal default layouts.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toolbar Layout</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Single row (compact)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double row (larger icons with text)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toolbar Icon Size:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Toolbar Actions (drag to reorder):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Row 1:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Row 2:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard Tool</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Single</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select Box</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>--- Separator ---</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Note</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glue Notes (Same Channel)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glue Notes (All Channels)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scissors</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Overlaps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back to Begin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back Marker</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Record</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Forward Marker</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metronome</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Align Left</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Equalize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Align Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom Horizontal In</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom Horizontal Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom Vertical In</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zoom Vertical Out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock Screen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quantize</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Magnet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MIDI Thru</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measure</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time Signature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move All Directions</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Left/Right</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Up/Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Size Change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MIDI Panic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transpose Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transpose Up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transpose Down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Explode Chords to Tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split Channels to Tracks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fix X|V Channels</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFXIV Drum Split</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check FFXIV Playability</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MIDI Visualizer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lyric Visualizer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MCP Server</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFXIV SoundFont Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C64 SoundFont Mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C64 Engine Switch (SF2/EMU)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFXIV Voice Gauge</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cursor Time</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiPilot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Song Plan</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiCreator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcribe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Monitor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Undo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Redo</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8285,6 +9385,23 @@ This action can be undone with Ctrl+Z.</source>
         <comment>verb: thin out the tempo map</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Single mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Free-hand mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Line mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Action not yet implemented: %1</source>
+        <extracomment>%1 = the identifier of an unknown toolbar action</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -10515,6 +11632,53 @@ Nobody: no token is sent and the runs are anonymous.</source>
     </message>
 </context>
 <context>
+    <name>MidiPilotAuth</name>
+    <message>
+        <source>Using ChatGPT plan - &lt;a href=&quot;%1&quot;&gt;Manage usage&lt;/a&gt;</source>
+        <extracomment>%1 = an internal link target - keep the &lt;a href=&quot;%1&quot;&gt; markup as it is</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan limit reached - &lt;a href=&quot;%1&quot;&gt;Manage usage&lt;/a&gt;</source>
+        <extracomment>%1 = an internal link target - keep the &lt;a href=&quot;%1&quot;&gt; markup as it is</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT sign-in needed - &lt;a href=&quot;%1&quot;&gt;Sign in&lt;/a&gt;</source>
+        <extracomment>%1 = an internal link target - keep the &lt;a href=&quot;%1&quot;&gt; markup as it is</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan not available - &lt;a href=&quot;%1&quot;&gt;Settings&lt;/a&gt;</source>
+        <extracomment>%1 = an internal link target - keep the &lt;a href=&quot;%1&quot;&gt; markup as it is</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Using API key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Local endpoint</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your ChatGPT plan&apos;s usage for MidiEditor AI is used up for now.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This ChatGPT account or workspace can&apos;t use its plan in MidiEditor AI. Check your plan, or ask your workspace admin.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your ChatGPT sign-in has expired. Sign in again to keep using your plan.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiPilot now uses your OpenAI API key - requests are billed to your API account. This applies from your next request; nothing was resent.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MidiPilotWidget</name>
     <message>
         <source>The running request was stopped because you signed out of ChatGPT.</source>
@@ -10951,6 +12115,719 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         <source>⚠ %1 (Agent)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>No file loaded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Welcome to MidiPilot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Chat — clear current conversation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Creator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent (PR)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Send</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop Agent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save AI Preset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No file is currently open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - waiting for your answer</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - retrying</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - failed</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent Steps</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steps (%1/%2)</source>
+        <extracomment>header of the Agent Steps pane: %1 steps done of %2</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent self-healing retry %1/%2: %3</source>
+        <extracomment>%1 = attempt, %2 = most attempts, %3 = the error</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Retrying (%1/%2)...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ask MidiPilot... (Enter to send, Shift+Enter for newline)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Attach files - pictures, PDFs, text files and more
+(you can also drop them on the panel or paste a screenshot)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Token usage: last request | session total
+Scissors icon (✂) = output token limit active</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Counting notes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Analyzing chord progressions...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tuning virtual instruments...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Checking harmony...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Crunching MIDI data...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polishing melodies...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transposing stuff...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Quantizing to the grid...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calculating optimal velocity...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Arranging voices...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warming up the synths...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Double-checking the time signature...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choosing the perfect octave...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Resolving dissonances...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fine-tuning dynamics...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mixing channels...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Balancing frequencies...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Aligning staccatos...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Calibrating the sustain pedal...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stacking harmonics...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adding musical rizz...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Making it slap...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adding groove...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vibing with the tempo...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Generating fresh bars...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dropping the beat...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cooking up a masterpiece...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sprinkling reverb...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rolling out the red carpet for notes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turning it up to eleven...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Making the bass go brrrr...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Yeeting bad notes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adding extra sauce...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Putting the lit in polyphonic literature...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Achieving maximum bop...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Composing like it&apos;s 1791...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channeling inner Mozart...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Consulting the music theory gods...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Summoning the ghost of Beethoven...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Asking Bach for permission...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Borrowing Chopin&apos;s left hand...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Debussy would be proud...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vivaldi called, he wants his tempo back...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Defragmenting the MIDI bus...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reticulating musical splines...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Converting feelings to hex...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compiling emotions into bytecode...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Running notes through the algorithm...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Optimizing semibreve throughput...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Garbage-collecting unused rests...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allocating memory for vibes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Teaching the AI to feel rhythm...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bribing the metronome...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Negotiating with middle C...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convincing the sharps to be natural...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Apologizing to the neighbors...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hiding the wrong notes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pretending to know music theory...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Googling what a fermata is...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Telling the rests to be patient...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Feeding the MIDI hamster...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enable FFXIV Bard Performance mode — constrains output to game rules
+(C3-C6 range, monophonic, max 8 tracks, FFXIV instrument names)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>off</source>
+        <comment>reasoning effort, short</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>low</source>
+        <comment>reasoning effort, short</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>med</source>
+        <comment>reasoning effort, short for medium</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>high</source>
+        <comment>reasoning effort, short</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>xhigh</source>
+        <comment>reasoning effort, short for extra high</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>max</source>
+        <comment>reasoning effort, short for maximum</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiPilot Settings...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save AI preset for this file...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not configured</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ch %1</source>
+        <comment>channel, short</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measure %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <extracomment>number of selected events</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>New Chat</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start a new conversation?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This will clear the current chat history and token counters.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; is too large to attach.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>≈ %Ln token(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Processing...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent running...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Model does not support tools</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not during a live session</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Note: Sending %1 surrounding events (~%2 tokens). Consider reducing the context range in Settings if responses are slow.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Actions applied.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Done.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Response was truncated (output too large for Simple mode). Switch to **Agent** mode for complex compositions — it handles multi-step work like creating 8-track FFXIV songs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Composing actions…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Self-healing retry %1/%2: %3</source>
+        <extracomment>%1 = attempt, %2 = most attempts, %3 = the error</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (after %n retry attempt(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Switched to &apos;%1&apos; — the agent now reads and edits that tab. The view stays here; from now on its edits (and their undo steps) are in &apos;%1&apos;.</source>
+        <extracomment>%1 = the title of the tab (twice)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(closed document)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent step %1: %2...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>waiting for your answer</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>OK</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>retrying</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>failed</source>
+        <comment>agent step</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>tool</source>
+        <comment>a tool call without a name</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step %1 (%2): %3 - retrying with corrected instructions.</source>
+        <extracomment>%1 = step number, %2 = tool name, %3 = the reason the tool gave</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Step %1 (%2): %3</source>
+        <extracomment>%1 = step number, %2 = tool name, %3 = the reason the tool gave</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 — the file was overwritten, as you chose for this tab.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1 — the tab continues on this file, the previous file is unchanged.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Saved %1</source>
+        <extracomment>%1 = the path of the saved file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thinking…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>This run worked on %n document(s): %1. Undo steps live in the document each edit was applied to - switch to that tab to undo its steps.</source>
+        <extracomment>%1 = the list of tab titles</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Agent error: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MidiPilot Agent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>The agent has reached the step limit (%n step(s)).
+
+The task may not be complete yet. Would you like to continue?</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Step limit reached (%n step(s)). Continuing...</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Warning: Some events could not be applied.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid track index or name for rename.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid track index for channel assignment.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel must be 0-15.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid track index for remove.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid target track index.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No events found to move.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid numerator (must be 1-32).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid denominator (must be 1, 2, 4, 8, 16, or 32).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid track index for select_and_edit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid tick range for select_and_edit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No events provided for select_and_edit.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid track index for select_and_delete.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid tick range for select_and_delete.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n attachment(s) left the conversation, so the next message can be sent: %1. Attach them again for a model that reads them.</source>
+        <extracomment>%1 = the file names</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>(untitled)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 [in %2]</source>
+        <extracomment>a step under a reloaded answer, %2 = the title of the tab it worked in</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steps: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loaded AI preset for this file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save AI Preset — choose MIDI file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MIDI Files (*.mid *.midi *.kar);;All Files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom instructions for this file (optional):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write preset file:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AI preset saved for this file.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MidiSettingsWidget</name>
@@ -11162,6 +13039,10 @@ Please check your audio setup.</source>
     </message>
     <message>
         <source>FluidSynth (Built-in Synthesizer)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Midi I/O</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -13417,6 +15298,14 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
         <source>%1 (copy)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>OpenAI (ChatGPT plan)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>RecordDialog</name>
@@ -15352,6 +17241,147 @@ Notes keep their original track assignment.</source>
     </message>
 </context>
 <context>
+    <name>SystemPromptDialog</name>
+    <message>
+        <source>Load Default</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore the hardcoded default for the current tab</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export to JSON</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save all prompts to a JSON file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import from JSON</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Load prompts from a JSON file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset All to Defaults</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Restore all prompts to hardcoded defaults and delete the JSON file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to Defaults</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Validation Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Save Failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System Prompt Editor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Simple</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Agent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>FFXIV Compact</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Custom prompts active from: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Using hardcoded default prompts. Edit and save to create a custom system_prompts.json.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This will restore all prompts to hardcoded defaults and delete the custom JSON file.
+
+Continue?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reset to defaults. Custom prompts file removed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export System Prompts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>JSON Files (*.json)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write to:
+%1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exported to: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import System Prompts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imported from: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not load the JSON file. Make sure it has:
+- Valid JSON syntax
+- &quot;version&quot;: 1
+- &quot;prompts&quot; object with prompt keys</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All prompts must be non-empty. Use &apos;Load Default&apos; to restore a default prompt.</source>
+        <extracomment>&apos;Load Default&apos; is the button of this dialog</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not write to:
+%1
+
+Check file permissions.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TempoConversionDialog</name>
     <message>
         <source>Convert Tempo (Preserve Duration)</source>
@@ -15498,6 +17528,54 @@ Duration: %2 → %3</source>
         <source>Edit Tempo</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>&lt;h3&gt;Edit Tempo&lt;/h3&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Smooth Transition</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beats (Quarters) per Minute:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Starting From:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Tempo:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Curve:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ease-in (gentle start)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ease-out (gentle end)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>S-curve (gentle start and end)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TempoMapThinner</name>
@@ -15591,6 +17669,50 @@ Right-click: cycle colour theme.</source>
     <name>TimeSignatureDialog</name>
     <message>
         <source>Change Meter</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;h3&gt;Edit Time Signature&lt;/h3&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of Beats:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beat Type:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use new Time Signature...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>... Until End of Song</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>... Until Next Time Signature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Error</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cannot read input field for number of beats.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The next Time Signature Event would not be on Downbeat.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

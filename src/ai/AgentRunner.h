@@ -137,14 +137,17 @@ public:
 
 signals:
     /**
-     * \brief Emitted with all tool names from a batch before any are executed.
+     * \brief Emitted with the step labels of a batch before any tool runs.
+     *
+     * The labels are display only (the steps pane shows display()).
      */
-    void stepsPlanned(int firstStep, const QStringList &toolNames);
+    void stepsPlanned(int firstStep, const QList<UiText> &labels);
 
     /**
-     * \brief Emitted when beginning to execute a tool call.
+     * \brief Emitted when beginning to execute a tool call, with its step
+     *        label (display only).
      */
-    void stepStarted(int stepNumber, const QString &toolName);
+    void stepStarted(int stepNumber, const UiText &label);
 
     /**
      * \brief Emitted after a tool call finishes.
@@ -208,7 +211,7 @@ private:
      */
     bool finishToolCall(const QString &toolCallId, const QString &toolName,
                         const QJsonObject &args, const QJsonObject &result);
-    static QString buildStepLabel(const QString &toolName, const QJsonObject &args);
+    static UiText buildStepLabel(const QString &toolName, const QJsonObject &args);
 
     /**
      * \brief v2.4.0 cross-tab: appends " [in <tab title>]" to a step label
@@ -216,7 +219,7 @@ private:
      *        started on, so the steps dock says where each edit (and its undo
      *        step) landed. Empty-suffix (= no-op) on the origin document.
      */
-    QString decorateStepLabel(const QString &label) const;
+    UiText decorateStepLabel(const UiText &label) const;
 
     /**
      * \brief v2.4.0 cross-tab: handles a `switch_document` tool call BEFORE

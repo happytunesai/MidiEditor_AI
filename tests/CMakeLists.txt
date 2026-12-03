@@ -2194,6 +2194,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/chatgpt_auth_tests.cmake OPTIONAL)
 # The pure rules of the MidiPilot panel for the OpenAI auth switch (header-only helpers).
 add_executable(test_midipilot_auth_helpers
     test_midipilot_auth_helpers.cpp
+    ../src/UiText.cpp # the indicator and banner texts are UiText
 )
 target_include_directories(test_midipilot_auth_helpers PRIVATE ../src ../src/gui ../src/ai)
 target_link_libraries(test_midipilot_auth_helpers PRIVATE

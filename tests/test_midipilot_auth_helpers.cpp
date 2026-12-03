@@ -11,6 +11,8 @@
  *   - picking a mode that cannot work yet opens Settings instead of switching;
  *   - the billing indicator for every state, with Manage usage where it applies;
  *   - the limit banner offers the API key only when one is stored.
+ * The texts are UiText: the checks read english() (the wording), and one
+ * check shows display() goes through the installed translator.
  * Pure Qt Core.
  */
 
@@ -20,6 +22,7 @@
 #include <QTemporaryDir>
 
 #include "../src/gui/MidiPilotAuthHelpers.h"
+#include "support/ScramblingTranslator.h"
 
 using namespace MidiPilotAuth;
 
@@ -40,6 +43,7 @@ private slots:
     void billingTextLinks();
     void bannerActions();
     void bannerTexts();
+    void textsDisplayTranslated();
 };
 
 void TestMidiPilotAuthHelpers::deferReload_data()
@@ -212,21 +216,24 @@ void TestMidiPilotAuthHelpers::billing()
 
 void TestMidiPilotAuthHelpers::billingTextLinks()
 {
-    const QString plan = billingText(Billing::Plan);
+    const QString plan = billingText(Billing::Plan).english();
     QVERIFY(plan.startsWith(QStringLiteral("Using ChatGPT plan")));
     QVERIFY(plan.contains(manageUsageLink()));
-    QVERIFY(billingText(Billing::PlanPaused).contains(manageUsageLink()));
-    QVERIFY(billingText(Billing::PlanSignIn).contains(signInLink()));
-    QVERIFY(billingText(Billing::NotEligible).contains(signInLink()));
-    QCOMPARE(billingText(Billing::ApiKey), QStringLiteral("Using API key"));
-    QCOMPARE(billingText(Billing::Local), QStringLiteral("Local endpoint"));
+    QVERIFY(billingText(Billing::PlanPaused).english().contains(manageUsageLink()));
+    QVERIFY(billingText(Billing::PlanSignIn).english().contains(signInLink()));
+    QVERIFY(billingText(Billing::NotEligible).english().contains(signInLink()));
+    QCOMPARE(billingText(Billing::ApiKey).english(), QStringLiteral("Using API key"));
+    QCOMPARE(billingText(Billing::Local).english(), QStringLiteral("Local endpoint"));
+    // The shown text keeps the link target too (it is a value, not translated).
+    QVERIFY(billingText(Billing::Plan).display().contains(manageUsageLink()));
+    QVERIFY(billingText(Billing::PlanSignIn).display().contains(signInLink()));
     // The links are internal: the panel maps them, nothing is opened as given.
     QVERIFY(manageUsageLink().startsWith(QStringLiteral("midipilot:")));
     QVERIFY(signInLink().startsWith(QStringLiteral("midipilot:")));
     // No invented figures: the indicator never carries a number.
     for (Billing b : {Billing::Plan, Billing::PlanPaused, Billing::PlanSignIn,
                       Billing::NotEligible, Billing::ApiKey, Billing::Local}) {
-        const QString t = billingText(b);
+        const QString t = billingText(b).english();
         for (const QChar c : t)
             QVERIFY2(!c.isDigit(), qPrintable(t));
     }
@@ -266,15 +273,31 @@ void TestMidiPilotAuthHelpers::bannerActions()
 
 void TestMidiPilotAuthHelpers::bannerTexts()
 {
-    QVERIFY(!bannerText(ChatGpt::PlanEvent::LimitReached).isEmpty());
-    QVERIFY(!bannerText(ChatGpt::PlanEvent::NotEligible).isEmpty());
-    QVERIFY(!bannerText(ChatGpt::PlanEvent::ReauthRequired).isEmpty());
-    QVERIFY(bannerText(ChatGpt::PlanEvent::Resumed).isEmpty());
+    QVERIFY(!bannerText(ChatGpt::PlanEvent::LimitReached).english().isEmpty());
+    QVERIFY(!bannerText(ChatGpt::PlanEvent::NotEligible).english().isEmpty());
+    QVERIFY(!bannerText(ChatGpt::PlanEvent::ReauthRequired).english().isEmpty());
+    QVERIFY(bannerText(ChatGpt::PlanEvent::Resumed).english().isEmpty());
     // The explicit switch says where the bill goes and that nothing was resent.
-    const QString sw = switchedToApiKeyText();
+    const QString sw = switchedToApiKeyText().english();
     QVERIFY(sw.contains(QStringLiteral("API key")));
     QVERIFY(sw.contains(QStringLiteral("billed")));
     QVERIFY(sw.contains(QStringLiteral("next request")));
+}
+
+void TestMidiPilotAuthHelpers::textsDisplayTranslated()
+{
+    ScopedScrambling scrambling;
+    QVERIFY(scrambling.installed());
+    // english() keeps the wording whatever language is installed...
+    QCOMPARE(billingText(Billing::ApiKey).english(), QStringLiteral("Using API key"));
+    QVERIFY(switchedToApiKeyText().english().startsWith(QStringLiteral("MidiPilot now uses")));
+    // ...display() is the translated text, with the link target as a value.
+    QCOMPARE(billingText(Billing::ApiKey).display(), ScramblingTranslator::scramble(QStringLiteral("Using API key")));
+    const QString shown = billingText(Billing::Plan).display();
+    QVERIFY2(shown.startsWith(ScramblingTranslator::scramble(QStringLiteral("Using ChatGPT plan"))), qPrintable(shown));
+    QVERIFY2(shown.contains(manageUsageLink()), qPrintable(shown));
+    QCOMPARE(bannerText(ChatGpt::PlanEvent::ReauthRequired).display(),
+             ScramblingTranslator::scramble(bannerText(ChatGpt::PlanEvent::ReauthRequired).english()));
 }
 
 QTEST_GUILESS_MAIN(TestMidiPilotAuthHelpers)

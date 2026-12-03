@@ -4,6 +4,7 @@
 #include <QSettings>
 #include <QString>
 
+#include "../UiText.h"
 #include "../ai/AiProviderIds.h"
 #include "../ai/ChatGptCredentials.h"
 
@@ -134,25 +135,32 @@ inline Billing billingFor(const QString &provider, bool keyRequired, bool planRe
 inline QString manageUsageLink() { return QStringLiteral("midipilot:manage-usage"); }
 inline QString signInLink() { return QStringLiteral("midipilot:sign-in"); }
 
-/// Rich text of the always-visible indicator.
-inline QString billingText(Billing b) {
-    const QString manage =
-        QStringLiteral(" - <a href=\"%1\">Manage usage</a>").arg(manageUsageLink());
+/// Rich text of the always-visible indicator (the panel shows display(); the
+/// link targets are values, never part of the translated text).
+inline UiText billingText(Billing b) {
     switch (b) {
     case Billing::Plan:
-        return QStringLiteral("Using ChatGPT plan") + manage;
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "Using ChatGPT plan - <a href=\"%1\">Manage usage</a>")
+            .arg(manageUsageLink());
     case Billing::PlanPaused:
-        return QStringLiteral("ChatGPT plan limit reached") + manage;
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "ChatGPT plan limit reached - <a href=\"%1\">Manage usage</a>")
+            .arg(manageUsageLink());
     case Billing::PlanSignIn:
-        return QStringLiteral("ChatGPT sign-in needed - <a href=\"%1\">Sign in</a>").arg(signInLink());
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "ChatGPT sign-in needed - <a href=\"%1\">Sign in</a>")
+            .arg(signInLink());
     case Billing::NotEligible:
-        return QStringLiteral("ChatGPT plan not available - <a href=\"%1\">Settings</a>").arg(signInLink());
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "ChatGPT plan not available - <a href=\"%1\">Settings</a>")
+            .arg(signInLink());
     case Billing::ApiKey:
-        return QStringLiteral("Using API key");
+        return UiText::translate("MidiPilotAuth", "Using API key");
     case Billing::Local:
-        return QStringLiteral("Local endpoint");
+        return UiText::translate("MidiPilotAuth", "Local endpoint");
     }
-    return QString();
+    return UiText::verbatim(QString());
 }
 
 // --- the limit banner -----------------------------------------------------
@@ -196,25 +204,28 @@ inline BannerActions bannerActionsFor(ChatGpt::PlanEvent event, bool hasOpenAiKe
     return a;
 }
 
-/// Headline of the banner.
-inline QString bannerText(ChatGpt::PlanEvent event) {
+/// Headline of the banner (empty for the events without a banner).
+inline UiText bannerText(ChatGpt::PlanEvent event) {
     switch (event) {
     case ChatGpt::PlanEvent::LimitReached:
-        return QStringLiteral("Your ChatGPT plan's usage for MidiEditor AI is used up for now.");
+        return UiText::translate("MidiPilotAuth", "Your ChatGPT plan's usage for MidiEditor AI is used up for now.");
     case ChatGpt::PlanEvent::NotEligible:
-        return QStringLiteral("This ChatGPT account or workspace can't use its plan in MidiEditor AI. "
-                              "Check your plan, or ask your workspace admin.");
+        return UiText::translate("MidiPilotAuth",
+                                 "This ChatGPT account or workspace can't use its plan in MidiEditor AI. "
+                                 "Check your plan, or ask your workspace admin.");
     case ChatGpt::PlanEvent::ReauthRequired:
-        return QStringLiteral("Your ChatGPT sign-in has expired. Sign in again to keep using your plan.");
+        return UiText::translate("MidiPilotAuth",
+                                 "Your ChatGPT sign-in has expired. Sign in again to keep using your plan.");
     default:
-        return QString();
+        return UiText::verbatim(QString());
     }
 }
 
 /// Confirmation after "Use API key instead" - the switch is explicit and says so.
-inline QString switchedToApiKeyText() {
-    return QStringLiteral("MidiPilot now uses your OpenAI API key - requests are billed to your "
-                          "API account. This applies from your next request; nothing was resent.");
+inline UiText switchedToApiKeyText() {
+    return UiText::translate("MidiPilotAuth",
+                             "MidiPilot now uses your OpenAI API key - requests are billed to your "
+                             "API account. This applies from your next request; nothing was resent.");
 }
 
 } // namespace MidiPilotAuth

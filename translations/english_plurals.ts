@@ -10,6 +10,34 @@
             <numerusform>%1 (after %n retry attempts)</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Insert events — Track %1 (%n event(s))</source>
+        <translation>
+            <numerusform>Insert events — Track %1 (%n event)</numerusform>
+            <numerusform>Insert events — Track %1 (%n events)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Replace events — Track %1 (%n event(s))</source>
+        <translation>
+            <numerusform>Replace events — Track %1 (%n event)</numerusform>
+            <numerusform>Replace events — Track %1 (%n events)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Delete selected events — %n by index</source>
+        <translation>
+            <numerusform>Delete selected events — %n by index</numerusform>
+            <numerusform>Delete selected events — %n by index</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Import %n track(s) — from document #%1</source>
+        <translation>
+            <numerusform>Import %n track — from document #%1</numerusform>
+            <numerusform>Import %n tracks — from document #%1</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -42,6 +70,22 @@
         <translation>
             <numerusform>%n day ago</numerusform>
             <numerusform>%n days ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source> measure(s)</source>
+        <comment>spin box suffix</comment>
+        <extracomment>spin box suffix after the number of measures (with its leading space)</extracomment>
+        <translation>
+            <numerusform> measure</numerusform>
+            <numerusform> measures</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>±%n measure(s) around cursor</source>
+        <translation>
+            <numerusform>±%n measure around cursor</numerusform>
+            <numerusform>±%n measures around cursor</numerusform>
         </translation>
     </message>
 </context>
@@ -1185,6 +1229,64 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         <translation>
             <numerusform>%n msg</numerusform>
             <numerusform>%n msgs</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n selected</source>
+        <extracomment>number of selected events</extracomment>
+        <translation>
+            <numerusform>%n selected</numerusform>
+            <numerusform>%n selected</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>≈ %Ln token(s)</source>
+        <translation>
+            <numerusform>≈ %Ln token</numerusform>
+            <numerusform>≈ %Ln tokens</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 (after %n retry attempt(s))</source>
+        <translation>
+            <numerusform>%1 (after %n retry attempt)</numerusform>
+            <numerusform>%1 (after %n retry attempts)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>This run worked on %n document(s): %1. Undo steps live in the document each edit was applied to - switch to that tab to undo its steps.</source>
+        <extracomment>%1 = the list of tab titles</extracomment>
+        <translation>
+            <numerusform>This run worked on %n document: %1. Undo steps live in the document each edit was applied to - switch to that tab to undo its steps.</numerusform>
+            <numerusform>This run worked on %n documents: %1. Undo steps live in the document each edit was applied to - switch to that tab to undo its steps.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>The agent has reached the step limit (%n step(s)).
+
+The task may not be complete yet. Would you like to continue?</source>
+        <translation>
+            <numerusform>The agent has reached the step limit (%n step).
+
+The task may not be complete yet. Would you like to continue?</numerusform>
+            <numerusform>The agent has reached the step limit (%n steps).
+
+The task may not be complete yet. Would you like to continue?</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Step limit reached (%n step(s)). Continuing...</source>
+        <translation>
+            <numerusform>Step limit reached (%n step). Continuing...</numerusform>
+            <numerusform>Step limit reached (%n steps). Continuing...</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n attachment(s) left the conversation, so the next message can be sent: %1. Attach them again for a model that reads them.</source>
+        <extracomment>%1 = the file names</extracomment>
+        <translation>
+            <numerusform>%n attachment left the conversation, so the next message can be sent: %1. Attach it again for a model that reads it.</numerusform>
+            <numerusform>%n attachments left the conversation, so the next message can be sent: %1. Attach them again for a model that reads them.</numerusform>
         </translation>
     </message>
 </context>

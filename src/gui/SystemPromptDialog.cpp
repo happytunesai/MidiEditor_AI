@@ -19,7 +19,7 @@
 SystemPromptDialog::SystemPromptDialog(QWidget *parent)
     : QDialog(parent)
 {
-    setWindowTitle("System Prompt Editor");
+    setWindowTitle(tr("System Prompt Editor"));
     resize(800, 600);
 
     auto *mainLayout = new QVBoxLayout(this);
@@ -32,11 +32,11 @@ SystemPromptDialog::SystemPromptDialog(QWidget *parent)
 
     _simpleEdit = new QPlainTextEdit(this);
     _simpleEdit->setFont(monoFont);
-    _tabs->addTab(_simpleEdit, "Simple");
+    _tabs->addTab(_simpleEdit, tr("Simple"));
 
     _agentEdit = new QPlainTextEdit(this);
     _agentEdit->setFont(monoFont);
-    _tabs->addTab(_agentEdit, "Agent");
+    _tabs->addTab(_agentEdit, tr("Agent"));
 
     _ffxivEdit = new QPlainTextEdit(this);
     _ffxivEdit->setFont(monoFont);
@@ -44,7 +44,7 @@ SystemPromptDialog::SystemPromptDialog(QWidget *parent)
 
     _ffxivCompactEdit = new QPlainTextEdit(this);
     _ffxivCompactEdit->setFont(monoFont);
-    _tabs->addTab(_ffxivCompactEdit, "FFXIV Compact");
+    _tabs->addTab(_ffxivCompactEdit, tr("FFXIV Compact"));
 
     mainLayout->addWidget(_tabs);
 
@@ -72,11 +72,12 @@ SystemPromptDialog::SystemPromptDialog(QWidget *parent)
     _statusLabel = new QLabel(this);
     _statusLabel->setWordWrap(true);
     if (EditorContext::hasCustomPrompts()) {
-        _statusLabel->setText(QString::fromUtf8("\u2139 Custom prompts active from: %1")
-                              .arg(EditorContext::customPromptsPath()));
+        _statusLabel->setText(QString::fromUtf8("\u2139 ")
+                              + tr("Custom prompts active from: %1").arg(EditorContext::customPromptsPath()));
     } else {
-        _statusLabel->setText(QString::fromUtf8("\u2139 Using hardcoded default prompts. "
-                              "Edit and save to create a custom system_prompts.json."));
+        _statusLabel->setText(QString::fromUtf8("\u2139 ")
+                              + tr("Using hardcoded default prompts. "
+                                   "Edit and save to create a custom system_prompts.json."));
     }
     mainLayout->addWidget(_statusLabel);
 
@@ -130,7 +131,7 @@ void SystemPromptDialog::onLoadDefault()
 void SystemPromptDialog::onResetAll()
 {
     auto result = QMessageBox::question(this, tr("Reset to Defaults"),
-        "This will restore all prompts to hardcoded defaults and delete the custom JSON file.\n\nContinue?",
+        tr("This will restore all prompts to hardcoded defaults and delete the custom JSON file.\n\nContinue?"),
         QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
     if (result != QMessageBox::Yes)
         return;
@@ -143,13 +144,13 @@ void SystemPromptDialog::onResetAll()
         QFile::remove(path);
 
     loadCurrentPrompts();
-    _statusLabel->setText(QString::fromUtf8("\u2139 Reset to defaults. Custom prompts file removed."));
+    _statusLabel->setText(QString::fromUtf8("\u2139 ") + tr("Reset to defaults. Custom prompts file removed."));
 }
 
 void SystemPromptDialog::onExportJson()
 {
-    QString path = QFileDialog::getSaveFileName(this, "Export System Prompts",
-        promptsFilePath(), "JSON Files (*.json)");
+    QString path = QFileDialog::getSaveFileName(this, tr("Export System Prompts"),
+        promptsFilePath(), tr("JSON Files (*.json)"));
     if (path.isEmpty())
         return;
 
@@ -169,31 +170,31 @@ void SystemPromptDialog::onExportJson()
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QMessageBox::warning(this, tr("Export Failed"),
-            QString("Could not write to:\n%1").arg(path));
+            tr("Could not write to:\n%1").arg(path));
         return;
     }
     file.write(doc.toJson(QJsonDocument::Indented));
     file.close();
 
-    _statusLabel->setText(QString::fromUtf8("\u2705 Exported to: %1").arg(path));
+    _statusLabel->setText(QString::fromUtf8("\u2705 ") + tr("Exported to: %1").arg(path));
 }
 
 void SystemPromptDialog::onImportJson()
 {
-    QString path = QFileDialog::getOpenFileName(this, "Import System Prompts",
-        AppPaths::dataDir(), "JSON Files (*.json)");
+    QString path = QFileDialog::getOpenFileName(this, tr("Import System Prompts"),
+        AppPaths::dataDir(), tr("JSON Files (*.json)"));
     if (path.isEmpty())
         return;
 
     if (EditorContext::loadCustomPrompts(path)) {
         loadCurrentPrompts();
-        _statusLabel->setText(QString::fromUtf8("\u2705 Imported from: %1").arg(path));
+        _statusLabel->setText(QString::fromUtf8("\u2705 ") + tr("Imported from: %1").arg(path));
     } else {
         QMessageBox::warning(this, tr("Import Failed"),
-            "Could not load the JSON file. Make sure it has:\n"
-            "- Valid JSON syntax\n"
-            "- \"version\": 1\n"
-            "- \"prompts\" object with prompt keys");
+            tr("Could not load the JSON file. Make sure it has:\n"
+               "- Valid JSON syntax\n"
+               "- \"version\": 1\n"
+               "- \"prompts\" object with prompt keys"));
     }
 }
 
@@ -205,7 +206,8 @@ void SystemPromptDialog::onSave()
         _ffxivEdit->toPlainText().trimmed().isEmpty() ||
         _ffxivCompactEdit->toPlainText().trimmed().isEmpty()) {
         QMessageBox::warning(this, tr("Validation Error"),
-            "All prompts must be non-empty. Use 'Load Default' to restore a default prompt.");
+            //: 'Load Default' is the button of this dialog
+            tr("All prompts must be non-empty. Use 'Load Default' to restore a default prompt."));
         return;
     }
 
@@ -237,7 +239,7 @@ void SystemPromptDialog::onSave()
         tmpFile.close();
         QFile::remove(tmpPath);
         QMessageBox::warning(this, tr("Save Failed"),
-            QString("Could not write to:\n%1\n\nCheck file permissions.").arg(path));
+            tr("Could not write to:\n%1\n\nCheck file permissions.").arg(path));
         return;
     }
     tmpFile.close();
@@ -252,7 +254,7 @@ void SystemPromptDialog::onSave()
         if (!haveBackup && !QFile::remove(path)) {
             QFile::remove(tmpPath);
             QMessageBox::warning(this, tr("Save Failed"),
-                QString("Could not write to:\n%1\n\nCheck file permissions.").arg(path));
+                tr("Could not write to:\n%1\n\nCheck file permissions.").arg(path));
             return;
         }
     }
@@ -260,7 +262,7 @@ void SystemPromptDialog::onSave()
         if (haveBackup) QFile::rename(bakPath, path);
         QFile::remove(tmpPath);
         QMessageBox::warning(this, tr("Save Failed"),
-            QString("Could not write to:\n%1\n\nCheck file permissions.").arg(path));
+            tr("Could not write to:\n%1\n\nCheck file permissions.").arg(path));
         return;
     }
 

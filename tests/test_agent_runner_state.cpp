@@ -10,6 +10,7 @@
 #include "../src/ai/AgentRunner.h"
 #include "../src/ai/EditorContext.h"
 #include "../src/ai/ToolDefinitions.h"
+#include "support/ScramblingTranslator.h"
 
 class MidiFile;
 
@@ -1031,11 +1032,52 @@ private slots:
         const QString wild = QStringLiteral("evil\nname") + QString(200, QLatin1Char('x'));
         emit client.responseReceived(QString(), response({wild, QStringLiteral("a_tool")}));
         QCOMPARE(started.count(), 2);
-        const QString label = started.at(0).at(1).toString();
+        const QString label = started.at(0).at(1).value<UiText>().english();
         QVERIFY(!label.contains(QLatin1Char('\n')));
         QVERIFY(label.size() <= 90);
-        QCOMPARE(started.at(1).at(1).toString(), QStringLiteral("a_tool"));
+        QCOMPARE(started.at(1).at(1).value<UiText>().english(), QStringLiteral("a_tool"));
         QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool")}));
+        runner.cancel();
+    }
+
+    // The step labels are display only: the steps pane shows display(), in
+    // the interface language; english() stays the English label (with the
+    // English plural form) whatever language is installed.
+    void stepLabels_displayTranslated_englishUnchanged()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy planned(&runner, &AgentRunner::stepsPlanned);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        QJsonObject reply = response({QStringLiteral("insert_events")});
+        {
+            // give the call its arguments: track 1, two events (compact format)
+            QJsonObject choice = reply[QStringLiteral("choices")].toArray().at(0).toObject();
+            QJsonObject message = choice[QStringLiteral("message")].toObject();
+            QJsonArray calls = message[QStringLiteral("tool_calls")].toArray();
+            QJsonObject call = calls.at(0).toObject();
+            QJsonObject fn = call[QStringLiteral("function")].toObject();
+            fn[QStringLiteral("arguments")] =
+                QStringLiteral("{\"trackIndex\":1,\"events\":\"n,0,60;n,480,62\"}");
+            call[QStringLiteral("function")] = fn;
+            calls[0] = call;
+            message[QStringLiteral("tool_calls")] = calls;
+            choice[QStringLiteral("message")] = message;
+            reply[QStringLiteral("choices")] = QJsonArray{choice};
+        }
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        emit client.responseReceived(QString(), reply);
+        QCOMPARE(planned.count(), 1);
+        const QList<UiText> labels = planned.at(0).at(1).value<QList<UiText>>();
+        QCOMPARE(labels.size(), 1);
+        QCOMPARE(labels.at(0).english(), QString::fromUtf8("Insert events \u2014 Track 1 (2 events)"));
+        QString shown = ScramblingTranslator::scramble(
+            QString::fromUtf8("Insert events \u2014 Track %1 (%n event(s))"));
+        shown.replace(QStringLiteral("%1"), QStringLiteral("1")).replace(QStringLiteral("%n"), QStringLiteral("2"));
+        QCOMPARE(labels.at(0).display(), shown);
         runner.cancel();
     }
 
