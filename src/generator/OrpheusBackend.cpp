@@ -293,8 +293,9 @@ UiText OrpheusBackend::shortRunNote(int events, int maxTokens) {
     if (int(std::lround(double(qMax(1, events)) * kTokensPerEvent)) <= qMax(64, maxTokens)) {
         return UiText();
     }
-    return UiText::translate("OrpheusBackend", "One run writes about %1 notes at most - %2 were asked for, the rest is left out.")
-        .arg(eventsFor(maxTokens)).arg(events);
+    return UiText::translate("OrpheusBackend", "One run writes about %n note(s) at most - %1 were asked for, the rest is left out.",
+                             nullptr, eventsFor(maxTokens))
+        .arg(events);
 }
 
 int OrpheusBackend::stopSteps(const OrpheusConvert::Song &song, const OrpheusTokenizer::Tokenized &t, int primeTokens,
@@ -480,7 +481,7 @@ void OrpheusBackend::generate(const MidiComposerBackend::Request &request, const
                 fail(UiText::translate("OrpheusBackend", "The Orpheus Space returned no MIDI files."));
                 return;
             }
-            emit statusChanged(UiText::translate("OrpheusBackend", "Downloading %1 variants...").arg(urls.size()));
+            emit statusChanged(UiText::translate("OrpheusBackend", "Downloading %n variant(s)...", nullptr, int(urls.size())));
             downloadAll(urls);
         });
 }
@@ -541,8 +542,8 @@ void OrpheusBackend::downloadAll(const QList<QUrl> &urls) {
             qCWarning(generatorLog).noquote() << "space (Orpheus):" << lost << "of" << wanted
                                               << "variant downloads failed -" << firstError.english().left(200);
             // one pass: a "%" in the server's error text must not take a number meant for the sentence
-            note = UiText::translate("OrpheusBackend", "%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
-                       .arg(lost).arg(wanted).arg(firstError).arg(int(files.size()));
+            note = UiText::translate("OrpheusBackend", "%1 of %n variant(s) could not be downloaded (%2) - the other %3 are kept.", nullptr, wanted)
+                       .arg(lost).arg(firstError).arg(int(files.size()));
         }
         convertAndFinish(files, note);
     });
@@ -671,8 +672,8 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     const QString folder = QDir(modelFolder).absolutePath();
     emit progressChanged(0);
     const bool gpu = onGpu;
-    const UiText composing = gpu ? UiText::translate("OrpheusBackend", "Orpheus is composing on the graphics card (%1 variants)...").arg(kVariants)
-                                 : UiText::translate("OrpheusBackend", "Orpheus is composing on this PC (%1 variants)...").arg(kVariants);
+    const UiText composing = gpu ? UiText::translate("OrpheusBackend", "Orpheus is composing on the graphics card (%n variant(s))...", nullptr, kVariants)
+                                 : UiText::translate("OrpheusBackend", "Orpheus is composing on this PC (%n variant(s))...", nullptr, kVariants);
     const UiText loading = UiText::translate("OrpheusBackend", "Loading the Orpheus model...");
     // A run before this one may still be on the worker thread (a cancelled one
     // loading its model): this one follows it there. Nothing waits here, and
@@ -749,8 +750,10 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 if (passed) ++stopped;
             }
             if (stopped > 0) {
-                stopNote = UiText::translate("OrpheusBackend", "%1 of %2 variants stopped at the end of the bars asked for, after %3 of up to %4 tokens.")
-                               .arg(stopped).arg(int(variants.size())).arg(written).arg(run.tokens);
+                stopNote = UiText::translate("OrpheusBackend", "%1 of %n variant(s) stopped at the end of the bars asked for, after %2 of up to %3.",
+                                             nullptr, int(variants.size()))
+                               .arg(stopped).arg(written)
+                               .arg(UiText::translate("OrpheusBackend", "%n token(s)", "stopped ... after %2 of up to %3", run.tokens));
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own

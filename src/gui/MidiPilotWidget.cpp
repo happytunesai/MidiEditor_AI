@@ -1640,7 +1640,7 @@ void MidiPilotWidget::onModelsFetched(const QString &scope, const QJsonArray &mo
         populateFooterModels();
         selectFooterModel(currentId);
     }
-    setStatus(tr("Models updated (%1 entries)").arg(models.size()), "green");
+    setStatus(tr("Models updated (%n entry(ies))", nullptr, int(models.size())), "green");
 }
 
 void MidiPilotWidget::onModelsFetchFailed(const QString &scope, const QString &error)
@@ -2262,8 +2262,8 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
                "to Simple mode.\n\n"
                "If you believe this model can call tools, choose "
                "\"Retry tool support for this model\" in the ⚙ menu below - "
-               "the check is also repeated automatically after %1 days.")
-                .arg(AiClient::toolsIncapableExpiryDays()));
+               "the check is also repeated automatically after %n day(s).", nullptr,
+               int(AiClient::toolsIncapableExpiryDays())));
         return false;
     }
 
@@ -3738,8 +3738,8 @@ void MidiPilotWidget::onPlanModelsRefreshed(bool ok, const QString &error) {
     _effortCombo->setVisible(_client->isReasoningModel());
     setupSetupPrompt();
     if (_client->isConfigured()) {
-        setStatus(tr("Models updated (%1 entries)")
-                      .arg(ModelListCache::models(AiProviderIds::chatGpt()).size()),
+        setStatus(tr("Models updated (%n entry(ies))", nullptr,
+                     int(ModelListCache::models(AiProviderIds::chatGpt()).size())),
                   "green");
     }
 }
@@ -5674,11 +5674,13 @@ void MidiPilotWidget::showHistoryMenu()
         auto bucketForDate = [](const QDateTime &dt) -> QString {
             QDate today = QDate::currentDate();
             QDate d = dt.date();
-            if (d == today) return QObject::tr("Today");
-            if (d == today.addDays(-1)) return QObject::tr("Yesterday");
-            if (d >= today.addDays(-6)) return dt.toString(QStringLiteral("dddd"));
-            if (d.year() == today.year()) return dt.toString(QStringLiteral("MMMM"));
-            return dt.toString(QStringLiteral("MMMM yyyy"));
+            if (d == today) return MidiPilotWidget::tr("Today");
+            if (d == today.addDays(-1)) return MidiPilotWidget::tr("Yesterday");
+            // day and month names in the interface language (a format string
+            // alone gives the English names)
+            if (d >= today.addDays(-6)) return QLocale().toString(dt, QStringLiteral("dddd"));
+            if (d.year() == today.year()) return QLocale().toString(dt, QStringLiteral("MMMM"));
+            return QLocale().toString(dt, QStringLiteral("MMMM yyyy"));
         };
 
         struct Bucket {
@@ -5745,7 +5747,7 @@ void MidiPilotWidget::showHistoryMenu()
                 QString meta = conv.updated.toString(QStringLiteral("HH:mm"));
                 if (!conv.model.isEmpty())
                     meta += QStringLiteral(" · ") + conv.model;
-                meta += QStringLiteral(" · ") + tr("%1 msgs").arg(conv.messageCount);
+                meta += QStringLiteral(" · ") + tr("%n msg(s)", nullptr, int(conv.messageCount));
                 QLabel *metaLbl = new QLabel(meta, row);
                 metaLbl->setStyleSheet(QString("color: %1; font-size: 10px;").arg(dimCol));
                 textLayout->addWidget(metaLbl);

@@ -258,8 +258,8 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
         int s = 0, e = 0;
         file->measure(start, &s, &e);
         if (e <= start || e >= options.endTick) {
-            r.error = UiText::translate("MidiSnippet", "The prompt is too dense: the last bar alone has more than %1 events.")
-                          .arg(options.maxEvents);
+            r.error = UiText::translate("MidiSnippet", "The prompt is too dense: the last bar alone has more than %n event(s).",
+                                        nullptr, options.maxEvents);
             return r;
         }
         start = e;
@@ -272,9 +272,8 @@ MidiSnippet::Result MidiSnippet::build(MidiFile *file, const Options &options) {
     if (notes.isEmpty()) {
         // dense bars followed by empty ones: what fits holds no note, and a
         // prompt of empty bars would let the model start from nothing
-        r.error = UiText::translate("MidiSnippet", "The prompt is too dense: its bars with notes have more than %1 events, "
-                     "and the bars after them are empty.")
-                      .arg(options.maxEvents);
+        r.error = UiText::translate("MidiSnippet", "The prompt is too dense: its bars with notes have more than %n event(s), "
+                     "and the bars after them are empty.", nullptr, options.maxEvents);
         return r;
     }
 

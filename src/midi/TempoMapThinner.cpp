@@ -454,7 +454,7 @@ TempoMapThinner::Result TempoMapThinner::thin(MidiFile *file, double toleranceMs
 
     const UiText label =
         actionLabel.isEmpty()
-            ? UiText::translate("TempoMapThinner", "Thin tempo map: %1 -> %2 events")
+            ? UiText::translate("TempoMapThinner", "Thin tempo map: %1 -> %2 event(s)", nullptr, r.kept)
                   .arg(groupedNumber(r.before)).arg(groupedNumber(r.kept))
             : actionLabel;
 

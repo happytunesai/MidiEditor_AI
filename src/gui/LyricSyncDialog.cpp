@@ -254,7 +254,7 @@ LyricSyncDialog::LyricSyncDialog(MidiFile *file, QWidget *parent)
 
     // Synced count and scroll toggle
     QHBoxLayout *statusLayout = new QHBoxLayout();
-    _syncedCountLabel = new QLabel(tr("Synced: 0 / %1 phrases").arg(_totalPhrases), this);
+    _syncedCountLabel = new QLabel(tr("Synced: %1 / %n phrase(s)", nullptr, _totalPhrases).arg(0), this);
     _syncedCountLabel->setStyleSheet("font-weight: bold; font-size: 13px;");
     statusLayout->addWidget(_syncedCountLabel);
     statusLayout->addStretch();
@@ -569,7 +569,7 @@ void LyricSyncDialog::updateDisplay() {
 
     // Update synced count
     int synced = _recordedTimings.size();
-    _syncedCountLabel->setText(tr("Synced: %1 / %2 phrases").arg(synced).arg(_totalPhrases));
+    _syncedCountLabel->setText(tr("Synced: %1 / %n phrase(s)", nullptr, _totalPhrases).arg(synced));
     _undoLastBtn->setEnabled(synced > 0);
 }
 

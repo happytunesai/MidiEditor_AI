@@ -266,18 +266,16 @@ void FfxivPlayabilityDialog::rebuildTree() {
     const int problemCount = _report.issues.size();
     if (_report.valid()) {
         _summaryLabel->setText(
-            tr("<b>File is FFXIV-playable.</b> %1 note(s) on %2 track(s) "
-               "checked with the selected checks - nothing found.")
-                .arg(_report.checkedNotes)
-                .arg(_report.checkedTracks));
+            tr("<b>File is FFXIV-playable.</b> %n note(s) on %1 "
+               "checked with the selected checks - nothing found.", nullptr, _report.checkedNotes)
+                .arg(tr("%n track(s)", "File is FFXIV-playable. %n note(s) on %1 checked", _report.checkedTracks)));
     } else {
         _summaryLabel->setText(
-            tr("<b>%1 finding(s)</b> in %2 note(s) on %3 track(s). "
+            tr("<b>%n finding(s)</b> in %1 on %2. "
                "A performer plays one note at a time: chords are rolled as "
-               "a fast arpeggio, stacked notes waste the duplicate.")
-                .arg(problemCount)
-                .arg(_report.checkedNotes)
-                .arg(_report.checkedTracks));
+               "a fast arpeggio, stacked notes waste the duplicate.", nullptr, problemCount)
+                .arg(tr("%n note(s)", "%n finding(s) in %1 on %2", _report.checkedNotes))
+                .arg(tr("%n track(s)", "%n finding(s) in %1 on %2", _report.checkedTracks)));
     }
 
     // Fixed presentation order: what breaks playback first.
@@ -425,7 +423,7 @@ void FfxivPlayabilityDialog::updateCollisionButton() {
         _fixOverlapsButton->setEnabled(false);
         return;
     }
-    _fixOverlapsButton->setText(tr("Delete selected (%1 notes)").arg(n));
+    _fixOverlapsButton->setText(tr("Delete selected (%n note(s))", nullptr, n));
     _fixOverlapsButton->setToolTip(
         tr("Deletes the surplus notes of the selected findings only, in one "
            "undo step: duplicates keep one copy, simultaneous chords keep "

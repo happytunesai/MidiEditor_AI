@@ -512,7 +512,7 @@ void MidiComposerBackend::collectVariants(const QString &model, int attempt) {
                 fail(UiText::translate("MidiComposerBackend", "The Space returned no MIDI files."));
                 return;
             }
-            emit statusChanged(UiText::translate("MidiComposerBackend", "Downloading %1 variants...").arg(urls.size()));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "Downloading %n variant(s)...", nullptr, int(urls.size())));
             downloadAll(urls);
         });
 }
@@ -587,8 +587,8 @@ void MidiComposerBackend::downloadAll(const QList<QUrl> &urls) {
             qCWarning(generatorLog).noquote() << "space:" << lost << "of" << wanted
                                               << "variant downloads failed -" << firstError.english().left(200);
             // one pass: a "%" in the server's error text must not take a number meant for the sentence
-            emit statusChanged(UiText::translate("MidiComposerBackend", "%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
-                                   .arg(lost).arg(wanted).arg(firstError).arg(int(files.size())));
+            emit statusChanged(UiText::translate("MidiComposerBackend", "%1 of %n variant(s) could not be downloaded (%2) - the other %3 are kept.", nullptr, wanted)
+                                   .arg(lost).arg(firstError).arg(int(files.size())));
         }
         emit finished(files, _timer.elapsed(), _seed);
     });

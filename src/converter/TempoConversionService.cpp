@@ -305,9 +305,8 @@ TempoConversionResult TempoConversionService::preview(
                              .arg(options.targetBpm, 'f', 2);
     } else if (clampedTempoEvents > 0) {
         result.warning = UiText::translate("TempoConversionService",
-            "%1 tempo event(s) would scale beyond the 1-999 BPM range and are "
-            "clamped, so those passages do NOT keep their duration.")
-                             .arg(clampedTempoEvents);
+            "%n tempo event(s) would scale beyond the 1-999 BPM range and are "
+            "clamped, so those passages do NOT keep their duration.", nullptr, int(clampedTempoEvents));
     }
     result.ok = true;
     return result;

@@ -679,11 +679,10 @@ QJsonObject run(MidiFile *file, const QList<QList<Note>> &readings, const Option
                                  "not line up).")
                       .arg(unheardInAll)
                       .arg(judgedAll);
-            forPerson = UiText::translate("TranscribeCheck", "Nothing was changed: %1 of this document's %2 notes are in no reading, "
+            forPerson = UiText::translate("TranscribeCheck", "Nothing was changed: %1 of this document's %n note(s) are in no reading, "
                                           "so it is not a transcription of this recording as it stands (the wrong "
-                                          "document, or it does not line up).")
-                            .arg(unheardInAll)
-                            .arg(judgedAll);
+                                          "document, or it does not line up).", nullptr, judgedAll)
+                            .arg(unheardInAll);
         }
         if (shown) *shown = forPerson;
         r[QStringLiteral("notEdited")] = why;

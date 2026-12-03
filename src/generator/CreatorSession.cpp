@@ -388,7 +388,8 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
         }
     }
     if (channels.isEmpty()) {
-        *error = UiText::translate("CreatorSession", "No track of the document plays the channel(s) %1 - nothing could be written there.")
+        *error = UiText::translate("CreatorSession", "No track of the document plays the channel(s) %1 - nothing could be written there.",
+                                   nullptr, int(missing.size()))
                      .arg(missing.join(QStringLiteral(", ")));
         return false;
     }
@@ -461,15 +462,22 @@ bool CreatorSession::start(const Request &request, MainWindow *mainWindow, Done 
     const bool fill = SongBuilder::fillSectionsEnabled();
     const int most = fill ? qMin(kMostBars, runBars * (1 + SongPlan::kMaxFillRuns)) : runBars;
     if (bars > most) {
+        const UiText voicesText = UiText::translate("CreatorSession", "%n voice(s)", "the voices the model writes for", voices);
         const UiText why = compose
-            ? UiText::translate("CreatorSession", "the model writes about %1 bars per run for %2 voices").arg(runBars).arg(voices)
-            : UiText::translate("CreatorSession", "the model continues every instrument that plays before the bars (%1 voices), not only the "
-                 "written channels, and writes about %2 bars of that per run").arg(voices).arg(runBars);
+            ? UiText::translate("CreatorSession", "the model writes about %n bar(s) per run for %1", nullptr, runBars).arg(voicesText)
+            : UiText::translate("CreatorSession", "the model continues every instrument that plays before the bars (%1), not only the "
+                 "written channels, and writes about %n bar(s) of that per run", nullptr, runBars).arg(voicesText);
+        const UiText askFor = UiText::translate("CreatorSession", "at most %n bar(s)", "Ask for %1, then for the next bars from there.",
+                                                fill ? most : runBars);
         *error = fill
-            ? UiText::translate("CreatorSession", "%1 bars are too many: %2, and a range is written in at most %3 runs. Ask for at most %4 bars, "
-                 "then for the next bars from there.").arg(bars).arg(why).arg(1 + SongPlan::kMaxFillRuns).arg(most)
-            : UiText::translate("CreatorSession", "%1 bars are too many for one run: %2. Ask for at most %3 bars, then for the next bars from "
-                 "there.").arg(bars).arg(why).arg(runBars);
+            ? UiText::translate("CreatorSession", "%n bar(s) are too many: %1, and a range is written in at most %2. Ask for %3, "
+                 "then for the next bars from there.", nullptr, bars)
+                  .arg(why)
+                  .arg(UiText::translate("CreatorSession", "%n run(s)", "a range is written in at most %1",
+                                         1 + SongPlan::kMaxFillRuns))
+                  .arg(askFor)
+            : UiText::translate("CreatorSession", "%n bar(s) are too many for one run: %1. Ask for %2, then for the next bars from "
+                 "there.", nullptr, bars).arg(why).arg(askFor);
         return false;
     }
     r.generateEvents = SongPlan::eventsFor(bars, quartersPerBar, voices, budget.generateEvents,
@@ -714,8 +722,9 @@ VariantPicker::Offer CreatorSession::pickOffer() const {
     if (SongBuilder::fillSectionsEnabled() && _runBars > 0 && rangeBars() > _runBars) {
         // the range is written in parts: what the variants leave empty at the
         // end is written after the pick, from the kept one
-        o.title += tr(" One run writes about %1 of these %2 bars: after you use a variant, more runs continue it "
-                      "to bar %3.").arg(_runBars).arg(rangeBars()).arg(lastBar());
+        o.title += QLatin1Char(' ');
+        o.title += tr("One run writes about %1 of these %n bar(s): after you use a variant, more runs continue it "
+                      "to bar %2.", nullptr, rangeBars()).arg(_runBars).arg(lastBar());
         o.useTip = tr("Keeps the selected variant in the document; more runs then write the bars it leaves empty at "
                       "the end - MidiPilot hears which one.");
     }
@@ -1430,7 +1439,7 @@ void CreatorSession::cancel() {
         if (_mainWindow) {
             _mainWindow->statusBar()->showMessage(
                 tr("MidiPilot's Creator stopped: the empty track(s) %1 made for this part were removed again "
-                   "(Undo brings them back).").arg(removed.join(QStringLiteral(", "))),
+                   "(Undo brings them back).", nullptr, int(removed.size())).arg(removed.join(QStringLiteral(", "))),
                 10000);
         }
     }

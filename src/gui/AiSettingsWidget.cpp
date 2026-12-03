@@ -354,15 +354,14 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(new QLabel("Token Limit:"), row, 0);
     _tokenLimitCombo = new QComboBox(this);
     _tokenLimitCombo->addItem(tr("Automatic (the model's maximum)"), 0);
-    const QLocale grouped(QLocale::English);
     for (int step : {8000, 16000, 32000, 64000, 128000})
-        _tokenLimitCombo->addItem(tr("%1 tokens").arg(grouped.toString(step)), step);
+        _tokenLimitCombo->addItem(tr("%Ln token(s)", nullptr, step), step);
     {
         const int stored = _settings->value("AI/max_token_limit", 16384).toInt();
         if (_settings->value("AI/max_token_enabled", false).toBool() && stored > 0) {
             int idx = _tokenLimitCombo->findData(stored);
             if (idx < 0) {
-                _tokenLimitCombo->addItem(tr("%1 tokens").arg(grouped.toString(stored)), stored);
+                _tokenLimitCombo->addItem(tr("%Ln token(s)", nullptr, stored), stored);
                 idx = _tokenLimitCombo->count() - 1;
             }
             _tokenLimitCombo->setCurrentIndex(idx);
@@ -1181,10 +1180,7 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
                         _accountCard->refresh();
                     if (!asConnectionTest)
                         return;
-                    QString msg = models.size() == 1
-                                      ? tr("Signed in - 1 model available on your plan.")
-                                      : tr("Signed in - %1 models available on your plan.")
-                                            .arg(models.size());
+                    QString msg = tr("Signed in - %n model(s) available on your plan.", nullptr, int(models.size()));
                     ChatGpt::CredentialProvider *c = ChatGpt::credentials();
                     if (c && !c->hasPlanScope())
                         msg += tr(" Plan usage is not granted yet - use \"Grant access\" above.");
@@ -1481,7 +1477,7 @@ void AiSettingsWidget::updateTokenLimitHint()
         _tokenLimitHint->clear();
         return;
     }
-    const QString max = QLocale(QLocale::English).toString(ceiling);
+    const QString max = QLocale().toString(ceiling);
     _tokenLimitHint->setText(_tokenLimitCombo->currentData().toInt() > ceiling
                                  ? tr("This model: up to %1 - used instead").arg(max)
                                  : tr("This model: up to %1").arg(max));
@@ -1530,10 +1526,12 @@ void AiSettingsWidget::updateModelsStatusLabel(const QString &provider)
     QString rel;
     if (days <= 0) rel = tr("today");
     else if (days == 1) rel = tr("yesterday");
-    else rel = tr("%1 days ago").arg(days);
-    QString staleHint = ModelListCache::isStale(scope) ? tr(" — refresh recommended") : QString();
-    _modelsStatusLabel->setText(plan ? tr("Models from your ChatGPT plan, updated %1%2").arg(rel, staleHint)
-                                     : tr("Models updated %1%2").arg(rel, staleHint));
+    else rel = tr("%n day(s) ago", nullptr, int(days));
+    const bool stale = ModelListCache::isStale(scope);
+    _modelsStatusLabel->setText(plan ? (stale ? tr("Models from your ChatGPT plan, updated %1 — refresh recommended")
+                                              : tr("Models from your ChatGPT plan, updated %1")).arg(rel)
+                                     : (stale ? tr("Models updated %1 — refresh recommended")
+                                              : tr("Models updated %1")).arg(rel));
 }
 
 void AiSettingsWidget::onRefreshModels()

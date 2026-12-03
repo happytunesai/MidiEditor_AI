@@ -242,12 +242,11 @@ void PrCreateDialog::rebuildSummary() {
     QString sessionPrefix = b.sessionId.left(8);
     QString summary = tr(
         "<b>From session</b> <code>%1…</code> &nbsp; <b>Author:</b> %2<br>"
-        "<b>%3 commits since last share &nbsp;·&nbsp; %4 hunks:</b> "
-        "+%5 added &nbsp; ⋅%6 removed &nbsp; ~%7 modified")
+        "<b>%n commit(s) since last share &nbsp;·&nbsp; %3:</b> "
+        "+%4 added &nbsp; ⋅%5 removed &nbsp; ~%6 modified", nullptr, int(agg.commitCount))
         .arg(sessionPrefix.toHtmlEscaped(),
              b.author.toHtmlEscaped())
-        .arg(agg.commitCount)
-        .arg(b.hunks.size())
+        .arg(tr("%n hunk(s)", "%n commit(s) since last share - %3:", int(b.hunks.size())))
         .arg(totalAdded).arg(totalRemoved).arg(totalModified);
     if (agg.anchorMissing) {
         summary += tr("<br><span style='color: #e0a020;'>⚠ Last-shared anchor not found in history — "

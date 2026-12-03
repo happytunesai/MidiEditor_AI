@@ -134,8 +134,7 @@ QString FfxivDrumKitStore::validate(const FfxivDrumMapPreset &kit) {
     const QList<QPair<QString, int>> required = requiredGroups();
     if (kit.groups.size() != required.size()) {
         return QCoreApplication::translate("FfxivDrumKitStore",
-            "A kit must carry exactly the %1 FFXIV percussion groups.")
-            .arg(required.size());
+            "A kit must carry exactly the %n FFXIV percussion group(s).", nullptr, int(required.size()));
     }
     for (int i = 0; i < required.size(); ++i) {
         const FfxivDrumMapGroup &g = kit.groups.at(i);

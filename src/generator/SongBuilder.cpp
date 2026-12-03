@@ -51,7 +51,7 @@ UiText fillRunName(int fillIndex) {
 }
 
 UiText lastBarsText(int bars) {
-    return bars == 1 ? UiText::translate("SongBuilder", "the last bar") : UiText::translate("SongBuilder", "the last %1 bars").arg(bars);
+    return UiText::translate("SongBuilder", "the last %n bar(s)", nullptr, bars);
 }
 
 QList<int> sortedChannels(const QSet<int> &channels) {
@@ -421,11 +421,12 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
                            : UiText::translate("SongBuilder", "you pick the variants"))
         : options.aiPicks ? UiText::translate("SongBuilder", "the language model picks the variants")
                           : UiText::translate("SongBuilder", "the score picks the variants");
-    emit status(UiText::translate("SongBuilder", "Building \"%1\" for %2: %3 sections, %4 bars (weirdness %5%, accuracy %6%, %7).")
+    emit status(UiText::translate("SongBuilder", "Building \"%1\" for %2: %n section(s), %3 (weirdness %4%, accuracy %5%, %6).",
+                                  nullptr, int(plan.sections.size()))
                     .arg(plan.title)
                     .arg(GeneratorService::sourceText(_source.isEmpty() ? QStringLiteral("the Song Builder") : _source))
-                    .arg(QString::number(plan.sections.size()))
-                    .arg(QString::number(plan.totalBars()))
+                    .arg(UiText::translate("SongBuilder", "%n bar(s)", "Building \"%1\" for %2: %n section(s), %3",
+                                           plan.totalBars()))
                     .arg(QString::number(int(std::lround(options.weirdness * 100))))
                     .arg(QString::number(int(std::lround(options.accuracy * 100))))
                     .arg(picker));
@@ -665,8 +666,8 @@ void SongBuilder::runSection() {
         return;
     }
     const SongPlan::Section &s = _plan.sections.at(_index);
-    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 (%4 bars)...").arg(_index + 1).arg(_plan.sections.size())
-                    .arg(s.name).arg(QString::number(s.bars)));
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 (%n bar(s))...", nullptr, s.bars)
+                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name));
 
     if (s.source == SongPlan::Source::Repeat) {
         const SectionResult *original = nullptr;
@@ -893,15 +894,17 @@ void SongBuilder::runSection() {
     if (_runBars >= newBars) {
         _runBars = 0; // one run is enough
     } else if (fillSectionsEnabled()) {
-        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
-                       "more runs continue it to the end.")
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - one run of the model writes about %4 of its %n bar(s) for %5; "
+                       "more runs continue it to the end.", nullptr, newBars)
                         .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(QString::number(_runBars))
-                        .arg(QString::number(newBars)).arg(QString::number(voices)));
+                        .arg(UiText::translate("SongBuilder", "%n voice(s)", "one run of the model writes about %4 of its %n bar(s) for %5",
+                                               voices)));
     } else {
-        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - one run of the model writes about %4 of its %5 bars for %6 voices; "
-                       "the last bars may stay empty (shorter sections or fewer instruments fill them).")
+        emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - one run of the model writes about %4 of its %n bar(s) for %5; "
+                       "the last bars may stay empty (shorter sections or fewer instruments fill them).", nullptr, newBars)
                         .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(QString::number(_runBars))
-                        .arg(QString::number(newBars)).arg(QString::number(voices)));
+                        .arg(UiText::translate("SongBuilder", "%n voice(s)", "one run of the model writes about %4 of its %n bar(s) for %5",
+                                               voices)));
     }
     qCInfo(generatorLog).noquote() << "song build" << _buildNumber << "section" << _index + 1 << "of"
                                    << _plan.sections.size() << ":"
@@ -1533,10 +1536,10 @@ bool SongBuilder::startFill(const SongPlan::FillStep &step) {
     }
     int from = 0, to = 0;
     const int bar = _song->measure(step.fromTick, &from, &to);
-    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - its last %4 bar(s) stayed empty; %5 continues it from bar %6 with %7...")
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - its last %n bar(s) stayed empty; %4 continues it from bar %5 with %6...",
+                                  nullptr, step.bars)
                     .arg(_index + 1).arg(_plan.sections.size())
                     .arg(s.name)
-                    .arg(QString::number(step.bars))
                     .arg(fillRunName(_fillsDone))
                     .arg(QString::number(bar))
                     .arg(service->describeModel(model)));
@@ -1661,7 +1664,8 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
     const int filled = qMax(0, emptyBefore - emptyAfter);
     UiText text = emptyAfter == 0
         ? UiText::translate("SongBuilder", "filled %1 with %2").arg(lastBarsText(filled)).arg(ordinal)
-        : UiText::translate("SongBuilder", "%1 filled %2 of its %3 empty bars at the end").arg(ordinal).arg(filled).arg(emptyBefore);
+        : UiText::translate("SongBuilder", "%1 filled %2 of its %n empty bar(s) at the end", nullptr, emptyBefore)
+              .arg(ordinal).arg(filled);
     if (!joined) {
         text = UiTextJoin::adjoined(text, UiText::translate("SongBuilder", " (an undo step of its own: the song was edited meanwhile)"));
     }
@@ -1701,16 +1705,17 @@ SongBuilder::SectionResult SongBuilder::finalResult() {
         r.how = UiTextJoin::adjoined(
             r.how, r.emptyBarsAtEnd == 0
                        ? UiText::translate("SongBuilder", " - filled %1 with %2").arg(lastBarsText(r.filledBars)).arg(runs)
-                       : UiText::translate("SongBuilder", " - %1 filled %2 more bar(s)").arg(runs).arg(r.filledBars));
+                       : UiText::translate("SongBuilder", " - %1 filled %n more bar(s)", nullptr, r.filledBars).arg(runs));
     }
     // A section that still ends early leaves silent bars in the song: said
     // with the result (and in the tool's report), not found by ear.
     if (r.emptyBarsAtEnd > 0) {
         r.how = UiTextJoin::adjoined(
             r.how, _runBars > 0
-                       ? UiText::translate("SongBuilder", " - the last %1 of its %2 bars are empty: one run of the model writes about %3 bars for this "
-                 "band").arg(r.emptyBarsAtEnd).arg(s.bars).arg(_runBars)
-                       : UiText::translate("SongBuilder", " - the last %1 of its %2 bars are empty").arg(r.emptyBarsAtEnd).arg(s.bars));
+                       ? UiText::translate("SongBuilder", " - the last %1 of its %n bar(s) are empty: one run of the model writes about %2 for this "
+                 "band", nullptr, s.bars).arg(r.emptyBarsAtEnd)
+                             .arg(UiText::translate("SongBuilder", "%n bar(s)", "one run of the model writes about %2 for this band", _runBars))
+                       : UiText::translate("SongBuilder", " - the last %1 of its %n bar(s) are empty", nullptr, s.bars).arg(r.emptyBarsAtEnd));
     }
     _sectionStep.clear();
     return r;
@@ -1730,8 +1735,9 @@ void SongBuilder::offerPick(const GeneratorService::Job &job, int suggested, con
     _placement.takeBack(); // (nothing is in the song at this point)
     _placedNotes.clear();
     const SongPlan::Section &s = _plan.sections.at(_index);
-    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4 variants wait for your pick (listen to them in the pick window).")
-                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(QString::number(job.variants.size())));
+    emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %n variant(s) wait for your pick (listen to them in the pick window).",
+                                  nullptr, int(job.variants.size()))
+                    .arg(_index + 1).arg(_plan.sections.size()).arg(s.name));
     emit pickWanted();
 }
 
@@ -1759,10 +1765,10 @@ VariantPicker::Offer SongBuilder::pickOffer() const {
         int from = 0, to = 0;
         firstBar = _song->measure(o.startTick, &from, &to);
     }
-    o.title = UiText::translate("SongBuilder", "<b>Section %1/%2: %3</b> - %4 bars from bar %5, %6. Listen to the variants, then use one.")
+    o.title = UiText::translate("SongBuilder", "<b>Section %1/%2: %3</b> - %n bar(s) from bar %4, %5. Listen to the variants, then use one.",
+                                nullptr, s.bars)
                   .arg(_index + 1).arg(_plan.sections.size())
                   .arg(s.name.toHtmlEscaped())
-                  .arg(QString::number(s.bars))
                   .arg(QString::number(firstBar))
                   .arg(how.toHtmlEscaped())
                   .display();
@@ -2049,12 +2055,11 @@ void SongBuilder::appendResult(const SectionResult &result) {
     r.firstBar = _song ? _song->measure(r.startTick, &s1, &e1) : 0;
     _results.append(r);
     _tick = r.endTick;
-    emit sectionDone(_index, UiText::translate("SongBuilder", "%1. %2 (bars %3-%4, %5 notes): %6")
+    emit sectionDone(_index, UiText::translate("SongBuilder", "%1. %2 (bars %3-%4, %n note(s)): %5", nullptr, r.notes)
                                  .arg(_index + 1)
                                  .arg(r.name)
                                  .arg(QString::number(r.firstBar))
                                  .arg(QString::number(r.firstBar + r.bars - 1))
-                                 .arg(QString::number(r.notes))
                                  .arg(r.how));
     ++_index;
 }
@@ -2079,17 +2084,17 @@ void SongBuilder::finishSong() {
         if (r.filledBars > 0) ++filled;
     }
     const int seconds = int(std::lround(double(bars) * _plan.quartersPerBar() * 60.0 / double(_plan.bpm)));
-    UiText summary = UiText::translate("SongBuilder", "\"%1\" is done: %2 sections, %3 bars, about %4:%5.")
+    UiText summary = UiText::translate("SongBuilder", "\"%1\" is done: %n section(s), %2, about %3:%4.", nullptr,
+                                       int(_results.size()))
                          .arg(_plan.title)
-                         .arg(QString::number(_results.size()))
-                         .arg(QString::number(bars))
+                         .arg(UiText::translate("SongBuilder", "%n bar(s)", "\"%1\" is done: %n section(s), %2", bars))
                          .arg(QString::number(seconds / 60))
                          .arg(QStringLiteral("%1").arg(seconds % 60, 2, 10, QLatin1Char('0')));
     if (filled > 0) {
-        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %1 section(s) were filled to their end by more runs.").arg(filled));
+        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %n section(s) were filled to their end by more runs.", nullptr, filled));
     }
     if (endingEmpty > 0) {
-        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %1 section(s) end with empty bars - the list says which.").arg(endingEmpty));
+        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %n section(s) end with empty bars - the list says which.", nullptr, endingEmpty));
     }
     GeneratorService::instance()->release(this);
     qCInfo(generatorLog) << "song build" << _buildNumber << "finished:" << _results.size() << "sections," << bars

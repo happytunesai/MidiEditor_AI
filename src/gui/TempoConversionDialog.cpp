@@ -187,7 +187,7 @@ void TempoConversionDialog::buildUi() {
         for (int c : _hint.channelIds) ids << QString::number(c);
         hintText = tr("Pre-filled channels: %1").arg(ids.join(QStringLiteral(", ")));
     } else if (!_hint.selectedEventPtrs.isEmpty()) {
-        hintText = tr("Pre-filled with %1 selected event(s).").arg(_hint.selectedEventPtrs.size());
+        hintText = tr("Pre-filled with %n selected event(s).", nullptr, int(_hint.selectedEventPtrs.size()));
     }
     if (!hintText.isEmpty()) {
         auto *hintLabel = new QLabel(hintText, this);
@@ -292,10 +292,9 @@ void TempoConversionDialog::runPreviewNow() {
         _warningLabel->hide();
         return;
     }
-    QString text = tr("Scale: %1\xC3\x97 \xE2\x80\x94 %2 events affected"
-                      "\nDuration: %3 \xE2\x86\x92 %4")
+    QString text = tr("Scale: %1\xC3\x97 \xE2\x80\x94 %n event(s) affected"
+                      "\nDuration: %2 \xE2\x86\x92 %3", nullptr, int(r.affectedEvents))
                        .arg(r.scaleFactor, 0, 'f', 4)
-                       .arg(r.affectedEvents)
                        .arg(formatDuration(r.oldDurationMs))
                        .arg(formatDuration(r.newDurationMs));
     if (r.tempoEventsRemoved > 0 || r.tempoEventsInserted > 0) {

@@ -1,6 +1,7 @@
 #include "FfxivPlayabilityValidator.h"
 
 #include "FFXIVChannelFixer.h"
+#include "../UiTextJoin.h"
 #include "../midi/GmNames.h"
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
@@ -256,10 +257,10 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 issue.tick = notes.first().tick;
                 for (const NoteInfo &n : notes) issue.events.append(n.ev);
                 issue.details = UiText::translate("FfxivPlayabilityValidator",
-                    "Track '%1' has notes on %2 channels - editor playback "
+                    "Track '%1' has notes on %n channel(s) - editor playback "
                     "will use different sounds for them (in game the track "
-                    "name decides; run the channel fixer to tidy up)")
-                        .arg(name).arg(int(usedChannels.size()));
+                    "name decides; run the channel fixer to tidy up)", nullptr, int(usedChannels.size()))
+                        .arg(name);
                 report.issues.append(issue);
             }
         }
@@ -343,8 +344,8 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                     pitchNames.append(noteName(p.key()));
                 for (int i : idx) issue.events.append(notes[i].ev);
                 issue.details = UiText::translate("FfxivPlayabilityValidator",
-                    "%1 simultaneous notes at tick %2 (%3)")
-                        .arg(int(idx.size())).arg(tick)
+                    "%n simultaneous note(s) at tick %1 (%2)", nullptr, int(idx.size()))
+                        .arg(tick)
                         .arg(pitchNames.join(QStringLiteral(", ")));
                 report.issues.append(issue);
             }
@@ -386,9 +387,9 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
             issue.track = -1;
             issue.tick = 0;
             issue.details = UiText::translate("FfxivPlayabilityValidator",
-                "Tempo map: %1 events (%2), about %3 per bar - every one of "
+                "Tempo map: %1 event(s) (%2), about %3 per bar - every one of "
                 "them costs time in the editor and in game; Thin Tempo Map "
-                "reduces the map while keeping the timing")
+                "reduces the map while keeping the timing", nullptr, count)
                     .arg(groupedNumber(count))
                     .arg(tempoMapShape(bpmInOrder))
                     .arg(perBar, 'f', perBar < 10 ? 1 : 0);
@@ -442,38 +443,37 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 c.firstTick = qMin(c.firstTick, it.key());
             }
         }
-        auto counted = [](int n, const char *one, const char *many) {
-            return QStringLiteral("%1 %2").arg(n).arg(QLatin1String(n == 1 ? one : many));
-        };
+        // The counted parts of an editor-only finding, each a text with a count
+        // of its own ("3 controllers (1 bank select)"), listed with UiTextJoin.
         for (auto it = perTrack.constBegin(); it != perTrack.constEnd(); ++it) {
             const Counts &c = it.value();
-            QStringList parts;
+            UiText parts;
             if (c.sysEx > 0) {
-                parts << (c.resets > 0
-                    ? QStringLiteral("%1 SysEx (%2 - played from the start, every "
-                                     "channel becomes a piano)")
-                          .arg(c.sysEx)
-                          .arg(counted(c.resets, "GM/GS/XG reset", "GM/GS/XG resets"))
-                    : QStringLiteral("%1 SysEx").arg(c.sysEx));
+                parts = UiTextJoin::listed(parts, c.resets > 0
+                    ? UiText::translate("FfxivPlayabilityValidator",
+                          "%n SysEx (%1 - played from the start, every channel becomes a piano)", "editor-only events of a track", c.sysEx)
+                          .arg(UiText::translate("FfxivPlayabilityValidator", "%n GM/GS/XG reset(s)", "editor-only events of a track", c.resets))
+                    : UiText::translate("FfxivPlayabilityValidator", "%n SysEx", "editor-only events of a track", c.sysEx));
             }
             if (c.controllers > 0) {
-                const QString controllers = counted(c.controllers, "controller", "controllers");
-                parts << (c.bankSelects > 0
-                    ? QStringLiteral("%1 (%2)").arg(controllers,
-                          counted(c.bankSelects, "bank select", "bank selects"))
-                    : controllers);
+                parts = UiTextJoin::listed(parts, c.bankSelects > 0
+                    ? UiText::translate("FfxivPlayabilityValidator", "%n controller(s) (%1)", "editor-only events of a track", c.controllers)
+                          .arg(UiText::translate("FfxivPlayabilityValidator", "%n bank select(s)", "editor-only events of a track", c.bankSelects))
+                    : UiText::translate("FfxivPlayabilityValidator", "%n controller(s)", "editor-only events of a track", c.controllers));
             }
-            if (c.pitchBends > 0) parts << counted(c.pitchBends, "pitch bend", "pitch bends");
-            if (c.other > 0) parts << counted(c.other, "aftertouch event", "aftertouch events");
+            if (c.pitchBends > 0)
+                parts = UiTextJoin::listed(parts,
+                    UiText::translate("FfxivPlayabilityValidator", "%n pitch bend(s)", "editor-only events of a track", c.pitchBends));
+            if (c.other > 0)
+                parts = UiTextJoin::listed(parts,
+                    UiText::translate("FfxivPlayabilityValidator", "%n aftertouch event(s)", "editor-only events of a track", c.other));
             FfxivPlayabilityIssue issue;
             issue.type = FfxivPlayabilityIssue::Type::EditorOnlyEvents;
             issue.track = it.key();
             issue.tick = c.firstTick == INT_MAX ? 0 : c.firstTick;
-            // the counted parts stay English in both renderings (a glued
-            // list with plurals - stage 4 of the display bridge)
             issue.details = UiText::translate("FfxivPlayabilityValidator",
                 "%1 - FFXIV ignores them, the editor plays them; Fix X|V Channels "
-                "removes them").arg(parts.join(QStringLiteral(", ")));
+                "removes them").arg(parts);
             report.issues.append(issue);
         }
 

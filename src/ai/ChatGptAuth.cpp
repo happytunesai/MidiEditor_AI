@@ -60,7 +60,7 @@ bool jsonTrue(const QJsonValue &v)
 
 UiText networkFailureText()
 {
-    return UiText::translate("QObject",
+    return UiText::translate("ChatGptAuth",
                              "Couldn't reach the ChatGPT sign-in service (network error). Please try again.")
         .withKind(UiErrorKind::Network);
 }

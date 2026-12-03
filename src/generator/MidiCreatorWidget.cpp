@@ -782,9 +782,9 @@ void MidiCreatorWidget::refreshSchema(bool reportToUser) {
         self->fillChoices();
         if (reportToUser) {
             const MidiComposerBackend::Schema &schema = GeneratorService::instance()->backend()->schema();
-            self->setStatus(tr("Configuration read: %1 models, %2 instruments.")
-                                .arg(schema.models.size())
-                                .arg(schema.instruments.size()));
+            self->setStatus(tr("Configuration read: %n model(s), %1.", nullptr, int(schema.models.size()))
+                                .arg(tr("%n instrument(s)", "Configuration read: %n model(s), %1.",
+                                        int(schema.instruments.size()))));
         }
     });
 }
@@ -991,8 +991,9 @@ void MidiCreatorWidget::updateSourceInfo() {
             }
         }
         QString text = notes > 0
-            ? tr("The %1 selected notes get new pitches; Orpheus hears %2 bar(s) before them and "
-                 "everything that plays along.").arg(notes).arg(_contextBars->value())
+            ? tr("The %n selected note(s) get new pitches; Orpheus hears %1 before them and "
+                 "everything that plays along.", nullptr, notes)
+                  .arg(tr("%n bar(s)", "Orpheus hears %1 before them", _contextBars->value()))
             : tr("Select the notes that should get new pitches (read when you click Generate).");
         if (!currentIsNativeOrpheus()) {
             text += QLatin1Char('\n') + tr("Choose a native Orpheus model above (\"Models...\" adds one).");
@@ -1010,7 +1011,7 @@ void MidiCreatorWidget::updateSourceInfo() {
             }
         }
         _sourceInfo->setText(notes > 0
-            ? tr("The %1 selected notes are the prompt; the model continues after them.").arg(notes)
+            ? tr("The %n selected note(s) are the prompt; the model continues after them.", nullptr, notes)
             : tr("Select the notes to continue (the selection is read when you click Generate)."));
         return;
     }
@@ -1022,9 +1023,9 @@ void MidiCreatorWidget::updateSourceInfo() {
     }
     int barStart = 0, barEnd = 0;
     const int bar = _file->measure(_file->cursorTick(), &barStart, &barEnd);
-    _sourceInfo->setText(tr("Cursor in bar %1: the %2 bars before it are the prompt (move the "
-                            "cursor or right-click the ruler to choose the position).")
-                             .arg(bar).arg(_bars->value()));
+    _sourceInfo->setText(tr("Cursor in bar %1: the %n bar(s) before it are the prompt (move the "
+                            "cursor or right-click the ruler to choose the position).", nullptr, _bars->value())
+                             .arg(bar));
 }
 
 void MidiCreatorWidget::takeInstrumentsFromDocument() {
@@ -1077,7 +1078,7 @@ void MidiCreatorWidget::updateInstrumentCount() {
         }
     }
     _instrumentCount->setText(n == 0 ? tr("No instruments: the model chooses")
-                                     : tr("%1 of max. %2 instruments").arg(n).arg(kMaxInstruments));
+                                     : tr("%1 of max. %n instrument(s)", nullptr, kMaxInstruments).arg(n));
 }
 
 void MidiCreatorWidget::generate() {
@@ -1139,7 +1140,7 @@ void MidiCreatorWidget::generate() {
         // some server has to send first
         request.instrumentPrograms = checkedPrograms();
         if (request.instrumentPrograms.size() > kMaxInstruments) {
-            setStatus(tr("At most %1 instruments.").arg(kMaxInstruments), true);
+            setStatus(tr("At most %n instrument(s).", nullptr, kMaxInstruments), true);
             return;
         }
         request.drumKit = comboValue(_drumKit, QStringLiteral("None"));
@@ -1159,19 +1160,20 @@ void MidiCreatorWidget::generate() {
     // the result: the run's own status lines replace this one within moments.
     QStringList notes;
     if (request.mode == MidiComposerBackend::Mode::Continue && prompt.barsDropped > 0) {
-        notes << tr("The prompt was shortened by %1 bar(s) to fit the model.").arg(prompt.barsDropped);
+        notes << tr("The prompt was shortened by %n bar(s) to fit the model.", nullptr, prompt.barsDropped);
     }
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
         const GeneratorService::Job *job = service->job(jobId);
         const int sent = int(request.repitch.size());
         const int selected = job ? qMax(job->repitchSelected, sent) : sent;
         if (selected > sent) {
-            notes << tr("Only %1 of the %2 selected notes reach the model: the selection is longer than one "
-                        "run reads, so the first %3 keep their pitches. Select fewer bars to re-pitch them too.")
-                         .arg(sent).arg(selected).arg(selected - sent);
+            notes << tr("Only %1 of the %n selected note(s) reach the model: the selection is longer than one "
+                        "run reads, so the first %2 keep their pitches. Select fewer bars to re-pitch them too.",
+                        nullptr, selected)
+                         .arg(sent).arg(selected - sent);
         } else if (prompt.barsDropped > 0) {
-            notes << tr("The model hears %1 bar(s) less before the selection than asked for: more did not "
-                        "fit into one run.").arg(prompt.barsDropped);
+            notes << tr("The model hears %n bar(s) less before the selection than asked for: more did not "
+                        "fit into one run.", nullptr, prompt.barsDropped);
         }
         if (modelSwitched) {
             notes << tr("Re-pitching runs with a native Orpheus model: \"%1\" is the chosen model now.")
@@ -1230,26 +1232,29 @@ void MidiCreatorWidget::onJobFinished(int jobId) {
         return;
     }
     if (_shownJobId != jobId) {
-        setStatus(tr("Job #%1 (%2) is done: %3 variants - choose it in the job list to see them.")
-                      .arg(QString::number(jobId), GeneratorService::sourceText(job->source).display(),
-                           QString::number(job->variants.size())));
+        setStatus(tr("Job #%1 (%2) is done: %n variant(s) - choose it in the job list to see them.", nullptr,
+                     int(job->variants.size()))
+                      .arg(QString::number(jobId), GeneratorService::sourceText(job->source).display()));
         return;
     }
-    QString text = tr("Job #%1: %2 variants in %3 s").arg(jobId).arg(job->variants.size())
-                       .arg(job->elapsedMs / 1000.0, 0, 'f', 1);
-    if (job->seed >= 0) {
-        text += tr(" (seed %1)").arg(job->seed);
-    }
     // the model that wrote them, and where it ran
-    text += tr(" with %1").arg(GeneratorService::instance()->describeModel(job->modelName).display());
+    const QString model = GeneratorService::instance()->describeModel(job->modelName).display();
+    const QString seconds = QString::number(job->elapsedMs / 1000.0, 'f', 1);
+    const int variantCount = int(job->variants.size());
+    QString text = job->seed >= 0
+        ? tr("Job #%1: %n variant(s) in %2 s (seed %3) with %4.", nullptr, variantCount)
+              .arg(QString::number(jobId), seconds, QString::number(job->seed), model)
+        : tr("Job #%1: %n variant(s) in %2 s with %3.", nullptr, variantCount)
+              .arg(QString::number(jobId), seconds, model);
     if (job->source != QLatin1String("the MidiCreator tab")) {
-        text += tr(", started by %1").arg(GeneratorService::sourceText(job->source).display());
+        text += QLatin1Char(' ') + tr("Started by %1.").arg(GeneratorService::sourceText(job->source).display());
     }
+    text += QLatin1Char(' ');
     text += job->mode == MidiComposerBackend::Mode::Continue
-                ? tr(". Insert one into the source (Ctrl+Z removes it again) or open it as a tab.")
+                ? tr("Insert one into the source (Ctrl+Z removes it again) or open it as a tab.")
             : job->mode == MidiComposerBackend::Mode::Inpaint
-                ? tr(". Apply one to the source (Ctrl+Z restores the pitches) or open it as a tab to listen.")
-                : tr(". Open one as a tab.");
+                ? tr("Apply one to the source (Ctrl+Z restores the pitches) or open it as a tab to listen.")
+                : tr("Open one as a tab.");
     if (jobId == _startNoteJob && !_startNote.isEmpty()) {
         text += QLatin1Char('\n') + _startNote;
     }
@@ -1285,20 +1290,24 @@ void MidiCreatorWidget::showJob(int jobId) {
     for (const QJsonValue &value : variants) {
         const QJsonObject v = value.toObject();
         if (repitchJob) {
-            _variantList->addItem(tr("v%1 - %2 of %3 pitches changed")
+            _variantList->addItem(tr("v%1 - %2 of %n pitch(es) changed", nullptr,
+                                     v.value(QStringLiteral("reached")).toInt())
                                       .arg(v.value(QStringLiteral("variant")).toInt())
-                                      .arg(v.value(QStringLiteral("changedPitches")).toInt())
-                                      .arg(v.value(QStringLiteral("reached")).toInt()));
+                                      .arg(v.value(QStringLiteral("changedPitches")).toInt()));
             continue;
         }
-        QString text = continueJob
-            ? tr("v%1 - %2 new notes").arg(v.value(QStringLiteral("variant")).toInt())
-                  .arg(v.value(QStringLiteral("newNotes")).toInt())
-            : tr("v%1 - %2 notes").arg(v.value(QStringLiteral("variant")).toInt())
-                  .arg(v.value(QStringLiteral("notes")).toInt());
+        const int variantNumber = v.value(QStringLiteral("variant")).toInt();
+        const int count = v.value(continueJob ? QStringLiteral("newNotes") : QStringLiteral("notes")).toInt();
+        const int firstBar = v.value(QStringLiteral("firstBar")).toInt();
+        const int lastBar = v.value(QStringLiteral("lastBar")).toInt();
+        QString text;
         if (v.contains(QStringLiteral("firstBar"))) {
-            text += tr(", bars %1-%2").arg(v.value(QStringLiteral("firstBar")).toInt())
-                        .arg(v.value(QStringLiteral("lastBar")).toInt());
+            text = continueJob
+                ? tr("v%1 - %n new note(s), bars %2-%3", nullptr, count).arg(variantNumber).arg(firstBar).arg(lastBar)
+                : tr("v%1 - %n note(s), bars %2-%3", nullptr, count).arg(variantNumber).arg(firstBar).arg(lastBar);
+        } else {
+            text = continueJob ? tr("v%1 - %n new note(s)", nullptr, count).arg(variantNumber)
+                               : tr("v%1 - %n note(s)", nullptr, count).arg(variantNumber);
         }
         _variantList->addItem(text);
     }
@@ -1325,7 +1334,7 @@ void MidiCreatorWidget::refreshJobPicker() {
                                                                                : tr("compose");
         const QString state = job->running        ? tr("running")
                               : !job->error.isEmpty() ? tr("failed")
-                                                      : tr("%1 variants").arg(job->variants.size());
+                                                      : tr("%n variant(s)", nullptr, int(job->variants.size()));
         _jobPicker->addItem(tr("#%1 %2 - %3 (%4)")
                                 .arg(QString::number(id), mode, GeneratorService::sourceText(job->source).display(), state),
                             id);
@@ -1425,11 +1434,12 @@ void MidiCreatorWidget::insertVariant(int index) {
         return;
     }
     if (repitch) {
-        QString text = tr("Applied v%1: %2 notes got new pitches. Ctrl+Z restores them in one step.")
-                           .arg(index + 1).arg(r.value(QStringLiteral("changedNotes")).toInt());
+        QString text = tr("Applied v%1: %n note(s) got new pitches. Ctrl+Z restores them in one step.", nullptr,
+                          r.value(QStringLiteral("changedNotes")).toInt())
+                           .arg(index + 1);
         if (r.contains(QStringLiteral("missingNotes"))) {
-            text += tr(" %1 notes were changed or removed since and were left alone.")
-                        .arg(r.value(QStringLiteral("missingNotes")).toInt());
+            text += QLatin1Char(' ') + tr("%n note(s) were changed or removed since and were left alone.", nullptr,
+                                          r.value(QStringLiteral("missingNotes")).toInt());
         }
         setStatus(text);
         return;
@@ -1439,25 +1449,25 @@ void MidiCreatorWidget::insertVariant(int index) {
     const int created = r.value(QStringLiteral("tracksCreated")).toInt();
     QString where;
     if (!into.isEmpty() && created > 0) {
-        where = tr("into %1 and %2 new track(s)").arg(into.join(QStringLiteral(", ")), QString::number(created));
+        where = tr("into %1 and %n new track(s)", nullptr, created).arg(into.join(QStringLiteral(", ")));
     } else if (!into.isEmpty()) {
         where = tr("into %1").arg(into.join(QStringLiteral(", ")));
     } else {
-        where = tr("in %1 new track(s)").arg(created);
+        where = tr("in %n new track(s)", nullptr, created);
     }
     // (all at once: a track name with a "%" in it is not a placeholder)
-    QString text = tr("Inserted v%1: %2 notes %3, bars %4-%5. Ctrl+Z removes them in one step.")
-                       .arg(QString::number(index + 1),
-                            QString::number(r.value(QStringLiteral("insertedNotes")).toInt()), where,
+    QString text = tr("Inserted v%1: %n note(s) %2, bars %3-%4. Ctrl+Z removes them in one step.", nullptr,
+                      r.value(QStringLiteral("insertedNotes")).toInt())
+                       .arg(QString::number(index + 1), where,
                             QString::number(r.value(QStringLiteral("firstBar")).toInt()),
                             QString::number(r.value(QStringLiteral("lastBar")).toInt()));
     if (r.contains(QStringLiteral("droppedNotes"))) {
-        text += tr(" %1 notes on instruments the prompt does not have were left out.")
-                    .arg(r.value(QStringLiteral("droppedNotes")).toInt());
+        text += QLatin1Char(' ') + tr("%n note(s) on instruments the prompt does not have were left out.", nullptr,
+                                      r.value(QStringLiteral("droppedNotes")).toInt());
     }
     if (r.contains(QStringLiteral("duplicatesLeftOut"))) {
-        text += tr(" %1 notes were left out: a note of the same key starts there already.")
-                    .arg(r.value(QStringLiteral("duplicatesLeftOut")).toInt());
+        text += QLatin1Char(' ') + tr("%n note(s) were left out: a note of the same key starts there already.",
+                                      nullptr, r.value(QStringLiteral("duplicatesLeftOut")).toInt());
     }
     if (r.value(QStringLiteral("startsBeforePromptEnd")).toBool()) {
         text += tr(" The new part starts before bar %1, where the prompt ended.")

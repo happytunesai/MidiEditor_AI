@@ -293,7 +293,7 @@ void PrReviewDialog::onApply() {
     // there's nothing to do — close as accept.
     if (rejected.isEmpty()) {
         QMessageBox::information(this, tr("All changes kept"),
-            tr("Kept all %1 hunks. The AI's changes remain in the file.").arg(selected.size()));
+            tr("Kept all %n hunk(s). The AI's changes remain in the file.", nullptr, int(selected.size())));
         accept();
         return;
     }
@@ -301,19 +301,19 @@ void PrReviewDialog::onApply() {
     // Part of the undo step's name: shown translated in the Protocol list,
     // sent in English to the peers of a live session.
     PrApply::Result r = PrApply::applyInverted(_file, rejected, _bundle.author,
-        UiText::translate("PrReviewDialog", "rejected %1 of %2 hunks")
-            .arg(int(rejected.size())).arg(int(_hunks.size())));
+        UiText::translate("PrReviewDialog", "rejected %1 of %n hunk(s)", nullptr, int(_hunks.size()))
+            .arg(int(rejected.size())));
     if (!r.success) {
         QMessageBox::warning(this, tr("Revert failed"),
             tr("Some hunks could not be reverted. %1").arg(r.warnings.value(0)));
         return;
     }
-    QString summary = tr("Kept %1 of %2 hunks. Reverted: -%3 added, +%4 removed, ~%5 modified")
-        .arg(selected.size()).arg(_hunks.size())
-        .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
-    if (r.skippedCount > 0) {
-        summary += tr(" (%1 skipped)").arg(r.skippedCount);
-    }
+    const QString kept = tr("Kept %1 of %n hunk(s).", nullptr, int(_hunks.size())).arg(selected.size());
+    const QString summary = r.skippedCount > 0
+        ? tr("%1 Reverted: -%2 added, +%3 removed, ~%4 modified (%5 skipped)")
+              .arg(kept).arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount).arg(r.skippedCount)
+        : tr("%1 Reverted: -%2 added, +%3 removed, ~%4 modified")
+              .arg(kept).arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
     QMessageBox::information(this, tr("AI changes reviewed"), summary);
     accept();
 }

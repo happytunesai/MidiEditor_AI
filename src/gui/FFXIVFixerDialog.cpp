@@ -148,12 +148,11 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
         tr("Full channel reassignment:\n"
            "• Maps each track to its matching channel (T0→CH0, T1→CH1, …)\n"
            "• Percussion tracks → CH9\n"
-           "• Removes all %1 existing program changes\n"
+           "• Removes all %n existing program change(s)\n"
            "• Removes controllers, pitch bend, aftertouch and SysEx (FFXIV ignores them)\n"
            "• Moves all events to correct channels\n"
            "• Inserts new program changes at tick 0\n"
-           "Best for: New or unconfigured MIDI files."))
-        .arg(totalPCs);
+           "Best for: New or unconfigured MIDI files.", nullptr, int(totalPCs)));
     QLabel *tier2Desc = new QLabel(tier2Text, tierGroup);
     tier2Desc->setWordWrap(true);
     tier2Desc->setStyleSheet("QLabel { color: gray; font-size: 10px; margin-left: 20px; margin-bottom: 8px; }");

@@ -5190,7 +5190,7 @@ void AiClient::chatGptProbeModels(const QString &accessToken, bool after401)
         }
         logApi(QStringLiteral("[CHATGPT-TEST] ok models=%1").arg(listed));
         emit connectionTestResult(true, listed > 0
-            ? tr("Signed in - %1 models available on your plan.").arg(listed)
+            ? tr("Signed in - %n model(s) available on your plan.", nullptr, int(listed))
             : tr("Signed in, but your plan lists no models for MidiEditor AI."));
     });
 }

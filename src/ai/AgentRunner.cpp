@@ -952,9 +952,8 @@ void AgentRunner::onApiError(const AiError &error)
     cleanup();
     if (_retryCount > 0) {
         emit errorOccurred(error.reworded(
-            UiText::translate("AgentRunner", "%1 (after %2 retry attempts)")
-                .arg(error.message)
-                .arg(_retryCount)));
+            UiText::translate("AgentRunner", "%1 (after %n retry attempt(s))", nullptr, _retryCount)
+                .arg(error.message)));
         return;
     }
     emit errorOccurred(error);

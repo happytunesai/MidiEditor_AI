@@ -246,8 +246,8 @@ void PromptProfilesDialog::populateModelTree()
         Qt::ItemFlags flags = item->flags() | Qt::ItemIsUserCheckable;
         if (!bindingsEditable) {
             flags &= ~Qt::ItemIsEnabled;
-            item->setToolTip(0, QObject::tr("Built-in profile bindings are read-only. Duplicate the profile to edit them."));
-            item->setToolTip(1, QObject::tr("Built-in profile bindings are read-only. Duplicate the profile to edit them."));
+            item->setToolTip(0, tr("Built-in profile bindings are read-only. Duplicate the profile to edit them."));
+            item->setToolTip(1, tr("Built-in profile bindings are read-only. Duplicate the profile to edit them."));
         }
         item->setFlags(flags);
     };
@@ -432,7 +432,8 @@ void PromptProfilesDialog::updateTokenLabel()
     const int chars = _systemEdit->toPlainText().length();
     // Same rough heuristic the rest of the codebase uses (chars / 4).
     const int tokens = chars / 4;
-    _tokenLabel->setText(tr("%1 chars / ~%2 tokens").arg(chars).arg(tokens));
+    _tokenLabel->setText(tr("%n char(s) / ~%1", nullptr, chars)
+                             .arg(tr("%n token(s)", "%n char(s) / ~%1", tokens)));
 }
 
 void PromptProfilesDialog::onAddProfile()

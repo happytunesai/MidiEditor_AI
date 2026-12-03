@@ -51,6 +51,21 @@ inline UiText adjoined(const UiText &first, const UiText &second) {
         .withKind(first.kind(), first.httpStatus());
 }
 
+/** \a first and \a second as the parts of a list ("%1, %2" - a language
+ *  can choose another separator); either one alone when the other is empty.
+ *  The result keeps \a first's kind. */
+inline UiText listed(const UiText &first, const UiText &second) {
+    if (second.isEmpty()) {
+        return first;
+    }
+    if (first.isEmpty()) {
+        return second;
+    }
+    return UiText::translate("UiTextJoin", "%1, %2", "a list: the parts so far, the next part")
+        .arg(first).arg(second)
+        .withKind(first.kind(), first.httpStatus());
+}
+
 /** \a first and \a second on two lines; either one alone when the other is
  *  empty. The result keeps \a first's kind. */
 inline UiText lines(const UiText &first, const UiText &second) {

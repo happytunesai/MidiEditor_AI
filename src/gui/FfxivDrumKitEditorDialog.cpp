@@ -504,7 +504,7 @@ void FfxivDrumKitEditorDialog::onSave() {
     _headerLabel->setText(tr("Editing: %1").arg(_editedName));
     int mappings = 0;
     for (const FfxivDrumMapGroup &g : kit.groups) mappings += g.mappings.size();
-    setStatus(tr("Saved \"%1\" with %2 mapping(s).").arg(kit.name).arg(mappings),
+    setStatus(tr("Saved \"%1\" with %n mapping(s).", nullptr, mappings).arg(kit.name),
               false);
 }
 
@@ -698,8 +698,7 @@ void FfxivDrumKitEditorDialog::previewGroup() {
         at += 250;
     }
     FluidSynthEngine::instance()->playPreviewNotes(seq);
-    setPreviewHint(tr("Playing %1 mapped %2 pitch(es) in drum order.")
-                       .arg(pairs.size())
+    setPreviewHint(tr("Playing %n mapped %1 pitch(es) in drum order.", nullptr, int(pairs.size()))
                        .arg(_groupNames.value(gi)),
                    false);
 }

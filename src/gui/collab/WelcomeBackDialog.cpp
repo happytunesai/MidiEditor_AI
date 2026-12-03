@@ -33,8 +33,8 @@ WelcomeBackDialog::WelcomeBackDialog(const QString &hostName,
 
     QString summary;
     if (acceptedHunkCount > 0) {
-        summary = tr("Applied <b>%1 change(s)</b> from the host into your file.")
-                      .arg(acceptedHunkCount);
+        summary = tr("Applied <b>%n change(s)</b> from the host into your file.", nullptr,
+                     int(acceptedHunkCount));
     } else {
         summary = tr("No host-side changes to apply.");
     }
@@ -45,11 +45,10 @@ WelcomeBackDialog::WelcomeBackDialog(const QString &hostName,
 
     if (rejectedCommitCount > 0) {
         QString rejTxt = tr(
-            "<span style='color:#c66;'>The host turned down %1 of your "
+            "<span style='color:#c66;'>The host turned down %n of your "
             "commit(s).</span> Your pre-merge state has been saved to "
             "the same folder so you can recover any rejected work "
-            "manually:")
-            .arg(rejectedCommitCount);
+            "manually:", nullptr, int(rejectedCommitCount));
         QLabel *rejLabel = new QLabel(rejTxt, this);
         rejLabel->setTextFormat(Qt::RichText);
         rejLabel->setWordWrap(true);

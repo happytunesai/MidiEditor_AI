@@ -167,8 +167,8 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
             : UiText::translate("NativeBackend", "The model cannot be given %1 - it chooses that itself.")
                   .arg(unexpressedList);
     const UiText generating = UiTextJoin::spaced(
-        gpu ? UiText::translate("NativeBackend", "Generating on the graphics card (%1 variants)...").arg(kVariants)
-            : UiText::translate("NativeBackend", "Generating on this PC (%1 variants)...").arg(kVariants),
+        gpu ? UiText::translate("NativeBackend", "Generating on the graphics card (%n variant(s))...", nullptr, kVariants)
+            : UiText::translate("NativeBackend", "Generating on this PC (%n variant(s))...", nullptr, kVariants),
         unexpressedNote);
     const UiText loading = UiText::translate("NativeBackend", "Loading the model...");
     // A run before this one may still be on the worker thread (a cancelled one
@@ -224,8 +224,10 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
                 }
             }
             if (stopped > 0) {
-                stopNote = UiText::translate("NativeBackend", "%1 of %2 variants stopped at the end of the bars asked for, after %3 of up to %4 events.")
-                               .arg(stopped).arg(int(rows.size())).arg(written).arg(settings.events);
+                stopNote = UiText::translate("NativeBackend", "%1 of %n variant(s) stopped at the end of the bars asked for, after %2 of up to %3.",
+                                             nullptr, int(rows.size()))
+                               .arg(stopped).arg(written)
+                               .arg(UiText::translate("NativeBackend", "%n event(s)", "stopped ... after %2 of up to %3", settings.events));
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own

@@ -341,8 +341,8 @@ void VariantPickDialog::preview(bool autoPlay) {
     } else if (notes == 0) {
         setStatus(tr("v%1 has nothing that fits the range - pick another one.").arg(variant + 1), true);
     } else {
-        setStatus(tr("v%1 is in the document for listening: %2 notes. \"Use This Variant\" keeps it.")
-                      .arg(variant + 1).arg(notes));
+        setStatus(tr("v%1 is in the document for listening: %n note(s). \"Use This Variant\" keeps it.", nullptr, notes)
+                      .arg(variant + 1));
     }
     updateUi();
     if (autoPlay && notes > 0 && _autoPlay->isChecked()) {

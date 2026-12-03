@@ -358,11 +358,14 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r, const UiText &no
     const int readings = r.value(QStringLiteral("readings")).toInt();
     QString html;
     // one call: a "%3" in a file name would take the next value of a chained arg()
-    html += tr("<p><b>%1</b> checked against <b>%2</b> - %3 reading(s)%4.</p>")
-                .arg(esc(untitled ? tr("(untitled)")  // (the answer's word is English, I18N-104)
-                                  : r.value(QStringLiteral("documentName")).toString()),
-                     esc(r.value(QStringLiteral("recording")).toString()), QString::number(readings),
-                     r.value(QStringLiteral("readingsReused")).toBool() ? tr(", used again") : QString());
+    const QString checkedName = esc(untitled ? tr("(untitled)")  // (the answer's word is English, I18N-104)
+                                             : r.value(QStringLiteral("documentName")).toString());
+    const QString recording = esc(r.value(QStringLiteral("recording")).toString());
+    html += r.value(QStringLiteral("readingsReused")).toBool()
+        ? tr("<p><b>%1</b> checked against <b>%2</b> - %n reading(s), used again.</p>", nullptr, int(readings))
+              .arg(checkedName, recording)
+        : tr("<p><b>%1</b> checked against <b>%2</b> - %n reading(s).</p>", nullptr, int(readings))
+              .arg(checkedName, recording);
 
     // the edits first: they are what changed
     if (r.contains(QStringLiteral("removed")) || r.contains(QStringLiteral("added"))) {

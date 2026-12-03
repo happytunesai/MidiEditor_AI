@@ -31,8 +31,8 @@ ReturningPeerDialog::ReturningPeerDialog(const QString &peerName,
     QString summary = tr(
         "<b>%1 wants to merge their changes into your session.</b><br>"
         "While they were away they made changes that you don't have:<br>"
-        "<b>%2 hunk(s)</b> across the file.")
-        .arg(_peerName.toHtmlEscaped()).arg(hunkCount);
+        "<b>%n hunk(s)</b> across the file.", nullptr, hunkCount)
+        .arg(_peerName.toHtmlEscaped());
 
     QLabel *introLabel = new QLabel(summary, this);
     introLabel->setWordWrap(true);

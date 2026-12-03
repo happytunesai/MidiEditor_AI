@@ -72,7 +72,7 @@ void CustomKeySequenceEdit::keyPressEvent(QKeyEvent *event) {
 }
 
 KeybindsSettingsWidget::KeybindsSettingsWidget(SettingsDialog *dialog, QWidget *parent)
-    : SettingsWidget(QObject::tr("Keybinds"), parent)
+    : SettingsWidget(KeybindsSettingsWidget::tr("Keybinds"), parent)
     , _dialog(dialog)
     , _table(nullptr) {
     buildUI();

@@ -690,8 +690,9 @@ MidiSnippet::Result GeneratorService::buildPrompt(MidiFile *file, const PromptSp
     for (int t : spec.trackIndexes) {
         MidiTrack *track = t >= 0 ? file->track(t) : nullptr;
         if (!track) {
-            r.error = UiText::translate("GeneratorService", "Invalid track index %1 (the document has %2 tracks).")
-                          .arg(t).arg(file->numTracks());
+            r.error = UiText::translate("GeneratorService", "Invalid track index %1 (the document has %n track(s)).", nullptr,
+                                        file->numTracks())
+                          .arg(t);
             return r;
         }
         options.onlyTracks.append(track);
@@ -1078,8 +1079,9 @@ QJsonObject GeneratorService::jobSummary(const Job &job) {
 
 QJsonObject GeneratorService::variantNotes(const Job &job, int variantIndex, int maxNotes) {
     if (variantIndex < 0 || variantIndex >= job.variants.size()) {
-        return failure(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %2 variants).")
-                           .arg(variantIndex + 1).arg(job.variants.size()));
+        return failure(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %n variant(s)).", nullptr,
+                                         int(job.variants.size()))
+                           .arg(variantIndex + 1));
     }
     if (job.mode == MidiComposerBackend::Mode::Inpaint) {
         // the selected notes with their old and new pitches, at document ticks
@@ -1154,8 +1156,9 @@ QJsonObject GeneratorService::insertVariant(int jobId, int variantIndex, const Q
         return refused(UiText::translate("GeneratorService", "Job %1 is still running.").arg(jobId));
     }
     if (variantIndex < 0 || variantIndex >= j->variants.size()) {
-        return refused(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %2 variants).")
-                           .arg(variantIndex + 1).arg(j->variants.size()));
+        return refused(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %n variant(s)).", nullptr,
+                                         int(j->variants.size()))
+                           .arg(variantIndex + 1));
     }
     if (j->owner) {
         // The Song Plan's build or MidiPilot's Creator placed its variant
@@ -1424,8 +1427,9 @@ QJsonObject GeneratorService::openVariant(int jobId, int variantIndex, MainWindo
         return refused(UiText::translate("GeneratorService", "Job %1 is still running.").arg(jobId));
     }
     if (variantIndex < 0 || variantIndex >= j->variants.size()) {
-        return refused(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %2 variants).")
-                           .arg(variantIndex + 1).arg(j->variants.size()));
+        return refused(UiText::translate("GeneratorService", "Variant %1 does not exist (the job has %n variant(s)).", nullptr,
+                                         int(j->variants.size()))
+                           .arg(variantIndex + 1));
     }
     if (!mainWindow) {
         return refused(UiText::translate("GeneratorService", "Main window not available."));

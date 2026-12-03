@@ -116,16 +116,16 @@ QString ensureChosen(QWidget *parent) {
     }
 
     QMessageBox box(parent);
-    box.setWindowTitle(QObject::tr("Commodore 64 Sound"));
+    box.setWindowTitle(QCoreApplication::translate("C64Mode", "Commodore 64 Sound"));
     box.setIcon(QMessageBox::Question);
-    box.setText(QObject::tr("How should Commodore 64 tunes play?"));
-    box.setInformativeText(QObject::tr(
+    box.setText(QCoreApplication::translate("C64Mode", "How should Commodore 64 tunes play?"));
+    box.setInformativeText(QCoreApplication::translate("C64Mode", 
         "SoundFont — play the converted MIDI with authentic C64 timbres.\n"
         "Emulation — play the original .sid through the cycle-accurate engine.\n\n"
         "You can switch anytime. The C64 SoundFont (~11 MB) is downloaded in "
         "the background so either choice works instantly later."));
-    QPushButton *sfBtn  = box.addButton(QObject::tr("C64 SoundFont"), QMessageBox::AcceptRole);
-    QPushButton *emuBtn = box.addButton(QObject::tr("Emulation"), QMessageBox::AcceptRole);
+    QPushButton *sfBtn  = box.addButton(QCoreApplication::translate("C64Mode", "C64 SoundFont"), QMessageBox::AcceptRole);
+    QPushButton *emuBtn = box.addButton(QCoreApplication::translate("C64Mode", "Emulation"), QMessageBox::AcceptRole);
     box.setDefaultButton(sfBtn);
     box.exec();
 

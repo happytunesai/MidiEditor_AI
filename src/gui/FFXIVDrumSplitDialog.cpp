@@ -155,7 +155,7 @@ void FFXIVDrumSplitDialog::rebuildGroupRows() {
 
     auto addRow = [this](const QString &name, const QList<int> &notes) {
         int n = countForNotes(notes);
-        QCheckBox *cb = new QCheckBox(tr("%1  (%2 notes)").arg(name).arg(n), this);
+        QCheckBox *cb = new QCheckBox(tr("%1  (%n note(s))", nullptr, n).arg(name), this);
         cb->setChecked(n > 0);
         cb->setEnabled(n > 0);
         _groupChecks.append(cb);
@@ -204,7 +204,7 @@ void FFXIVDrumSplitDialog::updateOtherLabel() {
     }
     const int other = _totalNotes - assigned;
     _otherCheck->setText(
-        tr("Other Percussion  (%1 notes, keeps channel 10)").arg(other));
+        tr("Other Percussion  (%n note(s), keeps channel 10)", nullptr, other));
     _otherCheck->setEnabled(other > 0);
 }
 

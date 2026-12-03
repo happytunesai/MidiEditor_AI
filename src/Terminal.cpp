@@ -81,7 +81,7 @@ void Terminal::execute(QString startString, QString inPort, QString outPort) {
 }
 
 void Terminal::processStarted() {
-    writeString(QObject::tr("Started process"));
+    writeString(tr("Started process"));
 
     QStringList inputVariants;
     QString inPort = _inPort;
@@ -108,12 +108,12 @@ void Terminal::processStarted() {
     outputVariants.append(outPort);
 
     if (MidiInput::inputPort() == "" && _inPort != "") {
-        writeString(QObject::tr("Trying to set Input Port to ") + _inPort);
+        writeString(tr("Trying to set Input Port to %1").arg(_inPort));
 
         foreach(QString portVariant, inputVariants) {
             foreach(QString port, MidiInput::inputPorts()) {
                 if (port.startsWith(portVariant)) {
-                    writeString(QObject::tr("Found port ") + port);
+                    writeString(tr("Found port %1").arg(port));
                     MidiInput::setInputPort(port);
                     _inPort = "";
                     break;
@@ -126,12 +126,12 @@ void Terminal::processStarted() {
     }
 
     if (MidiOutput::outputPort() == "" && _outPort != "") {
-        writeString(QObject::tr("Trying to set Output Port to ") + _outPort);
+        writeString(tr("Trying to set Output Port to %1").arg(_outPort));
 
         foreach(QString portVariant, outputVariants) {
             foreach(QString port, MidiOutput::outputPorts()) {
                 if (port.startsWith(portVariant)) {
-                    writeString(QObject::tr("Found port ") + port);
+                    writeString(tr("Found port %1").arg(port));
                     MidiOutput::setOutputPort(port);
                     _outPort = "";
                     break;
@@ -149,7 +149,7 @@ void Terminal::processStarted() {
     // session, each one re-copying the console. Give up after kMaxPortRetries.
     if ((MidiOutput::outputPort() == "" && _outPort != "") || (MidiInput::inputPort() == "" && _inPort != "")) {
         if (_portRetries >= kMaxPortRetries) {
-            writeString(QObject::tr("Giving up: MIDI port not found"));
+            writeString(tr("Giving up: MIDI port not found"));
             return;
         }
         _portRetries++;

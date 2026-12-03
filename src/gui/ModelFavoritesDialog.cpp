@@ -287,9 +287,8 @@ void ModelFavoritesDialog::connectFetcher(ModelListFetcher *fetcher)
                     fillList(t, models, checkedIds(t));
                     // Report what the list actually shows, not the raw
                     // response size - non-chat entries were filtered out.
-                    _statusLabel->setText(tr("\"%1\": %2 chat models cached.")
-                                              .arg(t.label)
-                                              .arg(t.list->count()));
+                    _statusLabel->setText(tr("\"%1\": %n chat model(s) cached.", nullptr, t.list->count())
+                                              .arg(t.label));
                 }
                 updateRefreshButton();
             });

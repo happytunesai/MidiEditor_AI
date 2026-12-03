@@ -15077,12 +15077,11 @@ void MainWindow::thinTempoMap() {
     auto *layout = new QVBoxLayout(&dialog);
 
     auto *intro = new QLabel(
-        tr("This file's tempo map holds <b>%1</b> tempo events. Thinning keeps "
+        tr("This file's tempo map holds <b>%Ln</b> tempo event(s). Thinning keeps "
            "the events that carry the timing and drops the rest, so the music "
            "stays where it is while the editor and the game have far less to "
            "read. The timing shift is counted from the file as it was opened, "
-           "so running this tool a second time cannot move the music twice.")
-            .arg(QLocale().toString(before)),
+           "so running this tool a second time cannot move the music twice.", nullptr, int(before)),
         &dialog);
     intro->setWordWrap(true);
     layout->addWidget(intro);

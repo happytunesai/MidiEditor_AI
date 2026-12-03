@@ -349,7 +349,7 @@ void TranscribeService::onDurationKnown(qint64 milliseconds) {
     _durationMs = milliseconds;
     // a recording that is clearly too long is refused now - not after an hour of it was decoded
     if (isTooLong(milliseconds)) {
-        fail(UiText::translate("TranscribeService", "The recording is longer than %1 minutes.").arg(kMaxMinutes));
+        fail(UiText::translate("TranscribeService", "The recording is longer than %n minute(s).", nullptr, kMaxMinutes));
         return;
     }
     // Room up front (up to ten minutes): a buffer that grows as the samples come is copied
@@ -395,7 +395,7 @@ void TranscribeService::onBufferReady() {
         return;
     }
     if (_sampleRate > 0 && _mono.size() / size_t(_sampleRate) > size_t(kMaxMinutes) * 60) {
-        fail(UiText::translate("TranscribeService", "The recording is longer than %1 minutes.").arg(kMaxMinutes));
+        fail(UiText::translate("TranscribeService", "The recording is longer than %n minute(s).", nullptr, kMaxMinutes));
         return;
     }
     // how far the reading is, in steps that do not flood the status line
@@ -785,11 +785,10 @@ void TranscribeService::onDecoded() {
                         const int percent = base + int(done * (100 - base));
                         const UiText text = UiTextJoin::adjoined(
                             readings > 1 ? UiText::translate("TranscribeService", "Reading %1 of %2 - ").arg(k + 1).arg(readings) : UiText(),
-                            UiText::translate("TranscribeService", "Transcribing %1: %2 of %3 s, %4 notes")
+                            UiText::translate("TranscribeService", "Transcribing %1: %2 of %3 s, %n note(s)", nullptr, int(p.notes))
                                 .arg(where)
                                 .arg(qBound(0, int(p.chunk * 5 - shift), int(audioSeconds)))
-                                .arg(int(audioSeconds))
-                                .arg(p.notes));
+                                .arg(int(audioSeconds)));
                         post([this, percent, text]() {
                             emit progressChanged(percent);
                             emit statusChanged(text);

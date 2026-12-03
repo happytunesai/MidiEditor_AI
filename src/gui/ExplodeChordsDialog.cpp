@@ -234,11 +234,10 @@ void ExplodeChordsDialog::updatePreview() {
             trackCount = maxVoices;
         }
         
-        previewText = tr("Found %1 chord group(s) with up to %2 voice(s).\n"
-                        "Will create %3 new track(s).")
-                        .arg(chordCount)
-                        .arg(maxVoices)
-                        .arg(trackCount);
+        previewText = tr("Found %n chord group(s) with up to %1.\n"
+                        "Will create %2.", nullptr, chordCount)
+                        .arg(tr("%n voice(s)", "Found %n chord group(s) with up to %1.", maxVoices))
+                        .arg(tr("%n new track(s)", "Will create %2.", trackCount));
     }
     
     _previewLabel->setText(previewText);

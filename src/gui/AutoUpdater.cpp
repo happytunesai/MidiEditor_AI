@@ -200,7 +200,8 @@ void AutoUpdater::onDownloadFinished()
     // Verify the file was actually written
     QFileInfo fi(zipPath);
     if (fi.size() < 1024) {
-        emit downloadFailed(tr("Downloaded file is too small (%1 bytes). The download may have failed.").arg(fi.size()));
+        emit downloadFailed(tr("Downloaded file is too small (%n byte(s)). The download may have failed.", nullptr,
+                               int(fi.size())));
         _downloadFile->remove();
         delete _downloadFile;
         _downloadFile = nullptr;

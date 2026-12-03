@@ -128,10 +128,9 @@ UiText tier2ReasonFor(int noteTrackCount) {
     return UiText::translate("FFXIVChannelFixer",
         "This file has melodic tracks with notes beyond track 16 (MIDI has "
         "only 16 channels) - %1 would merge them onto channel 15. Use %2 "
-        "instead, or merge tracks first. (%3 tracks with notes)")
+        "instead, or merge tracks first. (%n track(s) with notes)", nullptr, noteTrackCount)
         .arg(FFXIVChannelFixer::tierName(2))
-        .arg(FFXIVChannelFixer::tierName(3))
-        .arg(noteTrackCount);
+        .arg(FFXIVChannelFixer::tierName(3));
 }
 
 // True when `track` has at least one NoteOn on channel `ch`. Shared by the

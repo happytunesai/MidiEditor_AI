@@ -349,7 +349,7 @@ QList<Case> producedFailures()
             .withKind(UiErrorKind::PlanError);
         cases << Case{"sign-in expired (account)", make(reauth, reauth.kind(), reauth.httpStatus())};
         const UiText offline = UiText::translate(
-            "QObject", "Couldn't reach the ChatGPT sign-in service (network error). Please try again.")
+            "ChatGptAuth", "Couldn't reach the ChatGPT sign-in service (network error). Please try again.")
             .withKind(UiErrorKind::Network);
         cases << Case{"sign-in service offline", make(offline, offline.kind(), offline.httpStatus())};
         const UiText renew = UiText::translate(
@@ -475,7 +475,7 @@ private slots:
             UiText::translate("AiClient", "API error (HTTP %1): %2").arg(413).arg(QStringLiteral("too large")),
             413, QStringLiteral("too large"));
         const AiError wrapped = inner.reworded(
-            UiText::translate("AgentRunner", "%1 (after %2 retry attempts)").arg(inner.message).arg(2));
+            UiText::translate("AgentRunner", "%1 (after %n retry attempt(s))", nullptr, 2).arg(inner.message));
         QCOMPARE(wrapped.kind(), UiErrorKind::HttpStatus);
         QCOMPARE(wrapped.httpStatus, 413);
         QCOMPARE(wrapped.message.httpStatus(), 413);
@@ -488,7 +488,7 @@ private slots:
         const AiError plan = ChatGptResponses::planError(
             UiText::translate("AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
         const AiError planWrapped = plan.reworded(
-            UiText::translate("AgentRunner", "%1 (after %2 retry attempts)").arg(plan.message).arg(1));
+            UiText::translate("AgentRunner", "%1 (after %n retry attempt(s))", nullptr, 1).arg(plan.message));
         QVERIFY(planWrapped.isTerminal());
         QCOMPARE(AiErrors::retryKind(planWrapped), AiRetryKind::None);
         QVERIFY(planWrapped.message.english().startsWith(ChatGptResponses::planErrorPrefix()));

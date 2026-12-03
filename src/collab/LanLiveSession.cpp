@@ -2236,8 +2236,9 @@ void LanLiveSession::onServerMessage(IPeerLink *peer, const QByteArray &payload)
                 qCInfo(lanLog) << "session: peer behind by" << hostSlice.size()
                                << "commits — sending fast-forward bundle";
                 peer->sendMessage(encodeHistoryBundle(hostSlice, mergeBase));
-                emit statusMessage(tr("Peer %1 reconnected, fast-forwarded by %2 commit(s).")
-                                       .arg(name).arg(hostSlice.size()));
+                emit statusMessage(tr("Peer %1 reconnected, fast-forwarded by %n commit(s).", nullptr,
+                                          int(hostSlice.size()))
+                                       .arg(name));
                 return;
             }
             case HistoryReconciliation::Relation::LocalBehindRemote:
@@ -2257,8 +2258,8 @@ void LanLiveSession::onServerMessage(IPeerLink *peer, const QByteArray &payload)
                 pm.commonAncestor  = mergeBase;
                 _pendingMerges.insert(peerMachineId, pm);
                 peer->sendMessage(encodeHistoryRequest(mergeBase, peerHead));
-                emit statusMessage(tr("Peer %1 has %2 unmerged commit(s) — awaiting their bundle…")
-                                       .arg(name).arg("?"));
+                emit statusMessage(tr("Peer %1 has unmerged commits — awaiting their bundle…")
+                                       .arg(name));
                 return;
             }
             case HistoryReconciliation::Relation::Unrelated:
@@ -2459,8 +2460,9 @@ QString LanLiveSession::handleIncomingHunks(const QString &author,
                        << "for review (total pending="
                        << _pendingReviewHunks.size() << ")";
         emit pendingReviewChanged(_pendingReviewHunks.size());
-        emit statusMessage(tr("Live edits paused for review: %1 hunk(s) waiting from %2.")
-                                .arg(_pendingReviewHunks.size()).arg(author));
+        emit statusMessage(tr("Live edits paused for review: %n hunk(s) waiting from %1.", nullptr,
+                                  int(_pendingReviewHunks.size()))
+                                .arg(author));
         return QString();
     }
 
@@ -2519,8 +2521,8 @@ QString LanLiveSession::handleIncomingHunks(const QString &author,
     }
 
     if (r.skippedCount > 0) {
-        emit statusMessage(tr("Live sync from %1: %2 hunks applied, %3 skipped.")
-                                .arg(author).arg(applied).arg(r.skippedCount));
+        emit statusMessage(tr("Live sync from %1: %n hunk(s) applied, %2 skipped.", nullptr, int(applied))
+                                .arg(author).arg(r.skippedCount));
     }
     return recordedHash;
 }
@@ -2552,8 +2554,9 @@ void LanLiveSession::handleIncomingSnapshot(const QJsonArray &events) {
                           << maxTrackSeen << ", local numTracks=" << _file->numTracks()
                           << "). Open the same .mid on both PCs for a clean sync.";
         emit statusMessage(tr("Warning: host's file has more tracks (%1) than yours (%2). "
-                              "%3 events will be skipped — open the same .mid on both PCs.")
-                                .arg(maxTrackSeen + 1).arg(_file->numTracks()).arg(outOfRange));
+                              "%n event(s) will be skipped — open the same .mid on both PCs.", nullptr,
+                              int(outOfRange))
+                                .arg(maxTrackSeen + 1).arg(_file->numTracks()));
     }
 
     // The host's full state arrived as a one-shot diff (current vs nothing).
@@ -2979,15 +2982,12 @@ void LanLiveSession::handleIncomingHunksAck(const QString &ackBy,
     }
     QString text;
     if (skipped == 0) {
-        text = tr("✓ %1 accepted %2 change%3.")
-                   .arg(peer).arg(applied).arg(applied == 1 ? "" : "s");
+        text = tr("✓ %1 accepted %n change(s).", nullptr, int(applied)).arg(peer);
     } else if (applied == 0) {
-        text = tr("⚠ %1 rejected all %2 change%3 — see log.")
-                   .arg(peer).arg(skipped).arg(skipped == 1 ? "" : "s");
+        text = tr("⚠ %1 rejected all %n change(s) — see log.", nullptr, int(skipped)).arg(peer);
     } else {
-        text = tr("⚠ %1 accepted %2 of %3 change%4 — %5 skipped.")
-                   .arg(peer).arg(applied).arg(applied + skipped)
-                   .arg((applied + skipped) == 1 ? "" : "s").arg(skipped);
+        text = tr("⚠ %1 accepted %2 of %n change(s) — %3 skipped.", nullptr, int(applied + skipped))
+                   .arg(peer).arg(applied).arg(skipped);
     }
     emit statusMessage(text);
 }
@@ -3051,16 +3051,15 @@ void LanLiveSession::handleIncomingCollabSync(const QJsonObject &sidecar) {
                    << ", file path=" << (_file ? _file->path() : QString("<null>"))
                    << ")";
     if (ok) {
-        emit statusMessage(tr("Collaboration history synced from host (%1 entries).")
-                                .arg(incomingEntries));
+        emit statusMessage(tr("Collaboration history synced from host (%n entry(ies)).", nullptr,
+                                  int(incomingEntries)));
     } else if (!CollabService::instance()->isEnabled()) {
-        emit statusMessage(tr("Host has %1 collaboration entries but Collaboration is "
-                              "disabled in your Settings — entries not adopted.")
-                                .arg(incomingEntries));
+        emit statusMessage(tr("Host has %n collaboration entry(ies) but Collaboration is "
+                              "disabled in your Settings — entries not adopted.", nullptr,
+                              int(incomingEntries)));
     } else {
-        emit statusMessage(tr("Could not adopt host's %1 collaboration entries — "
-                              "see midieditor_ai.log for details.")
-                                .arg(incomingEntries));
+        emit statusMessage(tr("Could not adopt host's %n collaboration entry(ies) — "
+                              "see midieditor_ai.log for details.", nullptr, int(incomingEntries)));
     }
 }
 
@@ -3197,8 +3196,8 @@ void LanLiveSession::handleIncomingHistoryBundle(const QJsonArray &commits,
     const QString hostShown = hostNameText().display();
     emit welcomeBackOffered(hostShown, totalApplied, /*rejected=*/0,
                             /*divergedFilePath=*/QString());
-    emit statusMessage(tr("Welcome back — fast-forwarded %1 change(s) from %2.")
-                            .arg(totalApplied).arg(hostShown));
+    emit statusMessage(tr("Welcome back — fast-forwarded %n change(s) from %1.", nullptr, int(totalApplied))
+                            .arg(hostShown));
 }
 
 void LanLiveSession::handleIncomingMergeResult(const QString &baseHead,

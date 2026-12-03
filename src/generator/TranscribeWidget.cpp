@@ -110,9 +110,9 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     connect(service, &TranscribeService::listened, this, [this, service]() {
         // a tool listened to a recording to compare a document with it: nothing to open
         // (one call: a "%2" in the file name would take the count of a chained arg())
-        setStatus(tr("Listened to %1 (%2 readings) for a comparison.")
-                      .arg(QFileInfo(service->evidence().audioPath).fileName(),
-                           QString::number(service->evidence().readings.size())));
+        setStatus(tr("Listened to %1 (%n reading(s)) for a comparison.", nullptr,
+                     int(service->evidence().readings.size()))
+                      .arg(QFileInfo(service->evidence().audioPath).fileName()));
         updateUi();
     });
     connect(service, &TranscribeService::failed, this, [this](const UiText &error) {
@@ -682,9 +682,8 @@ void TranscribeWidget::onFinished() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     QStringList names;
     for (const TranscribeMidi::Track &t : r.tracks) names << tr("%1 (%2)").arg(t.name, QString::number(t.notes));
-    QString text = tr("%1 notes on %2 tracks in %3 s (%4 s of audio, %5): %6")
-                       .arg(r.notes)
-                       .arg(r.tracks.size())
+    QString text = tr("%n note(s) on %1 in %2 s (%3 s of audio, %4): %5", nullptr, int(r.notes))
+                       .arg(tr("%n track(s)", "%n note(s) on %1 in %2 s", int(r.tracks.size())))
                        .arg(r.elapsedSeconds, 0, 'f', 0)
                        .arg(r.audioSeconds, 0, 'f', 0)
                        .arg(r.gpu ? tr("graphics card") : tr("processor"))
@@ -697,8 +696,9 @@ void TranscribeWidget::onFinished() {
                                      .arg(r.beatsPerBar).arg(int(r.meterAgreement * 100.0 + 0.5));
         text += QLatin1Char('\n')
                 + (r.steady ? tr("%1 BPM, %2.").arg(r.bpm, 0, 'f', 1).arg(meter)
-                            : tr("%1 BPM on average, %2; the tempo follows the performance (%3 changes).")
-                                  .arg(r.bpm, 0, 'f', 1).arg(meter).arg(r.tempoChanges));
+                            : tr("%1 BPM on average, %2; the tempo follows the performance (%n change(s)).", nullptr,
+                                int(r.tempoChanges))
+                                  .arg(r.bpm, 0, 'f', 1).arg(meter));
         if (r.request.beatScale == 0.5)
             text += QLatin1Char(' ') + tr("Every other tracked beat is counted as a beat (half as fast).");
         else if (r.request.beatScale == 2.0)
@@ -759,10 +759,11 @@ void TranscribeWidget::onFinished() {
         }
         text += QLatin1Char('\n')
                 + (r.drumAgreement == r.agreement
-                       ? tr("%1 readings merged, kept what at least %2 of them heard: %3.")
-                             .arg(r.mergedReadings).arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
-                       : tr("%1 readings merged, kept what at least %2 of them heard (drum hits: %3): %4.")
-                             .arg(r.mergedReadings).arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
+                       ? tr("%n reading(s) merged, kept what at least %1 of them heard: %2.", nullptr, int(r.mergedReadings))
+                             .arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
+                       : tr("%n reading(s) merged, kept what at least %1 of them heard (drum hits: %2): %3.", nullptr,
+                            int(r.mergedReadings))
+                             .arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
         const int unsure = TranscribeService::unsureNotes(r);
         if (unsure > 0)
             text += QLatin1Char(' ') + tr("The %n note(s) not every reading had are quieter - \"Select Unsure\" picks "
@@ -865,9 +866,8 @@ void TranscribeWidget::showEvent(QShowEvent *event) {
         // The formats this installation has decoders for, not a fixed list - asked when
         // the tab is first looked at: the question loads Qt Multimedia's backend, which
         // the editor's start should not wait for.
-        _file->setToolTip(tr("%1 - up to %2 minutes")
-                              .arg(TranscribeService::readableEndings().join(QStringLiteral(", ")))
-                              .arg(TranscribeService::kMaxMinutes));
+        _file->setToolTip(tr("%1 - up to %n minute(s)", nullptr, TranscribeService::kMaxMinutes)
+                              .arg(TranscribeService::readableEndings().join(QStringLiteral(", "))));
     }
     // what the check found the first time; looked for again after "Models..."
     // and by "Check again" in the Settings - not on every visit of the tab
