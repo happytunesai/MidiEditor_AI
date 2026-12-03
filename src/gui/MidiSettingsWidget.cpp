@@ -217,7 +217,7 @@ bool AdditionalMidiSettingsWidget::accept() {
 }
 
 MidiSettingsWidget::MidiSettingsWidget(QWidget *parent)
-    : SettingsWidget("Midi I/O", parent) {
+    : SettingsWidget(tr("Midi I/O"), parent) {
     QGridLayout *layout = new QGridLayout(this);
     setLayout(layout);
 
