@@ -3592,6 +3592,29 @@ if(WIN32)
 endif()
 
 # -----------------------------------------------------------------------------
+# test_ai_error_kinds
+# -----------------------------------------------------------------------------
+# Decision D2 of the display bridge (Phase 54, src/ai/AiError.h): the AI
+# client's failures are classed by their kind, not by their wording. Every
+# failure family, built as its producer builds it, gets the retry, replay,
+# content-refusal and plan-error decisions the old word matching made on the
+# English sentence - also while a translator changes every word. Pure Qt Core.
+add_executable(test_ai_error_kinds
+    test_ai_error_kinds.cpp
+    ../src/UiText.cpp
+    ../src/ai/ChatGptResponses.cpp
+    ../src/ai/AnthropicMessages.cpp
+    ../src/ai/ChatAttachments.cpp
+)
+target_include_directories(test_ai_error_kinds PRIVATE ../src/ai)
+target_link_libraries(test_ai_error_kinds PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME AiErrorKinds COMMAND test_ai_error_kinds)
+if(WIN32)
+    set_tests_properties(AiErrorKinds PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
 # The pseudo-language guard (Phase 54, the display bridge) - KEEP THIS LAST
 # -----------------------------------------------------------------------------
 # Every test_* executable above gets tests/support/PseudoLanguage.cpp. With

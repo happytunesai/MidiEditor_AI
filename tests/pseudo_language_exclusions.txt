@@ -12,9 +12,6 @@
 # Run the suite in the pseudo mode (Visual Studio developer prompt, cmd):
 #   set MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1&& ctest --test-dir build -j4 --output-on-failure
 
-test_streaming_fallback | AiClient::errorIndicatesUnparsableToolCall() decides the retry by the wording of an error text (D2, I18N-066, AiClient.h:587)
-test_anthropic_messages | stream and HTTP error texts steer the retry classification and go to the model as tool results (D2, AnthropicMessages.cpp:593)
-test_chatgpt_responses | plan and transient errors are classified by their wording (D2, I18N-066)
 test_gradio_client | error texts serve the user and the AI at once: the "HTTP %1" prefix and 'Server text: "..."' are read back (D1, GradioClient.cpp:300-314, GradioClient.cpp:1092)
 test_gradio_server | the same dual-use error texts of the Gradio client, reached through the server flow (D1, GradioClient.cpp:300-314)
 test_midi_snippet | the "too dense" refusal is returned to the AI as the tool error (D1, MidiSnippet.cpp:267, MidiSnippet.cpp:281)
