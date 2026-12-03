@@ -182,7 +182,9 @@ QByteArray SongAssembly::emptySongSmf(const SongPlan::Plan &plan, const BandLayo
     tracks.append(conductor);
     for (int i = 0; i < layout.programs.size(); ++i) {
         QList<RawEvent> t;
-        t.append({0, 0, metaText(0x03, MidiFile::gmInstrumentName(layout.programs.at(i)))});
+        // Document content stays English (in FFXIV use the track name also
+        // selects the in-game instrument).
+        t.append({0, 0, metaText(0x03, MidiFile::gmInstrumentNameEnglish(layout.programs.at(i)))});
         t.append({0, 0, QByteArray(1, char(0xC0 | layout.channels.at(i))) + char(layout.programs.at(i) & 0x7F)});
         tracks.append(t);
     }

@@ -62,6 +62,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
+#include <QTranslator>
 
 #include "../src/generator/GeneratedSplice.h"
 #include "../src/generator/MidiSnippet.h"
@@ -1374,6 +1375,37 @@ private slots:
 
     // ---- 5. assembly -----------------------------------------------------------------
 
+    // Phase 54, the display bridge: with a translation of the GM names
+    // installed, the song file still gets the English track names, and the
+    // English accessors stay English while the display ones are translated.
+    void emptySong_trackNamesStayEnglishUnderATranslation() {
+        class GermanGmNames : public QTranslator {
+        public:
+            QString translate(const char *context, const char *source, const char *, int) const override {
+                if (qstrcmp(context, "MidiFile") != 0) return QString();
+                if (qstrcmp(source, "Accordion") == 0) return QStringLiteral("Akkordeon");
+                if (qstrcmp(source, "Channel Volume (MSB)") == 0) return QStringLiteral("Kanallautstärke (MSB)");
+                return QString();
+            }
+            bool isEmpty() const override { return false; }
+        };
+        GermanGmNames german;
+        QVERIFY(QCoreApplication::installTranslator(&german));
+        QCOMPARE(MidiFile::gmInstrumentName(21), QStringLiteral("Akkordeon"));
+        QCOMPARE(MidiFile::instrumentName(21), QStringLiteral("Akkordeon"));
+        QCOMPARE(MidiFile::gmInstrumentNameEnglish(21), QStringLiteral("Accordion"));
+        QCOMPARE(MidiFile::instrumentNameEnglish(21), QStringLiteral("Accordion"));
+        QCOMPARE(MidiFile::controlChangeName(7), QStringLiteral("Kanallautstärke (MSB)"));
+        QCOMPARE(MidiFile::controlChangeNameEnglish(7), QStringLiteral("Channel Volume (MSB)"));
+
+        const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
+        const SongAssembly::BandLayout layout = SongAssembly::layoutFor(p);
+        const QByteArray smf = SongAssembly::emptySongSmf(p, layout);
+        QCoreApplication::removeTranslator(&german);
+        QVERIFY(smf.contains("Accordion"));
+        QVERIFY(!smf.contains("Akkordeon"));
+    }
+
     void emptySong_layoutTracksAndConductor() {
         SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         QList<int> band;
@@ -1393,7 +1425,8 @@ private slots:
         QVERIFY(song);
         QCOMPARE(song->ticksPerQuarter(), 480);
         QCOMPARE(song->numTracks(), 6); // conductor + 4 + drums
-        QCOMPARE(song->track(1)->name(), MidiFile::gmInstrumentName(21));
+        // Document content: the English name (Phase 54).
+        QCOMPARE(song->track(1)->name(), MidiFile::gmInstrumentNameEnglish(21));
         QCOMPARE(song->track(5)->name(), QStringLiteral("Drums"));
         QCOMPARE(song->channel(1)->progAtTick(0), 110);
         QCOMPARE(song->channel(9)->progAtTick(0), 16);

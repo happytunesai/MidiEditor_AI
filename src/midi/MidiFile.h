@@ -463,27 +463,45 @@ public:
     static void programChangesBeforeNotes(QList<MidiEvent *> &events);
 
     // === Static Utility Methods ===
+    //
+    // Name pairs (Phase 54, the display bridge - src/UiText.h): the plain
+    // function returns the name in the interface language and is for widgets
+    // only; the ...English() function returns the English name for file
+    // content, the AI, stored settings and name matching. Both read the same
+    // table (src/midi/GmNames).
 
     /**
-     * @brief Gets the name of a General MIDI instrument.
+     * @brief Gets the name of a General MIDI instrument, for display.
      * @param prog The program number (0-127)
-     * @return String name of the instrument
+     * @return The user's instrument definition, else the translated GM name
      */
     static QString instrumentName(int prog);
 
     /**
-     * @brief Gets the default GM name of an instrument (ignoring custom definitions).
+     * @brief The English counterpart of instrumentName(): the user's
+     *        instrument definition (as is), else the English GM name.
+     */
+    static QString instrumentNameEnglish(int prog);
+
+    /**
+     * @brief Gets the default GM name of an instrument (ignoring custom definitions), for display.
      * @param prog The program number (0-127)
-     * @return String name of the instrument
+     * @return String name of the instrument in the interface language
      */
     static QString gmInstrumentName(int prog);
 
+    /** @brief The English GM name of an instrument (ignoring custom definitions). */
+    static QString gmInstrumentNameEnglish(int prog);
+
     /**
-     * \brief Gets the name of a MIDI control change.
+     * \brief Gets the name of a MIDI control change, for display.
      * \param control The control change number (0-127)
-     * \return String name of the control change
+     * \return The user's definition, else the translated GM name
      */
     static QString controlChangeName(int control);
+
+    /** \brief The English counterpart of controlChangeName(). */
+    static QString controlChangeNameEnglish(int control);
 
     // === Cursor and Position Management ===
 

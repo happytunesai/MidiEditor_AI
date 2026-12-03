@@ -1554,6 +1554,7 @@ add_executable(test_collab_history_file
     ../src/ai/MidiEventSerializer.cpp
     ../src/AppPaths.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1628,6 +1629,7 @@ add_executable(test_live_sync
     ../src/ai/MidiEventSerializer.cpp
     ../src/AppPaths.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1739,6 +1741,7 @@ add_executable(test_ffxiv_fixer_resync
     ../src/converter/Score/MidiToScore.cpp
     ../src/gui/InstrumentChooser.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1793,6 +1796,7 @@ add_test(NAME FfxivFixerResync COMMAND test_ffxiv_fixer_resync)
 add_executable(test_track_order
     test_track_order.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1845,6 +1849,7 @@ add_test(NAME TrackOrder COMMAND test_track_order)
 add_executable(test_midi_measure
     test_midi_measure.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1899,6 +1904,7 @@ add_executable(test_ffxiv_playability
     ../src/ai/FfxivPlayabilityValidator.cpp
     ../src/ai/FFXIVChannelFixer.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2285,6 +2291,7 @@ add_executable(test_tempo_map_thinner
     test_tempo_map_thinner.cpp
     ../src/midi/TempoMapThinner.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2340,6 +2347,7 @@ add_executable(test_document_timing
     test_document_timing.cpp
     ../src/midi/TempoMapThinner.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2424,6 +2432,7 @@ add_executable(test_shared_clipboard_lock
     test_shared_clipboard_lock.cpp
     ../src/tool/SharedClipboard.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2485,6 +2494,7 @@ add_executable(test_track_import
     test_track_import.cpp
     ../src/midi/TrackImport.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2575,7 +2585,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2667,7 +2678,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool/Selection.cpp
         ../src/AppPaths.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2772,7 +2784,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool/Selection.cpp
         ../src/AppPaths.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2840,7 +2853,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GradioClient.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2905,7 +2919,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -2969,7 +2984,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
@@ -3323,7 +3339,8 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
-            ../src/midi/MidiChannel.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
         ../src/midi/InstrumentDefinitions.cpp
