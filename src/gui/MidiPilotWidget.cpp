@@ -4194,7 +4194,11 @@ void MidiPilotWidget::onAgentStepCompleted(int step, const QString &toolName, co
     }
 }
 
-void MidiPilotWidget::onAgentFinished(const QString &finalMessage) {
+void MidiPilotWidget::onAgentFinished(const UiText &finalText) {
+    // The bubble and the listeners show the display rendering; the history,
+    // the saved conversation and the next prompt keep the English one.
+    const QString finalMessage = finalText.display();
+    const QString finalMessageEnglish = finalText.english();
     _isAgentRunning = false;
     // Phase 28: the run (and all its tool applies) is done - release the origin pin.
     _runOriginFile = nullptr;
@@ -4274,14 +4278,14 @@ void MidiPilotWidget::onAgentFinished(const QString &finalMessage) {
     // Store in conversation history
     QJsonObject assistantMsg;
     assistantMsg["role"] = "assistant";
-    assistantMsg["content"] = finalMessage;
+    assistantMsg["content"] = finalMessageEnglish;
     _conversationHistory.append(assistantMsg);
 
-    finalizeTurn(finalMessage, QStringLiteral("ok"));
+    finalizeTurn(finalMessageEnglish, QStringLiteral("ok"));
 
     ConversationEntry entry;
     entry.role = "assistant";
-    entry.message = finalMessage;
+    entry.message = finalMessageEnglish;
     entry.timestamp = QDateTime::currentDateTime();
     _entries.append(entry);
 
@@ -4311,7 +4315,7 @@ void MidiPilotWidget::onAgentFinished(const QString &finalMessage) {
             bundle.machineId = QStringLiteral("ai-local");
             bundle.parentHash = CollabService::instance()->currentHead();
             bundle.timestamp = QDateTime::currentSecsSinceEpoch();
-            bundle.message = prMessage.isEmpty() ? finalMessage : prMessage;
+            bundle.message = prMessage.isEmpty() ? finalMessageEnglish : prMessage;
             bundle.hunks = hunks;
             PrReviewDialog dlg(bundle, _file, PrReviewDialog::Mode::ReviewApplied, this);
             dlg.exec();

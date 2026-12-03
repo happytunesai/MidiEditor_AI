@@ -776,8 +776,8 @@ void AgentRunner::continueRunning(int additionalSteps)
 void AgentRunner::stopAtLimit()
 {
     cleanup();
-    emit finished("Agent stopped at step limit (" +
-                  QString::number(_currentStep) + " steps).");
+    emit finished(UiText::verbatim(QStringLiteral("Agent stopped at step limit (%1 steps).")
+                                       .arg(_currentStep)));
 }
 
 void AgentRunner::sendNextRequest()
@@ -883,7 +883,8 @@ void AgentRunner::onApiResponse(const QString &content, const QJsonObject &fullR
 
     // No tool calls — this is the final response
     cleanup();
-    emit finished(content.isEmpty() ? "Done." : content);
+    // The model's own words, or our fallback: both are English in the history.
+    emit finished(UiText::verbatim(content.isEmpty() ? QStringLiteral("Done.") : content));
 }
 
 void AgentRunner::onApiError(const AiError &error)

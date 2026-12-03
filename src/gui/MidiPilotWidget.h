@@ -270,7 +270,7 @@ private slots:
     void onAgentStepStarted(int step, const QString &toolName);
     void onAgentStepCompleted(int step, const QString &toolName, const QJsonObject &result);
     void onAgentStepsPlanned(int firstStep, const QStringList &toolNames);
-    void onAgentFinished(const QString &finalMessage);
+    void onAgentFinished(const UiText &finalMessage);
     void onAgentError(const AiError &agentError);
     void onAgentStepLimitReached(int currentStep, int maxSteps);
     void onModelComboChanged(int index);

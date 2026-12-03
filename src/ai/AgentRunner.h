@@ -153,8 +153,11 @@ signals:
 
     /**
      * \brief Emitted when the agent produces its final text response.
+     *
+     * english() goes into the conversation history and the next prompt,
+     * display() into the chat bubble.
      */
-    void finished(const QString &finalMessage);
+    void finished(const UiText &finalMessage);
 
     /**
      * \brief Emitted when the step limit is reached, allowing the user to continue or stop.
