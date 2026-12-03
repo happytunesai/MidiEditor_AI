@@ -2973,7 +2973,7 @@ void LanLiveSession::handleIncomingHunksAck(const QString &ackBy,
             _unackedLiveFrames.erase(pending);
         }
     }
-    QString peer = ackBy.isEmpty() ? tr("peer") : ackBy;
+    const QString peer = ackBy;  // empty: the peer did not say its name
     if (skipped == 0 && applied == 0) {
         // Receiver got the frame but had nothing to apply (review-mode
         // queued it, or empty/end-tick-only frame). Don't surface as
@@ -2982,12 +2982,17 @@ void LanLiveSession::handleIncomingHunksAck(const QString &ackBy,
     }
     QString text;
     if (skipped == 0) {
-        text = tr("✓ %1 accepted %n change(s).", nullptr, int(applied)).arg(peer);
+        text = peer.isEmpty() ? tr("✓ The peer accepted %n change(s).", nullptr, int(applied))
+                              : tr("✓ %1 accepted %n change(s).", nullptr, int(applied)).arg(peer);
     } else if (applied == 0) {
-        text = tr("⚠ %1 rejected all %n change(s) — see log.", nullptr, int(skipped)).arg(peer);
+        text = peer.isEmpty() ? tr("⚠ The peer rejected all %n change(s) — see log.", nullptr, int(skipped))
+                              : tr("⚠ %1 rejected all %n change(s) — see log.", nullptr, int(skipped)).arg(peer);
     } else {
-        text = tr("⚠ %1 accepted %2 of %n change(s) — %3 skipped.", nullptr, int(applied + skipped))
-                   .arg(peer).arg(applied).arg(skipped);
+        text = peer.isEmpty()
+                   ? tr("⚠ The peer accepted %1 of %n change(s) — %2 skipped.", nullptr, int(applied + skipped))
+                         .arg(applied).arg(skipped)
+                   : tr("⚠ %1 accepted %2 of %n change(s) — %3 skipped.", nullptr, int(applied + skipped))
+                         .arg(peer).arg(applied).arg(skipped);
     }
     emit statusMessage(text);
 }

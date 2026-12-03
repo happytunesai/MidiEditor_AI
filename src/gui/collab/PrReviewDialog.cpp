@@ -272,11 +272,11 @@ void PrReviewDialog::onApply() {
                 tr("The PR could not be applied. %1").arg(r.warnings.value(0)));
             return;
         }
-        QString summary = tr("Merged: +%1 added, ⋅%2 removed, ~%3 modified")
-            .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
-        if (r.skippedCount > 0) {
-            summary += tr(" (%1 skipped — see details below)").arg(r.skippedCount);
-        }
+        const QString summary = r.skippedCount > 0
+            ? tr("Merged: +%1 added, ⋅%2 removed, ~%3 modified (%4 skipped — see details below)")
+                  .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount).arg(r.skippedCount)
+            : tr("Merged: +%1 added, ⋅%2 removed, ~%3 modified")
+                  .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
         if (!r.warnings.isEmpty() && r.skippedCount > 0) {
             QMessageBox b(QMessageBox::Information, tr("PR merged"), summary, QMessageBox::Ok, this);
             b.setDetailedText(r.warnings.join(QStringLiteral("\n")));

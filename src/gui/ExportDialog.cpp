@@ -32,6 +32,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLocale>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRadioButton>
@@ -254,10 +255,10 @@ void ExportDialog::setupUi() {
     if (fonts.isEmpty()) {
         sfInfo = tr("<i>No SoundFont set - add one in Settings &gt; Midi I/O</i>");
     } else {
-        sfInfo = tr("SoundFont: %1").arg(QFileInfo(fonts.last()).fileName());
-        if (fonts.size() > 1) {
-            sfInfo += tr(" (+%1 more)").arg(fonts.size() - 1);
-        }
+        const QString fontName = QFileInfo(fonts.last()).fileName();
+        sfInfo = fonts.size() > 1
+                     ? tr("SoundFont: %1 (+%n more)", "", int(fonts.size() - 1)).arg(fontName)
+                     : tr("SoundFont: %1").arg(fontName);
         if (!MidiOutput::isFluidSynthOutput()) {
             sfInfo += tr("<br><i>Rendered with the built-in FluidSynth and these SoundFonts - "
                          "the selected MIDI output only plays live.</i>");
@@ -368,15 +369,9 @@ void ExportDialog::onRangeChanged() {
 }
 
 void ExportDialog::updateEstimatedSize() {
-    qint64 size = estimateFileSize();
-    QString sizeStr;
-    if (size < 1024) {
-        sizeStr = QString("%1 B").arg(size);
-    } else if (size < 1048576) {
-        sizeStr = QString("%1 KB").arg(size / 1024.0, 0, 'f', 1);
-    } else {
-        sizeStr = QString("%1 MB").arg(size / 1048576.0, 0, 'f', 1);
-    }
+    const qint64 size = estimateFileSize();
+    // shown text: units and number format of the interface language
+    const QString sizeStr = QLocale().formattedDataSize(size, 1, QLocale::DataSizeTraditionalFormat);
     _estimatedSizeLabel->setText(tr("Estimated file size: ~%1").arg(sizeStr));
 }
 

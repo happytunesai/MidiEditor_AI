@@ -3,6 +3,8 @@
 #include "MidiComposerBackend.h"
 
 #include "../midi/MidiFile.h"
+#include "../UiText.h"
+#include "../UiTextJoin.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -213,6 +215,13 @@ QString sourceName(SongPlan::Source s) {
 // (Phase 54, D4; their conversion to UiText for the tab is stage 3).
 QString instrumentName(int program) {
     return MidiFile::gmInstrumentNameEnglish(program);
+}
+
+// A GM name in a score reason: English in english() (the AI reads the
+// reasons), the interface language's in display() - the names are catalog
+// texts of the context "MidiFile" (GmNames).
+UiText instrumentText(int program) {
+    return UiText::translate("MidiFile", MidiFile::gmInstrumentNameEnglish(program).toUtf8().constData());
 }
 
 int tonicPitchClass(const QString &key) {
@@ -1055,7 +1064,7 @@ QSet<int> SongPlan::scalePitchClasses(const QString &key) {
 SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const ScoreInput &in) {
     Score s;
     if (!a.ok || a.notes.isEmpty() || in.sectionBars <= 0 || in.ticksPerBar <= 0) {
-        s.reason = QStringLiteral("no notes");
+        s.reason = UiText::translate("SongPlan", "no notes");
         return s;
     }
     const int start = in.sectionStartTick;
@@ -1074,7 +1083,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const QMap<int, QList<GeneratedSplice::NoteInfo>> &byChannel = s.metrics.voices;
     if (byChannel.isEmpty()) {
         s.emptyTailBars = in.sectionBars;
-        s.reason = QStringLiteral("no notes for the section's instruments");
+        s.reason = UiText::translate("SongPlan", "no notes for the section's instruments");
         return s;
     }
     // A bar counts as covered when a pitched note sounds in it (a held chord
@@ -1133,28 +1142,31 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const bool timeKept = drumParts.hats + drumParts.cymbals >= 4;
     const double beat = 0.4 * (hasKick ? 1.0 : 0.0) + 0.3 * (hasSnare ? 1.0 : 0.0) + 0.3 * (timeKept ? 1.0 : 0.0);
     const double drums = in.wantDrums ? (drumsPresent ? beat : 0.0) : (drumsPresent ? 0.5 : 1.0);
-    QString drumsText = QStringLiteral("no");
+    UiText drumsText = UiText::translate("SongPlan", "drums no");
     if (drumsPresent) {
-        QStringList missing;
-        if (!hasKick) missing << QStringLiteral("no kick");
-        if (!hasSnare) missing << QStringLiteral("no snare");
-        if (!timeKept) missing << QStringLiteral("no hats/cymbals");
-        drumsText = missing.isEmpty() ? QStringLiteral("yes") : missing.join(QStringLiteral(", "));
+        UiText missing;
+        if (!hasKick) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no kick"));
+        if (!hasSnare) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no snare"));
+        if (!timeKept) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no hats/cymbals"));
+        drumsText = missing.isEmpty()
+            ? UiText::translate("SongPlan", "drums yes")
+            : UiText::translate("SongPlan", "drums %1", "what the drums of a variant lack: a list").arg(missing);
     }
 
     // independent voices: an instrument doubling another's line (unison or
     // octaves) adds no line of its own - and costs a performer. The pairs come
     // from the metrics, the same ones the summaries report.
     const double maxDoubling = s.metrics.strongestDoubling.share;
-    QString doublingText;
+    UiText doublingText;
     if (maxDoubling >= 0.5) {
         // (the programs are keyed like the notes: document channels in a continuation)
         auto name = [&a](int ch) {
-            return a.programs.contains(ch) ? MidiFile::gmInstrumentNameEnglish(a.programs.value(ch))
-                                           : QStringLiteral("channel %1").arg(ch);
+            return a.programs.contains(ch) ? instrumentText(a.programs.value(ch))
+                                           : UiText::translate("SongPlan", "channel %1").arg(ch);
         };
-        doublingText = QStringLiteral("%1 doubles %2 %3%")
-                           .arg(name(s.metrics.strongestDoubling.upper), name(s.metrics.strongestDoubling.lower))
+        doublingText = UiText::translate("SongPlan", "%1 doubles %2 %3%")
+                           .arg(name(s.metrics.strongestDoubling.upper))
+                           .arg(name(s.metrics.strongestDoubling.lower))
                            .arg(int(std::lround(maxDoubling * 100.0)));
     }
     const double independence = maxDoubling >= 0.5 ? 1.0 - maxDoubling : 1.0;
@@ -1191,7 +1203,8 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     double melody = 0.0;
     int leadPitches = 0;          // distinct pitches of the lead's line (the top of a chord)
     bool leadChords = false;      // a requested lead that plays chords
-    QString leadText = leadRequested ? QStringLiteral("lead missing") : QStringLiteral("no lead");
+    UiText leadText = leadRequested ? UiText::translate("SongPlan", "lead missing")
+                                    : UiText::translate("SongPlan", "no lead");
     if (lead >= 0) {
         const QList<GeneratedSplice::NoteInfo> ln = byChannel.value(lead);
         QSet<int> pitches;
@@ -1228,7 +1241,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         const int loop = GeneratedSplice::loopPeriod(line);
         // the first section is what the rest grows from: stricter there
         const double loopFactor = (loop >= 1 && loop <= 4) ? (in.foundation ? 0.4 : 0.6) : 1.0;
-        const QString loopText = loop >= 1 && loop <= 4 ? QStringLiteral(", loops a %1-note figure").arg(loop) : QString();
+        const bool loops = loop >= 1 && loop <= 4;
         if (leadRequested) {
             // A tune's pitches are those of its line - one per onset, the top of
             // a chord: chord tones counted one by one let block chords pass for
@@ -1249,18 +1262,43 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
             const double leadCoverage = double(leadBars.size()) / double(in.sectionBars);
             const double presence = qMin(1.0, leadCoverage / 0.75);
             melody = (0.45 * mono + 0.25 * variety + 0.15 * reg + 0.15 * density) * loopFactor * presence;
-            const QString presenceText = presence < 1.0
-                ? QStringLiteral(", in %1/%2 bars").arg(leadBars.size()).arg(in.sectionBars) : QString();
-            leadText = leadChords ? QStringLiteral("lead plays chords%1").arg(presenceText)
-                                  : QStringLiteral("lead tune %1% (%2 pitches%3%4)")
-                                        .arg(int(std::lround(melody * 100.0))).arg(leadPitches)
-                                        .arg(loopText, presenceText);
+            const bool partly = presence < 1.0;
+            const int inBars = int(leadBars.size());
+            const int tune = int(std::lround(melody * 100.0));
+            if (leadChords) {
+                leadText = partly ? UiText::translate("SongPlan", "lead plays chords, in %1/%2 bars")
+                                        .arg(inBars).arg(in.sectionBars)
+                                  : UiText::translate("SongPlan", "lead plays chords");
+            } else if (loops && partly) {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es), loops a %2-note figure, in %3/%4 bars)",
+                                             nullptr, leadPitches)
+                               .arg(tune).arg(loop).arg(inBars).arg(in.sectionBars);
+            } else if (loops) {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es), loops a %2-note figure)", nullptr,
+                                             leadPitches)
+                               .arg(tune).arg(loop);
+            } else if (partly) {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es), in %2/%3 bars)", nullptr, leadPitches)
+                               .arg(tune).arg(inBars).arg(in.sectionBars);
+            } else {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es))", nullptr, leadPitches).arg(tune);
+            }
         } else {
             const double variety = qMin(1.0, double(pitches.size()) / 7.0);
             const double mono = 1.0 - double(overlapping) / n;
             melody = (0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition)) * loopFactor;
-            leadText = QStringLiteral("lead %1 pitches%2%3").arg(pitches.size())
-                           .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString(), loopText);
+            const int count = int(pitches.size());
+            const bool repetitive = repetition > 0.5;
+            if (repetitive && loops) {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es), repetitive, loops a %1-note figure", nullptr, count)
+                               .arg(loop);
+            } else if (repetitive) {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es), repetitive", nullptr, count);
+            } else if (loops) {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es), loops a %1-note figure", nullptr, count).arg(loop);
+            } else {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es)", nullptr, count);
+            }
         }
     }
     double scale = 1.0;
@@ -1320,14 +1358,15 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     // the song - each of those is the backing track without a tune this rule
     // is there to keep out. Without a requested lead the busiest channel is
     // judged leniently: an accompaniment riff is no reason to lose.
-    QString thinFoundation;
+    UiText thinFoundation;
     if (in.foundation && leadRequested) {
         if (lead < 0) {
-            thinFoundation = QStringLiteral("first section: the lead is missing");
+            thinFoundation = UiText::translate("SongPlan", "first section: the lead is missing");
         } else if (leadChords) {
-            thinFoundation = QStringLiteral("first section: the lead plays chords");
+            thinFoundation = UiText::translate("SongPlan", "first section: the lead plays chords");
         } else if (leadPitches <= 4) {
-            thinFoundation = QStringLiteral("first section: the lead has only %1 pitches").arg(leadPitches);
+            thinFoundation = UiText::translate("SongPlan", "first section: the lead has only %n pitch(es)", nullptr,
+                                               leadPitches);
         }
     }
     if (!thinFoundation.isEmpty()) {
@@ -1336,24 +1375,29 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     s.coverage = coverage;
     s.coveredBars = int(bars.size());
     s.emptyTailBars = qBound(0, in.sectionBars - 1 - lastCoveredBar, in.sectionBars);
-    s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments")
-                   .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted);
+    // a list of whole parts: a language puts them together its own way
+    UiText reason = UiText::translate("SongPlan", "covers %1/%2 bars, %3/%4 instruments")
+                        .arg(int(bars.size())).arg(in.sectionBars).arg(int(present)).arg(int(wanted));
     if (drumsJudged) {
-        s.reason += QStringLiteral(", drums %1").arg(drumsText);
+        reason = UiTextJoin::listed(reason, drumsText);
     }
-    s.reason += QStringLiteral(", %1, %2% in key").arg(leadText, QString::number(int(std::lround(scale * 100.0))));
+    reason = UiTextJoin::listed(reason, leadText);
+    reason = UiTextJoin::listed(reason, UiText::translate("SongPlan", "%1% in key").arg(int(std::lround(scale * 100.0))));
     if (continuity >= 0.0) {
-        s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
+        reason = UiTextJoin::listed(
+            reason, UiText::translate("SongPlan", "fits the song %1%").arg(int(std::lround(continuity * 100.0))));
     }
     if (maxDoubling >= 0.5) {
-        s.reason += QStringLiteral(", ") + doublingText;
+        reason = UiTextJoin::listed(reason, doublingText);
     }
     if (offGrid >= 0.1) {
-        s.reason += QStringLiteral(", %1% off the grid").arg(int(std::lround(offGrid * 100.0)));
+        reason = UiTextJoin::listed(
+            reason, UiText::translate("SongPlan", "%1% off the grid").arg(int(std::lround(offGrid * 100.0))));
     }
     if (!thinFoundation.isEmpty()) {
-        s.reason += QStringLiteral(", ") + thinFoundation;
+        reason = UiTextJoin::listed(reason, thinFoundation);
     }
+    s.reason = reason;
     return s;
 }
 

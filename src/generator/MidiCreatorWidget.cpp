@@ -750,9 +750,9 @@ void MidiCreatorWidget::checkSpace() {
                                   .value(QStringLiteral("stage")).toString();
         QString text = tr("Space: %1").arg(stage.isEmpty() ? tr("unknown") : stage);
         if (stage == QLatin1String("SLEEPING")) {
-            text += tr(" - the first run wakes it up (can take a minute)");
+            text = tr("Space: %1 - the first run wakes it up (can take a minute)").arg(stage);
         } else if (stage == QLatin1String("PAUSED") || stage == QLatin1String("STOPPED")) {
-            text += tr(" - the owner has paused it, generation is not possible");
+            text = tr("Space: %1 - the owner has paused it, generation is not possible").arg(stage);
         }
         w->_spaceStatus->setText(text);
         if (stage == QLatin1String("RUNNING") || stage == QLatin1String("SLEEPING")) {
@@ -1470,8 +1470,9 @@ void MidiCreatorWidget::insertVariant(int index) {
                                       nullptr, r.value(QStringLiteral("duplicatesLeftOut")).toInt());
     }
     if (r.value(QStringLiteral("startsBeforePromptEnd")).toBool()) {
-        text += tr(" The new part starts before bar %1, where the prompt ended.")
-                    .arg(r.value(QStringLiteral("promptEndBar")).toInt());
+        text = tr("%1 %2", "two sentences in a row")
+                   .arg(text, tr("The new part starts before bar %1, where the prompt ended.")
+                                  .arg(r.value(QStringLiteral("promptEndBar")).toInt()));
     }
     setStatus(text);
 }

@@ -246,18 +246,22 @@ QList<Case> producedFailures()
             .arg(400).arg(QStringLiteral("Bad Request")).arg(QStringLiteral("image could not be decoded")),
             400, image)};
     }
-    const struct { const char *reason; const char *hint; UiErrorKind kind; } gemini[] = {
-        {"MALFORMED_FUNCTION_CALL", " (Gemini produced an invalid function call — try a different model or simpler prompt)",
+    const struct { const char *reason; const char *text; UiErrorKind kind; } gemini[] = {
+        {"MALFORMED_FUNCTION_CALL", "Gemini ended without output (finishReason=%1) (Gemini produced an invalid "
+                                    "function call — try a different model or simpler prompt)",
          UiErrorKind::MalformedToolCall},
-        {"MAX_TOKENS", " (response cut off — increase max tokens or reduce request size)", UiErrorKind::Truncated},
-        {"SAFETY", " (blocked by Gemini safety filter)", UiErrorKind::EmptyAnswer},
-        {"STOP", " (the model returned no text and no tool call — try rephrasing the prompt)", UiErrorKind::EmptyAnswer},
-        {"STOP", " (model spent its budget on hidden thinking — try disabling thinking or lowering reasoning effort)",
+        {"MAX_TOKENS", "Gemini ended without output (finishReason=%1) (response cut off — "
+                       "increase max tokens or reduce request size)", UiErrorKind::Truncated},
+        {"SAFETY", "Gemini ended without output (finishReason=%1) (blocked by Gemini safety filter)",
+         UiErrorKind::EmptyAnswer},
+        {"STOP", "Gemini ended without output (finishReason=%1) (the model returned no text "
+                 "and no tool call — try rephrasing the prompt)", UiErrorKind::EmptyAnswer},
+        {"STOP", "Gemini ended without output (finishReason=%1) (model spent its budget on "
+                 "hidden thinking — try disabling thinking or lowering reasoning effort)",
          UiErrorKind::EmptyAnswer},
     };
     for (const auto &g : gemini) {
-        cases << Case{"Gemini without output", make(client("Gemini ended without output (finishReason=%1)%2")
-            .arg(QLatin1String(g.reason)).arg(UiText::translate("AiClient", g.hint)),
+        cases << Case{"Gemini without output", make(client(g.text).arg(QLatin1String(g.reason)),
             g.kind, 0, QLatin1String(g.reason))};
     }
     {

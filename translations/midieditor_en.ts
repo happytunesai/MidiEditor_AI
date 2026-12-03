@@ -201,30 +201,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Gemini produced an invalid function call — try a different model or simpler prompt)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (response cut off — increase max tokens or reduce request size)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (blocked by Gemini safety filter)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (model spent its budget on hidden thinking — try disabling thinking or lowering reasoning effort)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (the model returned no text and no tool call — try rephrasing the prompt)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Gemini ended without output (finishReason=%1)%2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The answer reached the output token limit before it was complete. Ask for less at once, raise or switch off the token limit in Settings, or use Agent mode for large compositions.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -337,6 +313,30 @@
     </message>
     <message>
         <source>ChatGPT plan - the request was stopped because you signed out of ChatGPT.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gemini ended without output (finishReason=%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gemini ended without output (finishReason=%1) (Gemini produced an invalid function call — try a different model or simpler prompt)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gemini ended without output (finishReason=%1) (response cut off — increase max tokens or reduce request size)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gemini ended without output (finishReason=%1) (blocked by Gemini safety filter)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gemini ended without output (finishReason=%1) (model spent its budget on hidden thinking — try disabling thinking or lowering reasoning effort)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Gemini ended without output (finishReason=%1) (the model returned no text and no tool call — try rephrasing the prompt)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -486,19 +486,7 @@ Agent mode with OpenAI GPT-5 and GPT-6 models always runs on Automatic.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> Plan usage is not granted yet - use &quot;Grant access&quot; above.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> The selected model &quot;%1&quot; is not on your plan&apos;s list.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>ChatGPT plan check failed: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (Simple+Agent)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -506,23 +494,11 @@ Agent mode with OpenAI GPT-5 and GPT-6 models always runs on Automatic.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Simple)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Live streaming failed in Simple Mode this session. Agent Mode still streams. Select it and click Force Streaming to retry Simple Mode.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Agent)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Live streaming failed in Agent Mode this session. Simple Mode still streams. Select it and click Force Streaming to retry Agent Mode.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>⚠ %1%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -721,6 +697,31 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
     </message>
     <message>
         <source>Models updated %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <comment>two sentences in a row</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plan usage is not granted yet - use &quot;Grant access&quot; above.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selected model &quot;%1&quot; is not on your plan&apos;s list.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚠ %1 (Simple+Agent)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚠ %1 (Simple)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚠ %1 (Agent)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1263,10 +1264,6 @@ Plays imported SID tunes with real C64 timbres (needs a C64 .sf2 loaded).</sourc
 <context>
     <name>ChannelListItem</name>
     <message>
-        <source>Channel </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>General Events</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1312,6 +1309,10 @@ Plays imported SID tunes with real C64 timbres (needs a C64 .sf2 loaded).</sourc
     </message>
     <message>
         <source>Drums and percussion events</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1698,18 +1699,6 @@ MidiPilot stops using your ChatGPT plan, the sign-in is revoked and removed from
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 min ago</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 h ago</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 d ago</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Show only my commits</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1782,6 +1771,27 @@ Click to select these events on the piano roll.</source>
 
 Uncheck &quot;Show only my commits&quot; to see contributions from other peers.</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n min ago</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n h ago</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n d ago</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -2292,6 +2302,10 @@ above and try again.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>from its bar %1 (count-in skipped), %2</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>DeleteOverlapsDialog</name>
@@ -2513,10 +2527,6 @@ Files will be saved to the soundfonts folder.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Downloaded)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Already Downloaded</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2582,6 +2592,10 @@ Files will be saved to the soundfonts folder.</source>
     </message>
     <message>
         <source>SoundFont saved successfully and added to your configuration.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (Downloaded)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3083,10 +3097,6 @@ Will create %2.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (+%1 more)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&lt;br&gt;&lt;i&gt;Rendered with the built-in FluidSynth and these SoundFonts - the selected MIDI output only plays live.&lt;/i&gt;</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3174,6 +3184,13 @@ Will create %2.</source>
         <source>All Files (*)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>SoundFont: %1 (+%n more)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>FFXIVChannelFixer</name>
@@ -3211,6 +3228,11 @@ Will create %2.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <comment>a track in a list: its number, its name</comment>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3503,10 +3525,6 @@ Best for: New or unconfigured MIDI files.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The built-in synthesizer is not running - select &quot;FluidSynth (Built-in Synthesizer)&quot; as the MIDI output to hear previews.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Stop playback to hear previews.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3547,6 +3565,10 @@ Best for: New or unconfigured MIDI files.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The built-in synthesizer is not running - select &quot;FluidSynth (Built-in Synthesizer)&quot; as the MIDI output to hear previews.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -4604,10 +4626,6 @@ Open the SoundFont download dialog now?</source>
 <context>
     <name>InstrumentChooser</name>
     <message>
-        <source>Choose Instrument for Channel </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Instrument: </source>
         <translation type="unfinished"></translation>
     </message>
@@ -4629,6 +4647,10 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message>
         <source>Edited instrument for channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose Instrument for Channel %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4943,10 +4965,6 @@ Please resolve these conflicts before saving.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>peer</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Host rejected the connection.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5054,6 +5072,27 @@ Please resolve these conflicts before saving.</source>
     </message>
     <message numerus="yes">
         <source>Welcome back — fast-forwarded %n change(s) from %1.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>✓ The peer accepted %n change(s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>⚠ The peer rejected all %n change(s) — see log.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>⚠ The peer accepted %1 of %n change(s) — %2 skipped.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -5878,10 +5917,6 @@ Voices</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Monitor</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>CPU, memory, GPU and video memory, and what the local model servers use</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5963,10 +5998,6 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sync</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Sync this view to the left for comparison: scroll, cursor and playback follow the left view, and this side becomes read-only</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6019,15 +6050,7 @@ It is a running total: it does not drop on Undo (undone steps stay in memory so 
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Split</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Split into a second editor group / close it again</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Clone</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7828,10 +7851,6 @@ Opening the release page instead.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Thin</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Tempo map unchanged - every event carries part of the timing.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8241,13 +8260,29 @@ This action can be undone with Ctrl+Z.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>Monitor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sync</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thin</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
-    <message>
-        <source>Measure </source>
-        <translation type="unfinished"></translation>
-    </message>
     <message>
         <source>Control Change</source>
         <translation type="unfinished"></translation>
@@ -8398,6 +8433,10 @@ This action can be undone with Ctrl+Z.</source>
     </message>
     <message>
         <source>Export Selection as Audio...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Measure %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8826,14 +8865,6 @@ With a Space model the prompt material (the selection or the bars) is sent to th
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> - the first run wakes it up (can take a minute)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> - the owner has paused it, generation is not possible</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>(Space default)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -8981,10 +9012,6 @@ The GPU quota of your Hugging Face account is used up for now.</source>
     </message>
     <message>
         <source>into %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> The new part starts before bar %1, where the prompt ended.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -9217,6 +9244,23 @@ The GPU quota of your Hugging Face account is used up for now.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Space: %1 - the first run wakes it up (can take a minute)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Space: %1 - the owner has paused it, generation is not possible</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2</source>
+        <comment>two sentences in a row</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The new part starts before bar %1, where the prompt ended.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -9830,10 +9874,6 @@ The GPU quota of your Hugging Face account is used up for now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Data Entry (LSB) Channel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Channel Volume (LSB)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9990,15 +10030,7 @@ The GPU quota of your Hugging Face account is used up for now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Non-Registered Parameter Number(MSB)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Registered Parameter Number (LSB)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Registered Parameter Number(MSB)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10219,6 +10251,18 @@ The GPU quota of your Hugging Face account is used up for now.</source>
     </message>
     <message>
         <source>Open Triangle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data Entry (LSB) Channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Non-Registered Parameter Number(MSB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Registered Parameter Number(MSB)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -10592,15 +10636,7 @@ MidiPilot can analyze, transform, and generate MIDI events.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Simple+Agent)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Live streaming failed for this model in both Simple and Agent mode this session. Open MidiPilot Settings and click Force Streaming to try again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (Simple)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10608,15 +10644,7 @@ MidiPilot can analyze, transform, and generate MIDI events.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (Agent)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Live streaming failed in Agent Mode this session. Simple Mode still streams. Open MidiPilot Settings and click Force Streaming to retry.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>⚠ %1%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10904,6 +10932,22 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
     </message>
     <message>
         <source>Yesterday</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (Simple+Agent)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (Simple)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> (Agent)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚠ %1%2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -11330,10 +11374,6 @@ The connection MidiPilot currently uses is not changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>  — %L1 ctx</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No models loaded from your ChatGPT plan yet.
 Sign in under Settings → MidiPilot AI (OpenAI, &quot;ChatGPT plan&quot;),
 then click &quot;Refresh from endpoint&quot; here.</source>
@@ -11389,6 +11429,11 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1  — %L2 ctx</source>
+        <comment>a model and its context window in tokens</comment>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -11457,15 +11502,15 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>th note</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Ok</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Cancel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1th note</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -11485,14 +11530,6 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
     </message>
     <message>
         <source>The prompt is not a MIDI file.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The model cannot be given %1 - it chooses that itself.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> or </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -11535,6 +11572,18 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The model cannot be given the meter &quot;%1&quot; or the key &quot;%2&quot; - it chooses that itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model cannot be given the meter &quot;%1&quot; - it chooses that itself.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model cannot be given the key &quot;%1&quot; - it chooses that itself.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -12954,15 +13003,15 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>&lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/&apos;&gt;Website&lt;/a&gt;</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>OK</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&lt;i&gt;No patch notes available for this version.&lt;/i&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/&apos;&gt;Website&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13194,10 +13243,6 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (%1 skipped — see details below)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>PR merged</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13248,6 +13293,10 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
     </message>
     <message>
         <source>%1 Reverted: -%2 added, +%3 removed, ~%4 modified</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merged: +%1 added, ⋅%2 removed, ~%3 modified (%4 skipped — see details below)</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -13332,15 +13381,7 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>  (custom)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New Profile</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (copy)</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
@@ -13362,17 +13403,17 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
         <source>Built-in profile bindings are read-only. Duplicate the profile to edit them.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1  (custom)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (copy)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>RecordDialog</name>
-    <message>
-        <source>Add </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> recorded Events</source>
-        <translation type="unfinished"></translation>
-    </message>
     <message>
         <source>Add to track: </source>
         <translation type="unfinished"></translation>
@@ -13382,19 +13423,7 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Track </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add tochannel: </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Keep channel</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Channel </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -13475,6 +13504,25 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     </message>
     <message>
         <source>No</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Add %n recorded event(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Track %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add to channel: </source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -13633,10 +13681,6 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (also: %1 - the video memory by process counts every card; the graphs show the card that holds most of the models&apos; memory)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No GPU counters on this system (Windows 10 1709 or later reports them).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -13647,13 +13691,6 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     <message>
         <source>process</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source> + %n child process(es)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
     </message>
     <message>
         <source>CPU %1 &amp;middot; RAM %2 &amp;middot; VRAM %3 &amp;middot; GPU %4</source>
@@ -13694,6 +13731,17 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     <message>
         <source>another MidiEditor AI window (Free Model Memory in its Monitor tab lets go of its models)</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Graphics card: %1, %2 video memory (also: %3 - the video memory by process counts every card; the graphs show the card that holds most of the models&apos; memory)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1, PID %2 + %n child process(es)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -13959,10 +14007,6 @@ Tip: you can read the length from your SID player.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>repeat of %1 (%2%3)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>repeat of %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14051,14 +14095,6 @@ Tip: you can read the length from your SID player.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1 (%2) v%3 - %4</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> - left out (no track of the band for it): %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>another generation is running</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14079,10 +14115,6 @@ Tip: you can read the length from your SID player.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> (an undo step of its own: the song was edited meanwhile)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Section %1/%2: %3 - %4</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14092,10 +14124,6 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>two more runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> - filled %1 with %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -14140,18 +14168,6 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>your pick</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> - the language model&apos;s too: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (the language model suggested v%1: %2)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (the score&apos;s: v%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -14232,35 +14248,6 @@ Tip: you can read the length from your SID player.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <source> - %1 filled %n more bar(s)</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source> - the last %1 of its %n bar(s) are empty: one run of the model writes about %2 for this band</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n bar(s)</source>
-        <comment>one run of the model writes about %2 for this band</comment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source> - the last %1 of its %n bar(s) are empty</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Section %1/%2: %3 - %n variant(s) wait for your pick (listen to them in the pick window).</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -14296,19 +14283,239 @@ Tip: you can read the length from your SID player.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>from its bar %1 (count-in skipped), %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>compose (%1) v%2 - %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>variation of %1 (%2) v%3 - %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>continue (%1) v%2 - %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - left out (no track of the band for it): %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (an undo step of its own: the song was edited meanwhile)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - filled %2 with %3</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message numerus="yes">
-        <source> %n section(s) were filled to their end by more runs.</source>
+        <source>%1 - %2 filled %n more bar(s)</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source> %n section(s) end with empty bars - the list says which.</source>
+        <source>%1 - the last %2 of its %n bar(s) are empty: one run of the model writes about %3 for this band</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n bar(s)</source>
+        <comment>one run of the model writes about %3 for this band</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 - the last %2 of its %n bar(s) are empty</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>your pick - the language model&apos;s too: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>your pick (the language model suggested v%1: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>your pick (the score&apos;s: v%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) were filled to their end by more runs.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) end with empty bars - the list says which.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>repeat of %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SongPlan</name>
+    <message>
+        <source>no notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no notes for the section&apos;s instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drums no</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no kick</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no snare</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no hats/cymbals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drums yes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drums %1</source>
+        <comment>what the drums of a variant lack: a list</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 doubles %2 %3%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>lead missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no lead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>lead plays chords, in %1/%2 bars</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>lead plays chords</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es), loops a %2-note figure, in %3/%4 bars)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es), loops a %2-note figure)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es), in %2/%3 bars)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es), repetitive, loops a %1-note figure</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es), repetitive</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es), loops a %1-note figure</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>first section: the lead is missing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>first section: the lead plays chords</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>first section: the lead has only %n pitch(es)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>covers %1/%2 bars, %3/%4 instruments</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% in key</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>fits the song %1%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% off the grid</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -14339,10 +14546,6 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>the Song Plan tab</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> Play it - every section is one undo step.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -14647,35 +14850,11 @@ The GPU quota of your Hugging Face account is used up for now. Resume goes on on
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>repeat %1 (%2%3)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>repeat %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>continue</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>continue: %1%2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> + drums</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>compose: %1%2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> + drums (%1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> - lead: %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -14692,34 +14871,6 @@ The GPU quota of your Hugging Face account is used up for now. Resume goes on on
     </message>
     <message>
         <source>Thinking</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;b&gt;%1&lt;/b&gt; - %2 BPM, %3, key %4&lt;br&gt;Band: %5%6</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>, lead: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>changed: </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>new: </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (%1 s)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;b&gt;Cancelled&lt;/b&gt;%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;b&gt;Failed:&lt;/b&gt; %1%2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -14847,13 +14998,6 @@ The GPU quota of your Hugging Face account is used up for now. Resume goes on on
         </translation>
     </message>
     <message numerus="yes">
-        <source>vary %1 (first %n bar(s)): %2%3</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>&lt;b&gt;Writing the plan...&lt;/b&gt; %1 - %2 BPM, %3, key %4, %n section(s) so far&lt;br&gt;Band: %5</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -14862,20 +15006,6 @@ The GPU quota of your Hugging Face account is used up for now. Resume goes on on
     </message>
     <message numerus="yes">
         <source>&lt;b&gt;%1&lt;/b&gt; - %2 BPM, %3, key %4, %n bar(s), about %5:%6&lt;br&gt;Band: %7</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%1%2. &lt;b&gt;%3&lt;/b&gt; - %n bar(s), %4%5</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>&lt;b&gt;Plan ready&lt;/b&gt; - %n section(s), %1, about %2:%3%4.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -14898,6 +15028,108 @@ The GPU quota of your Hugging Face account is used up for now. Resume goes on on
     </message>
     <message numerus="yes">
         <source>Writing the plan - %n section(s) so far... %1 s</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>%1 + drums (%2) - lead: %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 + drums (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - lead: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 Play it - every section is one undo step.</source>
+        <comment>%1: what was built</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>repeat %1 (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>continue: %1 + drums</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>continue: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>vary %1 (first %n bar(s)): %2 + drums</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>vary %1 (first %n bar(s)): %2</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>compose: %1 + drums</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>compose: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;%1&lt;/b&gt; - %2 BPM, %3, key %4&lt;br&gt;Band: %5</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%1. &lt;b&gt;%2&lt;/b&gt; - %n bar(s), %3</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>changed: %1</source>
+        <comment>a section of the plan</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new: %1</source>
+        <comment>a section of the plan</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Cancelled&lt;/b&gt; (%1 s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Cancelled&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Failed:&lt;/b&gt; %1 (%2 s)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;b&gt;Failed:&lt;/b&gt; %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;b&gt;Plan ready&lt;/b&gt; - %n section(s), %1, about %2:%3 (%4 s).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;b&gt;Plan ready&lt;/b&gt; - %n section(s), %1, about %2:%3.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -15406,10 +15638,6 @@ Right-click: cycle colour theme.</source>
 <context>
     <name>TrackListItem</name>
     <message>
-        <source>Track </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>New Track</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15439,6 +15667,10 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>Mute track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -15808,33 +16040,6 @@ Right-click: cycle colour theme.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>measure %1, %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> (track %1)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;&lt;b&gt;Notes no reading has&lt;/b&gt; (first ones): %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source> - and %n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
-        <source> (%1, heard by %2)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;p&gt;&lt;b&gt;Missing notes&lt;/b&gt; (most readings first): %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>&lt;p&gt;One reading only misses about half of what is played: &quot;no reading has it&quot; means little.&lt;/p&gt;</source>
         <translation type="unfinished"></translation>
     </message>
@@ -15878,6 +16083,41 @@ Right-click: cycle colour theme.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>%1; %2</source>
+        <comment>notes in a list: the ones so far, the next one</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>measure %1, %2 (track %3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;p&gt;&lt;b&gt;Notes no reading has&lt;/b&gt; (first ones): %1 - and %n more&lt;/p&gt;</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Notes no reading has&lt;/b&gt; (first ones): %1&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>measure %1, %2 (%3, heard by %4)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;p&gt;&lt;b&gt;Missing notes&lt;/b&gt; (most readings first): %1 - and %n more&lt;/p&gt;</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&lt;p&gt;&lt;b&gt;Missing notes&lt;/b&gt; (most readings first): %1&lt;/p&gt;</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -15947,13 +16187,6 @@ Right-click: cycle colour theme.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>and %n more</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>%n bar(s) got another length, because the downbeats moved to another beat of the bar there and the bar lines follow them: %1.</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -16005,10 +16238,6 @@ Right-click: cycle colour theme.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Reading %1 of %2 - </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>The model found no notes in this recording.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -16029,6 +16258,21 @@ Right-click: cycle colour theme.</source>
     </message>
     <message numerus="yes">
         <source>Transcribing %1: %2 of %3 s, %n note(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Reading %1 of %2 - transcribing %3: %4 of %5 s, %n note(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 and %n more</source>
+        <comment>bars in a list: the listed ones, how many are not listed</comment>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -16665,6 +16909,17 @@ Right-click: cycle colour theme.</source>
         <comment>a list: the parts so far, the next part</comment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 %2</source>
+        <comment>two sentences in a row</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1
+%2</source>
+        <comment>two messages on two lines</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>UpdateAvailableDialog</name>
@@ -16682,10 +16937,6 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>&lt;i&gt;Loading changelog...&lt;/i&gt;</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>&lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/&apos;&gt;Website&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -16710,6 +16961,10 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>&lt;i&gt;No changelog details available for this version.&lt;/i&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/changelog.html&apos;&gt;Full Changelog&lt;/a&gt; &amp;nbsp; | &amp;nbsp; &lt;a href=&apos;https://happytunesai.github.io/MidiEditor_AI/&apos;&gt;Website&lt;/a&gt;</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -16888,6 +17143,10 @@ Right-click: cycle colour theme.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>score + language model</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

@@ -206,9 +206,7 @@ UiText CreatorSession::channelText() const {
         const QString name = there ? t->name() : QString();
         const UiText named = name.isEmpty() ? UiText::translate("CreatorSession", "channel %1").arg(ch)
                                             : UiText::verbatim(name);
-        names = names.isEmpty() ? named
-                                : UiTextJoin::adjoined(UiTextJoin::adjoined(names, UiText::verbatim(QStringLiteral(", "))),
-                                                       named);
+        names = UiTextJoin::listed(names, named);
     }
     return names;
 }
@@ -669,7 +667,7 @@ void CreatorSession::onGenerated(const GeneratorService::Job &job) {
         _entryTicks << (_compose ? in.sectionStartTick : 0);
         SongPlan::Score score = SongPlan::scoreVariant(a, in);
         if (_compose && in.sectionStartTick > 0) {
-            score.reason = QStringLiteral("from its bar %1 (count-in skipped), %2")
+            score.reason = UiText::translate("CreatorSession", "from its bar %1 (count-in skipped), %2")
                                .arg(in.sectionStartTick / qMax(1, in.ticksPerBar) + 1).arg(score.reason);
         }
         _scores << score;
@@ -961,7 +959,7 @@ bool CreatorSession::choose(int variant, UiText *error) {
     r[QStringLiteral("channels")] = channels;
     r[QStringLiteral("tracks")] = channelText().english();
     r[QStringLiteral("score")] = _scores.value(variant).total;
-    r[QStringLiteral("scoreSays")] = _scores.value(variant).reason;
+    r[QStringLiteral("scoreSays")] = _scores.value(variant).reason.english();
     r[QStringLiteral("model")] = modelText();
     r[QStringLiteral("backend")] = _job.backend.english();
     r[QStringLiteral("how")] = _compose ? QStringLiteral("composed (nothing played before the bars)")

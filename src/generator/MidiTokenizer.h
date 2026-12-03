@@ -91,10 +91,14 @@ bool eventRow(Type type, const QVector<int> &params, Row *row);
  *  \a drumKit -1 = no drums. \a channels gets the channels in use. A key the
  *  Space's list spells another way ("G#", "Dbm") is given as the list's
  *  spelling of the same key (composeKey()). \a unexpressed gets what the
- *  prompt cannot hold and leaves to the model, in words ("the key \"H\"",
- *  "the meter \"7/16\""). */
+ *  prompt cannot hold and leaves to the model. */
+struct Unexpressed {
+    QString meter;  ///< a meter the prompt cannot hold ("7/16"), else empty
+    QString key;    ///< a key the prompt cannot hold ("H"), else empty
+    bool isEmpty() const { return meter.isEmpty() && key.isEmpty(); }
+};
 Rows composePrompt(const QVector<int> &programs, int drumKit, int bpm, const QString &meter,
-                   const QString &key, QVector<int> *channels = nullptr, QStringList *unexpressed = nullptr);
+                   const QString &key, QVector<int> *channels = nullptr, Unexpressed *unexpressed = nullptr);
 /** \a key ("G#", "Dbm", "E♭m", "F# minor") as the index into the Space's 30
  *  keys (sf = index / 2 - 7, minor = index % 2): the same spelling when it is
  *  in the list, else the list's spelling of the same key - fewer accidentals

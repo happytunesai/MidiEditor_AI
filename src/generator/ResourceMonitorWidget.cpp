@@ -629,14 +629,15 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
         const qint64 sharedTotal = sample.sharedTotal > 0 ? sample.sharedTotal : sample.memoryTotal / 2;
         _shared->push(share(sample.sharedUsed, sharedTotal), 0.0, false);
         _shared->setValueText(usedOfTotal(sample.sharedUsed, sample.sharedTotal));
-        QString adapter = sample.gpuName.isEmpty()
-                              ? QString()
-                              : tr("Graphics card: %1, %2 video memory")
-                                    .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal));
-        if (!adapter.isEmpty() && !sample.otherGpus.isEmpty()) {
-            adapter += tr(" (also: %1 - the video memory by process counts every card; the graphs show the "
-                          "card that holds most of the models' memory)")
-                           .arg(sample.otherGpus.join(QStringLiteral(", ")));
+        QString adapter;
+        if (!sample.gpuName.isEmpty() && !sample.otherGpus.isEmpty()) {
+            adapter = tr("Graphics card: %1, %2 video memory (also: %3 - the video memory by process counts every "
+                         "card; the graphs show the card that holds most of the models' memory)")
+                          .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal),
+                               QLocale().createSeparatedList(sample.otherGpus));
+        } else if (!sample.gpuName.isEmpty()) {
+            adapter = tr("Graphics card: %1, %2 video memory")
+                          .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal));
         }
         _adapter->setText(adapter);
     } else {
@@ -689,11 +690,10 @@ void ResourceMonitorWidget::pollOllama(const Endpoint &endpoint) {
 }
 
 QString ResourceMonitorWidget::usageHtml(const EndpointUse &use) const {
-    QString process = tr("%1, PID %2").arg(use.process.isEmpty() ? tr("process") : use.process,
-                                           QString::number(use.pid));
-    if (use.processCount > 1) {
-        process += tr(" + %n child process(es)", nullptr, use.processCount - 1);
-    }
+    const QString name = use.process.isEmpty() ? tr("process") : use.process;
+    const QString process = use.processCount > 1
+        ? tr("%1, PID %2 + %n child process(es)", nullptr, use.processCount - 1).arg(name, QString::number(use.pid))
+        : tr("%1, PID %2").arg(name, QString::number(use.pid));
     return process.toHtmlEscaped() + QStringLiteral("<br>")
            + tr("CPU %1 &middot; RAM %2 &middot; VRAM %3 &middot; GPU %4")
                  .arg(percent(use.cpu), ResourceStats::formatBytes(use.ram),

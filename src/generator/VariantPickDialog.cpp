@@ -270,13 +270,15 @@ void VariantPickDialog::fill() {
         item->setText(ColScore, QString::number(v.score, 'f', 2));
         item->setTextAlignment(ColScore, Qt::AlignRight | Qt::AlignVCenter);
         item->setTextAlignment(ColNotes, Qt::AlignRight | Qt::AlignVCenter);
-        QStringList tags;
-        if (v.index == _offer.scoreBest) tags << tr("score");
-        if (v.index == _offer.suggested) tags << tr("language model");
-        item->setText(ColPick, tags.join(QStringLiteral(" + ")));
-        item->setText(ColReason, v.reason);
-        item->setToolTip(ColReason, v.reason);
-        if (!tags.isEmpty()) {
+        const bool byScore = v.index == _offer.scoreBest;
+        const bool byModel = v.index == _offer.suggested;
+        item->setText(ColPick, byScore && byModel ? tr("score + language model")
+                               : byScore          ? tr("score")
+                               : byModel          ? tr("language model")
+                                                  : QString());
+        item->setText(ColReason, v.reason.display());
+        item->setToolTip(ColReason, v.reason.display());
+        if (byScore || byModel) {
             QFont bold = item->font(ColVariant);
             bold.setBold(true);
             item->setFont(ColVariant, bold);

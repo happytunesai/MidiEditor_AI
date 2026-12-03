@@ -696,10 +696,10 @@ void SongBuilder::runSection() {
             _sectionStep.start(_song, label, protocol->stepsBack() > depthBefore);
             addSectionMarker(r.startTick, s.name);
             _sectionStep.clear();
-            r.how = s.transpose ? UiText::translate("SongBuilder", "repeat of %1 (%2%3)")
+            // %2: the transposition in semitones with its sign ("+2", "-3")
+            r.how = s.transpose ? UiText::translate("SongBuilder", "repeat of %1 (%2)")
                                       .arg(s.repeatOf)
-                                      .arg(s.transpose > 0 ? QStringLiteral("+") : QString())
-                                      .arg(QString::number(s.transpose))
+                                      .arg((s.transpose > 0 ? QStringLiteral("+") : QString()) + QString::number(s.transpose))
                                 : UiText::translate("SongBuilder", "repeat of %1").arg(s.repeatOf);
             advance(r);
             return;
@@ -1062,7 +1062,7 @@ void SongBuilder::onGenerated(const GeneratorService::Job &job) {
         }
         SongPlan::Score score = SongPlan::scoreVariant(a, in);
         if (_composing && in.sectionStartTick > 0) {
-            score.reason = QStringLiteral("from its bar %1 (count-in skipped), %2")
+            score.reason = UiText::translate("SongBuilder", "from its bar %1 (count-in skipped), %2")
                                .arg(in.sectionStartTick / qMax(1, in.ticksPerBar) + 1).arg(score.reason);
         }
         _scores.append(score);
@@ -1154,7 +1154,7 @@ void SongBuilder::askLanguageModel(const GeneratorService::Job &job, int bestByS
                               "placed):\n").arg(_offered.size()).arg(job.variants.size());
     for (int i : _offered) {
         message += QStringLiteral("v%1 score %2 (%3): %4\n")
-                       .arg(i + 1).arg(_scores.at(i).total, 0, 'f', 2).arg(_scores.at(i).reason,
+                       .arg(i + 1).arg(_scores.at(i).total, 0, 'f', 2).arg(_scores.at(i).reason.english(),
                             QString::fromUtf8(QJsonDocument(GeneratorService::variantSummary(job, i, _scores.at(i).metrics))
                                                   .toJson(QJsonDocument::Compact)));
     }
@@ -1388,22 +1388,23 @@ void SongBuilder::completeSection(const GeneratorService::Job &job, int variant,
     r.endTick = sectionEnd();
     r.bars = s.bars;
     r.notes = notes;
-    r.how = UiText::translate("SongBuilder", "%1 (%2) v%3 - %4")
-                .arg(_composing ? QStringLiteral("compose")
-                     : _varyFrom >= 0 ? QStringLiteral("variation of %1").arg(s.repeatOf)
-                                      : QStringLiteral("continue"))
-                .arg(NativeModels::isNativeName(job.request.model)
-                         ? job.request.model  // e.g. "Music-Llama-Medium (native)"
-                     : OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
-                                                                        : QStringLiteral("midi-composer"))
-                .arg(QString::number(variant + 1))
-                .arg(why);
+    const QString model = NativeModels::isNativeName(job.request.model)
+                              ? job.request.model  // e.g. "Music-Llama-Medium (native)"
+                          : OrpheusBackend::isOrpheusModel(job.request.model) ? QStringLiteral("Orpheus")
+                                                                             : QStringLiteral("midi-composer");
+    r.how = _composing ? UiText::translate("SongBuilder", "compose (%1) v%2 - %3")
+                             .arg(model).arg(QString::number(variant + 1)).arg(why)
+          : _varyFrom >= 0 ? UiText::translate("SongBuilder", "variation of %1 (%2) v%3 - %4")
+                                 .arg(s.repeatOf).arg(model).arg(QString::number(variant + 1)).arg(why)
+                           : UiText::translate("SongBuilder", "continue (%1) v%2 - %3")
+                                 .arg(model).arg(QString::number(variant + 1)).arg(why);
     if (_composing && !_leftOut.value(variant).isEmpty()) {
         QStringList names;
         // (also the AI's report: the English GM name)
         for (int program : _leftOut.value(variant)) names << MidiFile::gmInstrumentNameEnglish(program);
-        r.how = UiTextJoin::adjoined(
-            r.how, UiText::translate("SongBuilder", " - left out (no track of the band for it): %1").arg(names.join(QStringLiteral(", "))));
+        r.how = UiText::translate("SongBuilder", "%1 - left out (no track of the band for it): %2")
+                    .arg(r.how)
+                    .arg(names.join(QStringLiteral(", ")));
     }
     _pending = r;
     _sectionModel = job.request.model;
@@ -1667,7 +1668,7 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
         : UiText::translate("SongBuilder", "%1 filled %2 of its %n empty bar(s) at the end", nullptr, emptyBefore)
               .arg(ordinal).arg(filled);
     if (!joined) {
-        text = UiTextJoin::adjoined(text, UiText::translate("SongBuilder", " (an undo step of its own: the song was edited meanwhile)"));
+        text = UiText::translate("SongBuilder", "%1 (an undo step of its own: the song was edited meanwhile)").arg(text);
     }
     emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4").arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(text));
     fillOrFinishSection();
@@ -1702,20 +1703,28 @@ SongBuilder::SectionResult SongBuilder::finalResult() {
     r.filledBars = _fillRunsUsed > 0 ? qMax(0, _emptyBefore - r.emptyBarsAtEnd) : 0;
     if (r.filledBars > 0) {
         const UiText runs = r.fillRuns == 1 ? UiText::translate("SongBuilder", "a second run") : UiText::translate("SongBuilder", "two more runs");
-        r.how = UiTextJoin::adjoined(
-            r.how, r.emptyBarsAtEnd == 0
-                       ? UiText::translate("SongBuilder", " - filled %1 with %2").arg(lastBarsText(r.filledBars)).arg(runs)
-                       : UiText::translate("SongBuilder", " - %1 filled %n more bar(s)", nullptr, r.filledBars).arg(runs));
+        r.how = r.emptyBarsAtEnd == 0
+                    ? UiText::translate("SongBuilder", "%1 - filled %2 with %3")
+                          .arg(r.how)
+                          .arg(lastBarsText(r.filledBars))
+                          .arg(runs)
+                    : UiText::translate("SongBuilder", "%1 - %2 filled %n more bar(s)", nullptr, r.filledBars)
+                          .arg(r.how)
+                          .arg(runs);
     }
     // A section that still ends early leaves silent bars in the song: said
     // with the result (and in the tool's report), not found by ear.
     if (r.emptyBarsAtEnd > 0) {
-        r.how = UiTextJoin::adjoined(
-            r.how, _runBars > 0
-                       ? UiText::translate("SongBuilder", " - the last %1 of its %n bar(s) are empty: one run of the model writes about %2 for this "
-                 "band", nullptr, s.bars).arg(r.emptyBarsAtEnd)
-                             .arg(UiText::translate("SongBuilder", "%n bar(s)", "one run of the model writes about %2 for this band", _runBars))
-                       : UiText::translate("SongBuilder", " - the last %1 of its %n bar(s) are empty", nullptr, s.bars).arg(r.emptyBarsAtEnd));
+        r.how = _runBars > 0
+                    ? UiText::translate("SongBuilder", "%1 - the last %2 of its %n bar(s) are empty: one run of the model "
+                                                       "writes about %3 for this band", nullptr, s.bars)
+                          .arg(r.how)
+                          .arg(r.emptyBarsAtEnd)
+                          .arg(UiText::translate("SongBuilder", "%n bar(s)", "one run of the model writes about %3 for this band",
+                                                 _runBars))
+                    : UiText::translate("SongBuilder", "%1 - the last %2 of its %n bar(s) are empty", nullptr, s.bars)
+                          .arg(r.how)
+                          .arg(r.emptyBarsAtEnd);
     }
     _sectionStep.clear();
     return r;
@@ -1927,12 +1936,13 @@ bool SongBuilder::choose(int variant, UiText *error) {
     const int scoreBest = SongPlan::candidates(_scores, 1).value(0, 0);
     UiText why = UiText::translate("SongBuilder", "your pick");
     if (_suggested >= 0) {
-        why = UiTextJoin::adjoined(
-            why, _suggested == variant
-                     ? UiText::translate("SongBuilder", " - the language model's too: %1").arg(_suggestion)
-                     : UiText::translate("SongBuilder", " (the language model suggested v%1: %2)").arg(_suggested + 1).arg(_suggestion));
+        why = _suggested == variant
+                  ? UiText::translate("SongBuilder", "your pick - the language model's too: %1").arg(_suggestion)
+                  : UiText::translate("SongBuilder", "your pick (the language model suggested v%1: %2)")
+                        .arg(_suggested + 1)
+                        .arg(_suggestion);
     } else if (variant != scoreBest) {
-        why = UiTextJoin::adjoined(why, UiText::translate("SongBuilder", " (the score's: v%1)").arg(scoreBest + 1));
+        why = UiText::translate("SongBuilder", "your pick (the score's: v%1)").arg(scoreBest + 1);
     }
     _waitingForPick = false;
     GeneratorService::instance()->setReservationWaiting(this, false);
@@ -2091,10 +2101,10 @@ void SongBuilder::finishSong() {
                          .arg(QString::number(seconds / 60))
                          .arg(QStringLiteral("%1").arg(seconds % 60, 2, 10, QLatin1Char('0')));
     if (filled > 0) {
-        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %n section(s) were filled to their end by more runs.", nullptr, filled));
+        summary = UiTextJoin::spaced(summary, UiText::translate("SongBuilder", "%n section(s) were filled to their end by more runs.", nullptr, filled));
     }
     if (endingEmpty > 0) {
-        summary = UiTextJoin::adjoined(summary, UiText::translate("SongBuilder", " %n section(s) end with empty bars - the list says which.", nullptr, endingEmpty));
+        summary = UiTextJoin::spaced(summary, UiText::translate("SongBuilder", "%n section(s) end with empty bars - the list says which.", nullptr, endingEmpty));
     }
     GeneratorService::instance()->release(this);
     qCInfo(generatorLog) << "song build" << _buildNumber << "finished:" << _results.size() << "sections," << bars

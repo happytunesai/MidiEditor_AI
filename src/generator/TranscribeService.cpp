@@ -507,7 +507,7 @@ QString TranscribeService::barShiftSummary(const std::vector<BeatGrid::BarShift>
     }
     QString list = bars.join(QStringLiteral(", "));
     const int more = int(shifts.size()) - int(bars.size());
-    if (more > 0) list += QLatin1Char(' ') + tr("and %n more", nullptr, more);
+    if (more > 0) list = tr("%1 and %n more", "bars in a list: the listed ones, how many are not listed", more).arg(list);
     return tr("%n bar(s) got another length, because the downbeats moved to another beat of the bar there and the "
               "bar lines follow them: %1.", nullptr, int(shifts.size())).arg(list);
 }
@@ -783,12 +783,19 @@ void TranscribeService::onDecoded() {
                     [&](const MuScriptorGenerator::Progress &p) {
                         const double done = (k + (p.chunks > 0 ? double(p.chunk) / p.chunks : 0.0)) / readings;
                         const int percent = base + int(done * (100 - base));
-                        const UiText text = UiTextJoin::adjoined(
-                            readings > 1 ? UiText::translate("TranscribeService", "Reading %1 of %2 - ").arg(k + 1).arg(readings) : UiText(),
-                            UiText::translate("TranscribeService", "Transcribing %1: %2 of %3 s, %n note(s)", nullptr, int(p.notes))
-                                .arg(where)
-                                .arg(qBound(0, int(p.chunk * 5 - shift), int(audioSeconds)))
-                                .arg(int(audioSeconds)));
+                        const int secondsDone = qBound(0, int(p.chunk * 5 - shift), int(audioSeconds));
+                        const UiText text = readings > 1
+                            ? UiText::translate("TranscribeService", "Reading %1 of %2 - transcribing %3: %4 of %5 s, %n note(s)",
+                                                nullptr, int(p.notes))
+                                  .arg(k + 1)
+                                  .arg(readings)
+                                  .arg(where)
+                                  .arg(secondsDone)
+                                  .arg(int(audioSeconds))
+                            : UiText::translate("TranscribeService", "Transcribing %1: %2 of %3 s, %n note(s)", nullptr, int(p.notes))
+                                  .arg(where)
+                                  .arg(secondsDone)
+                                  .arg(int(audioSeconds));
                         post([this, percent, text]() {
                             emit progressChanged(percent);
                             emit statusChanged(text);

@@ -309,7 +309,7 @@ void PromptProfilesDialog::populateModelTree()
             if (m == starPattern || added.contains(m))
                 continue;
             auto *child = new QTreeWidgetItem(root);
-            child->setText(0, m.section(QLatin1Char(':'), 1) + tr("  (custom)"));
+            child->setText(0, tr("%1  (custom)").arg(m.section(QLatin1Char(':'), 1)));
             child->setText(1, m);
             applyBindingFlags(child);
             child->setCheckState(0, Qt::Checked);
@@ -458,7 +458,7 @@ void PromptProfilesDialog::onDuplicateProfile()
     if (!cur) return;
     PromptProfile p = *cur;
     p.id = PromptProfileStore::newId();
-    p.name = cur->name + tr(" (copy)");
+    p.name = tr("%1 (copy)").arg(cur->name);
     p.builtin = false;
     _profiles.append(p);
     rebuildList(p.id);

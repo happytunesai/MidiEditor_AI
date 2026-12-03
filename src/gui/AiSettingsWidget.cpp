@@ -1183,7 +1183,8 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
                     QString msg = tr("Signed in - %n model(s) available on your plan.", nullptr, int(models.size()));
                     ChatGpt::CredentialProvider *c = ChatGpt::credentials();
                     if (c && !c->hasPlanScope())
-                        msg += tr(" Plan usage is not granted yet - use \"Grant access\" above.");
+                        msg = tr("%1 %2", "two sentences in a row")
+                                  .arg(msg, tr("Plan usage is not granted yet - use \"Grant access\" above."));
                     const QString model = currentModelId();
                     bool listed = model.isEmpty();
                     for (const QJsonValue &v : models) {
@@ -1193,8 +1194,8 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
                         }
                     }
                     if (!listed)
-                        msg += tr(" The selected model \"%1\" is not on your plan's list.")
-                                   .arg(model);
+                        msg = tr("%1 %2", "two sentences in a row")
+                                  .arg(msg, tr("The selected model \"%1\" is not on your plan's list.").arg(model));
                     onTestResult(true, msg);
                 });
         connect(fetcher, &ModelListFetcher::failed, this,
@@ -1346,19 +1347,17 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
         const bool simpleBlocked = AiClient::streamingBlockedForSession(provider, id, false);
         const bool agentBlocked  = AiClient::streamingBlockedForSession(provider, id, true);
         if (simpleBlocked || agentBlocked) {
-            QString suffix;
             QString tip;
             if (simpleBlocked && agentBlocked) {
-                suffix = tr(" (Simple+Agent)");
+                itemLabel = tr("⚠ %1 (Simple+Agent)").arg(itemLabel);
                 tip = tr("Live streaming failed for this model in both Simple and Agent mode this session. Select it and click Force Streaming to try again.");
             } else if (simpleBlocked) {
-                suffix = tr(" (Simple)");
+                itemLabel = tr("⚠ %1 (Simple)").arg(itemLabel);
                 tip = tr("Live streaming failed in Simple Mode this session. Agent Mode still streams. Select it and click Force Streaming to retry Simple Mode.");
             } else {
-                suffix = tr(" (Agent)");
+                itemLabel = tr("⚠ %1 (Agent)").arg(itemLabel);
                 tip = tr("Live streaming failed in Agent Mode this session. Simple Mode still streams. Select it and click Force Streaming to retry Agent Mode.");
             }
-            itemLabel = tr("⚠ %1%2").arg(itemLabel, suffix);
             _modelCombo->addItem(itemLabel, id);
             _modelCombo->setItemData(_modelCombo->count() - 1, tip, Qt::ToolTipRole);
         } else {

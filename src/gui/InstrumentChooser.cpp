@@ -35,7 +35,7 @@ InstrumentChooser::InstrumentChooser(MidiFile *f, int channel, QWidget *parent)
     _file = f;
     _channel = channel;
 
-    QLabel *starttext = new QLabel(tr("Choose Instrument for Channel ") + QString::number(channel), this);
+    QLabel *starttext = new QLabel(tr("Choose Instrument for Channel %1").arg(channel), this);
 
     QLabel *text = new QLabel(tr("Instrument: "), this);
     _box = new QComboBox(this);

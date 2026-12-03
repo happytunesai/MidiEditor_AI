@@ -552,7 +552,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             const int measureWidth = xto - xfrom;
             const double measurePx =
                 (msOfTick(measureStartTick + nominalTicks) - msOfTick(measureStartTick)) * pxPerMs;
-            QString text = tr("Measure ") + QString::number(measure - 1);
+            QString text = tr("Measure %1").arg(measure - 1);
             const QFontMetrics &fm = measureFm;
             int textlength = fm.horizontalAdvance(text);
             if (textlength + 4 > measureWidth) {

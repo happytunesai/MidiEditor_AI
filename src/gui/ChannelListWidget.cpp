@@ -51,7 +51,7 @@ ChannelListItem::ChannelListItem(int ch, ChannelListWidget *parent)
 
     colored = new ColoredWidget(*(Appearance::channelColor(channel)), this);
     layout->addWidget(colored, 0, 0, 2, 1);
-    QString text = tr("Channel ") + QString::number(channel);
+    QString text = tr("Channel %1").arg(channel);
     if (channel == 16) {
         text = tr("General Events");
     } else if (channel == 9) {

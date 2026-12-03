@@ -161,6 +161,30 @@
     </message>
 </context>
 <context>
+    <name>CollabHistoryWidget</name>
+    <message numerus="yes">
+        <source>%n min ago</source>
+        <translation>
+            <numerusform>%n min ago</numerusform>
+            <numerusform>%n min ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n h ago</source>
+        <translation>
+            <numerusform>%n h ago</numerusform>
+            <numerusform>%n h ago</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n d ago</source>
+        <translation>
+            <numerusform>%n d ago</numerusform>
+            <numerusform>%n d ago</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>CreatorSession</name>
     <message numerus="yes">
         <source>No track of the document plays the channel(s) %1 - nothing could be written there.</source>
@@ -306,6 +330,16 @@ Will create %2.</numerusform>
         <translation>
             <numerusform>%n new track</numerusform>
             <numerusform>%n new tracks</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>ExportDialog</name>
+    <message numerus="yes">
+        <source>SoundFont: %1 (+%n more)</source>
+        <translation>
+            <numerusform>SoundFont: %1 (+%n more)</numerusform>
+            <numerusform>SoundFont: %1 (+%n more)</numerusform>
         </translation>
     </message>
 </context>
@@ -649,6 +683,27 @@ Best for: New or unconfigured MIDI files.</numerusform>
         <translation>
             <numerusform>Welcome back — fast-forwarded %n change from %1.</numerusform>
             <numerusform>Welcome back — fast-forwarded %n changes from %1.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>✓ The peer accepted %n change(s).</source>
+        <translation>
+            <numerusform>✓ The peer accepted %n change.</numerusform>
+            <numerusform>✓ The peer accepted %n changes.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>⚠ The peer rejected all %n change(s) — see log.</source>
+        <translation>
+            <numerusform>⚠ The peer rejected all %n change — see log.</numerusform>
+            <numerusform>⚠ The peer rejected all %n changes — see log.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>⚠ The peer accepted %1 of %n change(s) — %2 skipped.</source>
+        <translation>
+            <numerusform>⚠ The peer accepted %1 of %n change — %2 skipped.</numerusform>
+            <numerusform>⚠ The peer accepted %1 of %n changes — %2 skipped.</numerusform>
         </translation>
     </message>
 </context>
@@ -1377,12 +1432,22 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
     </message>
 </context>
 <context>
+    <name>RecordDialog</name>
+    <message numerus="yes">
+        <source>Add %n recorded event(s)</source>
+        <translation>
+            <numerusform>Add %n recorded event</numerusform>
+            <numerusform>Add %n recorded events</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ResourceMonitorWidget</name>
     <message numerus="yes">
-        <source> + %n child process(es)</source>
+        <source>%1, PID %2 + %n child process(es)</source>
         <translation>
-            <numerusform> + %n child process</numerusform>
-            <numerusform> + %n child processes</numerusform>
+            <numerusform>%1, PID %2 + %n child process</numerusform>
+            <numerusform>%1, PID %2 + %n child processes</numerusform>
         </translation>
     </message>
 </context>
@@ -1464,35 +1529,6 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         </translation>
     </message>
     <message numerus="yes">
-        <source> - %1 filled %n more bar(s)</source>
-        <translation>
-            <numerusform> - %1 filled %n more bar</numerusform>
-            <numerusform> - %1 filled %n more bars</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source> - the last %1 of its %n bar(s) are empty: one run of the model writes about %2 for this band</source>
-        <translation>
-            <numerusform> - the last %1 of its %n bar are empty: one run of the model writes about %2 for this band</numerusform>
-            <numerusform> - the last %1 of its %n bars are empty: one run of the model writes about %2 for this band</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n bar(s)</source>
-        <comment>one run of the model writes about %2 for this band</comment>
-        <translation>
-            <numerusform>%n bar</numerusform>
-            <numerusform>%n bars</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source> - the last %1 of its %n bar(s) are empty</source>
-        <translation>
-            <numerusform> - the last %1 of its %n bar are empty</numerusform>
-            <numerusform> - the last %1 of its %n bars are empty</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Section %1/%2: %3 - %n variant(s) wait for your pick (listen to them in the pick window).</source>
         <translation>
             <numerusform>Section %1/%2: %3 - %n variant waits for your pick (listen to it in the pick window).</numerusform>
@@ -1529,17 +1565,112 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         </translation>
     </message>
     <message numerus="yes">
-        <source> %n section(s) were filled to their end by more runs.</source>
+        <source>%1 - %2 filled %n more bar(s)</source>
         <translation>
-            <numerusform> %n section was filled to its end by more runs.</numerusform>
-            <numerusform> %n sections were filled to their end by more runs.</numerusform>
+            <numerusform>%1 - %2 filled %n more bar</numerusform>
+            <numerusform>%1 - %2 filled %n more bars</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source> %n section(s) end with empty bars - the list says which.</source>
+        <source>%1 - the last %2 of its %n bar(s) are empty: one run of the model writes about %3 for this band</source>
         <translation>
-            <numerusform> %n section ends with empty bars - the list says which.</numerusform>
-            <numerusform> %n sections end with empty bars - the list says which.</numerusform>
+            <numerusform>%1 - the last %2 of its %n bar is empty: one run of the model writes about %3 for this band</numerusform>
+            <numerusform>%1 - the last %2 of its %n bars are empty: one run of the model writes about %3 for this band</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n bar(s)</source>
+        <comment>one run of the model writes about %3 for this band</comment>
+        <translation>
+            <numerusform>%n bar</numerusform>
+            <numerusform>%n bars</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 - the last %2 of its %n bar(s) are empty</source>
+        <translation>
+            <numerusform>%1 - the last %2 of its %n bar is empty</numerusform>
+            <numerusform>%1 - the last %2 of its %n bars are empty</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) were filled to their end by more runs.</source>
+        <translation>
+            <numerusform>%n section was filled to its end by more runs.</numerusform>
+            <numerusform>%n sections were filled to their end by more runs.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n section(s) end with empty bars - the list says which.</source>
+        <translation>
+            <numerusform>%n section ends with empty bars - the list says which.</numerusform>
+            <numerusform>%n sections end with empty bars - the list says which.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>SongPlan</name>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es), loops a %2-note figure, in %3/%4 bars)</source>
+        <translation>
+            <numerusform>lead tune %1% (%n pitch, loops a %2-note figure, in %3/%4 bars)</numerusform>
+            <numerusform>lead tune %1% (%n pitches, loops a %2-note figure, in %3/%4 bars)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es), loops a %2-note figure)</source>
+        <translation>
+            <numerusform>lead tune %1% (%n pitch, loops a %2-note figure)</numerusform>
+            <numerusform>lead tune %1% (%n pitches, loops a %2-note figure)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es), in %2/%3 bars)</source>
+        <translation>
+            <numerusform>lead tune %1% (%n pitch, in %2/%3 bars)</numerusform>
+            <numerusform>lead tune %1% (%n pitches, in %2/%3 bars)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead tune %1% (%n pitch(es))</source>
+        <translation>
+            <numerusform>lead tune %1% (%n pitch)</numerusform>
+            <numerusform>lead tune %1% (%n pitches)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es), repetitive, loops a %1-note figure</source>
+        <translation>
+            <numerusform>lead %n pitch, repetitive, loops a %1-note figure</numerusform>
+            <numerusform>lead %n pitches, repetitive, loops a %1-note figure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es), repetitive</source>
+        <translation>
+            <numerusform>lead %n pitch, repetitive</numerusform>
+            <numerusform>lead %n pitches, repetitive</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es), loops a %1-note figure</source>
+        <translation>
+            <numerusform>lead %n pitch, loops a %1-note figure</numerusform>
+            <numerusform>lead %n pitches, loops a %1-note figure</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>lead %n pitch(es)</source>
+        <translation>
+            <numerusform>lead %n pitch</numerusform>
+            <numerusform>lead %n pitches</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>first section: the lead has only %n pitch(es)</source>
+        <translation>
+            <numerusform>first section: the lead has only %n pitch</numerusform>
+            <numerusform>first section: the lead has only %n pitches</numerusform>
         </translation>
     </message>
 </context>
@@ -1618,13 +1749,6 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         </translation>
     </message>
     <message numerus="yes">
-        <source>vary %1 (first %n bar(s)): %2%3</source>
-        <translation>
-            <numerusform>vary %1 (first %n bar): %2%3</numerusform>
-            <numerusform>vary %1 (first %n bars): %2%3</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>&lt;b&gt;Writing the plan...&lt;/b&gt; %1 - %2 BPM, %3, key %4, %n section(s) so far&lt;br&gt;Band: %5</source>
         <translation>
             <numerusform>&lt;b&gt;Writing the plan...&lt;/b&gt; %1 - %2 BPM, %3, key %4, %n section so far&lt;br&gt;Band: %5</numerusform>
@@ -1636,20 +1760,6 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         <translation>
             <numerusform>&lt;b&gt;%1&lt;/b&gt; - %2 BPM, %3, key %4, %n bar, about %5:%6&lt;br&gt;Band: %7</numerusform>
             <numerusform>&lt;b&gt;%1&lt;/b&gt; - %2 BPM, %3, key %4, %n bars, about %5:%6&lt;br&gt;Band: %7</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%1%2. &lt;b&gt;%3&lt;/b&gt; - %n bar(s), %4%5</source>
-        <translation>
-            <numerusform>%1%2. &lt;b&gt;%3&lt;/b&gt; - %n bar, %4%5</numerusform>
-            <numerusform>%1%2. &lt;b&gt;%3&lt;/b&gt; - %n bars, %4%5</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>&lt;b&gt;Plan ready&lt;/b&gt; - %n section(s), %1, about %2:%3%4.</source>
-        <translation>
-            <numerusform>&lt;b&gt;Plan ready&lt;/b&gt; - %n section, %1, about %2:%3%4.</numerusform>
-            <numerusform>&lt;b&gt;Plan ready&lt;/b&gt; - %n sections, %1, about %2:%3%4.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
@@ -1672,6 +1782,41 @@ If you believe this model can call tools, choose &quot;Retry tool support for th
         <translation>
             <numerusform>Writing the plan - %n section so far... %1 s</numerusform>
             <numerusform>Writing the plan - %n sections so far... %1 s</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>vary %1 (first %n bar(s)): %2 + drums</source>
+        <translation>
+            <numerusform>vary %1 (first %n bar): %2 + drums</numerusform>
+            <numerusform>vary %1 (first %n bars): %2 + drums</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>vary %1 (first %n bar(s)): %2</source>
+        <translation>
+            <numerusform>vary %1 (first %n bar): %2</numerusform>
+            <numerusform>vary %1 (first %n bars): %2</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1. &lt;b&gt;%2&lt;/b&gt; - %n bar(s), %3</source>
+        <translation>
+            <numerusform>%1. &lt;b&gt;%2&lt;/b&gt; - %n bar, %3</numerusform>
+            <numerusform>%1. &lt;b&gt;%2&lt;/b&gt; - %n bars, %3</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;b&gt;Plan ready&lt;/b&gt; - %n section(s), %1, about %2:%3 (%4 s).</source>
+        <translation>
+            <numerusform>&lt;b&gt;Plan ready&lt;/b&gt; - %n section, %1, about %2:%3 (%4 s).</numerusform>
+            <numerusform>&lt;b&gt;Plan ready&lt;/b&gt; - %n sections, %1, about %2:%3 (%4 s).</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;b&gt;Plan ready&lt;/b&gt; - %n section(s), %1, about %2:%3.</source>
+        <translation>
+            <numerusform>&lt;b&gt;Plan ready&lt;/b&gt; - %n section, %1, about %2:%3.</numerusform>
+            <numerusform>&lt;b&gt;Plan ready&lt;/b&gt; - %n sections, %1, about %2:%3.</numerusform>
         </translation>
     </message>
 </context>
@@ -1770,13 +1915,6 @@ Duration: %2 → %3</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source> - and %n more</source>
-        <translation>
-            <numerusform> - and %n more</numerusform>
-            <numerusform> - and %n more</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>&lt;p&gt;&lt;b&gt;%1&lt;/b&gt; checked against &lt;b&gt;%2&lt;/b&gt; - %n reading(s), used again.&lt;/p&gt;</source>
         <translation>
             <numerusform>&lt;p&gt;&lt;b&gt;%1&lt;/b&gt; checked against &lt;b&gt;%2&lt;/b&gt; - %n reading, used again.&lt;/p&gt;</numerusform>
@@ -1790,16 +1928,23 @@ Duration: %2 → %3</numerusform>
             <numerusform>&lt;p&gt;&lt;b&gt;%1&lt;/b&gt; checked against &lt;b&gt;%2&lt;/b&gt; - %n readings.&lt;/p&gt;</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>&lt;p&gt;&lt;b&gt;Notes no reading has&lt;/b&gt; (first ones): %1 - and %n more&lt;/p&gt;</source>
+        <translation>
+            <numerusform>&lt;p&gt;&lt;b&gt;Notes no reading has&lt;/b&gt; (first ones): %1 - and %n more&lt;/p&gt;</numerusform>
+            <numerusform>&lt;p&gt;&lt;b&gt;Notes no reading has&lt;/b&gt; (first ones): %1 - and %n more&lt;/p&gt;</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>&lt;p&gt;&lt;b&gt;Missing notes&lt;/b&gt; (most readings first): %1 - and %n more&lt;/p&gt;</source>
+        <translation>
+            <numerusform>&lt;p&gt;&lt;b&gt;Missing notes&lt;/b&gt; (most readings first): %1 - and %n more&lt;/p&gt;</numerusform>
+            <numerusform>&lt;p&gt;&lt;b&gt;Missing notes&lt;/b&gt; (most readings first): %1 - and %n more&lt;/p&gt;</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>TranscribeService</name>
-    <message numerus="yes">
-        <source>and %n more</source>
-        <translation>
-            <numerusform>and %n more</numerusform>
-            <numerusform>and %n more</numerusform>
-        </translation>
-    </message>
     <message numerus="yes">
         <source>%n bar(s) got another length, because the downbeats moved to another beat of the bar there and the bar lines follow them: %1.</source>
         <translation>
@@ -1819,6 +1964,21 @@ Duration: %2 → %3</numerusform>
         <translation>
             <numerusform>Transcribing %1: %2 of %3 s, %n note</numerusform>
             <numerusform>Transcribing %1: %2 of %3 s, %n notes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Reading %1 of %2 - transcribing %3: %4 of %5 s, %n note(s)</source>
+        <translation>
+            <numerusform>Reading %1 of %2 - transcribing %3: %4 of %5 s, %n note</numerusform>
+            <numerusform>Reading %1 of %2 - transcribing %3: %4 of %5 s, %n notes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 and %n more</source>
+        <comment>bars in a list: the listed ones, how many are not listed</comment>
+        <translation>
+            <numerusform>%1 and %n more</numerusform>
+            <numerusform>%1 and %n more</numerusform>
         </translation>
     </message>
 </context>

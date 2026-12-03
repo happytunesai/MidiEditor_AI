@@ -24,6 +24,7 @@
  */
 
 #include "GeneratedSplice.h"
+#include "../UiText.h"
 
 #include <QHash>
 #include <QJsonObject>
@@ -291,7 +292,10 @@ struct Score {
     double coverage = 0.0;        ///< share of the section's bars it fills, 0..1
     int coveredBars = 0;          ///< the bars a placed note sounds in
     int emptyTailBars = 0;        ///< bars at the section's end after its last note
-    QString reason;
+    /** What the score says, a list of whole parts ("covers 8/8 bars, 3/3
+     *  instruments", "drums yes", ...): english() for a language model's pick
+     *  and the tool reports, display() for the pick window. */
+    UiText reason;
     /** The numbers behind the score: the placed channels in the section's
      *  window. The summaries for a language model's pick are made from them. */
     GeneratedSplice::Metrics metrics;

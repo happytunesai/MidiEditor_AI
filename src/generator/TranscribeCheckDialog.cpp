@@ -442,22 +442,31 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r, const UiText &no
         }
         html += tr("<p><b>Measures that fit worst:</b> %1</p>").arg(list.join(QStringLiteral(", ")));
     }
-    const auto noteText = [&esc](const QJsonObject &n) {
-        const QString name = n.contains(QStringLiteral("note")) ? n.value(QStringLiteral("note")).toString()
-                                                                : tr("drum %1").arg(n.value(QStringLiteral("pitch")).toInt());
-        return tr("measure %1, %2").arg(n.value(QStringLiteral("measure")).toInt()).arg(esc(name));
+    const auto noteName = [&esc](const QJsonObject &n) {
+        return esc(n.contains(QStringLiteral("note")) ? n.value(QStringLiteral("note")).toString()
+                                                      : tr("drum %1").arg(n.value(QStringLiteral("pitch")).toInt()));
+    };
+    // the notes of a list, put together the way the language does it
+    const auto joined = [](const QStringList &notes) {
+        QString all;
+        for (const QString &note : notes)
+            all = all.isEmpty() ? note : tr("%1; %2", "notes in a list: the ones so far, the next one").arg(all, note);
+        return all;
     };
     const QJsonArray unheard = r.value(QStringLiteral("notesNoReadingHas")).toArray();
     if (!unheard.isEmpty()) {
         QStringList list;
         for (const QJsonValue &v : unheard) {
             const QJsonObject n = v.toObject();
-            list << noteText(n) + tr(" (track %1)").arg(n.value(QStringLiteral("trackIndex")).toInt());
+            list << tr("measure %1, %2 (track %3)")
+                        .arg(n.value(QStringLiteral("measure")).toInt())
+                        .arg(noteName(n))
+                        .arg(n.value(QStringLiteral("trackIndex")).toInt());
         }
-        html += tr("<p><b>Notes no reading has</b> (first ones): %1").arg(list.join(QStringLiteral("; ")));
-        if (r.value(QStringLiteral("notesNoReadingHasNotListed")).toInt() > 0)
-            html += tr(" - and %n more", nullptr, r.value(QStringLiteral("notesNoReadingHasNotListed")).toInt());
-        html += QStringLiteral("</p>");
+        const int more = r.value(QStringLiteral("notesNoReadingHasNotListed")).toInt();
+        html += more > 0 ? tr("<p><b>Notes no reading has</b> (first ones): %1 - and %n more</p>", nullptr, more)
+                               .arg(joined(list))
+                         : tr("<p><b>Notes no reading has</b> (first ones): %1</p>").arg(joined(list));
     }
     const QJsonArray lacking = r.value(QStringLiteral("notesMissing")).toArray();
     if (!lacking.isEmpty()) {
@@ -468,14 +477,16 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r, const UiText &no
             const QString instrument = n.contains(QStringLiteral("program"))
                 ? tr("program %1").arg(n.value(QStringLiteral("program")).toInt())
                 : n.value(QStringLiteral("instrument")).toString();
-            list << noteText(n) + tr(" (%1, heard by %2)")
-                                      .arg(esc(instrument),
-                                           QString::number(n.value(QStringLiteral("heardBy")).toInt()));
+            list << tr("measure %1, %2 (%3, heard by %4)")
+                        .arg(n.value(QStringLiteral("measure")).toInt())
+                        .arg(noteName(n))
+                        .arg(esc(instrument))
+                        .arg(n.value(QStringLiteral("heardBy")).toInt());
         }
-        html += tr("<p><b>Missing notes</b> (most readings first): %1").arg(list.join(QStringLiteral("; ")));
-        if (r.value(QStringLiteral("notesMissingNotListed")).toInt() > 0)
-            html += tr(" - and %n more", nullptr, r.value(QStringLiteral("notesMissingNotListed")).toInt());
-        html += QStringLiteral("</p>");
+        const int more = r.value(QStringLiteral("notesMissingNotListed")).toInt();
+        html += more > 0 ? tr("<p><b>Missing notes</b> (most readings first): %1 - and %n more</p>", nullptr, more)
+                               .arg(joined(list))
+                         : tr("<p><b>Missing notes</b> (most readings first): %1</p>").arg(joined(list));
     }
     if (readings == 1)
         html += tr("<p>One reading only misses about half of what is played: \"no reading has it\" means little.</p>");

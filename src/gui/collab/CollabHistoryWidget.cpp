@@ -10,6 +10,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QDateTime>
+#include <QLocale>
 #include <QFont>
 #include <QHeaderView>
 #include <QJsonArray>
@@ -35,17 +36,18 @@ QString formatRelative(qint64 epochSeconds) {
     qint64 delta = now - epochSeconds;
     if (delta < 0) delta = 0;
     if (delta < 60) return CollabHistoryWidget::tr("just now");
-    if (delta < 3600) return CollabHistoryWidget::tr("%1 min ago").arg(delta / 60);
-    if (delta < 86400) return CollabHistoryWidget::tr("%1 h ago").arg(delta / 3600);
-    if (delta < 7 * 86400) return CollabHistoryWidget::tr("%1 d ago").arg(delta / 86400);
-    return QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime()
-        .toString(QStringLiteral("yyyy-MM-dd"));
+    if (delta < 3600) return CollabHistoryWidget::tr("%n min ago", "", int(delta / 60));
+    if (delta < 86400) return CollabHistoryWidget::tr("%n h ago", "", int(delta / 3600));
+    if (delta < 7 * 86400) return CollabHistoryWidget::tr("%n d ago", "", int(delta / 86400));
+    return QLocale().toString(QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime().date(),
+                              QLocale::ShortFormat);
 }
 
 QString formatAbsolute(qint64 epochSeconds) {
     if (epochSeconds <= 0) return QString();
-    return QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime()
-        .toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    const QDateTime when = QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime();
+    return QLocale().toString(when.date(), QLocale::ShortFormat) + QLatin1Char(' ')
+           + QLocale().toString(when.time(), QLocale::LongFormat);
 }
 
 }

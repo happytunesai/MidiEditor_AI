@@ -24,7 +24,7 @@ public:
         int index = 0;            ///< 0-based (shown as v<index + 1>)
         double score = 0.0;
         double coverage = 0.0;    ///< share of the range's bars it fills
-        QString reason;           ///< what the score says
+        UiText reason;            ///< what the score says (SongPlan::Score::reason)
     };
     struct Offer {
         QString title;            ///< rich text: what is picked for, where

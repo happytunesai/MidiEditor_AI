@@ -53,7 +53,7 @@ TrackListItem::TrackListItem(MidiTrack *track, TrackListWidget *parent)
 
     colored = new ColoredWidget(*(track->color()), this);
     layout->addWidget(colored, 0, 0, 2, 1);
-    QString text = tr("Track ") + QString::number(track->number());
+    QString text = tr("Track %1").arg(track->number());
     QLabel *text1 = new QLabel(text, this);
     text1->setFixedHeight(15);
     layout->addWidget(text1, 0, 1, 1, 1);

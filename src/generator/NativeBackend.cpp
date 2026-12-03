@@ -100,7 +100,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     // the prompt, exactly as the Space makes it
     Rows prompt;
     NativeGenerator::Settings settings;
-    QStringList unexpressed;  // what the compose prompt cannot hold: the model chooses it itself
+    Unexpressed unexpressed;  // what the compose prompt cannot hold: the model chooses it itself
     if (request.mode == MidiComposerBackend::Mode::Continue) {
         const Score score = readScore(request.promptSmf);
         if (!score.ok) {
@@ -153,19 +153,22 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     const int deviceCheck = NativeDevice::checkSerial();
     // Said with every status of the run: the Space refuses such a request, here
     // the model is told what it can be told and chooses the rest.
-    UiText unexpressedList;
-    for (const QString &part : unexpressed) {
-        unexpressedList = unexpressedList.isEmpty()
-                              ? UiText::verbatim(part)
-                              : UiTextJoin::adjoined(UiTextJoin::adjoined(unexpressedList,
-                                                                          UiText::translate("NativeBackend", " or ")),
-                                                     UiText::verbatim(part));
+    UiText unexpressedNote;
+    if (!unexpressed.meter.isEmpty() && !unexpressed.key.isEmpty()) {
+        unexpressedNote = UiText::translate("NativeBackend",
+                                            "The model cannot be given the meter \"%1\" or the key \"%2\" - it chooses "
+                                            "that itself.")
+                              .arg(unexpressed.meter)
+                              .arg(unexpressed.key);
+    } else if (!unexpressed.meter.isEmpty()) {
+        unexpressedNote = UiText::translate("NativeBackend", "The model cannot be given the meter \"%1\" - it chooses "
+                                                             "that itself.")
+                              .arg(unexpressed.meter);
+    } else if (!unexpressed.key.isEmpty()) {
+        unexpressedNote = UiText::translate("NativeBackend", "The model cannot be given the key \"%1\" - it chooses "
+                                                             "that itself.")
+                              .arg(unexpressed.key);
     }
-    const UiText unexpressedNote =
-        unexpressed.isEmpty()
-            ? UiText()
-            : UiText::translate("NativeBackend", "The model cannot be given %1 - it chooses that itself.")
-                  .arg(unexpressedList);
     const UiText generating = UiTextJoin::spaced(
         gpu ? UiText::translate("NativeBackend", "Generating on the graphics card (%n variant(s))...", nullptr, kVariants)
             : UiText::translate("NativeBackend", "Generating on this PC (%n variant(s))...", nullptr, kVariants),

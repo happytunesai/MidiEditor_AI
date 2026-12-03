@@ -339,9 +339,9 @@ UiText FFXIVChannelFixer::trackLabel(const QJsonObject &entry) {
     const UiText shown = name == QLatin1String(kUnnamedTrack)
         ? UiText::translate(kFixerContext, kUnnamedTrack)
         : UiText::verbatim(name);
-    return UiTextJoin::spaced(
-        UiText::verbatim(QString::number(entry.value(QStringLiteral("index")).toInt())),
-        shown);
+    return UiText::translate("FFXIVChannelFixer", "%1 %2", "a track in a list: its number, its name")
+        .arg(entry.value(QStringLiteral("index")).toInt())
+        .arg(shown);
 }
 
 UiText FFXIVChannelFixer::eligibilityReason(const QJsonObject &gate) {
@@ -358,10 +358,7 @@ UiText FFXIVChannelFixer::eligibilityReason(const QJsonObject &gate) {
         UiText list;
         for (int i = 0; i < tracks.size() && i < kMaxListed; ++i) {
             const UiText item = trackLabel(tracks.at(i).toObject());
-            list = list.isEmpty()
-                ? item
-                : UiTextJoin::adjoined(list, UiTextJoin::adjoined(
-                      UiText::verbatim(QStringLiteral(", ")), item));
+            list = UiTextJoin::listed(list, item);
         }
         if (tracks.size() > kMaxListed)
             list = UiText::translate("FFXIVChannelFixer", "%1 and %2 more")

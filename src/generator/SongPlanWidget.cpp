@@ -55,6 +55,19 @@ QString key(const char *name) {
     return QStringLiteral("Generator/song_") + QLatin1String(name);
 }
 
+QString instrumentList(const QList<int> &programs);
+
+// The band line of a plan (rich text): its instruments, the drums and the lead.
+QString bandText(const SongPlan::Plan &plan) {
+    const QString band = instrumentList(plan.band).toHtmlEscaped();
+    const QString kit = plan.drumKit.toHtmlEscaped();
+    const QString lead = plan.lead >= 0 ? MidiFile::gmInstrumentName(plan.lead).toHtmlEscaped() : QString();
+    if (plan.hasDrums() && plan.lead >= 0) return SongPlanWidget::tr("%1 + drums (%2) - lead: %3").arg(band, kit, lead);
+    if (plan.hasDrums()) return SongPlanWidget::tr("%1 + drums (%2)").arg(band, kit);
+    if (plan.lead >= 0) return SongPlanWidget::tr("%1 - lead: %2").arg(band, lead);
+    return band;
+}
+
 QString instrumentList(const QList<int> &programs) {
     QStringList names;
     for (int p : programs) {
@@ -248,7 +261,7 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     });
     connect(builder, &SongBuilder::finished, this, [this](const UiText &summary) {
         log(summary.display());
-        setStatus(summary.display() + tr(" Play it - every section is one undo step."));
+        setStatus(tr("%1 Play it - every section is one undo step.", "%1: what was built").arg(summary.display()));
         updateButtons();
     });
     connect(builder, &SongBuilder::failed, this, [this](const UiText &error) {
@@ -775,7 +788,8 @@ void SongPlanWidget::fillRecent() {
             label = recentLabel(plan);
         }
         const QDateTime when = QDateTime::fromString(o.value(QStringLiteral("time")).toString(), Qt::ISODate);
-        _recent->addItem(tr("%1 (%2)").arg(label, when.toString(QStringLiteral("dd.MM. HH:mm"))), text);
+        // (date and time of the interface language)
+        _recent->addItem(tr("%1 (%2)").arg(label, QLocale().toString(when.toLocalTime(), QLocale::ShortFormat)), text);
     }
     _recent->setCurrentIndex(0);
 }
@@ -1025,31 +1039,31 @@ QString SongPlanWidget::sectionHow(const SongPlan::Plan &plan, const SongPlan::S
     // into one arg() call with everything else, so that a "%2" in them stays
     // text instead of being filled by the next arg().
     if (s.source == SongPlan::Source::Repeat) {
-        return s.transpose ? tr("repeat %1 (%2%3)").arg(s.repeatOf, s.transpose > 0 ? QStringLiteral("+") : QString(),
-                                                        QString::number(s.transpose))
+        // %2: the transposition in semitones with its sign ("+2", "-3")
+        return s.transpose ? tr("repeat %1 (%2)").arg(s.repeatOf, (s.transpose > 0 ? QStringLiteral("+") : QString())
+                                                                    + QString::number(s.transpose))
                            : tr("repeat %1").arg(s.repeatOf);
     }
     if (s.source == SongPlan::Source::Continue) {
         return s.instruments.isEmpty()
             ? tr("continue")
-            : tr("continue: %1%2").arg(instrumentList(s.instruments), s.drums ? tr(" + drums") : QString());
+            : s.drums ? tr("continue: %1 + drums").arg(instrumentList(s.instruments))
+                      : tr("continue: %1").arg(instrumentList(s.instruments));
     }
     if (s.source == SongPlan::Source::Vary) {
         return s.instruments.isEmpty()
             ? tr("vary %1 (first %n bar(s))", nullptr, s.keep).arg(s.repeatOf)
-            : tr("vary %1 (first %n bar(s)): %2%3", nullptr, s.keep).arg(s.repeatOf,
-                                                      instrumentList(s.instruments),
-                                                      s.drums ? tr(" + drums") : QString());
+            : s.drums ? tr("vary %1 (first %n bar(s)): %2 + drums", nullptr, s.keep)
+                            .arg(s.repeatOf, instrumentList(s.instruments))
+                      : tr("vary %1 (first %n bar(s)): %2", nullptr, s.keep).arg(s.repeatOf, instrumentList(s.instruments));
     }
-    return tr("compose: %1%2").arg(instrumentList(s.instruments.isEmpty() ? plan.band : s.instruments),
-                                   s.drums ? tr(" + drums") : QString());
+    const QString instruments = instrumentList(s.instruments.isEmpty() ? plan.band : s.instruments);
+    return s.drums ? tr("compose: %1 + drums").arg(instruments) : tr("compose: %1").arg(instruments);
 }
 
 void SongPlanWidget::showSections(const SongPlan::Plan &plan, bool writing) {
     _sections->clear();
-    const QString band = instrumentList(plan.band).toHtmlEscaped()
-        + (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
-        + (plan.lead >= 0 ? tr(" - lead: %1").arg(MidiFile::gmInstrumentName(plan.lead)) : QString());
+    const QString band = bandText(plan);
     if (writing) {
         _planHeader->setText(tr("<b>Writing the plan...</b> %1 - %2 BPM, %3, key %4, %n section(s) so far"
                                 "<br>Band: %5", nullptr, int(plan.sections.size()))
@@ -1266,12 +1280,9 @@ void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan, const QStringLi
         _headerDecided = true;
         if (!_refining || SongPlan::headerDiffers(plan, _planBefore)) {
             _headerAnnounced = true;
-            _answerHead = tr("<b>%1</b> - %2 BPM, %3, key %4<br>Band: %5%6")
+            _answerHead = tr("<b>%1</b> - %2 BPM, %3, key %4<br>Band: %5")
                               .arg(plan.title.toHtmlEscaped(), QString::number(plan.bpm), plan.timeSignature,
-                                   plan.key, instrumentList(plan.band).toHtmlEscaped(),
-                                   (plan.hasDrums() ? tr(" + drums (%1)").arg(plan.drumKit) : QString())
-                                       + (plan.lead >= 0 ? tr(", lead: %1").arg(MidiFile::gmInstrumentName(plan.lead))
-                                                         : QString()));
+                                   plan.key, bandText(plan));
             changed = true;
         }
     }
@@ -1288,15 +1299,20 @@ void SongPlanWidget::plannerAnnounce(const SongPlan::Plan &plan, const QStringLi
                 && before->intent == s.intent) {
                 continue; // unchanged: not repeated
             }
-            mark = before ? tr("changed: ") : tr("new: ");
+            mark = before ? QStringLiteral("changed") : QStringLiteral("new");
             ++_changedSections;
         }
-        _answerLines << tr("%1%2. <b>%3</b> - %n bar(s), %4%5", nullptr, s.bars)
-                            .arg(mark, QString::number(i + 1), s.name.toHtmlEscaped(),
-                                 how.toHtmlEscaped(),
-                                 s.intent.isEmpty() ? QString()
-                                                    : QStringLiteral("<br>&nbsp;&nbsp;&nbsp;&nbsp;<i>%1</i>")
-                                                          .arg(s.intent.toHtmlEscaped()));
+        QString line = tr("%1. <b>%2</b> - %n bar(s), %3", nullptr, s.bars)
+                           .arg(QString::number(i + 1), s.name.toHtmlEscaped(), how.toHtmlEscaped());
+        if (mark == QLatin1String("changed")) {
+            line = tr("changed: %1", "a section of the plan").arg(line);
+        } else if (mark == QLatin1String("new")) {
+            line = tr("new: %1", "a section of the plan").arg(line);
+        }
+        if (!s.intent.isEmpty()) {
+            line += QStringLiteral("<br>&nbsp;&nbsp;&nbsp;&nbsp;<i>%1</i>").arg(s.intent.toHtmlEscaped());
+        }
+        _answerLines << line;
         changed = true;
     }
     _announced = qMax(_announced, int(plan.sections.size()));
@@ -1312,25 +1328,31 @@ void SongPlanWidget::plannerDone(bool ok, const QString &error, const SongPlan::
     }
     // the time only for an answer to a request that went out
     const qint64 ms = _plannerStarted > 0 ? QDateTime::currentMSecsSinceEpoch() - _plannerStarted : 0;
-    const QString took = ms > 0 ? tr(" (%1 s)").arg(ms / 1000) : QString();
+    const qint64 took = ms / 1000;  // said when the answer took a measured time (ms > 0)
     if (!SongBuilder::instance()->isPlanning()) {
         _plannerStarted = 0;
     }
     _thinkingOpen = false;
     if (cancelled) {
         delete _placeholder.data();
-        plannerBubble(QStringLiteral("note"), QString(), tr("<b>Cancelled</b>%1").arg(took));
+        plannerBubble(QStringLiteral("note"), QString(),
+                      ms > 0 ? tr("<b>Cancelled</b> (%1 s)").arg(took) : tr("<b>Cancelled</b>"));
         return;
     }
     if (!ok) {
         delete _placeholder.data();
-        plannerBubble(QStringLiteral("note"), QString(), tr("<b>Failed:</b> %1%2").arg(error.toHtmlEscaped(), took));
+        plannerBubble(QStringLiteral("note"), QString(),
+                      ms > 0 ? tr("<b>Failed:</b> %1 (%2 s)").arg(error.toHtmlEscaped()).arg(took)
+                             : tr("<b>Failed:</b> %1").arg(error.toHtmlEscaped()));
         return;
     }
     const int seconds = int(std::lround(plan.seconds()));
-    QString text = tr("<b>Plan ready</b> - %n section(s), %1, about %2:%3%4.", nullptr, int(plan.sections.size()))
-                       .arg(tr("%n bar(s)", "Plan ready - %n section(s), %1", plan.totalBars()))
-                       .arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0')).arg(took);
+    const QString bars = tr("%n bar(s)", "Plan ready - %n section(s), %1", plan.totalBars());
+    QString text = ms > 0
+        ? tr("<b>Plan ready</b> - %n section(s), %1, about %2:%3 (%4 s).", nullptr, int(plan.sections.size()))
+              .arg(bars).arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0')).arg(took)
+        : tr("<b>Plan ready</b> - %n section(s), %1, about %2:%3.", nullptr, int(plan.sections.size()))
+              .arg(bars).arg(seconds / 60).arg(seconds % 60, 2, 10, QLatin1Char('0'));
     if (_refining) {
         QStringList removed;
         for (const SongPlan::Section &b : _planBefore.sections) {

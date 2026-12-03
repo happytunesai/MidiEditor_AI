@@ -3897,26 +3897,29 @@ void AiClient::sendStreamingMessagesGemini(const QJsonArray &messages,
                 tryStreamingFallback(QStringLiteral("empty Gemini stream (%1)").arg(reason));
                 return;
             }
-            UiText hint = UiText::verbatim(QString());
+            // one whole text per finish reason (%1 = the reason)
+            UiText text = UiText::translate("AiClient", "Gemini ended without output (finishReason=%1)");
             UiErrorKind kind = UiErrorKind::EmptyAnswer;
             if (reason.contains(QStringLiteral("MALFORMED"), Qt::CaseInsensitive)) {
-                hint = UiText::translate("AiClient", " (Gemini produced an invalid function call — try a different model or simpler prompt)");
+                text = UiText::translate("AiClient", "Gemini ended without output (finishReason=%1) (Gemini produced an invalid "
+                                                     "function call — try a different model or simpler prompt)");
                 kind = UiErrorKind::MalformedToolCall;
             } else if (reason == QStringLiteral("MAX_TOKENS")) {
-                hint = UiText::translate("AiClient", " (response cut off — increase max tokens or reduce request size)");
+                text = UiText::translate("AiClient", "Gemini ended without output (finishReason=%1) (response cut off — "
+                                                     "increase max tokens or reduce request size)");
                 kind = UiErrorKind::Truncated;
             } else if (reason == QStringLiteral("SAFETY") || reason == QStringLiteral("RECITATION")) {
-                hint = UiText::translate("AiClient", " (blocked by Gemini safety filter)");
+                text = UiText::translate("AiClient", "Gemini ended without output (finishReason=%1) (blocked by Gemini safety "
+                                                     "filter)");
             } else if (reason == QStringLiteral("STOP") && _streamGeminiThoughtChars == 0
                        && _thinkingEnabled && isGeminiThinkingModel()) {
-                hint = UiText::translate("AiClient", " (model spent its budget on hidden thinking — try disabling thinking or lowering reasoning effort)");
+                text = UiText::translate("AiClient", "Gemini ended without output (finishReason=%1) (model spent its budget on "
+                                                     "hidden thinking — try disabling thinking or lowering reasoning effort)");
             } else if (reason == QStringLiteral("STOP")) {
-                hint = UiText::translate("AiClient", " (the model returned no text and no tool call — try rephrasing the prompt)");
+                text = UiText::translate("AiClient", "Gemini ended without output (finishReason=%1) (the model returned no text "
+                                                     "and no tool call — try rephrasing the prompt)");
             }
-            emit errorOccurred(AiError::make(
-                UiText::translate("AiClient", "Gemini ended without output (finishReason=%1)%2")
-                    .arg(reason).arg(hint),
-                kind, 0, reason));
+            emit errorOccurred(AiError::make(text.arg(reason), kind, 0, reason));
             _streamHasTools = false;
             _streamToolCalls.clear();
             clearStreamingRetryContext();

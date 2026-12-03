@@ -170,14 +170,16 @@ private slots:
         QCOMPARE(composeKey(QString()), -1);
 
         // G# gets Ab's signature; a meter over 16 cannot be told and is said so
-        QStringList left;
+        Unexpressed left;
         const Rows sharp = composePrompt({0}, -1, 0, QStringLiteral("7/16"), QStringLiteral("G#"), nullptr, &left);
-        QCOMPARE(left, QStringList({QStringLiteral("the meter \"7/16\"")}));
+        QCOMPARE(left.meter, QStringLiteral("7/16"));
+        QVERIFY(left.key.isEmpty());
         QCOMPARE(sharp.size(), 3);  // bos, key, one patch
         QCOMPARE(sharp[1][0], eventId(Type::KeySignature));
         QCOMPARE(sharp[1][4] - paramsOf(Type::KeySignature)[3].first, -4 + 7);  // A flat major: sf -4
         const Rows unknown = composePrompt({0}, -1, 0, QStringLiteral("4/4"), QStringLiteral("H"), nullptr, &left);
-        QCOMPARE(left, QStringList({QStringLiteral("the key \"H\"")}));
+        QCOMPARE(left.key, QStringLiteral("H"));
+        QVERIFY(left.meter.isEmpty());
         QCOMPARE(unknown.size(), 3);  // bos, meter, one patch
         composePrompt({0}, -1, 0, QStringLiteral("3/4"), QStringLiteral("Dm"), nullptr, &left);
         QVERIFY(left.isEmpty());

@@ -147,7 +147,7 @@ void ModelFavoritesDialog::fillList(const Tab &tab, const QJsonArray &models,
         if (display != id && !display.isEmpty())
             text = QStringLiteral("%1  (%2)").arg(display, id);
         if (cw > 0)
-            text += tr("  — %L1 ctx").arg(cw);
+            text = tr("%1  — %L2 ctx", "a model and its context window in tokens").arg(text).arg(cw);
 
         auto *item = new QListWidgetItem(text, tab.list);
         item->setData(Qt::UserRole, id);
