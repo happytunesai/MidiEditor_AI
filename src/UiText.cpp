@@ -10,7 +10,10 @@
 #include <QDebug>
 #include <QList>
 #include <QLocale>
+#include <QMutex>
+#include <QPointer>
 #include <QSharedData>
+#include <QTranslator>
 
 struct UiTextValue {
     enum Type { String, Text, Integer, Unsigned, Real };
@@ -33,6 +36,7 @@ public:
     QString verbatimText;
     bool verbatim = false;
     int count = -1;
+    int maxLength = -1;
     UiErrorKind kind = UiErrorKind::None;
     int httpStatus = 0;
     QList<UiTextValue> values;
@@ -184,28 +188,49 @@ UiText UiText::withKind(UiErrorKind kind, int httpStatus) const {
     return t;
 }
 
+UiText UiText::left(int maxLength) const {
+    UiText t(*this);
+    if (!t.d) {
+        return t;
+    }
+    t.d->maxLength = maxLength < 0 ? -1 : maxLength;
+    return t;
+}
+
 QString UiText::render(bool forDisplay) const {
     if (!d) {
         return QString();
     }
+    const auto capped = [this](const QString &text) {
+        return (d->maxLength >= 0 && text.size() > d->maxLength) ? text.left(d->maxLength) : text;
+    };
     if (d->verbatim) {
-        return d->verbatimText;
+        return capped(d->verbatimText);
     }
     if (d->source.isEmpty()) {
         return QString();
     }
 
     const QLocale locale = forDisplay ? QLocale() : QLocale::c();
+    const char *disambiguation = d->hasDisambiguation ? d->disambiguation.constData() : nullptr;
     QString templ;
     if (forDisplay) {
-        templ = QCoreApplication::translate(
-            d->context.constData(), d->source.constData(),
-            d->hasDisambiguation ? d->disambiguation.constData() : nullptr, d->count);
+        templ = QCoreApplication::translate(d->context.constData(), d->source.constData(),
+                                            disambiguation, d->count);
     } else {
-        templ = replaceCount(QString::fromUtf8(d->source), d->count, locale);
+        // English: the source, or for a text with a count the English
+        // singular/plural form built into the executable - read directly, not
+        // through the application, so an installed language never shows here.
+        QString english;
+        if (d->count >= 0) {
+            english = EnglishPlurals::translator()->translate(
+                d->context.constData(), d->source.constData(), disambiguation, d->count);
+        }
+        templ = replaceCount(english.isEmpty() ? QString::fromUtf8(d->source) : english,
+                             d->count, locale);
     }
     if (d->values.isEmpty()) {
-        return templ;
+        return capped(templ);
     }
 
     // One pass over the template: every %N / %LN is replaced by value N, and
@@ -258,7 +283,7 @@ QString UiText::render(bool forDisplay) const {
         }
         i = j - 1;
     }
-    return out;
+    return capped(out);
 }
 
 QString UiText::english() const {
@@ -320,3 +345,46 @@ void registerUiTextMetaType() {
 }
 } // namespace
 Q_COREAPP_STARTUP_FUNCTION(registerUiTextMetaType)
+
+namespace EnglishPlurals {
+
+QString resourcePath() {
+    return QStringLiteral(":/i18n/english_plurals.qm");
+}
+
+QTranslator *translator() {
+    // Made on first use and never deleted: english() may run on any thread
+    // and during shutdown. QTranslator::translate() only reads.
+    static QTranslator *const s_translator = []() {
+        auto *t = new QTranslator;
+        // Empty delimiters and suffix: exactly this file. A failed load leaves
+        // the translator empty (available() is false).
+        const bool loaded = t->load(resourcePath(), QString(), QStringLiteral(""), QStringLiteral(""));
+        Q_UNUSED(loaded);
+        return t;
+    }();
+    return s_translator;
+}
+
+bool available() {
+    return !translator()->isEmpty();
+}
+
+bool install(QCoreApplication *app) {
+    static QMutex s_mutex;
+    static QPointer<QCoreApplication> s_installedIn;
+    if (!app || !available()) {
+        return false;
+    }
+    QMutexLocker lock(&s_mutex);
+    if (s_installedIn == app) {
+        return true;
+    }
+    if (!QCoreApplication::installTranslator(translator())) {
+        return false;
+    }
+    s_installedIn = app;
+    return true;
+}
+
+} // namespace EnglishPlurals

@@ -39,23 +39,55 @@ QChar accented(QChar c) {
     }
 }
 
+// The English plural forms built into the executable (the resource of the
+// CMake target MidiEditorEnglishPlurals, linked into every test): installed
+// into every test application below any other translator, as the editor does,
+// so a text with %n reads "1 note" / "2 notes" and not "2 note(s)".
+QTranslator *englishPlurals() {
+    static QTranslator *const s_plurals = []() {
+        auto *t = new QTranslator;
+        const bool loaded = t->load(QStringLiteral(":/i18n/english_plurals.qm"), QString(),
+                                    QStringLiteral(""), QStringLiteral(""));
+        Q_UNUSED(loaded); // empty when the resource is missing
+        return t;
+    }();
+    return s_plurals;
+}
+
 class PseudoTranslator : public QTranslator {
 public:
     using QTranslator::QTranslator;
 
     QString translate(const char *context, const char *sourceText,
                       const char *disambiguation, int n) const override {
-        Q_UNUSED(context);
-        Q_UNUSED(disambiguation);
-        Q_UNUSED(n);
         if (!sourceText || !*sourceText) {
             return QString();
+        }
+        // A text with a count: the English form for this count, altered -
+        // as a real language would bring forms of its own.
+        if (n >= 0) {
+            const QString form = englishPlurals()->translate(context, sourceText, disambiguation, n);
+            if (!form.isEmpty()) {
+                return TestPseudoLanguage::alter(form);
+            }
         }
         return TestPseudoLanguage::alter(QString::fromUtf8(sourceText));
     }
 
     bool isEmpty() const override { return false; }
 };
+
+QPointer<QCoreApplication> s_pluralsInstalledIn;
+
+void installEnglishPlurals() {
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app || s_pluralsInstalledIn == app || englishPlurals()->isEmpty()) {
+        return;
+    }
+    if (QCoreApplication::installTranslator(englishPlurals())) {
+        s_pluralsInstalledIn = app;
+    }
+}
 
 QPointer<QTranslator> s_translator;
 bool s_installedOnce = false;
@@ -119,6 +151,7 @@ void installNow() {
 }
 
 void installAtStartUp() {
+    installEnglishPlurals();
     if (TestPseudoLanguage::requested()) {
         installNow();
     }
@@ -138,6 +171,7 @@ struct ApplessApplication {
         static char arg0[] = "test";
         static char *argv[] = {arg0, nullptr};
         app = new QCoreApplication(argc, argv);
+        installEnglishPlurals();
         installNow();
     }
     ~ApplessApplication() {

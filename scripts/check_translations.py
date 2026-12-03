@@ -19,7 +19,12 @@ catalog, see scripts/update_translations.py):
   * the same number of & accelerators, the same leading and trailing
     whitespace and the same number of line breaks as the source; no control
     characters; at most 4x the source's length + 60 characters;
-  * no compiled .qm file and no .ts file with another name in translations/.
+  * no compiled .qm file and no .ts file with another name in translations/;
+  * in the repository: translations/english_plurals.ts, the English singular
+    and plural form of every text with a count (%n), compiled into the
+    editor - every text of the source catalog with plural forms has an entry
+    there with both forms filled and finished (no draft left), the forms pass
+    the rules above against their source, and the file holds no other text.
 
 One line per problem (file, context, source text), then a summary per file.
 
@@ -59,6 +64,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 REPO = SCRIPT_DIR.parent
 TRANSLATIONS = REPO / "translations"
 SOURCE_CATALOG_NAME = "midieditor_en.ts"
+ENGLISH_PLURALS_NAME = "english_plurals.ts"
 
 EXIT_OK = 0
 EXIT_PROBLEMS = 1
@@ -344,11 +350,76 @@ def check_folder(folder):
     for path in sorted(folder.iterdir()):
         if path.suffix.lower() == ".qm":
             problems.append(f"{path.name}: compiled translation files are not accepted - send the .ts file")
-        elif path.suffix.lower() == ".ts" and path.name != SOURCE_CATALOG_NAME:
+        elif path.suffix.lower() == ".ts" and path.name not in (SOURCE_CATALOG_NAME, ENGLISH_PLURALS_NAME):
             m = FILE_RE.match(path.name)
             if not m or not LOCALE_RE.match(m.group(1)):
                 problems.append(f"{path.name}: the name is not midieditor_<locale>.ts")
     return problems
+
+
+def check_english_plurals(path, catalog):
+    """Problems of the English plural file against the source catalog (see the
+    module docstring). Returns (problems, number of entries checked)."""
+    problems = []
+    name = path.name
+
+    def report(context, source, text):
+        if context is None:
+            problems.append(f"{name}: {text}")
+        else:
+            problems.append(f"{name}: [{context}] \"{short(source)}\": {text}")
+
+    wanted = {key for key, numerus in catalog.items() if numerus}
+    if not path.is_file():
+        if wanted:
+            report(None, None, f"missing - {len(wanted)} text(s) with a count need their English forms "
+                               f"(run scripts/update_translations.py)")
+        return problems, 0
+    root, error = parse_ts(path)
+    if error:
+        report(None, None, error)
+        return problems, 0
+    if root.get("language", "") != "en":
+        report(None, None, f"language=\"{root.get('language', '')}\" - the file is English (en)")
+
+    seen = set()
+    for ctx in root.iter("context"):
+        context = ctx.findtext("name") or ""
+        for msg in ctx.iter("message"):
+            key = message_key(context, msg)
+            source = key[1]
+            tr_elem = msg.find("translation")
+            kind = tr_elem.get("type", "") if tr_elem is not None else ""
+            if kind in ("obsolete", "vanished"):
+                continue
+            if key in seen:
+                report(context, source, "appears twice")
+                continue
+            seen.add(key)
+            if key not in catalog:
+                report(context, source, "not in the source catalog (run scripts/update_translations.py)")
+                continue
+            if key not in wanted or msg.get("numerus") != "yes":
+                report(context, source, "has no plural forms in the source catalog - only texts with a count "
+                                        "belong here")
+                continue
+            forms_elems = tr_elem.findall("numerusform") if tr_elem is not None else []
+            forms = [element_text(f) for f in forms_elems]
+            if tr_elem is None or len(list(tr_elem)) != len(forms_elems) or any(f is None for f in forms):
+                report(context, source, "unexpected element in the translation")
+                continue
+            if len(forms) != PLURAL_FORMS["en"] or not all(forms):
+                report(context, source, "needs both English forms, singular and plural")
+                continue
+            if kind == "unfinished":
+                report(context, source, "the forms are a draft - check them and remove type=\"unfinished\"")
+            for form in forms:
+                for problem in check_text(source, form):
+                    report(context, source, problem)
+    for key in sorted(wanted - seen):
+        report(key[0], key[1], "has a count but no English forms in this file "
+                               "(run scripts/update_translations.py)")
+    return problems, len(seen)
 
 
 def in_repository():
@@ -419,6 +490,15 @@ def main(argv=None):
         file_problems, stats = check_file(path, catalog, compatible=args.compatible)
         problems += file_problems
         summaries.append(summary_line(path, stats, len(catalog), args.compatible))
+
+    # The English plural forms the editor is built with: checked in the
+    # repository against its own catalog (not for a file from a release page).
+    if not args.files and not args.catalog and in_repository():
+        plural_problems, entries = check_english_plurals(TRANSLATIONS / ENGLISH_PLURALS_NAME, catalog)
+        problems += plural_problems
+        wanted = sum(1 for numerus in catalog.values() if numerus)
+        summaries.append(f"{ENGLISH_PLURALS_NAME}: {entries} text(s) with English plural forms "
+                         f"({wanted} with a count in the source catalog)")
 
     for line in problems:
         print(line)

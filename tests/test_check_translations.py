@@ -443,6 +443,60 @@ class CheckTranslationsTest(unittest.TestCase):
                                 cwd=str(work), capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 2, result.stdout)
 
+    # --- the English plural forms built into the editor ---------------------------
+
+    def plurals(self, forms_xml, extra=""):
+        path = self.dir / ct.ENGLISH_PLURALS_NAME
+        path.write_text('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n'
+                        '<TS version="2.1" language="en" sourcelanguage="en">\n'
+                        "<context>\n    <name>MainWindow</name>\n"
+                        f'    <message numerus="yes"><source>%n note(s)</source>{forms_xml}</message>\n'
+                        f"{extra}</context>\n</TS>\n", encoding="utf-8")
+        return ct.check_english_plurals(path, self.catalog)
+
+    def test_english_plurals_pass(self):
+        problems, entries = self.plurals("<translation><numerusform>%n note</numerusform>"
+                                         "<numerusform>%n notes</numerusform></translation>")
+        self.assertEqual(problems, [])
+        self.assertEqual(entries, 1)
+
+    def test_english_plurals_missing_file_or_entry(self):
+        problems, _ = ct.check_english_plurals(self.dir / "absent.ts", self.catalog)
+        self.assertTrue(problems and "missing" in problems[0], problems)
+        path = self.dir / ct.ENGLISH_PLURALS_NAME
+        path.write_text('<?xml version="1.0" encoding="utf-8"?>\n<TS version="2.1" language="en"></TS>\n',
+                        encoding="utf-8")
+        problems, _ = ct.check_english_plurals(path, self.catalog)
+        self.assertTrue(any("%n note(s)" in p and "no English forms" in p for p in problems), problems)
+
+    def test_english_plurals_need_both_forms_finished(self):
+        problems, _ = self.plurals("<translation><numerusform>%n note</numerusform>"
+                                   "<numerusform></numerusform></translation>")
+        self.assertTrue(any("both English forms" in p for p in problems), problems)
+        problems, _ = self.plurals('<translation type="unfinished"><numerusform>%n note</numerusform>'
+                                   "<numerusform>%n notes</numerusform></translation>")
+        self.assertTrue(any("draft" in p for p in problems), problems)
+
+    def test_english_plurals_forms_follow_the_rules(self):
+        problems, _ = self.plurals("<translation><numerusform>one note</numerusform>"
+                                   "<numerusform>%n notes</numerusform></translation>")
+        self.assertTrue(any("placeholders differ" in p for p in problems), problems)
+
+    def test_english_plurals_hold_only_texts_with_a_count(self):
+        problems, _ = self.plurals("<translation><numerusform>%n note</numerusform>"
+                                   "<numerusform>%n notes</numerusform></translation>",
+                                   extra="    <message><source>Open</source><translation>Open</translation>"
+                                         "</message>\n"
+                                         '    <message numerus="yes"><source>%n bar(s)</source><translation>'
+                                         "<numerusform>%n bar</numerusform><numerusform>%n bars</numerusform>"
+                                         "</translation></message>\n")
+        self.assertTrue(any('"Open"' in p and "only texts with a count" in p for p in problems), problems)
+        self.assertTrue(any('"%n bar(s)"' in p and "not in the source catalog" in p for p in problems), problems)
+
+    def test_folder_accepts_the_english_plural_file(self):
+        (self.dir / ct.ENGLISH_PLURALS_NAME).write_text("<TS/>", encoding="utf-8")
+        self.assertEqual(ct.check_folder(self.dir), [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -7,6 +7,7 @@
 #include "AppLanguage.h"
 
 #include "AppPaths.h"
+#include "UiText.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -150,6 +151,10 @@ QString install(QCoreApplication *app, const QString &setting, const QString &di
     if (!app) {
         return QString();
     }
+    // The English singular/plural forms of the texts with a count, below the
+    // language: English users read "1 note" / "2 notes", and a text the
+    // language does not have falls back to correct English.
+    EnglishPlurals::install(app);
     const QString value = setting.trimmed();
     const QString locale = resolveLocale(value, availableLocales(dir));
     if (locale.isEmpty()) {

@@ -10,7 +10,13 @@
  * context: vowels get accents and the text is wrapped in two markers, e.g.
  * "Open file" -> "⟦Öpén fîlé⟧". Placeholders (%1, %L1, %n), HTML tags
  * and entities stay intact. Logic that still compares, parses, stores or sends
- * a shown text then fails a test - without any window.
+ * a shown text then fails a test - without any window. A text with a count
+ * (%n) is altered in its English singular or plural form.
+ *
+ * In both modes the helper installs the English plural forms built into the
+ * executable (translations/english_plurals.ts, CMake target
+ * MidiEditorEnglishPlurals) into every application first, as the editor does:
+ * "%n note(s)" reads "1 note" / "2 notes" in the normal run too.
  *
  * Tests without an application object (QTEST_APPLESS_MAIN, a main() without
  * one) get a QCoreApplication from the helper in that mode, because Qt only

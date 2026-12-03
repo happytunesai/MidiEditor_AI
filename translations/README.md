@@ -13,6 +13,7 @@ folder by hand. The release package itself carries English only.
 |------|------------|
 | `midieditor_en.ts` | The source catalog: every text of the editor in English. It is the reference of what exists - the check compares every translation against it - and is never translated or compiled. |
 | `midieditor_<locale>.ts` | One language, e.g. `midieditor_de.ts`, `midieditor_pt_BR.ts`, `midieditor_zh_CN.ts`. |
+| `english_plurals.ts` | The English singular and plural form of every text with a count (`%n`): the source `%n note(s)` reads `%n note` / `%n notes`. Compiled into the editor; not a language for translators (see "Texts with a count" below). |
 
 A `.ts` file is XML: each `<message>` holds the English `<source>`, sometimes a
 `<comment>` that tells two equal English texts apart, and the `<translation>`,
@@ -61,6 +62,28 @@ lost. `--no-obsolete` removes them. By hand, for one file:
 lupdate src -locations none -source-language en -ts translations/midieditor_de.ts
 ```
 
+## Texts with a count
+
+A text with a number of things is one text with `%n` and a count, never two
+texts chosen in code: `tr("%n note(s) selected", nullptr, count)` or
+`UiText::translate("Context", "%n note(s) selected", nullptr, count)`. A
+translation gives one form per plural form of its language (German two, Polish
+three, Chinese one); Qt picks the form by the count. A sentence with two counts
+puts each counted noun phrase into a text of its own and inserts them with
+`%1` / `%2` into the sentence.
+
+English needs its forms too: `english_plurals.ts` holds, for every text with
+`%n` in the catalog, the singular and the plural (`%n note selected`,
+`%n notes selected`). The build compiles it into the executable (resource
+`:/i18n/english_plurals.qm`); the editor installs it below the chosen language,
+so a text a language does not have falls back to correct English, and
+`UiText::english()` (the AI, logs, files) reads it directly. The update script
+keeps the file in step with the catalog: a new text with `%n` gets a draft made
+from the source (`(s)`, `(es)`, `y(ies)` resolved), marked unfinished - check
+the wording (a verb that follows the count: `%n file was` / `%n files were`)
+and remove `type="unfinished"`. The check reports every text with a count that
+has no finished forms there.
+
 ## The rules the check enforces
 
 ```
@@ -89,6 +112,7 @@ summary per file. Every rule, why it exists, and an example:
 | No control characters (no `<byte>` elements), no tab the source does not have | They show up as boxes or break the layout | `Öff<byte value="x7"/>nen` |
 | At most four times the source's length plus 60 characters | Longer texts break dialogs; usually a pasted wrong text | 300 characters for `Open` |
 | Only `.ts` files in `translations/`, no `.qm` file, no other `.ts` name | The `.qm` files are built from the checked `.ts` files only | a `midieditor_de.qm` in the pull request |
+| (repository only) every text with `%n` has two finished, filled English forms in `english_plurals.ts`, which holds no other text | English users read the forms from there | `%n note(s)` added to the code without running the update script |
 
 A text with plural forms needs its language in the plural table of
 `scripts/check_translations.py` (`PLURAL_FORMS`); a language missing there is

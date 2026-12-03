@@ -36,6 +36,13 @@
  * QLocale(); english(): the C locale). %n / %Ln is the count given to
  * translate().
  *
+ * Plurals: a text with a count is ONE template with %n - "%n note(s)" with
+ * translate(context, source, nullptr, count) - never a choice between two
+ * texts. english() takes the English singular or plural form ("1 note",
+ * "2 notes") from the forms built into the executable (EnglishPlurals below),
+ * whatever language is installed; display() asks the installed languages,
+ * which fall back to the same English forms.
+ *
  * There is no conversion to QString on purpose: every use site has to choose
  * english() or display(), and the compiler finds the sites that have not.
  *
@@ -51,7 +58,9 @@
 #include <QSharedDataPointer>
 #include <QString>
 
+class QCoreApplication;
 class QDebug;
+class QTranslator;
 
 /**
  * The kind of an error message (D2 of the REV-I18N map): what code decides
@@ -119,6 +128,12 @@ public:
     /** A copy with the error kind (and, for HttpStatus, the status). */
     UiText withKind(UiErrorKind kind, int httpStatus = 0) const;
 
+    /** A copy whose renderings are cut to at most \a maxLength characters -
+     *  english() and display() each on its own, after the values are in (the
+     *  length cap of a status line that quotes an error). A negative value
+     *  removes the cap. */
+    UiText left(int maxLength) const;
+
     /** The English sentence, independent of any installed translator: for
      *  the AI, files, logs, the wire, comparisons in tests. */
     QString english() const;
@@ -158,6 +173,41 @@ private:
 
 /** Writes english() - log lines stay English. */
 QDebug operator<<(QDebug debug, const UiText &text);
+
+/**
+ * The English plural forms built into the executable (Phase 54).
+ *
+ * A source text with %n is written once ("%n note(s)"); its English singular
+ * and plural ("%n note" / "%n notes") are in translations/english_plurals.ts,
+ * compiled by the build and embedded as the Qt resource resourcePath() (CMake
+ * target MidiEditorEnglishPlurals, linked by the editor and by every test).
+ *
+ *   - UiText::english() reads the forms from translator() directly, never
+ *     through QCoreApplication, so it is English whatever language is in use.
+ *   - install() puts the same translator into the application below every
+ *     translator installed later: English users read "1 note" / "2 notes",
+ *     and a language without the text falls back to correct English.
+ *
+ * Without the resource (a build without Qt's lrelease) the forms are missing:
+ * translator() is then empty and texts read as their source.
+ */
+namespace EnglishPlurals {
+
+/** ":/i18n/english_plurals.qm" */
+QString resourcePath();
+
+/** The translator with the English forms (loaded once, never deleted, safe
+ *  to read from any thread). Never null; empty when the resource is missing. */
+QTranslator *translator();
+
+/** True when the forms are built in and loaded. */
+bool available();
+
+/** Installs translator() into \a app once (later calls do nothing). Call it
+ *  before installing a language, so the language is asked first. */
+bool install(QCoreApplication *app);
+
+} // namespace EnglishPlurals
 
 Q_DECLARE_METATYPE(UiText)
 

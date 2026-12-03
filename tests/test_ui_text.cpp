@@ -18,6 +18,7 @@
 
 #include "../src/UiText.h"
 #include "PseudoLanguage.h"
+#include "ScramblingTranslator.h"
 
 namespace {
 
@@ -188,6 +189,101 @@ private slots:
         QCOMPARE(UiText::translate("Probe", "%Ln items", nullptr, 12345).english(), QStringLiteral("12345 items"));
         // Without a count %n stays as written.
         QCOMPARE(UiText::translate("Probe", "%n left").english(), QStringLiteral("%n left"));
+        // A text the English plural forms do not have keeps its source form
+        // (the "Probe" texts are not in translations/english_plurals.ts).
+        QCOMPARE(UiText::translate("Probe", "%n file(s) written.", nullptr, 2).english(),
+                 QStringLiteral("2 file(s) written."));
+    }
+
+    // The English plural forms built into the executable
+    // (translations/english_plurals.ts): english() reads them directly, so it
+    // gives "1 document" / "2 documents" whatever translator is installed.
+    void englishPluralFormsUnderAnyTranslator() {
+        QVERIFY2(EnglishPlurals::available(), "the resource :/i18n/english_plurals.qm is not linked in");
+        const char *ctx = "MainWindow";
+        const char *src = "Recovered %n document(s) from auto-save backups";
+        QCOMPARE(UiText::translate(ctx, src, nullptr, 1).english(),
+                 QStringLiteral("Recovered 1 document from auto-save backups"));
+        QCOMPARE(UiText::translate(ctx, src, nullptr, 2).english(),
+                 QStringLiteral("Recovered 2 documents from auto-save backups"));
+        QCOMPARE(UiText::translate(ctx, src, nullptr, 0).english(),
+                 QStringLiteral("Recovered 0 documents from auto-save backups"));
+        {
+            ScopedScrambling scrambling;
+            QVERIFY(scrambling.installed());
+            const UiText one = UiText::translate(ctx, src, nullptr, 1);
+            QCOMPARE(one.english(), QStringLiteral("Recovered 1 document from auto-save backups"));
+            QCOMPARE(one.display(), ScramblingTranslator::scramble(QString::fromUtf8(src))
+                                        .replace(QStringLiteral("%n"), QStringLiteral("1")));
+        }
+        TestPseudoLanguage::resume();
+        if (TestPseudoLanguage::requested()) {
+            QVERIFY(TestPseudoLanguage::active());
+            const UiText two = UiText::translate(ctx, src, nullptr, 2);
+            QCOMPARE(two.english(), QStringLiteral("Recovered 2 documents from auto-save backups"));
+            // The pseudo language alters the English form for the count.
+            QCOMPARE(two.display(), TestPseudoLanguage::alter(
+                                        QStringLiteral("Recovered %n documents from auto-save backups"))
+                                        .replace(QStringLiteral("%n"), QStringLiteral("2")));
+        }
+        TestPseudoLanguage::suspend();
+    }
+
+    // display() with a language that has the text: its own forms.
+    void displayPluralWithTranslator() {
+        class PluralGerman : public QTranslator {
+        public:
+            QString translate(const char *context, const char *source, const char *, int n) const override {
+                if (QByteArray(context) == "MainWindow"
+                    && QByteArray(source) == "Recovered %n document(s) from auto-save backups") {
+                    return n == 1 ? QStringLiteral("%n Dokument wiederhergestellt")
+                                  : QStringLiteral("%n Dokumente wiederhergestellt");
+                }
+                return QString();
+            }
+            bool isEmpty() const override { return false; }
+        } german;
+        QVERIFY(QCoreApplication::installTranslator(&german));
+        const UiText one = UiText::translate("MainWindow", "Recovered %n document(s) from auto-save backups",
+                                             nullptr, 1);
+        const UiText five = UiText::translate("MainWindow", "Recovered %n document(s) from auto-save backups",
+                                              nullptr, 5);
+        QCOMPARE(one.display(), QStringLiteral("1 Dokument wiederhergestellt"));
+        QCOMPARE(five.display(), QStringLiteral("5 Dokumente wiederhergestellt"));
+        QCOMPARE(five.english(), QStringLiteral("Recovered 5 documents from auto-save backups"));
+        QCoreApplication::removeTranslator(&german);
+    }
+
+    // A language without the text falls back to the English forms, because
+    // they are installed below it (EnglishPlurals::install - the editor does it
+    // in AppLanguage::install, the test helper for every test application).
+    void displayFallsBackToEnglishPluralForms() {
+        QVERIFY(EnglishPlurals::install(QCoreApplication::instance()));
+        QVERIFY(EnglishPlurals::install(QCoreApplication::instance())); // once is enough
+        installGerman(); // has no translation for this text
+        const char *src = "Recovered %n document(s) from auto-save backups";
+        QCOMPARE(UiText::translate("MainWindow", src, nullptr, 1).display(),
+                 QStringLiteral("Recovered 1 document from auto-save backups"));
+        QCOMPARE(QCoreApplication::translate("MainWindow", src, nullptr, 3),
+                 QStringLiteral("Recovered 3 documents from auto-save backups"));
+        // ... while a text the language has keeps the language's forms.
+        QCOMPARE(UiText::translate("Probe", "%n file(s) written.", nullptr, 1).display(),
+                 QStringLiteral("1 Datei geschrieben."));
+    }
+
+    // left(): a length cap that holds for both renderings.
+    void lengthCap() {
+        const UiText t = UiText::translate("Probe", "Failed: %1").arg(QStringLiteral("a very long reason"));
+        QCOMPARE(t.left(12).english(), QStringLiteral("Failed: a ve"));
+        QCOMPARE(t.left(100).english(), QStringLiteral("Failed: a very long reason"));
+        QCOMPARE(t.left(-1).english(), t.english());
+        QCOMPARE(t.left(12).left(-1).english(), t.english());
+        installGerman();
+        QCOMPARE(t.left(18).display(), QStringLiteral("Fehlgeschlagen: a "));
+        QCOMPARE(t.left(18).english(), QStringLiteral("Failed: a very lon"));
+        QCOMPARE(UiText::verbatim(QStringLiteral("abcdef")).left(3).display(), QStringLiteral("abc"));
+        QCOMPARE(t.withKind(UiErrorKind::Timeout).left(5).kind(), UiErrorKind::Timeout);
+        QVERIFY(UiText().left(3).isEmpty());
     }
 
     void disambiguation() {

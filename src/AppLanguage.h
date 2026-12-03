@@ -63,7 +63,9 @@ void setConfiguredLanguage(const QString &locale);
 QString resolveLocale(const QString &setting, const QStringList &available);
 
 /** Installs the editor's translation and Qt's for \a setting from \a dir.
- *  Replaces translators an earlier call installed. Returns the locale now in
+ *  Replaces translators an earlier call installed. The English plural forms
+ *  built into the executable (EnglishPlurals in UiText.h) are installed below
+ *  them, also for English, and stay installed. Returns the locale now in
  *  use, or an empty string for English (also when a file fails to load). */
 QString install(QCoreApplication *app, const QString &setting, const QString &dir);
 

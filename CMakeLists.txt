@@ -1044,6 +1044,55 @@ endif()
 # (the folder of an earlier layout) is no longer written or read.
 # The locale pattern is the same as in src/AppLanguage.cpp and in
 # scripts/check_translations.py.
+#
+# English plural forms: a source text with a count ("%n note(s)") needs its
+# English singular and plural ("1 note", "2 notes"). They live in
+# translations/english_plurals.ts (only the texts with %n, kept in step with
+# the source catalog by scripts/update_translations.py and checked by
+# scripts/check_translations.py). It is always compiled and embedded into the
+# executable as the Qt resource :/i18n/english_plurals.qm (the object library
+# MidiEditorEnglishPlurals, which the tests link as well): installed below a
+# chosen language, so a text a language does not have falls back to correct
+# English, and read directly by UiText::english() whatever language is in use.
+set(MIDIEDITOR_ENGLISH_PLURALS_TS "${CMAKE_SOURCE_DIR}/translations/english_plurals.ts")
+set(MIDIEDITOR_ENGLISH_PLURALS_DIR "${CMAKE_BINARY_DIR}/i18n")
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(TARGET Qt6::lrelease AND TARGET Qt6::rcc AND EXISTS "${MIDIEDITOR_ENGLISH_PLURALS_TS}")
+    set(_plurals_qm "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals.qm")
+    set(_plurals_qrc "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals.qrc")
+    set(_plurals_cpp "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/qrc_english_plurals.cpp")
+    file(MAKE_DIRECTORY "${MIDIEDITOR_ENGLISH_PLURALS_DIR}")
+    file(WRITE "${_plurals_qrc}.in"
+        "<!DOCTYPE RCC><RCC version=\"1.0\">\n<qresource prefix=\"/i18n\">\n"
+        "<file>english_plurals.qm</file>\n</qresource>\n</RCC>\n")
+    configure_file("${_plurals_qrc}.in" "${_plurals_qrc}" COPYONLY)
+    add_custom_command(OUTPUT "${_plurals_qm}"
+        COMMAND Qt6::lrelease -silent "${MIDIEDITOR_ENGLISH_PLURALS_TS}" -qm "${_plurals_qm}"
+        DEPENDS "${MIDIEDITOR_ENGLISH_PLURALS_TS}"
+        COMMENT "Compiling translations/english_plurals.ts"
+        VERBATIM)
+    add_custom_command(OUTPUT "${_plurals_cpp}"
+        COMMAND Qt6::rcc --name english_plurals --output "${_plurals_cpp}" "${_plurals_qrc}"
+        DEPENDS "${_plurals_qm}" "${_plurals_qrc}"
+        WORKING_DIRECTORY "${MIDIEDITOR_ENGLISH_PLURALS_DIR}"
+        COMMENT "Embedding the English plural forms"
+        VERBATIM)
+    add_library(MidiEditorEnglishPlurals OBJECT "${_plurals_cpp}")
+else()
+    # Without Qt's Linguist tools the texts with %n read as their source
+    # ("2 note(s)") in English - the build still works.
+    message(WARNING "Qt's lrelease/rcc not found - English plural forms are not built in "
+                    "(texts with a count show their source form, e.g. \"2 note(s)\")")
+    file(MAKE_DIRECTORY "${MIDIEDITOR_ENGLISH_PLURALS_DIR}")
+    file(WRITE "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals_missing.cpp"
+        "// The English plural forms are not built in (no lrelease/rcc).\n")
+    add_library(MidiEditorEnglishPlurals OBJECT
+        "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals_missing.cpp")
+endif()
+set_target_properties(MidiEditorEnglishPlurals PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
+target_link_libraries(MidiEditorEnglishPlurals PUBLIC Qt6::Core)
+target_link_libraries(MidiEditorAI PRIVATE MidiEditorEnglishPlurals)
+
 file(GLOB MIDIEDITOR_TS_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/translations/midieditor_*.ts")
 list(FILTER MIDIEDITOR_TS_FILES EXCLUDE REGEX "/midieditor_en\\.ts$")
 if(MIDIEDITOR_TS_FILES)

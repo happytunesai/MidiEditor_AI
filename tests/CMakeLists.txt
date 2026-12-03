@@ -3505,6 +3505,7 @@ if(TARGET Qt6::lrelease)
         test_app_language.cpp
         ../src/AppLanguage.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # the English plural forms are installed with a language
     )
     target_compile_definitions(test_app_language PRIVATE
         MIDIEDITOR_LRELEASE_PATH="$<TARGET_FILE:Qt6::lrelease>")
@@ -3531,6 +3532,7 @@ add_executable(test_language_manifest
     ../src/LanguageManifest.cpp
     ../src/AppLanguage.cpp
     ../src/AppPaths.cpp
+    ../src/UiText.cpp # the English plural forms are installed with a language
 )
 target_link_libraries(test_language_manifest PRIVATE Qt6::Core Qt6::Test)
 add_test(NAME LanguageManifest COMMAND test_language_manifest)
@@ -3666,7 +3668,8 @@ endif()
 # -----------------------------------------------------------------------------
 # The pseudo-language guard (Phase 54, the display bridge) - KEEP THIS LAST
 # -----------------------------------------------------------------------------
-# Every test_* executable above gets tests/support/PseudoLanguage.cpp. With
+# Every test_* executable above gets tests/support/PseudoLanguage.cpp and the
+# English plural forms (MidiEditorEnglishPlurals, installed always). With
 # MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1 in the environment it installs a translator
 # that alters every translatable text, so logic that depends on a shown text
 # fails a test (tests/support/PseudoLanguage.h). Without the variable it does
@@ -3683,6 +3686,10 @@ foreach(_pseudo_target IN LISTS _pseudo_targets)
     endif()
     target_sources(${_pseudo_target} PRIVATE support/PseudoLanguage.cpp)
     target_include_directories(${_pseudo_target} PRIVATE support)
+    # The English plural forms (translations/english_plurals.ts) as in the
+    # editor: UiText::english() reads them, and PseudoLanguage.cpp installs
+    # them into every test application below any other translator.
+    target_link_libraries(${_pseudo_target} PRIVATE MidiEditorEnglishPlurals)
     target_compile_definitions(${_pseudo_target} PRIVATE
         MIDIEDITOR_PSEUDO_EXCLUSIONS="${CMAKE_CURRENT_SOURCE_DIR}/pseudo_language_exclusions.txt")
     get_target_property(_pseudo_sources ${_pseudo_target} SOURCES)

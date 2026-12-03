@@ -7,6 +7,14 @@ Runs Qt's lupdate over src/ for
     shows, in English. It is the reference of what exists (the language file
     check compares every translation against it) and is never compiled.
   * every translations/midieditor_<locale>.ts - one file per language.
+  * translations/english_plurals.ts - the English singular and plural form of
+    every text with a count (%n), e.g. "%n note(s)" -> "%n note" / "%n notes".
+    It holds only those texts (lupdate -pluralonly) and is kept in step with
+    the source catalog here: a new text with %n gets an entry whose two forms
+    are a draft made from the source ("(s)", "(es)", "y(ies)" resolved),
+    marked unfinished - check the wording and remove type="unfinished" (the
+    check script reports every draft); a text that left the sources leaves the
+    file. The build compiles the file into the executable (CMakeLists.txt).
 
 Texts are written without file names and line numbers (-locations none), so a
 change in the code does not touch every language file. Texts that left the
@@ -27,11 +35,15 @@ import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 TRANSLATIONS = REPO / "translations"
 SOURCE_CATALOG = TRANSLATIONS / "midieditor_en.ts"
+ENGLISH_PLURALS = TRANSLATIONS / "english_plurals.ts"
+# "(s)" / "(es)" behind a word, "y(ies)": the source's way of writing a plural.
+PLURAL_MARK_RE = re.compile(r"y\(ies\)|\((?:s|es)\)")
 # Same pattern as the build (CMakeLists.txt), the loader (src/AppLanguage.cpp)
 # and the check (scripts/check_translations.py): language, optional script,
 # optional territory - "de", "pt_BR", "zh_CN", "sr_Latn_RS".
@@ -104,6 +116,69 @@ def run_lupdate(lupdate, ts_files, extra):
         sys.exit(f"lupdate failed with exit code {result.returncode}")
 
 
+def draft_forms(source):
+    """The English singular and plural form a draft starts from."""
+    def one(m):
+        return "y" if m.group(0).startswith("y") else ""
+
+    def many(m):
+        token = m.group(0)
+        if token.startswith("y"):
+            return "ies"
+        return token[1:-1]
+
+    return PLURAL_MARK_RE.sub(one, source), PLURAL_MARK_RE.sub(many, source)
+
+
+def fill_english_plural_drafts(path):
+    """Gives every entry of the English plural file whose forms are empty a
+    draft (marked unfinished). Returns the sources of the new drafts."""
+    tree = ET.parse(path)
+    drafts = []
+    for msg in tree.getroot().iter("message"):
+        if msg.get("numerus") != "yes":
+            continue
+        tr = msg.find("translation")
+        if tr is None:
+            tr = ET.SubElement(msg, "translation")
+        if tr.get("type") in ("obsolete", "vanished"):
+            continue
+        forms = tr.findall("numerusform")
+        if forms and all((f.text or "").strip() for f in forms):
+            continue
+        source = msg.findtext("source") or ""
+        for f in list(tr):
+            tr.remove(f)
+        tr.text = None
+        for form in draft_forms(source):
+            elem = ET.SubElement(tr, "numerusform")
+            elem.text = form
+        tr.set("type", "unfinished")
+        drafts.append(source)
+    if drafts:
+        tree.write(path, encoding="utf-8", xml_declaration=True)
+    return drafts
+
+
+def update_english_plurals(lupdate):
+    """lupdate -pluralonly keeps the English plural file in step with the
+    sources (new texts with %n in, texts that left the code out); new entries
+    get a draft, and a second run gives the file lupdate's own layout."""
+    if not ENGLISH_PLURALS.exists():
+        ENGLISH_PLURALS.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n'
+            '<TS version="2.1" language="en" sourcelanguage="en">\n</TS>\n', encoding="utf-8")
+    extra = ["-target-language", "en", "-pluralonly", "-no-obsolete"]
+    run_lupdate(lupdate, [ENGLISH_PLURALS], extra)
+    drafts = fill_english_plural_drafts(ENGLISH_PLURALS)
+    if drafts:
+        run_lupdate(lupdate, [ENGLISH_PLURALS], extra)
+        print(f"{ENGLISH_PLURALS.name}: {len(drafts)} new text(s) with a count got draft forms - check "
+              f"each one and remove type=\"unfinished\":")
+        for source in drafts:
+            print(f"  {source}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lupdate", help="path to lupdate (or the folder it is in)")
@@ -118,6 +193,8 @@ def main():
 
     # The source catalog: always complete and without texts that left the code.
     run_lupdate(lupdate, [SOURCE_CATALOG], ["-target-language", "en", "-no-obsolete"])
+    # Its texts with a count, with their English singular and plural.
+    update_english_plurals(lupdate)
 
     for locale in args.add:
         if not LOCALE_RE.match(locale) or locale == "en":
