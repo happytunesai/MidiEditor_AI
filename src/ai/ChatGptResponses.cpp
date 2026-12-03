@@ -535,7 +535,7 @@ ErrorInfo classify(int httpStatus, const QJsonObject &errorObjIn)
         info.kind = ErrorKind::PlanLimit;
         info.error = planError(UiText::translate(
             "ChatGptResponses",
-            "the usage available to MidiEditor AI is used up for now. Manage usage in "
+            "ChatGPT plan - the usage available to MidiEditor AI is used up for now. Manage usage in "
             "your ChatGPT settings, or switch MidiPilot to your OpenAI API key."));
         return info;
     }
@@ -554,26 +554,27 @@ ErrorInfo classify(int httpStatus, const QJsonObject &errorObjIn)
         info.kind = ErrorKind::NotEligible;
         info.error = planError(UiText::translate(
             "ChatGptResponses",
-            "this account or workspace can't use its plan in MidiEditor AI (check your "
+            "ChatGPT plan - this account or workspace can't use its plan in MidiEditor AI (check your "
             "plan, or ask your workspace admin). You can switch to an OpenAI API key."));
         return info;
     }
     if (code == QStringLiteral("subscription_sharing_unsupported_capability")) {
         info.kind = ErrorKind::Unsupported;
         const QString what = info.param.isEmpty() ? message : info.param;
-        UiText text = UiText::translate("ChatGptResponses", "not supported for this request: %1.")
-                          .arg(what.isEmpty() ? UiText::translate("ChatGptResponses", "unknown capability")
-                                              : UiText::verbatim(what));
+        const UiText capability = what.isEmpty() ? UiText::translate("ChatGptResponses", "unknown capability")
+                                                 : UiText::verbatim(what);
         const QString p = info.param.toLower();
+        UiText text;
         if (p.contains(QStringLiteral("image")) || p.contains(QStringLiteral("file"))
             || p.contains(QStringLiteral("attachment")) || p.contains(QStringLiteral("audio"))) {
-            text = AiErrors::concatenated(
-                AiErrors::concatenated(text, UiText::verbatim(QStringLiteral(" "))),
-                UiText::translate("ChatGptResponses", "Remove the attachment and try again."));
+            text = UiText::translate("ChatGptResponses", "ChatGPT plan - not supported for this request: %1. "
+                                                         "Remove the attachment and try again.").arg(capability);
         } else if (p == QStringLiteral("model")) {
-            text = AiErrors::concatenated(
-                AiErrors::concatenated(text, UiText::verbatim(QStringLiteral(" "))),
-                UiText::translate("ChatGptResponses", "Pick another model."));
+            text = UiText::translate("ChatGptResponses", "ChatGPT plan - not supported for this request: %1. "
+                                                         "Pick another model.").arg(capability);
+        } else {
+            text = UiText::translate("ChatGptResponses", "ChatGPT plan - not supported for this request: %1.")
+                       .arg(capability);
         }
         info.error = planError(text);
         info.error.providerText = what;
@@ -583,7 +584,7 @@ ErrorInfo classify(int httpStatus, const QJsonObject &errorObjIn)
     if (httpStatus == 401) {
         info.kind = ErrorKind::Unauthorized;
         info.error = planError(UiText::translate(
-            "ChatGptResponses", "your sign-in has expired. Sign in again in Settings > MidiPilot AI."));
+            "ChatGptResponses", "ChatGPT plan - your sign-in has expired. Sign in again in Settings > MidiPilot AI."));
         return info;
     }
     if (httpStatus == 429 || code == QStringLiteral("rate_limit_exceeded")) {

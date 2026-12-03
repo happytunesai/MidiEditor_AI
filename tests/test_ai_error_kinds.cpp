@@ -323,9 +323,9 @@ QList<Case> producedFailures()
         {QStringLiteral("message"), QStringLiteral("The network path broke")}}).error};
     cases << Case{"plan stream interrupted", ChatGptResponses::interruptedError()};
     cases << Case{"plan not signed in", ChatGptResponses::planError(UiText::translate(
-        "AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."))};
+        "AiClient", "ChatGPT plan - not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."))};
     cases << Case{"plan signed out", ChatGptResponses::planError(UiText::translate(
-        "AiClient", "the request was stopped because you signed out of ChatGPT."))};
+        "AiClient", "ChatGPT plan - the request was stopped because you signed out of ChatGPT."))};
     cases << Case{"plan redirect", AiError::http(client(
         "The ChatGPT plan API answered with an unexpected redirect (HTTP %1). "
         "The request was not sent on.").arg(302), 302)};
@@ -486,7 +486,7 @@ private slots:
         QVERIFY(wrapped.message.display() != wrapped.message.english());
 
         const AiError plan = ChatGptResponses::planError(
-            UiText::translate("AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
+            UiText::translate("AiClient", "ChatGPT plan - not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
         const AiError planWrapped = plan.reworded(
             UiText::translate("AgentRunner", "%1 (after %n retry attempt(s))", nullptr, 1).arg(plan.message));
         QVERIFY(planWrapped.isTerminal());
@@ -494,8 +494,8 @@ private slots:
         QVERIFY(planWrapped.message.english().startsWith(ChatGptResponses::planErrorPrefix()));
     }
 
-    // The glued plan sentence ("ChatGPT plan - " + a sentence) is rendered in
-    // one language on both sides.
+    // A plan error is one whole sentence: translated as a whole, English as a
+    // whole.
     void planSentenceIsOneLanguage()
     {
         _translator = new ScramblingTranslator;
@@ -504,7 +504,7 @@ private slots:
         QCOMPARE(plan.message.english(),
                  QStringLiteral("ChatGPT plan - your sign-in has expired. Sign in again in Settings > MidiPilot AI."));
         const QString shown = plan.message.display();
-        QVERIFY(shown.startsWith(ChatGptResponses::planErrorPrefix()));
+        QCOMPARE(shown, _translator->translate("ChatGptResponses", plan.message.english().toUtf8().constData(), nullptr, -1));
         QVERIFY(!shown.contains(QStringLiteral("sign-in has expired")));
     }
 };

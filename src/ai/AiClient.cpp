@@ -4470,12 +4470,12 @@ void AiClient::sendChatGpt(const QJsonArray &messages, const QJsonArray &tools,
     ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
     if (!cred || !cred->isSignedIn()) {
         emit errorOccurred(ChatGptResponses::planError(UiText::translate(
-            "AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")));
+            "AiClient", "ChatGPT plan - not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")));
         return;
     }
     if (!cred->hasPlanScope()) {
         emit errorOccurred(ChatGptResponses::planError(UiText::translate(
-            "AiClient", "plan usage was not granted for this sign-in. Grant access "
+            "AiClient", "ChatGPT plan - plan usage was not granted for this sign-in. Grant access "
                         "in Settings > MidiPilot AI.")));
         return;
     }
@@ -4542,7 +4542,7 @@ void AiClient::requestChatGptToken()
     ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
     if (!cred) {
         failChatGpt(ChatGptResponses::planError(UiText::translate(
-            "AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")));
+            "AiClient", "ChatGPT plan - not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")));
         return;
     }
     const quint64 gen = _cg.generation;
@@ -4558,7 +4558,7 @@ void AiClient::requestChatGptToken()
                        .arg(result.reauthRequired ? QStringLiteral("yes") : QStringLiteral("no")));
             if (result.reauthRequired) {
                 failChatGpt(ChatGptResponses::planError(UiText::translate(
-                                "AiClient", "your sign-in has expired. Sign in again in Settings > "
+                                "AiClient", "ChatGPT plan - your sign-in has expired. Sign in again in Settings > "
                                             "MidiPilot AI.")),
                             static_cast<int>(ChatGpt::PlanEvent::ReauthRequired),
                             QStringLiteral("token"));
@@ -5059,7 +5059,7 @@ void AiClient::onChatGptSignedOut()
         emit connectionTestResult(false, tr("Signed out of ChatGPT - the test was stopped."));
     else
         emit errorOccurred(ChatGptResponses::planError(UiText::translate(
-            "AiClient", "the request was stopped because you signed out of ChatGPT.")));
+            "AiClient", "ChatGPT plan - the request was stopped because you signed out of ChatGPT.")));
 }
 
 void AiClient::chatGptTestConnection()

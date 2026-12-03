@@ -183,14 +183,16 @@ struct ErrorInfo {
     QString code;           ///< error.code as sent
 };
 
-/// The words every plan error's sentence starts with. Shown text only: that a
-/// failure is a plan error is its kind (UiErrorKind::PlanError).
+/// The words every plan error's sentence starts with in English. Shown text
+/// only: that a failure is a plan error is its kind (UiErrorKind::PlanError).
 inline QString planErrorPrefix() { return QStringLiteral("ChatGPT plan - "); }
 
-/// A plan error: planErrorPrefix() followed by \a sentence, kind PlanError.
+/// A plan error: \a sentence is the whole text, in English starting with
+/// planErrorPrefix() ("ChatGPT plan - your sign-in has expired. ..."), kind
+/// PlanError.
 inline AiError planError(const UiText &sentence)
 {
-    return AiError::planError(AiErrors::concatenated(UiText::verbatim(planErrorPrefix()), sentence));
+    return AiError::planError(sentence);
 }
 
 /// Maps an HTTP error (status + the body's "error" object, or the whole body)

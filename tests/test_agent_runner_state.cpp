@@ -424,15 +424,15 @@ private slots:
     {
         QList<AiError> terminal = {
             ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
-                "the usage available to MidiEditor AI is used up for now."))),
+                "ChatGPT plan - the usage available to MidiEditor AI is used up for now."))),
             ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
-                "this account or workspace can't use its plan in MidiEditor AI."))),
+                "ChatGPT plan - this account or workspace can't use its plan in MidiEditor AI."))),
             ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
-                "your sign-in has expired. Sign in again in Settings > MidiPilot AI."))),
+                "ChatGPT plan - your sign-in has expired. Sign in again in Settings > MidiPilot AI."))),
         };
         // Words and a status that alone would classify as Network / MaxTokens.
         AiError loud = ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
-            "not supported for this request: input_file.")));
+            "ChatGPT plan - not supported for this request: input_file.")));
         loud.providerText = QStringLiteral("HTTP 429 connection network timeout truncated");
         loud.httpStatus = 429;
         terminal << loud;

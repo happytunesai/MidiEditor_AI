@@ -186,19 +186,6 @@ inline bool replayable(const AiError &error)
     return r != AiRetryKind::None && r != AiRetryKind::ToolCallCutOff;
 }
 
-/**
- * \a first and \a second in a row, each rendered in the same language. Only
- * for the glued plan texts ("ChatGPT plan - " + a sentence of its own) whose
- * source texts stay unchanged until stage 4 makes them whole sentences. The
- * template has no catalog entry (lupdate reads string literals only).
- */
-inline UiText concatenated(const UiText &first, const UiText &second)
-{
-    static const char kContext[] = "AiError";
-    static const char kPair[] = "%1%2";
-    return UiText::translate(kContext, kPair).arg(first).arg(second);
-}
-
 } // namespace AiErrors
 
 #endif // AIERROR_H_

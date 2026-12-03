@@ -241,19 +241,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>not signed in. Sign in with ChatGPT in Settings &gt; MidiPilot AI.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>plan usage was not granted for this sign-in. Grant access in Settings &gt; MidiPilot AI.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>No model selected for the ChatGPT plan. Pick one of your plan&apos;s models in Settings &gt; MidiPilot AI.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>your sign-in has expired. Sign in again in Settings &gt; MidiPilot AI.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -297,10 +285,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>the request was stopped because you signed out of ChatGPT.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Not signed in with ChatGPT. Use &quot;Continue with ChatGPT&quot; first.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -338,6 +322,22 @@
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - not signed in. Sign in with ChatGPT in Settings &gt; MidiPilot AI.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - plan usage was not granted for this sign-in. Grant access in Settings &gt; MidiPilot AI.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - your sign-in has expired. Sign in again in Settings &gt; MidiPilot AI.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - the request was stopped because you signed out of ChatGPT.</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -1608,35 +1608,11 @@ MidiPilot stops using your ChatGPT plan, the sign-in is revoked and removed from
 <context>
     <name>ChatGptResponses</name>
     <message>
-        <source>the usage available to MidiEditor AI is used up for now. Manage usage in your ChatGPT settings, or switch MidiPilot to your OpenAI API key.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>ChatGPT plan usage is temporarily unavailable. Please try again in a moment.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>this account or workspace can&apos;t use its plan in MidiEditor AI (check your plan, or ask your workspace admin). You can switch to an OpenAI API key.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not supported for this request: %1.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>unknown capability</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove the attachment and try again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pick another model.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>your sign-in has expired. Sign in again in Settings &gt; MidiPilot AI.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1669,6 +1645,30 @@ MidiPilot stops using your ChatGPT plan, the sign-in is revoked and removed from
     </message>
     <message>
         <source>The ChatGPT plan stream was interrupted before it completed (connection closed).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - the usage available to MidiEditor AI is used up for now. Manage usage in your ChatGPT settings, or switch MidiPilot to your OpenAI API key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - this account or workspace can&apos;t use its plan in MidiEditor AI (check your plan, or ask your workspace admin). You can switch to an OpenAI API key.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - not supported for this request: %1. Remove the attachment and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - not supported for this request: %1. Pick another model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - not supported for this request: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ChatGPT plan - your sign-in has expired. Sign in again in Settings &gt; MidiPilot AI.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
