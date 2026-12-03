@@ -545,7 +545,7 @@ void EventWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mode
             QMap<int, QString> registeredTypes = MidiEvent::knownMetaTypes();
 
             if (registeredTypes.keys().contains(type)) {
-                QMessageBox::warning(eventWidget, "Error", tr("The entered type refers to known Meta Event (%1)").arg(registeredTypes.value(type)));
+                QMessageBox::warning(eventWidget, tr("Error"), tr("The entered type refers to known Meta Event (%1)").arg(registeredTypes.value(type)));
                 eventWidget->file()->protocol()->endAction();
                 return;
             }
@@ -563,7 +563,7 @@ void EventWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mode
             QByteArray data = edit->data();
             if (eventWidget->type() == EventWidget::SystemExclusiveEventType) {
                 if (data.contains((unsigned char) 0xF7)) {
-                    QMessageBox::warning(eventWidget, "Error", QString(tr("The data must not contain byte 0xF7 (End of SysEx)")));
+                    QMessageBox::warning(eventWidget, tr("Error"), QString(tr("The data must not contain byte 0xF7 (End of SysEx)")));
                     eventWidget->file()->protocol()->endAction();
                     return;
                 }

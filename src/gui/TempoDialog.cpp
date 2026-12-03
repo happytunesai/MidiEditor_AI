@@ -33,7 +33,7 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
     icon->setFixedSize(80, 80);
     layout->addWidget(icon, 0, 0, 3, 1);
 
-    QLabel *title = new QLabel("<h3>Edit Tempo</h3>", this);
+    QLabel *title = new QLabel(tr("<h3>Edit Tempo</h3>"), this);
     layout->addWidget(title, 0, 1, 1, 2);
     if (Appearance::shouldUseDarkMode()) {
         title->setStyleSheet("color: white");
@@ -42,7 +42,7 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
     }
 
     // Use smooth transition
-    _smoothTransition = new QCheckBox("Smooth Transition");
+    _smoothTransition = new QCheckBox(tr("Smooth Transition"));
     layout->addWidget(_smoothTransition, 1, 1, 1, 2);
 
     QLabel *tip = new QLabel("<html>"
@@ -77,9 +77,9 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
         beats = dynamic_cast<TempoChangeEvent *>(ev)->beatsPerQuarter();
     }
     // Beats
-    QLabel *beatsLabel = new QLabel("Beats (Quarters) per Minute:");
+    QLabel *beatsLabel = new QLabel(tr("Beats (Quarters) per Minute:"));
     layout->addWidget(beatsLabel, 3, 1, 1, 2);
-    QLabel *beginLabel = new QLabel("Starting From:");
+    QLabel *beginLabel = new QLabel(tr("Starting From:"));
     layout->addWidget(beginLabel, 4, 1, 1, 1);
     _startBeats = new QSpinBox();
     _startBeats->setMinimum(1);
@@ -87,7 +87,7 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
     _startBeats->setValue(beats);
     layout->addWidget(_startBeats, 4, 2, 1, 1);
 
-    QLabel *endLabel = new QLabel("New Tempo:");
+    QLabel *endLabel = new QLabel(tr("New Tempo:"));
     layout->addWidget(endLabel, 5, 1, 1, 1);
     _endBeats = new QSpinBox();
     _endBeats->setMinimum(1);
@@ -97,13 +97,13 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
 
     // Curve shape for the smooth transition. The curve only shifts WHERE the
     // per-BPM steps land in time - the number of tempo events stays the same.
-    QLabel *curveLabel = new QLabel("Curve:");
+    QLabel *curveLabel = new QLabel(tr("Curve:"));
     layout->addWidget(curveLabel, 6, 1, 1, 1);
     _curveCombo = new QComboBox();
-    _curveCombo->addItem("Linear");
-    _curveCombo->addItem("Ease-in (gentle start)");
-    _curveCombo->addItem("Ease-out (gentle end)");
-    _curveCombo->addItem("S-curve (gentle start and end)");
+    _curveCombo->addItem(tr("Linear"));
+    _curveCombo->addItem(tr("Ease-in (gentle start)"));
+    _curveCombo->addItem(tr("Ease-out (gentle end)"));
+    _curveCombo->addItem(tr("S-curve (gentle start and end)"));
     _curveCombo->setCurrentIndex(0);
     _curveCombo->setToolTip(
         "How the tempo moves from the starting value to the new one:\n"
@@ -139,9 +139,9 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
     layout->addWidget(f, 9, 0, 1, 3);
 
     // Accept / Break button
-    QPushButton *breakButton = new QPushButton("Cancel");
+    QPushButton *breakButton = new QPushButton(tr("Cancel"));
     connect(breakButton, SIGNAL(clicked()), this, SLOT(hide()));
-    QPushButton *acceptButton = new QPushButton("Accept");
+    QPushButton *acceptButton = new QPushButton(tr("Accept"));
     connect(acceptButton, SIGNAL(clicked()), this, SLOT(accept()));
 
     layout->addWidget(acceptButton, 10, 1, 1, 1);

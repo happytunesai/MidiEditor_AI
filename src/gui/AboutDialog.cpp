@@ -53,7 +53,11 @@ AboutDialog::AboutDialog(QWidget *parent)
         title->setStyleSheet("color: black");
     }
 
-    QLabel *version = new QLabel("Version: " + QApplication::applicationVersion() + " (" + QApplication::instance()->property("arch").toString() + "-Bit" + ")", this);
+    //: %1 = version number, %2 = 32 or 64
+    QLabel *version = new QLabel(tr("Version: %1 (%2-Bit)")
+                                     .arg(QApplication::applicationVersion(),
+                                          QApplication::instance()->property("arch").toString()),
+                                 this);
     layout->addWidget(version, 1, 1, 1, 2);
     if (Appearance::shouldUseDarkMode()) {
         version->setStyleSheet("color: #cccccc");
@@ -159,7 +163,7 @@ AboutDialog::AboutDialog(QWidget *parent)
     f->setFrameStyle(QFrame::HLine | QFrame::Sunken);
     layout->addWidget(f, 4, 0, 1, 3);
 
-    QPushButton *close = new QPushButton("Close");
+    QPushButton *close = new QPushButton(tr("Close"));
     layout->addWidget(close, 5, 2, 1, 1);
     connect(close, SIGNAL(clicked()), this, SLOT(hide()));
 }
