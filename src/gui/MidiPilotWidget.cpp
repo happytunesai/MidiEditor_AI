@@ -5038,34 +5038,35 @@ QJsonObject MidiPilotWidget::applyTempoAction(const QJsonObject &response, bool 
     // 24-bit tempo field; the lower bound is the 999 BPM ceiling below.
     constexpr int kMinMicros = 60060;
     constexpr int kMaxMicros = 16777215;
-    QString tempoError;
+    // English in the tool result, translated in the chat bubble (I18N-067)
+    UiText tempoError;
     int micros = -1;
     if (hasUs && hasBpm) {
-        tempoError = QStringLiteral("Pass either bpm or microsecondsPerQuarter, not both.");
+        tempoError = UiText::translate("MidiPilotWidget", "Pass either bpm or microsecondsPerQuarter, not both.");
     } else if (hasUs) {
         micros = usValue.toInt(-1); // -1 for a non-integral value
         if (micros < kMinMicros || micros > kMaxMicros) {
-            tempoError = QStringLiteral("Invalid microsecondsPerQuarter (must be an integer "
+            tempoError = UiText::translate("MidiPilotWidget", "Invalid microsecondsPerQuarter (must be an integer "
                                         "60060-16777215; 500000 = 120 BPM).");
         }
     } else if (hasBpm) {
         const double bpm = bpmValue.toDouble(-1);
         if (!bpmValue.isDouble() || bpm < 1 || bpm > 999) {
-            tempoError = QStringLiteral("Invalid BPM value (must be 3.58-999).");
+            tempoError = UiText::translate("MidiPilotWidget", "Invalid BPM value (must be 3.58-999).");
         } else {
             micros = qRound(60000000.0 / bpm);
             if (micros > kMaxMicros) {
-                tempoError = QStringLiteral("A tempo below 3.58 BPM cannot be stored in a "
+                tempoError = UiText::translate("MidiPilotWidget", "A tempo below 3.58 BPM cannot be stored in a "
                                             "MIDI file.");
             }
         }
     } else {
-        tempoError = QStringLiteral("Give the tempo as bpm or as microsecondsPerQuarter.");
+        tempoError = UiText::translate("MidiPilotWidget", "Give the tempo as bpm or as microsecondsPerQuarter.");
     }
     if (!tempoError.isEmpty()) {
-        if (showBubbles) addChatBubble("system", tempoError);
+        if (showBubbles) addChatBubble("system", tempoError.display());
         result["success"] = false;
-        result["error"] = tempoError;
+        result["error"] = tempoError.english();
         return result;
     }
     const double exactBpm = 60000000.0 / micros;
@@ -5334,12 +5335,14 @@ QJsonObject MidiPilotWidget::applySelectAndDelete(const QJsonObject &response, b
     activeEditFile()->protocol()->endAction();
 
     if (deletedCount == 0) {
-        const QString none = kindFilter.isEmpty()
-            ? QStringLiteral("No events found in the specified range.")
-            : QStringLiteral("No events of the requested types found in the specified range.");
-        if (showBubbles) addChatBubble("system", none);
+        // English in the tool result, translated in the chat bubble (I18N-068)
+        const UiText none = kindFilter.isEmpty()
+            ? UiText::translate("MidiPilotWidget", "No events found in the specified range.")
+            : UiText::translate("MidiPilotWidget",
+                  "No events of the requested types found in the specified range.");
+        if (showBubbles) addChatBubble("system", none.display());
         result["success"] = false;
-        result["error"] = none;
+        result["error"] = none.english();
     } else {
         result["success"] = true;
         result["eventsDeleted"] = deletedCount;
