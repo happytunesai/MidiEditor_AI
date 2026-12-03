@@ -260,7 +260,14 @@ private slots:
         QVERIFY(longText.contains(bar(1, "0:00", 3)));
         QVERIFY(longText.contains(bar(77, "2:32", 3)));   // the twentieth
         QVERIFY(!longText.contains(bar(81, "2:40", 3)));
-        QVERIFY(longText.contains(TranscribeService::tr("and %n more", nullptr, 5)));
+        QStringList twenty;
+        for (int i = 0; i < 20; ++i) {
+            const QByteArray at = QStringLiteral("%1:%2").arg(8 * i / 60).arg(8 * i % 60, 2, 10, QLatin1Char('0')).toLatin1();
+            twenty << bar(4 * i + 1, at.constData(), 3);
+        }
+        QCOMPARE(longText, summary(25, TranscribeService::tr("%1 and %n more",
+                                                             "bars in a list: the listed ones, how many are not listed", 5)
+                                           .arg(twenty.join(QStringLiteral(", ")))));
         QVERIFY(longText.startsWith(summary(25, QString()).section(QLatin1Char(':'), 0, 0)));
     }
 
