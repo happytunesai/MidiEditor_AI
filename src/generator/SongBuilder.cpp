@@ -1234,13 +1234,13 @@ void SongBuilder::onPickError(const UiText &error) {
     _picking = false;
     if (_running) {
         if (_options.userPicks) {
-            emit status(UiText::translate("SongBuilder", "The language model could not suggest a variant: %1").arg(error));
+            emit status(UiText::translate("SongBuilder", "The language model could not suggest a variant: %1").arg(error.left(120)));
             offerPick(_pendingJob, -1, QString());
             return;
         }
         const int best = SongPlan::candidates(_scores, 1).value(0, 0);
         place(_pendingJob, best, UiText::translate("SongBuilder", "score %1 (AI error: %2)").arg(_scores.at(best).total, 'f', 2)
-                                     .arg(error));
+                                     .arg(error.left(60)));
     }
 }
 
@@ -1574,7 +1574,7 @@ void SongBuilder::onFillGenerated(const GeneratorService::Job &job) {
                         .arg(_index + 1).arg(_plan.sections.size())
                         .arg(s.name)
                         .arg(ordinal)
-                        .arg(job.error.isEmpty() ? UiText::translate("SongBuilder", "no variants") : job.error));
+                        .arg(job.error.isEmpty() ? UiText::translate("SongBuilder", "no variants") : job.error.left(160)));
         advance(finalResult());
         return;
     }
@@ -2002,7 +2002,7 @@ bool SongBuilder::offerWaitingVariantsAgain(const UiText &error) {
     restoreSectionSetup(_beforeRegenerate);
     const SongPlan::Section &s = _plan.sections.at(_index);
     _regenerateError = UiText::translate("SongBuilder", "New variants could not be made (%1); the earlier ones wait for your pick again.")
-                           .arg(error);
+                           .arg(error.left(160));
     emit status(UiText::translate("SongBuilder", "Section %1/%2: %3 - %4").arg(_index + 1).arg(_plan.sections.size()).arg(s.name).arg(_regenerateError));
     offerPick(_pendingJob, -1, QString());
     return true;

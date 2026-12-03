@@ -57,17 +57,18 @@ UiText answerTooLarge() {
         .withKind(UiErrorKind::Other);
 }
 
-// "<sentence>. <server text>" - the two parts in a row, each rendered in the
-// same language. The pattern has no catalog entry (lupdate reads string
-// literals in calls only); the glued form stays until the sentences become
-// whole ones with a placeholder.
-UiText withServerText(const UiText &sentence, const UiText &said) {
+// "<words>. <server text>" for words without a template of ours (Qt's own
+// description of a failed connection): two foreign texts in a row. Every
+// sentence of our own has a variant with the server text as a placeholder.
+// The pattern has no catalog entry (lupdate reads string literals in calls
+// only).
+UiText withServerText(const UiText &words, const UiText &said) {
     static const char kPattern[] = "%1. %2";
     if (said.isEmpty()) {
-        return sentence;
+        return words;
     }
-    return UiText::translate("GradioClient", kPattern).arg(sentence).arg(said)
-        .withKind(sentence.kind(), sentence.httpStatus());
+    return UiText::translate("GradioClient", kPattern).arg(words).arg(said)
+        .withKind(words.kind(), words.httpStatus());
 }
 
 // The HTTP status a failed reply failed with, 0 without one. A transfer that
@@ -320,31 +321,51 @@ UiText GradioClient::errorText(int status, const QString &networkError, const QB
     if (detail.isEmpty() && !body.isEmpty() && !looksLikeHtml(body)) {
         detail = QString::fromUtf8(body.left(kMaxServerTextBytes));
     }
+    // Every sentence is whole: one without the server's words, one with them
+    // as a placeholder (%2 after the status, %1 where there is no status).
+    const UiText said = serverText(detail);
+    const bool quoted = !said.isEmpty();
     UiText text;
     if (status <= 0) {
         // Qt's own words about the failure: no template of ours
-        text = networkError.trimmed().isEmpty() ? UiText::translate("GradioClient", "The connection failed.")
-                                                : UiText::verbatim(networkError.trimmed());
-    } else if (status == 401 || status == 403) {
-        text = tokenSent
+        text = networkError.trimmed().isEmpty()
+            ? (quoted ? UiText::translate("GradioClient", "The connection failed. %1").arg(said)
+                      : UiText::translate("GradioClient", "The connection failed."))
+            : withServerText(UiText::verbatim(networkError.trimmed()), said);
+    } else if ((status == 401 || status == 403) && tokenSent) {
+        text = quoted
             ? UiText::translate("GradioClient", "HTTP %1 - the server refused the Hugging Face token (Settings > MIDI Models > Hugging Face "
-                 "account: check the profile's token)").arg(status)
+                 "account: check the profile's token). %2").arg(status).arg(said)
+            : UiText::translate("GradioClient", "HTTP %1 - the server refused the Hugging Face token (Settings > MIDI Models > Hugging Face "
+                 "account: check the profile's token)").arg(status);
+    } else if (status == 401 || status == 403) {
+        text = quoted
+            ? UiText::translate("GradioClient", "HTTP %1 - the server refuses access without a login. %2").arg(status).arg(said)
             : UiText::translate("GradioClient", "HTTP %1 - the server refuses access without a login").arg(status);
     } else if (status == 404) {
-        text = UiText::translate("GradioClient", "HTTP 404 - not found (check the server address; a Space that was renamed or deleted "
+        text = quoted
+            ? UiText::translate("GradioClient", "HTTP 404 - not found (check the server address; a Space that was renamed or deleted "
+                  "answers this way too). %1").arg(said)
+            : UiText::translate("GradioClient", "HTTP 404 - not found (check the server address; a Space that was renamed or deleted "
                   "answers this way too)");
     } else if (status == 429) {
-        text = UiText::translate("GradioClient", "HTTP 429 - too many requests; wait a moment and try again");
+        text = quoted
+            ? UiText::translate("GradioClient", "HTTP 429 - too many requests; wait a moment and try again. %1").arg(said)
+            : UiText::translate("GradioClient", "HTTP 429 - too many requests; wait a moment and try again");
     } else if (status == 502 || status == 503 || status == 504) {
-        text = UiText::translate("GradioClient", "HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake "
+        text = quoted
+            ? UiText::translate("GradioClient", "HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake "
+                  "up); try again shortly. %2").arg(status).arg(said)
+            : UiText::translate("GradioClient", "HTTP %1 - the server is busy or starting (a sleeping Space takes about a minute to wake "
                   "up); try again shortly").arg(status);
     } else if (status >= 500) {
-        text = UiText::translate("GradioClient", "HTTP %1 - the server ran into an error of its own").arg(status);
+        text = quoted
+            ? UiText::translate("GradioClient", "HTTP %1 - the server ran into an error of its own. %2").arg(status).arg(said)
+            : UiText::translate("GradioClient", "HTTP %1 - the server ran into an error of its own").arg(status);
     } else {
-        text = UiText::verbatim(QStringLiteral("HTTP %1").arg(status));
+        text = withServerText(UiText::verbatim(QStringLiteral("HTTP %1").arg(status)), said);
     }
-    text = status > 0 ? text.withKind(UiErrorKind::HttpStatus, status) : text.withKind(UiErrorKind::Network);
-    return withServerText(text, serverText(detail));
+    return status > 0 ? text.withKind(UiErrorKind::HttpStatus, status) : text.withKind(UiErrorKind::Network);
 }
 
 void GradioClient::getJson(const QUrl &url, JsonCallback done) {
@@ -674,13 +695,17 @@ void GradioClient::download(const QUrl &url, BytesCallback done) {
     // would be opened right inside get(), on this thread, with a Windows
     // logon to whatever host it names - so the check comes before any request.
     if (!acceptsFileUrl(url, _root)) {
-        // The address is the server's text like any other: short and marked.
-        const UiText error =
-            UiText::translate("GradioClient", "The server named a file address that is not fetched. Generated files are "
-               "fetched only over https from the server itself, or over http from a server on "
-               "this computer. %1")
-                .arg(serverText(url.toDisplayString().left(120)))
-                .withKind(UiErrorKind::Other);
+        // The address is the server's text like any other: short and marked
+        // (an empty one leaves nothing to quote).
+        const UiText said = serverText(url.toDisplayString().left(120));
+        const UiText error = (said.isEmpty()
+            ? UiText::translate("GradioClient", "The server named a file address that is not fetched. Generated files are "
+                 "fetched only over https from the server itself, or over http from a server on "
+                 "this computer.")
+            : UiText::translate("GradioClient", "The server named a file address that is not fetched. Generated files are "
+                 "fetched only over https from the server itself, or over http from a server on "
+                 "this computer. %1").arg(said))
+            .withKind(UiErrorKind::Other);
         QMetaObject::invokeMethod(this, [this, gen, done, error]() {
             if (gen == _generation) {
                 noteFailure(-1);
