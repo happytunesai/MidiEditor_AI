@@ -92,8 +92,8 @@ public:
     QStringList secretsForRedaction() const override;
 
     /// User-facing texts shared with the UI.
-    static QString reauthText();
-    static QString signInNeededText();
+    static UiText reauthText();       ///< kind PlanError
+    static UiText signInNeededText(); ///< kind PlanError
 
 signals:
     void stateChanged(ChatGptAuth::State state);

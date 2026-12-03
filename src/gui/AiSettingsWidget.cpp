@@ -1161,7 +1161,7 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
             _chatGptFetchInFlight = false;
             if (_refreshModelsButton)
                 _refreshModelsButton->setEnabled(true);
-            QString why = result.error;
+            QString why = result.error.display();
             if (why.isEmpty())
                 why = result.reauthRequired
                           ? tr("Your ChatGPT sign-in has expired. Sign in again.")

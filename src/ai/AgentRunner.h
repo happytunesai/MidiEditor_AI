@@ -9,6 +9,7 @@
 #include <functional>
 
 #include "AgentToolPolicy.h"
+#include "AiError.h"
 
 class AiClient;
 class MidiFile;
@@ -161,9 +162,9 @@ signals:
     void stepLimitReached(int currentStep, int maxSteps);
 
     /**
-     * \brief Emitted on error (API or tool execution).
+     * \brief Emitted on error (API or tool execution), with its kind.
      */
-    void errorOccurred(const QString &error);
+    void errorOccurred(const AiError &error);
 
     /**
      * \brief Emitted with token usage from each API response during the agent loop.
@@ -175,11 +176,11 @@ signals:
      * (MALFORMED_FUNCTION_CALL, MAX_TOKENS, empty response, network blip)
      * by injecting a corrective hint and retrying the same step.
      */
-    void agentRetrying(int attempt, int maxAttempts, const QString &reason);
+    void agentRetrying(int attempt, int maxAttempts, const AiError &reason);
 
 private slots:
     void onApiResponse(const QString &content, const QJsonObject &fullResponse);
-    void onApiError(const QString &error);
+    void onApiError(const AiError &error);
 
 private:
     void sendNextRequest();
@@ -260,12 +261,12 @@ private:
     void applyFfxivModeChange(bool enabled);
 
 public:
-    // Retry helpers — classify a raw API error string into a recoverable
+    // Retry helpers — classify an API error by its kind into a recoverable
     // category and craft a corrective message to feed back to the model.
     // Pure and free of network/editor state; public so the classification can
     // be unit-tested directly (tests/test_agent_runner_state.cpp).
-    enum class RetryKind { None, Malformed, MaxTokens, Empty, Network, ToolCallCutOff };
-    static RetryKind classifyError(const QString &error);
+    using RetryKind = AiRetryKind;
+    static RetryKind classifyError(const AiError &error);
     /// \a creatorMode: the hint for a Creator run. The general hints teach how
     /// to split an insert_events call - a tool that run does not have, and
     /// naming it there invites the model to write notes itself.

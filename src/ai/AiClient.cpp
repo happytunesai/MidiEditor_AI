@@ -31,6 +31,20 @@ const QString AiClient::SETTINGS_KEY_REASONING_EFFORT = QStringLiteral("AI/reaso
 const QString AiClient::SETTINGS_KEY_API_BASE_URL = QStringLiteral("AI/api_base_url");
 const QString AiClient::SETTINGS_KEY_PROVIDER = QStringLiteral("AI/provider");
 
+// The failures every send path reports before a request goes out.
+static AiError noApiKeyError()
+{
+    return AiError::make(UiText::translate("AiClient",
+                                           "No API key configured. Please set your API key in Settings."),
+                         UiErrorKind::Other);
+}
+
+static AiError requestInProgressError()
+{
+    return AiError::make(UiText::translate("AiClient", "A request is already in progress."),
+                         UiErrorKind::Other);
+}
+
 // Phase 31.1: blocklist is keyed per (provider, model, mode) where mode is
 // "tools=1" for Agent Mode and "tools=0" for Simple Mode. Some models
 // (notably the gpt-5*-pro family) only accept one transport, so a streaming
@@ -754,12 +768,12 @@ void AiClient::sendMessagesInternal(const QJsonArray &messages,
     }
 
     if (!isConfigured()) {
-        emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
+        emit errorOccurred(noApiKeyError());
         return;
     }
 
     if (_currentReply) {
-        emit errorOccurred(tr("A request is already in progress."));
+        emit errorOccurred(requestInProgressError());
         return;
     }
 
@@ -1423,8 +1437,11 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
                        "with a local model this can simply mean it is still loading."));
             }
         } else if (!_userCancelled) {
-            emit errorOccurred(tr("Request timed out. The prompt may be too complex for this model, "
-                                  "or the provider is slow. Try a simpler prompt or a different model."));
+            emit errorOccurred(AiError::make(
+                UiText::translate("AiClient",
+                                  "Request timed out. The prompt may be too complex for this model, "
+                                  "or the provider is slow. Try a simpler prompt or a different model."),
+                UiErrorKind::Timeout));
         }
         _userCancelled = false;
         reply->deleteLater();
@@ -1439,7 +1456,7 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
                .arg(redactForOutput(QString::fromUtf8(responseData.left(8000)))));
 
     if (reply->error() != QNetworkReply::NoError) {
-        QString errorMsg;
+        AiError errorMsg;
 
         bool retriable = false;
         int baseDelayMs = 0;
@@ -1469,18 +1486,27 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
         }
 
         if (statusCode == 401) {
-            errorMsg = tr("Invalid API key. Please check your key in Settings.");
+            errorMsg = AiError::http(
+                UiText::translate("AiClient", "Invalid API key. Please check your key in Settings."), 401);
         } else if (statusCode == 429 && insufficientQuota) {
             // Out of quota - pass the provider's own message straight through (it
             // already says to check plan/billing and links the docs).
-            errorMsg = apiErrorMessage.isEmpty()
-                ? tr("You exceeded your current quota, please check your plan and billing details.")
-                : apiErrorMessage;
+            errorMsg = AiError::make(
+                apiErrorMessage.isEmpty()
+                    ? UiText::translate("AiClient",
+                                        "You exceeded your current quota, please check your plan and billing details.")
+                    : UiText::verbatim(apiErrorMessage),
+                UiErrorKind::Quota, 0, apiErrorMessage);
             // Hard quota error - leave retriable = false so we surface it at once.
         } else if (statusCode == 429) {
-            errorMsg = tr("Rate limit reached for %1. Please wait a moment and try again - "
-                          "if it keeps happening, check your provider quota or switch model.")
-                           .arg(providerDisplayName(_provider));
+            // A rate limit reports no status: once the backoff below is over,
+            // nothing retries it again.
+            errorMsg = AiError::make(
+                UiText::translate("AiClient",
+                                  "Rate limit reached for %1. Please wait a moment and try again - "
+                                  "if it keeps happening, check your provider quota or switch model.")
+                    .arg(providerDisplayName(_provider)),
+                UiErrorKind::Quota);
             retriable = true;
             baseDelayMs = 2000;
         } else if (statusCode == 408 || statusCode == 425 || statusCode == 500
@@ -1499,16 +1525,24 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
                 // retriable = false so OUR blind retry stays out of it;
                 // AgentRunner still retries, but with a corrective hint that
                 // actually changes the model's behaviour.
-                errorMsg = tr("The model produced a tool call that %1 could not parse - "
-                              "usually because one call tried to write too much and ran out "
-                              "of context. Ask for a smaller step (one track, a few bars at "
-                              "a time), or give the model a larger context window. "
-                              "Server said: %2")
-                               .arg(providerDisplayName(_provider), apiErrorMessage.left(300));
+                errorMsg = AiError::make(
+                    UiText::translate("AiClient",
+                                      "The model produced a tool call that %1 could not parse - "
+                                      "usually because one call tried to write too much and ran out "
+                                      "of context. Ask for a smaller step (one track, a few bars at "
+                                      "a time), or give the model a larger context window. "
+                                      "Server said: %2")
+                        .arg(providerDisplayName(_provider))
+                        .arg(apiErrorMessage.left(300)),
+                    UiErrorKind::ToolCallCutOff, 0, apiErrorMessage.left(300));
                 retriable = false;
             } else {
-                errorMsg = tr("%1 is busy or temporarily unavailable (HTTP %2). Please try again in a moment.")
-                               .arg(providerDisplayName(_provider)).arg(statusCode);
+                errorMsg = AiError::http(
+                    UiText::translate("AiClient",
+                                      "%1 is busy or temporarily unavailable (HTTP %2). Please try again in a moment.")
+                        .arg(providerDisplayName(_provider))
+                        .arg(statusCode),
+                    statusCode);
                 retriable = true;
                 baseDelayMs = 1000;
             }
@@ -1517,12 +1551,19 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
             if (_provider == QStringLiteral("ollama")) {
                 // Phase 26.1: local server, not the internet. Point at the real
                 // cause instead of the generic "check your connection".
-                errorMsg = tr("Can't reach the Ollama server at %1. Is Ollama installed and "
-                              "running? Start it (run \"ollama serve\" or launch the Ollama app), "
-                              "then try again. See the manual for local-AI setup.")
-                               .arg(redactForOutput(_apiBaseUrl));
+                // A local server that is not running: a repeat cannot help.
+                errorMsg = AiError::make(
+                    UiText::translate("AiClient",
+                                      "Can't reach the Ollama server at %1. Is Ollama installed and "
+                                      "running? Start it (run \"ollama serve\" or launch the Ollama app), "
+                                      "then try again. See the manual for local-AI setup.")
+                        .arg(redactForOutput(_apiBaseUrl)),
+                    UiErrorKind::Network).asTerminal();
             } else {
-                errorMsg = tr("Unable to connect to the API. Please check your internet connection.");
+                errorMsg = AiError::make(
+                    UiText::translate("AiClient",
+                                      "Unable to connect to the API. Please check your internet connection."),
+                    UiErrorKind::Network);
             }
         } else if (_useAnthropicApi && statusCode >= 400) {
             // Claude's error body names the cause (an unknown model, a
@@ -1535,15 +1576,19 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
                     reply->error() == QNetworkReply::TemporaryNetworkFailureError ||
                     reply->error() == QNetworkReply::ProxyTimeoutError)) {
             // Transient network blip with no HTTP status - worth a couple of retries.
-            errorMsg = tr("Network hiccup talking to %1. Please try again.")
-                           .arg(providerDisplayName(_provider));
+            errorMsg = AiError::make(
+                UiText::translate("AiClient", "Network hiccup talking to %1. Please try again.")
+                    .arg(providerDisplayName(_provider)),
+                UiErrorKind::Network);
             retriable = true;
             baseDelayMs = 1000;
         } else {
             // H1: errorString() quotes the full request URL, which carries the
             // key for Gemini and for any key-in-query custom endpoint.
-            errorMsg = tr("API error (HTTP %1): %2").arg(statusCode)
-                           .arg(redactForOutput(reply->errorString()));
+            const QString qtWords = redactForOutput(reply->errorString());
+            errorMsg = AiError::http(
+                UiText::translate("AiClient", "API error (HTTP %1): %2").arg(statusCode).arg(qtWords),
+                statusCode, qtWords);
         }
 
         // Retry transient errors with backoff. Honor the provider's Retry-After
@@ -1589,14 +1634,18 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
         // if a rate-limit told us how long, fold it into the message so the user
         // understands it's their provider account's limit, not an app bug.
         if (rateLimited && retryAfterMs > 0) {
-            errorMsg = tr("Rate limit reached for %1. Try again in about %2 s - this is your "
-                          "provider account's limit, not a bug. Check your quota or switch model "
-                          "if it persists.")
-                           .arg(providerDisplayName(_provider)).arg((retryAfterMs + 999) / 1000);
+            errorMsg = AiError::make(
+                UiText::translate("AiClient",
+                                  "Rate limit reached for %1. Try again in about %2 s - this is your "
+                                  "provider account's limit, not a bug. Check your quota or switch model "
+                                  "if it persists.")
+                    .arg(providerDisplayName(_provider))
+                    .arg((retryAfterMs + 999) / 1000),
+                UiErrorKind::Quota);
         }
 
         if (_isTestRequest) {
-            emit connectionTestResult(false, errorMsg);
+            emit connectionTestResult(false, errorMsg.message.display());
         } else {
             emit errorOccurred(errorMsg);
         }
@@ -1607,9 +1656,10 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
 
     QJsonDocument doc = QJsonDocument::fromJson(responseData);
     if (doc.isNull() || !doc.isObject()) {
-        QString msg = tr("Invalid response from API.");
+        const AiError msg = AiError::make(UiText::translate("AiClient", "Invalid response from API."),
+                                          UiErrorKind::Other);
         if (_isTestRequest) {
-            emit connectionTestResult(false, msg);
+            emit connectionTestResult(false, msg.message.display());
         } else {
             emit errorOccurred(msg);
         }
@@ -1677,9 +1727,12 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
             return;
         }
         if (claude.text.isEmpty() && claude.toolCalls == 0) {
-            emit errorOccurred(tr("Claude ended without output (stop_reason=%1) - "
+            emit errorOccurred(AiError::make(
+                UiText::translate("AiClient",
+                                  "Claude ended without output (stop_reason=%1) - "
                                   "the model returned no text and no tool call.")
-                                   .arg(claude.stopReason));
+                    .arg(claude.stopReason),
+                UiErrorKind::EmptyAnswer, 0, claude.stopReason));
             reply->deleteLater();
             return;
         }
@@ -1723,7 +1776,8 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
     // Extract assistant message content
     QJsonArray choices = responseObj[QStringLiteral("choices")].toArray();
     if (choices.isEmpty()) {
-        emit errorOccurred(tr("Empty response from API."));
+        emit errorOccurred(AiError::make(UiText::translate("AiClient", "Empty response from API."),
+                                         UiErrorKind::EmptyAnswer));
         reply->deleteLater();
         return;
     }
@@ -1740,13 +1794,19 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
                    .arg(content.size())
                    .arg(content.left(500)));
         if (_hasToolsInRequest) {
-            emit errorOccurred(tr("Response was truncated (output token limit reached). "
+            emit errorOccurred(AiError::make(
+                UiText::translate("AiClient",
+                                  "Response was truncated (output token limit reached). "
                                   "Try a simpler request, reduce the number of tracks/measures, "
-                                  "or increase the token limit in Settings."));
+                                  "or increase the token limit in Settings."),
+                UiErrorKind::Truncated));
         } else {
-            emit errorOccurred(tr("Response was truncated (output token limit reached). "
+            emit errorOccurred(AiError::make(
+                UiText::translate("AiClient",
+                                  "Response was truncated (output token limit reached). "
                                   "This request may be too complex for Simple mode. "
-                                  "Switch to Agent mode for large compositions."));
+                                  "Switch to Agent mode for large compositions."),
+                UiErrorKind::Truncated));
         }
         reply->deleteLater();
         return;
@@ -1989,9 +2049,21 @@ void AiClient::emitStreamTransferTimeout()
         _userCancelled = false;
         return;
     }
-    emit errorOccurred(tr("Request timed out - no more data arrived from the server. "
+    emit errorOccurred(AiError::make(
+        UiText::translate("AiClient",
+                          "Request timed out - no more data arrived from the server. "
                           "With a local model the answer may simply need longer than the "
-                          "current limit; with a remote provider the connection dropped."));
+                          "current limit; with a remote provider the connection dropped."),
+        UiErrorKind::Timeout));
+}
+
+// The HTTP status a fallback reason names ("HTTP 503", "Claude HTTP 529") - a
+// code string of this file, never a shown text; 0 when it names none.
+static int statusInFallbackReason(const QString &reason)
+{
+    static const QRegularExpression re(QStringLiteral("HTTP (\\d{3})$"));
+    const QRegularExpressionMatch m = re.match(reason);
+    return m.hasMatch() ? m.captured(1).toInt() : 0;
 }
 
 int AiClient::requestTimeoutMs(bool longThinking) const
@@ -2117,9 +2189,12 @@ bool AiClient::tryStreamingFallback(const QString &reason, bool transient)
     // returning without one would leave the UI waiting forever.
     if (isChatGptProvider(_provider) || isChatGptProvider(_streamRetryProvider)) {
         clearStreamingRetryContext();
-        emit errorOccurred(tr("Streaming failed (%1) and the AI connection changed to the "
+        emit errorOccurred(AiError::make(
+            UiText::translate("AiClient",
+                              "Streaming failed (%1) and the AI connection changed to the "
                               "ChatGPT plan meanwhile. Please send the request again.")
-                               .arg(reason));
+                .arg(reason),
+            UiErrorKind::Network, statusInFallbackReason(reason)));
         return true;
     }
     // Snapshot + clear context BEFORE re-dispatching: the non-streaming send
@@ -2142,9 +2217,12 @@ bool AiClient::tryStreamingFallback(const QString &reason, bool transient)
         // header is built from the current settings. Another provider
         // confirmed in Settings meanwhile would send its key to the old
         // endpoint - end the request instead of re-posting it.
-        emit errorOccurred(tr("Streaming failed (%1) and the AI connection settings "
+        emit errorOccurred(AiError::make(
+            UiText::translate("AiClient",
+                              "Streaming failed (%1) and the AI connection settings "
                               "changed meanwhile. Please send the request again.")
-                               .arg(reason));
+                .arg(reason),
+            UiErrorKind::Network, statusInFallbackReason(reason)));
         return true;
     }
     emit retrying(tr("Streaming failed (%1) — retrying without streaming…").arg(reason));
@@ -2226,11 +2304,11 @@ void AiClient::sendStreamingMessages(const QJsonArray &messages, const QJsonArra
     }
 
     if (!isConfigured()) {
-        emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
+        emit errorOccurred(noApiKeyError());
         return;
     }
     if (_currentReply) {
-        emit errorOccurred(tr("A request is already in progress."));
+        emit errorOccurred(requestInProgressError());
         return;
     }
 
@@ -2349,8 +2427,11 @@ void AiClient::sendStreamingMessages(const QJsonArray &messages, const QJsonArra
                 tryStreamingFallback(QStringLiteral("HTTP %1").arg(statusCode), isTransientHttpStatus(statusCode));
                 return;
             }
-            emit errorOccurred(tr("Streaming error (HTTP %1): %2 %3")
-                .arg(statusCode).arg(redactForOutput(reply->errorString()), detail));
+            const QString qtWords = redactForOutput(reply->errorString());
+            emit errorOccurred(AiError::http(
+                UiText::translate("AiClient", "Streaming error (HTTP %1): %2 %3")
+                    .arg(statusCode).arg(qtWords).arg(detail),
+                statusCode, qtWords + QLatin1Char(' ') + detail));
             _streamHasTools = false;
             _streamToolCalls.clear();
             clearStreamingRetryContext();
@@ -2460,11 +2541,11 @@ void AiClient::sendStreamingRequest(const QString &systemPrompt,
     }
 
     if (!isConfigured()) {
-        emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
+        emit errorOccurred(noApiKeyError());
         return;
     }
     if (_currentReply) {
-        emit errorOccurred(tr("A request is already in progress."));
+        emit errorOccurred(requestInProgressError());
         return;
     }
 
@@ -2613,8 +2694,10 @@ void AiClient::sendStreamingRequest(const QString &systemPrompt,
                 tryStreamingFallback(QStringLiteral("HTTP %1").arg(statusCode), isTransientHttpStatus(statusCode));
                 return;
             }
-            emit errorOccurred(tr("Streaming error (HTTP %1): %2").arg(statusCode)
-                                   .arg(redactForOutput(reply->errorString())));
+            const QString qtWords = redactForOutput(reply->errorString());
+            emit errorOccurred(AiError::http(
+                UiText::translate("AiClient", "Streaming error (HTTP %1): %2").arg(statusCode).arg(qtWords),
+                statusCode, qtWords));
             clearStreamingRetryContext();
             reply->deleteLater();
             return;
@@ -3143,11 +3226,11 @@ void AiClient::sendStreamingMessagesResponses(const QJsonArray &messages,
                                               const QJsonArray &tools)
 {
     if (!isConfigured()) {
-        emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
+        emit errorOccurred(noApiKeyError());
         return;
     }
     if (_currentReply) {
-        emit errorOccurred(tr("A request is already in progress."));
+        emit errorOccurred(requestInProgressError());
         return;
     }
 
@@ -3313,8 +3396,11 @@ void AiClient::sendStreamingMessagesResponses(const QJsonArray &messages,
                 tryStreamingFallback(QStringLiteral("Responses HTTP %1").arg(statusCode), isTransientHttpStatus(statusCode));
                 return;
             }
-            emit errorOccurred(tr("Streaming error (HTTP %1): %2 %3")
-                .arg(statusCode).arg(redactForOutput(reply->errorString()), detail));
+            const QString qtWords = redactForOutput(reply->errorString());
+            emit errorOccurred(AiError::http(
+                UiText::translate("AiClient", "Streaming error (HTTP %1): %2 %3")
+                    .arg(statusCode).arg(qtWords).arg(detail),
+                statusCode, qtWords + QLatin1Char(' ') + detail));
             _streamHasTools = false;
             _streamToolCalls.clear();
             _responsesStreamItems.clear();
@@ -3529,11 +3615,11 @@ void AiClient::sendStreamingMessagesGemini(const QJsonArray &messages,
                                            const QJsonArray &tools)
 {
     if (!isConfigured()) {
-        emit errorOccurred(tr("No API key configured. Please set your API key in Settings."));
+        emit errorOccurred(noApiKeyError());
         return;
     }
     if (_currentReply) {
-        emit errorOccurred(tr("A request is already in progress."));
+        emit errorOccurred(requestInProgressError());
         return;
     }
 
@@ -3713,8 +3799,10 @@ void AiClient::sendStreamingMessagesGemini(const QJsonArray &messages,
                 tryStreamingFallback(QStringLiteral("Gemini HTTP %1").arg(statusCode), isTransientHttpStatus(statusCode));
                 return;
             }
-            emit errorOccurred(tr("Gemini streaming error (HTTP %1): %2\n%3")
-                .arg(statusCode).arg(replyError, detail));
+            emit errorOccurred(AiError::http(
+                UiText::translate("AiClient", "Gemini streaming error (HTTP %1): %2\n%3")
+                    .arg(statusCode).arg(replyError).arg(detail),
+                statusCode, replyError + QLatin1Char('\n') + detail));
             _streamBuffer.clear();
             _streamHasTools = false;
             _streamToolCalls.clear();
@@ -3809,20 +3897,26 @@ void AiClient::sendStreamingMessagesGemini(const QJsonArray &messages,
                 tryStreamingFallback(QStringLiteral("empty Gemini stream (%1)").arg(reason));
                 return;
             }
-            QString hint;
-            if (reason.contains(QStringLiteral("MALFORMED"), Qt::CaseInsensitive))
-                hint = tr(" (Gemini produced an invalid function call — try a different model or simpler prompt)");
-            else if (reason == QStringLiteral("MAX_TOKENS"))
-                hint = tr(" (response cut off — increase max tokens or reduce request size)");
-            else if (reason == QStringLiteral("SAFETY") || reason == QStringLiteral("RECITATION"))
-                hint = tr(" (blocked by Gemini safety filter)");
-            else if (reason == QStringLiteral("STOP") && _streamGeminiThoughtChars == 0
-                     && _thinkingEnabled && isGeminiThinkingModel())
-                hint = tr(" (model spent its budget on hidden thinking — try disabling thinking or lowering reasoning effort)");
-            else if (reason == QStringLiteral("STOP"))
-                hint = tr(" (the model returned no text and no tool call — try rephrasing the prompt)");
-            emit errorOccurred(tr("Gemini ended without output (finishReason=%1)%2")
-                .arg(reason, hint));
+            UiText hint = UiText::verbatim(QString());
+            UiErrorKind kind = UiErrorKind::EmptyAnswer;
+            if (reason.contains(QStringLiteral("MALFORMED"), Qt::CaseInsensitive)) {
+                hint = UiText::translate("AiClient", " (Gemini produced an invalid function call — try a different model or simpler prompt)");
+                kind = UiErrorKind::MalformedToolCall;
+            } else if (reason == QStringLiteral("MAX_TOKENS")) {
+                hint = UiText::translate("AiClient", " (response cut off — increase max tokens or reduce request size)");
+                kind = UiErrorKind::Truncated;
+            } else if (reason == QStringLiteral("SAFETY") || reason == QStringLiteral("RECITATION")) {
+                hint = UiText::translate("AiClient", " (blocked by Gemini safety filter)");
+            } else if (reason == QStringLiteral("STOP") && _streamGeminiThoughtChars == 0
+                       && _thinkingEnabled && isGeminiThinkingModel()) {
+                hint = UiText::translate("AiClient", " (model spent its budget on hidden thinking — try disabling thinking or lowering reasoning effort)");
+            } else if (reason == QStringLiteral("STOP")) {
+                hint = UiText::translate("AiClient", " (the model returned no text and no tool call — try rephrasing the prompt)");
+            }
+            emit errorOccurred(AiError::make(
+                UiText::translate("AiClient", "Gemini ended without output (finishReason=%1)%2")
+                    .arg(reason).arg(hint),
+                kind, 0, reason));
             _streamHasTools = false;
             _streamToolCalls.clear();
             clearStreamingRetryContext();
@@ -4006,22 +4100,28 @@ AnthropicMessages::RequestOptions AiClient::anthropicRequestOptions(bool stream)
     return options;
 }
 
-QString AiClient::anthropicTokenLimitMessage(bool simpleMode)
+AiError AiClient::anthropicTokenLimitMessage(bool simpleMode)
 {
     // Simple mode replays a failed request unchanged (MidiPilotWidget's
     // self-healing retry), and an answer that hit the limit would hit it
-    // again - each time at the price of a full generation. Its text therefore
-    // avoids the words that retry looks for ("truncated", "cut off", "max
-    // tokens"). Agent mode keeps the usual wording: AgentRunner answers it
-    // with a hint to write smaller steps, which changes the next attempt.
+    // again - each time at the price of a full generation. In Simple mode the
+    // failure is therefore terminal. Agent mode keeps it retryable:
+    // AgentRunner answers it with a hint to write smaller steps, which
+    // changes the next attempt.
     if (simpleMode) {
-        return tr("The answer reached the output token limit before it was complete. "
-                  "Ask for less at once, raise or switch off the token limit in Settings, "
-                  "or use Agent mode for large compositions.");
+        return AiError::make(
+                   UiText::translate("AiClient",
+                                     "The answer reached the output token limit before it was complete. "
+                                     "Ask for less at once, raise or switch off the token limit in Settings, "
+                                     "or use Agent mode for large compositions."),
+                   UiErrorKind::Truncated)
+            .asTerminal();
     }
-    return tr("Response was truncated (output token limit reached). "
-              "Try a simpler request, reduce the number of tracks/measures, "
-              "or increase the token limit in Settings.");
+    return AiError::make(UiText::translate("AiClient",
+                                           "Response was truncated (output token limit reached). "
+                                           "Try a simpler request, reduce the number of tracks/measures, "
+                                           "or increase the token limit in Settings."),
+                         UiErrorKind::Truncated);
 }
 
 void AiClient::applyAnthropicHeaders(QNetworkRequest &request, const QJsonObject &body) const
@@ -4135,13 +4235,17 @@ void AiClient::sendStreamingMessagesAnthropic(const QJsonArray &messages,
                 return;
             }
             clearStreamingRetryContext();
-            QString message;
-            if (statusCode == 401)
-                message = tr("Invalid API key. Please check your key in Settings.");
-            else if (statusCode >= 400)
+            AiError message;
+            if (statusCode == 401) {
+                message = AiError::http(
+                    UiText::translate("AiClient", "Invalid API key. Please check your key in Settings."), 401);
+            } else if (statusCode >= 400) {
                 message = AnthropicMessages::httpErrorMessage(statusCode, errorType, errorMessage);
-            else
-                message = tr("Streaming error: %1").arg(redactForOutput(reply->errorString()));
+            } else {
+                const QString qtWords = redactForOutput(reply->errorString());
+                message = AiError::make(UiText::translate("AiClient", "Streaming error: %1").arg(qtWords),
+                                        UiErrorKind::Other, 0, qtWords);
+            }
             emit errorOccurred(message);
             reply->deleteLater();
             return;
@@ -4178,7 +4282,7 @@ void AiClient::sendStreamingMessagesAnthropic(const QJsonArray &messages,
         // A tool call whose arguments did not parse: never run it.
         if (claude.errorType == QStringLiteral("invalid_tool_json")) {
             clearStreamingRetryContext();
-            emit errorOccurred(claude.errorMessage);
+            emit errorOccurred(AiError::make(claude.errorMessage, claude.errorMessage.kind()));
             reply->deleteLater();
             return;
         }
@@ -4199,11 +4303,23 @@ void AiClient::sendStreamingMessagesAnthropic(const QJsonArray &messages,
             if (claude.errorType == QStringLiteral("overloaded_error")) status = 529;
             else if (claude.errorType == QStringLiteral("rate_limit_error")) status = 429;
             else if (claude.errorType == QStringLiteral("api_error")) status = 500;
-            emit errorOccurred(status > 0
-                ? tr("Claude stopped mid-answer (%1, HTTP %2): %3 Please try again.")
-                      .arg(claude.errorType).arg(status).arg(claude.errorMessage)
-                : tr("Claude stopped mid-answer (%1): %2")
-                      .arg(claude.errorType, claude.errorMessage));
+            // The API's own message comes without a kind; a sentence of
+            // AnthropicMessages (the stream ended early) brings its own.
+            const bool apiWords = claude.errorMessage.kind() == UiErrorKind::None;
+            const QString providerWords = apiWords
+                ? claude.errorType + QLatin1Char(' ') + claude.errorMessage.english()
+                : claude.errorType;
+            if (status > 0) {
+                emit errorOccurred(AiError::http(
+                    UiText::translate("AiClient", "Claude stopped mid-answer (%1, HTTP %2): %3 Please try again.")
+                        .arg(claude.errorType).arg(status).arg(claude.errorMessage),
+                    status, providerWords));
+            } else {
+                emit errorOccurred(AiError::make(
+                    UiText::translate("AiClient", "Claude stopped mid-answer (%1): %2")
+                        .arg(claude.errorType).arg(claude.errorMessage),
+                    apiWords ? UiErrorKind::Other : claude.errorMessage.kind(), 0, providerWords));
+            }
             reply->deleteLater();
             return;
         }
@@ -4225,9 +4341,12 @@ void AiClient::sendStreamingMessagesAnthropic(const QJsonArray &messages,
             return;
         }
         if (claude.text.isEmpty() && claude.toolCalls == 0) {
-            emit errorOccurred(tr("Claude ended without output (stop_reason=%1) - "
+            emit errorOccurred(AiError::make(
+                UiText::translate("AiClient",
+                                  "Claude ended without output (stop_reason=%1) - "
                                   "the model returned no text and no tool call.")
-                                   .arg(claude.stopReason));
+                    .arg(claude.stopReason),
+                UiErrorKind::EmptyAnswer, 0, claude.stopReason));
             reply->deleteLater();
             return;
         }
@@ -4344,25 +4463,27 @@ void AiClient::sendChatGpt(const QJsonArray &messages, const QJsonArray &tools,
                            ChatGptEmit mode, bool liveSignals)
 {
     if (_currentReply || _awaitingChatGptToken) {
-        emit errorOccurred(tr("A request is already in progress."));
+        emit errorOccurred(requestInProgressError());
         return;
     }
 
     ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
     if (!cred || !cred->isSignedIn()) {
-        emit errorOccurred(ChatGptResponses::planErrorPrefix()
-                           + tr("not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
+        emit errorOccurred(ChatGptResponses::planError(UiText::translate(
+            "AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")));
         return;
     }
     if (!cred->hasPlanScope()) {
-        emit errorOccurred(ChatGptResponses::planErrorPrefix()
-                           + tr("plan usage was not granted for this sign-in. Grant access "
-                                "in Settings > MidiPilot AI."));
+        emit errorOccurred(ChatGptResponses::planError(UiText::translate(
+            "AiClient", "plan usage was not granted for this sign-in. Grant access "
+                        "in Settings > MidiPilot AI.")));
         return;
     }
     if (_model.trimmed().isEmpty()) {
-        emit errorOccurred(tr("No model selected for the ChatGPT plan. Pick one of your "
-                              "plan's models in Settings > MidiPilot AI."));
+        emit errorOccurred(AiError::make(
+            UiText::translate("AiClient", "No model selected for the ChatGPT plan. Pick one of your "
+                                          "plan's models in Settings > MidiPilot AI."),
+            UiErrorKind::Other));
         return;
     }
     if (cred->planPaused()) {
@@ -4373,7 +4494,7 @@ void AiClient::sendChatGpt(const QJsonArray &messages, const QJsonArray &tools,
                               QStringLiteral("subscription_sharing_usage_limit_exceeded")}});
         logApi(QStringLiteral("[CHATGPT-PAUSED] plan paused after the usage limit - not sent"));
         emit planEvent(static_cast<int>(ChatGpt::PlanEvent::LimitReached), QStringLiteral("paused"));
-        emit errorOccurred(limit.userText);
+        emit errorOccurred(limit.error);
         return;
     }
 
@@ -4420,8 +4541,8 @@ void AiClient::requestChatGptToken()
 {
     ChatGpt::CredentialProvider *cred = ChatGpt::credentials();
     if (!cred) {
-        failChatGpt(ChatGptResponses::planErrorPrefix()
-                    + tr("not signed in. Sign in with ChatGPT in Settings > MidiPilot AI."));
+        failChatGpt(ChatGptResponses::planError(UiText::translate(
+            "AiClient", "not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")));
         return;
     }
     const quint64 gen = _cg.generation;
@@ -4436,16 +4557,21 @@ void AiClient::requestChatGptToken()
             logApi(QStringLiteral("[CHATGPT-TOKEN] no access token (reauth=%1)")
                        .arg(result.reauthRequired ? QStringLiteral("yes") : QStringLiteral("no")));
             if (result.reauthRequired) {
-                failChatGpt(ChatGptResponses::planErrorPrefix()
-                                + tr("your sign-in has expired. Sign in again in Settings > "
-                                     "MidiPilot AI."),
+                failChatGpt(ChatGptResponses::planError(UiText::translate(
+                                "AiClient", "your sign-in has expired. Sign in again in Settings > "
+                                            "MidiPilot AI.")),
                             static_cast<int>(ChatGpt::PlanEvent::ReauthRequired),
                             QStringLiteral("token"));
+            } else if (result.error.isEmpty()) {
+                failChatGpt(AiError::make(
+                    UiText::translate("AiClient", "Couldn't reach the ChatGPT sign-in service. Please check "
+                                                  "your internet connection."),
+                    UiErrorKind::Network));
             } else {
-                failChatGpt(result.error.isEmpty()
-                                ? tr("Couldn't reach the ChatGPT sign-in service. Please check "
-                                     "your internet connection.")
-                                : result.error);
+                // The credential provider sets the kind where it detects the failure.
+                const UiErrorKind kind = result.error.kind() == UiErrorKind::None
+                    ? UiErrorKind::Other : result.error.kind();
+                failChatGpt(AiError::make(result.error, kind, result.error.httpStatus()));
             }
             return;
         }
@@ -4626,7 +4752,8 @@ void AiClient::onChatGptFinished(QNetworkReply *sentReply)
         const QJsonDocument errDoc = QJsonDocument::fromJson(raw.trimmed());
         if (errDoc.isObject())
             errorBody = errDoc.object();
-        const ChatGptResponses::ErrorInfo info = ChatGptResponses::classify(status, errorBody);
+        const ChatGptResponses::ErrorInfo info =
+            ChatGptResponses::classify(status, redactedErrorObject(errorBody));
         logApi(QStringLiteral("[CHATGPT-ERR] http=%1 error_code=%2 param=%3 body=%4")
                    .arg(status)
                    .arg(redactForOutput(info.code), redactForOutput(info.param),
@@ -4638,8 +4765,11 @@ void AiClient::onChatGptFinished(QNetworkReply *sentReply)
         // Redirects are not followed (the bearer must stay on the API host),
         // and the API does not redirect: report it, never retry it.
         logApi(QStringLiteral("[CHATGPT-ERR] http=%1 redirect not followed").arg(status));
-        failChatGpt(tr("The ChatGPT plan API answered with an unexpected redirect (HTTP %1). "
-                       "The request was not sent on.").arg(status));
+        failChatGpt(AiError::http(
+            UiText::translate("AiClient", "The ChatGPT plan API answered with an unexpected redirect (HTTP %1). "
+                                          "The request was not sent on.")
+                .arg(status),
+            status));
         return;
     }
 
@@ -4652,7 +4782,7 @@ void AiClient::onChatGptFinished(QNetworkReply *sentReply)
         if (sawOutput) {
             // Text or a tool call may already be on screen: the agent loop or
             // MidiPilot's self-heal decide about a replay, not this client.
-            failChatGpt(ChatGptResponses::interruptedText());
+            failChatGpt(ChatGptResponses::interruptedError());
             return;
         }
         const bool transientNet = netError == QNetworkReply::TimeoutError
@@ -4664,11 +4794,15 @@ void AiClient::onChatGptFinished(QNetworkReply *sentReply)
             return;
         if (netError == QNetworkReply::HostNotFoundError
             || netError == QNetworkReply::ConnectionRefusedError) {
-            failChatGpt(tr("Unable to connect to the ChatGPT plan API. Please check your "
-                           "internet connection."));
+            failChatGpt(AiError::make(
+                UiText::translate("AiClient", "Unable to connect to the ChatGPT plan API. Please check your "
+                                              "internet connection."),
+                UiErrorKind::Network));
         } else {
-            failChatGpt(tr("Network error talking to the ChatGPT plan API: %1")
-                            .arg(redactForOutput(netErrorString)));
+            const QString qtWords = redactForOutput(netErrorString);
+            failChatGpt(AiError::make(
+                UiText::translate("AiClient", "Network error talking to the ChatGPT plan API: %1").arg(qtWords),
+                UiErrorKind::Network, 0, qtWords));
         }
         return;
     }
@@ -4698,32 +4832,40 @@ void AiClient::onChatGptFinished(QNetworkReply *sentReply)
         e[QStringLiteral("message")] = r.failureMessage;
         if (!r.failureParam.isEmpty())
             e[QStringLiteral("param")] = r.failureParam;
-        handleChatGptError(ChatGptResponses::classify(0, e), -1, sawOutput);
+        handleChatGptError(ChatGptResponses::classify(0, redactedErrorObject(e)), -1, sawOutput);
         return;
     }
     if (r.incomplete) {
-        QString text;
-        if (r.incompleteReason == QStringLiteral("max_output_tokens"))
-            text = anthropicTokenLimitMessage(!_cg.hasTools);
-        else if (r.incompleteReason == QStringLiteral("content_filter"))
-            text = tr("The model stopped its answer (content filter).");
-        else
-            text = tr("The ChatGPT plan answer ended incomplete (%1).")
-                       .arg(r.incompleteReason.isEmpty() ? tr("no reason given")
-                                                         : r.incompleteReason);
-        failChatGpt(text);
+        AiError error;
+        if (r.incompleteReason == QStringLiteral("max_output_tokens")) {
+            error = anthropicTokenLimitMessage(!_cg.hasTools);
+        } else if (r.incompleteReason == QStringLiteral("content_filter")) {
+            error = AiError::make(
+                UiText::translate("AiClient", "The model stopped its answer (content filter)."),
+                UiErrorKind::Other);
+        } else {
+            const QString reason = redactForOutput(r.incompleteReason);
+            error = AiError::make(
+                UiText::translate("AiClient", "The ChatGPT plan answer ended incomplete (%1).")
+                    .arg(reason.isEmpty() ? UiText::translate("AiClient", "no reason given")
+                                          : UiText::verbatim(reason)),
+                UiErrorKind::Other, 0, reason);
+        }
+        failChatGpt(error);
         return;
     }
     if (!r.completed) {
         // Neither completed nor failed: the connection closed early.
         if (!sawOutput && scheduleChatGptRetry(1000, -1, QStringLiteral("interrupted")))
             return;
-        failChatGpt(ChatGptResponses::interruptedText());
+        failChatGpt(ChatGptResponses::interruptedError());
         return;
     }
     if (r.text.isEmpty() && r.toolCalls == 0) {
-        failChatGpt(tr("The ChatGPT plan answer ended without output - the model returned "
-                       "no text and no tool call."));
+        failChatGpt(AiError::make(
+            UiText::translate("AiClient", "The ChatGPT plan answer ended without output - the model returned "
+                                          "no text and no tool call."),
+            UiErrorKind::EmptyAnswer));
         return;
     }
 
@@ -4782,7 +4924,7 @@ void AiClient::handleChatGptError(const ChatGptResponses::ErrorInfo &info, int r
         }
         if (cred)
             cred->reportPlanEvent(ChatGpt::PlanEvent::ReauthRequired, QStringLiteral("401"));
-        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::ReauthRequired),
+        failChatGpt(info.error, static_cast<int>(ChatGpt::PlanEvent::ReauthRequired),
                     QStringLiteral("401"));
         return;
 
@@ -4798,7 +4940,7 @@ void AiClient::handleChatGptError(const ChatGptResponses::ErrorInfo &info, int r
         }
         if (cred)
             cred->reportPlanEvent(ChatGpt::PlanEvent::Unsupported, info.param);
-        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::Unsupported), info.param);
+        failChatGpt(info.error, static_cast<int>(ChatGpt::PlanEvent::Unsupported), info.param);
         return;
 
     case Kind::PlanLimit:
@@ -4810,13 +4952,13 @@ void AiClient::handleChatGptError(const ChatGptResponses::ErrorInfo &info, int r
             cred->reportPlanEvent(ChatGpt::PlanEvent::LimitReached, info.code);
             cred->setPlanPaused(true);
         }
-        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::LimitReached), info.code);
+        failChatGpt(info.error, static_cast<int>(ChatGpt::PlanEvent::LimitReached), info.code);
         return;
 
     case Kind::NotEligible:
         if (cred)
             cred->reportPlanEvent(ChatGpt::PlanEvent::NotEligible, info.code);
-        failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::NotEligible), info.code);
+        failChatGpt(info.error, static_cast<int>(ChatGpt::PlanEvent::NotEligible), info.code);
         return;
 
     case Kind::PlanUnavailable:
@@ -4827,10 +4969,10 @@ void AiClient::handleChatGptError(const ChatGptResponses::ErrorInfo &info, int r
         if (info.kind == Kind::PlanUnavailable) {
             if (cred)
                 cred->reportPlanEvent(ChatGpt::PlanEvent::Unavailable, info.code);
-            failChatGpt(info.userText, static_cast<int>(ChatGpt::PlanEvent::Unavailable), info.code);
+            failChatGpt(info.error, static_cast<int>(ChatGpt::PlanEvent::Unavailable), info.code);
             return;
         }
-        failChatGpt(info.userText);
+        failChatGpt(info.error);
         return;
 
     case Kind::Interrupted:
@@ -4838,7 +4980,7 @@ void AiClient::handleChatGptError(const ChatGptResponses::ErrorInfo &info, int r
     case Kind::Other:
         break;
     }
-    failChatGpt(info.userText);
+    failChatGpt(info.error);
 }
 
 bool AiClient::scheduleChatGptRetry(int baseDelayMs, int retryAfterMs, const QString &why)
@@ -4873,17 +5015,34 @@ bool AiClient::scheduleChatGptRetry(int baseDelayMs, int retryAfterMs, const QSt
     return true;
 }
 
-void AiClient::failChatGpt(const QString &message, int planEventKind, const QString &detail)
+void AiClient::failChatGpt(const AiError &error, int planEventKind, const QString &detail)
 {
     // Reset BEFORE emitting: a receiver may send the next request at once.
     _cg = ChatGptRequest();
     _awaitingChatGptToken = false;
     _streamHasTools = false;
-    const QString text = redactForOutput(message);
-    logApi(QStringLiteral("[CHATGPT-FAIL] ") + text);
+    // The texts the error quotes were redacted where they came in
+    // (redactedErrorObject(), the network error text, the finish reason).
+    logApi(QStringLiteral("[CHATGPT-FAIL] ") + redactForOutput(error.message.english()));
     if (planEventKind >= 0)
         emit planEvent(planEventKind, redactForOutput(detail));
-    emit errorOccurred(text);
+    emit errorOccurred(error);
+}
+
+QJsonObject AiClient::redactedErrorObject(const QJsonObject &errorBody) const
+{
+    auto redactFields = [this](QJsonObject object) {
+        for (const char *field : {"message", "code", "param", "type"}) {
+            const QString key = QLatin1String(field);
+            if (object.value(key).isString())
+                object[key] = redactForOutput(object.value(key).toString());
+        }
+        return object;
+    };
+    QJsonObject out = redactFields(errorBody);
+    if (out.value(QStringLiteral("error")).isObject())
+        out[QStringLiteral("error")] = redactFields(out.value(QStringLiteral("error")).toObject());
+    return out;
 }
 
 void AiClient::onChatGptSignedOut()
@@ -4895,12 +5054,12 @@ void AiClient::onChatGptSignedOut()
     const bool wasTest = _isTestRequest && !_cg.active;
     cancelRequest();
     logApi(QStringLiteral("[CHATGPT-SIGNOUT] request stopped - signed out"));
-    // The prefix marks the error as terminal: nothing retries it.
+    // A plan error: terminal, nothing retries it.
     if (wasTest)
         emit connectionTestResult(false, tr("Signed out of ChatGPT - the test was stopped."));
     else
-        emit errorOccurred(ChatGptResponses::planErrorPrefix()
-                           + tr("the request was stopped because you signed out of ChatGPT."));
+        emit errorOccurred(ChatGptResponses::planError(UiText::translate(
+            "AiClient", "the request was stopped because you signed out of ChatGPT.")));
 }
 
 void AiClient::chatGptTestConnection()
@@ -4934,7 +5093,7 @@ void AiClient::chatGptTestConnection()
             emit connectionTestResult(false, result.reauthRequired
                 ? tr("Your ChatGPT sign-in has expired. Sign in again.")
                 : (result.error.isEmpty() ? tr("Couldn't reach the ChatGPT sign-in service.")
-                                          : redactForOutput(result.error)));
+                                          : redactForOutput(result.error.display())));
             return;
         }
         chatGptProbeModels(result.accessToken, false);
@@ -5001,10 +5160,11 @@ void AiClient::chatGptProbeModels(const QString &accessToken, bool after401)
             const QJsonDocument doc = QJsonDocument::fromJson(body);
             if (doc.isObject())
                 errorBody = doc.object();
-            const ChatGptResponses::ErrorInfo info = ChatGptResponses::classify(status, errorBody);
+            const ChatGptResponses::ErrorInfo info =
+                ChatGptResponses::classify(status, redactedErrorObject(errorBody));
             logApi(QStringLiteral("[CHATGPT-TEST] http=%1 error_code=%2")
                        .arg(status).arg(redactForOutput(info.code)));
-            emit connectionTestResult(false, redactForOutput(info.userText));
+            emit connectionTestResult(false, redactForOutput(info.error.message.display()));
             return;
         }
         if (status >= 300) {

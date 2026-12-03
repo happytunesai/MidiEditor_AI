@@ -753,6 +753,7 @@ add_test(NAME ModelFavorites COMMAND test_model_favorites)
 add_executable(test_model_list_fetcher
     test_model_list_fetcher.cpp
     ../src/ai/ModelListFetcher.cpp
+    ../src/UiText.cpp # the sign-in's TokenResult::error
 )
 target_include_directories(test_model_list_fetcher PRIVATE ../src/ai)
 target_link_libraries(test_model_list_fetcher PRIVATE
@@ -859,6 +860,7 @@ add_executable(test_agent_runner_state
     ../src/ai/AgentRunner.cpp
     ../src/ai/AgentToolPolicy.cpp
     ../src/AppPaths.cpp # Phase 45: AgentRunner's API-log path
+    ../src/UiText.cpp # errors carry their kind (AiError)
 )
 target_include_directories(test_agent_runner_state PRIVATE ../src/ai)
 target_link_libraries(test_agent_runner_state PRIVATE
@@ -890,6 +892,7 @@ add_executable(test_provider_matrix
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
     ../src/AppPaths.cpp # Phase 45: AiClient's API-log path
+    ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
 )
 target_include_directories(test_provider_matrix PRIVATE ../src/ai)
 target_link_libraries(test_provider_matrix PRIVATE
@@ -922,6 +925,7 @@ add_executable(test_streaming_fallback
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
     ../src/AppPaths.cpp # Phase 45: AiClient's API-log path
+    ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
 )
 target_include_directories(test_streaming_fallback PRIVATE ../src/ai)
 target_link_libraries(test_streaming_fallback PRIVATE
@@ -2133,6 +2137,7 @@ add_executable(test_anthropic_messages
     test_anthropic_messages.cpp
     ../src/ai/AnthropicMessages.cpp
     ../src/ai/ChatAttachments.cpp
+    ../src/UiText.cpp
 )
 target_link_libraries(test_anthropic_messages PRIVATE
     Qt6::Core
@@ -2154,6 +2159,7 @@ add_executable(test_chatgpt_responses
     test_chatgpt_responses.cpp
     ../src/ai/ChatGptResponses.cpp
     ../src/ai/ChatAttachments.cpp
+    ../src/UiText.cpp
 )
 target_include_directories(test_chatgpt_responses PRIVATE ../src/ai)
 target_link_libraries(test_chatgpt_responses PRIVATE
@@ -2727,6 +2733,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
         ../src/ai/ChatAttachments.cpp
+        ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
         ../src/ai/ModelListCache.cpp
         ../src/ai/ModelFavorites.cpp
         ../src/ai/ProviderProfileStore.cpp
@@ -2833,6 +2840,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
         ../src/ai/ChatAttachments.cpp
+        ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
         ../src/ai/ModelListCache.cpp
         ../src/ai/ModelFavorites.cpp
         ../src/ai/ProviderProfileStore.cpp

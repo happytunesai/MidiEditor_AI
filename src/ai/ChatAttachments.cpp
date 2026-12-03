@@ -486,13 +486,8 @@ QJsonValue withoutImageAndFileParts(const QJsonValue &content,
     return text;
 }
 
-bool isContentRefusal(const QString &error) {
-    static const QRegularExpression re(QStringLiteral("HTTP (\\d{3})"));
-    const QRegularExpressionMatch m = re.match(error);
-    if (!m.hasMatch())
-        return false;
-    const int code = m.captured(1).toInt();
-    return code == 400 || code == 413 || code == 415 || code == 422;
+bool isContentRefusal(int httpStatus) {
+    return httpStatus == 400 || httpStatus == 413 || httpStatus == 415 || httpStatus == 422;
 }
 
 int estimateTokens(const QJsonValue &content) {

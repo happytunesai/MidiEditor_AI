@@ -319,7 +319,7 @@ void ModelFavoritesDialog::refreshChatGptTab(const Tab &tab)
     cred->requestAccessToken(this, [this, scope](const ChatGpt::TokenResult &result) {
         if (result.accessToken.isEmpty()) {
             _fetchInFlight = false;
-            QString why = result.error;
+            QString why = result.error.display();
             if (why.isEmpty())
                 why = result.reauthRequired
                           ? tr("your ChatGPT sign-in has expired - sign in again in Settings.")

@@ -34,6 +34,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "AiError.h"
+
 namespace ChatGptResponses {
 
 /// The namespace MidiEditor AI's function tools are grouped under.
@@ -169,24 +171,35 @@ enum class ErrorKind {
 
 struct ErrorInfo {
     ErrorKind kind = ErrorKind::Other;
-    QString userText;       ///< terminal plan texts start with planErrorPrefix()
+    /// What the chat shows, with the UiErrorKind the retry classifiers decide
+    /// on: PlanError (terminal) for the usage limit, not eligible, an
+    /// unsupported capability and an expired sign-in; Quota for a rate limit
+    /// and unavailable plan usage; HttpStatus for a busy service or another
+    /// HTTP error (the server's message as the provider's words).
+    AiError error;
     bool retriable = false;
     int baseDelayMs = 0;
     QString param;          ///< error.param (Unsupported)
     QString code;           ///< error.code as sent
 };
 
-/// Prefix of every text after which retrying the same request cannot help
-/// (AiClient::errorIsTerminalPlanError checks for it).
+/// The words every plan error's sentence starts with. Shown text only: that a
+/// failure is a plan error is its kind (UiErrorKind::PlanError).
 inline QString planErrorPrefix() { return QStringLiteral("ChatGPT plan - "); }
+
+/// A plan error: planErrorPrefix() followed by \a sentence, kind PlanError.
+inline AiError planError(const UiText &sentence)
+{
+    return AiError::planError(AiErrors::concatenated(UiText::verbatim(planErrorPrefix()), sentence));
+}
 
 /// Maps an HTTP error (status + the body's "error" object, or the whole body)
 /// or a mid-stream failure (status 0 + the response's "error" object).
 ErrorInfo classify(int httpStatus, const QJsonObject &errorObj);
 
-/// The text for a stream that ended before response.completed. Contains
-/// "connection", so the existing self-heal retries treat it as transient.
-QString interruptedText();
+/// The error for a stream that ended before response.completed: a dropped
+/// connection (kind Network), which the self-heal retries treat as transient.
+AiError interruptedError();
 
 /// Usage in the Chat Completions shape (prompt_tokens, completion_tokens,
 /// total_tokens, prompt_tokens_details.cached_tokens).

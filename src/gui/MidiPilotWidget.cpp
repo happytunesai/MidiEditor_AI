@@ -676,10 +676,10 @@ MidiPilotWidget::MidiPilotWidget(MainWindow *mainWindow, QWidget *parent)
     connect(_agentRunner, &AgentRunner::errorOccurred, this, &MidiPilotWidget::onAgentError);
     connect(_agentRunner, &AgentRunner::stepLimitReached, this, &MidiPilotWidget::onAgentStepLimitReached);
     connect(_agentRunner, &AgentRunner::agentRetrying, this,
-            [this](int attempt, int maxAttempts, const QString &reason) {
+            [this](int attempt, int maxAttempts, const AiError &reason) {
         // Surface self-healing retries to the user as a system bubble so
         // the chat doesn't look frozen while the agent recovers.
-        QString shortReason = reason;
+        QString shortReason = reason.message.display();
         if (shortReason.length() > 160) shortReason = shortReason.left(157) + QStringLiteral("...");
         addChatBubble(QStringLiteral("system"),
                       QStringLiteral("\u26A0 Agent self-healing retry %1/%2: %3")
@@ -2878,7 +2878,7 @@ void MidiPilotWidget::onStreamFinished(const QString &fullContent, const QJsonOb
     onResponseReceived(fullContent, fullResponse);
 }
 
-void MidiPilotWidget::onErrorOccurred(const QString &errorMessage) {
+void MidiPilotWidget::onErrorOccurred(const AiError &error) {
     // Same stale-flag guard as onResponseReceived (BUG-MIDIPILOT-001):
     // a missed terminal agent signal must not make a real simple-mode
     // error vanish, leaving the UI stuck in "Processing…".
@@ -2897,56 +2897,22 @@ void MidiPilotWidget::onErrorOccurred(const QString &errorMessage) {
         _streamBubble = nullptr;
     }
 
-    // Self-healing retry for simple mode — mirror agent-mode classification.
-    // Recoverable categories: malformed/empty/MAX_TOKENS/network. We retry
-    // by replaying the stashed request with exponential backoff.
-    auto isRetriable = [](const QString &err) {
-        // TOOLJSON-500: simple mode has no corrective-hint machinery, so a
-        // deterministic "could not parse the tool call" error can only be
-        // replayed unchanged - which reproduces it and costs another full
-        // generation. Surface it instead; the message already tells the user
-        // what to ask for.
-        if (AiClient::errorIndicatesUnparsableToolCall(err))
-            return false;
-        // ChatGPT plan limit / not eligible / sign-in expired / unsupported: these
-        // texts mention "429" or similar, but replaying them would only spend more
-        // of the plan (or loop). AiClient already retried the transient plan errors.
-        if (AiClient::errorIsTerminalPlanError(err))
-            return false;
-        QString l = err.toLower();
-        return l.contains(QStringLiteral("malformed"))
-            || l.contains(QStringLiteral("max_tokens"))
-            || l.contains(QStringLiteral("max tokens"))
-            || l.contains(QStringLiteral("cut off"))
-            || l.contains(QStringLiteral("truncated"))
-            || l.contains(QStringLiteral("empty response"))
-            || l.contains(QStringLiteral("ended without output"))
-            || l.contains(QStringLiteral("no text and no tool call"))
-            || l.contains(QStringLiteral("timeout"))
-            || l.contains(QStringLiteral("timed out"))
-            || l.contains(QStringLiteral("connection"))
-            || l.contains(QStringLiteral("network"))
-            || l.contains(QStringLiteral("http 5"))
-            || l.contains(QStringLiteral("500"))
-            || l.contains(QStringLiteral("502"))
-            || l.contains(QStringLiteral("503"))
-            || l.contains(QStringLiteral("504"))
-            || l.contains(QStringLiteral("429"))
-            // OpenRouter routes to a different provider on retry — its
-            // "Provider returned error" / provider_name HTTP 400s are
-            // effectively transient.
-            || l.contains(QStringLiteral("provider returned error"))
-            || l.contains(QStringLiteral("provider_name"))
-            || (l.contains(QStringLiteral("http 400"))
-                && l.contains(QStringLiteral("openrouter")));
-    };
+    // Self-healing retry for simple mode — the agent's classification by kind
+    // (AiErrors::replayable): malformed/empty/token limit/network. We retry by
+    // replaying the stashed request with exponential backoff. Not replayed: a
+    // tool call that did not parse (TOOLJSON-500 - simple mode has no
+    // corrective hint, so a replay reproduces it at the price of another full
+    // generation) and a terminal error (a ChatGPT plan error, whose replay
+    // would only spend more of the plan; AiClient already retried the
+    // transient plan errors).
+    const QString errorMessage = error.message.display();
 
     // A pending message is a string or (with attachments) a part array; a
     // default-constructed value is Null, a cleared one Undefined.
     const bool hasRetryMessage = _lastSimpleMessage.isString() || _lastSimpleMessage.isArray();
     if (hasRetryMessage
         && _simpleRetryCount < _simpleMaxRetries
-        && isRetriable(errorMessage)) {
+        && AiErrors::replayable(error)) {
         _simpleRetryCount++;
         QString shortReason = errorMessage;
         if (shortReason.length() > 160) shortReason = shortReason.left(157) + QStringLiteral("...");
@@ -3016,7 +2982,7 @@ void MidiPilotWidget::onErrorOccurred(const QString &errorMessage) {
     if (_simpleRetryCount > 0)
         surfaced = QStringLiteral("%1 (after %2 retry attempts)").arg(errorMessage).arg(_simpleRetryCount);
     addChatBubble("system", "Error: " + surfaced);
-    dropRefusedAttachments(errorMessage);
+    dropRefusedAttachments(error);
     // ANALYZE-LATCH-001: listeners waiting for the turn's outcome (the
     // playability workbench) must hear the terminal error too, or they wait
     // forever and mis-attribute the NEXT unrelated reply as theirs.
@@ -4354,7 +4320,9 @@ void MidiPilotWidget::onAgentFinished(const QString &finalMessage) {
 #endif
 }
 
-void MidiPilotWidget::onAgentError(const QString &error) {
+void MidiPilotWidget::onAgentError(const AiError &agentError) {
+    // The bubble and the status texts show the error in the display language.
+    const QString error = agentError.message.display();
     _isAgentRunning = false;
     // Phase 28: run aborted/failed - release the origin pin (apply target is
     // scoped separately and already reset).
@@ -4404,7 +4372,7 @@ void MidiPilotWidget::onAgentError(const QString &error) {
     setConnectionControlsEnabled(true);
 
     addChatBubble("system", "Agent error: " + error);
-    dropRefusedAttachments(error);
+    dropRefusedAttachments(agentError);
     // v2.4.0 cross-tab: even an aborted multi-document run has already put
     // undo steps into other tabs' Protocols - same disclosure as the success
     // path so the user can find (and undo) what landed before the error.
@@ -5515,13 +5483,13 @@ void MidiPilotWidget::finalizeTurn(const QString &finalText, const QString &stat
     _turnStreamed = false;
 }
 
-void MidiPilotWidget::dropRefusedAttachments(const QString &error)
+void MidiPilotWidget::dropRefusedAttachments(const AiError &error)
 {
     // The refused message stays in the history that goes out with every later
     // request: a model that cannot read the file (or a request grown too large)
     // would refuse each of them, and the chat - saved that way - could only be
     // abandoned. Its text stays; pictures and files are taken out.
-    if (!ChatAttachments::isContentRefusal(error)) {
+    if (!ChatAttachments::isContentRefusal(error.httpStatus)) {
         return;
     }
     for (int i = _conversationHistory.size() - 1; i >= 0; --i) {

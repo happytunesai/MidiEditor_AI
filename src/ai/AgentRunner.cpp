@@ -521,7 +521,8 @@ void AgentRunner::run(const QString &systemPrompt,
                       MidiPilotWidget *widget)
 {
     if (_running) {
-        emit errorOccurred("Agent is already running.");
+        emit errorOccurred(AiError::make(UiText::verbatim(QStringLiteral("Agent is already running.")),
+                                         UiErrorKind::Other));
         return;
     }
 
@@ -754,7 +755,8 @@ void AgentRunner::cancel()
     // and double-cleanup while we're still inside cancel().
     cleanup();
     _client->cancelRequest();
-    emit errorOccurred("Agent cancelled by user.");
+    emit errorOccurred(AiError::make(UiText::verbatim(QStringLiteral("Agent cancelled by user.")),
+                                     UiErrorKind::Cancelled));
 }
 
 bool AgentRunner::isRunning() const
@@ -849,7 +851,9 @@ void AgentRunner::onApiResponse(const QString &content, const QJsonObject &fullR
     if (choices.isEmpty()) {
         // Treat as a transient empty-response failure and let the retry
         // path handle it (with hint + backoff).
-        onApiError(QStringLiteral("Empty response from API during agent loop."));
+        onApiError(AiError::make(
+            UiText::verbatim(QStringLiteral("Empty response from API during agent loop.")),
+            UiErrorKind::EmptyAnswer));
         return;
     }
 
@@ -882,7 +886,7 @@ void AgentRunner::onApiResponse(const QString &content, const QJsonObject &fullR
     emit finished(content.isEmpty() ? "Done." : content);
 }
 
-void AgentRunner::onApiError(const QString &error)
+void AgentRunner::onApiError(const AiError &error)
 {
     if (!_running) return;
 
@@ -890,14 +894,17 @@ void AgentRunner::onApiError(const QString &error)
     // do tool calling at all (typical OpenRouter HTTP 404 "No endpoints
     // found that support tool use"), retrying makes no sense. Mark the
     // model so the next user request short-circuits with a friendly
-    // bubble, and surface a clear, actionable error now.
-    if (_client && AiClient::errorIndicatesNoToolSupport(error)) {
-        _client->markToolsIncapableForCurrentModel(error);
+    // bubble, and surface a clear, actionable error now. Only the
+    // provider's own words are read, never our sentence around them.
+    if (_client && AiClient::errorIndicatesNoToolSupport(error.providerText)) {
+        _client->markToolsIncapableForCurrentModel(error.message.english());
         cleanup();
-        emit errorOccurred(tr(
-            "Model does not support tool calling — pick a different model in "
-            "Settings → AI, or switch to Simple mode for this request. "
-            "(Provider response: %1)").arg(error.left(240)));
+        emit errorOccurred(error.reworded(
+            UiText::translate("AgentRunner",
+                              "Model does not support tool calling — pick a different model in "
+                              "Settings → AI, or switch to Simple mode for this request. "
+                              "(Provider response: %1)")
+                .arg(error.message.english().left(240))));
         return;
     }
 
@@ -912,7 +919,7 @@ void AgentRunner::onApiError(const QString &error)
         // Inject a corrective hint as a synthetic user message so the
         // assistant sees concrete feedback in its context. We keep it
         // short to avoid bloating prompt tokens.
-        QString hint = hintForRetry(kind, error, _creatorMode);
+        QString hint = hintForRetry(kind, error.message.english(), _creatorMode);
         // Claude gets the state appended by sendNextRequest() and keeps it -
         // repeating it inside the hint would store it twice.
         if (!hint.isEmpty() && !AiClient::isAnthropicProvider(_client->provider()))
@@ -942,65 +949,26 @@ void AgentRunner::onApiError(const QString &error)
     }
 
     cleanup();
-    QString surfaced = error;
-    if (_retryCount > 0)
-        surfaced = tr("%1 (after %2 retry attempts)").arg(error).arg(_retryCount);
-    emit errorOccurred(surfaced);
+    if (_retryCount > 0) {
+        emit errorOccurred(error.reworded(
+            UiText::translate("AgentRunner", "%1 (after %2 retry attempts)")
+                .arg(error.message)
+                .arg(_retryCount)));
+        return;
+    }
+    emit errorOccurred(error);
 }
 
-AgentRunner::RetryKind AgentRunner::classifyError(const QString &error)
+AgentRunner::RetryKind AgentRunner::classifyError(const AiError &error)
 {
-    // FIRST: a ChatGPT plan error that no retry can fix (usage limit, not
-    // eligible, unsupported capability, expired sign-in). Its text may well
-    // carry words the list below retries on, and a silent retry at the plan
-    // limit would only hammer the limit.
-    if (AiClient::errorIsTerminalPlanError(error))
-        return RetryKind::None;
-    const QString lower = error.toLower();
-    // TOOLJSON-500: must be checked BEFORE the generic HTTP-5xx branch below.
-    // A local server rejecting an unparsable tool call answers 500, so the
-    // message used to land in RetryKind::Network - whose hint is deliberately
-    // EMPTY ("transient, just retry silently"). So the one mechanism that
-    // could have rescued the run - the corrective hint fed back as a synthetic
-    // user message - stayed silent, and the retries were guaranteed to fail
-    // the same way. This kind carries a hint that actually changes the next
-    // attempt.
-    if (AiClient::errorIndicatesUnparsableToolCall(error))
-        return RetryKind::ToolCallCutOff;
-    if (lower.contains(QStringLiteral("malformed")))
-        return RetryKind::Malformed;
-    if (lower.contains(QStringLiteral("max_tokens"))
-        || lower.contains(QStringLiteral("max tokens"))
-        || lower.contains(QStringLiteral("cut off"))
-        || lower.contains(QStringLiteral("truncated")))
-        return RetryKind::MaxTokens;
-    if (lower.contains(QStringLiteral("empty response"))
-        || lower.contains(QStringLiteral("ended without output"))
-        || lower.contains(QStringLiteral("no text and no tool call")))
-        return RetryKind::Empty;
-    // Network / transient HTTP errors. We deliberately exclude 4xx auth
-    // errors which are not recoverable by retrying.
-    if (lower.contains(QStringLiteral("timeout"))
-        || lower.contains(QStringLiteral("timed out"))
-        || lower.contains(QStringLiteral("connection"))
-        || lower.contains(QStringLiteral("network"))
-        || lower.contains(QStringLiteral("http 5"))
-        || lower.contains(QStringLiteral("503"))
-        || lower.contains(QStringLiteral("502"))
-        || lower.contains(QStringLiteral("504"))
-        || lower.contains(QStringLiteral("500"))
-        || lower.contains(QStringLiteral("429")))
-        return RetryKind::Network;
-    // OpenRouter-specific: HTTP 400 with "Provider returned error" / a
-    // provider_name in the metadata almost always means a single upstream
-    // provider rejected the request. OpenRouter routes to a different
-    // provider on retry, so this is effectively transient.
-    if (lower.contains(QStringLiteral("provider returned error"))
-        || lower.contains(QStringLiteral("provider_name"))
-        || (lower.contains(QStringLiteral("http 400"))
-            && lower.contains(QStringLiteral("openrouter"))))
-        return RetryKind::Network;
-    return RetryKind::None;
+    // Decided on the kind the client set where it detected the failure (see
+    // AiErrors::retryKind for the order): a terminal error first - a ChatGPT
+    // plan error no retry can fix, where a silent retry would only hammer the
+    // limit - then TOOLJSON-500 before the generic HTTP-5xx branch. A local
+    // server rejecting an unparsable tool call answers 500, and the Network
+    // class has deliberately no hint, so the retries would fail the same way;
+    // ToolCallCutOff carries a hint that changes the next attempt.
+    return AiErrors::retryKind(error);
 }
 
 QString AgentRunner::hintForRetry(RetryKind kind, const QString &rawError, bool creatorMode)
@@ -1183,9 +1151,11 @@ void AgentRunner::continueToolBatch()
 
             if (_repeatedWriteToolCalls >= 2) {
                 cleanup();
-                emit errorOccurred(tr(
-                    "Agent stopped because the model repeated the same write tool call "
-                    "without making progress. Try again with a shorter request or a different model."));
+                emit errorOccurred(AiError::make(
+                    UiText::translate("AgentRunner",
+                                      "Agent stopped because the model repeated the same write tool call "
+                                      "without making progress. Try again with a shorter request or a different model."),
+                    UiErrorKind::Other));
                 return;
             }
 
@@ -1312,10 +1282,12 @@ void AgentRunner::continueToolBatch()
             }
             if (_consecutiveIncompleteWrites >= 2) {
                 cleanup();
-                emit errorOccurred(tr(
-                    "Agent stopped: setup steps were applied but the model did not produce "
-                    "musical notes after repeated attempts. Try a different model "
-                    "(Claude, Gemini, GPT-5.4) or refine the prompt."));
+                emit errorOccurred(AiError::make(
+                    UiText::translate("AgentRunner",
+                                      "Agent stopped: setup steps were applied but the model did not produce "
+                                      "musical notes after repeated attempts. Try a different model "
+                                      "(Claude, Gemini, GPT-5.4) or refine the prompt."),
+                    UiErrorKind::Other));
                 return;
             }
         }

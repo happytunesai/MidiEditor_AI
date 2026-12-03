@@ -5,6 +5,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "../UiText.h"
+
 #include <functional>
 #include <map>
 #include <vector>
@@ -26,7 +28,9 @@ enum class PlanEvent { LimitReached, Unavailable, NotEligible, Unsupported, Reau
 /// Result of requestAccessToken(): a usable access token, or why there is none.
 struct TokenResult {
     QString accessToken;
-    QString error;              ///< user-facing reason when accessToken is empty
+    /// Why there is no token, with its kind (Network, HttpStatus, PlanError);
+    /// empty when accessToken is set. A sentence for the chat, never a key.
+    UiText error;
     bool reauthRequired = false;
 };
 

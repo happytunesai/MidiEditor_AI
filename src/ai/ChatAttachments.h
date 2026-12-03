@@ -130,9 +130,10 @@ QJsonValue withoutImageAndFileParts(const QJsonValue &content,
                                     const QHash<QString, QString> &imageNames,
                                     QStringList *removed);
 
-/// True when \a error reports a provider refusing the request's content
-/// (HTTP 400, 413, 415 or 422) - not a key, quota, rate or server problem.
-bool isContentRefusal(const QString &error);
+/// True when \a httpStatus (the status a failed request reports, see
+/// AiError::httpStatus) is a provider refusing the request's content (HTTP
+/// 400, 413, 415 or 422) - not a key, quota, rate or server problem.
+bool isContentRefusal(int httpStatus);
 
 /**
  * \brief Rough token estimate of a content for the context budget: text at

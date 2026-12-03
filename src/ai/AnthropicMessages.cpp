@@ -2,7 +2,6 @@
 
 #include "ChatAttachments.h"
 
-#include <QCoreApplication>
 #include <QHash>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -13,12 +12,6 @@
 namespace AnthropicMessages {
 
 namespace {
-
-// The translation context of this unit's texts (a namespace has no tr() of its
-// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
-struct Tr {
-    Q_DECLARE_TR_FUNCTIONS(AnthropicMessages)
-};
 
 QJsonObject textBlock(const QString &text)
 {
@@ -578,51 +571,69 @@ Result StreamAccumulator::finish() const
 
     if (!_errorType.isEmpty() || !_errorMessage.isEmpty()) {
         r.errorType = _errorType;
-        r.errorMessage = _errorMessage;
+        r.errorMessage = UiText::verbatim(_errorMessage); // the API's own words
     } else if (r.stopReason.isEmpty()) {
         // No message_delta arrived: the connection closed before the answer
         // was complete. Whatever came so far is a fragment, not an answer.
-        // Worded as a connection problem so the retries treat it as one.
+        // A connection problem, so the retries treat it as one.
         r.errorType = QStringLiteral("incomplete_stream");
-        r.errorMessage = Tr::tr("The connection closed before the answer was complete.");
+        r.errorMessage = UiText::translate("AnthropicMessages",
+                                           "The connection closed before the answer was complete.")
+                             .withKind(UiErrorKind::Network);
     } else if (!broken.isEmpty() && r.stopReason != QLatin1String("max_tokens")
                && r.stopReason != QLatin1String("refusal")) {
         // With eager input streaming the API does not check a tool input.
         // Running a call whose arguments did not parse would run it with
-        // NONE - report it instead, worded so AgentRunner retries with its
-        // "write a smaller step" hint (errorIndicatesUnparsableToolCall).
+        // NONE - report it instead, as a tool call cut off, so AgentRunner
+        // retries with its "write a smaller step" hint.
         r.errorType = QStringLiteral("invalid_tool_json");
-        r.errorMessage = Tr::tr("Claude produced a tool call with invalid JSON arguments (%1) - "
-                            "usually because one call tried to write too much at once.")
-                             .arg(broken.join(QStringLiteral(", ")));
+        r.errorMessage = UiText::translate("AnthropicMessages",
+                                           "Claude produced a tool call with invalid JSON arguments (%1) - "
+                                           "usually because one call tried to write too much at once.")
+                             .arg(broken.join(QStringLiteral(", ")))
+                             .withKind(UiErrorKind::ToolCallCutOff);
     }
     return r;
 }
 
-QString httpErrorMessage(int status, const QString &errorType, const QString &apiMessage)
+AiError httpErrorMessage(int status, const QString &errorType, const QString &apiMessage)
 {
     const QString detail = apiMessage.isEmpty() ? errorType : apiMessage;
+    // The API's own words decide this case: it has no code of its own.
     if (apiMessage.contains(QStringLiteral("credit balance"), Qt::CaseInsensitive)) {
-        // No "HTTP 400" in this text on purpose: that pattern makes MidiPilot
-        // strip the message's attachments and retry (a content refusal).
-        return Tr::tr("Claude: %1 With the API credits of a Max or Team plan, the key must "
-                  "belong to the Console organization linked to the plan "
-                  "(platform.claude.com, Settings > Billing).")
-            .arg(apiMessage);
+        // A billing problem, not a content refusal: kind Quota and no status,
+        // so MidiPilot does not strip the message's attachments (it does that
+        // for HTTP 400) and nothing retries it. The sentence reports no status.
+        return AiError::make(
+            UiText::translate("AnthropicMessages",
+                              "Claude: %1 With the API credits of a Max or Team plan, the key must "
+                              "belong to the Console organization linked to the plan "
+                              "(platform.claude.com, Settings > Billing).")
+                .arg(apiMessage),
+            UiErrorKind::Quota, 0, apiMessage);
     }
-    if (status == 404 || errorType == QLatin1String("not_found_error"))
-        return Tr::tr("Claude API error (HTTP 404): %1 - check the model name.").arg(detail);
-    return Tr::tr("Claude API error (HTTP %1): %2").arg(status).arg(detail);
+    if (status == 404 || errorType == QLatin1String("not_found_error")) {
+        return AiError::make(UiText::translate("AnthropicMessages",
+                                               "Claude API error (HTTP 404): %1 - check the model name.")
+                                 .arg(detail),
+                             UiErrorKind::HttpStatus, 404, detail);
+    }
+    return AiError::http(UiText::translate("AnthropicMessages", "Claude API error (HTTP %1): %2")
+                             .arg(status)
+                             .arg(detail),
+                         status, detail);
 }
 
-QString refusalMessage(const Result &result)
+AiError refusalMessage(const Result &result)
 {
     const QString category = result.refusalCategory.isEmpty()
                                  ? QStringLiteral("unspecified")
                                  : result.refusalCategory;
-    return Tr::tr("Claude declined this request (refusal, category: %1). "
-              "Rephrase the request or pick another model.")
-        .arg(category);
+    return AiError::make(UiText::translate("AnthropicMessages",
+                                           "Claude declined this request (refusal, category: %1). "
+                                           "Rephrase the request or pick another model.")
+                             .arg(category),
+                         UiErrorKind::Other, 0, result.refusalCategory);
 }
 
 } // namespace AnthropicMessages

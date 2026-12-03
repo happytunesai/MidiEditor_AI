@@ -107,14 +107,18 @@ SongBuilder::SongBuilder(QObject *parent)
     connect(_ai, &AiClient::retrying, this, [this](const QString &message) {
         if (_planning) emit planStatus(_planRequest, message);
     });
-    connect(_ai, &AiClient::errorOccurred, this, [this](const QString &error) { onPlanError(error); });
+    // The shown sentence, as before: the builder's own error texts are not on
+    // the display bridge yet (Phase 54).
+    connect(_ai, &AiClient::errorOccurred, this,
+            [this](const AiError &error) { onPlanError(error.message.display()); });
     // The pick: a connection of its own, so that a plan asked for during a
     // build (by MidiPilot, an MCP client) never takes it from the build.
     connect(_pickAi, &AiClient::responseReceived, this,
             [this](const QString &content, const QJsonObject &) { onPickResponse(content); });
     connect(_pickAi, &AiClient::streamFinished, this,
             [this](const QString &content, const QJsonObject &) { onPickResponse(content); });
-    connect(_pickAi, &AiClient::errorOccurred, this, [this](const QString &error) { onPickError(error); });
+    connect(_pickAi, &AiClient::errorOccurred, this,
+            [this](const AiError &error) { onPickError(error.message.display()); });
     // Cancelled elsewhere (the MidiCreator tab, an agent): the build stops
     // there - Resume generates the section again.
     connect(GeneratorService::instance(), &GeneratorService::jobCancelled, this, [this](int id) {

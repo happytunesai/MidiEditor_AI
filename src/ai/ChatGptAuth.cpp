@@ -58,9 +58,11 @@ bool jsonTrue(const QJsonValue &v)
     return false;
 }
 
-QString networkFailureText()
+UiText networkFailureText()
 {
-    return QObject::tr("Couldn't reach the ChatGPT sign-in service (network error). Please try again.");
+    return UiText::translate("QObject",
+                             "Couldn't reach the ChatGPT sign-in service (network error). Please try again.")
+        .withKind(UiErrorKind::Network);
 }
 
 } // namespace
@@ -94,14 +96,18 @@ bool ChatGptAuth::keepsSignInAcrossRestarts()
     return SecureTokenStore::persistentAvailable();
 }
 
-QString ChatGptAuth::reauthText()
+UiText ChatGptAuth::reauthText()
 {
-    return tr("ChatGPT plan - your sign-in has expired. Sign in again in Settings > MidiPilot AI.");
+    return UiText::translate("ChatGptAuth",
+                             "ChatGPT plan - your sign-in has expired. Sign in again in Settings > MidiPilot AI.")
+        .withKind(UiErrorKind::PlanError);
 }
 
-QString ChatGptAuth::signInNeededText()
+UiText ChatGptAuth::signInNeededText()
 {
-    return tr("ChatGPT plan - not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.");
+    return UiText::translate("ChatGptAuth",
+                             "ChatGPT plan - not signed in. Sign in with ChatGPT in Settings > MidiPilot AI.")
+        .withKind(UiErrorKind::PlanError);
 }
 
 QString ChatGptAuth::accessDeniedText()
@@ -380,8 +386,11 @@ void ChatGptAuth::onRefreshFinished(int status, const QByteArray &body, QNetwork
         ChatGpt::TokenResult r;
         r.error = effectiveStatus == 0
             ? networkFailureText()
-            : tr("The ChatGPT sign-in service couldn't renew your session right now (HTTP %1). "
-                 "Your sign-in is kept; please try again in a moment.").arg(effectiveStatus);
+            : UiText::translate("ChatGptAuth",
+                                "The ChatGPT sign-in service couldn't renew your session right now (HTTP %1). "
+                                "Your sign-in is kept; please try again in a moment.")
+                  .arg(effectiveStatus)
+                  .withKind(UiErrorKind::HttpStatus, effectiveStatus);
         resolveWaiters(r);
         return;
     }
@@ -719,7 +728,7 @@ void ChatGptAuth::onExchangeFinished(quint64 gen, const QString &issuedClientId,
     if (!tok.ok) {
         logEvent(QStringLiteral("exchange failed http=%1 error=%2").arg(status).arg(safeCode(tok.error)));
         if (status <= 0 && err != QNetworkReply::NoError)
-            failSignIn(gen, networkFailureText());
+            failSignIn(gen, networkFailureText().display());
         else
             failSignIn(gen, tr("Sign-in could not be completed. Please try again."));
         return; // the code is discarded with the attempt (invalid_grant: just start again)
@@ -764,7 +773,7 @@ void ChatGptAuth::finishSignIn(quint64 gen, const QString &issuedClientId, ChatG
             if (gen != _signInGeneration)
                 return;
             if (!ok) {
-                failSignIn(gen, networkFailureText());
+                failSignIn(gen, networkFailureText().display());
                 return;
             }
             finishSignIn(gen, issuedClientId, tok);
@@ -1004,12 +1013,12 @@ void ChatGptAuth::revokeAttempt(const QString &clientId, QString refreshToken, i
 void ChatGptAuth::refreshModels()
 {
     if (!hasPlanScope()) {
-        emit modelsRefreshed(false, signInNeededText());
+        emit modelsRefreshed(false, signInNeededText().display());
         return;
     }
     requestAccessToken(this, [this](const ChatGpt::TokenResult &r) {
         if (r.accessToken.isEmpty()) {
-            emit modelsRefreshed(false, r.error);
+            emit modelsRefreshed(false, r.error.display());
             return;
         }
         auto *fetcher = new ModelListFetcher(this); // deletes itself after either signal

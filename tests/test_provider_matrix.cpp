@@ -179,7 +179,7 @@ private:
                 continue;
             }
             if (!spyErr.isEmpty()) {
-                QString err = spyErr.first().value(0).toString();
+                QString err = spyErr.first().value(0).value<AiError>().message.english();
                 QFAIL(qPrintable(tag + " error: " + err));
                 continue;
             }

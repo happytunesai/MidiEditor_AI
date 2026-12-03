@@ -355,27 +355,35 @@ private slots:
 
     void cutOffToolCall_classifiesAwayFromTheSilentNetworkRetry()
     {
-        // The string MUST carry an HTTP-5xx token, otherwise it could never
+        // The error MUST report an HTTP 5xx status, otherwise it could never
         // have classified as Network in the first place and the ordering this
-        // test claims to pin would be untested. This is the real shape: the
-        // provider error arrives wrapped with its status code.
-        const QString err = QStringLiteral(
-            "Streaming error (HTTP 500): The model produced a tool call that Ollama "
-            "could not parse - usually because one call tried to write too much and "
-            "ran out of context. Server said: Failed to parse tool call arguments "
-            "as JSON: unexpected end of input");
+        // test claims to pin would be untested. This is the real shape of a
+        // streamed request: the server's words arrive with the status code, and
+        // only those words say that the tool call did not parse.
+        const QString serverWords = QStringLiteral(
+            "Internal Server Error {\"error\":{\"message\":\"Failed to parse tool call "
+            "arguments as JSON: unexpected end of input\"}}");
+        const AiError err = AiError::http(
+            UiText::verbatim(QStringLiteral("Streaming error (HTTP 500): ") + serverWords), 500,
+            serverWords);
         const AgentRunner::RetryKind kind = AgentRunner::classifyError(err);
         QCOMPARE(kind, AgentRunner::RetryKind::ToolCallCutOff);
         QVERIFY2(kind != AgentRunner::RetryKind::Network,
                  "a deterministic parse failure must not be retried silently");
+        // The same failure detected by the client itself carries its kind.
+        QCOMPARE(AgentRunner::classifyError(AiError::make(
+                     UiText::verbatim(QStringLiteral("The model produced a tool call that Ollama "
+                                                     "could not parse.")),
+                     UiErrorKind::ToolCallCutOff)),
+                 AgentRunner::RetryKind::ToolCallCutOff);
 
         // The whole point: this kind carries a hint, and it tells the model the
         // concrete rule that avoids the failure.
-        const QString hint = AgentRunner::hintForRetry(kind, err);
+        const QString hint = AgentRunner::hintForRetry(kind, err.message.english());
         QVERIFY(!hint.isEmpty());
         // And the Network hint - the one that used to fire - is still empty, so
         // a regression that re-routes this error would be caught by the emptiness.
-        QVERIFY(AgentRunner::hintForRetry(AgentRunner::RetryKind::Network, err).isEmpty());
+        QVERIFY(AgentRunner::hintForRetry(AgentRunner::RetryKind::Network, err.message.english()).isEmpty());
         QVERIFY(hint.contains(QStringLiteral("Do not repeat")));
         QVERIFY(hint.contains(QStringLiteral("ONE track per call")));
         QVERIFY(hint.contains(QStringLiteral("30 events")));
@@ -409,38 +417,43 @@ private slots:
     }
 
     // ChatGPT plan: a terminal plan error (usage limit, not eligible,
-    // unsupported, expired sign-in) must never be retried, even when its text
-    // carries words the retry list reacts to. An interrupted plan stream is a
-    // dropped connection and keeps the normal transient retry.
+    // unsupported, expired sign-in) must never be retried, even when it reports
+    // a status or quotes words the retry list reacts to. An interrupted plan
+    // stream is a dropped connection and keeps the normal transient retry.
     void chatGptTerminalPlanErrorsAreNeverRetried()
     {
-        const QString prefix = ChatGptResponses::planErrorPrefix();
-        const QStringList terminal = {
-            prefix + QStringLiteral("the usage available to MidiEditor AI is used up for now. "
-                                    "Manage usage in your ChatGPT settings, or switch MidiPilot "
-                                    "to your OpenAI API key."),
-            prefix + QStringLiteral("this account or workspace can't use its plan in MidiEditor AI."),
-            prefix + QStringLiteral("not supported for this request: input_file."),
-            prefix + QStringLiteral("your sign-in has expired. Sign in again in Settings > MidiPilot AI."),
-            // Words that alone would classify as Network / MaxTokens.
-            prefix + QStringLiteral("HTTP 429 connection network timeout truncated"),
+        QList<AiError> terminal = {
+            ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+                "the usage available to MidiEditor AI is used up for now."))),
+            ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+                "this account or workspace can't use its plan in MidiEditor AI."))),
+            ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+                "your sign-in has expired. Sign in again in Settings > MidiPilot AI."))),
         };
-        for (const QString &t : terminal) {
+        // Words and a status that alone would classify as Network / MaxTokens.
+        AiError loud = ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+            "not supported for this request: input_file.")));
+        loud.providerText = QStringLiteral("HTTP 429 connection network timeout truncated");
+        loud.httpStatus = 429;
+        terminal << loud;
+        for (const AiError &t : terminal) {
             QVERIFY(AiClient::errorIsTerminalPlanError(t));
             QCOMPARE(AgentRunner::classifyError(t), AgentRunner::RetryKind::None);
         }
 
-        QVERIFY(!AiClient::errorIsTerminalPlanError(QStringLiteral("Rate limit reached for OpenAI.")));
-        QVERIFY(!AiClient::errorIsTerminalPlanError(QString()));
-        // The wording of ChatGptResponses::interruptedText().
-        const QString interrupted = QStringLiteral(
-            "The ChatGPT plan stream was interrupted before it completed (connection closed).");
+        QVERIFY(!AiClient::errorIsTerminalPlanError(AiError::make(
+            UiText::verbatim(QStringLiteral("Rate limit reached for OpenAI.")), UiErrorKind::Quota)));
+        QVERIFY(!AiClient::errorIsTerminalPlanError(AiError()));
+        // ChatGptResponses::interruptedError(): a dropped connection.
+        const AiError interrupted = AiError::make(
+            UiText::verbatim(QStringLiteral("The ChatGPT plan stream was interrupted.")),
+            UiErrorKind::Network);
         QVERIFY(!AiClient::errorIsTerminalPlanError(interrupted));
         QCOMPARE(AgentRunner::classifyError(interrupted), AgentRunner::RetryKind::Network);
         // A busy plan service after the client's own backoff keeps the usual path.
-        QCOMPARE(AgentRunner::classifyError(QStringLiteral(
-                     "The ChatGPT plan service is busy or temporarily unavailable (HTTP 503). "
-                     "Please try again in a moment.")),
+        QCOMPARE(AgentRunner::classifyError(AiError::http(
+                     UiText::verbatim(QStringLiteral("The ChatGPT plan service is busy (HTTP 503).")),
+                     503)),
                  AgentRunner::RetryKind::Network);
     }
 
@@ -465,9 +478,10 @@ private slots:
 
     void genuineOutageStillRetriesSilently()
     {
-        const AgentRunner::RetryKind kind = AgentRunner::classifyError(
-            QStringLiteral("Ollama is busy or temporarily unavailable (HTTP 503). "
-                           "Please try again in a moment."));
+        const AgentRunner::RetryKind kind = AgentRunner::classifyError(AiError::http(
+            UiText::verbatim(QStringLiteral("Ollama is busy or temporarily unavailable (HTTP 503). "
+                                            "Please try again in a moment.")),
+            503));
         QCOMPARE(kind, AgentRunner::RetryKind::Network);
         QVERIFY(AgentRunner::hintForRetry(kind, QString()).isEmpty());
     }

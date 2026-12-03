@@ -3,19 +3,12 @@
 #include "ChatAttachments.h"
 #include "SecretRedactor.h"
 
-#include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonValue>
 
 namespace ChatGptResponses {
 
 namespace {
-
-// The translation context of this unit's texts (a namespace has no tr() of its
-// own; Q_DECLARE_TR_FUNCTIONS also tells lupdate the context).
-struct Tr {
-    Q_DECLARE_TR_FUNCTIONS(ChatGptResponses)
-};
 
 QString contentText(const QJsonValue &content)
 {
@@ -540,56 +533,71 @@ ErrorInfo classify(int httpStatus, const QJsonObject &errorObjIn)
 
     if (code == QStringLiteral("subscription_sharing_usage_limit_exceeded")) {
         info.kind = ErrorKind::PlanLimit;
-        info.userText = planErrorPrefix()
-            + Tr::tr("the usage available to MidiEditor AI is used up for now. Manage usage in "
-                 "your ChatGPT settings, or switch MidiPilot to your OpenAI API key.");
+        info.error = planError(UiText::translate(
+            "ChatGptResponses",
+            "the usage available to MidiEditor AI is used up for now. Manage usage in "
+            "your ChatGPT settings, or switch MidiPilot to your OpenAI API key."));
         return info;
     }
     if (code == QStringLiteral("subscription_sharing_usage_unavailable")) {
         info.kind = ErrorKind::PlanUnavailable;
         info.retriable = true;
         info.baseDelayMs = 1000;
-        info.userText = Tr::tr("ChatGPT plan usage is temporarily unavailable. Please try again in a moment.");
+        // Reported once AiClient's own backoff is over: nothing retries it again.
+        info.error = AiError::make(
+            UiText::translate("ChatGptResponses",
+                              "ChatGPT plan usage is temporarily unavailable. Please try again in a moment."),
+            UiErrorKind::Quota);
         return info;
     }
     if (code == QStringLiteral("subscription_sharing_user_not_eligible")) {
         info.kind = ErrorKind::NotEligible;
-        info.userText = planErrorPrefix()
-            + Tr::tr("this account or workspace can't use its plan in MidiEditor AI (check your "
-                 "plan, or ask your workspace admin). You can switch to an OpenAI API key.");
+        info.error = planError(UiText::translate(
+            "ChatGptResponses",
+            "this account or workspace can't use its plan in MidiEditor AI (check your "
+            "plan, or ask your workspace admin). You can switch to an OpenAI API key."));
         return info;
     }
     if (code == QStringLiteral("subscription_sharing_unsupported_capability")) {
         info.kind = ErrorKind::Unsupported;
         const QString what = info.param.isEmpty() ? message : info.param;
-        QString text = planErrorPrefix() + Tr::tr("not supported for this request: %1.")
-                                               .arg(what.isEmpty() ? Tr::tr("unknown capability") : what);
+        UiText text = UiText::translate("ChatGptResponses", "not supported for this request: %1.")
+                          .arg(what.isEmpty() ? UiText::translate("ChatGptResponses", "unknown capability")
+                                              : UiText::verbatim(what));
         const QString p = info.param.toLower();
         if (p.contains(QStringLiteral("image")) || p.contains(QStringLiteral("file"))
             || p.contains(QStringLiteral("attachment")) || p.contains(QStringLiteral("audio"))) {
-            text += QLatin1Char(' ') + Tr::tr("Remove the attachment and try again.");
+            text = AiErrors::concatenated(
+                AiErrors::concatenated(text, UiText::verbatim(QStringLiteral(" "))),
+                UiText::translate("ChatGptResponses", "Remove the attachment and try again."));
         } else if (p == QStringLiteral("model")) {
-            text += QLatin1Char(' ') + Tr::tr("Pick another model.");
+            text = AiErrors::concatenated(
+                AiErrors::concatenated(text, UiText::verbatim(QStringLiteral(" "))),
+                UiText::translate("ChatGptResponses", "Pick another model."));
         }
-        info.userText = text;
+        info.error = planError(text);
+        info.error.providerText = what;
         return info;
     }
 
     if (httpStatus == 401) {
         info.kind = ErrorKind::Unauthorized;
-        info.userText = planErrorPrefix()
-            + Tr::tr("your sign-in has expired. Sign in again in Settings > MidiPilot AI.");
+        info.error = planError(UiText::translate(
+            "ChatGptResponses", "your sign-in has expired. Sign in again in Settings > MidiPilot AI."));
         return info;
     }
     if (httpStatus == 429 || code == QStringLiteral("rate_limit_exceeded")) {
         info.kind = ErrorKind::RateLimited;
         info.retriable = true;
         info.baseDelayMs = 2000;
-        // Worded without the status code on purpose: AiClient has already
-        // retried with backoff, and "429" would make the agent loop retry
-        // again on top (the API-key path words it the same way).
-        info.userText = Tr::tr("Rate limit reached for the ChatGPT plan. Please wait a moment and "
-                           "try again.");
+        // A rate limit, reported without its status: AiClient has already
+        // retried with backoff, and the agent loop must not retry again on
+        // top (the API-key path reports it the same way).
+        info.error = AiError::make(
+            UiText::translate("ChatGptResponses",
+                              "Rate limit reached for the ChatGPT plan. Please wait a moment and "
+                              "try again."),
+            UiErrorKind::Quota);
         return info;
     }
     if (httpStatus == 408 || httpStatus == 425 || httpStatus == 500 || httpStatus == 502
@@ -599,11 +607,16 @@ ErrorInfo classify(int httpStatus, const QJsonObject &errorObjIn)
         info.kind = ErrorKind::Transient;
         info.retriable = true;
         info.baseDelayMs = 1000;
-        info.userText = httpStatus > 0
-            ? Tr::tr("The ChatGPT plan service is busy or temporarily unavailable (HTTP %1). "
-                 "Please try again in a moment.").arg(httpStatus)
-            : Tr::tr("The ChatGPT plan service failed mid-answer (%1, HTTP 500). Please try again.")
-                  .arg(code);
+        info.error = httpStatus > 0
+            ? AiError::http(UiText::translate("ChatGptResponses",
+                                              "The ChatGPT plan service is busy or temporarily unavailable (HTTP %1). "
+                                              "Please try again in a moment.")
+                                .arg(httpStatus),
+                            httpStatus)
+            : AiError::make(UiText::translate("ChatGptResponses",
+                                              "The ChatGPT plan service failed mid-answer (%1, HTTP 500). Please try again.")
+                                .arg(code),
+                            UiErrorKind::HttpStatus, 500, code);
         return info;
     }
 
@@ -611,21 +624,31 @@ ErrorInfo classify(int httpStatus, const QJsonObject &errorObjIn)
     QString detail = message;
     if (detail.isEmpty())
         detail = code;
+    const QString quoted = detail.left(300);
     if (httpStatus > 0) {
-        info.userText = detail.isEmpty()
-            ? Tr::tr("ChatGPT plan request failed (HTTP %1).").arg(httpStatus)
-            : Tr::tr("ChatGPT plan request failed (HTTP %1): %2").arg(httpStatus).arg(detail.left(300));
+        info.error = AiError::http(
+            detail.isEmpty()
+                ? UiText::translate("ChatGptResponses", "ChatGPT plan request failed (HTTP %1).").arg(httpStatus)
+                : UiText::translate("ChatGptResponses", "ChatGPT plan request failed (HTTP %1): %2")
+                      .arg(httpStatus)
+                      .arg(quoted),
+            httpStatus, quoted);
     } else {
-        info.userText = detail.isEmpty()
-            ? Tr::tr("The ChatGPT plan answer failed.")
-            : Tr::tr("The ChatGPT plan answer failed: %1").arg(detail.left(300));
+        info.error = AiError::make(
+            detail.isEmpty()
+                ? UiText::translate("ChatGptResponses", "The ChatGPT plan answer failed.")
+                : UiText::translate("ChatGptResponses", "The ChatGPT plan answer failed: %1").arg(quoted),
+            UiErrorKind::Other, 0, quoted);
     }
     return info;
 }
 
-QString interruptedText()
+AiError interruptedError()
 {
-    return Tr::tr("The ChatGPT plan stream was interrupted before it completed (connection closed).");
+    return AiError::make(UiText::translate("ChatGptResponses",
+                                           "The ChatGPT plan stream was interrupted before it completed "
+                                           "(connection closed)."),
+                         UiErrorKind::Network);
 }
 
 } // namespace ChatGptResponses

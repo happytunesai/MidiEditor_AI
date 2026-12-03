@@ -572,17 +572,17 @@ private slots:
     }
 
     // ------------------------------------------------------------------
-    // v2.5.4 Claude: the error texts steer the two retry mechanisms.
-    //  - A tool call with broken JSON must be recognised by the SAME predicate
-    //    AgentRunner and MidiPilot use (corrective retry in Agent mode, no
-    //    blind replay in Simple mode).
-    //  - A Simple-mode answer that hit the token limit must NOT read as
-    //    retriable to MidiPilotWidget::onErrorOccurred (its word list is
-    //    mirrored here): the identical request would hit the limit again, at
-    //    the price of a full generation each time. Agent mode keeps
-    //    "truncated", which AgentRunner answers with a hint.
+    // v2.5.4 Claude: the error kinds steer the two retry mechanisms.
+    //  - A tool call with broken JSON must land in the SAME class AgentRunner
+    //    and MidiPilot decide on (corrective retry in Agent mode, no blind
+    //    replay in Simple mode).
+    //  - A Simple-mode answer that hit the token limit must NOT be replayable
+    //    for MidiPilotWidget::onErrorOccurred: the identical request would hit
+    //    the limit again, at the price of a full generation each time. Agent
+    //    mode keeps the token-limit class, which AgentRunner answers with a
+    //    hint.
     // ------------------------------------------------------------------
-    void claude_errorTextsSteerTheRetries()
+    void claude_errorKindsSteerTheRetries()
     {
         AnthropicMessages::StreamAccumulator acc;
         auto feed = [&acc](const char *json) {
@@ -596,20 +596,23 @@ private slots:
         feed("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}");
         const AnthropicMessages::Result broken = acc.finish();
         QCOMPARE(broken.errorType, QStringLiteral("invalid_tool_json"));
-        QVERIFY(AiClient::errorIndicatesUnparsableToolCall(broken.errorMessage));
+        QCOMPARE(broken.errorMessage.kind(), UiErrorKind::ToolCallCutOff);
+        const AiError brokenError = AiError::make(broken.errorMessage, broken.errorMessage.kind());
+        QCOMPARE(AiErrors::retryKind(brokenError), AiRetryKind::ToolCallCutOff);
+        QVERIFY(!AiErrors::replayable(brokenError));
 
-        const QString simple = AiClient::anthropicTokenLimitMessage(true).toLower();
-        for (const char *word : {"malformed", "max_tokens", "max tokens", "cut off", "truncated",
-                                 "empty response", "ended without output",
-                                 "no text and no tool call", "timeout", "timed out",
-                                 "connection", "network", "http 5", "500", "502", "503",
-                                 "504", "429"}) {
-            QVERIFY2(!simple.contains(QLatin1String(word)),
-                     qPrintable(QStringLiteral("Simple-mode token-limit text is retriable again: ")
-                                + QLatin1String(word)));
-        }
-        QVERIFY(simple.contains(QStringLiteral("token limit")));
-        QVERIFY(AiClient::anthropicTokenLimitMessage(false).contains(QStringLiteral("truncated")));
+        const AiError simple = AiClient::anthropicTokenLimitMessage(true);
+        QCOMPARE(simple.kind(), UiErrorKind::Truncated);
+        QVERIFY(simple.isTerminal());
+        QCOMPARE(AiErrors::retryKind(simple), AiRetryKind::None);
+        QVERIFY(!AiErrors::replayable(simple));
+        QVERIFY(simple.message.english().contains(QStringLiteral("token limit")));
+
+        const AiError agent = AiClient::anthropicTokenLimitMessage(false);
+        QCOMPARE(agent.kind(), UiErrorKind::Truncated);
+        QVERIFY(!agent.isTerminal());
+        QCOMPARE(AiErrors::retryKind(agent), AiRetryKind::MaxTokens);
+        QVERIFY(agent.message.english().contains(QStringLiteral("truncated")));
     }
 
     // ------------------------------------------------------------------
@@ -815,6 +818,11 @@ private slots:
         QVERIFY(client.tryStreamingFallback(QStringLiteral("HTTP 500")));
         QCOMPARE(retrying.count(), 0);
         QCOMPARE(errors.count(), 1);
+        // Reported as a network failure that keeps the status of the stream.
+        const AiError refused = errors.last().at(0).value<AiError>();
+        QCOMPARE(refused.kind(), UiErrorKind::Network);
+        QCOMPARE(refused.httpStatus, 500);
+        QCOMPARE(AiErrors::retryKind(refused), AiRetryKind::Network);
         QVERIFY(!client._streamRetryArmed);
         QVERIFY(!client.isBusy());
     }
@@ -903,7 +911,7 @@ private slots:
 
         client.sendMessages(oneUserMessage());
         QCOMPARE(errors.count(), 1);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
         QVERIFY(!client.isBusy());
 
         StubCredentials stub;
@@ -911,13 +919,13 @@ private slots:
         stub.signedIn = true;
         client.sendStreamingMessages(oneUserMessage(), QJsonArray());
         QCOMPARE(errors.count(), 2); // no plan scope
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
 
         stub.planScope = true;
         stub.paused = true;
         client.sendStreamingRequest(QStringLiteral("sys"), QJsonArray(), QStringLiteral("hi"));
         QCOMPARE(errors.count(), 3);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
         QCOMPARE(plan.count(), 1);
         QCOMPARE(plan.last().at(0).toInt(), static_cast<int>(ChatGpt::PlanEvent::LimitReached));
         QCOMPARE(stub.tokenRequests, 0);
@@ -933,7 +941,7 @@ private slots:
         stub.signedIn = true;
         stub.planScope = true;
         stub.answer.reauthRequired = true;
-        stub.answer.error = QStringLiteral("sign in again");
+        stub.answer.error = UiText::verbatim(QStringLiteral("sign in again")).withKind(UiErrorKind::PlanError);
         ChatGpt::setCredentials(&stub);
 
         AiClient client;
@@ -943,7 +951,7 @@ private slots:
         QSignalSpy plan(&client, &AiClient::planEvent);
         QStringList order;
         connect(&client, &AiClient::planEvent, &client, [&order](int, const QString &) { order << QStringLiteral("plan"); });
-        connect(&client, &AiClient::errorOccurred, &client, [&order](const QString &) { order << QStringLiteral("error"); });
+        connect(&client, &AiClient::errorOccurred, &client, [&order](const AiError &) { order << QStringLiteral("error"); });
 
         client.sendStreamingMessages(oneUserMessage(), QJsonArray());
         QCOMPARE(stub.tokenRequests, 1);
@@ -955,7 +963,7 @@ private slots:
         QCOMPARE(stub.tokenRequests, 1);
 
         QTRY_COMPARE(errors.count(), 2);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
         QCOMPARE(plan.count(), 1);
         QCOMPARE(plan.last().at(0).toInt(), static_cast<int>(ChatGpt::PlanEvent::ReauthRequired));
         QCOMPARE(order.mid(1), (QStringList{QStringLiteral("plan"), QStringLiteral("error")}));
@@ -989,7 +997,8 @@ private slots:
         QCOMPARE(result.last().at(0).toBool(), false);
 
         stub.planScope = true;
-        stub.answer.error = QStringLiteral("Couldn't reach ChatGPT sign-in service");
+        stub.answer.error = UiText::verbatim(QStringLiteral("Couldn't reach ChatGPT sign-in service"))
+                                .withKind(UiErrorKind::Network);
         client.testConnection();
         QTRY_COMPARE(result.count(), 3);
         QCOMPARE(result.last().at(0).toBool(), false);
@@ -1037,8 +1046,8 @@ private slots:
         QVERIFY(!a.isBusy() && !b.isBusy() && !probe.isBusy());
         QCOMPARE(errA.count(), 1);
         QCOMPARE(errB.count(), 1);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errA.last().at(0).toString()));
-        QVERIFY(AiClient::errorIsTerminalPlanError(errB.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errA.last().at(0).value<AiError>()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errB.last().at(0).value<AiError>()));
         QCOMPARE(test.count(), 1);
         QCOMPARE(test.last().at(0).toBool(), false);
         QCOMPARE(errOther.count(), 0);

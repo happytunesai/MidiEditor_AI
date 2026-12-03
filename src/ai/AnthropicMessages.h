@@ -30,6 +30,8 @@
 #include <QMap>
 #include <QString>
 
+#include "AiError.h"
+
 namespace AnthropicMessages {
 
 /// The API version sent in the anthropic-version header.
@@ -129,7 +131,11 @@ struct Result {
     QString stopReason;
     QString refusalCategory;       ///< stop_details.category on a refusal
     QString errorType;             ///< SSE error event, or a broken tool call
-    QString errorMessage;
+    /// The API's own message of an SSE error event (verbatim, no kind), or
+    /// this module's sentence with its kind: Network for a stream that ended
+    /// early ("incomplete_stream"), ToolCallCutOff for a tool call whose
+    /// arguments did not parse ("invalid_tool_json").
+    UiText errorMessage;
     QJsonArray inputTransformations; ///< thinking blocks the API dropped
     QString servedModel;
     QJsonObject usage;             ///< Claude's own usage object
@@ -171,11 +177,13 @@ private:
     bool _started = false;
 };
 
-/// The user-facing text for an HTTP error the API answered with.
-QString httpErrorMessage(int status, const QString &errorType, const QString &apiMessage);
+/// The error for an HTTP error the API answered with: kind HttpStatus with the
+/// API's message as the provider's words - except an empty credit balance,
+/// which is Quota and reports no status (it is no content refusal).
+AiError httpErrorMessage(int status, const QString &errorType, const QString &apiMessage);
 
-/// The user-facing text for a refusal.
-QString refusalMessage(const Result &result);
+/// The error for a refusal (kind Other; the category is the API's word).
+AiError refusalMessage(const Result &result);
 
 } // namespace AnthropicMessages
 

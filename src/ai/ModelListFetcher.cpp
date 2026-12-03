@@ -87,7 +87,7 @@ void ModelListFetcher::fetch(const QString &provider,
                                         ? tr("Your ChatGPT sign-in has expired. Sign in again.")
                                         : (result.error.isEmpty()
                                                ? tr("Couldn't reach the ChatGPT sign-in service")
-                                               : redactSecrets(result.error)));
+                                               : redactSecrets(result.error.display())));
                 deleteLater();
                 return;
             }
