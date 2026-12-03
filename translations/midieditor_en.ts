@@ -1008,6 +1008,21 @@ Your current file will be saved and reopened automatically.</source>
     </message>
 </context>
 <context>
+    <name>AutoFitVoiceLoadService</name>
+    <message>
+        <source>No MIDI file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Empty tick range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-fit voice load</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>AutoUpdater</name>
     <message>
         <source>In-place updates are available on Windows only - the releases page has been opened in your browser.</source>
@@ -2037,10 +2052,6 @@ above and try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The document&apos;s bars changed while the model was writing (its length or its meter) - nothing was placed. Ask again for the bars as they are now.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>new bars</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2105,67 +2116,11 @@ above and try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>These channels play the same instrument as another written channel. Composing, the model writes one part per instrument, so they keep their notes - write_passage with channels: [one of them] writes it on its own.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Another generation is running.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>v%1 is kept; it stops before bar %2. The MIDI model continues it from there and writes bars %2-%3 (%4)...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>The document&apos;s bars changed while the model was writing the rest of the range - it was not written.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>%1 Creator: bars %2-%3 (end, v%4)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The written channels have no notes in the last %1 bar(s) of the range%2. write_passage for those bars continues from there.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>, also after more runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The user listened to the variants and kept v%1 for bars %2-%3.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> It stopped before the end: %1 continued it and wrote %2 more bar(s) there.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>a second run</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>two more runs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> The document was edited while the end was written: undo takes the end and the kept variant back in separate steps.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> One undo step takes it back.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> The model did not hear the other notes in those bars while it wrote; the variants were ordered by how well they fit them.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The user listened to the variants and kept none - bars %1-%2 are as they were. Ask what should be different (other bars, other channels, calmer or wilder) before writing again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>The empty track(s) %1 made for this part were removed again (one undo step brings them back); add_instrument_track makes one anew before another try.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2884,6 +2839,41 @@ Will create %3 new track(s).</source>
     </message>
 </context>
 <context>
+    <name>FFXIVChannelFixer</name>
+    <message>
+        <source>No FFXIV instrument names detected. Track names must match FFXIV instruments (e.g. Piano, Flute, ElectricGuitarOverdriven, Snare Drum, etc.).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(unnamed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This file has melodic tracks with notes beyond track 16 (MIDI has only 16 channels) - %1 would merge them onto channel 15. Use %2 instead, or merge tracks first. (%3 tracks with notes)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No file loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No tracks in file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 and %2 more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track %1 is not an FFXIV instrument - rename it first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracks %1 are not FFXIV instruments - rename them first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>FFXIVDrumSplitDialog</name>
     <message>
         <source>FFXIV Drum Split</source>
@@ -3590,6 +3580,73 @@ tracks and their channels stay as they are.</source>
     </message>
     <message>
         <source>*Asking MidiPilot...*</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>FfxivPlayabilityValidator</name>
+    <message>
+        <source>one tempo, repeated over and over</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>continuous ramp up</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>continuous ramp down</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>dense automation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1, %2 distinct tempos</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No file loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track name &apos;%1&apos; doesn&apos;t match any FFXIV instrument</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track &apos;%1&apos; is named like an instrument but has no notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track &apos;%1&apos; has notes on %2 channels - editor playback will use different sounds for them (in game the track name decides; run the channel fixer to tidy up)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Note %1 (%2) outside C3-C6 (MIDI 48-84) at tick %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Duplicate %1 stacked on tick %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 x%2 stacked on tick %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 simultaneous notes at tick %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tempo map: %1 events (%2), about %3 per bar - every one of them costs time in the editor and in game; Thin Tempo Map reduces the map while keeping the timing</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 - FFXIV ignores them, the editor plays them; Fix X|V Channels removes them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Program change to %1 (%2) at tick %3 on CH%4 - the editor plays it from here, in game the track name stays the instrument</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5728,10 +5785,6 @@ Would you like to recover the backup?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>No FFXIV instrument names detected. Track names must match FFXIV instruments (e.g. Piano, Flute, ElectricGuitarOverdriven, Snare Drum, etc.).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Fixing channels...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5930,22 +5983,6 @@ Continue anyway?</source>
     </message>
     <message>
         <source>MidiPilot has no AI provider yet - use &quot;Open Settings&quot; in the panel to set one up.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> on track %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> on track %1 (%2)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source> across %1 tracks</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>About my selection of %1 note(s) in %2%3, range %4-%5: what stands out, and is there anything worth improving?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -8414,62 +8451,6 @@ The GPU quota of your Hugging Face account is used up for now.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Error: File could not be opened.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Error: Bad format in file header (Expected MThd).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Error: MThdTrackLength wrong (expected 6).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Error: MidiFormat v. 2 cannot be loaded with this Editor.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Warning: header division is 0 - using the default resolution.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Error in Track </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Warning: detected offEvent without prior onEvent. Skipping!</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Warning: found OnEvent without OffEvent (line </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>) - removing...</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Warning: no TimeSignatureEvent detected at tick 0. Adding default value.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Error: Bad format in track header (Track </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>, Expected MTrk).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Error: track </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>not ended as expected. </source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Acoustic Grand Piano</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9463,13 +9444,6 @@ The GPU quota of your Hugging Face account is used up for now.</source>
     </message>
 </context>
 <context>
-    <name>MidiInput</name>
-    <message>
-        <source>MidiEditor input</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>MidiModelsSettings</name>
     <message>
         <source>processor (the graphics card is not available)</source>
@@ -9709,13 +9683,6 @@ Nobody: no token is sent and the runs are anonymous.</source>
     </message>
     <message>
         <source>The runtime in %1 did not pass its check (%2) - &quot;Models...&quot; downloads it again.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>MidiOutput</name>
-    <message>
-        <source>MidiEditor output</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -10113,6 +10080,34 @@ profile appears as its own entry.</source>
     </message>
     <message>
         <source>📋 This file&apos;s preset asks for provider profile &quot;%1&quot;, which does not exist here - using the preset&apos;s provider and model instead.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pass either bpm or microsecondsPerQuarter, not both.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid microsecondsPerQuarter (must be an integer 60060-16777215; 500000 = 120 BPM).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid BPM value (must be 3.58-999).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A tempo below 3.58 BPM cannot be stored in a MIDI file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Give the tempo as bpm or as microsecondsPerQuarter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No events found in the specified range.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No events of the requested types found in the specified range.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -13392,41 +13387,6 @@ Open the SoundFont download dialog now?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Song &quot;%1&quot;: %2 BPM, %3, key %4.
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Style: %1
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Avoid: %1
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Accuracy %1 (the higher, the more strictly the variant must have the wanted instruments, stay in key and fit the style).
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Section %1/%2: %3, %4 bars, %5. Intent: %6
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This is the FIRST section: every later section continues it. A lead (%1) that is missing, plays chords, has 4 or fewer distinct pitches or repeats a short figure, or many notes off the grid, is out when another variant avoids it.
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This is the FIRST section: every later section continues it. A part repeating a short figure, or many notes off the grid, is out when another variant avoids it.
-</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Section %1/%2: %3 - the language model picks a variant...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -14458,9 +14418,63 @@ Tempo events: −%1 / +%2</source>
     </message>
 </context>
 <context>
+    <name>TempoConversionService</name>
+    <message>
+        <source>The tempo map is shared, so changing it from a partial scope would retime everything outside the scope. Use &quot;%1&quot; for partial scopes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No file loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source and target BPM must be &gt; 0.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source and target BPM must be between 1 and 999.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Source and target BPM are identical — nothing to convert.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The scaled tick positions would leave the representable range. Use a smaller target BPM.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The tempo map stores whole BPM values: converting to %1 BPM instead of %2.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 tempo event(s) would scale beyond the 1-999 BPM range and are clamped, so those passages do NOT keep their duration.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Convert tempo (preserve duration): %1 → %2 BPM</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TempoDialog</name>
     <message>
         <source>Edit Tempo</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TempoMapThinner</name>
+    <message>
+        <source>No file loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This file has no tempo channel.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thin tempo map: %1 -&gt; %2 events</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -14606,6 +14620,37 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>Convert Tempo, Preserve Duration...</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TranscribeCheck</name>
+    <message>
+        <source>No document is open.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>There is no reading of the recording to compare with.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The document has no notes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Check against the recording - %2 removed, %3 added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was changed: the document has no marker of its shift against the recording, and the shift that fits best (%1 s) fits hardly better than another one - music that repeats every beat or bar does that.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was changed: none of the document&apos;s notes is of an instrument every reading could write, so nothing tells whether it lines up with the recording.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Nothing was changed: %1 of this document&apos;s %2 notes are in no reading, so it is not a transcription of this recording as it stands (the wrong document, or it does not line up).</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -14915,6 +14960,14 @@ Right-click: cycle colour theme.</source>
         <extracomment>where the shift of the document came from</extracomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>(untitled)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>program %1</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TranscribeService</name>
@@ -15062,6 +15115,21 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>The transcription failed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TranscribeTools</name>
+    <message>
+        <source>No recording was transcribed or compared in this session yet: choose the recording to compare with.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The document was closed meanwhile.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Listening to the recording was cancelled.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
