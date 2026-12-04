@@ -6873,7 +6873,7 @@ Code: %1
     </message>
     <message>
         <source>Lock Screen</source>
-        <translation>Bildschirm sperren</translation>
+        <translation>Ansicht fixieren</translation>
     </message>
     <message>
         <source>Quantize</source>
@@ -9546,7 +9546,7 @@ Unabhängig vom ausdrücklichen Schalter „FFXIV-Stimmenleiste anzeigen“ oben
     </message>
     <message>
         <source>Lock screen while playing</source>
-        <translation>Bildschirm während der Wiedergabe fixieren</translation>
+        <translation>Ansicht während der Wiedergabe fixieren</translation>
     </message>
     <message>
         <source>Metronome</source>

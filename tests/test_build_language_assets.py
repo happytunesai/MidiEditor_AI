@@ -14,6 +14,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "build_language_assets.py"
@@ -68,6 +69,16 @@ class BuildLanguageAssetsTest(unittest.TestCase):
         self.assertEqual(bla.native_name("de_LU"), "Deutsch (LU)")
         self.assertEqual(bla.native_name("sr_Latn_ME"), "Српски (ME)")
         self.assertIsNone(bla.native_name("xx"))
+
+    def test_a_machine_translated_language_says_so(self):
+        marks = {"fr": "traduction automatique"}
+        with unittest.mock.patch.object(bla, "MACHINE_TRANSLATED", marks):
+            self.assertEqual(bla.display_name("fr"), "Français (traduction automatique)")
+            self.assertEqual(bla.display_name("fr_CA"), "Français (Canada)")  # only the file itself
+            self.assertEqual(bla.display_name("de"), "Deutsch")
+            self.assertIsNone(bla.display_name("xx"))
+        for locale in bla.MACHINE_TRANSLATED:
+            self.assertLessEqual(len(bla.display_name(locale)), 64)  # LanguageManifest::kMaxNameLength
 
     def test_qt_file_exact_then_language_then_none(self):
         (self.qt_dir / "qtbase_pt_BR.qm").write_bytes(b"br")

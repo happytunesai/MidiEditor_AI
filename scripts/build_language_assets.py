@@ -116,6 +116,23 @@ NATIVE_NAMES = {
 }
 
 
+# Language files that were translated by a machine and not yet read by a native
+# speaker: the download list says so behind the name, in that language. Remove
+# an entry once the file is reviewed.
+MACHINE_TRANSLATED = {
+    "es": "traducción automática",
+    "fr": "traduction automatique",
+}
+
+
+def display_name(locale):
+    """The name the download list shows; None when the language is not known."""
+    name = native_name(locale)
+    if name is not None and locale in MACHINE_TRANSLATED:
+        return f"{name} ({MACHINE_TRANSLATED[locale]})"
+    return name
+
+
 def native_name(locale):
     """The language's own name; None when the language is not in the table."""
     if locale in NATIVE_NAMES:
@@ -273,7 +290,7 @@ def main(argv=None):
     for locale, path in files:
         file_problems, stats = ct.check_file(path, catalog, compatible=args.compatible)
         problems += file_problems
-        name = native_name(locale)
+        name = display_name(locale)
         if name is None:
             problems.append(f"{path.name}: the name of {locale} is not known - add it to NATIVE_NAMES "
                             f"in scripts/build_language_assets.py")
