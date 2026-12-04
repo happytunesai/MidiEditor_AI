@@ -1559,8 +1559,8 @@ MainWindow::MainWindow(QString initFile)
             case LanLiveSession::Transport::None: transportTag = QString();    break;
         }
         QString prefix = transportTag.isEmpty()
-            ? QStringLiteral("● LIVE")
-            : QStringLiteral("● LIVE [%1]").arg(transportTag);
+            ? tr("● LIVE", "live session status")
+            : tr("● LIVE [%1]", "live session status; %1 = Local or Online").arg(transportTag);
         switch (svc->role()) {
             case LanLiveSession::Role::Hosting: {
                 int n = svc->peerCount();
@@ -2532,14 +2532,14 @@ void MainWindow::setFile(MidiFile *newFile) {
             active->setFile(newFile);
             if (_documentTabBar && _documentManager->activeIndex() >= 0) {
                 _suppressTabSignals = true;
-                _documentTabBar->setTabText(_documentManager->activeIndex(), documentTabTitle(newFile));
+                _documentTabBar->setTabText(_documentManager->activeIndex(), documentTitleDisplay(documentTabTitle(newFile)));
                 _suppressTabSignals = false;
             }
         } else {
             Document *d = _documentManager->openAndActivate(newFile, documentTabTitle(newFile));
             if (_documentTabBar) {
                 _suppressTabSignals = true;
-                int idx = _documentTabBar->addTab(d->title());
+                int idx = _documentTabBar->addTab(documentTitleDisplay(d->title()));
                 _documentTabBar->setCurrentIndex(idx);
                 _suppressTabSignals = false;
             }
@@ -3070,7 +3070,7 @@ void MainWindow::toggleCompareView() {
 
     Document *gd = _group1Docs->openAndActivate(moveFile, moveTitle);
     _suppressGroup1TabSignals = true;
-    int gi = _group1TabBar->addTab(gd->title());
+    int gi = _group1TabBar->addTab(documentTitleDisplay(gd->title()));
     _group1TabBar->setCurrentIndex(gi);
     _suppressGroup1TabSignals = false;
     _compareMatrixWidget->setFile(moveFile);
@@ -3630,15 +3630,32 @@ void MainWindow::focusEditorView(MatrixWidget *view) {
     }
 }
 
+namespace {
+// The English title of a document without a file and the mark of a cloned
+// tab (see documentTitleDisplay()).
+QString untitledDocumentTitle() { return QStringLiteral("Untitled"); }
+QString copyMark() { return QStringLiteral(" (copy)"); }
+} // namespace
+
 QString MainWindow::documentTabTitle(MidiFile *f) const {
     if (!f) {
-        return tr("Untitled");
+        return untitledDocumentTitle();
     }
     const QString p = f->path();
     if (p.isEmpty()) {
-        return tr("Untitled");
+        return untitledDocumentTitle();
     }
     return QFileInfo(p).fileName();
+}
+
+QString MainWindow::documentTitleDisplay(const QString &title) {
+    if (title.isEmpty() || title == untitledDocumentTitle()) {
+        return tr("Untitled");
+    }
+    if (title.endsWith(copyMark()) && title.size() > copyMark().size()) {
+        return tr("%1 (copy)").arg(documentTitleDisplay(title.chopped(copyMark().size())));
+    }
+    return title;
 }
 
 QString MainWindow::documentShownTitle(MidiFile *f) const {
@@ -3665,7 +3682,7 @@ void MainWindow::refreshDocumentTabTitle(MidiFile *f) {
             }
             if (_documentTabBar && idx < _documentTabBar->count()) {
                 _suppressTabSignals = true;
-                _documentTabBar->setTabText(idx, title);
+                _documentTabBar->setTabText(idx, documentTitleDisplay(title));
                 _suppressTabSignals = false;
             }
             return;
@@ -3679,7 +3696,7 @@ void MainWindow::refreshDocumentTabTitle(MidiFile *f) {
             }
             if (_group1TabBar && idx < _group1TabBar->count()) {
                 _suppressGroup1TabSignals = true;
-                _group1TabBar->setTabText(idx, title);
+                _group1TabBar->setTabText(idx, documentTitleDisplay(title));
                 _suppressGroup1TabSignals = false;
             }
         }
@@ -3710,7 +3727,7 @@ void MainWindow::openInNewTab(MidiFile *f, const QString &title) {
         !_group1Collapsed && _activeView == _compareMatrixWidget) {
         Document *d = _group1Docs->openAndActivate(f, tabTitle);
         _suppressGroup1TabSignals = true;
-        const int idx = _group1TabBar->addTab(d->title());
+        const int idx = _group1TabBar->addTab(documentTitleDisplay(d->title()));
         _group1TabBar->setCurrentIndex(idx);
         _suppressGroup1TabSignals = false;
         _compareMatrixWidget->setFile(f);
@@ -3721,7 +3738,7 @@ void MainWindow::openInNewTab(MidiFile *f, const QString &title) {
 
     Document *d = _documentManager->openAndActivate(f, tabTitle);
     _suppressTabSignals = true;
-    const int idx = _documentTabBar->addTab(d->title());
+    const int idx = _documentTabBar->addTab(documentTitleDisplay(d->title()));
     _documentTabBar->setCurrentIndex(idx);
     _suppressTabSignals = false;
 
@@ -4129,7 +4146,7 @@ void MainWindow::cloneCurrentDocument() {
     // listening: in the copy that one would be ordinary notes nobody chose.
     takeBackListeningVariants(file);
     // Remember the source's name now (cloning blanks the copy's path below).
-    const QString cloneTitle = tr("%1 (copy)").arg(documentTabTitle(file));
+    const QString cloneTitle = documentTabTitle(file) + copyMark(); // shown by documentTitleDisplay()
     const QString tmp = QDir::temp().filePath(
         QStringLiteral("midieditor_clone_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
     const bool wasSaved = file->saved();
@@ -4711,7 +4728,7 @@ void MainWindow::rebuildTabBar(QTabBar *bar, DocumentManager *mgr) {
         bar->removeTab(0);
     }
     for (int i = 0; i < mgr->count(); ++i) {
-        bar->addTab(mgr->at(i)->title());
+        bar->addTab(documentTitleDisplay(mgr->at(i)->title()));
     }
     if (mgr->activeIndex() >= 0) {
         bar->setCurrentIndex(mgr->activeIndex());
@@ -6170,7 +6187,7 @@ bool MainWindow::saveas() {
     QString base = oldInfo.completeBaseName();
     if (base.isEmpty()) {
         const QString title = documentShownTitle(file);
-        if (title != tr("Untitled")) base = AiFileNaming::fileNameForTitle(title);
+        if (title != untitledDocumentTitle()) base = AiFileNaming::fileNameForTitle(title);
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
         // made by a model: its name goes with the file, as ".midipilot" / ".mcp" do for AI saves
         // (the tab's title carries it already since it opened; a title from before does not)
@@ -6230,7 +6247,9 @@ void MainWindow::load() {
     QString xml  = "*.musicxml *.xml *.mxl";
     QString msc  = "*.mscz *.mscx";
     QString sid  = "*.sid";
-    QString filter = QString(
+    //: the file type list of the Open dialog: names before the brackets, ";;" between the types;
+    //: %1-%6 = the file patterns
+    QString filter = tr(
         "Music Files (%1 %2 %3 %4 %5 %6);;"
         "MIDI Files (%1);;"
         "Guitar Pro Files (%2);;"
@@ -6239,7 +6258,7 @@ void MainWindow::load() {
         "MuseScore Files (%5);;"
         "C64 SID Files (%6);;"
         "All Files (*)")
-        .arg(midi, gp, mml, xml, msc).arg(sid);
+        .arg(midi, gp, mml, xml, msc, sid);
 
     QString newPath = QFileDialog::getOpenFileName(this, tr("Open file"), dir, filter);
 
@@ -7057,19 +7076,29 @@ void MainWindow::fixFFXIVChannels() {
         QJsonArray channelMap = result["channelMap"].toArray();
         QJsonArray renames    = result["trackRenames"].toArray();
 
+        // The texts in the interface language; markup and values outside them.
         QString html = QStringLiteral(
-            "<h3 style='color:#2e7d32; margin-bottom:4px;'>&#x2705; Success</h3>"
-            "<p style='margin-top:0;'><b>Mode:</b> %1<br>"
-            "<b>Tracks processed:</b> %2</p>").arg(mode).arg(trackCount);
+            "<h3 style='color:#2e7d32; margin-bottom:4px;'>&#x2705; %1</h3>"
+            "<p style='margin-top:0;'><b>%2</b> %3<br>"
+            "<b>%4</b> %5</p>")
+            .arg(tr("Success", "Fix X|V Channels result: heading"),
+                 tr("Mode:", "Fix X|V Channels result"),
+                 mode.toHtmlEscaped(),
+                 tr("Tracks processed:", "Fix X|V Channels result"),
+                 QString::number(trackCount));
 
         // Channel mapping table
         html += QStringLiteral(
             "<table cellpadding='3' cellspacing='0' style='border-collapse:collapse; font-size:11px; margin-bottom:8px;'>"
             "<tr style='background:#e0e0e0; color:#111111;'>"
-            "<th align='left' style='padding:3px 8px;'>Track</th>"
-            "<th align='left' style='padding:3px 8px;'>Instrument</th>"
-            "<th align='center' style='padding:3px 8px;'>Channel</th>"
-            "<th align='center' style='padding:3px 8px;'>Program</th></tr>");
+            "<th align='left' style='padding:3px 8px;'>%1</th>"
+            "<th align='left' style='padding:3px 8px;'>%2</th>"
+            "<th align='center' style='padding:3px 8px;'>%3</th>"
+            "<th align='center' style='padding:3px 8px;'>%4</th></tr>")
+            .arg(tr("Track", "Fix X|V Channels result: column"),
+                 tr("Instrument", "Fix X|V Channels result: column"),
+                 tr("Channel", "Fix X|V Channels result: column"),
+                 tr("Program", "Fix X|V Channels result: column"));
         // WHY: track names come from the file and land in rich text - escape
         // them, and substitute all placeholders in ONE arg() call so a "%N"
         // inside a name is not re-expanded by the next chained arg().
@@ -7090,57 +7119,75 @@ void MainWindow::fixFFXIVChannels() {
 
         // Changes summary
         html += QStringLiteral("<p style='font-size:11px; margin:4px 0;'>");
-        html += QString("&#x1F5D1; Removed <b>%1</b> old program change(s)").arg(removedPCs);
+        // A track row: T<number> <name>: <notes> ... - the name from the file,
+        // escaped, and all values in ONE arg() call (a "%N" in a name stays text).
+        const QString indent = QStringLiteral("<br>&nbsp;&nbsp;&nbsp;");
+        html += QStringLiteral("&#x1F5D1; ")
+                + tr("Removed <b>%n</b> old program change(s)", nullptr, removedPCs);
         // What FFXIV ignores but the editor would play (both modes).
         const int removedExtra = result["removedExtraEvents"].toInt();
         if (removedExtra > 0)
-            html += QString("<br>&#x1F5D1; Removed <b>%1</b> controller, pitch bend and aftertouch "
-                            "event(s) - FFXIV ignores them").arg(removedExtra);
+            html += QStringLiteral("<br>&#x1F5D1; ")
+                    + tr("Removed <b>%n</b> controller, pitch bend and aftertouch "
+                         "event(s) - FFXIV ignores them", nullptr, removedExtra);
         const int removedSysEx = result["removedSysEx"].toInt();
         if (removedSysEx > 0) {
             const int resets = result["removedSystemResets"].toInt();
-            html += QString("<br>&#x1F5D1; Removed <b>%1</b> SysEx message(s)%2 - FFXIV ignores them")
-                .arg(QString::number(removedSysEx),
-                     resets > 0 ? QString(", %1 of them GM/GS/XG resets that switched every "
-                                          "channel to piano in playback").arg(resets)
-                                : QString());
+            html += QStringLiteral("<br>&#x1F5D1; ")
+                    + (resets > 0
+                           //: %1 = how many of the messages were resets
+                           ? tr("Removed <b>%n</b> SysEx message(s), %1 of them GM/GS/XG resets that switched "
+                                "every channel to piano in playback - FFXIV ignores them", nullptr, removedSysEx)
+                                 .arg(resets)
+                           : tr("Removed <b>%n</b> SysEx message(s) - FFXIV ignores them", nullptr, removedSysEx));
         }
         // Preserve with the resync: non-guitar notes taken off guitar channels.
         const QJsonArray movedTracks = result["nonGuitarNotesMoved"].toArray();
         if (!movedTracks.isEmpty()) {
-            html += QString("<br>&#x1F500; Moved the notes of <b>%1</b> track(s) off guitar channels:")
-                        .arg(movedTracks.size());
+            html += QStringLiteral("<br>&#x1F500; ")
+                    + tr("Moved the notes of <b>%n</b> track(s) off guitar channels:", nullptr,
+                         int(movedTracks.size()));
             for (const auto &v : movedTracks) {
                 const QJsonObject e = v.toObject();
                 const int from = e["fromChannel"].toInt();
                 const int to = e["channel"].toInt();
-                html += QString("<br>&nbsp;&nbsp;&nbsp;T%1 %2: %3 note(s) &rarr; CH%4%5")
-                    .arg(QString::number(e["track"].toInt()),
-                         e["trackName"].toString().toHtmlEscaped(),
-                         QString::number(e["notes"].toInt()),
-                         QString::number(to),
-                         from != to ? QString(" (new channel, was CH%1)").arg(from) : QString());
+                const int notes = e["notes"].toInt();
+                html += indent
+                        + (from != to
+                               //: T = track, CH = channel; %1 = track number, %2 = track name, %3/%4 = channels
+                               ? tr("T%1 %2: %n note(s) &rarr; CH%3 (new channel, was CH%4)", nullptr, notes)
+                                     .arg(QString::number(e["track"].toInt()),
+                                          e["trackName"].toString().toHtmlEscaped(),
+                                          QString::number(to), QString::number(from))
+                               //: T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel
+                               : tr("T%1 %2: %n note(s) &rarr; CH%3", nullptr, notes)
+                                     .arg(QString::number(e["track"].toInt()),
+                                          e["trackName"].toString().toHtmlEscaped(),
+                                          QString::number(to)));
             }
         }
         const QJsonArray noFreeChannel = result["nonGuitarTracksWithoutFreeChannel"].toArray();
         if (!noFreeChannel.isEmpty()) {
-            html += QStringLiteral("<br><span style='color:#c62828;'>&#x26A0; No free channel left for "
-                                   "these tracks - they still play on a guitar channel:</span>");
+            html += QStringLiteral("<br><span style='color:#c62828;'>&#x26A0; %1</span>")
+                        .arg(tr("No free channel left for these tracks - they still play on a guitar channel:"));
             for (const auto &v : noFreeChannel) {
                 const QJsonObject e = v.toObject();
-                html += QString("<br>&nbsp;&nbsp;&nbsp;T%1 %2: %3 note(s) on CH%4")
-                    .arg(QString::number(e["track"].toInt()),
-                         e["trackName"].toString().toHtmlEscaped(),
-                         QString::number(e["notes"].toInt()),
-                         QString::number(e["channel"].toInt()));
+                //: T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel
+                html += indent + tr("T%1 %2: %n note(s) on CH%3", nullptr, e["notes"].toInt())
+                                     .arg(QString::number(e["track"].toInt()),
+                                          e["trackName"].toString().toHtmlEscaped(),
+                                          QString::number(e["channel"].toInt()));
             }
         }
         if (switchPCs > 0)
-            html += QString("<br>&#x1F3B8; Inserted <b>%1</b> mid-song guitar switch(es)").arg(switchPCs);
+            html += QStringLiteral("<br>&#x1F3B8; ")
+                    + tr("Inserted <b>%n</b> mid-song guitar switch(es)", nullptr, switchPCs);
         if (velNorm > 0)
-            html += QString("<br>&#x1F50A; Normalized <b>%1</b> note velocity(ies) to 127").arg(velNorm);
+            html += QStringLiteral("<br>&#x1F50A; ")
+                    + tr("Set the velocity of <b>%n</b> note(s) to 127", nullptr, velNorm);
         if (!renames.isEmpty()) {
-            html += QString("<br>&#x1F4DD; Renamed <b>%1</b> track(s):").arg(renames.size());
+            html += QStringLiteral("<br>&#x1F4DD; ")
+                    + tr("Renamed <b>%n</b> track(s):", nullptr, int(renames.size()));
             for (const auto &r : renames) {
                 QJsonObject re = r.toObject();
                 html += QString("<br>&nbsp;&nbsp;&nbsp;%1 &rarr; %2")
@@ -7152,38 +7199,47 @@ void MainWindow::fixFFXIVChannels() {
         // (no guitar program was there yet) - show it like the renames.
         const QJsonArray fallbacks = result["guitarProgramFallbackLog"].toArray();
         if (!fallbacks.isEmpty()) {
-            html += QString("<br>&#x1F3B8; Program taken from the track name on <b>%1</b> channel(s):")
-                        .arg(fallbacks.size());
+            html += QStringLiteral("<br>&#x1F3B8; ")
+                    + tr("Program taken from the track name on <b>%n</b> channel(s):", nullptr,
+                         int(fallbacks.size()));
             for (const auto &v : fallbacks) {
                 QJsonObject fb = v.toObject();
-                html += QString("<br>&nbsp;&nbsp;&nbsp;T%1 %2 &rarr; CH%3 program %4")
-                    .arg(QString::number(fb["track"].toInt()),
-                         fb["trackName"].toString().toHtmlEscaped(),
-                         QString::number(fb["channel"].toInt()),
-                         QString::number(fb["program"].toInt()));
+                //: T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel, %4 = program number
+                html += indent + tr("T%1 %2 &rarr; CH%3 program %4")
+                                     .arg(QString::number(fb["track"].toInt()),
+                                          fb["trackName"].toString().toHtmlEscaped(),
+                                          QString::number(fb["channel"].toInt()),
+                                          QString::number(fb["program"].toInt()));
             }
         }
         // Preserve: guitar notes on a channel that is no guitar channel get no
         // switch program change - point the user at them.
         const QJsonArray offChannel = result["guitarNotesOnOtherChannels"].toArray();
         if (!offChannel.isEmpty()) {
-            html += QStringLiteral("<br><span style='color:#c62828;'>&#x26A0; Guitar notes on a channel "
-                                   "without a guitar program - no switch was written for them; move them "
-                                   "onto a guitar channel:</span>");
+            html += QStringLiteral("<br><span style='color:#c62828;'>&#x26A0; %1</span>")
+                        .arg(tr("Guitar notes on a channel without a guitar program - no switch was written "
+                                "for them; move them onto a guitar channel:"));
             for (const auto &v : offChannel) {
                 const QJsonObject e = v.toObject();
                 const QString shared = e["sharedWith"].toString();
-                html += QString("<br>&nbsp;&nbsp;&nbsp;T%1 %2: %3 note(s) on CH%4%5")
-                    .arg(QString::number(e["track"].toInt()),
-                         e["trackName"].toString().toHtmlEscaped(),
-                         QString::number(e["notes"].toInt()),
-                         QString::number(e["channel"].toInt()),
-                         shared.isEmpty() ? QString()
-                                          : QStringLiteral(" (%1)").arg(shared.toHtmlEscaped()));
+                const int notes = e["notes"].toInt();
+                html += indent
+                        + (shared.isEmpty()
+                               ? tr("T%1 %2: %n note(s) on CH%3", nullptr, notes)
+                                     .arg(QString::number(e["track"].toInt()),
+                                          e["trackName"].toString().toHtmlEscaped(),
+                                          QString::number(e["channel"].toInt()))
+                               //: T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel, %4 = the instrument it shares the channel with
+                               : tr("T%1 %2: %n note(s) on CH%3 (%4)", nullptr, notes)
+                                     .arg(QString::number(e["track"].toInt()),
+                                          e["trackName"].toString().toHtmlEscaped(),
+                                          QString::number(e["channel"].toInt()),
+                                          shared.toHtmlEscaped()));
             }
         }
         html += QStringLiteral("</p>");
-        html += QStringLiteral("<p style='font-size:10px; color:gray; margin-top:8px;'>Press Ctrl+Z to undo all changes.</p>");
+        html += QStringLiteral("<p style='font-size:10px; color:gray; margin-top:8px;'>%1</p>")
+                    .arg(tr("Press Ctrl+Z to undo all changes."));
 
         QMessageBox infoBox(this);
         infoBox.setWindowTitle(tr("Fix X|V Channels - Result"));
@@ -7794,7 +7850,7 @@ void MainWindow::addTrack() {
         // English like every name the editor makes up (Phase 54).
         QString text = QInputDialog::getText(this, tr("Set Track Name"), tr("Track name (New Track)"), QLineEdit::Normal, TrackNames::newTrack(), &ok);
         if (ok && !text.isEmpty()) {
-            file->protocol()->startNewAction("Add track");
+            file->protocol()->startNewAction(UiText::translate("MainWindow", "Add track"));
             file->addTrack();
             file->tracks()->at(file->numTracks() - 1)->setName(text);
             file->protocol()->endAction();
@@ -7895,7 +7951,7 @@ void MainWindow::selectAllFromChannel(QAction *action) {
         return;
     }
     int channel = action->data().toInt();
-    file->protocol()->startNewAction("Select all events from channel " + QString::number(channel));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Select all events from channel %1").arg(channel));
     EventTool::clearSelection();
     file->channel(channel)->setVisible(true);
 
@@ -7940,7 +7996,7 @@ void MainWindow::selectAllFromTrack(QAction *action) {
     }
 
     int track = action->data().toInt();
-    file->protocol()->startNewAction("Select all events from track " + QString::number(track));
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Select all events from track %1").arg(track));
     EventTool::clearSelection();
     file->track(track)->setHidden(false);
 
@@ -7970,7 +8026,7 @@ void MainWindow::selectAll() {
         return;
     }
 
-    file->protocol()->startNewAction("Select all");
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Select all"));
 
     // Collect all valid events in a single pass for better performance
     QList<MidiEvent *> eventsToSelect;
@@ -10345,7 +10401,7 @@ bool MainWindow::checkAutoSaveRecovery() {
     QStringList lines;
     for (int i = 0; i < backups.size() && i < kShown; ++i) {
         const UntitledBackupStore::Backup &b = backups.at(i);
-        lines << QStringLiteral("  ") + (b.title.isEmpty() ? tr("Untitled") : b.title)
+        lines << QStringLiteral("  ") + documentTitleDisplay(b.title)
                      + QStringLiteral("  (")
                      + QLocale().toString(b.written, QLocale::ShortFormat) + QLatin1Char(')');
     }
@@ -15378,7 +15434,7 @@ void MainWindow::updateStatusBar() {
     if (num > 0) {
         beat = qBound(1, beat, num);
     }
-    _statusCursorLabel->setText(QString("M:%1 B:%2 | T:%3").arg(measureNum).arg(beat).arg(tick));
+    _statusCursorLabel->setText(tr("M:%1 B:%2 | T:%3", "status bar: measure, beat, tick").arg(measureNum).arg(beat).arg(tick));
 
     // Selection info + chord detection
     const QList<MidiEvent *> sel = Selection::instance()->selectedEvents();
@@ -15387,7 +15443,7 @@ void MainWindow::updateStatusBar() {
         NoteOnEvent *on = dynamic_cast<NoteOnEvent *>(ev);
         if (on) notes.append(on->note());
     }
-    _statusSelectionLabel->setText(QString("%1 events").arg(sel.size()));
+    _statusSelectionLabel->setText(tr("%n event(s)", "status bar: the selected events", int(sel.size())));
 
     if (!notes.isEmpty()) {
         QString chord = ChordDetector::detectChord(notes);
@@ -15753,7 +15809,7 @@ void MainWindow::transposeSelectedNotesOctaveUp() {
         return;
     }
 
-    file->protocol()->startNewAction("Transpose octave up");
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Transpose octave up"));
 
     foreach(MidiEvent* event, selectedEvents) {
         NoteOnEvent *noteOnEvent = dynamic_cast<NoteOnEvent *>(event);
@@ -15779,7 +15835,7 @@ void MainWindow::transposeSelectedNotesOctaveDown() {
         return;
     }
 
-    file->protocol()->startNewAction("Transpose octave down");
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Transpose octave down"));
 
     foreach(MidiEvent* event, selectedEvents) {
         NoteOnEvent *noteOnEvent = dynamic_cast<NoteOnEvent *>(event);
@@ -16074,7 +16130,7 @@ void MainWindow::importLyricsLrc() {
 
     // Wrap entire import in a single Protocol action (P3-002)
     // Use direct insertion instead of addBlock() which creates nested actions
-    file->protocol()->startNewAction("Import Lyrics (LRC)");
+    file->protocol()->startNewAction(UiText::translate("MainWindow", "Import Lyrics (LRC)"));
     // Header tags ([ar:], [ti:], ...) are written INSIDE this action: with its
     // own action they became a second undo step and one Ctrl+Z left the
     // header events behind (review R231-09).

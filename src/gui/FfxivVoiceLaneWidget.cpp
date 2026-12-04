@@ -159,7 +159,7 @@ void FfxivVoiceLaneWidget::paintEvent(QPaintEvent * /*event*/) {
     QFont axisFont = p.font();
     axisFont.setPixelSize(9);
     p.setFont(axisFont);
-    p.drawText(2, 10, QString("max %1").arg(kVisualMax));
+    p.drawText(2, 10, tr("max %1", "voice-load lane: the top of the scale").arg(kVisualMax));
 
     // Bars per visible tick segment.
     const auto &samples = res.voiceSamples;

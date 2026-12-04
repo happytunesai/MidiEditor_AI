@@ -148,9 +148,9 @@ void ChannelListItem::toggleAudibility(bool audible) {
 }
 
 void ChannelListItem::toggleSolo(bool solo) {
-    QString text = "Enter solo mode";
+    UiText text = UiText::translate("ChannelListItem", "Enter solo mode");
     if (!solo) {
-        text = "Exited solo mode";
+        text = UiText::translate("ChannelListItem", "Exited solo mode");
     }
     channelList->midiFile()->protocol()->startNewAction(text);
     channelList->midiFile()->channel(channel)->setSolo(solo);

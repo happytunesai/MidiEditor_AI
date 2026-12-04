@@ -130,7 +130,7 @@ void TimeSignatureDialog::accept() {
         }
     }
 
-    _file->protocol()->startNewAction("Change Time Signature");
+    _file->protocol()->startNewAction(UiText::translate("TimeSignatureDialog", "Change Time Signature"));
 
     if (replaceAllAfter) {
         // We delete all events after and insert a single new one.

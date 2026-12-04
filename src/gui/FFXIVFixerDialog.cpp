@@ -41,12 +41,15 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
     const bool tier2Eligible = eligibility.isEmpty()
         || eligibility["tier2Eligible"].toBool();
 
-    QString infoText = QString(
-        "<b>%1</b> tracks detected, <b>%2</b> FFXIV instruments recognized<br>"
-        "<b>%3</b> tracks with notes, <b>%4</b> of them not FFXIV instruments<br>"
-        "Existing program changes: <b>%5</b>")
-        .arg(trackCount).arg(ffxivTrackCount)
-        .arg(noteTrackCount).arg(nonFfxivArr.size()).arg(totalPCs);
+    // Label and value, so each count is one number without a plural.
+    QString infoText =
+        tr("Tracks detected: <b>%1</b>, FFXIV instruments recognized: <b>%2</b>")
+            .arg(trackCount).arg(ffxivTrackCount)
+        + QStringLiteral("<br>")
+        + tr("Tracks with notes: <b>%1</b>, of them not FFXIV instruments: <b>%2</b>")
+            .arg(noteTrackCount).arg(nonFfxivArr.size())
+        + QStringLiteral("<br>")
+        + tr("Existing program changes: <b>%1</b>").arg(totalPCs);
 
     if (!nonFfxivArr.isEmpty()) {
         // Track names come from the file and land in rich text - escape them.
@@ -55,7 +58,8 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
             QJsonObject e = v.toObject();
             nv << FFXIVChannelFixer::trackLabel(e).display().toHtmlEscaped();
         }
-        infoText += QString("<br>Not FFXIV: <b>%1</b>").arg(nv.join(", "));
+        //: %1 = track names
+        infoText += QStringLiteral("<br>") + tr("Not FFXIV: <b>%1</b>").arg(nv.join(QStringLiteral(", ")));
     }
     // What both modes remove: FFXIV ignores it, the editor's synth plays it.
     const int editorOnly = analysis["editorOnlyChannelEvents"].toInt();
@@ -63,20 +67,20 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
     if (editorOnly > 0 || sysEx > 0) {
         QStringList parts;
         if (editorOnly > 0)
-            parts << QString("%1 controller/pitch bend/aftertouch").arg(editorOnly);
+            parts << tr("controller/pitch bend/aftertouch: %1", "FFXIV fixer: a number of events").arg(editorOnly);
         if (sysEx > 0) {
             const int resets = analysis["systemResetCount"].toInt();
-            parts << (resets > 0 ? QString("%1 SysEx (%2 GM/GS/XG resets)").arg(sysEx).arg(resets)
-                                 : QString("%1 SysEx").arg(sysEx));
+            parts << (resets > 0 ? tr("SysEx: %1 (GM/GS/XG resets: %2)", "FFXIV fixer: numbers of messages").arg(sysEx).arg(resets)
+                                 : tr("SysEx: %1", "FFXIV fixer: a number of messages").arg(sysEx));
         }
-        infoText += QString("<br>Events FFXIV ignores: <b>%1</b> - both modes remove them")
-                        .arg(parts.join(", "));
+        infoText += QStringLiteral("<br>")
+                    + tr("Events FFXIV ignores: <b>%1</b> - both modes remove them").arg(parts.join(QStringLiteral(", ")));
     }
 
     if (hasGuitar) {
         QStringList gv;
         for (const auto &v : guitarArr) gv << v.toString();
-        infoText += QString("<br>Guitar variants: <b>%1</b>").arg(gv.join(", "));
+        infoText += QStringLiteral("<br>") + tr("Guitar variants: <b>%1</b>").arg(gv.join(QStringLiteral(", ")));
 
         // Guitar tracks playing on a channel without a guitar program (e.g. a
         // Viola track renamed to a guitar): Preserve takes the program from
@@ -86,13 +90,14 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
             QStringList np;
             for (const auto &v : noProgArr) {
                 const QJsonObject e = v.toObject();
-                np << QString("%1 %2 (CH%3)").arg(e["index"].toInt())
-                        .arg(e["name"].toString().toHtmlEscaped())
-                        .arg(e["channel"].toInt());
+                // one arg() for all: a "%N" in the track name stays text
+                np << tr("%1 %2 (CH%3)", "FFXIV fixer: track number, track name, channel")
+                          .arg(QString::number(e["index"].toInt()), e["name"].toString().toHtmlEscaped(),
+                               QString::number(e["channel"].toInt()));
             }
-            infoText += QString("<br>Guitar tracks without a guitar program: <b>%1</b>"
-                                " - the program is taken from the track name")
-                            .arg(np.join(", "));
+            infoText += QStringLiteral("<br>")
+                        + tr("Guitar tracks without a guitar program: <b>%1</b>"
+                             " - the program is taken from the track name").arg(np.join(QStringLiteral(", ")));
         }
 
         // The same on a channel another instrument plays on: Preserve leaves
@@ -102,21 +107,22 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
             QStringList sp;
             for (const auto &v : sharedArr) {
                 const QJsonObject e = v.toObject();
-                sp << QString("%1 %2 (CH%3, %4)").arg(QString::number(e["index"].toInt()),
+                sp << tr("%1 %2 (CH%3, %4)", "FFXIV fixer: track number, track name, channel, the other instrument")
+                          .arg(QString::number(e["index"].toInt()),
                         e["name"].toString().toHtmlEscaped(),
                         QString::number(e["channel"].toInt()),
                         e["sharedWith"].toString().toHtmlEscaped());
             }
-            infoText += QString("<br>Guitar tracks on another instrument's channel: <b>%1</b>"
-                                " - Preserve leaves these channels to that instrument;"
-                                " move the guitar notes onto a guitar channel")
-                            .arg(sp.join(", "));
+            infoText += QStringLiteral("<br>")
+                        + tr("Guitar tracks on another instrument's channel: <b>%1</b>"
+                             " - Preserve leaves these channels to that instrument;"
+                             " move the guitar notes onto a guitar channel").arg(sp.join(QStringLiteral(", ")));
         }
     }
     if (!percArr.isEmpty()) {
         QStringList pv;
         for (const auto &v : percArr) pv << v.toString();
-        infoText += QString("<br>Percussion: <b>%1</b>").arg(pv.join(", "));
+        infoText += QStringLiteral("<br>") + tr("Percussion: <b>%1</b>").arg(pv.join(QStringLiteral(", ")));
     }
 
     QString tierLabel;
@@ -124,7 +130,7 @@ void FFXIVFixerDialog::setupUI(const QJsonObject &analysis) {
         case 3:  tierLabel = tr("Preserve (Minimal Changes)");  break;
         default: tierLabel = tr("Rebuild (Full Reassignment)");  break;
     }
-    infoText += QString("<br><br>Auto-detected: <b>%1</b>").arg(tierLabel);
+    infoText += QStringLiteral("<br><br>") + tr("Auto-detected: <b>%1</b>").arg(tierLabel);
     if (!tier2Eligible) {
         infoText += QString("<br><span style='color:#c62828;'>%1</span>")
             .arg(FFXIVChannelFixer::tier2Reason(eligibility).display().toHtmlEscaped());

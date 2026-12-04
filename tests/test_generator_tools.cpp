@@ -1161,7 +1161,7 @@ private slots:
         QCOMPARE(notes.at(4)->offEvent()->midiTime(), 768 + 180);  // only the pitch changed
         QCOMPARE(origin->protocol()->stepsBack(), stepsBefore + 1);
         QCOMPARE(origin->protocol()->undoStep(origin->protocol()->stepsBack() - 1)->description(),
-                 QStringLiteral("MidiPilot: MidiCreator re-pitch v1 (1 notes)"));
+                 QStringLiteral("MidiPilot: MidiCreator re-pitch v1 (1 note)"));
         origin->protocol()->undo(false);
         QCOMPARE(notesOn(origin, 0).at(4)->note(), 64);
 

@@ -184,6 +184,10 @@ public:
     /** The title its tab shows (a generated or transcribed document has one of
      *  its own while it has no file yet); else documentTabTitle(). */
     QString documentShownTitle(MidiFile *f) const;
+    /** A document title as a tab or dialog shows it: "Untitled" and the
+     *  " (copy)" mark of a cloned tab in the interface language, any other
+     *  title as it is. Display only - never stored, compared or sent. */
+    static QString documentTitleDisplay(const QString &title);
 
     /** \brief Shows the MidiCreator dock prepared to continue the selection. */
     void showMidiCreatorForSelection();
@@ -1664,7 +1668,9 @@ private:
      */
     void openInNewTab(MidiFile *f, const QString &title = QString());
 
-    /** \brief Phase 28: tab label for a file (basename, or "Untitled"). */
+    /** \brief Phase 28: the title of a file's document (basename, or
+     *  "Untitled"). English: list_documents, backups and comparisons use it;
+     *  a widget shows documentTitleDisplay() of it. */
     QString documentTabTitle(MidiFile *f) const;
     /** \brief Re-sync a file's tab label + Document title to its current path
      *  (in whichever editor group holds it). Used after Save As renames a file. */

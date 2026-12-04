@@ -649,6 +649,20 @@ Best for: New or unconfigured MIDI files.</numerusform>
             <numerusform>Variant %1 does not exist (the job has %n variants).</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>MidiCreator: re-pitch v%1 (%n note(s))</source>
+        <translation>
+            <numerusform>MidiCreator: re-pitch v%1 (%n note)</numerusform>
+            <numerusform>MidiCreator: re-pitch v%1 (%n notes)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: MidiCreator re-pitch v%2 (%n note(s))</source>
+        <translation>
+            <numerusform>%1: MidiCreator re-pitch v%2 (%n note)</numerusform>
+            <numerusform>%1: MidiCreator re-pitch v%2 (%n notes)</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>LanLiveSession</name>
@@ -982,6 +996,107 @@ This action can be undone with Ctrl+Z.</numerusform>
         <translation>
             <numerusform>This file&apos;s tempo map holds &lt;b&gt;%Ln&lt;/b&gt; tempo event. Thinning keeps the events that carry the timing and drops the rest, so the music stays where it is while the editor and the game have far less to read. The timing shift is counted from the file as it was opened, so running this tool a second time cannot move the music twice.</numerusform>
             <numerusform>This file&apos;s tempo map holds &lt;b&gt;%Ln&lt;/b&gt; tempo events. Thinning keeps the events that carry the timing and drops the rest, so the music stays where it is while the editor and the game have far less to read. The timing shift is counted from the file as it was opened, so running this tool a second time cannot move the music twice.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; old program change(s)</source>
+        <translation>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; old program change</numerusform>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; old program changes</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; controller, pitch bend and aftertouch event(s) - FFXIV ignores them</source>
+        <translation>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; controller, pitch bend and aftertouch event - FFXIV ignores them</numerusform>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; controller, pitch bend and aftertouch events - FFXIV ignores them</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s), %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</source>
+        <translation>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message, %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</numerusform>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx messages, %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s) - FFXIV ignores them</source>
+        <translation>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message - FFXIV ignores them</numerusform>
+            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx messages - FFXIV ignores them</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved the notes of &lt;b&gt;%n&lt;/b&gt; track(s) off guitar channels:</source>
+        <translation>
+            <numerusform>Moved the notes of &lt;b&gt;%n&lt;/b&gt; track off guitar channels:</numerusform>
+            <numerusform>Moved the notes of &lt;b&gt;%n&lt;/b&gt; tracks off guitar channels:</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) &amp;rarr; CH%3 (new channel, was CH%4)</source>
+        <extracomment>T = track, CH = channel; %1 = track number, %2 = track name, %3/%4 = channels</extracomment>
+        <translation>
+            <numerusform>T%1 %2: %n note &amp;rarr; CH%3 (new channel, was CH%4)</numerusform>
+            <numerusform>T%1 %2: %n notes &amp;rarr; CH%3 (new channel, was CH%4)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) &amp;rarr; CH%3</source>
+        <translation>
+            <numerusform>T%1 %2: %n note &amp;rarr; CH%3</numerusform>
+            <numerusform>T%1 %2: %n notes &amp;rarr; CH%3</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) on CH%3</source>
+        <extracomment>T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel</extracomment>
+        <translation>
+            <numerusform>T%1 %2: %n note on CH%3</numerusform>
+            <numerusform>T%1 %2: %n notes on CH%3</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Inserted &lt;b&gt;%n&lt;/b&gt; mid-song guitar switch(es)</source>
+        <translation>
+            <numerusform>Inserted &lt;b&gt;%n&lt;/b&gt; mid-song guitar switch</numerusform>
+            <numerusform>Inserted &lt;b&gt;%n&lt;/b&gt; mid-song guitar switches</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Set the velocity of &lt;b&gt;%n&lt;/b&gt; note(s) to 127</source>
+        <translation>
+            <numerusform>Set the velocity of &lt;b&gt;%n&lt;/b&gt; note to 127</numerusform>
+            <numerusform>Set the velocity of &lt;b&gt;%n&lt;/b&gt; notes to 127</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Renamed &lt;b&gt;%n&lt;/b&gt; track(s):</source>
+        <translation>
+            <numerusform>Renamed &lt;b&gt;%n&lt;/b&gt; track:</numerusform>
+            <numerusform>Renamed &lt;b&gt;%n&lt;/b&gt; tracks:</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Program taken from the track name on &lt;b&gt;%n&lt;/b&gt; channel(s):</source>
+        <translation>
+            <numerusform>Program taken from the track name on &lt;b&gt;%n&lt;/b&gt; channel:</numerusform>
+            <numerusform>Program taken from the track name on &lt;b&gt;%n&lt;/b&gt; channels:</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) on CH%3 (%4)</source>
+        <translation>
+            <numerusform>T%1 %2: %n note on CH%3 (%4)</numerusform>
+            <numerusform>T%1 %2: %n notes on CH%3 (%4)</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n event(s)</source>
+        <comment>status bar: the selected events</comment>
+        <translation>
+            <numerusform>%n event</numerusform>
+            <numerusform>%n events</numerusform>
         </translation>
     </message>
 </context>

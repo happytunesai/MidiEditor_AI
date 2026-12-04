@@ -4691,10 +4691,11 @@ QJsonObject MidiPilotWidget::applyAiEdits(const QJsonObject &response, bool show
     // Start protocol action for undo support (each tool call gets its own undo step)
     // Multi-arg arg(): chaining rescans substituted text, so a '%N' inside a
     // track name (file- or model-supplied) would swallow the next placeholder.
-    QString protoMsg = QStringLiteral("%1: Agent insert events - %2 (%3)")
-                           .arg(protoPrefix(response),
-                                track->name(),
-                                QString::number(events.size()));
+    //: undo step; %1 = who made it (MidiPilot / an MCP client), %2 = a track name, %3 = a number of events
+    const UiText protoMsg = UiText::translate("MidiPilotWidget", "%1: Agent insert events - %2 (%3)")
+                                .arg(protoPrefix(response))
+                                .arg(track->name())
+                                .arg(int(events.size()));
     activeEditFile()->protocol()->startNewAction(protoMsg);
 
     // In simple mode, remove currently selected events (they will be replaced by AI output).
@@ -4787,7 +4788,7 @@ QJsonObject MidiPilotWidget::applyAiDeletes(const QJsonObject &response, bool sh
     }
 
     activeEditFile()->protocol()->startNewAction(
-        QStringLiteral("%1: Agent delete events (%2)").arg(protoPrefix(response), QString::number(toDelete.size())));
+        UiText::translate("MidiPilotWidget", "%1: Agent delete events (%2)").arg(protoPrefix(response)).arg(int(toDelete.size())));
 
     // Remove the specified events
     QList<MidiEvent *> remaining;
@@ -4832,8 +4833,9 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         int channel = response["channel"].toInt(-1);
 
         activeEditFile()->protocol()->startNewAction(
-            QStringLiteral("%1: Agent create track - %2")
-                .arg(protoPrefix(response), trackName));
+            UiText::translate("MidiPilotWidget", "%1: Agent create track - %2")
+                .arg(protoPrefix(response))
+                .arg(trackName));
         activeEditFile()->addTrack();
         MidiTrack *newTrack = activeEditFile()->tracks()->at(activeEditFile()->numTracks() - 1);
         newTrack->setName(trackName);
@@ -4858,8 +4860,10 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         }
 
         activeEditFile()->protocol()->startNewAction(
-            QStringLiteral("%1: Agent rename track %2 - %3")
-                .arg(protoPrefix(response), QString::number(trackIndex), newName));
+            UiText::translate("MidiPilotWidget", "%1: Agent rename track %2 - %3")
+                .arg(protoPrefix(response))
+                .arg(trackIndex)
+                .arg(newName));
         activeEditFile()->track(trackIndex)->setName(newName);
         activeEditFile()->protocol()->endAction();
 
@@ -4883,7 +4887,10 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         }
 
         activeEditFile()->protocol()->startNewAction(
-            QStringLiteral("%1: Agent set channel - Track %2 - Ch %3").arg(protoPrefix(response), QString::number(trackIndex), QString::number(channel)));
+            UiText::translate("MidiPilotWidget", "%1: Agent set channel - Track %2 - Ch %3")
+                .arg(protoPrefix(response))
+                .arg(trackIndex)
+                .arg(channel));
         // Snapshot the track so the change is undoable - assignChannel() itself
         // records no ProtocolItem, which would leave this action empty (and
         // therefore discarded). MidiTrack::reloadState restores _assignedChannel.
@@ -4913,7 +4920,7 @@ QJsonObject MidiPilotWidget::applyTrackAction(const QJsonObject &response, bool 
         MidiTrack *track = activeEditFile()->track(trackIndex);
         QString removedName = track->name();
         activeEditFile()->protocol()->startNewAction(
-            QStringLiteral("%1: Agent remove track %2").arg(protoPrefix(response), QString::number(trackIndex)));
+            UiText::translate("MidiPilotWidget", "%1: Agent remove track %2").arg(protoPrefix(response)).arg(trackIndex));
         // Clear the selection first: any selected events on this track would be
         // dangling pointers once the track (and its events) are gone.
         activeEditSelection()->clearSelection();
@@ -4997,9 +5004,10 @@ QJsonObject MidiPilotWidget::applyMoveToTrack(const QJsonObject &response, bool 
     MidiTrack *targetTrack = activeEditFile()->track(targetTrackIndex);
 
     activeEditFile()->protocol()->startNewAction(
-        QStringLiteral("%1: Agent move events - %2 (%3)")
-            .arg(protoPrefix(response), targetTrack->name(),
-                 QString::number(toMove.size())));
+        UiText::translate("MidiPilotWidget", "%1: Agent move events - %2 (%3)")
+            .arg(protoPrefix(response))
+            .arg(targetTrack->name())
+            .arg(int(toMove.size())));
 
     // A note is a NoteOn/OffEvent PAIR and both halves must land on the same
     // track: the selection carries NoteOns only and the tick-range scan can
@@ -5092,7 +5100,7 @@ QJsonObject MidiPilotWidget::applyTempoAction(const QJsonObject &response, bool 
     if (tick < 0) tick = 0;
 
     activeEditFile()->protocol()->startNewAction(
-        QStringLiteral("%1: Agent set tempo - %2 BPM").arg(protoPrefix(response), bpmText));
+        UiText::translate("MidiPilotWidget", "%1: Agent set tempo - %2 BPM").arg(protoPrefix(response)).arg(bpmText));
 
     // Check if there's already a tempo event at this tick
     QMultiMap<int, MidiEvent *> *tempoMap = activeEditFile()->tempoEvents();
@@ -5165,7 +5173,10 @@ QJsonObject MidiPilotWidget::applyTimeSignatureAction(const QJsonObject &respons
     if (tick < 0) tick = 0;
 
     activeEditFile()->protocol()->startNewAction(
-        QStringLiteral("%1: Agent set time sig - %2/%3").arg(protoPrefix(response), QString::number(num), QString::number(denomActual)));
+        UiText::translate("MidiPilotWidget", "%1: Agent set time sig - %2/%3")
+            .arg(protoPrefix(response))
+            .arg(num)
+            .arg(denomActual));
 
     // Check if there's already a time signature event at this tick
     QMultiMap<int, MidiEvent *> *tsMap = activeEditFile()->timeSignatureEvents();
@@ -5237,9 +5248,10 @@ QJsonObject MidiPilotWidget::applySelectAndEdit(const QJsonObject &response, boo
     if (channel < 0) channel = NewNoteTool::editChannel();
 
     activeEditFile()->protocol()->startNewAction(
-        QStringLiteral("%1: Agent edit events - %2 (%3)")
-            .arg(protoPrefix(response), targetTrack->name(),
-                 QString::number(events.size())));
+        UiText::translate("MidiPilotWidget", "%1: Agent edit events - %2 (%3)")
+            .arg(protoPrefix(response))
+            .arg(targetTrack->name())
+            .arg(int(events.size())));
 
     // Find and remove existing events in the tick range on this track
     QList<MidiEvent *> *allEvents = activeEditFile()->eventsBetween(startTick, endTick);
@@ -5324,8 +5336,9 @@ QJsonObject MidiPilotWidget::applySelectAndDelete(const QJsonObject &response, b
     MidiTrack *targetTrack = activeEditFile()->track(trackIndex);
 
     activeEditFile()->protocol()->startNewAction(
-        QStringLiteral("%1: Agent delete events - %2")
-            .arg(protoPrefix(response), targetTrack->name()));
+        UiText::translate("MidiPilotWidget", "%1: Agent delete events - %2")
+            .arg(protoPrefix(response))
+            .arg(targetTrack->name()));
 
     // Find and remove events in the tick range on this track
     QList<MidiEvent *> *allEvents = activeEditFile()->eventsBetween(startTick, endTick);
@@ -5528,12 +5541,18 @@ void MidiPilotWidget::dropRefusedAttachments(const AiError &error)
         }
         msg[QStringLiteral("content")] = content;
         _conversationHistory[i] = msg;
+        QStringList shownNames;
+        for (const QString &name : removed) {
+            shownNames << (name == ChatAttachments::unnamedImageName()
+                               ? tr("image", "an attached picture without a name")
+                               : name);
+        }
         //: %1 = the file names
         addChatBubble(QStringLiteral("system"),
                       tr("%n attachment(s) left the conversation, so the next message can be sent: %1. "
                          "Attach them again for a model that reads them.",
                          nullptr, int(removed.size()))
-                          .arg(removed.join(QStringLiteral(", "))));
+                          .arg(shownNames.join(QStringLiteral(", "))));
         scheduleSave();
         return;
     }

@@ -248,7 +248,7 @@ void TranscribeCheckDialog::updateUi() {
     const bool running = isRunning();
     const bool alive = !_document.isNull();
     QString name;
-    if (alive && _mainWindow) name = _mainWindow->documentShownTitle(_document);
+    if (alive && _mainWindow) name = MainWindow::documentTitleDisplay(_mainWindow->documentShownTitle(_document));
     _documentLabel->setText(alive ? tr("Document: <b>%1</b>").arg(name.toHtmlEscaped())
                                   : tr("<b>The document was closed.</b>"));
     const int readings = _readings->value();

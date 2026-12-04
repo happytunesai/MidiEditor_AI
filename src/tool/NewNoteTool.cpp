@@ -246,7 +246,7 @@ bool NewNoteTool::release() {
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::PITCH_BEND_LINE) {
                 currentProtocol()->startNewAction(
-                    "Create Pitch Bend Event", image());
+                    UiText::translate("NewNoteTool", "Create Pitch Bend Event"), image());
                 event = new PitchBendEvent(_channel, 8192, track);
                 int startMs = matrixWidget->msOfXPos(xPos);
                 int startTick = file()->tick(startMs);

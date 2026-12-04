@@ -56,7 +56,8 @@ QString PrReviewDialog::formatHunkLabel(const QJsonObject &hunk) const {
         ? tr("m. %1").arg(mStart + 1)
         : tr("m. %1–%2").arg(mStart + 1).arg(mEnd + 1);
 
-    QString base = QStringLiteral("ch %1  trk %2  %3   +%4  ⋅%5  ~%6")
+    QString base = tr("ch %1  trk %2  %3   +%4  ⋅%5  ~%6",
+                                     "a change in a list: channel, track, bars, notes added / removed / changed")
         .arg(ch).arg(trk).arg(measureLabel)
         .arg(addedN).arg(removedN).arg(modifiedN);
 
@@ -86,8 +87,9 @@ QString PrReviewDialog::formatHunkLabel(const QJsonObject &hunk) const {
     if (preexistingFound == preexistingExpected) {
         return base + QStringLiteral("   ✓");
     }
-    return base + QStringLiteral("   ⚠ %1/%2 found")
-                      .arg(preexistingFound).arg(preexistingExpected);
+    return base + QStringLiteral("   ")
+           + tr("⚠ %1/%2 found", "PR review: of the events the change expects, this many are in the file")
+                 .arg(preexistingFound).arg(preexistingExpected);
 }
 
 bool PrReviewDialog::sessionMatchesTarget() const {

@@ -16,6 +16,72 @@
         <source>Close</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>MIT License - runs the models on this PC, downloaded on demand with its LICENSE.txt and ThirdPartyNotices.txt</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Models</source>
+        <comment>About dialog: heading</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The models for MidiCreator, Song Plan and Transcribe are downloaded on demand and are licensed by their authors. The Native models window (Models...) shows each model&apos;s license; its Hugging Face page button opens the model&apos;s page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>AI-powered fork by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the models converted for the editor and its ONNX Runtime</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Based on MidiEditor by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Original MidiEditor by</source>
+        <comment>About dialog heading: the author&apos;s name follows</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Website: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fork Heritage</source>
+        <comment>About dialog heading: the projects this one comes from</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contributors</source>
+        <comment>About dialog: heading</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Credits</source>
+        <comment>About dialog: heading</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3D icons by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flat icons designed by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Metronome sound by %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Third party Libraries</source>
+        <comment>About dialog: heading</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AdditionalMidiSettingsWidget</name>
@@ -2083,6 +2149,14 @@ Plays imported SID tunes with real C64 timbres (needs a C64 .sf2 loaded).</sourc
         <source>Channel %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Enter solo mode</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Exited solo mode</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ChannelListWidget</name>
@@ -2560,6 +2634,11 @@ Uncheck &quot;Show only my commits&quot; to see contributions from other peers.<
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+    <message>
+        <source>ch %1  trk %2  %3   +%4  ⋅%5  ~%6</source>
+        <comment>a change in a list: channel, track, bars, notes added / removed / changed</comment>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3120,6 +3199,13 @@ above and try again.</source>
     </message>
     <message>
         <source>from its bar %1 (count-in skipped), %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CreatorTools</name>
+    <message>
+        <source>%1 Creator: new track - %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -4205,6 +4291,72 @@ Best for: New or unconfigured MIDI files.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>Tracks detected: &lt;b&gt;%1&lt;/b&gt;, FFXIV instruments recognized: &lt;b&gt;%2&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracks with notes: &lt;b&gt;%1&lt;/b&gt;, of them not FFXIV instruments: &lt;b&gt;%2&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Existing program changes: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not FFXIV: &lt;b&gt;%1&lt;/b&gt;</source>
+        <extracomment>%1 = track names</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>controller/pitch bend/aftertouch: %1</source>
+        <comment>FFXIV fixer: a number of events</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SysEx: %1 (GM/GS/XG resets: %2)</source>
+        <comment>FFXIV fixer: numbers of messages</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SysEx: %1</source>
+        <comment>FFXIV fixer: a number of messages</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Events FFXIV ignores: &lt;b&gt;%1&lt;/b&gt; - both modes remove them</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Guitar variants: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 (CH%3)</source>
+        <comment>FFXIV fixer: track number, track name, channel</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Guitar tracks without a guitar program: &lt;b&gt;%1&lt;/b&gt; - the program is taken from the track name</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 (CH%3, %4)</source>
+        <comment>FFXIV fixer: track number, track name, channel, the other instrument</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Guitar tracks on another instrument&apos;s channel: &lt;b&gt;%1&lt;/b&gt; - Preserve leaves these channels to that instrument; move the guitar notes onto a guitar channel</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Percussion: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Auto-detected: &lt;b&gt;%1&lt;/b&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>FfxivDrumKitEditorDialog</name>
@@ -5047,6 +5199,11 @@ Open the SoundFont download dialog now?</source>
         <source>Auto-fit whole file...</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>max %1</source>
+        <comment>voice-load lane: the top of the scale</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>FileLengthDialog</name>
@@ -5279,6 +5436,20 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message numerus="yes">
         <source>Variant %1 does not exist (the job has %n variant(s)).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>MidiCreator: re-pitch v%1 (%n note(s))</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1: MidiCreator re-pitch v%2 (%n note(s))</source>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -6676,6 +6847,45 @@ open the Tap-to-Sync dialog.</source>
     </message>
 </context>
 <context>
+    <name>LyricManager</name>
+    <message>
+        <source>Edit Lyric Metadata</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Lyric Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Lyric Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move Lyric Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Lyric Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Lyrics from Text</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Import Lyrics from SRT</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Export Lyrics to MIDI</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear All Lyrics</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>LyricMetadataDialog</name>
     <message>
         <source>Lyric Settings</source>
@@ -6821,10 +7031,6 @@ Press = phrase starts    Release = phrase ends</source>
 <context>
     <name>LyricTimelineWidget</name>
     <message>
-        <source>New lyric</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Edit Text...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -6862,6 +7068,30 @@ Press = phrase starts    Release = phrase ends</source>
     </message>
     <message>
         <source>Lyric Settings...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No lyrics — add Text or Lyric events to see them here</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit Lyric Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete Lyric Blocks</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split Lyric Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge Lyric Blocks</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -9450,6 +9680,191 @@ This action can be undone with Ctrl+Z.</source>
         <extracomment>%1 = the identifier of an unknown toolbar action</extracomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>● LIVE</source>
+        <comment>live session status</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>● LIVE [%1]</source>
+        <comment>live session status; %1 = Local or Online</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Music Files (%1 %2 %3 %4 %5 %6);;MIDI Files (%1);;Guitar Pro Files (%2);;MML Files (%3);;MusicXML Files (%4);;MuseScore Files (%5);;C64 SID Files (%6);;All Files (*)</source>
+        <extracomment>the file type list of the Open dialog: names before the brackets, &quot;;;&quot; between the types; %1-%6 = the file patterns</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Success</source>
+        <comment>Fix X|V Channels result: heading</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mode:</source>
+        <comment>Fix X|V Channels result</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tracks processed:</source>
+        <comment>Fix X|V Channels result</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Track</source>
+        <comment>Fix X|V Channels result: column</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instrument</source>
+        <comment>Fix X|V Channels result: column</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Channel</source>
+        <comment>Fix X|V Channels result: column</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Program</source>
+        <comment>Fix X|V Channels result: column</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; old program change(s)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; controller, pitch bend and aftertouch event(s) - FFXIV ignores them</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s), %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s) - FFXIV ignores them</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Moved the notes of &lt;b&gt;%n&lt;/b&gt; track(s) off guitar channels:</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) &amp;rarr; CH%3 (new channel, was CH%4)</source>
+        <extracomment>T = track, CH = channel; %1 = track number, %2 = track name, %3/%4 = channels</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) &amp;rarr; CH%3</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>No free channel left for these tracks - they still play on a guitar channel:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) on CH%3</source>
+        <extracomment>T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Inserted &lt;b&gt;%n&lt;/b&gt; mid-song guitar switch(es)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Set the velocity of &lt;b&gt;%n&lt;/b&gt; note(s) to 127</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Renamed &lt;b&gt;%n&lt;/b&gt; track(s):</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Program taken from the track name on &lt;b&gt;%n&lt;/b&gt; channel(s):</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>T%1 %2 &amp;rarr; CH%3 program %4</source>
+        <extracomment>T = track, CH = channel; %1 = track number, %2 = track name, %3 = channel, %4 = program number</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Guitar notes on a channel without a guitar program - no switch was written for them; move them onto a guitar channel:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>T%1 %2: %n note(s) on CH%3 (%4)</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Press Ctrl+Z to undo all changes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select all events from channel %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select all events from track %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>M:%1 B:%2 | T:%3</source>
+        <comment>status bar: measure, beat, tick</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>%n event(s)</source>
+        <comment>status bar: the selected events</comment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Import Lyrics (LRC)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -9618,6 +10033,25 @@ This action can be undone with Ctrl+Z.</source>
     </message>
     <message>
         <source>MCP Server stopped - click to start</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>MeasureTool</name>
+    <message>
+        <source>Insert Measures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Number of measures:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Insert measures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove measures</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -12876,6 +13310,56 @@ The task may not be complete yet. Would you like to continue?</source>
         <source>AI preset saved for this file.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1: Agent insert events - %2 (%3)</source>
+        <extracomment>undo step; %1 = who made it (MidiPilot / an MCP client), %2 = a track name, %3 = a number of events</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent delete events (%2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent create track - %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent rename track %2 - %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent set channel - Track %2 - Ch %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent remove track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent move events - %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent set tempo - %2 BPM</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent set time sig - %2/%3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent edit events - %2 (%3)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent delete events - %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>image</source>
+        <comment>an attached picture without a name</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MidiSettingsWidget</name>
@@ -14569,6 +15053,10 @@ Off: on the processor.</source>
         <source>Create SysEx Event</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Create Pitch Bend Event</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>OrpheusBackend</name>
@@ -15391,6 +15879,16 @@ On: panels are read-only during playback (matches MidiEditor 1.4.1 and earlier).
         <source>Merged: +%1 added, ⋅%2 removed, ~%3 modified (%4 skipped — see details below)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>ch %1  trk %2  %3   +%4  ⋅%5  ~%6</source>
+        <comment>a change in a list: channel, track, bars, notes added / removed / changed</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚠ %1/%2 found</source>
+        <comment>PR review: of the events the change expects, this many are in the file</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>PromptProfilesDialog</name>
@@ -15953,6 +16451,20 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     <name>ScissorsTool</name>
     <message>
         <source>Split notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SelectTool</name>
+    <message>
+        <source>Selection changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>SelectionNavigator</name>
+    <message>
+        <source>Tweak selection</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -17430,6 +17942,13 @@ Track names are derived from GM Program Change events.</source>
     </message>
 </context>
 <context>
+    <name>StandardTool</name>
+    <message>
+        <source>Selection changed</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>StrummerDialog</name>
     <message>
         <source>Strummer</source>
@@ -17971,6 +18490,34 @@ Duration: %2 → %3</source>
     </message>
 </context>
 <context>
+    <name>TimeDisplay</name>
+    <message>
+        <source>POS</source>
+        <extracomment>time display tag, at most 3-4 letters: the playback position</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>LEN</source>
+        <extracomment>time display tag, at most 3-4 letters: the length of the song</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>REM</source>
+        <extracomment>time display tag, at most 3-4 letters: the time remaining</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>BPM</source>
+        <extracomment>time display tag, at most 3-4 letters: beats per minute</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>BAR</source>
+        <extracomment>time display tag, at most 3-4 letters: the bar (measure) and beat</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TimeDisplayWidget</name>
     <message>
         <source>Cursor / playback time.
@@ -18027,6 +18574,34 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>The next Time Signature Event would not be on Downbeat.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Change Time Signature</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>ToolDefinitions</name>
+    <message>
+        <source>%1: Delete colliding notes</source>
+        <extracomment>undo step; %1 = who made it (MidiPilot / an MCP client)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent setup channel pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent transpose notes - %2 semitones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent split chords to tracks - Track %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: Agent copy notes to track - Track %2 to Track %3</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -19341,6 +19916,14 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>Transpose selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TweakTarget</name>
+    <message>
+        <source>Tweak</source>
+        <comment>undo step: a value changed by the tweak keys</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>

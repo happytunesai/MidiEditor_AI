@@ -197,8 +197,9 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
                                               "track instead (write_passage with channels: [9]).")
                              : QStringLiteral("No channel is free any more (15 instruments and drums are in use)."));
     }
-    file->protocol()->startNewAction(QStringLiteral("%1 Creator: new track - %2")
-                                         .arg(actor.isEmpty() ? QStringLiteral("MidiPilot") : actor, name));
+    file->protocol()->startNewAction(UiText::translate("CreatorTools", "%1 Creator: new track - %2")
+                                         .arg(actor.isEmpty() ? QStringLiteral("MidiPilot") : actor)
+                                         .arg(name));
     file->addTrack();
     MidiTrack *track = file->tracks()->last();
     track->setName(name);

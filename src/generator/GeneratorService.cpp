@@ -1364,9 +1364,13 @@ QJsonObject GeneratorService::applyRepitch(int jobId, int variantIndex, const QS
         }
     }
     if (!applied.isEmpty()) {
-        origin->protocol()->startNewAction(
-            (actor.isEmpty() ? QStringLiteral("MidiCreator: re-pitch ") : actor + QStringLiteral(": MidiCreator re-pitch "))
-            + QStringLiteral("v%1 (%2 notes)").arg(variantIndex + 1).arg(applied.size()));
+        const int changed = int(applied.size());
+        origin->protocol()->startNewAction(actor.isEmpty()
+            ? UiText::translate("GeneratorService", "MidiCreator: re-pitch v%1 (%n note(s))", nullptr, changed)
+                  .arg(variantIndex + 1)
+            : UiText::translate("GeneratorService", "%1: MidiCreator re-pitch v%2 (%n note(s))", nullptr, changed)
+                  .arg(actor)
+                  .arg(variantIndex + 1));
         for (const auto &c : applied) {
             c.first->setNote(c.second);
         }

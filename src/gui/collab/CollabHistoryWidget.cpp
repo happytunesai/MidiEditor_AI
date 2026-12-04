@@ -198,7 +198,8 @@ void CollabHistoryWidget::refresh() {
                 : tr("m. %1–%2").arg(mStart + 1).arg(mEnd + 1);
 
             // Use figure-space for column-like alignment of counts.
-            QString summary = QStringLiteral("ch %1  trk %2  %3   +%4  ⋅%5  ~%6")
+            QString summary = tr("ch %1  trk %2  %3   +%4  ⋅%5  ~%6",
+                                     "a change in a list: channel, track, bars, notes added / removed / changed")
                                   .arg(ch).arg(trk).arg(measureLabel)
                                   .arg(addedN).arg(removedN).arg(modifiedN);
 

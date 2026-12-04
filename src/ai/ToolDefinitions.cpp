@@ -3009,8 +3009,9 @@ QJsonObject ToolDefinitions::execDeleteFfxivCollisions(const QJsonObject &args,
             if (kept.size() != before) sel->setSelection(kept);
         }
         if (file->protocol())
-            file->protocol()->startNewAction(protocolActorPrefix(source)
-                                             + QStringLiteral(": Delete colliding notes"));
+            //: undo step; %1 = who made it (MidiPilot / an MCP client)
+            file->protocol()->startNewAction(UiText::translate("ToolDefinitions", "%1: Delete colliding notes")
+                                                 .arg(protocolActorPrefix(source)));
         ffxivRemoveNotes(file, victims);
         if (file->protocol())
             file->protocol()->endAction();
@@ -3108,8 +3109,7 @@ QJsonObject ToolDefinitions::execSetupChannelPattern(const QJsonObject &args,
 
     if (file && file->protocol())
         file->protocol()->startNewAction(
-            protocolActorPrefix(source)
-            + QStringLiteral(": Agent setup channel pattern"));
+            UiText::translate("ToolDefinitions", "%1: Agent setup channel pattern").arg(protocolActorPrefix(source)));
     QJsonObject result = FFXIVChannelFixer::fixChannels(file, forcedTier, nullptr, resync);
     if (file && file->protocol())
         file->protocol()->endAction();
@@ -3891,8 +3891,9 @@ QJsonObject ToolDefinitions::execTransposeEvents(const QJsonObject &args, MidiFi
     // Actor prefix CONCATENATED, never .arg()-substituted: an MCP client name
     // is remote input and a "%2" inside it would eat the next argument.
     file->protocol()->startNewAction(
-        protocolActorPrefix(source)
-        + QStringLiteral(": Agent transpose notes - %1 semitones").arg(semitones));
+        UiText::translate("ToolDefinitions", "%1: Agent transpose notes - %2 semitones")
+            .arg(protocolActorPrefix(source))
+            .arg(semitones));
     for (const Target &t : targets) {
         t.on->setNote(t.newNote);
     }
@@ -3974,8 +3975,9 @@ QJsonObject ToolDefinitions::execSplitChordsToTracks(const QJsonObject &args, Mi
         maxVoices = qMax(maxVoices, static_cast<int>(chord.size()));
 
     file->protocol()->startNewAction(
-        protocolActorPrefix(source)
-        + QStringLiteral(": Agent split chords to tracks - Track %1").arg(trackIndex));
+        UiText::translate("ToolDefinitions", "%1: Agent split chords to tracks - Track %2")
+            .arg(protocolActorPrefix(source))
+            .arg(trackIndex));
 
     const int firstNewIndex = file->numTracks();
     QVector<MidiTrack *> voiceTracks;
@@ -4106,10 +4108,10 @@ QJsonObject ToolDefinitions::execCopyEventsToTrack(const QJsonObject &args, Midi
     }
 
     file->protocol()->startNewAction(
-        protocolActorPrefix(source)
-        + QStringLiteral(": Agent copy notes to track - Track %1 to Track %2")
-              .arg(sourceIndex)
-              .arg(targetIndex));
+        UiText::translate("ToolDefinitions", "%1: Agent copy notes to track - Track %2 to Track %3")
+            .arg(protocolActorPrefix(source))
+            .arg(sourceIndex)
+            .arg(targetIndex));
     // ONE channel snapshot per touched channel (documented bulk pattern) -
     // per-note insertNote snapshots cost ~1 MB each on dense channels.
     for (auto it = byChannel.begin(); it != byChannel.end(); ++it) {

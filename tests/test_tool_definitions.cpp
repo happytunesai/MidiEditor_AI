@@ -31,6 +31,8 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <functional>
+#include "../src/UiText.h"
+#include "../src/protocol/ProtocolOrigin.h"
 
 // ---- ODR shims ------------------------------------------------------------
 // ToolDefinitions.cpp drags in a wide surface (MidiFile/Track/Channel/Event,
@@ -123,9 +125,12 @@ int NoteOnEvent::note() { return 0; }
 class Protocol {
 public:
     void startNewAction(const QString &, QImage * = nullptr); // the plain-text overload
+    void startNewAction(const UiText &, QImage * = nullptr,
+                        ProtocolOrigin = ProtocolOrigin::Local); // the step names of the tools
     void endAction();
 };
 void Protocol::startNewAction(const QString &, QImage *) {}
+void Protocol::startNewAction(const UiText &, QImage *, ProtocolOrigin) {}
 void Protocol::endAction() {}
 
 class MidiPilotWidget {

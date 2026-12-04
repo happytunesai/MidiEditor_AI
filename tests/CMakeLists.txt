@@ -694,6 +694,8 @@ add_executable(test_tool_definitions
     ../src/ai/HelpDatabase.cpp
     # Phase 45: ... and AppPaths for the central settings scope.
     ../src/AppPaths.cpp
+    # Phase 54: the tools' undo step names are UiText.
+    ../src/UiText.cpp
 )
 target_include_directories(test_tool_definitions PRIVATE
     ../src/ai

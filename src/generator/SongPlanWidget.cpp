@@ -695,12 +695,23 @@ void SongPlanWidget::replacePlan(const QString &planJson) {
 
 namespace {
 
-// The name of a recent plan in the list (stored with it: the list is not
-// made by parsing every plan again).
-QString recentLabel(const SongPlan::Plan &plan) {
+// The name of a recent plan in the list, made when the list is shown (in the
+// interface language of that moment). The setting keeps only the facts it is
+// made of - title, sections, bars - so the list is not made by parsing every
+// plan again and no shown text is stored.
+QString recentLabel(const QString &title, int sections, int bars) {
     // one arg() for all: a "%2" in the title must stay text
-    return SongPlanWidget::tr("%1 - %n section(s), %2", nullptr, int(plan.sections.size()))
-        .arg(plan.title, SongPlanWidget::tr("%n bar(s)", "%1 - %n section(s), %2", plan.totalBars()));
+    return SongPlanWidget::tr("%1 - %n section(s), %2", nullptr, sections)
+        .arg(title, SongPlanWidget::tr("%n bar(s)", "%1 - %n section(s), %2", bars));
+}
+
+// Stores the facts of recentLabel() in a history entry (and drops a shown
+// label an older version stored).
+void storeLabelFacts(QJsonObject &entry, const SongPlan::Plan &plan) {
+    entry.remove(QStringLiteral("label"));
+    entry.insert(QStringLiteral("title"), plan.title);
+    entry.insert(QStringLiteral("sections"), int(plan.sections.size()));
+    entry.insert(QStringLiteral("bars"), plan.totalBars());
 }
 
 } // namespace
@@ -717,12 +728,10 @@ void SongPlanWidget::remember(const QStringList &texts) {
         entry.insert(QStringLiteral("time"), now);
         if (plan.ok) {
             entry.insert(QStringLiteral("plan"), SongPlan::toJson(plan)); // one spelling, so duplicates are found
-            entry.insert(QStringLiteral("label"), recentLabel(plan));
+            storeLabelFacts(entry, plan);
         } else {
             // an edit that does not parse (yet) is kept as it was typed
             entry.insert(QStringLiteral("text"), text);
-            entry.insert(QStringLiteral("label"),
-                         tr("Unfinished edit (not a valid plan): %1").arg(text.simplified().left(40)));
         }
         added.prepend(entry);
     }
@@ -755,11 +764,15 @@ void SongPlanWidget::remember(const QStringList &texts) {
             known = known || sameAs(entry, w.toObject());
         }
         if (known) continue;
-        if (!entry.contains(QStringLiteral("label"))) {
-            // stored before the list kept its names: named once, here
-            const SongPlan::Plan plan = SongPlan::parse(entry.value(QStringLiteral("plan")).toString());
-            if (!plan.ok) continue;
-            entry.insert(QStringLiteral("label"), recentLabel(plan));
+        if (entry.contains(QStringLiteral("plan"))) {
+            if (!entry.contains(QStringLiteral("sections"))) {
+                // stored before the list kept the facts of its names: once, here
+                const SongPlan::Plan plan = SongPlan::parse(entry.value(QStringLiteral("plan")).toString());
+                if (!plan.ok) continue;
+                storeLabelFacts(entry, plan);
+            }
+        } else {
+            entry.remove(QStringLiteral("label")); // (a shown text an older version stored)
         }
         list.append(entry);
     }
@@ -782,12 +795,17 @@ void SongPlanWidget::fillRecent() {
         const bool isPlan = o.contains(QStringLiteral("plan"));
         const QString text = o.value(isPlan ? QStringLiteral("plan") : QStringLiteral("text")).toString();
         if (text.trimmed().isEmpty()) continue;
-        QString label = o.value(QStringLiteral("label")).toString();
-        if (label.isEmpty()) {
-            // (an entry stored before the list kept its names)
+        QString label;
+        if (!isPlan) {
+            label = tr("Unfinished edit (not a valid plan): %1").arg(text.simplified().left(40));
+        } else if (o.contains(QStringLiteral("sections"))) {
+            label = recentLabel(o.value(QStringLiteral("title")).toString(), o.value(QStringLiteral("sections")).toInt(),
+                                o.value(QStringLiteral("bars")).toInt());
+        } else {
+            // (an entry stored before the list kept the facts of its names)
             const SongPlan::Plan plan = SongPlan::parse(text);
             if (!plan.ok) continue;
-            label = recentLabel(plan);
+            label = recentLabel(plan.title, int(plan.sections.size()), plan.totalBars());
         }
         const QDateTime when = QDateTime::fromString(o.value(QStringLiteral("time")).toString(), Qt::ISODate);
         // (date and time of the interface language)

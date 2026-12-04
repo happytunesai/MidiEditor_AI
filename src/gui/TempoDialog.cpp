@@ -150,7 +150,7 @@ TempoDialog::TempoDialog(MidiFile *file, int startTick, int endTick, QWidget *pa
 
 void TempoDialog::accept() {
     MidiTrack *generalTrack = _file->track(0);
-    _file->protocol()->startNewAction("Edit Tempo");
+    _file->protocol()->startNewAction(UiText::translate("TempoDialog", "Edit Tempo"));
 
     MidiChannel *tempoChannel = _file->channel(17);
     // Bulk pattern: one channel snapshot, unprotocolled mutations, one commit.

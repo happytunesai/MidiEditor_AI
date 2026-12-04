@@ -448,7 +448,7 @@ QStringList attachmentNames(const QJsonValue &content, const QHash<QString, QStr
                                     .value(QStringLiteral("url")).toString();
             const QString name = parseDataUrl(url, &mime, &bytes)
                 ? imageNames.value(hashOf(bytes)) : QString();
-            names << (name.isEmpty() ? QStringLiteral("image") : name);
+            names << (name.isEmpty() ? unnamedImageName() : name);
         } else if (type == QLatin1String("file")) {
             names << part.value(QStringLiteral("file")).toObject()
                          .value(QStringLiteral("filename")).toString();

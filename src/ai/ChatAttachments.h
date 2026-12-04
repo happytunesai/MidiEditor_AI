@@ -115,6 +115,11 @@ bool hasAttachments(const QJsonValue &content);
  *        file parts and inlined text files, \a imageNames (by hash) for
  *        images - "image" when the table does not know it.
  */
+/// The name attachmentNames() gives a picture it has no name for. English:
+/// it also goes into the model-facing "[Not sent: ...]" note; a bubble shows
+/// it in the interface language.
+inline QString unnamedImageName() { return QStringLiteral("image"); }
+
 QStringList attachmentNames(const QJsonValue &content,
                             const QHash<QString, QString> &imageNames = {});
 

@@ -204,7 +204,7 @@ void LyricManager::setMetadata(const LyricMetadata &meta, bool ownAction)
     }
 
     if (ownAction && _file->protocol()) {
-        _file->protocol()->startNewAction("Edit Lyric Metadata");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Edit Lyric Metadata"));
     }
 
     for (const char *tagC : kLyricHeaderTags) {
@@ -257,7 +257,7 @@ void LyricManager::addBlock(const LyricBlock &block)
     if (block.text.trimmed().isEmpty()) return;
 
     if (_file && _file->protocol()) {
-        _file->protocol()->startNewAction("Add Lyric Block");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Add Lyric Block"));
     }
 
     // Create a TextEvent in the MIDI file for this block
@@ -294,7 +294,7 @@ void LyricManager::removeBlock(int index)
     if (index < 0 || index >= _blocks.size()) return;
 
     if (_file && _file->protocol()) {
-        _file->protocol()->startNewAction("Remove Lyric Block");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Remove Lyric Block"));
     }
 
     LyricBlock &block = _blocks[index];
@@ -326,7 +326,7 @@ void LyricManager::moveBlock(int index, int newStartTick)
     // user can never undo. Mark the file modified directly in that case.
     const bool toProtocol = _blocks[index].sourceEvent && _file && _file->protocol();
     if (toProtocol) {
-        _file->protocol()->startNewAction("Move Lyric Block");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Move Lyric Block"));
     }
 
     LyricBlock block = _blocks[index];
@@ -386,7 +386,7 @@ void LyricManager::editBlockText(int index, const QString &newText)
     // entry the user can never undo. Mark the file modified directly instead.
     const bool toProtocol = te && _file && _file->protocol();
     if (toProtocol) {
-        _file->protocol()->startNewAction("Edit Lyric Text");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Edit Lyric Text"));
     }
 
     LyricBlock &block = _blocks[index];
@@ -559,7 +559,7 @@ void LyricManager::importFromPlainText(const QString &text, int startTick,
     if (text.trimmed().isEmpty()) return;
 
     if (_file && _file->protocol()) {
-        _file->protocol()->startNewAction("Import Lyrics from Text");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Import Lyrics from Text"));
     }
 
     QStringList lines = text.split('\n');
@@ -630,7 +630,7 @@ void LyricManager::importFromSrt(const QString &srtPath)
     if (imported.isEmpty()) return;
 
     if (_file->protocol()) {
-        _file->protocol()->startNewAction("Import Lyrics from SRT");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Import Lyrics from SRT"));
     }
 
     // Create TextEvents for each imported block
@@ -687,7 +687,7 @@ void LyricManager::exportToTextEvents()
     if (!_file || _blocks.isEmpty()) return;
     if (!_file->protocol()) return;
 
-    _file->protocol()->startNewAction("Export Lyrics to MIDI");
+    _file->protocol()->startNewAction(UiText::translate("LyricManager", "Export Lyrics to MIDI"));
 
     // BULK-OP UNDO (same idiom as TempoMapThinner::thin): one snapshot per
     // touched channel, every removal/insert with toProtocol=false, then a single
@@ -768,7 +768,7 @@ void LyricManager::clearAllBlocks()
     if (_blocks.isEmpty()) return;
 
     if (_file && _file->protocol()) {
-        _file->protocol()->startNewAction("Clear All Lyrics");
+        _file->protocol()->startNewAction(UiText::translate("LyricManager", "Clear All Lyrics"));
     }
 
     // BULK-OP UNDO (same idiom as TempoMapThinner::thin): one snapshot per

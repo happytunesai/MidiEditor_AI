@@ -104,7 +104,7 @@ bool SelectTool::release() {
         _pressed = false;
         return false;
     }
-    file()->protocol()->startNewAction("Selection changed", image());
+    file()->protocol()->startNewAction(UiText::translate("SelectTool", "Selection changed"), image());
     ProtocolEntry *toCopy = copy();
 
     if (!QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier) && !QApplication::keyboardModifiers().testFlag(Qt::ControlModifier)) {
