@@ -710,6 +710,7 @@ The plain &quot;Custom&quot; entry is the unsaved, ad-hoc endpoint.</source>
     </message>
     <message>
         <source>Use:</source>
+        <extracomment>label before the choice how OpenAI is paid for: &quot;ChatGPT plan&quot; or &quot;API key&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1082,6 +1083,7 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
     </message>
     <message>
         <source>Show</source>
+        <extracomment>button: show the API key in plain text</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1242,6 +1244,7 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
     </message>
     <message>
         <source>Hide</source>
+        <extracomment>button: hide the API key again</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1854,6 +1857,7 @@ Your current file will be saved and reopened automatically.</source>
     <message numerus="yes">
         <source>%n duplicate(s)</source>
         <comment>Will remove %1 of %n note(s) ...</comment>
+        <extracomment>inserted as %3 into &quot;Will remove %1 of %n note(s) (%2%): %3, %4 chord limit, %5 voice ceiling, %6 note rate.&quot;</extracomment>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -2624,6 +2628,7 @@ MidiPilot stops using your ChatGPT plan, the sign-in is revoked and removed from
     </message>
     <message>
         <source>When</source>
+        <extracomment>column header: when the entry was made (date and time)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3052,8 +3057,9 @@ above and try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Blush</source>
+        <source>Brush</source>
         <comment>drum kit</comment>
+        <extracomment>the drum kit played with brushes (General MIDI&apos;s &quot;Brush&quot; kit)</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3860,6 +3866,7 @@ Files will be saved to the soundfonts folder.</source>
     </message>
     <message>
         <source>The entered type refers to known Meta Event (%1)</source>
+        <extracomment>%1 is the event type&apos;s name as the MIDI file names it (English, e.g. &quot;Text Event&quot;)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5343,6 +5350,7 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message>
         <source>this PC</source>
+        <extracomment>where a model runs: on this computer; inserted as %2 into &quot;%1 on %2&quot; and as %1 into &quot;the default model of %1&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5351,6 +5359,7 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message>
         <source>the Orpheus Space</source>
+        <extracomment>where a model runs: the Orpheus app hosted as a Hugging Face Space; inserted as %2 into &quot;%1 on %2&quot; and as %1 into &quot;the default model of %1&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5399,6 +5408,7 @@ Open the SoundFont download dialog now?</source>
     </message>
     <message>
         <source>someone else</source>
+        <extracomment>who started the running generation, when that is not known; inserted as %1 into &quot;A generation is already running (started by %1). ...&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10054,15 +10064,20 @@ This action can be undone with Ctrl+Z.</source>
         <translation type="unfinished"></translation>
     </message>
     <message numerus="yes">
-        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s), %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</source>
+        <source>All %n of them were GM/GS/XG resets that switched every channel to piano in playback</source>
+        <extracomment>the line below &quot;Removed N SysEx messages&quot;: every removed message was a reset</extracomment>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
     </message>
-    <message>
-        <source>Ctrl+Shift+X</source>
-        <translation type="unfinished"></translation>
+    <message numerus="yes">
+        <source>%n of them were GM/GS/XG resets that switched every channel to piano in playback</source>
+        <extracomment>the line below &quot;Removed N SysEx messages&quot;: %n of those messages were resets</extracomment>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -10433,6 +10448,7 @@ Model: %2</source>
     </message>
     <message>
         <source>Continue</source>
+        <extracomment>a mode, as a verb: continue the music that is already there (the selection or the bars before the cursor)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10465,6 +10481,7 @@ Model: %2</source>
     </message>
     <message>
         <source>Compose</source>
+        <extracomment>the settings of the mode &quot;Compose new&quot;, as a verb: write new music from scratch</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10489,6 +10506,7 @@ Model: %2</source>
     </message>
     <message>
         <source>auto</source>
+        <extracomment>the tempo knob all the way down: the model chooses the tempo</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10549,6 +10567,7 @@ Model: %2</source>
     </message>
     <message>
         <source>random</source>
+        <extracomment>the seed field at its lowest value: each run uses a new random seed</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10634,10 +10653,12 @@ With a Space model the prompt material (the selection or the bars) is sent to th
     </message>
     <message>
         <source>on</source>
+        <extracomment>a setting&apos;s state, inserted into &quot;AI tools: %1&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>off</source>
+        <extracomment>a setting&apos;s state, inserted into &quot;AI tools: %1&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -10871,6 +10892,7 @@ The GPU quota of your Hugging Face account is used up for now.</source>
     <message numerus="yes">
         <source>%n bar(s)</source>
         <comment>Orpheus hears %1 before them</comment>
+        <extracomment>inserted as %1 into &quot;The %n selected note(s) get new pitches; Orpheus hears %1 before them and everything that plays along.&quot;</extracomment>
         <translation type="unfinished">
             <numerusform></numerusform>
             <numerusform></numerusform>
@@ -16796,6 +16818,7 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     </message>
     <message>
         <source>a remote service</source>
+        <extracomment>shown after MidiPilot&apos;s name when its AI provider is not on this machine: &quot;MidiPilot (OpenAI) - a remote service&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -16860,6 +16883,7 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     </message>
     <message>
         <source>on this PC</source>
+        <extracomment>after a local server&apos;s address: &quot;127.0.0.1:7860 - on this PC&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17052,10 +17076,12 @@ Tip: you can read the length from your SID player.</source>
     <name>SongBuilder</name>
     <message>
         <source>a second run</source>
+        <extracomment>the run that fills a section&apos;s empty end (after the section&apos;s own run); inserted as %4 into &quot;Section %1/%2: %3 - its last %n bar(s) stayed empty; %4 continues it ...&quot; and &quot;... - %4 for its last bars failed ...&quot;, as %3 into &quot;%1 - filled %2 with %3&quot;, as %2 into &quot;%1 - %2 filled %n more bar(s)&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>a third run</source>
+        <extracomment>the second run that fills a section&apos;s empty end; inserted as %4 into &quot;Section %1/%2: %3 - its last %n bar(s) stayed empty; %4 continues it ...&quot; and &quot;... - %4 for its last bars failed ...&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17288,6 +17314,7 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>two more runs</source>
+        <extracomment>inserted as %3 into &quot;%1 - filled %2 with %3&quot; and as %2 into &quot;%1 - %2 filled %n more bar(s)&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17332,6 +17359,7 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>your pick</source>
+        <extracomment>why a variant was kept: the user chose it; inserted as the last argument into &quot;compose (%1) v%2 - %3&quot;, &quot;variation of %1 (%2) v%3 - %4&quot; and &quot;continue (%1) v%2 - %3&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17551,6 +17579,7 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>no kick</source>
+        <extracomment>one thing the drums of a variant lack; these items form the list in &quot;drums %1&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17580,6 +17609,7 @@ Tip: you can read the length from your SID player.</source>
     </message>
     <message>
         <source>lead missing</source>
+        <extracomment>the requested lead instrument plays nothing; one item of a variant&apos;s score summary (the list that starts with &quot;covers %1/%2 bars, %3/%4 instruments&quot;)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -17961,10 +17991,12 @@ The GPU quota of your Hugging Face account is used up for now. Resume goes on on
     </message>
     <message>
         <source>Result</source>
+        <extracomment>column header: what a built section came out as (its bars and notes)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>How</source>
+        <extracomment>column header: how the plan makes a section (compose, continue, vary or repeat, with its instruments)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -18438,6 +18470,7 @@ Track names are derived from GM Program Change events.</source>
     </message>
     <message>
         <source>Notes</source>
+        <extracomment>column header: the number of notes in the channel</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -19417,10 +19450,12 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>start</source>
+        <extracomment>the &quot;from&quot; measure field at its lowest value: from the start of the song (&quot;Measures start to end&quot;)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>end</source>
+        <extracomment>the &quot;to&quot; measure field at its lowest value: up to the end of the song (&quot;Measures start to end&quot;)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -19429,6 +19464,7 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>to</source>
+        <extracomment>between the two measure fields: &quot;Measures 3 to 8&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -20597,6 +20633,7 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>Score</source>
+        <extracomment>column header: the rating the editor gave a variant (a number, not sheet music)</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -20605,6 +20642,7 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>Pick</source>
+        <extracomment>column header (a noun): who recommends the variant - the score, the language model or both</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>

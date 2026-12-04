@@ -569,10 +569,12 @@ QStringList GeneratorService::allModels() const {
 
 UiText GeneratorService::backendName(const QString &model) const {
     if (NativeModels::isNativeName(model)) {
+        //: where a model runs: on this computer; inserted as %2 into "%1 on %2" and as %1 into "the default model of %1"
         return UiText::translate("GeneratorService", "this PC");
     }
     if (OrpheusBackend::isOrpheusModel(model)) {
         return _orpheus->spaceId().isEmpty() ? UiText::translate("GeneratorService", "the Orpheus server %1").arg(serverName(_orpheus->rootUrl()))
+                                             //: where a model runs: the Orpheus app hosted as a Hugging Face Space; inserted as %2 into "%1 on %2" and as %1 into "the default model of %1"
                                              : UiText::translate("GeneratorService", "the Orpheus Space");
     }
     return _backend->spaceId().isEmpty() ? UiText::translate("GeneratorService", "the midi-composer server %1").arg(serverName(_backend->rootUrl()))
@@ -805,8 +807,9 @@ int GeneratorService::start(const MidiComposerBackend::Request &request,
         const Job *running = job(_runningId);
         *error = UiText::translate("GeneratorService", "A generation is already running (started by %1). Wait for it, or cancel it "
                     "in the MidiCreator tab.")
-                     .arg(running ? sourceText(running->source)
-                                  : UiText::translate("GeneratorService", "someone else"));
+                     .arg(running ? sourceText(running->source) :
+                                  //: who started the running generation, when that is not known; inserted as %1 into "A generation is already running (started by %1). ..."
+                                  UiText::translate("GeneratorService", "someone else"));
         return 0;
     }
     // a live session, a build's reservation, the other work on this PC

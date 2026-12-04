@@ -191,6 +191,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // AI/api_key/openai while the plan is in use); the choice is staged like
     // every other field and only accept() writes AI/provider.
     {
+        //: label before the choice how OpenAI is paid for: "ChatGPT plan" or "API key"
         _authLabel = new QLabel(tr("Use:"), this);
         layout->addWidget(_authLabel, row, 0);
         _authRow = new QWidget(this);
@@ -277,6 +278,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     });
     layout->addWidget(_apiKeyEdit, row, 1);
 
+    //: button: show the API key in plain text
     _toggleKeyButton = new QPushButton(tr("Show"), this);
     _toggleKeyButton->setMinimumWidth(60);
     connect(_toggleKeyButton, &QPushButton::clicked, this, &AiSettingsWidget::onToggleKeyVisibility);
@@ -962,9 +964,11 @@ void AiSettingsWidget::onToggleKeyVisibility() {
     _keyVisible = !_keyVisible;
     if (_keyVisible) {
         _apiKeyEdit->setEchoMode(QLineEdit::Normal);
+        //: button: hide the API key again
         _toggleKeyButton->setText(tr("Hide"));
     } else {
         _apiKeyEdit->setEchoMode(QLineEdit::Password);
+        //: button: show the API key in plain text
         _toggleKeyButton->setText(tr("Show"));
     }
 }

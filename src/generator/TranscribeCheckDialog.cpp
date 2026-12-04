@@ -94,12 +94,15 @@ void TranscribeCheckDialog::buildUi() {
     auto *scopeRow = new QHBoxLayout();
     _from = new QSpinBox(this);
     _from->setRange(0, 100000);
+    //: the "from" measure field at its lowest value: from the start of the song ("Measures start to end")
     _from->setSpecialValueText(tr("start"));
     _to = new QSpinBox(this);
     _to->setRange(0, 100000);
+    //: the "to" measure field at its lowest value: up to the end of the song ("Measures start to end")
     _to->setSpecialValueText(tr("end"));
     scopeRow->addWidget(new QLabel(tr("Measures"), this));
     scopeRow->addWidget(_from);
+    //: between the two measure fields: "Measures 3 to 8"
     scopeRow->addWidget(new QLabel(tr("to"), this));
     scopeRow->addWidget(_to);
     scopeRow->addStretch(1);

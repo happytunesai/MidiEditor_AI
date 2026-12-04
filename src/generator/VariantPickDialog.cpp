@@ -52,7 +52,11 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *pick
 
     _list = new QTreeWidget(this);
     _list->setColumnCount(5);
-    _list->setHeaderLabels({tr("Variant"), tr("Score"), tr("Notes"), tr("Pick"), tr("What the score says")});
+    _list->setHeaderLabels({tr("Variant"),
+                            //: column header: the rating the editor gave a variant (a number, not sheet music)
+                            tr("Score"), tr("Notes"),
+                            //: column header (a noun): who recommends the variant - the score, the language model or both
+                            tr("Pick"), tr("What the score says")});
     _list->setRootIsDecorated(false);
     _list->setAlternatingRowColors(true);
     _list->setUniformRowHeights(true);

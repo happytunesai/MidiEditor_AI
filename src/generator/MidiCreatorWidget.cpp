@@ -210,6 +210,7 @@ void MidiCreatorWidget::buildUi() {
     root->addLayout(modelForm);
 
     auto *modeRow = new QHBoxLayout();
+    //: a mode, as a verb: continue the music that is already there (the selection or the bars before the cursor)
     _modeContinue = new QRadioButton(tr("Continue"), content);
     _modeCompose = new QRadioButton(tr("Compose new"), content);
     _modeRepitch = new QRadioButton(tr("Re-pitch"), content);
@@ -237,6 +238,7 @@ void MidiCreatorWidget::buildUi() {
     connect(_modeRepitch, &QRadioButton::toggled, this, [this]() { updateModeUi(); });
 
     // ---- Continue ----
+    //: a mode, as a verb: continue the music that is already there (the selection or the bars before the cursor)
     _continueBox = new QGroupBox(tr("Continue"), content);
     auto *cl = new QVBoxLayout(_continueBox);
     _sourceSelection = new QRadioButton(tr("Selection"), _continueBox);
@@ -279,6 +281,7 @@ void MidiCreatorWidget::buildUi() {
     connect(_contextBars, QOverload<int>::of(&QSpinBox::valueChanged), this, [this]() { updateSourceInfo(); });
 
     // ---- Compose ----
+    //: the settings of the mode "Compose new", as a verb: write new music from scratch
     _composeBox = new QGroupBox(tr("Compose"), content);
     auto *pl = new QVBoxLayout(_composeBox);
     auto *instrumentHeader = new QHBoxLayout();
@@ -305,6 +308,7 @@ void MidiCreatorWidget::buildUi() {
     _bpm = new KnobWidget(_composeBox);
     _bpm->setRange(0, 255);
     _bpm->setSuffix(tr(" BPM"));
+    //: the tempo knob all the way down: the model chooses the tempo
     _bpm->setSpecialValueText(tr("auto"));
     _bpm->setToolTip(tr("The tempo the model is asked for; all the way down = it chooses.") + QLatin1Char('\n')
                      + KnobWidget::usageHint());
@@ -386,6 +390,7 @@ void MidiCreatorWidget::buildUi() {
     gv->addLayout(gf);
     _seed = new QSpinBox(genBox);
     _seed->setRange(-1, 2147483647);
+    //: the seed field at its lowest value: each run uses a new random seed
     _seed->setSpecialValueText(tr("random"));
     _seed->setValue(-1);
     gf->addRow(tr("Seed:"), _seed);
@@ -662,7 +667,12 @@ void MidiCreatorWidget::updateConnectionLine() {
     QStringList parts;
     parts << tr("Servers: %1").arg(MidiModelsSettings::serversText().toHtmlEscaped())
           << tr("Account: %1").arg(MidiModelsSettings::accountText().toHtmlEscaped())
-          << tr("AI tools: %1").arg(GeneratorService::aiToolsEnabled() ? tr("on") : tr("off"));
+          << tr("AI tools: %1")
+                  .arg(GeneratorService::aiToolsEnabled() ?
+                          //: a setting's state, inserted into "AI tools: %1"
+                          tr("on") :
+                          //: a setting's state, inserted into "AI tools: %1"
+                          tr("off"));
     // The device only once the tab was shown: naming it can run the graphics
     // card check, which loads the CUDA runtime - nothing for the editor's start.
     if (_shownOnce && NativeBackend::available()) {
@@ -999,6 +1009,7 @@ void MidiCreatorWidget::updateSourceInfo() {
         QString text = notes > 0
             ? tr("The %n selected note(s) get new pitches; Orpheus hears %1 before them and "
                  "everything that plays along.", nullptr, notes)
+                  //: inserted as %1 into "The %n selected note(s) get new pitches; Orpheus hears %1 before them and everything that plays along."
                   .arg(tr("%n bar(s)", "Orpheus hears %1 before them", _contextBars->value()))
             : tr("Select the notes that should get new pitches (read when you click Generate).");
         if (!currentIsNativeOrpheus()) {

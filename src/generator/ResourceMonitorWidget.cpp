@@ -455,6 +455,7 @@ void ResourceMonitorWidget::reloadEndpoints() {
     pilot.url = QUrl::fromUserInput(base);
     pilot.ollama = provider == QLatin1String("ollama");
     if (base.isEmpty() || ResourceStats::localPort(pilot.url, _ownHosts) < 0) {
+        //: shown after MidiPilot's name when its AI provider is not on this machine: "MidiPilot (OpenAI) - a remote service"
         pilot.remoteNote = tr("a remote service");
     }
     list << pilot;
@@ -751,6 +752,7 @@ QString ResourceMonitorWidget::serversHtml(const ResourceSample &sample) const {
         html += QStringLiteral(" <span style='color:%1'>%2:%3 - %4</span><br>")
                     .arg(muted, endpoint.url.host().toHtmlEscaped())
                     .arg(port)
+                    //: after a local server's address: "127.0.0.1:7860 - on this PC"
                     .arg(tr("on this PC"));
         const EndpointUse *use = useOf(endpoint.id);
         if (!use) {

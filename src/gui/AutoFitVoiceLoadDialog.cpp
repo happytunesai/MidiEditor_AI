@@ -518,6 +518,7 @@ void AutoFitVoiceLoadDialog::refreshPreview() {
                    "%5 voice ceiling, %6 note rate.", nullptr, _lastDry.totalNotesInScope)
                     .arg(_lastDry.removedCount)
                     .arg(QString::number(pct, 'f', 1))
+                    //: inserted as %3 into "Will remove %1 of %n note(s) (%2%): %3, %4 chord limit, %5 voice ceiling, %6 note rate."
                     .arg(tr("%n duplicate(s)", "Will remove %1 of %n note(s) ...", _lastDry.duplicateRemoved))
                     .arg(_lastDry.chordRemoved)
                     .arg(_lastDry.ceilingRemoved)

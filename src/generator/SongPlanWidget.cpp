@@ -474,7 +474,11 @@ void SongPlanWidget::buildUi() {
     pl->addWidget(_planHeader);
     _sections = new QTreeWidget(planBox);
     _sections->setColumnCount(5);
-    _sections->setHeaderLabels({tr("#"), tr("Section"), tr("Bars"), tr("Result"), tr("How")});
+    _sections->setHeaderLabels({tr("#"), tr("Section"), tr("Bars"),
+                            //: column header: what a built section came out as (its bars and notes)
+                            tr("Result"),
+                            //: column header: how the plan makes a section (compose, continue, vary or repeat, with its instruments)
+                            tr("How")});
     _sections->setRootIsDecorated(false);
     _sections->setAlternatingRowColors(true);
     _sections->setMinimumHeight(170);

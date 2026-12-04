@@ -7134,12 +7134,18 @@ void MainWindow::fixFFXIVChannels() {
         if (removedSysEx > 0) {
             const int resets = result["removedSystemResets"].toInt();
             html += QStringLiteral("<br>&#x1F5D1; ")
-                    + (resets > 0
-                           //: %1 = how many of the messages were resets
-                           ? tr("Removed <b>%n</b> SysEx message(s), %1 of them GM/GS/XG resets that switched "
-                                "every channel to piano in playback - FFXIV ignores them", nullptr, removedSysEx)
-                                 .arg(resets)
-                           : tr("Removed <b>%n</b> SysEx message(s) - FFXIV ignores them", nullptr, removedSysEx));
+                    + tr("Removed <b>%n</b> SysEx message(s) - FFXIV ignores them", nullptr, removedSysEx);
+            // how many of them were resets: a line of its own, with its own count
+            if (resets > 0) {
+                html += QStringLiteral("<br>&#x21AA; ")
+                        + (resets >= removedSysEx ?
+                               //: the line below "Removed N SysEx messages": every removed message was a reset
+                               tr("All %n of them were GM/GS/XG resets that switched every channel to piano in "
+                                    "playback", nullptr, resets) :
+                               //: the line below "Removed N SysEx messages": %n of those messages were resets
+                               tr("%n of them were GM/GS/XG resets that switched every channel to piano in playback",
+                                    nullptr, resets));
+            }
         }
         // Preserve with the resync: non-guitar notes taken off guitar channels.
         const QJsonArray movedTracks = result["nonGuitarNotesMoved"].toArray();
@@ -10764,7 +10770,8 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     _exportAudioAction = new QAction(tr("Export Audio..."), this);
     // Ctrl+Shift+E is taken by "Split channels to tracks" (createMenubar, Tools);
     // use Ctrl+Shift+X ("eXport") so the two no longer clash as an ambiguous shortcut.
-    _exportAudioAction->setShortcut(QKeySequence(tr("Ctrl+Shift+X")));
+    // a key, not a text: never through a translation
+    _exportAudioAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_X));
     _defaultShortcuts["export_audio"] = QList<QKeySequence>() << _exportAudioAction->shortcut();
     Appearance::setActionIcon(_exportAudioAction, ":/run_environment/graphics/tool/noicon.png");
     connect(_exportAudioAction, &QAction::triggered, this, &MainWindow::exportAudio);

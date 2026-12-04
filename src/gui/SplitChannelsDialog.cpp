@@ -50,7 +50,9 @@ SplitChannelsDialog::SplitChannelsDialog(MidiFile *file, MidiTrack *sourceTrack,
     QVBoxLayout *previewLayout = new QVBoxLayout(previewGroup);
 
     _channelTable = new QTableWidget(channels.size(), 4, this);
-    _channelTable->setHorizontalHeaderLabels({tr("Channel"), tr("Program"), tr("Track Name"), tr("Notes")});
+    _channelTable->setHorizontalHeaderLabels({tr("Channel"), tr("Program"), tr("Track Name"),
+                                            //: column header: the number of notes in the channel
+                                            tr("Notes")});
     _channelTable->horizontalHeader()->setStretchLastSection(true);
     _channelTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
     _channelTable->verticalHeader()->setVisible(false);

@@ -1159,6 +1159,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     UiText drumsText = UiText::translate("SongPlan", "drums no");
     if (drumsPresent) {
         UiText missing;
+        //: one thing the drums of a variant lack; these items form the list in "drums %1"
         if (!hasKick) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no kick"));
         if (!hasSnare) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no snare"));
         if (!timeKept) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no hats/cymbals"));
@@ -1217,6 +1218,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     double melody = 0.0;
     int leadPitches = 0;          // distinct pitches of the lead's line (the top of a chord)
     bool leadChords = false;      // a requested lead that plays chords
+    //: the requested lead instrument plays nothing; one item of a variant's score summary (the list that starts with "covers %1/%2 bars, %3/%4 instruments")
     UiText leadText = leadRequested ? UiText::translate("SongPlan", "lead missing")
                                     : UiText::translate("SongPlan", "no lead");
     if (lead >= 0) {

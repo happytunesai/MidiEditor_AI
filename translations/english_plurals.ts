@@ -129,6 +129,7 @@
     <message numerus="yes">
         <source>%n duplicate(s)</source>
         <comment>Will remove %1 of %n note(s) ...</comment>
+        <extracomment>inserted as %3 into &quot;Will remove %1 of %n note(s) (%2%): %3, %4 chord limit, %5 voice ceiling, %6 note rate.&quot;</extracomment>
         <translation>
             <numerusform>%n duplicate</numerusform>
             <numerusform>%n duplicates</numerusform>
@@ -1023,13 +1024,6 @@ This action can be undone with Ctrl+Z.</numerusform>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s), %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</source>
-        <translation>
-            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message, %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</numerusform>
-            <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx messages, %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s) - FFXIV ignores them</source>
         <translation>
             <numerusform>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message - FFXIV ignores them</numerusform>
@@ -1109,6 +1103,22 @@ This action can be undone with Ctrl+Z.</numerusform>
             <numerusform>%n events</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>All %n of them were GM/GS/XG resets that switched every channel to piano in playback</source>
+        <extracomment>the line below &quot;Removed N SysEx messages&quot;: every removed message was a reset</extracomment>
+        <translation>
+            <numerusform>The %n removed message was a GM/GS/XG reset that switched every channel to piano in playback</numerusform>
+            <numerusform>All %n of them were GM/GS/XG resets that switched every channel to piano in playback</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n of them were GM/GS/XG resets that switched every channel to piano in playback</source>
+        <extracomment>the line below &quot;Removed N SysEx messages&quot;: %n of those messages were resets</extracomment>
+        <translation>
+            <numerusform>%n of them was a GM/GS/XG reset that switched every channel to piano in playback</numerusform>
+            <numerusform>%n of them were GM/GS/XG resets that switched every channel to piano in playback</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>MidiComposerBackend</name>
@@ -1154,6 +1164,7 @@ This action can be undone with Ctrl+Z.</numerusform>
     <message numerus="yes">
         <source>%n bar(s)</source>
         <comment>Orpheus hears %1 before them</comment>
+        <extracomment>inserted as %1 into &quot;The %n selected note(s) get new pitches; Orpheus hears %1 before them and everything that plays along.&quot;</extracomment>
         <translation>
             <numerusform>%n bar</numerusform>
             <numerusform>%n bars</numerusform>

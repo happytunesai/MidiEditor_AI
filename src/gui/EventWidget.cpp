@@ -545,7 +545,9 @@ void EventWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mode
             QMap<int, QString> registeredTypes = MidiEvent::knownMetaTypes();
 
             if (registeredTypes.keys().contains(type)) {
-                QMessageBox::warning(eventWidget, tr("Error"), tr("The entered type refers to known Meta Event (%1)").arg(registeredTypes.value(type)));
+                QMessageBox::warning(eventWidget, tr("Error"),
+                                     //: %1 is the event type's name as the MIDI file names it (English, e.g. "Text Event")
+                                     tr("The entered type refers to known Meta Event (%1)").arg(registeredTypes.value(type)));
                 eventWidget->file()->protocol()->endAction();
                 return;
             }

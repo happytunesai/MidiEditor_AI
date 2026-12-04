@@ -47,7 +47,10 @@ LanguageModelChoice &languageModelChoice() {
 
 // The run that fills a section's end, counted after the section's own run.
 UiText fillRunName(int fillIndex) {
-    return fillIndex <= 0 ? UiText::translate("SongBuilder", "a second run") : UiText::translate("SongBuilder", "a third run");
+    //: the run that fills a section's empty end (after the section's own run); inserted as %4 into "Section %1/%2: %3 - its last %n bar(s) stayed empty; %4 continues it ..." and "... - %4 for its last bars failed ...", as %3 into "%1 - filled %2 with %3", as %2 into "%1 - %2 filled %n more bar(s)"
+    return fillIndex <= 0 ? UiText::translate("SongBuilder", "a second run") :
+                            //: the second run that fills a section's empty end; inserted as %4 into "Section %1/%2: %3 - its last %n bar(s) stayed empty; %4 continues it ..." and "... - %4 for its last bars failed ..."
+                            UiText::translate("SongBuilder", "a third run");
 }
 
 UiText lastBarsText(int bars) {
@@ -1702,7 +1705,11 @@ SongBuilder::SectionResult SongBuilder::finalResult() {
     r.fillRuns = _fillRunsUsed;
     r.filledBars = _fillRunsUsed > 0 ? qMax(0, _emptyBefore - r.emptyBarsAtEnd) : 0;
     if (r.filledBars > 0) {
-        const UiText runs = r.fillRuns == 1 ? UiText::translate("SongBuilder", "a second run") : UiText::translate("SongBuilder", "two more runs");
+        const UiText runs = r.fillRuns == 1 ?
+                                //: the run that fills a section's empty end (after the section's own run); inserted as %4 into "Section %1/%2: %3 - its last %n bar(s) stayed empty; %4 continues it ..." and "... - %4 for its last bars failed ...", as %3 into "%1 - filled %2 with %3", as %2 into "%1 - %2 filled %n more bar(s)"
+                                UiText::translate("SongBuilder", "a second run") :
+                                //: inserted as %3 into "%1 - filled %2 with %3" and as %2 into "%1 - %2 filled %n more bar(s)"
+                                UiText::translate("SongBuilder", "two more runs");
         r.how = r.emptyBarsAtEnd == 0
                     ? UiText::translate("SongBuilder", "%1 - filled %2 with %3")
                           .arg(r.how)
@@ -1934,6 +1941,7 @@ bool SongBuilder::choose(int variant, UiText *error) {
     const bool stepIsLast = _placement.stepIsLast();
     _placement.keep(); // from here on it is the song's: its one undo step stays
     const int scoreBest = SongPlan::candidates(_scores, 1).value(0, 0);
+    //: why a variant was kept: the user chose it; inserted as the last argument into "compose (%1) v%2 - %3", "variation of %1 (%2) v%3 - %4" and "continue (%1) v%2 - %3"
     UiText why = UiText::translate("SongBuilder", "your pick");
     if (_suggested >= 0) {
         why = _suggested == variant

@@ -79,7 +79,9 @@ CollabHistoryWidget::CollabHistoryWidget(QWidget *parent)
     _tree->setAlternatingRowColors(true);
     _tree->setSelectionBehavior(QAbstractItemView::SelectRows);
     _tree->setSelectionMode(QAbstractItemView::SingleSelection);
-    _tree->setHeaderLabels({tr("Author"), tr("When"), tr("Message"), tr("Hash")});
+    _tree->setHeaderLabels({tr("Author"),
+                            //: column header: when the entry was made (date and time)
+                            tr("When"), tr("Message"), tr("Hash")});
     _tree->header()->setStretchLastSection(false);
     _tree->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     _tree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);

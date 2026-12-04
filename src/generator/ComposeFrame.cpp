@@ -61,8 +61,11 @@ QString ComposeFrame::drumKitDisplay(const QString &id) {
         return QCoreApplication::translate("ComposeFrame", "Electric", "drum kit");
     if (k == QLatin1String("jazz"))
         return QCoreApplication::translate("ComposeFrame", "Jazz", "drum kit");
-    if (k == QLatin1String("blush"))
-        return QCoreApplication::translate("ComposeFrame", "Blush", "drum kit");
+    if (k == QLatin1String("blush")) {
+        // the id is the model's own spelling and stays "Blush" as a value; the kit is GM's brush kit
+        //: the drum kit played with brushes (General MIDI's "Brush" kit)
+        return QCoreApplication::translate("ComposeFrame", "Brush", "drum kit");
+    }
     if (k == QLatin1String("orchestra"))
         return QCoreApplication::translate("ComposeFrame", "Orchestra", "drum kit");
     return id;
