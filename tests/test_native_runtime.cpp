@@ -105,7 +105,7 @@ private slots:
         const QString text = dir.filePath(QStringLiteral("LICENSE.txt"));
         // nothing there: what is missing is the DLL, not the text
         QVERIFY(!isComplete(p, dir.path()));
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("a.dll is missing")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("a.dll is missing")));
         // the text alone is not a runtime
         touch(text, "world!");
         QVERIFY(!isComplete(p, dir.path()));
@@ -113,23 +113,23 @@ private slots:
         // installed before the texts were part of the download: complete, and it passes the check
         touch(dll, "hello");
         QVERIFY(isComplete(p, dir.path()));
-        QCOMPARE(verify(p, dir.path()), QString());
+        QCOMPARE(verify(p, dir.path()).english(), QString());
         // with the text, as a download leaves it
         touch(text, "world!");
         QVERIFY(isComplete(p, dir.path()));
-        QCOMPARE(verify(p, dir.path()), QString());
+        QCOMPARE(verify(p, dir.path()).english(), QString());
         // a text that was changed, in content or in size, does not take the runtime away
         touch(text, "w0rld!");
-        QCOMPARE(verify(p, dir.path()), QString());
+        QCOMPARE(verify(p, dir.path()).english(), QString());
         touch(text, "shorter");
         QVERIFY(isComplete(p, dir.path()));
-        QCOMPARE(verify(p, dir.path()), QString());
+        QCOMPARE(verify(p, dir.path()).english(), QString());
         // the DLL is still held to its size and hash
         touch(dll, "hell0");
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("a.dll is not the expected file")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("a.dll is not the expected file")));
         touch(dll, "hel");
         QVERIFY(!isComplete(p, dir.path()));
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("a.dll has the wrong size")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("a.dll has the wrong size")));
     }
 
     // A runtime that failed its check when it was to be loaded (damaged without a change in
@@ -150,14 +150,14 @@ private slots:
         const QString dll = dir.filePath(QStringLiteral("a.dll"));
         touch(dll, "hell0");   // the right size, another content
         QVERIFY(isComplete(p, dir.path()));
-        const QString why = verify(p, dir.path());
+        const UiText why = verify(p, dir.path());
         QVERIFY(!why.isEmpty());
         QVERIFY(knownDamage(p, dir.path()).isEmpty());   // nothing remembered yet
         rememberDamaged(p, dir.path(), why);
-        QCOMPARE(knownDamage(p, dir.path()), why);
+        QCOMPARE(knownDamage(p, dir.path()).english(), why.english());
         // a license text that changes is no reason to look again: only what is loaded counts
         touch(dir.filePath(QStringLiteral("LICENSE.txt")), "notice");
-        QCOMPARE(knownDamage(p, dir.path()), why);
+        QCOMPARE(knownDamage(p, dir.path()).english(), why.english());
         // the file is downloaded again: another time of change, and it is looked at once more
         {
             QFile f(dll);

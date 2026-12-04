@@ -25,10 +25,20 @@
  * uses that one and needs no download.
  */
 
+#include "../UiText.h"
+
 #include <QByteArray>
 #include <QList>
 #include <QString>
 #include <QStringList>
+
+/*
+ * Messages (Phase 54, the display bridge): what this namespace says - and what
+ * the models on this PC report through OrtShared and their generators - is
+ * UiText: english() for the AI, tool results and logs, display() for the
+ * widget that shows it. The runtime's own words, paths and file names are
+ * values in those sentences and stay as they are.
+ */
 
 namespace NativeRuntime {
 
@@ -80,7 +90,7 @@ struct Status {
     /// installed - the model manager offers it again - until its files change.
     Kind damagedKind = Kind::None;
     QString damagedFolder;
-    QString damagedWhy;
+    UiText damagedWhy;         ///< what verify() found (a reason for parentheses)
 };
 /** What is there right now (cheap: file checks only - never waits for the
  *  check of a runtime that is being loaded). */
@@ -94,14 +104,22 @@ bool hasCudaProvider();
 /** Does the runtime's error text say that memory ran out (the graphics
  *  card's or the main memory)? */
 bool isOutOfMemory(const QString &raw);
-/** What to do when the memory ran out: on the graphics card (\a gpu) close
- *  what else holds video memory or run on the processor; else close programs
- *  or take a smaller model. */
-QString memoryHint(bool gpu);
-/** The message for a run (\a what: "Transcription", "Generation", ...) that
- *  failed with the runtime's text \a raw: in plain words with the way out
- *  when the memory ran out, "<what> failed: <raw>" otherwise. */
-QString runError(const QString &what, const QString &raw, bool gpu);
+/** What to do when the memory ran out (one whole sentence): on the graphics
+ *  card (\a gpu) close what else holds video memory or run on the processor;
+ *  else close programs or take a smaller model. The places it names (the
+ *  Monitor tab, Free Model Memory, Settings > MIDI Models > Device) are the
+ *  widgets' own texts, so a language names them as its interface does. */
+UiText memoryHint(bool gpu);
+
+/** What ran when the runtime failed - each has sentences of its own
+ *  ("Transcription failed: ..."), never a word put into a frame. */
+enum class Run { Generation, Repitching, Transcription, TempoDetection, Loading };
+
+/** The message for a run of \a what that failed with the runtime's text
+ *  \a raw: in plain words with the way out when the memory ran out (the
+ *  runtime's first line, shortened, at the end), "<what> failed: <raw>"
+ *  otherwise. */
+UiText runError(Run what, const QString &raw, bool gpu);
 
 /** The processor's physical cores (its logical processors where the system
  *  does not tell them apart); at least 1. Asked once. */
@@ -113,7 +131,7 @@ int physicalCores();
  *  does not offer the API version the editor is built for (an older
  *  onnxruntime.dll next to the exe, or one some other component brought into
  *  the process) is refused with a message instead of being used. */
-bool ensureLoaded(QString *error);
+bool ensureLoaded(UiText *error);
 
 // ---- pure helpers (unit-tested) -------------------------------------------
 /** Folders to look in, best first: the exe's (a bundled runtime), then the
@@ -128,11 +146,12 @@ Kind kindIn(const QString &folder);
  *  the candidates' order. */
 QStringList runtimeFolders(const QStringList &candidates);
 /** Empty when \a folder holds every file of \a package that is needed to run
- *  with the right size and SHA-256; else which file is missing or different.
- *  The license texts (File::notice) are not looked at: they are checked when
- *  they are downloaded, and one that is missing or edited later must not take
- *  the runtime away. */
-QString verify(const Package &package, const QString &folder);
+ *  with the right size and SHA-256; else which file is missing or different -
+ *  a short reason ("onnxruntime.dll is missing") that the messages put in
+ *  parentheses after the folder. The license texts (File::notice) are not
+ *  looked at: they are checked when they are downloaded, and one that is
+ *  missing or edited later must not take the runtime away. */
+UiText verify(const Package &package, const QString &folder);
 /** The quick form of verify(): every file that is needed to run is there with
  *  the right size (an unfinished download is not a runtime). */
 bool isComplete(const Package &package, const QString &folder);
@@ -140,11 +159,11 @@ bool isComplete(const Package &package, const QString &folder);
 QByteArray sha256Of(const QString &path);
 /** Remembers that \a folder failed verify() against \a package for \a why,
  *  for its files as they are now (size and time of the last change). */
-void rememberDamaged(const Package &package, const QString &folder, const QString &why);
+void rememberDamaged(const Package &package, const QString &folder, const UiText &why);
 /** What verify() found wrong with \a folder while its files were as they are
  *  now; empty when nothing is remembered or a file has changed since (a new
  *  download replaced it). */
-QString knownDamage(const Package &package, const QString &folder);
+UiText knownDamage(const Package &package, const QString &folder);
 
 } // namespace NativeRuntime
 

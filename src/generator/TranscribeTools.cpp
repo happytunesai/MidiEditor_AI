@@ -541,7 +541,7 @@ QJsonObject TranscribeTools::resultJson(const TranscribeService::Result &result)
                              .arg(t.name).arg(t.programs.size()));
         }
     }
-    if (!result.deviceNote.isEmpty()) hints.append(result.deviceNote);
+    if (!result.deviceNote.isEmpty()) hints.append(result.deviceNote.english());
     if (marked) {
         hints.append(QStringLiteral("The velocity of a note says how many readings heard it (see readings), not how "
                                     "loud it was: the quieter ones are the unsure ones - check those first, and delete "

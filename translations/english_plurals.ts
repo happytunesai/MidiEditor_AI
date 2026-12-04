@@ -181,6 +181,16 @@
     </message>
 </context>
 <context>
+    <name>BeatGrid</name>
+    <message numerus="yes">
+        <source>Only %n beat(s) were found - too few to tell a tempo.</source>
+        <translation>
+            <numerusform>Only %n beat was found - too few to tell a tempo.</numerusform>
+            <numerusform>Only %n beats were found - too few to tell a tempo.</numerusform>
+        </translation>
+    </message>
+</context>
+<context>
     <name>ChatGptAccountCard</name>
     <message numerus="yes">
         <source>%1 request(s)</source>

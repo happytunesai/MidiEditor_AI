@@ -37,6 +37,8 @@
  *   - a meter is also named when six in ten bars agree (kLikelyMeterAgreement).
  */
 
+#include "../UiText.h"
+
 #include <QString>
 
 #include <functional>
@@ -110,7 +112,7 @@ constexpr double kLikelyMeterAgreement = 0.6;
 
 /** The grid of tracked \a beats and \a downbeats; false with \a error when
  *  there are too few beats to speak of a tempo. */
-bool detect(const std::vector<double> &beats, const std::vector<double> &downbeats, Grid *grid, QString *error);
+bool detect(const std::vector<double> &beats, const std::vector<double> &downbeats, Grid *grid, UiText *error);
 
 struct OnsetDelay {
     bool found = false;

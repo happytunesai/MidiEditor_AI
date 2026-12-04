@@ -557,27 +557,42 @@ QByteArray NativeModels::gitBlobSha1(const QByteArray &content) {
     return hash.result().toHex();
 }
 
-QString NativeModels::checkDownloaded(const QString &path, const DownloadFile &file, const std::atomic_bool *cancel) {
+UiText NativeModels::checkDownloaded(const QString &path, const DownloadFile &file, const std::atomic_bool *cancel) {
+    // each a clause of the model manager's "not the expected file (%1) - it was removed, ..."
     const QFileInfo info(path);
     const QString name = QFileInfo(file.target).fileName();
-    if (!info.isFile()) return QStringLiteral("%1 is missing").arg(name);
-    if (file.bytes > 0 && info.size() != file.bytes) {
-        return QStringLiteral("%1 has %2 bytes instead of %3").arg(name).arg(info.size()).arg(file.bytes);
+    if (!info.isFile()) {
+        //: a downloaded file's check; %1 is the file name; inserted into "not the expected file (%1) - ..."
+        return UiText::translate("NativeModels", "%1 is missing").arg(name);
     }
-    if (file.sha256.isEmpty() && file.gitSha1.isEmpty()) return QString();
+    if (file.bytes > 0 && info.size() != file.bytes) {
+        //: a downloaded file's check; %1 is the file name; inserted into "not the expected file (%1) - ..."
+        return UiText::translate("NativeModels", "%1 has %2 bytes instead of %3")
+            .arg(name)
+            .arg(qlonglong(info.size()))
+            .arg(qlonglong(file.bytes));
+    }
+    if (file.sha256.isEmpty() && file.gitSha1.isEmpty()) return UiText();
     const bool lfs = !file.sha256.isEmpty();
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) return QStringLiteral("%1 cannot be read").arg(name);
+    if (!f.open(QIODevice::ReadOnly)) {
+        //: a downloaded file's check; %1 is the file name; inserted into "not the expected file (%1) - ..."
+        return UiText::translate("NativeModels", "%1 cannot be read").arg(name);
+    }
     QCryptographicHash hash(lfs ? QCryptographicHash::Sha256 : QCryptographicHash::Sha1);
     if (!lfs) hash.addData(gitBlobHeader(f.size()));
     if (!hashFile(f, hash, cancel)) {
-        return cancel && cancel->load() ? QStringLiteral("the check of %1 was stopped").arg(name)
-                                        : QStringLiteral("%1 cannot be read").arg(name);
+        return cancel && cancel->load()
+                   //: a downloaded file's check, given up by Cancel; %1 is the file name
+                   ? UiText::translate("NativeModels", "the check of %1 was stopped").arg(name)
+                   //: a downloaded file's check; %1 is the file name; inserted into "not the expected file (%1) - ..."
+                   : UiText::translate("NativeModels", "%1 cannot be read").arg(name);
     }
     if (hash.result().toHex() != (lfs ? file.sha256 : file.gitSha1)) {
-        return QStringLiteral("%1 is not the published file").arg(name);
+        //: a downloaded file's check; %1 is the file name; inserted into "not the expected file (%1) - ..."
+        return UiText::translate("NativeModels", "%1 is not the published file").arg(name);
     }
-    return QString();
+    return UiText();
 }
 
 bool NativeModels::isRetryable(int networkError, int httpStatus) {

@@ -1995,6 +1995,76 @@ Please start %1 manually.</source>
     </message>
 </context>
 <context>
+    <name>BeatGrid</name>
+    <message numerus="yes">
+        <source>Only %n beat(s) were found - too few to tell a tempo.</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+</context>
+<context>
+    <name>BeatTracker</name>
+    <message>
+        <source>%1 must be a positive number</source>
+        <extracomment>why a beat tracker&apos;s beat_this.json is refused - quoted after a colon; %1 an entry of that file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 must be at least the hop</source>
+        <extracomment>why a beat tracker&apos;s beat_this.json is refused - quoted after a colon; %1 an entry of that file (the hop: the entry hop)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 must not be negative</source>
+        <extracomment>why a beat tracker&apos;s beat_this.json is refused - quoted after a colon; %1 an entry of that file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 must be longer than its two borders</source>
+        <extracomment>why a beat tracker&apos;s beat_this.json is refused - quoted after a colon; %1 an entry of that file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No beat tracker in &quot;%1&quot; (it needs beat_frontend.onnx, beat_model.onnx and beat_this.json).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not describe a beat-this export for the editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not describe a beat-this export for the editor: %2.</source>
+        <extracomment>%1 the file beat_this.json, %2 what is wrong in it (&quot;hop must be a positive number&quot;)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This build has no ONNX Runtime - tempo detection is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The graphics card failed during tempo detection - it ran on the processor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No beat tracker loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recording is too short to tell a tempo.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The beat tracker&apos;s front end returned an unexpected shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The beat tracker&apos;s model returned an unexpected shape.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>C64Mode</name>
     <message>
         <source>Commodore 64 Sound</source>
@@ -2972,11 +3042,6 @@ above and try again.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Blush</source>
-        <comment>drum kit</comment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Orchestra</source>
         <comment>drum kit</comment>
         <translation type="unfinished"></translation>
@@ -2984,6 +3049,11 @@ above and try again.</source>
     <message>
         <source>auto</source>
         <comment>meter or key: the model chooses</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blush</source>
+        <comment>drum kit</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -8202,10 +8272,6 @@ Copy events in another MidiEditor window first.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Ctrl+Shift+X</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Export MusicXML...</source>
         <translation type="unfinished"></translation>
     </message>
@@ -9869,13 +9935,6 @@ This action can be undone with Ctrl+Z.</source>
         </translation>
     </message>
     <message numerus="yes">
-        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s), %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</source>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
         <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s) - FFXIV ignores them</source>
         <translation type="unfinished">
             <numerusform></numerusform>
@@ -9992,6 +10051,17 @@ This action can be undone with Ctrl+Z.</source>
     <message>
         <source>%1 (Drums)</source>
         <comment>a channel in a menu: the drum channel</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed &lt;b&gt;%n&lt;/b&gt; SysEx message(s), %1 of them GM/GS/XG resets that switched every channel to piano in playback - FFXIV ignores them</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Ctrl+Shift+X</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -14024,6 +14094,65 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
     </message>
 </context>
 <context>
+    <name>MuScriptorGenerator</name>
+    <message>
+        <source>This build has no ONNX Runtime - transcription is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 must be a positive number</source>
+        <extracomment>why a model&apos;s muscriptor.json is refused - quoted after a colon; %1 an entry of that file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 leaves no room for the frames and the tokens</source>
+        <extracomment>why a model&apos;s muscriptor.json is refused - quoted after a colon; %1 an entry of that file</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No transcription model in &quot;%1&quot; (it needs frontend.onnx, decoder.onnx and muscriptor.json).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not describe a MuScriptor export for the editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&quot;%1&quot; does not describe a MuScriptor export for the editor: %2.</source>
+        <extracomment>%1 the file muscriptor.json, %2 what is wrong in it (&quot;frames must be a positive number&quot;)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model in &quot;%1&quot; is not a MuScriptor export for the editor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No model loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The recording is empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None of the listed instruments is one the model knows.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Too many instruments for the model&apos;s context.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Too many notes sound at once for the model (%1 at %2 s).</source>
+        <extracomment>%1 how many notes, %2 where in the recording (seconds)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model&apos;s front end gave %1 rows where %2 were expected: the export does not match its muscriptor.json.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>MuScriptorTokens</name>
     <message>
         <source>Acoustic piano</source>
@@ -14349,6 +14478,37 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
     </message>
 </context>
 <context>
+    <name>NativeGenerator</name>
+    <message>
+        <source>No model in &quot;%1&quot; (it needs model_base.onnx and model_token.onnx).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model in &quot;%1&quot; is not a midi-composer (v2) export.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This build has no ONNX Runtime - the native generator is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No model loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The prompt is empty.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model in &quot;%1&quot; gives hidden states of another size than a midi-composer (v2) export.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model in &quot;%1&quot; gives logits of another size than a midi-composer (v2) export.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>NativeModels</name>
     <message>
         <source>Turns a recording into MIDI (the Transcribe tab) - the lighter model: a third of the size and clearly faster, a little less accurate. For a PC whose processor or graphics card is too slow for medium. The authors&apos; weights converted for the editor - non-commercial use only.</source>
@@ -14430,6 +14590,31 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
     <message>
         <source>%1 (native)</source>
         <extracomment>a model that runs in the editor; %1 = its name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is missing</source>
+        <extracomment>a downloaded file&apos;s check; %1 is the file name; inserted into &quot;not the expected file (%1) - ...&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has %2 bytes instead of %3</source>
+        <extracomment>a downloaded file&apos;s check; %1 is the file name; inserted into &quot;not the expected file (%1) - ...&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 cannot be read</source>
+        <extracomment>a downloaded file&apos;s check; %1 is the file name; inserted into &quot;not the expected file (%1) - ...&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>the check of %1 was stopped</source>
+        <extracomment>a downloaded file&apos;s check, given up by Cancel; %1 is the file name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not the published file</source>
+        <extracomment>a downloaded file&apos;s check; %1 is the file name; inserted into &quot;not the expected file (%1) - ...&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -15142,6 +15327,141 @@ Off: on the processor.</source>
     </message>
 </context>
 <context>
+    <name>NativeRuntime</name>
+    <message>
+        <source>it is not ONNX Runtime</source>
+        <extracomment>why an onnxruntime.dll cannot be used - quoted after a colon or in parentheses; &quot;it&quot; is the DLL</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>it does not answer</source>
+        <extracomment>why an onnxruntime.dll cannot be used - quoted after a colon or in parentheses; &quot;it&quot; is the DLL</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>it is version %1, the editor needs %2</source>
+        <extracomment>why an onnxruntime.dll cannot be used - quoted after a colon or in parentheses; %1 its version, %2 the one needed</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>no package</source>
+        <extracomment>why a downloaded runtime failed its check - quoted in parentheses: there is no list of files to check it against</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is missing</source>
+        <extracomment>why a downloaded runtime failed its check - quoted in parentheses; %1 is a file name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has the wrong size</source>
+        <extracomment>why a downloaded runtime failed its check - quoted in parentheses; %1 is a file name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is not the expected file</source>
+        <extracomment>why a downloaded runtime failed its check - quoted in parentheses; %1 is a file name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close other programs, or choose a smaller model.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close what else uses the graphics card - a game, a video or stream, another model or another MidiEditor AI window (the %1 tab shows who holds video memory; %2 there releases what a window holds) - or run on the processor (%3 &gt; %4 &gt; %5).</source>
+        <extracomment>%1 the resource monitor&apos;s tab, %2 its button that releases the models, %3 &gt; %4 &gt; %5 the settings page and section of the device</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Generation failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Re-pitching failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcription failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tempo detection failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading the model failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Generation stopped: the graphics card ran out of memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Generation stopped: there is not enough free memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Re-pitching stopped: the graphics card ran out of memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Re-pitching stopped: there is not enough free memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcription stopped: the graphics card ran out of memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transcription stopped: there is not enough free memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tempo detection stopped: the graphics card ran out of memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tempo detection stopped: there is not enough free memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading the model stopped: the graphics card ran out of memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading the model stopped: there is not enough free memory. %1 (ONNX Runtime: %2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This build has no ONNX Runtime - models on this PC are not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Another ONNX Runtime is already loaded in the editor (%1): %2. Restart the editor - if this comes back, remove that onnxruntime.dll or the program that puts it into other programs.</source>
+        <extracomment>%1 a folder, %2 why that DLL cannot be used (&quot;it is version 1.17.0, the editor needs 1.24.4&quot;)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The runtime for models on this PC could not be loaded: the runtime in %1 is not usable (%2). &quot;Models...&quot; downloads it again.</source>
+        <extracomment>%1 a folder, %2 why its files failed the check (&quot;onnxruntime.dll is missing&quot;)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The runtime for models on this PC could not be loaded: %1 does not load (Windows error %2). &quot;Models...&quot; downloads it again.</source>
+        <extracomment>%1 the DLL&apos;s path, %2 the number of the Windows error</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The runtime for models on this PC could not be loaded: %1 is not usable (%2). &quot;Models...&quot; downloads it again.</source>
+        <extracomment>%1 the DLL&apos;s path, %2 why it cannot be used (&quot;it is version 1.17.0, the editor needs 1.24.4&quot;)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The runtime for models on this PC is not installed - &quot;Models...&quot; downloads it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>NewNoteTool</name>
     <message>
         <source>Create note</source>
@@ -15367,6 +15687,104 @@ Off: on the processor.</source>
             <numerusform></numerusform>
             <numerusform></numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>OrpheusConvert</name>
+    <message>
+        <source>Not a MIDI file.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SMPTE timing is not supported.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The variant does not repeat the end of the prompt - it cannot be placed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The variant does not repeat the seed - it cannot be placed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OrpheusGenerator</name>
+    <message>
+        <source>Not enough graphics card memory: the cache of %1 variants takes %2 MB, and the run needs about %3 MB beside it, but only %4 MB are left. A shorter prompt would fit. %5</source>
+        <extracomment>%1 the variants, %2-%4 sizes in MB, %5 what to do (a whole sentence)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No Orpheus model in &quot;%1&quot; (it needs orpheus.onnx).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model in &quot;%1&quot; is not an Orpheus export for the editor (GroupQueryAttention with a cache buffer).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This build has no ONNX Runtime - the native generator is not available.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No model loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The passage is too long for the model (%1 tokens, at most %2).</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>OrtShared</name>
+    <message>
+        <source>The graphics card could not be used (%1) - running on the processor.</source>
+        <extracomment>%1 is ONNX Runtime&apos;s error message</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The graphics card has not enough memory for the model&apos;s cache (%1 MB) - running on the processor.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cancelled.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>ONNX Runtime does not start: %1</source>
+        <extracomment>%1 is ONNX Runtime&apos;s error message</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The beat tracker could not be loaded: %1</source>
+        <extracomment>%1 is ONNX Runtime&apos;s error message</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The model could not be loaded: %1</source>
+        <extracomment>%1 is ONNX Runtime&apos;s error message</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not enough graphics card memory for the model&apos;s cache (%1 MB) - a shorter prompt would fit. %2</source>
+        <extracomment>%1 the cache&apos;s size, %2 what to do (a whole sentence)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not enough graphics card memory for the model&apos;s cache (%1 MB). %2</source>
+        <extracomment>%1 the cache&apos;s size, %2 what to do (a whole sentence)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not enough main memory for the model&apos;s cache (%1 MB) - a shorter prompt would fit. %2</source>
+        <extracomment>%1 the cache&apos;s size, %2 what to do (a whole sentence)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not enough main memory for the model&apos;s cache (%1 MB). %2</source>
+        <extracomment>%1 the cache&apos;s size, %2 what to do (a whole sentence)</extracomment>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

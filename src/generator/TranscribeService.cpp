@@ -646,7 +646,7 @@ void TranscribeService::onDecoded() {
                 if (owner && generation == owner->_generation) f();
             }, Qt::QueuedConnection);
         };
-        QString error;   // the model's own words
+        UiText error;    // what the model reports
         UiText failure;  // a sentence of this service
         Result result;
         Evidence evidence;
@@ -694,7 +694,7 @@ void TranscribeService::onDecoded() {
                     emit statusChanged(UiText::translate("TranscribeService", "Finding the beat..."));
                     emit progressChanged(1);
                 });
-                QString why;
+                UiText why;
                 BeatTracker tracker;
                 tracker.setInterrupt(stop);   // a cancel ends the chunk the model is reading
                 std::vector<double> beats, downbeats;
@@ -723,7 +723,7 @@ void TranscribeService::onDecoded() {
                 if (ok && !found) {
                     result.tempoNote = UiText::translate("TranscribeService", "%1 Written at %2 BPM in the recording's own time.")
                                            .arg(why.isEmpty() ? UiText::translate("TranscribeService", "No beat was found.")
-                                                              : UiText::verbatim(why))
+                                                              : why)
                                            .arg(QString::number(request.bpm, 'f', 1));
                 }
             }
@@ -748,12 +748,12 @@ void TranscribeService::onDecoded() {
         }
         if (ok) {
             result.gpu = needsModel && generator->usesGpu();
-            result.deviceNote = needsModel ? generator->deviceNote() : QString();
+            result.deviceNote = needsModel ? generator->deviceNote() : UiText();
             if (needsModel) {
                 qCInfo(generatorLog).noquote() << "transcribe: model" << QFileInfo(folder).fileName() << "runs on the"
                                                << (result.gpu ? "graphics card" : "processor");
                 if (!result.deviceNote.isEmpty())
-                    qCInfo(generatorLog).noquote() << "transcribe: device fallback -" << result.deviceNote;
+                    qCInfo(generatorLog).noquote() << "transcribe: device fallback -" << result.deviceNote.english();
             }
             const UiText where = result.gpu ? UiText::translate("TranscribeService", "on the graphics card") : UiText::translate("TranscribeService", "on the processor");
             // with two readings or more and no list given, the first one finds the instruments
@@ -941,7 +941,7 @@ void TranscribeService::onDecoded() {
             _workerReported = true;
             if (!ok) {
                 const UiText why = !failure.isEmpty() ? failure
-                                   : !error.isEmpty() ? UiText::verbatim(error)
+                                   : !error.isEmpty() ? error
                                                       : UiText::translate("TranscribeService", "The transcription failed.");
                 qCWarning(generatorLog).noquote() << "transcribe: failed -" << why.english();
                 emit failed(why);

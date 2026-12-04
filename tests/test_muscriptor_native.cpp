@@ -66,15 +66,15 @@ private:
 
     void run(bool gpu) {
         MuScriptorGenerator generator;
-        QString error;
-        QVERIFY2(generator.load(_modelDir, &error, gpu), qPrintable(error));
-        if (gpu && !generator.usesGpu()) QSKIP(qPrintable(QStringLiteral("no graphics card: ") + generator.deviceNote()));
+        UiText error;
+        QVERIFY2(generator.load(_modelDir, &error, gpu), qPrintable(error.english()));
+        if (gpu && !generator.usesGpu()) QSKIP(qPrintable(QStringLiteral("no graphics card: ") + generator.deviceNote().english()));
         QElapsedTimer timer;
         timer.start();
         int calls = 0;
         const MuScriptorGenerator::Result result = generator.transcribe(
             _audio, {}, [&calls](const MuScriptorGenerator::Progress &) { ++calls; return true; }, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY2(error.isEmpty(), qPrintable(error.english()));
         qInfo("%s: %d chunks, %d tokens, %d notes in %.1f s (%.1f ms per token) for %.1f s of audio",
               gpu ? "graphics card" : "processor", result.chunks, result.tokens, int(result.notes.size()),
               timer.elapsed() / 1000.0, double(timer.elapsed()) / qMax(1, result.tokens),
@@ -133,9 +133,9 @@ private slots:
     void refusals() {
         if (!MuScriptorGenerator::available()) QSKIP("built without ONNX Runtime");
         MuScriptorGenerator generator;
-        QString error;
+        UiText error;
         QVERIFY(!generator.load(QStringLiteral(MUSCRIPTOR_GOLDEN_DIR), &error));  // no export in it
-        QVERIFY(error.contains(QStringLiteral("frontend.onnx")));
+        QVERIFY(error.english().contains(QStringLiteral("frontend.onnx")));
         // the three files, but the description is not a MuScriptor export's
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -145,9 +145,9 @@ private slots:
             f.write("{}");
         }
         QVERIFY(MuScriptorGenerator::isModelFolder(dir.path()));
-        error.clear();
+        error = UiText();
         QVERIFY(!generator.load(dir.path(), &error));
-        QVERIFY(error.contains(QStringLiteral("muscriptor.json")));
+        QVERIFY(error.english().contains(QStringLiteral("muscriptor.json")));
         QVERIFY(generator.loadedFolder().isEmpty());
         // the right description with graphs that are none: the runtime's error, no crash
         {
@@ -155,13 +155,13 @@ private slots:
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write(QByteArray("{'family': 'muscriptor', 'vocab': 1393, 'dim': 768}").replace('\'', '"'));
         }
-        error.clear();
+        error = UiText();
         QVERIFY(!generator.load(dir.path(), &error));
-        QVERIFY(error.startsWith(QStringLiteral("The model could not be loaded")));
+        QVERIFY(error.english().startsWith(QStringLiteral("The model could not be loaded")));
         // nothing loaded: transcribe says so
-        error.clear();
+        error = UiText();
         QVERIFY(generator.transcribe({0.0f, 0.0f}, {}, {}, &error).notes.isEmpty());
-        QCOMPARE(error, QStringLiteral("No model loaded."));
+        QCOMPARE(error.english(), QStringLiteral("No model loaded."));
     }
 
     void initTestCase() {
@@ -217,21 +217,21 @@ private slots:
     void instrumentListIsAHardLimit() {
         if (!ready()) QSKIP("set MUSCRIPTOR_MODEL_DIR and MUSCRIPTOR_REF_AUDIO");
         MuScriptorGenerator generator;
-        QString error;
-        QVERIFY2(generator.load(_modelDir, &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(generator.load(_modelDir, &error), qPrintable(error.english()));
         const std::vector<float> start(_audio.begin(), _audio.begin() + std::min<size_t>(_audio.size(), 160000));
         const MuScriptorGenerator::Result result =
             generator.transcribe(start, {QStringLiteral("acoustic_piano"), QStringLiteral("kazoo")}, {}, &error);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY2(error.isEmpty(), qPrintable(error.english()));
         QVERIFY(!result.notes.isEmpty());
         for (const Note &n : result.notes) {
             QVERIFY(!n.drum);
             QCOMPARE(n.program, 0);
         }
         // a list that names nothing the model knows is an error, not "anything goes"
-        error.clear();
+        error = UiText();
         QVERIFY(generator.transcribe(start, {QStringLiteral("kazoo")}, {}, &error).notes.isEmpty());
-        QVERIFY(error.contains(QStringLiteral("instruments")));
+        QVERIFY(error.english().contains(QStringLiteral("instruments")));
     }
 
     void beatTracker_beatsOfThePythonOriginal() {
@@ -254,8 +254,8 @@ private slots:
         for (bool gpu : {false, true}) {
             if (gpu && qEnvironmentVariable("MUSCRIPTOR_GPU") != QLatin1String("1")) continue;
             BeatTracker tracker;
-            QString error;
-            QVERIFY2(tracker.load(dir, &error, gpu), qPrintable(error));
+            UiText error;
+            QVERIFY2(tracker.load(dir, &error, gpu), qPrintable(error.english()));
             QElapsedTimer timer;
             timer.start();
             // the editor's own resampler here, the original's (soxr) there: the same beats
@@ -264,7 +264,7 @@ private slots:
             std::vector<double> beats, downbeats;
             int calls = 0;
             QVERIFY2(tracker.track(wav22, &beats, &downbeats, [&calls](double) { ++calls; return true; }, &error),
-                     qPrintable(error));
+                     qPrintable(error.english()));
             QVERIFY(calls >= 2);
             const auto shared = [](const std::vector<double> &a, const std::vector<double> &b) {
                 int n = 0;
@@ -283,17 +283,17 @@ private slots:
             QVERIFY(sameDown >= int(wantDown.size()) - 2);
             // and the grid they make: the original's tempo
             BeatGrid::Grid grid;
-            QVERIFY2(BeatGrid::detect(beats, downbeats, &grid, &error), qPrintable(error));
+            QVERIFY2(BeatGrid::detect(beats, downbeats, &grid, &error), qPrintable(error.english()));
             QVERIFY(std::fabs(grid.bpm - 168.0) < 1.0);
         }
         // a cancel after the front end
         BeatTracker tracker;
-        QString error;
+        UiText error;
         QVERIFY(tracker.load(dir, &error));
         std::vector<double> beats, downbeats;
         QVERIFY(!tracker.track(AudioResample::resample(wav16, 16000, BeatTracker::kSampleRate), &beats, &downbeats,
                                [](double) { return false; }, &error));
-        QCOMPARE(error, QStringLiteral("Cancelled."));
+        QCOMPARE(error.english(), QStringLiteral("Cancelled."));
         // too short to tell a tempo
         QVERIFY(!tracker.track(std::vector<float>(1000, 0.0f), &beats, &downbeats, {}, &error));
     }
@@ -301,26 +301,26 @@ private slots:
     void cancelStopsAtOnce() {
         if (!ready()) QSKIP("set MUSCRIPTOR_MODEL_DIR and MUSCRIPTOR_REF_AUDIO");
         MuScriptorGenerator generator;
-        QString error;
-        QVERIFY2(generator.load(_modelDir, &error), qPrintable(error));
+        UiText error;
+        QVERIFY2(generator.load(_modelDir, &error), qPrintable(error.english()));
         int calls = 0;
         const MuScriptorGenerator::Result result = generator.transcribe(
             _audio, {}, [&calls](const MuScriptorGenerator::Progress &) { ++calls; return false; }, &error);
         QCOMPARE(calls, 1);  // asked before the first chunk's first run already
         QVERIFY(result.notes.isEmpty());
-        QCOMPARE(error, QStringLiteral("Cancelled."));
+        QCOMPARE(error.english(), QStringLiteral("Cancelled."));
         // a cancel in the middle: at the third question (inside or after the first chunk)
         calls = 0;
-        error.clear();
+        error = UiText();
         QVERIFY(generator.transcribe(_audio, {}, [&calls](const MuScriptorGenerator::Progress &) { return ++calls < 3; },
                                      &error).notes.isEmpty());
         QCOMPARE(calls, 3);
-        QCOMPARE(error, QStringLiteral("Cancelled."));
+        QCOMPARE(error.english(), QStringLiteral("Cancelled."));
         // and the generator is usable afterwards
-        error.clear();
+        error = UiText();
         const std::vector<float> start(_audio.begin(), _audio.begin() + std::min<size_t>(_audio.size(), 80000));
         QVERIFY(generator.transcribe(start, {}, {}, &error).chunks == 1);
-        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY2(error.isEmpty(), qPrintable(error.english()));
     }
 };
 

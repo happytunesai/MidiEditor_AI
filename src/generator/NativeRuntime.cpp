@@ -110,7 +110,7 @@ struct Stamp {
 
 struct Damage {
     QList<Stamp> stamps;
-    QString why;
+    UiText why;
 };
 QHash<QString, Damage> &gDamaged = *new QHash<QString, Damage>;   // by folder key (guarded by gMutex); never destroyed
 
@@ -146,22 +146,26 @@ QList<Stamp> stampsOf(const Package &package, const QString &folder) {
 }
 
 #if defined(Q_OS_WIN) && defined(MIDIEDITOR_NATIVE_GENERATOR)
-/** Empty when \a module offers the ONNX Runtime API this build is made for; else why not.
- *  Asked through the module's own export, not through the delay-load stub - an older
- *  runtime answers nullptr for a newer API version, and the C++ API would use that
- *  pointer without a look. */
-QString apiProblem(HMODULE module) {
+/** Empty when \a module offers the ONNX Runtime API this build is made for; else why not
+ *  (a short reason the load messages quote). Asked through the module's own export, not
+ *  through the delay-load stub - an older runtime answers nullptr for a newer API version,
+ *  and the C++ API would use that pointer without a look. */
+UiText apiProblem(HMODULE module) {
     using GetApiBaseFn = const OrtApiBase *(ORT_API_CALL *)(void);
     const auto getApiBase = reinterpret_cast<GetApiBaseFn>(GetProcAddress(module, "OrtGetApiBase"));
-    if (!getApiBase) return QStringLiteral("it is not ONNX Runtime");
+    //: why an onnxruntime.dll cannot be used - quoted after a colon or in parentheses; "it" is the DLL
+    if (!getApiBase) return UiText::translate("NativeRuntime", "it is not ONNX Runtime");
     const OrtApiBase *base = getApiBase();
-    if (!base || !base->GetApi) return QStringLiteral("it does not answer");
+    //: why an onnxruntime.dll cannot be used - quoted after a colon or in parentheses; "it" is the DLL
+    if (!base || !base->GetApi) return UiText::translate("NativeRuntime", "it does not answer");
     if (!base->GetApi(ORT_API_VERSION)) {
         const char *theirs = base->GetVersionString ? base->GetVersionString() : nullptr;
-        return QStringLiteral("it is version %1, the editor needs %2")
-            .arg(theirs ? QString::fromUtf8(theirs) : QStringLiteral("?"), version());
+        //: why an onnxruntime.dll cannot be used - quoted after a colon or in parentheses; %1 its version, %2 the one needed
+        return UiText::translate("NativeRuntime", "it is version %1, the editor needs %2")
+            .arg(theirs ? QString::fromUtf8(theirs) : QStringLiteral("?"))
+            .arg(version());
     }
-    return QString();
+    return UiText();
 }
 #endif
 
@@ -292,38 +296,44 @@ QStringList foldersOnDisk(const QString &exeDir) {
 
 } // namespace
 
-void rememberDamaged(const Package &package, const QString &folder, const QString &why) {
+void rememberDamaged(const Package &package, const QString &folder, const UiText &why) {
     const QList<Stamp> stamps = stampsOf(package, folder);   // file checks outside the lock
     QMutexLocker lock(&gMutex);
     gDamaged.insert(folderKey(folder), Damage{stamps, why});
 }
 
-QString knownDamage(const Package &package, const QString &folder) {
+UiText knownDamage(const Package &package, const QString &folder) {
     const QString key = folderKey(folder);
     Damage damage;
     {
         QMutexLocker lock(&gMutex);
         const auto it = gDamaged.constFind(key);
-        if (it == gDamaged.constEnd()) return QString();
+        if (it == gDamaged.constEnd()) return UiText();
         damage = it.value();
     }
     // a file that changed since (a new download, a repair) is looked at again when it is loaded
-    if (stampsOf(package, folder) != damage.stamps) return QString();
+    if (stampsOf(package, folder) != damage.stamps) return UiText();
     return damage.why;
 }
 
-QString verify(const Package &package, const QString &folder) {
-    if (!package.isValid()) return QStringLiteral("no package");
+UiText verify(const Package &package, const QString &folder) {
+    //: why a downloaded runtime failed its check - quoted in parentheses: there is no list of files to check it against
+    if (!package.isValid()) return UiText::translate("NativeRuntime", "no package");
     const QDir d(folder);
     for (const File &f : package.files) {
         // only what is loaded decides: a text that is missing or was edited is no reason to refuse the runtime
         if (f.notice) continue;
         const QFileInfo info(d.filePath(f.name));
-        if (!info.isFile()) return QStringLiteral("%1 is missing").arg(f.name);
-        if (info.size() != f.bytes) return QStringLiteral("%1 has the wrong size").arg(f.name);
-        if (sha256Of(info.filePath()) != f.sha256) return QStringLiteral("%1 is not the expected file").arg(f.name);
+        //: why a downloaded runtime failed its check - quoted in parentheses; %1 is a file name
+        if (!info.isFile()) return UiText::translate("NativeRuntime", "%1 is missing").arg(f.name);
+        //: why a downloaded runtime failed its check - quoted in parentheses; %1 is a file name
+        if (info.size() != f.bytes) return UiText::translate("NativeRuntime", "%1 has the wrong size").arg(f.name);
+        if (sha256Of(info.filePath()) != f.sha256) {
+            //: why a downloaded runtime failed its check - quoted in parentheses; %1 is a file name
+            return UiText::translate("NativeRuntime", "%1 is not the expected file").arg(f.name);
+        }
     }
-    return QString();
+    return UiText();
 }
 
 Status status() {
@@ -346,7 +356,7 @@ Status status() {
     // a downloaded package that failed its check: named, so the model manager offers it again
     for (const Kind kind : {Kind::Gpu, Kind::Cpu}) {
         const QString folder = folderOf(kind);
-        const QString why = knownDamage(package(kind), folder);
+        const UiText why = knownDamage(package(kind), folder);
         if (why.isEmpty()) continue;
         s.damagedKind = kind;
         s.damagedFolder = folder;
@@ -381,12 +391,20 @@ bool isOutOfMemory(const QString &raw) {
     return false;
 }
 
-QString memoryHint(bool gpu) {
-    return gpu ? QStringLiteral("Close what else uses the graphics card - a game, a video or stream, another model or "
-                                "another MidiEditor AI window (the Monitor tab shows who holds video memory; Free "
-                                "Model Memory there releases what a window holds) - or run on the processor (Settings "
-                                "> MIDI Models > Device).")
-               : QStringLiteral("Close other programs, or choose a smaller model.");
+UiText memoryHint(bool gpu) {
+    if (!gpu) return UiText::translate("NativeRuntime", "Close other programs, or choose a smaller model.");
+    // The places named are the widgets' own texts (same context, source and comment as
+    // there): a language names them exactly as its interface shows them.
+    //: %1 the resource monitor's tab, %2 its button that releases the models, %3 > %4 > %5 the settings page and section of the device
+    return UiText::translate("NativeRuntime", "Close what else uses the graphics card - a game, a video or stream, another "
+                                              "model or another MidiEditor AI window (the %1 tab shows who holds video "
+                                              "memory; %2 there releases what a window holds) - or run on the processor "
+                                              "(%3 > %4 > %5).")
+        .arg(UiText::translate("MainWindow", "Monitor", "tab name: the resource monitor"))
+        .arg(UiText::translate("ResourceMonitorWidget", "Free Model Memory"))
+        .arg(UiText::translate("MainWindow", "Settings"))
+        .arg(UiText::translate("MidiModelsSettingsWidget", "MIDI Models"))
+        .arg(UiText::translate("MidiModelsSettingsWidget", "Device"));
 }
 
 int physicalCores() {
@@ -417,21 +435,66 @@ int physicalCores() {
     return cores;
 }
 
-QString runError(const QString &what, const QString &raw, bool gpu) {
-    if (!isOutOfMemory(raw)) return QStringLiteral("%1 failed: %2").arg(what, raw);
+UiText runError(Run what, const QString &raw, bool gpu) {
+    if (!isOutOfMemory(raw)) {
+        // %1 below: the runtime's own words
+        switch (what) {
+        case Run::Generation:
+            return UiText::translate("NativeRuntime", "Generation failed: %1").arg(raw);
+        case Run::Repitching:
+            return UiText::translate("NativeRuntime", "Re-pitching failed: %1").arg(raw);
+        case Run::Transcription:
+            return UiText::translate("NativeRuntime", "Transcription failed: %1").arg(raw);
+        case Run::TempoDetection:
+            return UiText::translate("NativeRuntime", "Tempo detection failed: %1").arg(raw);
+        case Run::Loading:
+            break;
+        }
+        return UiText::translate("NativeRuntime", "Loading the model failed: %1").arg(raw);
+    }
     // the runtime's own words stay at the end, shortened, for whoever has to look into it
     QString detail = raw.section(QLatin1Char('\n'), 0, 0).trimmed();
     if (detail.size() > 160) detail = detail.left(157) + QStringLiteral("...");
-    return QStringLiteral("%1 stopped: %2 %3 (ONNX Runtime: %4)")
-        .arg(what,
-             gpu ? QStringLiteral("the graphics card ran out of memory.")
-                 : QStringLiteral("there is not enough free memory."),
-             memoryHint(gpu), detail);
+    // %1 below: what to do (memoryHint(), a whole sentence), %2 the runtime's first line
+    UiText text;
+    switch (what) {
+    case Run::Generation:
+        text = gpu ? UiText::translate("NativeRuntime", "Generation stopped: the graphics card ran out of memory. %1 "
+                                                        "(ONNX Runtime: %2)")
+                   : UiText::translate("NativeRuntime", "Generation stopped: there is not enough free memory. %1 "
+                                                        "(ONNX Runtime: %2)");
+        break;
+    case Run::Repitching:
+        text = gpu ? UiText::translate("NativeRuntime", "Re-pitching stopped: the graphics card ran out of memory. %1 "
+                                                        "(ONNX Runtime: %2)")
+                   : UiText::translate("NativeRuntime", "Re-pitching stopped: there is not enough free memory. %1 "
+                                                        "(ONNX Runtime: %2)");
+        break;
+    case Run::Transcription:
+        text = gpu ? UiText::translate("NativeRuntime", "Transcription stopped: the graphics card ran out of memory. %1 "
+                                                        "(ONNX Runtime: %2)")
+                   : UiText::translate("NativeRuntime", "Transcription stopped: there is not enough free memory. %1 "
+                                                        "(ONNX Runtime: %2)");
+        break;
+    case Run::TempoDetection:
+        text = gpu ? UiText::translate("NativeRuntime", "Tempo detection stopped: the graphics card ran out of memory. "
+                                                        "%1 (ONNX Runtime: %2)")
+                   : UiText::translate("NativeRuntime", "Tempo detection stopped: there is not enough free memory. %1 "
+                                                        "(ONNX Runtime: %2)");
+        break;
+    case Run::Loading:
+        text = gpu ? UiText::translate("NativeRuntime", "Loading the model stopped: the graphics card ran out of "
+                                                        "memory. %1 (ONNX Runtime: %2)")
+                   : UiText::translate("NativeRuntime", "Loading the model stopped: there is not enough free memory. "
+                                                        "%1 (ONNX Runtime: %2)");
+        break;
+    }
+    return text.arg(memoryHint(gpu)).arg(detail);
 }
 
-bool ensureLoaded(QString *error) {
+bool ensureLoaded(UiText *error) {
     if (!built()) {
-        if (error) *error = QStringLiteral("This build has no ONNX Runtime - models on this PC are not available.");
+        if (error) *error = UiText::translate("NativeRuntime", "This build has no ONNX Runtime - models on this PC are not available.");
         return false;
     }
     {
@@ -453,14 +516,17 @@ bool ensureLoaded(QString *error) {
         const DWORD n = GetModuleFileNameW(module, path, DWORD(sizeof(path) / sizeof(path[0])));
         const QString folder = n > 0 ? QFileInfo(QString::fromWCharArray(path, int(n))).absolutePath() : QString();
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
-        const QString bad = apiProblem(module);
+        const UiText bad = apiProblem(module);
         if (!bad.isEmpty()) {
             // it cannot be taken out of the process again: only a restart helps
             if (error) {
-                *error = QStringLiteral("Another ONNX Runtime is already loaded in the editor (%1): %2. Restart the "
-                                        "editor - if this comes back, remove that onnxruntime.dll or the program "
-                                        "that puts it into other programs.")
-                             .arg(QDir::toNativeSeparators(folder), bad);
+                //: %1 a folder, %2 why that DLL cannot be used ("it is version 1.17.0, the editor needs 1.24.4")
+                *error = UiText::translate("NativeRuntime", "Another ONNX Runtime is already loaded in the editor (%1): "
+                                                            "%2. Restart the editor - if this comes back, remove that "
+                                                            "onnxruntime.dll or the program that puts it into other "
+                                                            "programs.")
+                             .arg(QDir::toNativeSeparators(folder))
+                             .arg(bad);
             }
             return false;
         }
@@ -472,16 +538,25 @@ bool ensureLoaded(QString *error) {
         return true;
     }
     const QString exeDir = QDir::cleanPath(AppPaths::exeDir());
-    QString why;
+    // why the last runtime tried did not load: the whole message (a sentence per case, the
+    // reason a value in it)
+    UiText why;
+    const auto damaged = [](const QString &folder, const UiText &bad) {
+        //: %1 a folder, %2 why its files failed the check ("onnxruntime.dll is missing")
+        return UiText::translate("NativeRuntime", "The runtime for models on this PC could not be loaded: the runtime "
+                                                  "in %1 is not usable (%2). \"Models...\" downloads it again.")
+            .arg(QDir::toNativeSeparators(folder))
+            .arg(bad);
+    };
     for (const QString &folder : foldersOnDisk(exeDir)) {
         const Kind kind = kindIn(folder);
         // a downloaded runtime is loaded only as the file it was published as
         if (folder != exeDir) {
-            const QString bad = verify(package(kind), folder);
+            const UiText bad = verify(package(kind), folder);
             if (!bad.isEmpty()) {
                 // remembered: the model manager offers it again instead of calling it installed
                 rememberDamaged(package(kind), folder, bad);
-                why = QStringLiteral("the runtime in %1 is not usable (%2)").arg(QDir::toNativeSeparators(folder), bad);
+                why = damaged(folder, bad);
                 continue;
             }
         }
@@ -490,15 +565,23 @@ bool ensureLoaded(QString *error) {
         HMODULE module =
             LoadLibraryExW(reinterpret_cast<const wchar_t *>(dll.utf16()), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         if (!module) {
-            why = QStringLiteral("%1 does not load (Windows error %2)").arg(dll).arg(GetLastError());
+            //: %1 the DLL's path, %2 the number of the Windows error
+            why = UiText::translate("NativeRuntime", "The runtime for models on this PC could not be loaded: %1 does "
+                                                     "not load (Windows error %2). \"Models...\" downloads it again.")
+                      .arg(dll)
+                      .arg(qulonglong(GetLastError()));
             continue;
         }
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
         // the DLL next to the exe is not checked against a hash: it may be any version
-        const QString bad = apiProblem(module);
+        const UiText bad = apiProblem(module);
         if (!bad.isEmpty()) {
             FreeLibrary(module);
-            why = QStringLiteral("%1 is not usable (%2)").arg(dll, bad);
+            //: %1 the DLL's path, %2 why it cannot be used ("it is version 1.17.0, the editor needs 1.24.4")
+            why = UiText::translate("NativeRuntime", "The runtime for models on this PC could not be loaded: %1 is not "
+                                                     "usable (%2). \"Models...\" downloads it again.")
+                      .arg(dll)
+                      .arg(bad);
             continue;
         }
 #endif
@@ -511,18 +594,16 @@ bool ensureLoaded(QString *error) {
     if (why.isEmpty()) {
         // a package that failed its check at an earlier try is not tried again until its files change
         for (const Kind kind : {Kind::Gpu, Kind::Cpu}) {
-            const QString bad = knownDamage(package(kind), folderOf(kind));
+            const UiText bad = knownDamage(package(kind), folderOf(kind));
             if (bad.isEmpty()) continue;
-            why = QStringLiteral("the runtime in %1 is not usable (%2)")
-                      .arg(QDir::toNativeSeparators(folderOf(kind)), bad);
+            why = damaged(folderOf(kind), bad);
             break;
         }
     }
     if (error) {
-        *error = why.isEmpty() ? QStringLiteral("The runtime for models on this PC is not installed - \"Models...\" "
-                                                "downloads it.")
-                               : QStringLiteral("The runtime for models on this PC could not be loaded: %1. "
-                                                "\"Models...\" downloads it again.").arg(why);
+        *error = why.isEmpty() ? UiText::translate("NativeRuntime", "The runtime for models on this PC is not installed "
+                                                                    "- \"Models...\" downloads it.")
+                               : why;
     }
     return false;
 #else

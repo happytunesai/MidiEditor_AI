@@ -19,6 +19,8 @@
  * only with ONNX Runtime (MIDIEDITOR_NATIVE_GENERATOR).
  */
 
+#include "../UiText.h"
+
 #include <QString>
 
 #include <cstddef>
@@ -48,10 +50,10 @@ public:
 
     /** \a gpu: the model on the graphics card through CUDA - when that fails
      *  it runs on the processor and deviceNote() says why. */
-    bool load(const QString &dir, QString *error, bool gpu = false);
+    bool load(const QString &dir, UiText *error, bool gpu = false);
     void unload();
     bool usesGpu() const;
-    QString deviceNote() const;
+    UiText deviceNote() const;
 
     static constexpr int kSampleRate = 22050;
 
@@ -61,7 +63,7 @@ public:
      *  the graphics card while it runs, it is loaded on the processor and runs
      *  once more there (deviceNote() says so). */
     bool track(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
-               const std::function<bool(double)> &keepGoing, QString *error);
+               const std::function<bool(double)> &keepGoing, UiText *error);
 
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** \a samples with \a pad samples mirrored at each end (the edge sample
@@ -81,13 +83,13 @@ public:
     /** Empty when the numbers of a beat_this.json can drive track(), else what
      *  is wrong (a hop of 0 divides by zero, a chunk no longer than its two
      *  borders never moves on). */
-    static QString configError(int nFft, int hop, int mels, int fps, int chunk, int border);
+    static UiText configError(int nFft, int hop, int mels, int fps, int chunk, int border);
 
 private:
     /** One attempt of track(); \a modelFailed: a run of the model failed (not
      *  a cancel, not a shape the export should not give). */
     bool trackOnce(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
-                   const std::function<bool(double)> &keepGoing, QString *error, bool *modelFailed);
+                   const std::function<bool(double)> &keepGoing, UiText *error, bool *modelFailed);
 
     struct Private;
     std::unique_ptr<Private> d;

@@ -134,7 +134,7 @@ public:
         double audioSeconds = 0.0;
         double elapsedSeconds = 0.0;
         bool gpu = false;
-        QString deviceNote;        ///< why the graphics card was not used although asked for
+        UiText deviceNote;         ///< why the graphics card was not used although asked for
         bool tempoDetected = false;
         double bpm = 120.0;        ///< the tempo written (the average one of a tempo map)
         int beatsPerBar = 0;       ///< the time signature written; 0 = none could be told (a beat grid without a meter)

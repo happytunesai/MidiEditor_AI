@@ -674,6 +674,61 @@ private slots:
         }
     }
 
+    // Phase 54 (I18N-085): a model folder that does not load fails the job with the
+    // transcriber's own sentence - English in what the tool hands the AI (english()),
+    // translated on the tab (display()), the file's path unchanged in both.
+    void displayBridge_aModelThatDoesNotLoad_englishForTheToolTranslatedOnDisplay() {
+        if (!MuScriptorGenerator::available()) QSKIP("this build has no ONNX Runtime");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        for (const char *name : {"frontend.onnx", "decoder.onnx", "muscriptor.json"}) {
+            QFile f(dir.filePath(QLatin1String(name)));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("not a model");
+        }
+        // half a second of a 440 Hz tone: 16 kHz, mono, 16 bit
+        const int rate = 16000, samples = rate / 2;
+        QByteArray pcm;
+        for (int i = 0; i < samples; ++i) {
+            const qint16 v = qint16(8000.0 * std::sin(2.0 * 3.14159265358979 * 440.0 * i / rate));
+            pcm.append(char(v & 0xFF)).append(char((v >> 8) & 0xFF));
+        }
+        auto le32 = [](quint32 v) {
+            QByteArray b;
+            for (int i = 0; i < 4; ++i) b.append(char((v >> (8 * i)) & 0xFF));
+            return b;
+        };
+        auto le16 = [](quint16 v) { return QByteArray(1, char(v & 0xFF)) + QByteArray(1, char(v >> 8)); };
+        QFile tone(dir.filePath(QStringLiteral("tone.wav")));
+        QVERIFY(tone.open(QIODevice::WriteOnly));
+        tone.write("RIFF" + le32(36 + pcm.size()) + "WAVE" + "fmt " + le32(16) + le16(1) + le16(1) + le32(rate)
+                   + le32(rate * 2) + le16(2) + le16(16) + "data" + le32(pcm.size()) + pcm);
+        tone.close();
+
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        TranscribeService *service = TranscribeService::instance();
+        QSignalSpy failed(service, &TranscribeService::failed);
+        TranscribeService::Request request;
+        request.audioPath = tone.fileName();
+        request.modelFolder = dir.path();
+        UiText error;
+        QVERIFY2(service->start(request, &error), qPrintable(error.english()));
+        QTRY_COMPARE_WITH_TIMEOUT(int(failed.size()), 1, 30000);
+        QTRY_VERIFY_WITH_TIMEOUT(!service->isBusy() && !service->isWindingDown(), 30000);
+        const UiText why = failed.first().first().value<UiText>();
+        const QString english = why.english();
+        const QString sentence = QStringLiteral("\" does not describe a MuScriptor export for the editor.");
+        QVERIFY2(english.startsWith(QLatin1Char('"')) && english.endsWith(sentence), qPrintable(english));
+        const QString config = english.mid(1, english.size() - 1 - sentence.size());   // the file, as the model was asked for it
+        QVERIFY2(config.endsWith(QStringLiteral("muscriptor.json")), qPrintable(config));
+        QCOMPARE(why.display(),
+                 ScramblingTranslator::scramble(QStringLiteral("\"%1\" does not describe a MuScriptor export for the editor."))
+                     .arg(config));
+        QVERIFY(!why.display().contains(QStringLiteral("does not describe")));
+        QVERIFY(why.display().contains(config));
+    }
+
     void realRecording() {
         const QString modelDir = qEnvironmentVariable("MUSCRIPTOR_MODEL_DIR");
         const QString audio = qEnvironmentVariable("MUSCRIPTOR_AUDIO_FILE");

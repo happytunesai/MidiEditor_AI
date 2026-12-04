@@ -558,8 +558,7 @@ void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw, const UiText
         if (c.ok && c.newNotes > 0) {
             variants.append(c.smf);
         } else if (firstError.isEmpty()) {
-            // (the converter's own words are plain English, no template)
-            firstError = c.ok ? UiText::translate("OrpheusBackend", "A variant has no new notes.") : UiText::verbatim(c.error);
+            firstError = c.ok ? UiText::translate("OrpheusBackend", "A variant has no new notes.") : c.error;
         }
     }
     if (variants.isEmpty()) {
@@ -690,7 +689,7 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _lane->start(stop, [this, generator, stop, folder, input, settings, events, generation, gpu, deviceCheck,
                         composing, loading, follows, timeline, stopFromTick,
                         stopQuarters](const OrtShared::Lane::Post &post) {
-        QString error;     // the model's own words (plain English, no template)
+        UiText error;      // what the model's run reports
         QList<QByteArray> raw;
         UiText stopNote;   // how much the stop saved, said with the result
         generator->setInterrupt(stop);
@@ -723,10 +722,10 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             run.stopAfterSteps = stopSteps(timeline, tokenized, int(tokenized.tokens.size()), stopFromTick,
                                            stopQuarters);
             const UiText shortRun = shortRunNote(events, room);
-            const QString note = generator->deviceNote();
+            const UiText note = generator->deviceNote();
             post([this, generation, composing, note, shortRun]() {
                 if (generation != _generation) return;
-                const UiText text = note.isEmpty() ? composing : UiText::verbatim(note);
+                const UiText text = note.isEmpty() ? composing : note;
                 emit statusChanged(UiTextJoin::spaced(text, shortRun));
             });
             int lastPercent = -1;
@@ -761,9 +760,9 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             if (generation != _generation) return;
             if (raw.isEmpty()) {
                 _running = false;
-                emit failed((error.isEmpty() ? UiText::translate("OrpheusBackend", "The native Orpheus model returned no variants.")
-                                             : UiText::verbatim(error))
-                                .withKind(UiErrorKind::Other));
+                emit failed(error.isEmpty() ? UiText::translate("OrpheusBackend", "The native Orpheus model returned no variants.")
+                                                .withKind(UiErrorKind::Other)
+                                            : error.kind() == UiErrorKind::None ? error.withKind(UiErrorKind::Other) : error);
                 return;
             }
             // the note goes out after the progress reaches 100, so the job keeps it as
@@ -797,7 +796,7 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
     _lane->start(stop, [this, generator, stop, folder, smf, notes, settings, generation, gpu, deviceCheck, choosing,
                         loading, follows](const OrtShared::Lane::Post &post) {
         UiText error;
-        QString modelError;  // the model's own words (plain English, no template)
+        UiText modelError;   // what the model's run reports
         QList<QByteArray> raw;
         QList<QList<int>> pitches;
         generator->setInterrupt(stop);
@@ -808,9 +807,9 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
             });
         }
         if (generator->load(folder, &modelError, gpu, deviceCheck)) {
-            const QString note = generator->deviceNote();
+            const UiText note = generator->deviceNote();
             post([this, generation, choosing, note]() {
-                if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : UiText::verbatim(note));
+                if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : note);
             });
             // the window of the device the model runs on now (it may have fallen back to the processor)
             OrpheusGenerator::Settings run = settings;
@@ -843,14 +842,14 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
         if (error.isEmpty() && !modelError.isEmpty()) {
-            error = UiText::verbatim(modelError);
+            error = modelError;
         }
         post([this, generation, raw, pitches, error]() {
             if (generation != _generation) return;
             _running = false;
             if (raw.isEmpty()) {
-                emit failed((error.isEmpty() ? UiText::translate("OrpheusBackend", "The native Orpheus model returned no variants.") : error)
-                                .withKind(UiErrorKind::Other));
+                const UiText why = error.isEmpty() ? UiText::translate("OrpheusBackend", "The native Orpheus model returned no variants.") : error;
+                emit failed(why.kind() == UiErrorKind::None ? why.withKind(UiErrorKind::Other) : why);
                 return;
             }
             _lastPitches = pitches;

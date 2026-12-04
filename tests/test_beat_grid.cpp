@@ -78,7 +78,7 @@ private:
     BeatGrid::Grid detectedGrid(const QString &name) const {
         const QJsonObject item = caseOf(_golden, "grids", name);
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         BeatGrid::detect(doubles(item.value(QStringLiteral("beats"))), doubles(item.value(QStringLiteral("downbeats"))),
                          &grid, &error);
         return grid;
@@ -230,7 +230,7 @@ private slots:
         const std::vector<double> downbeats = doubles(item.value(QStringLiteral("downbeats")));
         QVERIFY(closeAll(BeatGrid::regularizedBeats(beats), doubles(item.value(QStringLiteral("regularized"))), 1e-12));
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         const bool ok = BeatGrid::detect(beats, downbeats, &grid, &error);
         QCOMPARE(ok, !item.value(QStringLiteral("error")).toBool());
         if (!ok) {
@@ -472,7 +472,7 @@ private slots:
         std::vector<double> beats;
         for (int k = 0; k < 40; ++k) beats.push_back(0.6 + 0.5 * k);
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         QVERIFY(BeatGrid::detect(beats, {}, &grid, &error));
         QCOMPARE(grid.beatsPerBar, 0);
         QVERIFY(grid.steady);
@@ -508,7 +508,7 @@ private slots:
         std::vector<double> beats;
         for (int k = 0; k < 40; ++k) beats.push_back(0.6 + 0.5 * k);
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         QVERIFY(BeatGrid::detect(beats, {}, &grid, &error));
         QList<Note> notes;
         for (int j = 0; j < 78; ++j) {
@@ -570,7 +570,7 @@ private slots:
         for (int k = 0; k < 60; ++k) beats.push_back(1.0 + 0.5 * k);
         for (int k = 0; k < 14; ++k) downbeats.push_back(3.0 + 2.0 * k);
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         QVERIFY(BeatGrid::detect(beats, downbeats, &grid, &error));
         QVERIFY(grid.steady);
         QCOMPARE(grid.beatsPerBar, 4);
@@ -615,7 +615,7 @@ private slots:
             std::vector<double> downbeats;
             for (int i : downbeatsAt) downbeats.push_back(beats[size_t(i)]);
             BeatGrid::Grid grid;
-            QString error;
+            UiText error;
             BeatGrid::detect(beats, downbeats, &grid, &error);
             grid.beatsPerBar = 4;   // most bars have four beats: what the softer rule names
             return grid;
@@ -795,7 +795,7 @@ private slots:
         for (int k = 0; k < 120; ++k) beats.push_back(0.3 + 0.5 * k);
         for (int k = 0; k < 120; k += 4) downbeats.push_back(beats[size_t(k)]);
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         QVERIFY(BeatGrid::detect(beats, downbeats, &grid, &error));
         QCOMPARE(grid.beatsPerBar, 4);
         struct Row {
@@ -864,7 +864,7 @@ private slots:
         std::vector<double> beats;
         for (int k = 0; k < 40; ++k) beats.push_back(0.6 + 0.5 * k);
         BeatGrid::Grid grid;
-        QString error;
+        UiText error;
         QVERIFY(BeatGrid::detect(beats, {}, &grid, &error));
         QList<Note> notes;
         for (int j = 0; j < 60; ++j) {

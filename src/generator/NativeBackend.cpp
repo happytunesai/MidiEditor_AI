@@ -188,7 +188,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     std::shared_ptr<NativeGenerator> generator = _generator;
     _lane->start(stop, [this, generator, stop, folder, prompt, settings, generation, seed, gpu, deviceCheck, generating,
                         loading, follows, unexpressedNote](const OrtShared::Lane::Post &post) {
-        QString error;
+        UiText error;
         QList<QByteArray> variants;
         UiText stopNote;  // how much the stop saved, said with the result
         generator->setInterrupt(stop);
@@ -200,10 +200,10 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
             });
         }
         if (generator->load(folder, &error, gpu, deviceCheck)) {
-            const QString note = generator->deviceNote();
+            const UiText note = generator->deviceNote();
             post([this, generation, generating, note, unexpressedNote]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? generating
-                                                                   : UiTextJoin::spaced(UiText::verbatim(note), unexpressedNote));
+                                                                   : UiTextJoin::spaced(note, unexpressedNote));
             });
             int lastPercent = -1;
             const QVector<Rows> rows = generator->generate(prompt, settings, [&](int done) {
@@ -239,7 +239,7 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
             _running = false;
             if (variants.isEmpty()) {
                 emit failed(error.isEmpty() ? UiText::translate("NativeBackend", "The native generator returned no variants.")
-                                            : UiText::verbatim(error));
+                                            : error);
             } else {
                 const UiText last = UiTextJoin::spaced(stopNote, unexpressedNote);
                 if (!last.isEmpty()) emit statusChanged(last);

@@ -42,7 +42,9 @@ QString configPath(const QString &dir) {
     return QDir(dir).filePath(QStringLiteral("muscriptor.json"));
 }
 
-const QString kNoRuntime = QStringLiteral("This build has no ONNX Runtime - transcription is not available.");
+[[maybe_unused]] UiText noRuntime() {
+    return UiText::translate("MuScriptorGenerator", "This build has no ONNX Runtime - transcription is not available.");
+}
 
 } // namespace
 
@@ -70,12 +72,19 @@ int MuScriptorGenerator::pick(const float *logits, int vocab, const std::vector<
     return best < 0 ? kEos : best;
 }
 
-QString MuScriptorGenerator::configError(int chunkSamples, int frames, int maxTokens, int maxLen) {
-    if (chunkSamples <= 0) return QStringLiteral("chunk_samples must be a positive number");
-    if (frames <= 0) return QStringLiteral("frames must be a positive number");
-    if (maxTokens <= 0) return QStringLiteral("max_tokens must be a positive number");
-    if (qint64(maxLen) <= qint64(frames) + qint64(maxTokens)) return QStringLiteral("max_len leaves no room for the frames and the tokens");
-    return QString();
+UiText MuScriptorGenerator::configError(int chunkSamples, int frames, int maxTokens, int maxLen) {
+    // the entries' names are the file's keys and stay as they are
+    //: why a model's muscriptor.json is refused - quoted after a colon; %1 an entry of that file
+    const UiText positive = UiText::translate("MuScriptorGenerator", "%1 must be a positive number");
+    if (chunkSamples <= 0) return positive.arg(QStringLiteral("chunk_samples"));
+    if (frames <= 0) return positive.arg(QStringLiteral("frames"));
+    if (maxTokens <= 0) return positive.arg(QStringLiteral("max_tokens"));
+    if (qint64(maxLen) <= qint64(frames) + qint64(maxTokens)) {
+        //: why a model's muscriptor.json is refused - quoted after a colon; %1 an entry of that file
+        return UiText::translate("MuScriptorGenerator", "%1 leaves no room for the frames and the tokens")
+            .arg(QStringLiteral("max_len"));
+    }
+    return UiText();
 }
 
 int MuScriptorGenerator::chunkCount(qint64 samples, int chunkSamples) {
@@ -116,7 +125,7 @@ struct MuScriptorGenerator::Private {
     // never null: a generator nobody gave one to has its own, which is never asked to stop
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     QString size;
     bool wantedGpu = false;
     bool cuda = false;
@@ -203,7 +212,7 @@ struct MuScriptorGenerator::Private {
 
 struct MuScriptorGenerator::Private {
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     QString size;
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
@@ -245,7 +254,7 @@ bool MuScriptorGenerator::usesGpu() const {
 #endif
 }
 
-QString MuScriptorGenerator::deviceNote() const {
+UiText MuScriptorGenerator::deviceNote() const {
     return d->deviceNote;
 }
 
@@ -263,20 +272,20 @@ void MuScriptorGenerator::unload() {
     d->folder.clear();
 }
 
-bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
+bool MuScriptorGenerator::load(const QString &dir, UiText *error, bool gpu) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
     if (d->decoder && d->folder == folder && d->wantedGpu == gpu) return true;
     if (!isModelFolder(folder)) {
-        *error = QStringLiteral("No transcription model in \"%1\" (it needs frontend.onnx, decoder.onnx and "
-                                "muscriptor.json).").arg(dir);
+        *error = UiText::translate("MuScriptorGenerator", "No transcription model in \"%1\" (it needs frontend.onnx, "
+                                                          "decoder.onnx and muscriptor.json).").arg(dir);
         return false;
     }
     // Making a session cannot be stopped, and the first use of the runtime checks
     // its files before: a cancel is asked for before each of them.
     const auto cancelled = [this, error]() {
         if (!d->stop->requested()) return false;
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     if (cancelled()) return false;
@@ -289,7 +298,8 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
                                                                  : QJsonObject();
     if (cfg.value(QStringLiteral("family")).toString() != QLatin1String("muscriptor")
         || cfg.value(QStringLiteral("vocab")).toInt() != kVocab || cfg.value(QStringLiteral("dim")).toInt() <= 0) {
-        *error = QStringLiteral("\"%1\" does not describe a MuScriptor export for the editor.").arg(configPath(dir));
+        *error = UiText::translate("MuScriptorGenerator", "\"%1\" does not describe a MuScriptor export for the editor.")
+                     .arg(configPath(dir));
         return false;
     }
     // The loop's sizes come from the file: a folder added by hand may hold any numbers,
@@ -299,14 +309,17 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
     // (exports that predate the entry have the original's hop of 160 samples)
     const int frames = cfg.value(QStringLiteral("frames")).toInt(chunkSamples > 0 ? chunkSamples / 160 + 1 : 0);
     const int maxTokens = cfg.value(QStringLiteral("max_tokens")).toInt(2000);
-    const QString badConfig = configError(chunkSamples, frames, maxTokens, maxLen);
+    const UiText badConfig = configError(chunkSamples, frames, maxTokens, maxLen);
     if (!badConfig.isEmpty()) {
-        *error = QStringLiteral("\"%1\" does not describe a MuScriptor export for the editor: %2.")
-                     .arg(configPath(dir), badConfig);
+        //: %1 the file muscriptor.json, %2 what is wrong in it ("frames must be a positive number")
+        *error = UiText::translate("MuScriptorGenerator", "\"%1\" does not describe a MuScriptor export for the "
+                                                          "editor: %2.")
+                     .arg(configPath(dir))
+                     .arg(badConfig);
         return false;
     }
     unload();
-    d->deviceNote.clear();
+    d->deviceNote = UiText();
     bool cuda = false;
     try {
         // the front end stays on the processor: one short run per chunk
@@ -315,7 +328,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
             unload();
             return false;
         }
-        QString note;
+        UiText note;
         d->decoder = OrtShared::makeSession(*env, decoderPath(folder), gpu, &cuda, &note,
                                             [this]() { return d->stop->requested(); });
         if (!d->decoder || cancelled()) {
@@ -347,7 +360,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         }
         if (!prefix || !ids || !seqlens || !total || past.empty() || heads <= 0) {
             unload();
-            *error = QStringLiteral("The model in \"%1\" is not a MuScriptor export for the editor.").arg(dir);
+            *error = UiText::translate("MuScriptorGenerator", "The model in \"%1\" is not a MuScriptor export for the editor.").arg(dir);
             return false;
         }
         d->past = past;
@@ -363,9 +376,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         // the recording was decoded and its beats tracked.
         d->cache.attach(*d->decoder, cuda);
         if (!d->cache.allocate(past.size(), d->bufferBytes()) && cuda) {
-            note = OrtShared::cpuFallbackNote(QStringLiteral("not enough graphics card memory for the model's cache, "
-                                                             "%1 MB")
-                                                  .arg(d->cacheMegabytes(), 0, 'f', 0));
+            note = OrtShared::cacheFallbackNote(d->cacheMegabytes());
             d->cache.reset();
             d->decoder.reset();
             cuda = false;
@@ -398,7 +409,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
         d->instrumentNullRow = cfg.value(QStringLiteral("instrument_null_row")).toInt(6);
         d->size = cfg.value(QStringLiteral("model")).toString();
         d->folder = folder;
-        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "muscriptor: device fallback -" << note;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "muscriptor: device fallback -" << note.english();
         qCInfo(generatorLog).noquote() << "muscriptor: model" << QFileInfo(folder).fileName() << "loaded on the"
                                        << (cuda ? "graphics card" : "processor");
         return true;
@@ -410,7 +421,7 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
 #else
     Q_UNUSED(dir);
     Q_UNUSED(gpu);
-    *error = kNoRuntime;
+    *error = noRuntime();
     return false;
 #endif
 }
@@ -418,18 +429,18 @@ bool MuScriptorGenerator::load(const QString &dir, QString *error, bool gpu) {
 MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<float> &samples,
                                                             const QStringList &instrumentsIn,
                                                             const std::function<bool(const Progress &)> &progress,
-                                                            QString *error, size_t leadSilence) {
+                                                            UiText *error, size_t leadSilence) {
     Result result;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->decoder) {
-        *error = QStringLiteral("No model loaded.");
+        *error = UiText::translate("MuScriptorGenerator", "No model loaded.");
         return result;
     }
     // silence in front of nothing is still no recording
     const int chunks =
         samples.empty() ? 0 : chunkCount(qint64(leadSilence) + qint64(samples.size()), d->chunkSamples);
     if (chunks == 0) {
-        *error = QStringLiteral("The recording is empty.");
+        *error = UiText::translate("MuScriptorGenerator", "The recording is empty.");
         return result;
     }
     // Only names the model knows, in the caller's order (the rows are part of what
@@ -442,7 +453,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             if (i.id == id) instruments << id;
     }
     if (!instrumentsIn.isEmpty() && instruments.isEmpty()) {
-        *error = QStringLiteral("None of the listed instruments is one the model knows.");
+        *error = UiText::translate("MuScriptorGenerator", "None of the listed instruments is one the model knows.");
         return result;
     }
     std::vector<char> forbidden;
@@ -457,7 +468,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
     // output is checked against it before the transformer reads that many
     const int prefixRows = d->frames + int(rows.size());
     if (prefixRows + 1 + d->maxTokens > d->maxLen) {
-        *error = QStringLiteral("Too many instruments for the model's context.");
+        *error = UiText::translate("MuScriptorGenerator", "Too many instruments for the model's context.");
         return result;
     }
 
@@ -473,7 +484,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             yes = !progress(p);
         }
         if (!yes) return false;
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     try {
@@ -516,8 +527,10 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             // the notes still sounding are forced as this chunk's opening
             const QList<int> prompt = i > 0 ? tieSection(tracker.openKeys()) : QList<int>();
             if (int(prompt.size()) >= d->maxTokens) {
-                *error = QStringLiteral("Too many notes sound at once for the model (%1 at %2 s).")
-                             .arg(prompt.size()).arg(int(seek));
+                //: %1 how many notes, %2 where in the recording (seconds)
+                *error = UiText::translate("MuScriptorGenerator", "Too many notes sound at once for the model (%1 at "
+                                                                  "%2 s).")
+                             .arg(int(prompt.size())).arg(int(seek));
                 return Result();
             }
             for (int t : prompt) tracker.feed(t, &actions);
@@ -542,8 +555,9 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
             const std::vector<int64_t> prefixShape = prefixInfo.GetShape();
             if (prefixShape.size() != 3 || prefixShape[0] != 1 || prefixShape[1] != prefixRows
                 || prefixShape[2] != d->dim || prefixInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
-                *error = QStringLiteral("The model's front end gave %1 rows where %2 were expected: the export does "
-                                        "not match its muscriptor.json.")
+                *error = UiText::translate("MuScriptorGenerator", "The model's front end gave %1 rows where %2 were "
+                                                                  "expected: the export does not match its "
+                                                                  "muscriptor.json.")
                              .arg(prefixShape.size() == 3 ? qint64(prefixShape[1]) : qint64(-1))
                              .arg(prefixRows);
                 return Result();
@@ -594,8 +608,8 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
         result.chunks = chunks;
     } catch (const std::exception &e) {
         // a run that was ended by the stop request fails with the runtime's own words for it
-        *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Transcription"),
+        *error = stop->requested() ? OrtShared::cancelledError()
+                                   : NativeRuntime::runError(NativeRuntime::Run::Transcription,
                                                              OrtShared::errorText(e), d->cuda);
         return Result();
     }
@@ -605,7 +619,7 @@ MuScriptorGenerator::Result MuScriptorGenerator::transcribe(const std::vector<fl
     Q_UNUSED(instrumentsIn);
     Q_UNUSED(progress);
     Q_UNUSED(leadSilence);
-    *error = kNoRuntime;
+    *error = noRuntime();
     return result;
 #endif
 }

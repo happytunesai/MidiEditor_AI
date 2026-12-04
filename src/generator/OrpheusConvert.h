@@ -30,6 +30,7 @@
  */
 
 #include "MidiSnippet.h"
+#include "../UiText.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -54,7 +55,7 @@ struct Note {
 
 struct Song {
     bool ok = false;
-    QString error;
+    UiText error;
     int tpq = 480;
     QList<QPair<qint64, int>> tempos;        ///< (tick, microseconds per quarter), first at tick 0
     QList<MidiSnippet::RawEvent> conductor;  ///< tempo, meter and key events at their ticks
@@ -90,7 +91,7 @@ Alignment align(const QList<Note> &prompt, const QList<Note> &output, double tol
 
 struct Converted {
     bool ok = false;
-    QString error;
+    UiText error;
     QByteArray smf;        ///< 480 tpq on the prompt's grid, onsets on a musical grid
     int newNotes = 0;
     int matched = 0;

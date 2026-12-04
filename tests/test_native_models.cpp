@@ -57,6 +57,8 @@
 #include "../src/generator/NativeModels.h"
 #include "../src/generator/NativeRuntime.h"
 
+#include "ScramblingTranslator.h"
+
 class TestNativeModels : public QObject {
     Q_OBJECT
 
@@ -624,20 +626,20 @@ private slots:
         QCOMPARE(p.bytes(), qint64(11));
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("a.dll is missing")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("a.dll is missing")));
         QVERIFY(!isComplete(p, dir.path()));
         touch(dir.filePath(QStringLiteral("a.dll")), "hello");
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("b.dll is missing")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("b.dll is missing")));
         // an unfinished download: the size gives it away without reading the file
         touch(dir.filePath(QStringLiteral("b.dll")), "wor");
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("b.dll has the wrong size")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("b.dll has the wrong size")));
         QVERIFY(!isComplete(p, dir.path()));
         // the right size and another content: complete at a glance, refused by its hash
         touch(dir.filePath(QStringLiteral("b.dll")), "w0rld!");
         QVERIFY(isComplete(p, dir.path()));
-        QVERIFY(verify(p, dir.path()).contains(QStringLiteral("b.dll is not the expected file")));
+        QVERIFY(verify(p, dir.path()).english().contains(QStringLiteral("b.dll is not the expected file")));
         touch(dir.filePath(QStringLiteral("b.dll")), "world!");
-        QCOMPARE(verify(p, dir.path()), QString());
+        QCOMPARE(verify(p, dir.path()).english(), QString());
         QVERIFY(isComplete(p, dir.path()));
         QCOMPARE(sha256Of(dir.filePath(QStringLiteral("a.dll"))),
                  QByteArray("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"));
@@ -714,19 +716,19 @@ private slots:
         f.bytes = 5;
         f.sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";   // "hello"
         const QString path = f.target + QStringLiteral(".part");
-        QVERIFY(NativeModels::checkDownloaded(path, f).contains(QStringLiteral("missing")));
+        QVERIFY(NativeModels::checkDownloaded(path, f).english().contains(QStringLiteral("missing")));
         touch(path, "hell");
-        QVERIFY(NativeModels::checkDownloaded(path, f).contains(QStringLiteral("4 bytes instead of 5")));
+        QVERIFY(NativeModels::checkDownloaded(path, f).english().contains(QStringLiteral("4 bytes instead of 5")));
         touch(path, "jello");   // the right size, another content
-        QVERIFY(NativeModels::checkDownloaded(path, f).contains(QStringLiteral("not the published file")));
+        QVERIFY(NativeModels::checkDownloaded(path, f).english().contains(QStringLiteral("not the published file")));
         touch(path, "hello");
-        QCOMPARE(NativeModels::checkDownloaded(path, f), QString());
+        QCOMPARE(NativeModels::checkDownloaded(path, f).english(), QString());
         // a small file by its blob id
         NativeModels::DownloadFile small;
         small.target = dir.filePath(QStringLiteral("config.json"));
         small.gitSha1 = "ce013625030ba8dba906f756967f9e9ca394464a";
         touch(small.target + QStringLiteral(".part"), "hello\n");
-        QCOMPARE(NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small), QString());
+        QCOMPARE(NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small).english(), QString());
         touch(small.target + QStringLiteral(".part"), "hello!");
         QVERIFY(!NativeModels::checkDownloaded(small.target + QStringLiteral(".part"), small).isEmpty());
         // nothing known about a file: there only has to be one - which is why such a file is
@@ -734,7 +736,7 @@ private slots:
         NativeModels::DownloadFile unknown;
         unknown.target = dir.filePath(QStringLiteral("x"));
         touch(unknown.target + QStringLiteral(".part"), "anything");
-        QCOMPARE(NativeModels::checkDownloaded(unknown.target + QStringLiteral(".part"), unknown), QString());
+        QCOMPARE(NativeModels::checkDownloaded(unknown.target + QStringLiteral(".part"), unknown).english(), QString());
         QVERIFY(!NativeModels::isCheckable(unknown));
     }
 
@@ -870,22 +872,22 @@ private slots:
         big.sha256 = QCryptographicHash::hash(content, QCryptographicHash::Sha256).toHex();
         const QString part = big.target + QStringLiteral(".part");
         touch(part, content);
-        QCOMPARE(NativeModels::checkDownloaded(part, big), QString());   // the pieces add up to the file's hash
+        QCOMPARE(NativeModels::checkDownloaded(part, big).english(), QString());   // the pieces add up to the file's hash
         std::atomic_bool cancel{false};
-        QCOMPARE(NativeModels::checkDownloaded(part, big, &cancel), QString());
+        QCOMPARE(NativeModels::checkDownloaded(part, big, &cancel).english(), QString());
         cancel.store(true);
-        const QString stopped = NativeModels::checkDownloaded(part, big, &cancel);
+        const QString stopped = NativeModels::checkDownloaded(part, big, &cancel).english();
         QVERIFY(stopped.contains(QStringLiteral("stopped")));   // neither fine nor "not the file"
         QVERIFY(!stopped.contains(QStringLiteral("not the published file")));
         // a blob id over several pieces
         NativeModels::DownloadFile blob;
         blob.target = big.target;
         blob.gitSha1 = NativeModels::gitBlobSha1(content);
-        QCOMPARE(NativeModels::checkDownloaded(part, blob), QString());
+        QCOMPARE(NativeModels::checkDownloaded(part, blob).english(), QString());
         content[7] = 'y';   // the same size, another content
         touch(part, content);
-        QVERIFY(NativeModels::checkDownloaded(part, big).contains(QStringLiteral("not the published file")));
-        QVERIFY(NativeModels::checkDownloaded(part, blob).contains(QStringLiteral("not the published file")));
+        QVERIFY(NativeModels::checkDownloaded(part, big).english().contains(QStringLiteral("not the published file")));
+        QVERIFY(NativeModels::checkDownloaded(part, blob).english().contains(QStringLiteral("not the published file")));
     }
 
     void installed_oneLookServesABurst() {
@@ -946,23 +948,41 @@ private slots:
         QVERIFY(!isOutOfMemory(QString()));
 
         const QString raw = QStringLiteral("CUDA failure 2: out of memory ; GPU=0\nstack trace line");
-        const QString gpu = runError(QStringLiteral("Transcription"), raw, true);
+        const QString gpu = runError(Run::Transcription, raw, true).english();
         QVERIFY(gpu.startsWith(QStringLiteral("Transcription stopped: the graphics card ran out of memory.")));
         QVERIFY(gpu.contains(QStringLiteral("Settings > MIDI Models > Device")));
         QVERIFY(gpu.contains(QStringLiteral("Monitor tab")));
         QVERIFY(gpu.contains(QStringLiteral("(ONNX Runtime: CUDA failure 2: out of memory ; GPU=0)")));   // first line only
         QVERIFY(!gpu.contains(QStringLiteral("stack trace")));
-        const QString cpu = runError(QStringLiteral("Generation"), QStringLiteral("std::bad_alloc"), false);
+        const QString cpu = runError(Run::Generation, QStringLiteral("std::bad_alloc"), false).english();
         QVERIFY(cpu.startsWith(QStringLiteral("Generation stopped: there is not enough free memory.")));
         QVERIFY(cpu.contains(QStringLiteral("smaller model")));
         QVERIFY(!cpu.contains(QStringLiteral("GPU")));
         // anything else stays as it was said
-        QCOMPARE(runError(QStringLiteral("Generation"), QStringLiteral("Invalid input"), true),
+        QCOMPARE(runError(Run::Generation, QStringLiteral("Invalid input"), true).english(),
                  QStringLiteral("Generation failed: Invalid input"));
+        // each run has its own sentence (I18N-356), never a subject put into a frame
+        QCOMPARE(runError(Run::Repitching, QStringLiteral("Invalid input"), true).english(),
+                 QStringLiteral("Re-pitching failed: Invalid input"));
+        QCOMPARE(runError(Run::TempoDetection, QStringLiteral("Invalid input"), false).english(),
+                 QStringLiteral("Tempo detection failed: Invalid input"));
+        QCOMPARE(runError(Run::Loading, QStringLiteral("Invalid input"), false).english(),
+                 QStringLiteral("Loading the model failed: Invalid input"));
         // a long text is shortened
         const QString longRaw = QStringLiteral("out of memory ") + QString(400, QLatin1Char('x'));
-        QVERIFY(runError(QStringLiteral("T"), longRaw, true).size() < 600);
-        QVERIFY(memoryHint(true) != memoryHint(false));
+        QVERIFY(runError(Run::Transcription, longRaw, true).english().size() < 600);
+        QVERIFY(memoryHint(true).english() != memoryHint(false).english());
+
+        // Phase 54: under a translator that alters every sentence the AI's text stays
+        // English, the widget's is translated - the runtime's own words stay as they were
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        const UiText message = runError(Run::Transcription, raw, true);
+        QCOMPARE(message.english(), gpu);
+        QVERIFY(!message.display().contains(QStringLiteral("graphics card")));
+        QVERIFY2(message.display().contains(QStringLiteral("CUDA failure 2: out of memory ; GPU=0")), qPrintable(message.display()));
+        // the places the hint names are the widgets' own texts, translated with them
+        QVERIFY(message.display().contains(ScramblingTranslator::scramble(QStringLiteral("Free Model Memory"))));
     }
 
     void runtime_whatIsHosted() {
@@ -999,10 +1019,10 @@ private slots:
         QVERIFY(gpu.bytes() > cpu.bytes());
 #ifdef MIDIEDITOR_ORT_CPU_DIR
         // what a download is checked against is what the editor is built with
-        QCOMPARE(verify(cpu, QStringLiteral(MIDIEDITOR_ORT_CPU_DIR)), QString());
+        QCOMPARE(verify(cpu, QStringLiteral(MIDIEDITOR_ORT_CPU_DIR)).english(), QString());
 #endif
 #ifdef MIDIEDITOR_ORT_GPU_DIR
-        QCOMPARE(verify(gpu, QStringLiteral(MIDIEDITOR_ORT_GPU_DIR)), QString());
+        QCOMPARE(verify(gpu, QStringLiteral(MIDIEDITOR_ORT_GPU_DIR)).english(), QString());
         // ... and the two packages' files are not interchangeable
         QVERIFY(!verify(cpu, QStringLiteral(MIDIEDITOR_ORT_GPU_DIR)).isEmpty());
 #endif

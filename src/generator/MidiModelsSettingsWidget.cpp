@@ -644,7 +644,7 @@ void MidiModelsSettingsWidget::updateRuntime() {
     }
     if (s.built && s.damagedKind != NativeRuntime::Kind::None) {
         text += QLatin1Char(' ') + tr("The runtime in %1 did not pass its check (%2) - \"Models...\" downloads it again.")
-                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy);
+                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy.display());
     }
     _runtime->setText(text);
 }

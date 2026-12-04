@@ -3172,6 +3172,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_orpheus_tokenizer.cpp
         ../src/generator/OrpheusTokenizer.cpp
         ../src/generator/OrpheusGenerator.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_orpheus_tokenizer PRIVATE ../src/generator)
     target_compile_definitions(test_orpheus_tokenizer PRIVATE
@@ -3188,6 +3189,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
         ../src/generator/OrpheusTokenizer.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_orpheus_native PRIVATE ../src/generator)
     target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
@@ -3211,6 +3213,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
         ../src/generator/MidiTokenizer.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_generator PRIVATE ../src/generator)
     target_link_libraries(test_native_generator PRIVATE Qt6::Core Qt6::Test)
@@ -3232,6 +3235,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeDevice.cpp
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_models PRIVATE ../src/generator ../src)
     # the runtime's version as the editor is built with it (NativeRuntime's download list)
@@ -3258,6 +3262,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_native_runtime.cpp
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_runtime PRIVATE ../src/generator ../src)
     target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
@@ -3283,6 +3288,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeDevice.cpp
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_device PRIVATE ../src/generator ../src)
     target_compile_definitions(test_native_device PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
@@ -3294,6 +3300,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # state, the bounded wait at the end - and a job's stop request. No ONNX Runtime.
     add_executable(test_ort_shared
         test_ort_shared.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_ort_shared PRIVATE ../src/generator)
     target_link_libraries(test_ort_shared PRIVATE Qt6::Core Qt6::Test)
@@ -3311,6 +3318,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
         ../src/generator/AudioResample.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_muscriptor_tokens PRIVATE ../src/generator)
     target_compile_definitions(test_muscriptor_tokens PRIVATE
@@ -3328,6 +3336,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/BeatTracker.cpp
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/MuScriptorTokens.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_beat_grid PRIVATE ../src/generator)
     target_compile_definitions(test_beat_grid PRIVATE
@@ -3348,6 +3357,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/MuScriptorGenerator.cpp
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_muscriptor_native PRIVATE ../src/generator)
     target_compile_definitions(test_muscriptor_native PRIVATE

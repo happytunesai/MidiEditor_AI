@@ -85,7 +85,7 @@ struct NativeModelsDialog::CheckState {
     std::atomic_bool cancel{false};          ///< set by the dialog: stop at the next piece
     std::atomic_bool removeParts{false};     ///< with cancel: the thread removes the parts it was given
     QList<NativeModels::DownloadFile> bad;   ///< the files that are not what they should be
-    QStringList reasons;                     ///< why, one per bad file
+    QList<UiText> reasons;                   ///< why, one per bad file (shown on the window's thread)
 };
 
 namespace {
@@ -956,7 +956,7 @@ void NativeModelsDialog::updateRuntimeRow() {
     const bool damagedGpu = s.damagedKind == NativeRuntime::Kind::Gpu && gpu.isValid();
     if (s.built && s.damagedKind != NativeRuntime::Kind::None) {
         text += QLatin1Char(' ') + tr("The runtime in %1 did not pass its check (%2) - download it again.")
-                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy);
+                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy.display());
         if (damagedCpu && s.installed == NativeRuntime::Kind::None) offerCpu = true;
         if (damagedGpu && s.installed != NativeRuntime::Kind::Gpu) offerGpu = true;
     }
@@ -1447,9 +1447,9 @@ void NativeModelsDialog::checkDownload() {
         } release{lock};
         // every file, not only up to the first bad one: the good ones are to be kept
         for (const NativeModels::DownloadFile &f : files) {
-            const QString why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
+            const UiText why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
             if (!state->cancel.load()) {
-                if (!why.isEmpty()) qCWarning(generatorLog).noquote() << "download: check failed -" << why;
+                if (!why.isEmpty()) qCWarning(generatorLog).noquote() << "download: check failed -" << why.english();
                 else qCInfo(generatorLog).noquote() << "download: verified" << QFileInfo(f.target).fileName();
             }
             if (state->cancel.load()) {
@@ -1483,7 +1483,7 @@ void NativeModelsDialog::checkDownload() {
             const NativeModels::DownloadFile &f = state->bad[i];
             if (!f.optional) {
                 required = true;
-                reasons << state->reasons.value(i);
+                reasons << state->reasons.value(i).display();
                 continue;
             }
             QFile::remove(f.target + QStringLiteral(".part"));

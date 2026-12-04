@@ -43,6 +43,8 @@
 
 #include <atomic>
 
+#include "../UiText.h"
+
 class NativeModels : public QObject {
     Q_OBJECT
 
@@ -284,8 +286,9 @@ public:
     /** Empty when the file at \a path is what \a file says - its size, then
      *  its SHA-256 or blob id; else why not. The file is read in pieces: when
      *  \a cancel becomes true in between, the check is given up (with a
-     *  non-empty text that says so). */
-    static QString checkDownloaded(const QString &path, const DownloadFile &file,
+     *  non-empty text that says so). A clause for the download's message: the
+     *  model manager shows it, the log takes its english(). */
+    static UiText checkDownloaded(const QString &path, const DownloadFile &file,
                                    const std::atomic_bool *cancel = nullptr);
     /** git's (and the Hub's) blob id of a file's content: SHA-1 of
      *  "blob <size>\0" followed by the content, lower-case hex. */

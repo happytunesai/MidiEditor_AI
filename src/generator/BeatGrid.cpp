@@ -416,10 +416,11 @@ Meter likelyMeter(const std::vector<double> &beats, const std::vector<double> &d
     return {best, double(bestTally) / double(counts.size())};
 }
 
-bool detect(const std::vector<double> &beatsIn, const std::vector<double> &downbeats, Grid *grid, QString *error) {
+bool detect(const std::vector<double> &beatsIn, const std::vector<double> &downbeats, Grid *grid, UiText *error) {
     const std::vector<double> beats = regularizedBeats(beatsIn);
     if (int(beats.size()) < kMinBeats) {
-        *error = QStringLiteral("Only %1 beats were found - too few to tell a tempo.").arg(beats.size());
+        *error = UiText::translate("BeatGrid", "Only %n beat(s) were found - too few to tell a tempo.", nullptr,
+                                   int(beats.size()));
         return false;
     }
     double bpm, residual;

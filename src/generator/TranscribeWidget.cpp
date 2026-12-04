@@ -774,7 +774,7 @@ void TranscribeWidget::onFinished() {
     if (r.invalidChunks > 0)
         text += QLatin1Char('\n') + tr("%n passage(s) gave the model no usable numbers and have no notes - the audio "
                                        "file may be damaged there.", nullptr, r.invalidChunks);
-    if (!r.deviceNote.isEmpty()) text += QLatin1Char('\n') + r.deviceNote;
+    if (!r.deviceNote.isEmpty()) text += QLatin1Char('\n') + r.deviceNote.display();
     // everything on the piano although the model was free to choose: the list helps
     if (r.request.instruments.isEmpty() && r.tracks.size() == 1 && !r.tracks.first().drums && r.tracks.first().program == 0)
         text += QLatin1Char('\n') + tr("Everything came out as piano. If other instruments play, check them under "

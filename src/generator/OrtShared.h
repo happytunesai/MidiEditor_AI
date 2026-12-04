@@ -30,6 +30,8 @@
  * (MIDIEDITOR_NATIVE_GENERATOR), like the generators' own.
  */
 
+#include "../UiText.h"
+
 #include <QByteArrayView>
 #include <QDeadlineTimer>
 #include <QObject>
@@ -97,10 +99,30 @@ inline QString errorText(const std::exception &e) {
     return errorText(e.what());
 }
 
+/*
+ * Messages (Phase 54): what the models on this PC report is UiText (see
+ * NativeRuntime.h) - english() for the AI, tool results and logs, display()
+ * for a widget. Context "OrtShared" for the sentences of this header.
+ */
+
 /** What a model that was to run on the graphics card says when it runs on
- *  the processor instead, \a why being the card's error. */
-inline QString cpuFallbackNote(const QString &why) {
-    return QStringLiteral("The graphics card could not be used (%1) - running on the processor.").arg(why);
+ *  the processor instead, \a why being the card's error (the runtime's words). */
+inline UiText cpuFallbackNote(const QString &why) {
+    //: %1 is ONNX Runtime's error message
+    return UiText::translate("OrtShared", "The graphics card could not be used (%1) - running on the processor.").arg(why);
+}
+
+/** The same when the model's weights fit on the card but its cache of
+ *  \a megabytes does not. */
+inline UiText cacheFallbackNote(double megabytes) {
+    return UiText::translate("OrtShared", "The graphics card has not enough memory for the model's cache (%1 MB) - "
+                                          "running on the processor.")
+        .arg(megabytes, 'f', 0);
+}
+
+/** The error of a job's step that saw the job's stop request. */
+inline UiText cancelledError() {
+    return UiText::translate("OrtShared", "Cancelled.").withKind(UiErrorKind::Cancelled);
 }
 
 /** The memory pools a run gives back at its end (the run option
@@ -130,7 +152,7 @@ inline bool keepLoaded(bool wantedGpuAtLoad, bool onCard, int checkAtLoad, bool 
  *  when the runtime is not installed or does not start. Brings the runtime's
  *  DLL into the process first (NativeRuntime) - nothing of ONNX Runtime may be
  *  touched before that. Thread-safe. */
-inline Ort::Env *env(QString *error) {
+inline Ort::Env *env(UiText *error) {
     if (!NativeRuntime::ensureLoaded(error)) return nullptr;
     static std::mutex mutex;
     // Never destroyed: the environment has to outlive every session, and at
@@ -144,7 +166,8 @@ inline Ort::Env *env(QString *error) {
             made->DisableTelemetryEvents();
             shared = made.release();
         } catch (const std::exception &e) {
-            if (error) *error = QStringLiteral("ONNX Runtime does not start: %1").arg(errorText(e));
+            //: %1 is ONNX Runtime's error message
+            if (error) *error = UiText::translate("OrtShared", "ONNX Runtime does not start: %1").arg(errorText(e));
             return nullptr;
         }
     }
@@ -206,7 +229,7 @@ inline void appendCuda(Ort::SessionOptions &options) {
  *  cannot be stopped while it is made): nullptr when it says stop. Throws
  *  what the processor's attempt throws. */
 inline std::unique_ptr<Ort::Session> makeSession(Ort::Env &env, const QString &path, bool gpu, bool *cuda,
-                                                 QString *note, const std::function<bool()> &stop = {}) {
+                                                 UiText *note, const std::function<bool()> &stop = {}) {
     if (cuda) *cuda = false;
     const std::basic_string<ORTCHAR_T> file = ortPath(path);
     if (gpu) {
@@ -225,13 +248,19 @@ inline std::unique_ptr<Ort::Session> makeSession(Ort::Env &env, const QString &p
     return std::make_unique<Ort::Session>(env, file.c_str(), options);
 }
 
+/** What a load failed for: a model, or the beat tracker (a sentence each). */
+enum class Loaded { Model, BeatTracker };
+
 /** A load that failed with \a e: in plain words with the way out when memory
- *  ran out, else "The model could not be loaded: ..." (\a what names the
- *  model in that case, e.g. "The beat tracker"). */
-inline QString loadError(const std::exception &e, bool cuda, const QString &what = QStringLiteral("The model")) {
+ *  ran out, else "The model could not be loaded: ..." (\a what: "The beat
+ *  tracker could not be loaded: ..."). */
+inline UiText loadError(const std::exception &e, bool cuda, Loaded what = Loaded::Model) {
     const QString raw = errorText(e);
-    if (NativeRuntime::isOutOfMemory(raw)) return NativeRuntime::runError(QStringLiteral("Loading the model"), raw, cuda);
-    return QStringLiteral("%1 could not be loaded: %2").arg(what, raw);
+    if (NativeRuntime::isOutOfMemory(raw)) return NativeRuntime::runError(NativeRuntime::Run::Loading, raw, cuda);
+    //: %1 is ONNX Runtime's error message
+    if (what == Loaded::BeatTracker) return UiText::translate("OrtShared", "The beat tracker could not be loaded: %1").arg(raw);
+    //: %1 is ONNX Runtime's error message
+    return UiText::translate("OrtShared", "The model could not be loaded: %1").arg(raw);
 }
 
 /** Options for one last, short run of a session that ends by giving what its
@@ -364,14 +393,21 @@ private:
     bool _cuda = false;
 };
 
-/** "Not enough graphics card memory for the model's cache (N MB)", what would
- *  fit instead (\a advice, may be empty) and the way out. */
-inline QString cacheMemoryError(bool cuda, double megabytes, const QString &advice = QString()) {
-    QString text = QStringLiteral("Not enough %1 memory for the model's cache (%2 MB)")
-                       .arg(cuda ? QStringLiteral("graphics card") : QStringLiteral("main"))
-                       .arg(megabytes, 0, 'f', 0);
-    text += advice.isEmpty() ? QStringLiteral(".") : QStringLiteral(" - ") + advice;
-    return text + QLatin1Char(' ') + NativeRuntime::memoryHint(cuda);
+/** "Not enough graphics card memory for the model's cache (N MB)" - or main
+ *  memory without \a cuda -, with \a shorterPromptFits that a shorter prompt
+ *  would fit, and the way out (NativeRuntime::memoryHint()). One whole
+ *  sentence per case. */
+inline UiText cacheMemoryError(bool cuda, double megabytes, bool shorterPromptFits = false) {
+    UiText text;
+    //: %1 the cache's size, %2 what to do (a whole sentence)
+    if (cuda && shorterPromptFits) text = UiText::translate("OrtShared", "Not enough graphics card memory for the model's cache (%1 MB) - a shorter prompt would fit. %2");
+    //: %1 the cache's size, %2 what to do (a whole sentence)
+    else if (cuda) text = UiText::translate("OrtShared", "Not enough graphics card memory for the model's cache (%1 MB). %2");
+    //: %1 the cache's size, %2 what to do (a whole sentence)
+    else if (shorterPromptFits) text = UiText::translate("OrtShared", "Not enough main memory for the model's cache (%1 MB) - a shorter prompt would fit. %2");
+    //: %1 the cache's size, %2 what to do (a whole sentence)
+    else text = UiText::translate("OrtShared", "Not enough main memory for the model's cache (%1 MB). %2");
+    return text.arg(megabytes, 'f', 0).arg(NativeRuntime::memoryHint(cuda));
 }
 
 #endif // MIDIEDITOR_NATIVE_GENERATOR

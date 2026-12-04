@@ -196,7 +196,7 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
     const auto *b = reinterpret_cast<const unsigned char *>(smf.constData());
     const int n = int(smf.size());
     if (n < 14 || smf.left(4) != "MThd") {
-        s.error = QStringLiteral("Not a MIDI file.");
+        s.error = UiText::translate("OrpheusConvert", "Not a MIDI file.");
         return s;
     }
     // Chunk lengths are unsigned 32 bit: a corrupt download must not move the
@@ -206,12 +206,12 @@ OrpheusConvert::Song OrpheusConvert::read(const QByteArray &smf) {
     };
     const quint32 headerLength = chunkLength(4);
     if (headerLength > quint32(n - 8)) {
-        s.error = QStringLiteral("Not a MIDI file.");
+        s.error = UiText::translate("OrpheusConvert", "Not a MIDI file.");
         return s;
     }
     const int division = (b[12] << 8) | b[13];
     if (division <= 0 || (division & 0x8000)) {
-        s.error = QStringLiteral("SMPTE timing is not supported.");
+        s.error = UiText::translate("OrpheusConvert", "SMPTE timing is not supported.");
         return s;
     }
     s.tpq = division;
@@ -520,7 +520,7 @@ OrpheusConvert::Converted OrpheusConvert::continuation(const Song &sent, const S
     QList<Cut> cuts;
     const Alignment al = align(asTheModelHearsIt(sent.notes, &cuts), out.notes);
     if (!al.ok) {
-        c.error = QStringLiteral("The variant does not repeat the end of the prompt - it cannot be placed.");
+        c.error = UiText::translate("OrpheusConvert", "The variant does not repeat the end of the prompt - it cannot be placed.");
         return c;
     }
     c.matched = al.matched;
@@ -726,7 +726,7 @@ OrpheusConvert::Converted OrpheusConvert::composition(const Seed &seed, const QB
     }
     const Alignment al = align(seedSong.notes, out.notes);
     if (!al.ok) {
-        c.error = QStringLiteral("The variant does not repeat the seed - it cannot be placed.");
+        c.error = UiText::translate("OrpheusConvert", "The variant does not repeat the seed - it cannot be placed.");
         return c;
     }
     c.matched = al.matched;
