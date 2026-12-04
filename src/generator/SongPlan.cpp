@@ -63,17 +63,19 @@ int balancedEnd(const QString &text, int open) {
 }
 
 // A field's value for a warning: what was written, short.
-QString shown(const QJsonValue &v) {
+UiText shown(const QJsonValue &v) {
     if (v.isString()) {
-        return QStringLiteral("\"%1\"").arg(v.toString().left(40));
+        return UiText::verbatim(QStringLiteral("\"%1\"").arg(v.toString().left(40)));
     }
     if (v.isArray()) {
-        return QStringLiteral("a list");
+        //: a value of the plan that was a list (in "... is not a number" corrections)
+        return UiText::translate("SongPlan", "a list");
     }
     if (v.isObject()) {
-        return QStringLiteral("an object");
+        //: a value of the plan that was an object (in "... is not a number" corrections)
+        return UiText::translate("SongPlan", "an object");
     }
-    return v.toVariant().toString();
+    return UiText::verbatim(v.toVariant().toString());
 }
 
 // A number of the plan: a JSON number, or a number written as text (said in
@@ -100,45 +102,45 @@ bool numberOf(const QJsonValue &v, double *out, bool *asText) {
 // \a fallback silently; a number written as text or with a fraction is taken
 // (rounded) and said; anything else is \a fallback and said. \a what names
 // the field in the warning ("bpm", "Verse: bars"). Clamping is the caller's.
-int readInt(const QJsonValue &v, int fallback, const QString &what, QStringList *warnings) {
+int readInt(const QJsonValue &v, int fallback, const QString &what, QList<UiText> *warnings) {
     if (v.isUndefined() || v.isNull()) {
         return fallback;
     }
     double d = 0.0;
     bool asText = false;
     if (!numberOf(v, &d, &asText)) {
-        *warnings << QStringLiteral("%1 %2 is not a number - %3").arg(what, shown(v), QString::number(fallback));
+        *warnings << UiText::translate("SongPlan", "%1 %2 is not a number - %3").arg(what).arg(shown(v)).arg(QString::number(fallback));
         return fallback;
     }
     // clamped as a double first: converting a value outside int is undefined
     const double bounded = qBound(-1.0e9, d, 1.0e9);
     const int value = int(std::lround(bounded));
     if (asText || double(value) != d) {
-        *warnings << QStringLiteral("%1 %2 read as %3").arg(what, shown(v), QString::number(value));
+        *warnings << UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(QString::number(value));
     }
     return value;
 }
 
 // As readInt(), for a fractional value (a temperature).
-double readDouble(const QJsonValue &v, double fallback, const QString &what, QStringList *warnings) {
+double readDouble(const QJsonValue &v, double fallback, const QString &what, QList<UiText> *warnings) {
     if (v.isUndefined() || v.isNull()) {
         return fallback;
     }
     double d = 0.0;
     bool asText = false;
     if (!numberOf(v, &d, &asText)) {
-        *warnings << QStringLiteral("%1 %2 is not a number - %3").arg(what, shown(v), QString::number(fallback));
+        *warnings << UiText::translate("SongPlan", "%1 %2 is not a number - %3").arg(what).arg(shown(v)).arg(QString::number(fallback));
         return fallback;
     }
     if (asText) {
-        *warnings << QStringLiteral("%1 %2 read as %3").arg(what, shown(v), QString::number(d));
+        *warnings << UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(QString::number(d));
     }
     return d;
 }
 
 // A yes/no of the plan: true/false, or "true"/"false"/"yes"/"no" and 0/1
 // written otherwise (said); anything else is \a fallback and said.
-bool readBool(const QJsonValue &v, bool fallback, const QString &what, QStringList *warnings) {
+bool readBool(const QJsonValue &v, bool fallback, const QString &what, QList<UiText> *warnings) {
     if (v.isUndefined() || v.isNull()) {
         return fallback;
     }
@@ -157,11 +159,9 @@ bool readBool(const QJsonValue &v, bool fallback, const QString &what, QStringLi
     } else {
         understood = false;
     }
-    *warnings << (understood ? QStringLiteral("%1 %2 read as %3").arg(what, shown(v),
-                                                                     value ? QStringLiteral("true")
+    *warnings << (understood ? UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(value ? QStringLiteral("true")
                                                                            : QStringLiteral("false"))
-                             : QStringLiteral("%1 %2 is not true or false - %3").arg(what, shown(v),
-                                                                     fallback ? QStringLiteral("true")
+                             : UiText::translate("SongPlan", "%1 %2 is not true or false - %3").arg(what).arg(shown(v)).arg(fallback ? QStringLiteral("true")
                                                                               : QStringLiteral("false")));
     return value;
 }
@@ -169,7 +169,7 @@ bool readBool(const QJsonValue &v, bool fallback, const QString &what, QStringLi
 // A GM program of the plan (0-127), read like readInt() - a number written as
 // text or with a fraction is taken and said - but -1, without a warning of
 // its own, when it is no program: the caller says what it does then.
-int programOf(const QJsonValue &v, const QString &what, QStringList *warnings) {
+int programOf(const QJsonValue &v, const QString &what, QList<UiText> *warnings) {
     double d = 0.0;
     bool asText = false;
     if (!numberOf(v, &d, &asText)) {
@@ -180,24 +180,24 @@ int programOf(const QJsonValue &v, const QString &what, QStringList *warnings) {
         return -1;
     }
     if (asText || double(program) != d) {
-        *warnings << QStringLiteral("%1 %2 read as %3").arg(what, shown(v), QString::number(program));
+        *warnings << UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(QString::number(program));
     }
     return program;
 }
 
 // \a value clamped to [lo, hi]; a change is said in the warnings.
-int clampSaid(int value, int lo, int hi, const QString &what, QStringList *warnings) {
+int clampSaid(int value, int lo, int hi, const QString &what, QList<UiText> *warnings) {
     const int clamped = qBound(lo, value, hi);
     if (clamped != value) {
-        *warnings << QStringLiteral("%1 %2 clamped to %3").arg(what, QString::number(value), QString::number(clamped));
+        *warnings << UiText::translate("SongPlan", "%1 %2 clamped to %3").arg(what).arg(QString::number(value)).arg(QString::number(clamped));
     }
     return clamped;
 }
 
-double clampSaid(double value, double lo, double hi, const QString &what, QStringList *warnings) {
+double clampSaid(double value, double lo, double hi, const QString &what, QList<UiText> *warnings) {
     const double clamped = qBound(lo, value, hi);
     if (clamped != value) {
-        *warnings << QStringLiteral("%1 %2 clamped to %3").arg(what, QString::number(value), QString::number(clamped));
+        *warnings << UiText::translate("SongPlan", "%1 %2 clamped to %3").arg(what).arg(QString::number(value)).arg(QString::number(clamped));
     }
     return clamped;
 }
@@ -329,8 +329,8 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     QString jsonError;
     const QJsonObject o = firstJsonObject(text, {QStringLiteral("band"), QStringLiteral("sections")}, &jsonError);
     if (!o.contains(QStringLiteral("band")) && !o.contains(QStringLiteral("sections")) && !jsonError.isEmpty()) {
-        p.error = jsonError == noObjectText() ? QStringLiteral("No JSON object found in the plan.")
-                                              : QStringLiteral("The plan is not valid JSON: %1").arg(jsonError);
+        p.error = jsonError == noObjectText() ? UiText::translate("SongPlan", "No JSON object found in the plan.")
+                                              : UiText::translate("SongPlan", "The plan is not valid JSON: %1").arg(jsonError);
         return p;
     }
 
@@ -344,7 +344,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     if (kTimeSignatures.contains(meter)) {
         p.timeSignature = meter;
     } else {
-        p.warnings << QStringLiteral("time signature \"%1\" not available - 4/4").arg(meter);
+        p.warnings << UiText::translate("SongPlan", "time signature \"%1\" not available - 4/4").arg(meter);
     }
     const QString key = MidiComposerBackend::normalizeKey(o.value(QStringLiteral("key")).toString());
     int sharps = 0;
@@ -352,27 +352,27 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     if (key == QLatin1String("auto") || keySignature(key, &sharps, &minor)) {
         p.key = key;
     } else {
-        p.warnings << QStringLiteral("key \"%1\" not understood - auto").arg(key);
+        p.warnings << UiText::translate("SongPlan", "key \"%1\" not understood - auto").arg(key);
     }
 
     for (const QJsonValue &v : o.value(QStringLiteral("band")).toArray()) {
         const int program = programOf(v, QStringLiteral("band entry"), &p.warnings);
         if (program < 0) {
-            p.warnings << QStringLiteral("band entry %1 is not a GM program 0-127 - dropped").arg(shown(v));
+            p.warnings << UiText::translate("SongPlan", "band entry %1 is not a GM program 0-127 - dropped").arg(shown(v));
             continue;
         }
         if (p.band.contains(program)) {
-            p.warnings << QStringLiteral("instrument %1 listed twice - once is kept").arg(program);
+            p.warnings << UiText::translate("SongPlan", "instrument %1 listed twice - once is kept").arg(program);
             continue;
         }
         if (p.band.size() >= kMaxBand) {
-            p.warnings << QStringLiteral("more than %1 band instruments - the rest dropped").arg(kMaxBand);
+            p.warnings << UiText::translate("SongPlan", "more than %1 band instruments - the rest dropped").arg(kMaxBand);
             break;
         }
         p.band.append(program);
     }
     if (p.band.isEmpty()) {
-        p.error = QStringLiteral("The plan needs a band: \"band\": [GM program numbers].");
+        p.error = UiText::translate("SongPlan", "The plan needs a band: \"band\": [GM program numbers].");
         return p;
     }
     const QJsonValue leadValue = o.value(QStringLiteral("lead"));
@@ -381,15 +381,15 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
         // judgement - said, whatever the reason)
         const int lead = programOf(leadValue, QStringLiteral("lead"), &p.warnings);
         if (lead < 0) {
-            p.warnings << QStringLiteral("lead %1 is not a GM program 0-127 - no lead").arg(shown(leadValue));
+            p.warnings << UiText::translate("SongPlan", "lead %1 is not a GM program 0-127 - no lead").arg(shown(leadValue));
         } else if (p.band.contains(lead)) {
             p.lead = lead;
         } else if (p.band.size() < kMaxBand) {
             p.band.append(lead);
             p.lead = lead;
-            p.warnings << QStringLiteral("lead %1 was not in the band - added").arg(lead);
+            p.warnings << UiText::translate("SongPlan", "lead %1 was not in the band - added").arg(lead);
         } else {
-            p.warnings << QStringLiteral("lead %1 is not in the full band - no lead").arg(lead);
+            p.warnings << UiText::translate("SongPlan", "lead %1 is not in the full band - no lead").arg(lead);
         }
     }
     const QString kit = o.value(QStringLiteral("drumKit")).toString(QStringLiteral("None")).trimmed();
@@ -402,19 +402,19 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     }
     if (!kitFound) {
         p.drumKit = QStringLiteral("Standard");
-        p.warnings << QStringLiteral("drum kit \"%1\" not available - Standard").arg(kit);
+        p.warnings << UiText::translate("SongPlan", "drum kit \"%1\" not available - Standard").arg(kit);
     }
     p.model = o.value(QStringLiteral("model")).toString().trimmed();
 
     const QJsonArray sections = o.value(QStringLiteral("sections")).toArray();
     if (sections.isEmpty()) {
-        p.error = QStringLiteral("The plan has no sections.");
+        p.error = UiText::translate("SongPlan", "The plan has no sections.");
         return p;
     }
     QStringList names;
     for (int i = 0; i < sections.size(); ++i) {
         if (p.sections.size() >= kMaxSections) {
-            p.warnings << QStringLiteral("more than %1 sections - the rest dropped").arg(kMaxSections);
+            p.warnings << UiText::translate("SongPlan", "more than %1 sections - the rest dropped").arg(kMaxSections);
             break;
         }
         const QJsonObject so = sections.at(i).toObject();
@@ -438,7 +438,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
             s.source = Source::Vary;
         } else {
             if (source != QLatin1String("compose")) {
-                p.warnings << QStringLiteral("%1: source \"%2\" unknown - compose").arg(s.name, source);
+                p.warnings << UiText::translate("SongPlan", "%1: source \"%2\" unknown - compose").arg(s.name).arg(source);
             }
             s.source = Source::Compose;
         }
@@ -452,7 +452,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
                     s.instruments.append(program);
                 }
             } else {
-                p.warnings << QStringLiteral("%1: instrument %2 is not in the band - dropped").arg(s.name, shown(v));
+                p.warnings << UiText::translate("SongPlan", "%1: instrument %2 is not in the band - dropped").arg(s.name).arg(shown(v));
             }
         }
         s.drums = readBool(so.value(QStringLiteral("drums")), p.hasDrums(), QStringLiteral("%1: drums").arg(s.name),
@@ -494,16 +494,15 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
                 s.keep = clampSaid(readInt(so.value(QStringLiteral("keep")), 2, keepField, &p.warnings), 1,
                                    qMin(earlier->bars, s.bars - 1), keepField, &p.warnings);
             } else {
-                p.warnings << QStringLiteral("%1 %2 \"%3\", which is no earlier section - continue")
-                                  .arg(s.name, s.source == Source::Repeat ? QStringLiteral("repeats")
-                                                                          : QStringLiteral("varies"),
-                                       of);
+                p.warnings << (s.source == Source::Repeat
+                                   ? UiText::translate("SongPlan", "%1 repeats \"%2\", which is no earlier section - continue")
+                                   : UiText::translate("SongPlan", "%1 varies \"%2\", which is no earlier section - continue"))
+                                  .arg(s.name).arg(of);
                 s.source = Source::Continue;
             }
         }
         if (p.sections.isEmpty() && s.source != Source::Compose) {
-            p.warnings << QStringLiteral("%1 is the first section - compose (nothing to continue yet)")
-                              .arg(s.name);
+            p.warnings << UiText::translate("SongPlan", "%1 is the first section - compose (nothing to continue yet)").arg(s.name);
             s.source = Source::Compose;
             s.repeatOf.clear();
         }
@@ -521,13 +520,28 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
             p.sections.removeLast();
             ++dropped;
         }
-        p.warnings << QStringLiteral("the plan has %1 bars - at most %2: %3 dropped")
-                          .arg(before).arg(kMaxTotalBars)
-                          .arg(dropped == 1 ? QStringLiteral("the last section")
-                                            : QStringLiteral("the last %1 sections").arg(dropped));
+        p.warnings << UiText::translate("SongPlan", "the plan has %1 bars - at most %2: the last %n section(s) dropped",
+                                        nullptr, dropped)
+                          .arg(before).arg(kMaxTotalBars);
     }
     p.ok = true;
     return p;
+}
+
+QStringList SongPlan::english(const QList<UiText> &texts) {
+    QStringList out;
+    for (const UiText &t : texts) {
+        out << t.english();
+    }
+    return out;
+}
+
+QStringList SongPlan::display(const QList<UiText> &texts) {
+    QStringList out;
+    for (const UiText &t : texts) {
+        out << t.display();
+    }
+    return out;
 }
 
 SongPlan::Plan SongPlan::parsePartial(const QString &text, QStringList *fieldsRead) {

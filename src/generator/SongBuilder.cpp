@@ -341,7 +341,7 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
         return false;
     }
     if (!plan.ok) {
-        *error = plan.error.isEmpty() ? UiText::translate("SongBuilder", "The plan is not valid.") : UiText::verbatim(plan.error);
+        *error = plan.error.isEmpty() ? UiText::translate("SongBuilder", "The plan is not valid.") : plan.error;
         return false;
     }
     // Orpheus only continues: the first section and every other compose
@@ -1182,7 +1182,7 @@ void SongBuilder::onPlanResponse(const QString &content) {
     const int id = _planRequest;
     const SongPlan::Plan plan = SongPlan::parse(content);
     if (!plan.ok) {
-        qCWarning(generatorLog).noquote() << "plan request" << id << "reply unusable:" << plan.error.left(300);
+        qCWarning(generatorLog).noquote() << "plan request" << id << "reply unusable:" << plan.error.english().left(300);
         emit planFailed(id, UiText::translate("SongBuilder", "The plan could not be read: %1").arg(plan.error));
         return;
     }

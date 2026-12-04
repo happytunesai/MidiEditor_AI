@@ -70,6 +70,7 @@
 #include "../src/generator/SongBuilder.h"
 #include "../src/generator/SongPlan.h"
 #include "../src/generator/TentativePlacement.h"
+#include "support/ScramblingTranslator.h"
 #include "../src/midi/MidiChannel.h"
 #include "../src/midi/MidiFile.h"
 #include "../src/midi/MidiTrack.h"
@@ -272,8 +273,8 @@ private slots:
 
     void parse_fullPlan() {
         const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
-        QVERIFY2(p.ok, qPrintable(p.error));
-        QVERIFY2(p.warnings.isEmpty(), qPrintable(p.warnings.join("; ")));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
+        QVERIFY2(p.warnings.isEmpty(), qPrintable(SongPlan::english(p.warnings).join("; ")));
         QCOMPARE(p.title, QStringLiteral("Rum and Thunder"));
         QCOMPARE(p.bpm, 170);
         QCOMPARE(p.key, QStringLiteral("Dm"));
@@ -302,7 +303,7 @@ private slots:
             "  {\"name\": \"Verse\", \"source\": \"compose\", \"instruments\": [73, 0]},"
             "  {\"name\": \"Hook\", \"source\": \"repeat\", \"of\": \"Bridge\"}]}\n```\nEnjoy!");
         const SongPlan::Plan p = SongPlan::parse(text);
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.title, QStringLiteral("Untitled song"));
         QCOMPARE(p.bpm, 240);
         QCOMPARE(p.timeSignature, QStringLiteral("4/4"));
@@ -330,11 +331,11 @@ private slots:
         // Over the bar limit: the sections after it are dropped and that is
         // said - a plan that streamed in for minutes is not thrown away.
         const SongPlan::Plan tooLong = SongPlan::parse(many);
-        QVERIFY2(tooLong.ok, qPrintable(tooLong.error));
+        QVERIFY2(tooLong.ok, qPrintable(tooLong.error.english()));
         QCOMPARE(tooLong.sections.size(), 6);
         QVERIFY(tooLong.totalBars() <= SongPlan::kMaxTotalBars);
-        QVERIFY2(tooLong.warnings.join(";").contains("the plan has 512 bars - at most 400: the last 2 sections dropped"),
-                 qPrintable(tooLong.warnings.join("; ")));
+        QVERIFY2(SongPlan::english(tooLong.warnings).join(";").contains("the plan has 512 bars - at most 400: the last 2 sections dropped"),
+                 qPrintable(SongPlan::english(tooLong.warnings).join("; ")));
         // and the planner is told the limit, in the rules and with the length
         QVERIFY(SongPlan::plannerSystemPrompt().contains("At most 400 bars in total"));
         SongPlan::Brief b;
@@ -354,7 +355,7 @@ private slots:
                                    plan + QStringLiteral(" and a stray } after it")};
         for (const QString &text : texts) {
             const SongPlan::Plan p = SongPlan::parse(text);
-            QVERIFY2(p.ok, qPrintable(p.error + QStringLiteral(" in: ") + text.left(60)));
+            QVERIFY2(p.ok, qPrintable(p.error.english() + QStringLiteral(" in: ") + text.left(60)));
             QCOMPARE(p.title, QStringLiteral("Rum and Thunder"));
             QCOMPARE(p.sections.size(), 4);
         }
@@ -363,8 +364,8 @@ private slots:
         const SongPlan::Plan broken = SongPlan::parse(QStringLiteral(
             "{\"band\": [0], \"sections\": [{\"name\": \"A\", \"bars\": 4},]}"));
         QVERIFY(!broken.ok);
-        QVERIFY2(broken.error.startsWith("The plan is not valid JSON"), qPrintable(broken.error));
-        QVERIFY(SongPlan::parse(QStringLiteral("no json here")).error.contains("No JSON object"));
+        QVERIFY2(broken.error.english().startsWith("The plan is not valid JSON"), qPrintable(broken.error.english()));
+        QVERIFY(SongPlan::parse(QStringLiteral("no json here")).error.english().contains("No JSON object"));
         // the language model's pick: the object with a "variant", prose around it
         const QJsonObject pick = SongPlan::firstJsonObject(
             QStringLiteral("I compared {v2} and {v3}: {\"variant\": 3, \"reason\": \"full beat\"} - done {ok}"),
@@ -374,6 +375,34 @@ private slots:
     }
 
     // Numbers as the planner (or a hand) writes them: a fraction is rounded,
+    // The plan's corrections and errors are the tool result of plan_song /
+    // build_song (english()) and the Song Plan tab's lines (display()): under
+    // another language the tool result stays English, the tab is translated.
+    void parse_correctionsAndErrors_englishForTheToolResult() {
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        const SongPlan::Plan p = SongPlan::parse(QStringLiteral(
+            "{\"bpm\": 300, \"band\": [0], \"sections\": [{\"name\": \"A\", \"bars\": 2},"
+            "{\"name\": \"B\", \"source\": \"repeat\", \"of\": \"Nowhere\"}]}"));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
+        const QStringList english = SongPlan::english(p.warnings);
+        QVERIFY2(english.contains(QStringLiteral("bpm 300 clamped to 240")), qPrintable(english.join("; ")));
+        QVERIFY2(english.contains(QStringLiteral("B repeats \"Nowhere\", which is no earlier section - continue")),
+                 qPrintable(english.join("; ")));
+        const QStringList shown = SongPlan::display(p.warnings);
+        QCOMPARE(shown.size(), english.size());
+        QVERIFY2(shown.contains(ScramblingTranslator::scramble(QStringLiteral("%1 %2 clamped to %3"))
+                                    .replace(QStringLiteral("%1"), QStringLiteral("bpm"))
+                                    .replace(QStringLiteral("%2"), QStringLiteral("300"))
+                                    .replace(QStringLiteral("%3"), QStringLiteral("240"))),
+                 qPrintable(shown.join("; ")));
+        const SongPlan::Plan none = SongPlan::parse(QStringLiteral("{\"sections\": [{\"name\": \"A\"}]}"));
+        QVERIFY(!none.ok);
+        QCOMPARE(none.error.english(), QStringLiteral("The plan needs a band: \"band\": [GM program numbers]."));
+        QCOMPARE(none.error.display(),
+                 ScramblingTranslator::scramble(QStringLiteral("The plan needs a band: \"band\": [GM program numbers].")));
+    }
+
     // a number in quotes is taken - each said in the warnings; a value that
     // is no number takes the default and says so; every clamp is said.
     void parse_numbersAndClampsAreSaid() {
@@ -383,8 +412,8 @@ private slots:
             "{\"name\": \"Verse\", \"bars\": 99, \"source\": \"continue\", \"temperature\": 3},"
             "{\"name\": \"Hook\", \"source\": \"repeat\", \"of\": \"Intro\", \"transpose\": 20},"
             "{\"name\": \"Odd\", \"bars\": true, \"source\": \"continue\"}]}"));
-        QVERIFY2(p.ok, qPrintable(p.error));
-        const QString w = p.warnings.join(QStringLiteral("; "));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
+        const QString w = SongPlan::english(p.warnings).join(QStringLiteral("; "));
         QCOMPARE(p.bpm, 93);
         QVERIFY2(w.contains("bpm 92.5 read as 93"), qPrintable(w));
         QCOMPARE(p.band, QList<int>({48, 33}));
@@ -406,8 +435,8 @@ private slots:
         // a plan written back by toJson() reads without a single warning: the
         // corrections of the planner's answer travel separately with it
         const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
-        QVERIFY2(again.ok, qPrintable(again.error));
-        QVERIFY2(again.warnings.isEmpty(), qPrintable(again.warnings.join("; ")));
+        QVERIFY2(again.ok, qPrintable(again.error.english()));
+        QVERIFY2(again.warnings.isEmpty(), qPrintable(SongPlan::english(again.warnings).join("; ")));
         // a missing field takes its default silently
         QVERIFY(SongPlan::parse(QStringLiteral("{\"band\": [0], \"sections\": [{\"name\": \"A\"}]}")).warnings.isEmpty());
     }
@@ -415,7 +444,7 @@ private slots:
     void toJson_roundTripAndDescribe() {
         const SongPlan::Plan p = SongPlan::parse(QString::fromUtf8(pirate()));
         const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
-        QVERIFY2(again.ok, qPrintable(again.error));
+        QVERIFY2(again.ok, qPrintable(again.error.english()));
         QCOMPARE(again.title, p.title);
         QCOMPARE(again.bpm, p.bpm);
         QCOMPARE(again.band, p.band);
@@ -442,7 +471,7 @@ private slots:
         QVERIFY(chorus > 0);
         const int inList = full.indexOf(QStringLiteral("[110, 30"), chorus) + 4;
         SongPlan::Plan two = SongPlan::parsePartial(full.left(inList));
-        QVERIFY2(two.ok, qPrintable(two.error));
+        QVERIFY2(two.ok, qPrintable(two.error.english()));
         QCOMPARE(two.title, QStringLiteral("Rum and Thunder"));
         QCOMPARE(two.bpm, 170);
         QCOMPARE(two.sections.size(), 2);
@@ -468,7 +497,7 @@ private slots:
             "{\"title\": \"A {curly} \\\"song\\\"\", \"bpm\": 100, \"band\": [0], \"sections\": ["
             "{\"name\": \"Intro\", \"bars\": 4, \"intent\": \"a } and a ] here\"}, {\"name\": \"Ver");
         const SongPlan::Plan one = SongPlan::parsePartial(tricky);
-        QVERIFY2(one.ok, qPrintable(one.error));
+        QVERIFY2(one.ok, qPrintable(one.error.english()));
         QCOMPARE(one.sections.size(), 1);
         QCOMPARE(one.title, QStringLiteral("A {curly} \"song\""));
         QCOMPARE(one.sections.at(0).intent, QStringLiteral("a } and a ] here"));
@@ -481,7 +510,7 @@ private slots:
               {"name": "Verse 2", "source": "vary", "of": "verse 1"},
               {"name": "Outro", "bars": 4, "source": "vary", "of": "Verse 1", "keep": 9},
               {"name": "Lost", "bars": 4, "source": "vary", "of": "Nowhere"}]})"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.sections[1].source, Source::Vary);
         QCOMPARE(p.sections[1].repeatOf, QStringLiteral("Verse 1")); // the original's spelling
         QCOMPARE(p.sections[1].bars, 8);                            // the original's length
@@ -489,7 +518,7 @@ private slots:
         QCOMPARE(p.sections[2].bars, 4);                            // its own length
         QCOMPARE(p.sections[2].keep, 3);                            // at least one new bar
         QCOMPARE(p.sections[3].source, Source::Continue);           // unknown original
-        QVERIFY(p.warnings.join(";").contains("Lost varies \"Nowhere\""));
+        QVERIFY(SongPlan::english(p.warnings).join(";").contains("Lost varies \"Nowhere\""));
         const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
         QCOMPARE(again.sections[2].source, Source::Vary);
         QCOMPARE(again.sections[2].repeatOf, QStringLiteral("Verse 1"));
@@ -504,7 +533,7 @@ private slots:
               {"name": "Intro", "bars": 4, "source": "compose", "instruments": [21], "drums": false},
               {"name": "Verse", "bars": 4, "source": "continue", "instruments": [21, 30, 34], "drums": true},
               {"name": "Bridge", "bars": 4, "source": "continue"}]})"));
-        QVERIFY2(band.ok, qPrintable(band.error));
+        QVERIFY2(band.ok, qPrintable(band.error.english()));
         QCOMPARE(band.sections[1].instruments, QList<int>({21, 30, 34}));
         const SongPlan::Plan bandAgain = SongPlan::parse(SongPlan::toJson(band));
         QCOMPARE(bandAgain.sections[1].instruments, QList<int>({21, 30, 34}));
@@ -540,7 +569,7 @@ private slots:
             "{\"name\": \"Outro\", \"bars\": 8, \"source\": \"vary\", \"of\": \"Chorus\", \"instruments\": [21, 34],"
             " \"drums\": true},"
             "{\"name\": \"Chorus 3\", \"source\": \"repeat\", \"of\": \"Bridge\"}]}"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         // compose: the whole band, and only it is placed
         SongPlan::SectionBand band = SongPlan::sectionBand(p, 0);
         QCOMPARE(band.programs, QList<int>({21, 73, 46, 30, 34}));
@@ -572,7 +601,7 @@ private slots:
         QVERIFY(SongPlan::sectionBand(p, 99).programs.isEmpty());
         // written back and read again: the variation's own band is still there
         const SongPlan::Plan again = SongPlan::parse(SongPlan::toJson(p));
-        QVERIFY2(again.ok, qPrintable(again.error));
+        QVERIFY2(again.ok, qPrintable(again.error.english()));
         QCOMPARE(again.sections[5].instruments, QList<int>({21, 34}));
         QVERIFY(again.sections[5].drums);
         QCOMPARE(SongPlan::sectionBand(again, 5).programs, QList<int>({21, 34}));
@@ -614,7 +643,7 @@ private slots:
 
         // a change: the plan as toJson() writes it, title and meter last
         const SongPlan::Plan whole = SongPlan::parse(text);
-        QVERIFY2(whole.ok, qPrintable(whole.error));
+        QVERIFY2(whole.ok, qPrintable(whole.error.english()));
         const QString echoed = SongPlan::toJson(whole);
         const int firstSection = echoed.indexOf(QLatin1Char('}'), echoed.indexOf(QStringLiteral("Intro"))) + 1;
         partial = SongPlan::parsePartial(echoed.left(firstSection), &read);
@@ -841,10 +870,10 @@ private slots:
     void lead_isTheTune() {
         const SongPlan::Plan p = SongPlan::parse(QStringLiteral(R"({"band": [30, 34, 48], "lead": 73,
             "sections": [{"name": "Verse", "bars": 4, "source": "compose", "instruments": [30, 73, 34]}]})"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.lead, 73);
         QCOMPARE(p.band, QList<int>({30, 34, 48, 73})); // added to the band
-        QVERIFY(p.warnings.join(";").contains("lead 73 was not in the band - added"));
+        QVERIFY(SongPlan::english(p.warnings).join(";").contains("lead 73 was not in the band - added"));
         QCOMPARE(p.sections[0].instruments, QList<int>({30, 73, 34})); // valid now
         QCOMPARE(SongPlan::composeInstruments(p, p.sections[0]), QList<int>({73, 30, 34}));
         QCOMPARE(SongPlan::parse(SongPlan::toJson(p)).lead, 73);
@@ -1746,7 +1775,7 @@ private slots:
             "{\"title\": \"T\", \"bpm\": 120, \"key\": \"C\", \"band\": [0], \"sections\": ["
             "{\"name\": \"A\", \"bars\": 12, \"source\": \"compose\"},"
             "{\"name\": \"B\", \"bars\": null, \"source\": \"vary\", \"of\": \"A\"}]}"));
-        QVERIFY2(p.ok, qPrintable(p.error));
+        QVERIFY2(p.ok, qPrintable(p.error.english()));
         QCOMPARE(p.sections[1].source, Source::Vary);
         QCOMPARE(p.sections[1].bars, 12);
     }

@@ -21,6 +21,8 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
+
+#include "ComposeFrame.h"
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -60,7 +62,7 @@ QString instrumentList(const QList<int> &programs);
 // The band line of a plan (rich text): its instruments, the drums and the lead.
 QString bandText(const SongPlan::Plan &plan) {
     const QString band = instrumentList(plan.band).toHtmlEscaped();
-    const QString kit = plan.drumKit.toHtmlEscaped();
+    const QString kit = ComposeFrame::drumKitDisplay(plan.drumKit).toHtmlEscaped();
     const QString lead = plan.lead >= 0 ? MidiFile::gmInstrumentName(plan.lead).toHtmlEscaped() : QString();
     if (plan.hasDrums() && plan.lead >= 0) return SongPlanWidget::tr("%1 + drums (%2) - lead: %3").arg(band, kit, lead);
     if (plan.hasDrums()) return SongPlanWidget::tr("%1 + drums (%2)").arg(band, kit);
@@ -158,7 +160,7 @@ SongPlanWidget::SongPlanWidget(MainWindow *mainWindow, QWidget *parent)
     // that arrives then (asked for by MidiPilot or an MCP client) waits in the
     // recent plans, and a failure leaves the table and the status line alone.
     connect(builder, &SongBuilder::planReady, this,
-            [this](int, const QString &json, const QStringList &corrections) {
+            [this](int, const QString &json, const QList<UiText> &corrections) {
         _writingTimer->stop();
         SongPlan::Plan arrived = SongPlan::parse(json);
         arrived.warnings = corrections + arrived.warnings; // what was corrected in the planner's answer
@@ -800,10 +802,10 @@ void SongPlanWidget::fillMidiModels() {
     _midiModel->clear();
     _midiModel->addItem(tr("As in the plan (midi-composer by default)"), QString());
     for (const QString &m : GeneratorService::instance()->allModels()) {
-        _midiModel->addItem(m, m);
+        _midiModel->addItem(NativeModels::shownName(m), m);
     }
     if (!saved.isEmpty() && _midiModel->findData(saved) < 0) {
-        _midiModel->addItem(saved, saved); // a model the list does not know (yet)
+        _midiModel->addItem(NativeModels::shownName(saved), saved); // a model the list does not know (yet)
     }
     _midiModel->setCurrentIndex(qMax(0, _midiModel->findData(saved)));
 }
@@ -976,11 +978,11 @@ SongBuilder::Options SongPlanWidget::buildOptions() const {
 QStringList SongPlanWidget::shownWarnings() const {
     // the planner's corrections belong to its answer as it arrived: once the
     // text is edited they no longer describe it
-    QStringList warnings = _plan.warnings;
+    QList<UiText> warnings = _plan.warnings;
     if (!_correctedJson.isEmpty() && _planJson->toPlainText().trimmed() == _correctedJson.trimmed()) {
         warnings = _corrections + warnings;
     }
-    return warnings;
+    return SongPlan::display(warnings);
 }
 
 void SongPlanWidget::showResults() {
@@ -1016,7 +1018,7 @@ void SongPlanWidget::showPlan() {
         const QString text = _planJson->toPlainText().trimmed();
         _planHeader->setText(text.isEmpty()
             ? tr("No plan yet - describe the song and click Create plan (or write the JSON).")
-            : tr("<b>The plan has an error:</b> %1").arg(_plan.error.toHtmlEscaped()));
+            : tr("<b>The plan has an error:</b> %1").arg(_plan.error.display().toHtmlEscaped()));
         _warnings->setVisible(false);
         return;
     }
@@ -1370,7 +1372,8 @@ void SongPlanWidget::plannerDone(bool ok, const QString &error, const SongPlan::
         }
     }
     if (!plan.warnings.isEmpty()) {
-        text += QStringLiteral("<br>") + tr("Corrected: %1").arg(plan.warnings.join(QStringLiteral("; ")).toHtmlEscaped());
+        text += QStringLiteral("<br>")
+                + tr("Corrected: %1").arg(SongPlan::display(plan.warnings).join(QStringLiteral("; ")).toHtmlEscaped());
     }
     _answerFoot = text;
     renderAnswer();
@@ -1407,7 +1410,7 @@ void SongPlanWidget::build() {
     }
     onPlanText();
     if (!_plan.ok) {
-        setStatus(tr("The plan is not valid: %1").arg(_plan.error), true);
+        setStatus(tr("The plan is not valid: %1").arg(_plan.error.display()), true);
         return;
     }
     remember({_planJson->toPlainText()}); // a hand-edited plan is kept as built

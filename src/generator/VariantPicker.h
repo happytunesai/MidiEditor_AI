@@ -75,12 +75,12 @@ public:
     virtual bool generateAgain(UiText *error) = 0;
     /** Offer::handOverText: someone else picks from here on. */
     virtual bool handOver(UiText *error) {
-        *error = UiText::verbatim(QStringLiteral("Not available here."));
+        *error = UiText::translate("VariantPicker", "Not available here.");
         return false;
     }
     /** Offer::discardText: none is kept, the document is as before. */
     virtual bool discard(UiText *error) {
-        *error = UiText::verbatim(QStringLiteral("Not available here."));
+        *error = UiText::translate("VariantPicker", "Not available here.");
         return false;
     }
 };

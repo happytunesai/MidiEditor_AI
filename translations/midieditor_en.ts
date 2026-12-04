@@ -2861,6 +2861,54 @@ above and try again.</source>
     </message>
 </context>
 <context>
+    <name>ComposeFrame</name>
+    <message>
+        <source>None</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Standard</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Room</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Power</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electric</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Jazz</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Blush</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orchestra</source>
+        <comment>drum kit</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>auto</source>
+        <comment>meter or key: the model chooses</comment>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>ControlChangeSettingsWidget</name>
     <message>
         <source>Control Changes</source>
@@ -13358,6 +13406,149 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
     </message>
 </context>
 <context>
+    <name>MuScriptorTokens</name>
+    <message>
+        <source>Acoustic piano</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electric piano</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Chromatic percussion</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Organ</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Acoustic guitar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clean electric guitar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Distorted electric guitar</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Acoustic bass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electric bass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Violin</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Viola</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cello</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Contrabass</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orchestral harp</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Timpani</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>String ensemble</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Synth strings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Voice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Orchestra hit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trumpet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Trombone</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tuba</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>French horn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Brass section</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Soprano and alto sax</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tenor sax</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Baritone sax</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Oboe</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>English horn</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bassoon</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clarinet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Flutes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Synth lead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Synth pad</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drums</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>NToleQuantizationDialog</name>
     <message>
         <source>Tuplet Quantization</source>
@@ -13607,6 +13798,20 @@ Uses no plan usage. The connection MidiPilot uses is not changed.</source>
     </message>
     <message>
         <source>Its tokenizer is %1 - only v2 models work (not the older midi-model).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>midi-composer (native, on this PC)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (native, own)</source>
+        <extracomment>a model folder of the user&apos;s own that runs in the editor; %1 = its name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (native)</source>
+        <extracomment>a model that runs in the editor; %1 = its name</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -16411,6 +16616,115 @@ Tip: you can read the length from your SID player.</source>
     <message>
         <source>%1% off the grid</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a list</source>
+        <extracomment>a value of the plan that was a list (in &quot;... is not a number&quot; corrections)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>an object</source>
+        <extracomment>a value of the plan that was an object (in &quot;... is not a number&quot; corrections)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 is not a number - %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 read as %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 is not true or false - %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 %2 clamped to %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No JSON object found in the plan.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plan is not valid JSON: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>time signature &quot;%1&quot; not available - 4/4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>key &quot;%1&quot; not understood - auto</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>band entry %1 is not a GM program 0-127 - dropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>instrument %1 listed twice - once is kept</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>more than %1 band instruments - the rest dropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plan needs a band: &quot;band&quot;: [GM program numbers].</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>lead %1 is not a GM program 0-127 - no lead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>lead %1 was not in the band - added</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>lead %1 is not in the full band - no lead</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>drum kit &quot;%1&quot; not available - Standard</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The plan has no sections.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>more than %1 sections - the rest dropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: source &quot;%2&quot; unknown - compose</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: instrument %2 is not in the band - dropped</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 repeats &quot;%2&quot;, which is no earlier section - continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 varies &quot;%2&quot;, which is no earlier section - continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is the first section - compose (nothing to continue yet)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>the plan has %1 bars - at most %2: the last %n section(s) dropped</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -19274,6 +19588,13 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>score + language model</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>VariantPicker</name>
+    <message>
+        <source>Not available here.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

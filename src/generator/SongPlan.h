@@ -62,8 +62,8 @@ struct Section {
 
 struct Plan {
     bool ok = false;
-    QString error;
-    QStringList warnings;    ///< what parse() had to correct
+    UiText error;            ///< english() for a tool result, display() for the tab
+    QList<UiText> warnings;  ///< what parse() had to correct (english() / display() below)
     QString title;
     int bpm = 120;
     QString timeSignature = QStringLiteral("4/4");
@@ -109,6 +109,10 @@ Plan parse(const QString &text);
  *  \a fieldsRead (optional) gets the plan's own keys that text held - the
  *  others have parse()'s defaults (no drums, no lead, "Untitled song"). */
 Plan parsePartial(const QString &text, QStringList *fieldsRead = nullptr);
+
+/** The corrections in English (a tool result, a log) and as shown. */
+QStringList english(const QList<UiText> &texts);
+QStringList display(const QList<UiText> &texts);
 /** The plan as indented JSON (for the plan editor). */
 QString toJson(const Plan &plan);
 

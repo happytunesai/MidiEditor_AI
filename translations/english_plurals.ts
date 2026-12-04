@@ -1775,6 +1775,13 @@ The task may not be complete yet. Would you like to continue?</numerusform>
             <numerusform>first section: the lead has only %n pitches</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>the plan has %1 bars - at most %2: the last %n section(s) dropped</source>
+        <translation>
+            <numerusform>the plan has %1 bars - at most %2: the last %n section dropped</numerusform>
+            <numerusform>the plan has %1 bars - at most %2: the last %n sections dropped</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>SongPlanWidget</name>

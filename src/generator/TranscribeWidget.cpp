@@ -378,7 +378,7 @@ void TranscribeWidget::buildUi() {
     _instruments = new QListWidget(instrumentBox);
     _instruments->setMinimumHeight(140);
     for (const MuScriptorTokens::Instrument &i : MuScriptorTokens::instruments()) {
-        auto *item = new QListWidgetItem(MuScriptorTokens::instrumentLabel(i.id), _instruments);
+        auto *item = new QListWidgetItem(MuScriptorTokens::instrumentDisplay(i.id), _instruments);
         item->setData(Qt::UserRole, i.id);
         item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
         item->setCheckState(Qt::Unchecked);
@@ -455,7 +455,7 @@ void TranscribeWidget::rebuildModels() {
                                                : AppPaths::settings()->value(settingsKey("model")).toString();
     _model->blockSignals(true);
     _model->clear();
-    for (const NativeModels::Model &m : NativeModels::transcribers()) _model->addItem(m.name, m.name);
+    for (const NativeModels::Model &m : NativeModels::transcribers()) _model->addItem(NativeModels::shownName(m.name), m.name);
     const int at = _model->findData(wanted);
     // A list with a placeholder text selects nothing on its own: without the saved
     // model (a first start with models already there, a model that was removed) the
@@ -736,14 +736,14 @@ void TranscribeWidget::onFinished() {
         QStringList shared;
         for (int program : t.programs) {
             const QString id = MuScriptorTokens::instrumentIdForProgram(program, false);
-            shared << (id.isEmpty() ? tr("program %1").arg(program) : MuScriptorTokens::instrumentLabel(id));
+            shared << (id.isEmpty() ? tr("program %1").arg(program) : MuScriptorTokens::instrumentDisplay(id));
         }
         text += QLatin1Char('\n') + tr("More instruments than MIDI channels: %1 share the track \"%2\", which plays "
                                        "them all with one sound.").arg(shared.join(QStringLiteral(", ")), t.name);
     }
     if (!r.instrumentsFound.isEmpty()) {
         QStringList labels;
-        for (const QString &id : r.instrumentsFound) labels << MuScriptorTokens::instrumentLabel(id);
+        for (const QString &id : r.instrumentsFound) labels << MuScriptorTokens::instrumentDisplay(id);
         text += QLatin1Char('\n')
                 + tr("The first reading found %1; the other %n reading(s) were limited to them.", nullptr, r.readings - 1)
                       .arg(labels.join(QStringLiteral(", ")));

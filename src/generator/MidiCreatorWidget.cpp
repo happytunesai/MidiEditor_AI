@@ -1,6 +1,8 @@
 #include "MidiCreatorWidget.h"
 
 #include "ComposeFrame.h"
+
+#include <functional>
 #include "GeneratorAccount.h"
 #include "GeneratorService.h"
 #include "GradioClient.h"
@@ -511,10 +513,12 @@ void MidiCreatorWidget::loadSettings() {
     // offline and with a model on this PC - with what was chosen last.
     // Each item keeps its identifier in the item data (what the request, the
     // stored setting and the comparisons use); the shown text is only a label.
-    auto fillCombo = [](QComboBox *combo, const QStringList &items, const QString &wanted) {
+    // the item data is the value (stored, sent); \a shown names it on screen
+    auto fillCombo = [](QComboBox *combo, const QStringList &items, const QString &wanted,
+                        const std::function<QString(const QString &)> &shown = {}) {
         combo->clear();
         for (const QString &item : items) {
-            combo->addItem(item, item);
+            combo->addItem(shown ? shown(item) : item, item);
         }
         int i = combo->findData(wanted);
         if (i < 0 && !wanted.isEmpty()) {
@@ -524,9 +528,11 @@ void MidiCreatorWidget::loadSettings() {
         combo->setCurrentIndex(qMax(0, i));
     };
     fillCombo(_drumKit, ComposeFrame::drumKits(),
-              s->value(settingsKey("drum_kit"), QStringLiteral("None")).toString());
-    fillCombo(_meter, ComposeFrame::meters(), s->value(settingsKey("meter"), QStringLiteral("auto")).toString());
-    fillCombo(_key, ComposeFrame::keys(), s->value(settingsKey("key"), QStringLiteral("auto")).toString());
+              s->value(settingsKey("drum_kit"), QStringLiteral("None")).toString(), &ComposeFrame::drumKitDisplay);
+    fillCombo(_meter, ComposeFrame::meters(), s->value(settingsKey("meter"), QStringLiteral("auto")).toString(),
+              &ComposeFrame::valueDisplay);
+    fillCombo(_key, ComposeFrame::keys(), s->value(settingsKey("key"), QStringLiteral("auto")).toString(),
+              &ComposeFrame::valueDisplay);
 
     // shown in the interface language; each row keeps its program (the row
     // number and the item data), which is what a run gets and what is stored
@@ -812,7 +818,7 @@ void MidiCreatorWidget::rebuildModels(bool preferSaved) {
     // the models the user chose to run in the editor
     if (NativeBackend::available()) {
         for (const NativeModels::Model &m : NativeModels::generators()) {
-            _model->addItem(m.name, m.name);
+            _model->addItem(NativeModels::shownName(m.name), m.name);
             // (processor or graphics card: the Settings page "MIDI Models" decides)
             const QString what = m.family == NativeModels::Family::Orpheus
                                      ? tr("Orpheus Music Transformer inside the editor on this PC (processor or "

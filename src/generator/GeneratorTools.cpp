@@ -638,7 +638,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             QTimer::singleShot(0, QCoreApplication::instance(), [done, result]() { done(result); });
         };
         connections->append(QObject::connect(builder, &SongBuilder::planReady, builder,
-            [finish, mine](int id, const QString &json, const QStringList &corrections) {
+            [finish, mine](int id, const QString &json, const QList<UiText> &corrections) {
                 if (!mine(id)) {
                     return;
                 }
@@ -646,7 +646,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 QJsonObject r;
                 r[QStringLiteral("success")] = plan.ok;
                 if (!plan.ok) {
-                    r[QStringLiteral("error")] = plan.error;
+                    r[QStringLiteral("error")] = plan.error.english();
                     finish(r);
                     return;
                 }
@@ -661,7 +661,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
                 r[QStringLiteral("generatorRuns")] = runs;
                 // what the editor corrected in the planner's answer (the plan
                 // above already holds the corrected values)
-                const QStringList warnings = corrections + plan.warnings;
+                const QStringList warnings = SongPlan::english(corrections + plan.warnings);
                 if (!warnings.isEmpty()) {
                     r[QStringLiteral("corrected")] = QJsonArray::fromStringList(warnings);
                 }
@@ -734,7 +734,7 @@ std::function<void()> GeneratorTools::executeAsync(const QString &toolName, cons
             }
             done(result);
         };
-        const QStringList warnings = plan.warnings;
+        const QStringList warnings = SongPlan::english(plan.warnings);
         // The song is a new tab; the caller is still bound to the document it
         // had. Said in every outcome that left a song open - an agent told to
         // "inspect and refine" otherwise does both in its old document.

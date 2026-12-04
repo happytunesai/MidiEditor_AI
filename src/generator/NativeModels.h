@@ -177,6 +177,10 @@ public:
     static bool isHelperName(const QString &model);
     /** True for a native model's name (also the first version's single name). */
     static bool isNativeName(const QString &model);
+    /** A model name as shown in a list, its "(native)" / "(native, own)" mark
+     *  in the interface language. Display only: the name itself is the key
+     *  (stored choices, tool arguments, comparisons) and stays as it is. */
+    static QString shownName(const QString &model);
     /** The folder of \a model, empty when it is not installed. */
     static QString folderFor(const QString &model);
     /** A native model of the Orpheus family (installed)? */

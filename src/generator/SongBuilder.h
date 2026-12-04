@@ -257,7 +257,7 @@ signals:
     /** The plan of request \a requestId, as toJson() writes it, and what
      *  parse() had to correct in the planner's answer (\a warnings) - the
      *  written plan itself reads without them. */
-    void planReady(int requestId, const QString &planJson, const QStringList &warnings);
+    void planReady(int requestId, const QString &planJson, const QList<UiText> &warnings);
     void planFailed(int requestId, const UiText &error);
     /** Request \a requestId was cancelled (cancelPlan()). */
     void planCancelled(int requestId);

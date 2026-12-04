@@ -32,6 +32,12 @@ QStringList instrumentsDisplay();
 /** "None" and the drum kits a model knows - identifiers (the request, the
  *  native drum programs and the stored setting take them as they are). */
 QStringList drumKits();
+/** The shown name of a kit id of drumKits() (display only - plans, settings,
+ *  requests and the tools keep the id). An unknown id is shown as written. */
+QString drumKitDisplay(const QString &id);
+/** A value of meters() / keys() as shown: "auto" in the interface language,
+ *  the others (4/4, C major's spelling) as written. Display only. */
+QString valueDisplay(const QString &value);
 /** "auto" and the meters a model knows ("4/4", "6/8", ...) - identifiers. */
 QStringList meters();
 /** "auto" and the 30 keys in the model's spelling ("C", "Am", "Bb", "F#m" -

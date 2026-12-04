@@ -337,7 +337,7 @@ private slots:
     // again when the build is done.
     void build_scorePicksTheVariantThatFillsTheSection() {
         const SongPlan::Plan plan = flowPlan(2);
-        QVERIFY2(plan.ok, qPrintable(plan.error));
+        QVERIFY2(plan.ok, qPrintable(plan.error.english()));
         SongBuilder *builder = SongBuilder::instance();
         QSignalSpy finished(builder, &SongBuilder::finished);
         QSignalSpy failed(builder, &SongBuilder::failed);
@@ -374,7 +374,7 @@ private slots:
     // the section's undo step, so one undo takes the whole section back.
     void build_anEmptyEndIsFilledByAnotherRun() {
         const SongPlan::Plan plan = flowPlan(4);
-        QVERIFY2(plan.ok, qPrintable(plan.error));
+        QVERIFY2(plan.ok, qPrintable(plan.error.english()));
         SongBuilder *builder = SongBuilder::instance();
         QSignalSpy finished(builder, &SongBuilder::finished);
         QSignalSpy failed(builder, &SongBuilder::failed);

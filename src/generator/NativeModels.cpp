@@ -624,6 +624,21 @@ QString NativeModels::folderOf(const CatalogEntry &entry) {
     return QDir(modelsRoot()).filePath(entry.id);
 }
 
+QString NativeModels::shownName(const QString &model) {
+    if (model == QLatin1String(kLegacyName)) {
+        return tr("midi-composer (native, on this PC)");
+    }
+    if (model.endsWith(kOwnSuffix)) {
+        //: a model folder of the user's own that runs in the editor; %1 = its name
+        return QCoreApplication::translate("NativeModels", "%1 (native, own)").arg(model.chopped(kOwnSuffix.size()));
+    }
+    if (model.endsWith(kSuffix)) {
+        //: a model that runs in the editor; %1 = its name
+        return QCoreApplication::translate("NativeModels", "%1 (native)").arg(model.chopped(kSuffix.size()));
+    }
+    return model;
+}
+
 QString NativeModels::displayName(const CatalogEntry &entry) {
     return entry.name + kSuffix;
 }
