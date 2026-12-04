@@ -2,6 +2,7 @@
 
 #include "AiProviderIds.h"
 #include "ChatGptCredentials.h"
+#include "HuggingFace.h"
 #include "SecretRedactor.h"
 
 #include <QJsonDocument>
@@ -13,6 +14,8 @@
 #include <QStringList>
 #include <QUrl>
 #include <QUrlQuery>
+
+#include <algorithm>
 
 ModelListFetcher::ModelListFetcher(QObject *parent)
     : QObject(parent), _manager(new QNetworkAccessManager(this)), _reply(nullptr)
@@ -130,6 +133,10 @@ void ModelListFetcher::fetch(const QString &provider,
         url.setQuery(q);
         req.setRawHeader("x-api-key", apiKey.toUtf8());
         req.setRawHeader("anthropic-version", "2026-10-21");
+    } else if (HuggingFace::isProvider(provider)) {
+        // A public list: the token is not sent, so it also loads before one
+        // is entered.
+        url = QUrl(HuggingFace::apiBaseUrl() + QStringLiteral("/models"));
     } else if (provider == QStringLiteral("ollama")) {
         // Phase 26.2c: use Ollama's native /api/tags (NOT the OpenAI-compat
         // /v1/models, which returns only {id}). /api/tags lists the user's
@@ -236,6 +243,8 @@ void ModelListFetcher::onReplyFinished()
         normalised = normaliseGemini(rawArr);
     else if (_provider == QStringLiteral("anthropic"))
         normalised = normaliseAnthropic(rawArr);
+    else if (HuggingFace::isProvider(_provider))
+        normalised = normaliseHuggingFace(rawArr);
     else if (_provider == QStringLiteral("ollama"))
         normalised = normaliseOllama(rawArr);
     else
@@ -495,6 +504,77 @@ QJsonArray ModelListFetcher::normaliseOllama(const QJsonArray &raw)
         n.insert(QStringLiteral("contextWindow"), cw);
         n.insert(QStringLiteral("supportsTools"), supportsTools);
         n.insert(QStringLiteral("supportsReasoning"), supportsReasoning);
+        out.append(n);
+    }
+    return out;
+}
+
+// The middle value of the positive ones, the lower one of two; 0 without any.
+static int lowerMedian(QList<int> values)
+{
+    values.removeIf([](int v) { return v <= 0; });
+    if (values.isEmpty())
+        return 0;
+    std::sort(values.begin(), values.end());
+    return values.at((values.size() - 1) / 2);
+}
+
+QJsonArray ModelListFetcher::normaliseHuggingFace(const QJsonArray &raw)
+{
+    const auto lacksText = [](const QJsonValue &modalities) {
+        const QJsonArray arr = modalities.toArray();
+        return !arr.isEmpty() && !arr.contains(QJsonValue(QStringLiteral("text")));
+    };
+
+    QJsonArray out;
+    for (const QJsonValue &v : raw) {
+        const QJsonObject m = v.toObject();
+        const QString id = m.value(QStringLiteral("id")).toString();
+        if (id.isEmpty())
+            continue;
+        const QJsonObject arch = m.value(QStringLiteral("architecture")).toObject();
+        if (lacksText(arch.value(QStringLiteral("input_modalities")))
+            || lacksText(arch.value(QStringLiteral("output_modalities"))))
+            continue;
+
+        // One entry per inference provider that serves the model. Their limits
+        // differ, and the router picks the provider: take a middle value, from
+        // the providers that can run the agent's tools when there are any.
+        QList<int> contexts, outputs, toolContexts, toolOutputs;
+        bool live = false;
+        bool tools = false;
+        for (const QJsonValue &pv : m.value(QStringLiteral("providers")).toArray()) {
+            const QJsonObject p = pv.toObject();
+            if (p.value(QStringLiteral("status")).toString() != QStringLiteral("live"))
+                continue;
+            live = true;
+            const int context = p.value(QStringLiteral("context_length")).toInt(0);
+            const int output = p.value(QStringLiteral("max_completion_tokens")).toInt(0);
+            contexts << context;
+            outputs << output;
+            if (p.value(QStringLiteral("supports_tools")).toBool()) {
+                tools = true;
+                toolContexts << context;
+                toolOutputs << output;
+            }
+        }
+        if (!live)
+            continue;
+
+        const QJsonValue reasoning = m.value(QStringLiteral("reasoning"));
+        QJsonObject n;
+        n.insert(QStringLiteral("id"), id);
+        n.insert(QStringLiteral("displayName"), id);
+        // 0 = not stated: the general default applies, never a guess from the
+        // name (these ids contain the names of other families).
+        n.insert(QStringLiteral("contextWindow"), lowerMedian(tools ? toolContexts : contexts));
+        n.insert(QStringLiteral("maxOutputTokens"), lowerMedian(tools ? toolOutputs : outputs));
+        n.insert(QStringLiteral("supportsTools"), tools);
+        n.insert(QStringLiteral("supportsReasoning"), reasoning.isObject());
+        const QJsonArray efforts =
+            reasoning.toObject().value(QStringLiteral("supported_efforts")).toArray();
+        if (!efforts.isEmpty())
+            n.insert(QStringLiteral("reasoningEfforts"), efforts);
         out.append(n);
     }
     return out;

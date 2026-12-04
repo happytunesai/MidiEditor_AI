@@ -20,6 +20,7 @@
  *  - openrouter GET https://openrouter.ai/api/v1/models  (no auth needed)
  *  - gemini     GET https://generativelanguage.googleapis.com/v1beta/models?key=...
  *  - anthropic  GET https://api.anthropic.com/v1/models?limit=1000  (x-api-key)
+ *  - huggingface GET https://router.huggingface.co/v1/models  (public, no token sent)
  *  - ollama     GET <host>/api/tags   (installed models + size/capabilities)
  *  - custom     GET <baseUrl>/models   (OpenAI-compatible)
  *
@@ -34,7 +35,7 @@ public:
 
     /**
      * \brief Starts the fetch.
-     * \param provider one of "openai" / "chatgpt" / "openrouter" / "gemini" / "anthropic" / "ollama" / "custom"
+     * \param provider one of "openai" / "chatgpt" / "openrouter" / "gemini" / "anthropic" / "huggingface" / "ollama" / "custom"
      * \param apiKey Bearer key (Gemini uses ?key=, others use Authorization header).
      *        For "chatgpt" the plan's access token; when empty the fetcher asks
      *        ChatGpt::credentials() for one first (signed out: \c failed).
@@ -65,6 +66,16 @@ public:
      *        + public for test_model_list_fetcher. Uses no instance state.
      */
     static QJsonArray normaliseAnthropic(const QJsonArray &raw);
+
+    /**
+     * \brief Normalise the Hugging Face router's /v1/models `data` array: text
+     *        models that at least one inference provider serves right now.
+     *        Context size, output limit and tool support come from those
+     *        providers, the reasoning levels (`reasoningEfforts`) from the
+     *        model. Static + public for test_model_list_fetcher. Uses no
+     *        instance state.
+     */
+    static QJsonArray normaliseHuggingFace(const QJsonArray &raw);
 
     /**
      * \brief Normalise OpenAI's /v1/models list into the cache schema. Public

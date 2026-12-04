@@ -9,6 +9,7 @@
 #include <QString>
 
 class QCheckBox;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -34,6 +35,9 @@ class PromptProfileStore;
  *     prompt editor, model picker tree (Provider → Model with checkbox
  *     per row + a "*" wildcard row per provider), and a token-count hint.
  *
+ * A profile applies either to the chosen models or when the user chooses it as
+ * the task. A task shows only the fields that mean something for it.
+ *
  * Save commits all in-memory changes back to the \ref PromptProfileStore.
  * Built-in profiles are read-only except for the \c enabled flag, which
  * is enforced both in the UI (fields disabled) and in the store
@@ -54,6 +58,8 @@ private slots:
     void onNameEdited();
     void onAppendToggled(bool checked);
     void onPitchBendToggled(bool checked);
+    void onAppliesChosen();
+    void onTaskFfxivToggled(bool checked);
     void onSystemEdited();
     void onModelTreeChanged(QTreeWidgetItem *item, int column);
 
@@ -63,6 +69,8 @@ private:
     void applyEditsToCurrent();
     void writeCurrentToStore(const PromptProfile &p);
     void updateTokenLabel();
+    void showFieldsFor(const PromptProfile *profile);
+    static QString listLabel(const PromptProfile &profile);
     PromptProfile *currentProfile();
 
     PromptProfileStore *_store;
@@ -76,6 +84,9 @@ private:
     QPushButton   *_delBtn;
 
     QLineEdit     *_nameEdit;
+    QComboBox     *_appliesCombo;   ///< item data: PromptProfile::task
+    QCheckBox     *_taskFfxivCheck; ///< tasks only
+    QWidget       *_modelWrap;      ///< model profiles only
     QCheckBox     *_appendCheck;
     QCheckBox     *_pitchBendCheck;
     QPlainTextEdit *_systemEdit;

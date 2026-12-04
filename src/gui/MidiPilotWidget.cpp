@@ -73,10 +73,12 @@
 #include "../ai/ModelListCache.h"
 #include "../ai/ModelListFetcher.h"
 #include "../ai/PromptProfileStore.h"
+#include "../ai/TaskInstructions.h"
 #include "../ai/ProviderProfileStore.h"
 #include "../ai/AiProviderIds.h"
 #include "../ai/ChatGptAuth.h"
 #include "../ai/ChatGptCredentials.h"
+#include "../ai/HuggingFace.h"
 #include "MidiPilotAuthHelpers.h"
 #include "ChatGptAccountCard.h"
 #include "PromptProfilesDialog.h"
@@ -142,6 +144,7 @@ const QMap<QString, QString> &builtInBaseUrls() {
         {QStringLiteral("openrouter"), QStringLiteral("https://openrouter.ai/api/v1")},
         {QStringLiteral("gemini"),     QStringLiteral("https://generativelanguage.googleapis.com/v1beta/openai")},
         {QStringLiteral("anthropic"),  QStringLiteral("https://api.anthropic.com/v1")},
+        {HuggingFace::providerId(),    HuggingFace::apiBaseUrl()},
         {QStringLiteral("ollama"),     QStringLiteral("http://localhost:11434/v1")},
     };
     return urls;
@@ -157,6 +160,7 @@ QString fixedProviderLabel(const QString &providerId) {
     if (providerId == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
     if (providerId == QLatin1String("gemini"))     return QStringLiteral("Gemini");
     if (providerId == QLatin1String("anthropic"))  return QStringLiteral("Claude");
+    if (HuggingFace::isProvider(providerId))       return HuggingFace::displayName();
     // Shown only (the id is in the item data); the words of the settings page.
     if (providerId == QLatin1String("ollama"))
         return QCoreApplication::translate("AiSettingsWidget", "Ollama (local)");
@@ -756,6 +760,35 @@ protected:
     }
 };
 
+// Phase 56: the task list. Its last entry opens a dialog, and a task changes
+// every later request - so neither the wheel nor an arrow key steps through it:
+// the keys open the list, where Enter chooses.
+class TaskCombo : public QComboBox {
+public:
+    using QComboBox::QComboBox;
+protected:
+    void wheelEvent(QWheelEvent *e) override { e->ignore(); }
+    void keyPressEvent(QKeyEvent *e) override {
+        switch (e->key()) {
+        case Qt::Key_Up:
+        case Qt::Key_Down:
+        case Qt::Key_PageUp:
+        case Qt::Key_PageDown:
+        case Qt::Key_Home:
+        case Qt::Key_End:
+            showPopup();
+            return;
+        default:
+            break;
+        }
+        if (!e->text().trimmed().isEmpty() && e->text().at(0).isPrint()) {
+            e->ignore(); // the search by letters would choose at once
+            return;
+        }
+        QComboBox::keyPressEvent(e);
+    }
+};
+
 void MidiPilotWidget::setupUi() {
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
     mainLayout->setContentsMargins(6, 6, 6, 6);
@@ -980,6 +1013,28 @@ void MidiPilotWidget::setupUi() {
     connect(_modeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MidiPilotWidget::onModeChanged);
     inputBtnLayout->addWidget(_modeCombo);
+
+    // Phase 56: the task - standing instructions for a recurring job. Not
+    // locked during a run: a change applies from the next message on.
+    _taskCombo = new TaskCombo(this);
+    _taskCombo->setFixedHeight(28);
+    // As wide as its text where there is room, down to a few letters where
+    // there is not: the panel must not get wider for it.
+    _taskCombo->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    _taskCombo->setMinimumContentsLength(2);
+    _taskCombo->setMaximumWidth(180);
+    _taskCombo->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    refillTaskCombo();
+    connect(_taskCombo, QOverload<int>::of(&QComboBox::activated), this, &MidiPilotWidget::onTaskActivated);
+    connect(PromptProfileNotifier::instance(), &PromptProfileNotifier::profilesChanged,
+            this, &MidiPilotWidget::refillTaskCombo);
+    // Wherever the task was chosen (here or on the settings page)
+    connect(PromptProfileNotifier::instance(), &PromptProfileNotifier::taskChosen, this, [this]() {
+        refillTaskCombo();
+        if (_profileStore->chosenTask().taskFfxivMode)
+            setFfxivMode(true); // leaving the task does not turn it off
+    });
+    inputBtnLayout->addWidget(_taskCombo);
 
     _tokenLabel = new QLabel(this);
     _tokenLabel->setStyleSheet("font-size: 10px; color: #888;");
@@ -1265,7 +1320,7 @@ void MidiPilotWidget::setupUi() {
     _effortCombo->setStyleSheet("font-size: 11px;");
     int effortIdx = _effortCombo->findData(_client->reasoningEffort());
     if (effortIdx >= 0) _effortCombo->setCurrentIndex(effortIdx);
-    _effortCombo->setVisible(_client->isReasoningModel());
+    _effortCombo->setVisible(_client->takesReasoningEffort());
     connect(_effortCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MidiPilotWidget::onEffortComboChanged);
     footerLayout->addWidget(_effortCombo);
@@ -1423,7 +1478,7 @@ void MidiPilotWidget::setupSetupPrompt() {
         selectFooterModel(_client->model());
         _modelCombo->blockSignals(false);
         // Show effort combo only for reasoning models
-        _effortCombo->setVisible(_client->isReasoningModel());
+        _effortCombo->setVisible(_client->takesReasoningEffort());
         int effortIdx = _effortCombo->findData(_client->reasoningEffort());
         if (effortIdx >= 0) _effortCombo->setCurrentIndex(effortIdx);
         // Sync FFXIV checkbox with settings
@@ -1550,6 +1605,9 @@ void MidiPilotWidget::populateFooterModels() {
         addModel("Claude Sonnet 5.5", "claude-sonnet-5-5");
         addModel("Claude Haiku 5.5", "claude-haiku-5-5");
         addModel("Claude Fable 5.2", "claude-fable-5-2");
+    } else if (HuggingFace::isProvider(provider)) {
+        for (const QString &id : HuggingFace::builtInModels())
+            addModel(id, id);
     } else if (provider == "ollama") {
         // Local models live on the Ollama server — no useful hardcoded list.
         // The combo is editable and the refresh button fetches /v1/models.
@@ -1645,6 +1703,8 @@ void MidiPilotWidget::onModelsFetched(const QString &scope, const QJsonArray &mo
         if (currentId.isEmpty()) currentId = _client->model();
         populateFooterModels();
         selectFooterModel(currentId);
+        // The new list may say that the model takes reasoning levels.
+        _effortCombo->setVisible(_client->takesReasoningEffort());
     }
     setStatus(tr("Models updated (%n entry(ies))", nullptr, int(models.size())), "green");
 }
@@ -2465,31 +2525,30 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         syncStepsPanelHeight();
 
         _agentRunner->setCreatorMode(creator);
-        QString agentPrompt = EditorContext::agentSystemPrompt();
+        TaskInstructions::PromptParts prompt;
+        prompt.base = EditorContext::agentSystemPrompt();
+        prompt.task = _profileStore->chosenTask();
+        prompt.fileInstructions = _customFileInstructions;
+        _agentRunner->setTaskActive(TaskInstructions::isActive(prompt.task));
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
         if (creator) {
             // Creator mode: its own prompt and tools (reading + write_passage);
             // the editing profile, the FFXIV editing rules and the generator
             // guide of the Agent mode do not apply
-            agentPrompt = CreatorTools::guide();
+            prompt.base = CreatorTools::guide();
             _agentRunner->setProfileDisallowsPitchBend(false);
         } else
 #endif
         {
         // Phase 29: layer per-model prompt profile (e.g. GPT-5.5 Decisive)
         // on top. resolveForModel returns an empty profile when nothing
-        // matches, in which case agentPrompt stays unchanged. We pass the
-        // already-customised editor prompt as BOTH default and userCustom
-        // so the resolve helper preserves the user's custom prompt as the
-        // base for append-mode profiles.
+        // matches, in which case the base prompt stays unchanged. The base is
+        // the already-customised editor prompt, so an append-mode profile
+        // adds to the user's custom prompt.
         {
             const PromptProfile pp = _profileStore->resolveForModel(
                 _client->provider(), _client->model());
-            if (!pp.id.isEmpty()) {
-                agentPrompt = pp.appendToDefault
-                                  ? agentPrompt + QStringLiteral("\n\n") + pp.system
-                                  : pp.system;
-            }
+            prompt.modelProfile = pp;
             // Phase 47: the profile can also strip the `pitch_bend` branch
             // from the tool schema for this model. Set unconditionally so a
             // profile change (or a model switch) takes effect on the very
@@ -2518,7 +2577,7 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
                 // New/empty file: include everything
                 if (_file->numTracks() <= 1) { hasDrums = true; hasGuitar = true; }
             }
-            agentPrompt += EditorContext::ffxivContext(hasDrums, hasGuitar);
+            prompt.modeRules += EditorContext::ffxivContext(hasDrums, hasGuitar);
         }
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
         // MidiCreator: the generator tools are in the schema while the user
@@ -2527,14 +2586,13 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
         // whole guide in it cost several thousand tokens per step whatever
         // the request was. The agent reads the part it needs with
         // get_midicreator_guide (MCP clients: midi://midicreator-guide).
-        // The primer is constant text at the end of the prompt, so the part
-        // before it stays the same prefix for a provider's prompt cache.
+        // The primer is constant text after the rules, so the part before it
+        // stays the same prefix for a provider's prompt cache.
         if (GeneratorService::aiToolsEnabled())
-            agentPrompt += QStringLiteral("\n\n") + GeneratorTools::primer();
+            prompt.modeRules += QStringLiteral("\n\n") + GeneratorTools::primer();
 #endif
         } // not the Creator mode
-        if (!_customFileInstructions.isEmpty())
-            agentPrompt += QStringLiteral("\n\n## Per-File Instructions\n") + _customFileInstructions;
+        const QString agentPrompt = TaskInstructions::composePrompt(prompt);
 
         // Truncate history if approaching context window limit
         QJsonArray historyForApi = truncateHistory(_conversationHistory,
@@ -2545,21 +2603,17 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
                           historyForApi, fullMessage, _file, this);
     } else {
         // Simple Mode: use streaming for incremental text display
-        QString simplePrompt = EditorContext::systemPrompt();
+        TaskInstructions::PromptParts prompt;
+        prompt.base = EditorContext::systemPrompt();
         // Phase 29: per-model prompt profile layered on top.
-        {
-            const PromptProfile pp = _profileStore->resolveForModel(
-                _client->provider(), _client->model());
-            if (!pp.id.isEmpty()) {
-                simplePrompt = pp.appendToDefault
-                                  ? simplePrompt + QStringLiteral("\n\n") + pp.system
-                                  : pp.system;
-            }
-        }
+        prompt.modelProfile = _profileStore->resolveForModel(_client->provider(), _client->model());
+        prompt.task = _profileStore->chosenTask();
+        prompt.fileInstructions = _customFileInstructions;
+        prompt.answerForm = TaskInstructions::AnswerForm::SimpleJson;
         if (ffxivMode()) {
             // Low effort → compact prompt to save tokens
             if (_client->reasoningEffort() == QStringLiteral("low")) {
-                simplePrompt += EditorContext::ffxivContextCompact();
+                prompt.modeRules = EditorContext::ffxivContextCompact();
             } else {
                 bool hasDrums = false, hasGuitar = false;
                 if (_file) {
@@ -2576,11 +2630,10 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
                         hasGuitar = true;
                     if (_file->numTracks() <= 1) { hasDrums = true; hasGuitar = true; }
                 }
-                simplePrompt += EditorContext::ffxivContext(hasDrums, hasGuitar);
+                prompt.modeRules = EditorContext::ffxivContext(hasDrums, hasGuitar);
             }
         }
-        if (!_customFileInstructions.isEmpty())
-            simplePrompt += QStringLiteral("\n\n## Per-File Instructions\n") + _customFileInstructions;
+        const QString simplePrompt = TaskInstructions::composePrompt(prompt);
 
         // Truncate history if approaching context window limit
         QJsonArray historyForApi = truncateHistory(_conversationHistory,
@@ -3029,6 +3082,40 @@ bool MidiPilotWidget::ffxivMode() const {
     return _ffxivCheck->isChecked();
 }
 
+void MidiPilotWidget::refillTaskCombo() {
+    const QSignalBlocker block(_taskCombo);
+    const QString chosen = _profileStore->chosenTask().id;
+    _taskCombo->clear();
+    _taskCombo->addItem(tr("Task: None"), QString());
+    const QList<PromptProfile> tasks = _profileStore->tasks();
+    for (const PromptProfile &task : tasks) {
+        const QString name = task.name.isEmpty() ? tr("(unnamed)") : task.name;
+        _taskCombo->addItem(name, task.id);
+        _taskCombo->setItemData(_taskCombo->count() - 1, name, Qt::ToolTipRole);
+    }
+    _taskCombo->insertSeparator(_taskCombo->count());
+    _taskCombo->addItem(tr("Prompt Profiles…")); // no item data: opens the dialog
+    _taskCombo->setCurrentIndex(qMax(0, _taskCombo->findData(chosen)));
+
+    QString tip = tr("Task: instructions you write once for a recurring job. Choose one, and from then on\n"
+                     "a short request is enough - MidiPilot and connected MCP clients know the rest.\n"
+                     "Applies from the next message.");
+    if (!chosen.isEmpty())
+        tip = _taskCombo->currentText() + QStringLiteral("\n\n") + tip;
+    _taskCombo->setToolTip(tip);
+}
+
+void MidiPilotWidget::onTaskActivated(int index) {
+    const QVariant id = _taskCombo->itemData(index);
+    if (id.isValid()) {
+        _profileStore->setChosenTask(id.toString());
+        return;
+    }
+    refillTaskCombo(); // the entry is no choice: show the current one again
+    PromptProfilesDialog dlg(_profileStore, this);
+    dlg.exec();
+}
+
 void MidiPilotWidget::setFfxivMode(bool enabled) {
     if (!_ffxivCheck) return;
     // setChecked only fires toggled() on an actual change; when the mode is
@@ -3222,7 +3309,7 @@ void MidiPilotWidget::onModelComboChanged(int index) {
     QString model = _modelCombo->currentData().toString();
     if (!model.isEmpty()) {
         _client->setModel(model);
-        _effortCombo->setVisible(_client->isReasoningModel());
+        _effortCombo->setVisible(_client->takesReasoningEffort());
     }
     // Keep the tooltip in sync so the full label is reachable when it elides.
     _modelCombo->setToolTip(_modelCombo->currentText());
@@ -3337,7 +3424,8 @@ void MidiPilotWidget::switchToProvider(const QString &providerId) {
             || cur == defaultUrls.value("openai")
             || cur == defaultUrls.value("openrouter")
             || cur == defaultUrls.value("gemini")
-            || cur == defaultUrls.value("anthropic"));
+            || cur == defaultUrls.value("anthropic")
+            || cur == HuggingFace::apiBaseUrl());
         _client->setApiBaseUrl(isCloudDefault ? defaultUrls.value("ollama") : cur);
     } else if (provider == "custom") {
         // Fully user-defined - keep the configured endpoint. Correct HERE
@@ -3390,7 +3478,7 @@ void MidiPilotWidget::switchToProvider(const QString &providerId) {
         if (!model.isEmpty()) _client->setModel(model);
     }
     _modelCombo->blockSignals(false);
-    _effortCombo->setVisible(_client->isReasoningModel());
+    _effortCombo->setVisible(_client->takesReasoningEffort());
 
     // Update setup prompt (checks if API key is present)
     setupSetupPrompt();
@@ -3401,6 +3489,9 @@ void MidiPilotWidget::switchToProvider(const QString &providerId) {
         && ModelListCache::models(AiProviderIds::chatGpt()).isEmpty()) {
         onRefreshModels();
     }
+    // The Hugging Face list is public and names what each model takes.
+    if (HuggingFace::isProvider(provider) && ModelListCache::models(provider).isEmpty())
+        onRefreshModels();
 }
 
 bool MidiPilotWidget::chatGptPlanReady() const {
@@ -3705,7 +3796,7 @@ void MidiPilotWidget::onPlanModelsRefreshed(bool ok, const QString &error) {
     }
     _modelCombo->setToolTip(_modelCombo->currentText());
     _modelCombo->blockSignals(false);
-    _effortCombo->setVisible(_client->isReasoningModel());
+    _effortCombo->setVisible(_client->takesReasoningEffort());
     setupSetupPrompt();
     if (_client->isConfigured()) {
         setStatus(tr("Models updated (%n entry(ies))", nullptr,
@@ -3798,6 +3889,7 @@ void MidiPilotWidget::populateProviderProfiles() {
     _providerCombo->addItem(fixedProviderLabel(QStringLiteral("openrouter")), "openrouter");
     _providerCombo->addItem(fixedProviderLabel(QStringLiteral("gemini")), "gemini");
     _providerCombo->addItem(fixedProviderLabel(QStringLiteral("anthropic")), "anthropic");
+    _providerCombo->addItem(fixedProviderLabel(HuggingFace::providerId()), HuggingFace::providerId());
     _providerCombo->addItem(fixedProviderLabel(QStringLiteral("ollama")), "ollama");
     // The plain "Custom" entry is conditional here (the settings page always
     // offers it - that is where a custom endpoint gets configured). Two reasons

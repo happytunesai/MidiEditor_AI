@@ -15303,6 +15303,31 @@ the feature (no RS256 verifier).
      allows, marked as machine-made and unreviewed. A glossary of fixed terms per language first.
   7. Owner's live test, then the release steps of 3.1.0.
 
+**Phase 55: Hugging Face as a provider of its own (3.1.0, built 2026-12-05)**
+* Until now a "Custom" endpoint. The editor already uses Hugging Face for the MIDI models, so one token entry
+  serves both: provider id `huggingface`, endpoint `https://router.huggingface.co/v1` (OpenAI-compatible), key
+  remembered like every other provider's.
+* Model list from the router: only text models, with the context size and whether a model can use tools (the
+  agent mode needs them).
+* The MIDI models can use this provider's token. The rule stays: a token goes to a Space only after the user
+  chose it on the MIDI Models page.
+* Saved Custom profiles that point at Hugging Face keep working unchanged.
+* Error texts for the two usual cases: credits used up (402), token without the Inference permission (403).
+
+**Phase 56: Task profiles - standing instructions the user chooses (3.1.0, built 2026-12-05)**
+* Prompt profiles belong to models and apply on their own. A task profile belongs to a recurring job (for
+  example an FFXIV bard octet): the user chooses it, and from then on the request alone is enough.
+* Same store and dialog as the prompt profiles; a profile says when it applies: "for these models" or "when I
+  choose it". Existing profiles are unchanged. A task is added on top of the prompt and the model's profile.
+* One choice for the whole editor, offered in the MidiPilot panel and in the settings; "None" is the default.
+  A task can switch the FFXIV mode on when it is chosen.
+* A task may ask first (which instruments, how many players): that overrides the agent rule "do not ask for
+  follow-up". The run ends with the question, the answer continues it.
+* MCP clients get the same task: the `instructions` of the initialize answer name it (short, clients cut long
+  ones), the tool `get_task_instructions` returns the full text, `get_editor_state` names it too, so a client
+  that was connected before the choice notices it.
+* One read-only example ships with the editor: an FFXIV octet task that asks before it arranges.
+
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
 * Attachments: a size cap over the whole conversation that is sent (today 14 MB per message).

@@ -120,6 +120,17 @@ public:
         if (!_running)
             _creatorMode = creator;
     }
+    /** Phase 56: the next run's system prompt carries the user's standing task
+     *  instructions. Set before every run(), like the two above. */
+    void setTaskActive(bool active)
+    {
+        if (!_running)
+            _taskActive = active;
+    }
+    /** A starting state whose next step does not talk over a task that says to
+     *  ask the user first: "insert substantial sections" in the state layer is
+     *  an order to write. Tool results replace the hint as usual. */
+    static void putTaskFirst(AgentWorkingState &state);
 
     void cancel();
     bool isRunning() const;
@@ -333,6 +344,7 @@ private:
     // `_policy.allowPitchBendEvents`.
     bool _profileDisallowsPitchBend = false;
     bool _creatorMode = false;
+    bool _taskActive = false;
     // Counter of consecutive write-tool calls that produced an "incomplete
     // payload" rejection (e.g. only program_change / cc, no notes). Used by
     // `policy.boundedIncompleteWriteStop` to terminate the run with a clear

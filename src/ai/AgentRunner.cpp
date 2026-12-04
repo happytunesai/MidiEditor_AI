@@ -248,6 +248,14 @@ AgentRunner::AgentWorkingState AgentRunner::initialWorkingState(const QString &u
     return state;
 }
 
+void AgentRunner::putTaskFirst(AgentWorkingState &state)
+{
+    state.nextStepHint = QStringLiteral(
+        "Follow the user's standing instructions. If they want answers the conversation does not "
+        "hold yet, reply with the questions only, without a tool call. Otherwise: ")
+        + state.nextStepHint;
+}
+
 void AgentRunner::updateWorkingStateFromToolResult(AgentWorkingState &state,
                                                    const QString &toolName,
                                                    const QJsonObject &args,
@@ -611,6 +619,10 @@ void AgentRunner::run(const QString &systemPrompt,
                 "by note objects).");
         }
     }
+
+    // After the policy above, which may have replaced the hint
+    if (_taskActive)
+        putTaskFirst(_workingState);
 
     // Read configurable step limit from settings
     auto settingsPtr = AppPaths::settings();

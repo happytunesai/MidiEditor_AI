@@ -21,6 +21,7 @@
 // Debug run, which shares the one sandbox scope name, cannot collide.
 #include <QCoreApplication>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QString>
 #include <QTest>
@@ -29,9 +30,12 @@
 #include "../src/AppPaths.h"
 #include "../src/ai/PromptProfile.h"
 #include "../src/ai/PromptProfileStore.h"
+#include "../src/ai/TaskInstructions.h"
 
 namespace {
 constexpr const char *kBuiltinId = "builtin.gpt55_decisive";
+constexpr const char *kOctetId = "builtin.ffxiv_octet";
+constexpr const char *kChosenTaskKey = "AI/task_profile";
 constexpr const char *kRootGroup = "AI/prompt_profiles";
 constexpr const char *kBuiltinVersionKey = "AI/prompt_profiles/builtins_version";
 
@@ -49,6 +53,7 @@ void wipeAllProfilesFromSettings()
     s->beginGroup(QString::fromLatin1(kRootGroup));
     s->remove(QString()); // clear the whole group
     s->endGroup();
+    s->remove(QString::fromLatin1(kChosenTaskKey));
     s->sync();
 }
 } // namespace
@@ -78,6 +83,13 @@ private:
         p.builtin = false;
         p.enabled = true;
         p.models = models;
+        return p;
+    }
+
+    PromptProfile makeTask(const QString &name, const QString &body) const
+    {
+        PromptProfile p = makeProfile(name, {}, body, /*append=*/true);
+        p.task = true;
         return p;
     }
 
@@ -514,6 +526,239 @@ private slots:
         QVERIFY(found->builtin);
         QVERIFY(!found->enabled);
         QVERIFY(found->models.contains(QStringLiteral("openai:gpt-5.5*")));
+    }
+
+    // -------------------------------------------------------------- tasks --
+    // Phase 56. A task profile belongs to a job, not to a model.
+
+    // Profiles written before tasks existed have neither key: they stay model
+    // profiles, and nothing is chosen.
+    void task_olderProfilesStayModelProfiles()
+    {
+        const QString root = QStringLiteral("AI/prompt_profiles/legacy-") + _suffix;
+        auto s = AppPaths::settings();
+        s->setValue(root + QStringLiteral("/name"), tag(QStringLiteral("Legacy")));
+        s->setValue(root + QStringLiteral("/system"), QStringLiteral("OLD"));
+        s->setValue(root + QStringLiteral("/models"), QStringList{QStringLiteral("openai:gpt-4o*")});
+        s->sync();
+
+        PromptProfileStore store;
+        const PromptProfile p = store.resolveForModel(QStringLiteral("openai"), QStringLiteral("gpt-4o"));
+        QCOMPARE(p.system, QStringLiteral("OLD"));
+        QVERIFY(!p.task);
+        QVERIFY(!p.taskFfxivMode);
+        QVERIFY(store.chosenTask().id.isEmpty());
+        store.setChosenTask(p.id); // not a task: cannot be chosen
+        QVERIFY(store.chosenTask().id.isEmpty());
+    }
+
+    void task_isNeverMatchedByModel()
+    {
+        PromptProfileStore store;
+        PromptProfile task = makeTask(tag(QStringLiteral("Job")), QStringLiteral("TASK"));
+        // a binding from the time it was a model profile
+        task.models = {QStringLiteral("openai:gpt-4o*")};
+        store.upsert(task);
+        store.setChosenTask(task.id);
+
+        QVERIFY(store.resolveForModel(QStringLiteral("openai"), QStringLiteral("gpt-4o")).id.isEmpty());
+        PromptProfile model = makeProfile(tag(QStringLiteral("Model")), task.models,
+                                          QStringLiteral("MODEL"), /*append=*/true);
+        store.upsert(model);
+        QCOMPARE(store.resolveForModel(QStringLiteral("openai"), QStringLiteral("gpt-4o")).id, model.id);
+        QCOMPARE(store.chosenTask().id, task.id);
+    }
+
+    void task_choiceIsStoredAndAnnounced()
+    {
+        QSignalSpy spy(PromptProfileNotifier::instance(), &PromptProfileNotifier::taskChosen);
+        PromptProfile task = makeTask(tag(QStringLiteral("Job")), QStringLiteral("TASK"));
+        task.taskFfxivMode = true;
+        {
+            PromptProfileStore store;
+            store.upsert(task);
+            QVERIFY(store.chosenTask().id.isEmpty());
+            store.setChosenTask(task.id);
+        }
+        PromptProfileStore other;
+        const PromptProfile chosen = other.chosenTask();
+        QCOMPARE(chosen.id, task.id);
+        QCOMPARE(chosen.system, QStringLiteral("TASK"));
+        QVERIFY(chosen.task);
+        QVERIFY(chosen.taskFfxivMode);
+
+        other.setChosenTask(QString());
+        QVERIFY(other.chosenTask().id.isEmpty());
+        QCOMPARE(spy.size(), 2);
+        QCOMPARE(spy.at(0).at(0).toString(), task.id);
+        QCOMPARE(spy.at(1).at(0).toString(), QString());
+    }
+
+    void task_deletedOrDisabledMeansNone()
+    {
+        PromptProfileStore store;
+        PromptProfile task = makeTask(tag(QStringLiteral("Job")), QStringLiteral("TASK"));
+        store.upsert(task);
+        store.setChosenTask(task.id);
+
+        task.enabled = false;
+        store.upsert(task);
+        QVERIFY(store.chosenTask().id.isEmpty());
+        for (const PromptProfile &p : store.tasks())
+            QVERIFY(p.id != task.id);
+        // enabling it again offers it, but nobody chose it
+        task.enabled = true;
+        store.upsert(task);
+        QVERIFY(store.chosenTask().id.isEmpty());
+
+        store.setChosenTask(task.id);
+        QVERIFY(store.remove(task.id));
+        QVERIFY(store.chosenTask().id.isEmpty());
+
+        // a choice whose profile is gone without the store knowing
+        AppPaths::settings()->setValue(QString::fromLatin1(kChosenTaskKey), QStringLiteral("gone"));
+        QVERIFY(store.chosenTask().id.isEmpty());
+    }
+
+    // The example is offered, read-only and not chosen. An editor that already
+    // had the other built-in gets it too, and keeps what the user switched off.
+    void task_octetExampleIsSeeded()
+    {
+        auto s = AppPaths::settings();
+        s->setValue(QStringLiteral("AI/prompt_profiles/%1/enabled").arg(QString::fromLatin1(kBuiltinId)), false);
+        s->setValue(QStringLiteral("AI/prompt_profiles/order"),
+                    QStringList{QStringLiteral("mine"), QString::fromLatin1(kBuiltinId)});
+        s->setValue(QStringLiteral("AI/prompt_profiles/builtins_seeded"), true);
+        s->setValue(QString::fromLatin1(kBuiltinVersionKey), QStringLiteral("2026-04-25.gpt55-toolargs-v3"));
+        s->sync();
+
+        PromptProfileStore store;
+        const QList<PromptProfile> tasks = store.tasks();
+        QCOMPARE(tasks.size(), 1);
+        QCOMPARE(tasks.first().id, QString::fromLatin1(kOctetId));
+        QVERIFY(tasks.first().builtin);
+        QVERIFY(tasks.first().taskFfxivMode);
+        QVERIFY(tasks.first().models.isEmpty());
+        QVERIFY(store.chosenTask().id.isEmpty());
+        QVERIFY(!store.remove(QString::fromLatin1(kOctetId)));
+        QCOMPARE(AppPaths::settings()->value(QStringLiteral("AI/prompt_profiles/order")).toStringList(),
+                 (QStringList{QStringLiteral("mine"), QString::fromLatin1(kBuiltinId),
+                              QString::fromLatin1(kOctetId)}));
+        for (const PromptProfile &p : store.profiles()) {
+            if (p.id == QString::fromLatin1(kBuiltinId))
+                QVERIFY(!p.enabled);
+        }
+
+        // switched off by the user: an update leaves it off
+        PromptProfile octet = tasks.first();
+        octet.enabled = false;
+        octet.task = false; // read-only like the text
+        store.upsert(octet);
+        store.ensureBuiltinsSeeded(/*force=*/true);
+        QVERIFY(store.tasks().isEmpty());
+        for (const PromptProfile &p : store.profiles()) {
+            if (p.id == QString::fromLatin1(kOctetId))
+                QVERIFY(p.task && !p.enabled);
+        }
+    }
+
+    // -------------------------------------------------------- composition --
+    void compose_withoutTaskIsThePromptAsBefore()
+    {
+        TaskInstructions::PromptParts parts;
+        parts.base = QStringLiteral("BASE");
+        QCOMPARE(TaskInstructions::composePrompt(parts), QStringLiteral("BASE"));
+
+        parts.modelProfile = makeProfile(QStringLiteral("m"), {}, QStringLiteral("MODEL"), /*append=*/true);
+        parts.modeRules = QStringLiteral("\nRULES");
+        parts.fileInstructions = QStringLiteral("FILE");
+        QCOMPARE(TaskInstructions::composePrompt(parts),
+                 QStringLiteral("BASE\n\nMODEL\nRULES\n\n## Per-File Instructions\nFILE"));
+        parts.modelProfile.appendToDefault = false;
+        QCOMPARE(TaskInstructions::composePrompt(parts),
+                 QStringLiteral("MODEL\nRULES\n\n## Per-File Instructions\nFILE"));
+    }
+
+    void compose_taskComesOnTopOfEverything()
+    {
+        TaskInstructions::PromptParts parts;
+        parts.base = QStringLiteral("BASE");
+        // also when the model's profile replaces the default prompt
+        parts.modelProfile = makeProfile(QStringLiteral("m"), {}, QStringLiteral("MODEL"), /*append=*/false);
+        parts.modeRules = QStringLiteral("\nRULES");
+        parts.fileInstructions = QStringLiteral("FILE");
+        // the user's text is nobody's format string
+        const QString body = QStringLiteral("Ask for %1 first.\n\tKeep  spaces & \"quotes\".");
+        parts.task = makeTask(QStringLiteral("My %1 job\nline 2"), body);
+
+        const QString prompt = TaskInstructions::composePrompt(parts);
+        const qsizetype heading = prompt.indexOf(QStringLiteral("## The User's Standing Instructions"));
+        QVERIFY(prompt.startsWith(QStringLiteral("MODEL\nRULES\n\n")));
+        QVERIFY(heading > 0);
+        QVERIFY(prompt.indexOf(QStringLiteral("\"My %1 job line 2\"")) > heading);
+        QVERIFY(prompt.indexOf(body) > heading);
+        QVERIFY(prompt.endsWith(body + QStringLiteral("\n\n## Per-File Instructions\nFILE")));
+        // asking first beats the rule of the base prompt
+        QVERIFY(prompt.contains(QStringLiteral("do not ask for follow-up")));
+        QVERIFY(prompt.contains(QStringLiteral("without any tool call")));
+        QVERIFY(!prompt.contains(QStringLiteral("\"action\"")));
+
+        // Simple mode answers with JSON, so a question is the info action
+        parts.answerForm = TaskInstructions::AnswerForm::SimpleJson;
+        const QString simple = TaskInstructions::composePrompt(parts);
+        QVERIFY(simple.contains(QStringLiteral("{\"actions\": [{\"action\": \"info\"")));
+        QVERIFY(!simple.contains(QStringLiteral("without any tool call")));
+
+        // a task without a text adds nothing
+        parts.task.system = QStringLiteral(" \n");
+        QVERIFY(!TaskInstructions::isActive(parts.task));
+        QVERIFY(!TaskInstructions::composePrompt(parts).contains(QStringLiteral("Standing Instructions")));
+    }
+
+    // ---------------------------------------------------------------- MCP --
+    void mcp_withoutTask()
+    {
+        const PromptProfile none;
+        QVERIFY(TaskInstructions::mcpInitializeInstructions(none).isEmpty());
+        const QJsonObject result = TaskInstructions::mcpToolResult(none);
+        QVERIFY(result.value(QStringLiteral("success")).toBool());
+        QCOMPARE(result.value(QStringLiteral("taskChosen")), QJsonValue(false));
+        QVERIFY(!result.contains(QStringLiteral("instructions")));
+        const QJsonObject state{{QStringLiteral("cursorTick"), 5}};
+        QCOMPARE(TaskInstructions::withTaskInState(state, none), state);
+    }
+
+    void mcp_withTask()
+    {
+        const QString body = QStringLiteral("Ask for %1 first.\nThen work.");
+        const PromptProfile task = makeTask(QStringLiteral("Octet ") + QString(500, QLatin1Char('x')), body);
+
+        const QString instructions = TaskInstructions::mcpInitializeInstructions(task);
+        QVERIFY(instructions.contains(QStringLiteral("Octet x")));
+        QVERIFY(instructions.contains(TaskInstructions::mcpToolName()));
+        QVERIFY2(instructions.size() < 600, "clients cut long instructions");
+        QVERIFY2(!instructions.contains(QStringLiteral("Then work.")), "the text comes with the tool");
+
+        const QJsonObject result = TaskInstructions::mcpToolResult(task);
+        QCOMPARE(result.value(QStringLiteral("taskChosen")), QJsonValue(true));
+        QCOMPARE(result.value(QStringLiteral("name")).toString(), task.name);
+        QCOMPARE(result.value(QStringLiteral("instructions")).toString(), body);
+
+        const QJsonObject state = TaskInstructions::withTaskInState(
+            QJsonObject{{QStringLiteral("cursorTick"), 5}}, task);
+        QCOMPARE(state.value(QStringLiteral("cursorTick")).toInt(), 5);
+        const QJsonObject named = state.value(QStringLiteral("task")).toObject();
+        QVERIFY(named.value(QStringLiteral("name")).toString().startsWith(QStringLiteral("Octet x")));
+        QVERIFY(named.value(QStringLiteral("hint")).toString().contains(TaskInstructions::mcpToolName()));
+    }
+
+    void mcp_toolSchema()
+    {
+        const QJsonObject tool = TaskInstructions::mcpToolSchema();
+        QCOMPARE(tool.value(QStringLiteral("name")).toString(), QStringLiteral("get_task_instructions"));
+        QVERIFY(!tool.value(QStringLiteral("description")).toString().isEmpty());
+        QCOMPARE(tool.value(QStringLiteral("inputSchema")).toObject().value(QStringLiteral("type")).toString(),
+                 QStringLiteral("object"));
     }
 };
 

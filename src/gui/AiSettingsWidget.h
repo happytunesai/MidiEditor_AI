@@ -275,6 +275,7 @@ private:
     bool _chatGptFetchInFlight = false;
     QLabel *_apiKeyLabel = nullptr;
     QLineEdit *_apiKeyEdit = nullptr;
+    QLabel *_huggingFaceHint = nullptr;      ///< where its token comes from
     QComboBox *_modelCombo = nullptr;
     QPushButton *_refreshModelsButton = nullptr;
     QPushButton *_forceStreamingButton = nullptr;
@@ -298,6 +299,10 @@ private:
      *  user opened: ask (default), always copy, always overwrite. Shared by
      *  MidiPilot and MCP clients. */
     QComboBox *_existingFileSaveCombo;
+    /** Phase 56: the task profile for the whole editor (item data = id, "" =
+     *  None). Written on OK, like the rest of the page. */
+    QComboBox *_taskCombo;
+    void refillTaskCombo(const QString &selectId);
     QCheckBox *_ffxivCheck;
     QPushButton *_editPromptsButton;
     QLabel *_promptsStatusLabel;

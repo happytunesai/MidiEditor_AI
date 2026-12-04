@@ -671,6 +671,14 @@
         <source>Gemini ended without output (finishReason=%1) (the model returned no text and no tool call — try rephrasing the prompt)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Your Hugging Face credits are used up (HTTP 402). Wait until the next month&apos;s free credits arrive, or add credits at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hugging Face refused the access token (HTTP 403). It needs the permission &quot;Make calls to Inference Providers&quot;. Edit the token at %1 and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AiSettingsWidget</name>
@@ -1357,6 +1365,38 @@ Paste it into your client&apos;s MCP configuration file.</source>
     </message>
     <message>
         <source>(enter model name)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Enter a Hugging Face access token. Create one at %1 and give it the permission &quot;Make calls to Inference Providers&quot;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Task:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Instructions you write once for a recurring job. Choose a task, and from then on a
+short request is enough - MidiPilot and connected MCP clients know the rest.
+Tasks are written in the prompt profiles.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>None</source>
+        <comment>task</comment>
+        <extracomment>no task chosen</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(unnamed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The MIDI models (MidiCreator, Song Plan) run on the Spaces with the token entered below - chosen on the %1 page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The MIDI models (MidiCreator, Song Plan) can run on the Spaces with the token entered below: choose it on the %1 page.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -12142,6 +12182,10 @@ The GPU quota of your Hugging Face account is used up for now.</source>
         <source>profile &quot;%1&quot;</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>anonymous (%1 has no usable token)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MidiModelsSettingsWidget</name>
@@ -12344,6 +12388,10 @@ Nobody: no token is sent and the runs are anonymous.</source>
     </message>
     <message>
         <source>The runtime in %1 did not pass its check (%2) - &quot;Models...&quot; downloads it again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The token entered for the provider &quot;Hugging Face&quot; on that page can be used as well. It goes to a Space only after you choose it here.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -13592,6 +13640,20 @@ The task may not be complete yet. Would you like to continue?</source>
     <message>
         <source>image</source>
         <comment>an attached picture without a name</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Task: None</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(unnamed)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Task: instructions you write once for a recurring job. Choose one, and from then on
+a short request is enough - MidiPilot and connected MCP clients know the rest.
+Applies from the next message.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -16589,6 +16651,43 @@ Tip: keep it short and rule-based. The AI sees this on every turn.</source>
     </message>
     <message>
         <source>Custom</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A profile can also be a task: instructions for a job that comes up again and again. Choose the task in the MidiPilot panel, and from then on a short request is enough. The text may tell the AI to ask you something first.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Applies:</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For the chosen models</source>
+        <extracomment>prompt profile, &quot;Applies: ...&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When I choose it as the task</source>
+        <extracomment>prompt profile, &quot;Applies: ...&quot;</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For the chosen models: added on its own whenever one of them is used.
+When I choose it as the task: added while it is the chosen task, whatever
+the model - for MidiPilot and for connected MCP clients.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turn on FFXIV mode when this task is chosen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Leaving the task does not turn FFXIV mode off again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>(task)</source>
+        <comment>mark behind a prompt profile&apos;s name</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>

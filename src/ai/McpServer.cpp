@@ -2,6 +2,8 @@
 #include "../AppPaths.h"
 #include "ToolDefinitions.h"
 #include "EditorContext.h"
+#include "PromptProfileStore.h"
+#include "TaskInstructions.h"
 
 #ifdef MIDIEDITOR_COLLAB_ENABLED
 #include "../collab/LanLiveSession.h"
@@ -717,6 +719,12 @@ QJsonObject McpServer::handleInitialize(const QJsonObject &params, Session &sess
     result["protocolVersion"] = QString(MCP_PROTOCOL_VERSION);
     result["serverInfo"] = serverInfo;
     result["capabilities"] = capabilities;
+    // Phase 56: the task the user chose. Only named here - clients cut long
+    // instructions; the text comes with get_task_instructions.
+    const QString instructions =
+        TaskInstructions::mcpInitializeInstructions(PromptProfileStore().chosenTask());
+    if (!instructions.isEmpty())
+        result["instructions"] = instructions;
     return result;
 }
 
@@ -820,6 +828,24 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
             result["isError"] = true;
             return result;
         }
+    }
+
+    // Phase 56: the standing instructions of the chosen task - text only, so
+    // neither a document nor the right to edit is needed.
+    if (toolName == TaskInstructions::mcpToolName()) {
+        const QJsonObject toolResult =
+            TaskInstructions::mcpToolResult(PromptProfileStore().chosenTask());
+        session.toolCallCount++;
+        emit toolCalled(session.id, session.clientName, toolName, true, QString());
+        QJsonObject result;
+        QJsonArray content;
+        QJsonObject textContent;
+        textContent["type"] = QString("text");
+        textContent["text"] = QString::fromUtf8(
+            QJsonDocument(toolResult).toJson(QJsonDocument::Compact));
+        content.append(textContent);
+        result["content"] = content;
+        return result;
     }
 
     // The window-level document tools below need no loaded document - opening
@@ -1136,6 +1162,13 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         }, Qt::BlockingQueuedConnection);
     }
 
+    // Phase 56: a client that connected before the task was chosen learns of
+    // it here. Only for MCP - the built-in agent has the text in its prompt.
+    if (toolName == QStringLiteral("get_editor_state") && toolResult.contains(QStringLiteral("state"))) {
+        toolResult["state"] = TaskInstructions::withTaskInState(
+            toolResult.value(QStringLiteral("state")).toObject(), PromptProfileStore().chosenTask());
+    }
+
     session.toolCallCount++;
     // A tool that reports no "success" field at all counts as succeeded (same
     // rule as the isError mapping below).
@@ -1261,7 +1294,8 @@ QJsonObject McpServer::handleResourcesRead(const QJsonObject &params, Session &s
         content["mimeType"] = QString("application/json");
 
         if (target) {
-            QJsonObject state = EditorContext::captureState(target);
+            QJsonObject state = TaskInstructions::withTaskInState(
+                EditorContext::captureState(target), PromptProfileStore().chosenTask());
             content["text"] = QString::fromUtf8(QJsonDocument(state).toJson(QJsonDocument::Compact));
         } else {
             content["text"] = QString("{}");
@@ -1733,6 +1767,11 @@ QJsonArray McpServer::convertToolSchemas() {
         t["inputSchema"] = schema;
         mcpTools.append(t);
     }
+
+    // Phase 56: MCP's own as well - the built-in agent gets the task's text
+    // with its system prompt. Always listed, so choosing a task does not have
+    // to change the tool list.
+    mcpTools.append(TaskInstructions::mcpToolSchema());
 
     // with them come the tools that report on a job that is still running and
     // stop one (both are answered before the listed-tool check, see

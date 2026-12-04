@@ -672,6 +672,14 @@
         <source>Gemini ended without output (finishReason=%1) (the model returned no text and no tool call — try rephrasing the prompt)</source>
         <translation>Gemini s&apos;est arrêté sans sortie (finishReason=%1) (le modèle n&apos;a renvoyé ni texte ni appel d&apos;outil — essayez de reformuler le prompt)</translation>
     </message>
+    <message>
+        <source>Your Hugging Face credits are used up (HTTP 402). Wait until the next month&apos;s free credits arrive, or add credits at %1</source>
+        <translation>Vos crédits Hugging Face sont épuisés (HTTP 402). Attendez l&apos;arrivée des crédits gratuits du mois prochain ou ajoutez des crédits sur %1</translation>
+    </message>
+    <message>
+        <source>Hugging Face refused the access token (HTTP 403). It needs the permission &quot;Make calls to Inference Providers&quot;. Edit the token at %1 and try again.</source>
+        <translation>Hugging Face a refusé le jeton d&apos;accès (HTTP 403). Il lui faut l&apos;autorisation « Make calls to Inference Providers ». Modifiez le jeton sur %1 et réessayez.</translation>
+    </message>
 </context>
 <context>
     <name>AiSettingsWidget</name>
@@ -1404,6 +1412,40 @@ Collez-le dans le fichier de configuration MCP de votre client.</translation>
     <message>
         <source>(enter model name)</source>
         <translation>(saisissez un nom de modèle)</translation>
+    </message>
+    <message>
+        <source>Enter a Hugging Face access token. Create one at %1 and give it the permission &quot;Make calls to Inference Providers&quot;.</source>
+        <translation>Saisissez un jeton d&apos;accès Hugging Face. Créez-en un sur %1 et donnez-lui l&apos;autorisation « Make calls to Inference Providers ».</translation>
+    </message>
+    <message>
+        <source>Task:</source>
+        <translation>Tâche :</translation>
+    </message>
+    <message>
+        <source>Instructions you write once for a recurring job. Choose a task, and from then on a
+short request is enough - MidiPilot and connected MCP clients know the rest.
+Tasks are written in the prompt profiles.</source>
+        <translation>Des instructions que vous écrivez une seule fois pour un travail récurrent. Choisissez une tâche, et
+une courte demande suffira ensuite - MidiPilot et les clients MCP connectés savent le reste.
+Les tâches s&apos;écrivent dans les profils de prompt.</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <comment>task</comment>
+        <extracomment>no task chosen</extracomment>
+        <translation>Aucune</translation>
+    </message>
+    <message>
+        <source>(unnamed)</source>
+        <translation>(sans nom)</translation>
+    </message>
+    <message>
+        <source>The MIDI models (MidiCreator, Song Plan) run on the Spaces with the token entered below - chosen on the %1 page.</source>
+        <translation>Les modèles MIDI (MidiCreator, Song Plan) s&apos;exécutent sur les Spaces avec le token saisi ci-dessous - choisi sur la page %1.</translation>
+    </message>
+    <message>
+        <source>The MIDI models (MidiCreator, Song Plan) can run on the Spaces with the token entered below: choose it on the %1 page.</source>
+        <translation>Les modèles MIDI (MidiCreator, Song Plan) peuvent s&apos;exécuter sur les Spaces avec le token saisi ci-dessous : choisissez-le sur la page %1.</translation>
     </message>
 </context>
 <context>
@@ -12391,6 +12433,10 @@ Le quota GPU de votre compte Hugging Face est épuisé pour le moment.</translat
         <source>profile &quot;%1&quot;</source>
         <translation>profil «&#xa0;%1&#xa0;»</translation>
     </message>
+    <message>
+        <source>anonymous (%1 has no usable token)</source>
+        <translation>anonyme (%1 n&apos;a pas de token utilisable)</translation>
+    </message>
 </context>
 <context>
     <name>MidiModelsSettingsWidget</name>
@@ -12595,6 +12641,10 @@ Personne&#xa0;: aucun token n&apos;est envoyé et les exécutions sont anonymes.
     <message>
         <source>The runtime in %1 did not pass its check (%2) - &quot;Models...&quot; downloads it again.</source>
         <translation>Le runtime dans %1 n&apos;a pas réussi sa vérification (%2) - «&#xa0;Modèles...&#xa0;» le télécharge de nouveau.</translation>
+    </message>
+    <message>
+        <source>The token entered for the provider &quot;Hugging Face&quot; on that page can be used as well. It goes to a Space only after you choose it here.</source>
+        <translation>Le token saisi pour le fournisseur « Hugging Face » sur cette page peut aussi être utilisé. Il n&apos;est envoyé à un Space qu&apos;après que vous l&apos;avez choisi ici.</translation>
     </message>
 </context>
 <context>
@@ -13869,6 +13919,22 @@ La tâche n&apos;est peut-être pas encore terminée. Voulez-vous continuer&#xa0
         <source>image</source>
         <comment>an attached picture without a name</comment>
         <translation>image</translation>
+    </message>
+    <message>
+        <source>Task: None</source>
+        <translation>Tâche : aucune</translation>
+    </message>
+    <message>
+        <source>(unnamed)</source>
+        <translation>(sans nom)</translation>
+    </message>
+    <message>
+        <source>Task: instructions you write once for a recurring job. Choose one, and from then on
+a short request is enough - MidiPilot and connected MCP clients know the rest.
+Applies from the next message.</source>
+        <translation>Tâche : des instructions que vous écrivez une seule fois pour un travail récurrent. Choisissez-en
+une, et une courte demande suffira ensuite - MidiPilot et les clients MCP connectés savent le reste.
+S&apos;applique dès le message suivant.</translation>
     </message>
 </context>
 <context>
@@ -16915,6 +16981,45 @@ Astuce&#xa0;: restez bref et fondé sur des règles. L&apos;IA le voit à chaque
     <message>
         <source>Custom</source>
         <translation>Personnalisé</translation>
+    </message>
+    <message>
+        <source>A profile can also be a task: instructions for a job that comes up again and again. Choose the task in the MidiPilot panel, and from then on a short request is enough. The text may tell the AI to ask you something first.</source>
+        <translation>Un profil peut aussi être une tâche : des instructions pour un travail qui revient sans cesse. Choisissez la tâche dans le panneau MidiPilot, et une courte demande suffira ensuite. Le texte peut demander à l&apos;IA de vous poser d&apos;abord une question.</translation>
+    </message>
+    <message>
+        <source>Applies:</source>
+        <translation>S&apos;applique :</translation>
+    </message>
+    <message>
+        <source>For the chosen models</source>
+        <extracomment>prompt profile, &quot;Applies: ...&quot;</extracomment>
+        <translation>Pour les modèles choisis</translation>
+    </message>
+    <message>
+        <source>When I choose it as the task</source>
+        <extracomment>prompt profile, &quot;Applies: ...&quot;</extracomment>
+        <translation>Quand je le choisis comme tâche</translation>
+    </message>
+    <message>
+        <source>For the chosen models: added on its own whenever one of them is used.
+When I choose it as the task: added while it is the chosen task, whatever
+the model - for MidiPilot and for connected MCP clients.</source>
+        <translation>Pour les modèles choisis : ajouté automatiquement dès que l&apos;un d&apos;eux est utilisé.
+Quand je le choisis comme tâche : ajouté tant que c&apos;est la tâche choisie, quel que soit
+le modèle - pour MidiPilot et pour les clients MCP connectés.</translation>
+    </message>
+    <message>
+        <source>Turn on FFXIV mode when this task is chosen</source>
+        <translation>Activer le mode FFXIV quand cette tâche est choisie</translation>
+    </message>
+    <message>
+        <source>Leaving the task does not turn FFXIV mode off again.</source>
+        <translation>Quitter la tâche ne désactive pas le mode FFXIV.</translation>
+    </message>
+    <message>
+        <source>(task)</source>
+        <comment>mark behind a prompt profile&apos;s name</comment>
+        <translation>(tâche)</translation>
     </message>
 </context>
 <context>

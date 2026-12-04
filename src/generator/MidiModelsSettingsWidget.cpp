@@ -9,6 +9,7 @@
 #include "NativeRuntime.h"
 
 #include "../AppPaths.h"
+#include "../ai/HuggingFace.h"
 #include "../gui/AiSettingsWidget.h"
 #include "../gui/SettingsDialog.h"
 
@@ -33,6 +34,9 @@
 #include <QVBoxLayout>
 
 namespace {
+
+// The account list's entry for the token of MidiPilot's Hugging Face provider.
+constexpr int kProviderTokenRole = Qt::UserRole + 1;
 
 QString settingsKey(const char *name) {
     return QStringLiteral("Generator/") + QLatin1String(name);
@@ -108,6 +112,7 @@ QString MidiModelsSettings::storedSignature() {
         parts << s->value(settingsKey(key)).toString();
     }
     parts << GeneratorAccount::sharedProfile();   // the profile's name, not its token
+    parts << (GeneratorAccount::providerShared() ? QStringLiteral("provider") : QString());
     return parts.join(QLatin1Char('\n'));
 }
 
@@ -178,6 +183,11 @@ QString MidiModelsSettings::serversText() {
 }
 
 QString MidiModelsSettings::accountText() {
+    if (GeneratorAccount::providerShared()) {
+        return GeneratorAccount::hasProviderToken()
+            ? HuggingFace::displayName()
+            : tr("anonymous (%1 has no usable token)").arg(HuggingFace::displayName());
+    }
     const QString shared = GeneratorAccount::sharedProfile();
     if (shared.isEmpty()) {
         return tr("anonymous");
@@ -295,6 +305,10 @@ MidiModelsSettingsWidget::MidiModelsSettingsWidget(QWidget *parent)
                                      "with hf_."),
                                   section),
                         row++, 0, 1, 2);
+        grid->addWidget(helpLabel(tr("The token entered for the provider \"Hugging Face\" on that page can be used "
+                                     "as well. It goes to a Space only after you choose it here."),
+                                  section),
+                        row++, 0, 1, 2);
         grid->addWidget(new QLabel(tr("Use the token of:"), section), row, 0);
         _account = new QComboBox(section);
         _account->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
@@ -318,7 +332,11 @@ MidiModelsSettingsWidget::MidiModelsSettingsWidget(QWidget *parent)
         outer->addWidget(section);
 
         connect(_account, qOverload<int>(&QComboBox::currentIndexChanged), this, [this]() {
-            GeneratorAccount::setSharedProfile(_account->currentData().toString());
+            if (_account->currentData(kProviderTokenRole).toBool()) {
+                GeneratorAccount::shareProvider();
+            } else {
+                GeneratorAccount::setSharedProfile(_account->currentData().toString());
+            }
             // a running job keeps its token; the next start reads it again
             GeneratorService::instance()->reloadSettings();
             notifyTabs();
@@ -579,6 +597,18 @@ void MidiModelsSettingsWidget::fillAccounts() {
     const QSignalBlocker block(_account);
     _account->clear();
     _account->addItem(tr("Nobody (anonymous runs)"), QString());
+    // The provider entry is marked by a role of its own: its data stays empty,
+    // so no profile name can be mistaken for it.
+    const bool providerToken = GeneratorAccount::hasProviderToken();
+    const bool providerShared = GeneratorAccount::providerShared();
+    int providerIndex = -1;
+    if (providerToken || providerShared) {
+        providerIndex = _account->count();
+        _account->addItem(providerToken ? HuggingFace::displayName()
+                                        : tr("%1 (no usable Hugging Face token)").arg(HuggingFace::displayName()),
+                          QString());
+        _account->setItemData(providerIndex, true, kProviderTokenRole);
+    }
     for (const QString &name : candidates) {
         _account->addItem(name, name);
     }
@@ -588,9 +618,9 @@ void MidiModelsSettingsWidget::fillAccounts() {
         // the choice would be gone without a word at the next change.
         _account->addItem(tr("%1 (no usable Hugging Face token)").arg(shared), shared);
     }
-    const int index = _account->findData(shared);
+    const int index = providerShared ? providerIndex : _account->findData(shared);
     _account->setCurrentIndex(index < 0 ? 0 : index);
-    _accountHint->setVisible(candidates.isEmpty());
+    _accountHint->setVisible(candidates.isEmpty() && !providerToken);
 }
 
 void MidiModelsSettingsWidget::updateDevice() {

@@ -315,8 +315,8 @@ everywhere. Without a token the <code>headers</code> block is simply absent.
 All 32 core tools from MidiEditor AI&rsquo;s built-in MidiPilot are exposed via MCP - including the
 document tools <code>list_documents</code>, <code>get_document_overview</code> and
 <code>import_tracks_from_document</code> and the file tools that create, open, save and close
-documents - plus MCP&rsquo;s own <code>switch_document</code>, and the six FFXIV tools below when
-FFXIV mode is on. The AI client discovers them automatically via <code>tools/list</code>. A client
+documents - plus MCP&rsquo;s own <code>switch_document</code> and <code>get_task_instructions</code>, and
+the six FFXIV tools below when FFXIV mode is on. The AI client discovers them automatically via <code>tools/list</code>. A client
 that keeps its own copy of the tool list refreshes it by calling <code>tools/list</code> again after
 FFXIV mode was switched.
 </p>
@@ -341,7 +341,8 @@ session at whichever document is currently active, or use <code>list_documents</
 
 <table>
     <tr><th>Tool</th><th>Description</th></tr>
-    <tr><td><code>get_editor_state</code></td><td>Get file info, tracks, cursor position, tempo, time signature, and the selected-event count</td></tr>
+    <tr><td><code>get_editor_state</code></td><td>Get file info, tracks, cursor position, tempo, time signature, and the selected-event count; names the chosen <a href="#tasks">task</a></td></tr>
+    <tr><td><code>get_task_instructions</code></td><td>Read the name and the full text of the <a href="#tasks">task</a> chosen in the editor, or that none is chosen</td></tr>
     <tr><td><code>get_track_info</code></td><td>Get details about a specific track: name, assigned channel, total event count, and how many of those are notes</td></tr>
     <tr><td><code>query_events</code></td><td>Query MIDI events in a tick range on a track; opt. <code>types</code> reads only some kinds (<code>note</code>, <code>cc</code>, <code>pitch_bend</code>, <code>program_change</code>)</td></tr>
     <tr><td><code>get_timing_map</code></td><td>The complete timing data with exact values: <code>ticksPerQuarter</code>, every tempo change as <code>microsecondsPerQuarter</code> (plus the derived BPM and its time in ms), every time signature and key signature, and marker/text/cue events with their ticks; lyrics are counted</td></tr>
@@ -460,6 +461,28 @@ Some of these jobs take minutes. A tool that is not finished after 45 seconds an
 own time limit ended a call can pick the job up again the same way, in the same session: a job is
 reported only to the MCP session that started it, and the jobs of a session the client ends are
 stopped.
+</p>
+
+<hr>
+
+<h2 id="tasks">Tasks: Standing Instructions</h2>
+
+<p>
+A <a href="midipilot-settings.html#tasks">task</a> is a prompt you write once for a recurring job and then
+choose in the editor. It counts for connected MCP clients as well, so a short request is enough there too:
+</p>
+
+<ul>
+    <li>When a client connects, the server's answer to <code>initialize</code> names the chosen task and
+        asks the client to call <code>get_task_instructions</code> before it starts.</li>
+    <li><code>get_task_instructions</code> returns the text as you wrote it.</li>
+    <li><code>get_editor_state</code> and the resource <code>midi://state</code> name the task too, so a
+        client that was connected before you chose it finds out.</li>
+</ul>
+
+<p>
+Choose the task in the MidiPilot panel or under <b>Settings &rarr; MidiPilot AI &rarr; Task</b>. This works
+without an AI provider set up in the editor.
 </p>
 
 <hr>

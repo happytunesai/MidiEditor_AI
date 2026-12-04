@@ -572,6 +572,11 @@ private:
     QPushButton *_sendButton;
     QPushButton *_stopButton;
     QComboBox *_modeCombo;
+    /// Phase 56: the task profile chosen for the whole editor. The item data
+    /// is the profile's id; "" is None.
+    QComboBox *_taskCombo = nullptr;
+    void refillTaskCombo();
+    void onTaskActivated(int index);
     QLabel *_tokenLabel;
 
     // Phase 52: attachments of the message being composed. The chip row sits

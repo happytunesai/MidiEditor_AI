@@ -40,6 +40,7 @@
 #include "../ai/ChatGptAuth.h"
 #include "../ai/ChatGptCredentials.h"
 #include "../ai/EditorContext.h"
+#include "../ai/HuggingFace.h"
 #include "../ai/McpServer.h"
 #include "../ai/ModelFavorites.h"
 #include "../ai/ModelListCache.h"
@@ -62,6 +63,7 @@ QString fixedProviderName(const QString &id) {
     if (id == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
     if (id == QLatin1String("gemini")) return QStringLiteral("Google Gemini");
     if (id == QLatin1String("anthropic")) return QStringLiteral("Anthropic Claude");
+    if (HuggingFace::isProvider(id)) return HuggingFace::displayName();
     if (id == QLatin1String("ollama")) return QStringLiteral("Ollama (local)");
     if (id == QLatin1String(kCustomProvider)) return QStringLiteral("Custom");
     return QString();
@@ -165,7 +167,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // Provider selection
     layout->addWidget(new QLabel(tr("Provider:")), row, 0);
     _providerCombo = new QComboBox(this);
-    for (const char *id : {"openai", "openrouter", "gemini", "anthropic", "ollama", "custom"}) {
+    for (const char *id : {"openai", "openrouter", "gemini", "anthropic", "huggingface", "ollama", "custom"}) {
         _providerCombo->addItem(fixedProviderLabel(QLatin1String(id)), QLatin1String(id));
     }
     _providerCombo->setToolTip(
@@ -285,6 +287,22 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(_toggleKeyButton, row, 2);
     row++;
 
+    // Where the Hugging Face token comes from; shown for that provider only
+    // (updateKeyFieldHint).
+    _huggingFaceHint = new QLabel(this);
+    _huggingFaceHint->setWordWrap(true);
+    _huggingFaceHint->setTextFormat(Qt::RichText);
+    _huggingFaceHint->setOpenExternalLinks(true);
+    _huggingFaceHint->setStyleSheet("color: gray; font-size: 11px;");
+    _huggingFaceHint->setText(
+        tr("Enter a Hugging Face access token. Create one at %1 and give it the permission "
+           "\"Make calls to Inference Providers\".")
+            .arg(QStringLiteral("<a href=\"%1\">huggingface.co/settings/tokens</a>")
+                     .arg(HuggingFace::tokenPageUrl())));
+    _huggingFaceHint->setVisible(HuggingFace::isProvider(currentProvider));
+    layout->addWidget(_huggingFaceHint, row, 1, 1, 2);
+    row++;
+
     // Model selection
     layout->addWidget(new QLabel(tr("Model:")), row, 0);
     _modelCombo = new QComboBox(this);
@@ -351,8 +369,30 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         PromptProfileStore store;
         PromptProfilesDialog dlg(&store, this);
         dlg.exec();
+        refillTaskCombo(_taskCombo->currentData().toString());
     });
     layout->addWidget(promptBtn, row, 1, 1, 2);
+    row++;
+
+    // Phase 56: the same choice as in the MidiPilot panel.
+    layout->addWidget(new QLabel(tr("Task:")), row, 0);
+    _taskCombo = new QComboBox(this);
+    _taskCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _taskCombo->setMinimumContentsLength(12);
+    _taskCombo->setToolTip(tr("Instructions you write once for a recurring job. Choose a task, and from then on a\n"
+                              "short request is enough - MidiPilot and connected MCP clients know the rest.\n"
+                              "Tasks are written in the prompt profiles."));
+    refillTaskCombo(PromptProfileStore().chosenTask().id);
+    connect(_taskCombo, QOverload<int>::of(&QComboBox::activated), this, [this]() {
+        // Shown at once, because OK writes this page's FFXIV box as well
+        const QString id = _taskCombo->currentData().toString();
+        const QList<PromptProfile> tasks = PromptProfileStore().tasks();
+        for (const PromptProfile &task : tasks) {
+            if (task.id == id && task.taskFfxivMode)
+                _ffxivCheck->setChecked(true);
+        }
+    });
+    layout->addWidget(_taskCombo, row, 1, 1, 2);
     row++;
 
     // Models status label (e.g. "updated 2 days ago" / "never refreshed")
@@ -806,6 +846,17 @@ void AiSettingsWidget::updateMcpStatus() {
     }
 }
 
+void AiSettingsWidget::refillTaskCombo(const QString &selectId) {
+    _taskCombo->clear();
+    //: no task chosen
+    _taskCombo->addItem(tr("None", "task"), QString());
+    const QList<PromptProfile> tasks = PromptProfileStore().tasks();
+    for (const PromptProfile &task : tasks)
+        _taskCombo->addItem(task.name.isEmpty() ? tr("(unnamed)") : task.name, task.id);
+    // A task that was deleted or disabled meanwhile: back to None
+    _taskCombo->setCurrentIndex(qMax(0, _taskCombo->findData(selectId)));
+}
+
 bool AiSettingsWidget::accept() {
     // "chatgpt" when the OpenAI entry is on "ChatGPT plan". The key field is
     // empty in that mode (storedKeyForProvider), so AI/api_key below becomes
@@ -871,6 +922,14 @@ bool AiSettingsWidget::accept() {
     _settings->setValue(AgentStepLimit::enabledKey(), _agentLimitStepsCheck->isChecked());
     _settings->setValue(AgentStepLimit::stepsKey(), _agentMaxStepsSpin->value());
     _settings->setValue("AI/existing_file_save", _existingFileSaveCombo->currentData().toString());
+    // Before the FFXIV box: choosing a task can turn the mode on, and the box on
+    // this page has the last word.
+    {
+        PromptProfileStore profiles;
+        const QString task = _taskCombo->currentData().toString();
+        if (task != profiles.chosenTask().id)
+            profiles.setChosenTask(task);
+    }
     _settings->setValue("AI/ffxiv_mode", _ffxivCheck->isChecked());
     // Automatic keeps the last chosen step in AI/max_token_limit.
     const int tokenLimit = _tokenLimitCombo->currentData().toInt();
@@ -1014,6 +1073,11 @@ void AiSettingsWidget::onProviderChanged(int /*index*/) {
     // directly (no signal follows it), so the settle has to happen here.
     updateProviderProfileSelection();
     updatePlanModeUi();
+    // The Hugging Face list is public, so the first visit can load it at once.
+    // Not from the constructor: the page is not shown yet.
+    if (HuggingFace::isProvider(provider) && isVisible()
+        && ModelListCache::models(provider).isEmpty())
+        onRefreshModels();
 }
 
 void AiSettingsWidget::onAuthModeChanged()
@@ -1276,6 +1340,7 @@ void AiSettingsWidget::applyProviderSwitch(const QString &provider,
         {"openrouter", "https://openrouter.ai/api/v1"},
         {"gemini",     "https://generativelanguage.googleapis.com/v1beta/openai"},
         {"anthropic",  "https://api.anthropic.com/v1"},
+        {HuggingFace::providerId(), HuggingFace::apiBaseUrl()},
         {"ollama",     "http://localhost:11434/v1"},
         // Plan mode: fixed and read-only (the row is hidden). Plan requests
         // are pinned to ChatGpt::apiBaseUrl() in the client regardless.
@@ -1316,7 +1381,7 @@ void AiSettingsWidget::applyProviderSwitch(const QString &provider,
         const QString cur = _baseUrlEdit->text().trimmed();
         if (cur.isEmpty() || defaultUrls.value("openai") == cur ||
             defaultUrls.value("openrouter") == cur || defaultUrls.value("gemini") == cur ||
-            defaultUrls.value("anthropic") == cur)
+            defaultUrls.value("anthropic") == cur || HuggingFace::apiBaseUrl() == cur)
             _baseUrlEdit->setText(defaultUrls.value("ollama"));
         _baseUrlEdit->setReadOnly(false);
     } else {
@@ -1443,6 +1508,9 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
         addModel("Claude Sonnet 5.5", "claude-sonnet-5-5");
         addModel("Claude Haiku 5.5", "claude-haiku-5-5");
         addModel("Claude Fable 5.2", "claude-fable-5-2");
+    } else if (HuggingFace::isProvider(provider)) {
+        for (const QString &id : HuggingFace::builtInModels())
+            addModel(id, id);
     } else if (AiProviderIds::isChatGpt(provider)) {
         // Never a built-in list: which models a plan offers comes only from
         // the plan itself (GET /v1/models). An id-less placeholder is an
@@ -1494,7 +1562,7 @@ void AiSettingsWidget::updateTokenLimitHint()
         _tokenLimitHint->setText(tr("Not used with the ChatGPT plan"));
         return;
     }
-    const int ceiling = AiClient::outputTokenCeilingForModel(currentModelId());
+    const int ceiling = AiClient::outputTokenCeilingForModel(currentModelId(), currentProviderId());
     if (ceiling <= 0) {
         _tokenLimitHint->clear();
         return;
@@ -1747,9 +1815,13 @@ void AiSettingsWidget::updateKeyFieldHint()
     QString provider = _providerCombo ? currentProviderId() : QString();
     if (provider.isEmpty())
         provider = _lastProvider;
+    if (_huggingFaceHint)
+        _huggingFaceHint->setVisible(HuggingFace::isProvider(provider));
     if (AiProviderIds::isChatGpt(provider)) {
         // Hidden in plan mode; the placeholder only matters if it ever shows.
         _apiKeyEdit->setPlaceholderText(tr("(not used with the ChatGPT plan)"));
+    } else if (HuggingFace::isProvider(provider)) {
+        _apiKeyEdit->setPlaceholderText(QStringLiteral("hf_..."));
     } else if (AiClient::providerRequiresKey(provider, _baseUrlEdit->text().trimmed())) {
         _apiKeyEdit->setPlaceholderText(QStringLiteral("sk-..."));
     } else if (provider == QStringLiteral("ollama")) {
@@ -1991,11 +2063,22 @@ void AiSettingsWidget::updateCreatorShare()
     bool ok = false;
     const ProviderProfileStore::Profile p =
         name.isEmpty() ? ProviderProfileStore::Profile() : ProviderProfileStore::load(name, &ok);
-    const bool eligible = ok && GeneratorAccount::canShare(p.baseUrl);
+    // The plain Hugging Face entry keeps a token of its own that can be shared.
+    const bool plainEntry = name.isEmpty() && HuggingFace::isProvider(currentProviderId());
+    const bool eligible = plainEntry || (ok && GeneratorAccount::canShare(p.baseUrl));
     _creatorShareHint->setVisible(eligible);
     if (!eligible)
         return;
     const QString page = QStringLiteral("<a href=\"midi-models\">%1</a>").arg(tr("MIDI Models"));
+    if (plainEntry) {
+        _creatorShareHint->setText(
+            GeneratorAccount::providerShared()
+                ? tr("The MIDI models (MidiCreator, Song Plan) run on the Spaces with the token entered "
+                     "below - chosen on the %1 page.").arg(page)
+                : tr("The MIDI models (MidiCreator, Song Plan) can run on the Spaces with the token "
+                     "entered below: choose it on the %1 page.").arg(page));
+        return;
+    }
     _creatorShareHint->setText(
         GeneratorAccount::sharedProfile() == name
             ? tr("The MIDI models (MidiCreator, Song Plan) run on the Spaces with this profile's "

@@ -189,6 +189,12 @@ public:
     bool isGeminiThinkingModel() const;
 
     /**
+     * \brief True when the effort picker has an effect: a reasoning model, or
+     *        a Hugging Face model whose list entry names reasoning levels.
+     */
+    bool takesReasoningEffort() const;
+
+    /**
      * \brief Tests the API connection with a simple request.
      */
     void testConnection();
@@ -368,10 +374,19 @@ public:
         /**
         * \brief The most output tokens \a model can write in one answer, or 0
         *        when unknown: the refreshed model list when it states one
-        *        (Anthropic, Gemini, OpenRouter), else \ref
-        *        outputTokenCeilingFromId.
+        *        (Anthropic, Gemini, OpenRouter, and Hugging Face when it is the
+        *        given \a provider), else \ref outputTokenCeilingFromId.
         */
-        static int outputTokenCeilingForModel(const QString &model);
+        static int outputTokenCeilingForModel(const QString &model,
+                                              const QString &provider = QString());
+
+        /**
+        * \brief The error for an HTTP status that means something specific at
+        *        Hugging Face: 402 (the credits are used up) and 403 (the token
+        *        lacks the "Inference Providers" permission). Both are terminal.
+        *        Empty for every other status and every other provider.
+        */
+        static AiError huggingFaceHttpError(const QString &provider, int status);
 
         /**
         * \brief The same limit from the model id alone (Claude by family and

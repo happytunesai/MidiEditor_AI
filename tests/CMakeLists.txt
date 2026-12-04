@@ -832,6 +832,7 @@ endif()
 add_executable(test_prompt_profiles
     test_prompt_profiles.cpp
     ../src/ai/PromptProfileStore.cpp
+    ../src/ai/TaskInstructions.cpp # Phase 56: prompt composition + what MCP clients get
     ../src/AppPaths.cpp # v2.2 review: PromptProfileStore routes through the seam
 )
 target_include_directories(test_prompt_profiles PRIVATE ../src/ai)

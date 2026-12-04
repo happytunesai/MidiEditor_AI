@@ -237,6 +237,51 @@ private slots:
         s->clear();
     }
 
+    // The token of MidiPilot's "Hugging Face" provider is one more choice for
+    // the runs - and only a choice: entering it hands it to nobody.
+    void account_providerTokenOnlyWhenChosen() {
+        auto s = AppPaths::settings();
+        s->clear();
+        QVERIFY(!GeneratorAccount::hasProviderToken());
+        s->setValue(QStringLiteral("AI/provider"), QStringLiteral("huggingface"));
+        s->setValue(QStringLiteral("AI/api_key"), QStringLiteral("hf_pilot"));
+        s->setValue(QStringLiteral("AI/api_key/huggingface"), QStringLiteral("hf_pilot"));
+        QVERIFY(GeneratorAccount::hasProviderToken());
+        QVERIFY(!GeneratorAccount::providerShared());
+        QString source = QStringLiteral("x");
+        QVERIFY(GeneratorAccount::token(&source).isEmpty());
+        QCOMPARE(source, QStringLiteral("x"));
+
+        GeneratorAccount::shareProvider();
+        QVERIFY(GeneratorAccount::providerShared());
+        QCOMPARE(GeneratorAccount::token(&source), QStringLiteral("hf_pilot"));
+        QCOMPARE(source, QStringLiteral("Hugging Face"));
+        // not a Hugging Face token: nothing is sent, the choice stays
+        s->setValue(QStringLiteral("AI/api_key/huggingface"), QStringLiteral("sk-other"));
+        QVERIFY(!GeneratorAccount::hasProviderToken());
+        QVERIFY(GeneratorAccount::token().isEmpty());
+        QVERIFY(GeneratorAccount::providerShared());
+        s->setValue(QStringLiteral("AI/api_key/huggingface"), QStringLiteral("hf_pilot"));
+
+        // one choice at a time: a profile replaces the provider and back
+        ProviderProfileStore::Profile p;
+        p.name = QStringLiteral("hf a");
+        p.provider = QStringLiteral("custom");
+        p.baseUrl = QStringLiteral("https://router.huggingface.co/v1");
+        QVERIFY(ProviderProfileStore::save(p, QStringLiteral("hf_aaa")));
+        GeneratorAccount::setSharedProfile(QStringLiteral("hf a"));
+        QVERIFY(!GeneratorAccount::providerShared());
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_aaa"));
+        GeneratorAccount::shareProvider();
+        QVERIFY(GeneratorAccount::sharedProfile().isEmpty());
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_pilot"));
+        // "Nobody" ends either choice
+        GeneratorAccount::setSharedProfile(QString());
+        QVERIFY(!GeneratorAccount::providerShared());
+        QVERIFY(GeneratorAccount::token().isEmpty());
+        s->clear();
+    }
+
     void normalizeKey() {
         QCOMPARE(GeneratorTools::normalizeKey("Bb"), flat("B"));
         QCOMPARE(GeneratorTools::normalizeKey("bb"), flat("B"));

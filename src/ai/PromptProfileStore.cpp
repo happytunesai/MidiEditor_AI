@@ -11,8 +11,10 @@ constexpr const char *kRoot          = "AI/prompt_profiles/";
 constexpr const char *kOrderKey      = "AI/prompt_profiles/order";
 constexpr const char *kBuiltinSeeded = "AI/prompt_profiles/builtins_seeded";
 constexpr const char *kBuiltinVersion = "AI/prompt_profiles/builtins_version";
-constexpr const char *kCurrentBuiltinVersion = "2026-04-25.gpt55-toolargs-v3";
+constexpr const char *kCurrentBuiltinVersion = "2026-12-04.ffxiv-octet-v1";
 constexpr const char *kBuiltinIdGpt55 = "builtin.gpt55_decisive";
+constexpr const char *kBuiltinIdFfxivOctet = "builtin.ffxiv_octet";
+constexpr const char *kChosenTaskKey = "AI/task_profile";
 
 // Phase 45 / PORTABLE-SPLIT-001: through AppPaths (the old function-static
 // hard-wired the registry, so portable installs forked profiles per machine).
@@ -67,7 +69,46 @@ PromptProfile makeGpt55Decisive()
     };
     return p;
 }
+
+// The example task. It names no rule of its own: the FFXIV guide holds them
+// (EditorContext::ffxivContext, for MCP clients midi://ffxiv-guide).
+PromptProfile makeFfxivOctet()
+{
+    PromptProfile p;
+    p.id = QString::fromLatin1(kBuiltinIdFfxivOctet);
+    p.name = QStringLiteral("FFXIV Octet");
+    p.system = QStringLiteral(
+        "Arrange the music for a Final Fantasy XIV bard ensemble.\n"
+        "\n"
+        "1. ASK FIRST. Before the first change, ask in one short message for whatever the user\n"
+        "   has not said yet:\n"
+        "   - How many players (1-8)?\n"
+        "   - Which instruments, or is that your choice?\n"
+        "   - What matters most: the melody, a full sound, or the drums?\n"
+        "   Add a suggestion that fits the piece, so that \"you choose\" is a complete answer:\n"
+        "   8 players unless the music needs fewer, the instruments you would pick, melody first.\n"
+        "   Do not ask again for later changes to the same arrangement.\n"
+        "2. ARRANGE. Follow the FFXIV guide: its rules, its instrument names and its order of work\n"
+        "   (MCP clients read the resource midi://ffxiv-guide first). One track per player. Give\n"
+        "   the melody to a clear lead, share bass, chords and drums among the others, and leave no\n"
+        "   player silent for long.\n"
+        "   Work in the open document. Only when the user wants to keep the original, save a copy\n"
+        "   before the first change (save_document_as) or write into new tracks, as they prefer.\n"
+        "3. CHECK. Run the playability check (validate_ffxiv) and analyze_voice_load, repair what\n"
+        "   they report and check again.\n"
+        "4. REPORT in a few lines: who plays what, and what had to be left out or simplified.\n");
+    p.builtin = true;
+    p.task = true;
+    p.taskFfxivMode = true;
+    return p;
+}
 } // namespace
+
+PromptProfileNotifier *PromptProfileNotifier::instance()
+{
+    static PromptProfileNotifier notifier;
+    return &notifier;
+}
 
 PromptProfileStore::PromptProfileStore(QObject *parent)
     : QObject(parent)
@@ -127,6 +168,9 @@ PromptProfile PromptProfileStore::loadProfile(const QString &id) const
         settings()->value(idKey(id, QStringLiteral("disallowPitchBend")), false).toBool();
     p.models =
         settings()->value(idKey(id, QStringLiteral("models"))).toStringList();
+    p.task = settings()->value(idKey(id, QStringLiteral("task")), false).toBool();
+    p.taskFfxivMode =
+        settings()->value(idKey(id, QStringLiteral("task_ffxiv_mode")), false).toBool();
     return p;
 }
 
@@ -141,6 +185,8 @@ void PromptProfileStore::saveProfile(const PromptProfile &p) const
     settings()->setValue(idKey(p.id, QStringLiteral("disallowPitchBend")),
                           p.disallowPitchBend);
     settings()->setValue(idKey(p.id, QStringLiteral("models")), p.models);
+    settings()->setValue(idKey(p.id, QStringLiteral("task")), p.task);
+    settings()->setValue(idKey(p.id, QStringLiteral("task_ffxiv_mode")), p.taskFfxivMode);
 }
 
 void PromptProfileStore::ensureBuiltinsSeeded(bool force)
@@ -151,17 +197,18 @@ void PromptProfileStore::ensureBuiltinsSeeded(bool force)
     if (!force && seeded && version == QString::fromLatin1(kCurrentBuiltinVersion))
         return;
 
-    const PromptProfile bi = makeGpt55Decisive();
-
-    // Preserve user's enabled state if the built-in already exists.
-    bool existedEnabled = s->value(idKey(bi.id, QStringLiteral("enabled")), true).toBool();
-    PromptProfile p = bi;
-    p.enabled = existedEnabled;
-    saveProfile(p);
-
     QStringList order = persistedOrder();
-    if (!order.contains(bi.id))
-        order.prepend(bi.id);
+    int position = 0;
+    const QList<PromptProfile> builtins{makeGpt55Decisive(), makeFfxivOctet()};
+    for (PromptProfile p : builtins) {
+        // Preserve user's enabled state if the built-in already exists.
+        p.enabled = s->value(idKey(p.id, QStringLiteral("enabled")), true).toBool();
+        saveProfile(p);
+
+        if (!order.contains(p.id))
+            order.insert(position, p.id);
+        position = int(order.indexOf(p.id)) + 1;
+    }
     persistOrder(order);
 
     s->setValue(QString::fromLatin1(kBuiltinSeeded), true);
@@ -201,7 +248,7 @@ PromptProfile PromptProfileStore::resolveForModel(const QString &provider,
     const QList<PromptProfile> all = profiles();
     auto firstMatch = [&all](const QString &key) -> PromptProfile {
         for (const PromptProfile &p : all) {
-            if (!p.enabled)
+            if (!p.enabled || p.task)
                 continue;
             for (const QString &pat : p.models) {
                 if (patternMatches(pat, key))
@@ -243,6 +290,46 @@ QString PromptProfileStore::resolvePromptForModel(const QString &provider,
     return defaultPrompt;
 }
 
+QList<PromptProfile> PromptProfileStore::tasks() const
+{
+    QList<PromptProfile> out;
+    const QList<PromptProfile> all = profiles();
+    for (const PromptProfile &p : all) {
+        if (p.task && p.enabled)
+            out.append(p);
+    }
+    return out;
+}
+
+PromptProfile PromptProfileStore::chosenTask() const
+{
+    const QString id = settings()->value(QString::fromLatin1(kChosenTaskKey)).toString();
+    if (id.isEmpty())
+        return PromptProfile{};
+    const PromptProfile p = loadProfile(id);
+    return p.task && p.enabled ? p : PromptProfile{};
+}
+
+void PromptProfileStore::setChosenTask(const QString &id)
+{
+    const PromptProfile p = id.isEmpty() ? PromptProfile{} : loadProfile(id);
+    const bool usable = p.task && p.enabled;
+    if (usable)
+        settings()->setValue(QString::fromLatin1(kChosenTaskKey), id);
+    else
+        settings()->remove(QString::fromLatin1(kChosenTaskKey));
+    emit PromptProfileNotifier::instance()->taskChosen(usable ? id : QString());
+}
+
+// A task that was deleted, disabled or bound to models is no longer chosen:
+// were the id kept, enabling it again later would bring its instructions back
+// without anybody choosing them.
+void PromptProfileStore::forgetChoiceOf(const QString &id)
+{
+    if (settings()->value(QString::fromLatin1(kChosenTaskKey)).toString() == id)
+        setChosenTask(QString());
+}
+
 void PromptProfileStore::upsert(const PromptProfile &p)
 {
     if (p.id.isEmpty())
@@ -260,8 +347,12 @@ void PromptProfileStore::upsert(const PromptProfile &p)
         toWrite.appendToDefault = existing.appendToDefault;
         toWrite.disallowPitchBend = existing.disallowPitchBend;
         toWrite.models = existing.models;
+        toWrite.task = existing.task;
+        toWrite.taskFfxivMode = existing.taskFfxivMode;
     }
     saveProfile(toWrite);
+    if (!toWrite.task || !toWrite.enabled)
+        forgetChoiceOf(toWrite.id);
 
     QStringList order = persistedOrder();
     if (!order.contains(p.id)) {
@@ -286,6 +377,7 @@ bool PromptProfileStore::remove(const QString &id)
     QStringList order = persistedOrder();
     order.removeAll(id);
     persistOrder(order);
+    forgetChoiceOf(id);
     return true;
 }
 

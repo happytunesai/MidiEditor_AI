@@ -6,6 +6,7 @@
 
 #include <QAbstractScrollArea>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFontDatabase>
 #include <QHBoxLayout>
@@ -35,11 +36,11 @@ constexpr int kIsWildcardRole = Qt::UserRole + 3;
 // "chatgpt" is OpenAI through the ChatGPT plan: its own binding namespace
 // ("chatgpt:<model>"), with a fallback to "openai:<model>" in
 // PromptProfileStore::resolveForModel so an OpenAI binding covers both.
-const char *kProviders[] = {"openai", "chatgpt", "openrouter", "gemini", "anthropic", "ollama", "custom"};
+const char *kProviders[] = {"openai", "chatgpt", "openrouter", "gemini", "anthropic", "huggingface", "ollama", "custom"};
 // Shown labels: the brand names stay, the descriptive ones are translated
 // where the row is made (display only - the row keeps the id in kProviderRole).
 const char *kProviderLabels[] = {"OpenAI", QT_TRANSLATE_NOOP("PromptProfilesDialog", "OpenAI (ChatGPT plan)"),
-                                 "OpenRouter", "Gemini", "Claude", "Ollama",
+                                 "OpenRouter", "Gemini", "Claude", "Hugging Face", "Ollama",
                                  QT_TRANSLATE_NOOP("PromptProfilesDialog", "Custom")};
 constexpr int kProviderCount = int(sizeof(kProviders) / sizeof(kProviders[0]));
 static_assert(sizeof(kProviders) == sizeof(kProviderLabels),
@@ -64,6 +65,15 @@ PromptProfilesDialog::PromptProfilesDialog(PromptProfileStore *store,
         this);
     hint->setStyleSheet(QStringLiteral("color: gray;"));
     root->addWidget(hint);
+
+    auto *taskHint = new QLabel(
+        tr("A profile can also be a task: instructions for a job that comes up again and again. Choose the "
+           "task in the MidiPilot panel, and from then on a short request is enough. The text may tell the "
+           "AI to ask you something first."),
+        this);
+    taskHint->setWordWrap(true);
+    taskHint->setStyleSheet(QStringLiteral("color: gray;"));
+    root->addWidget(taskHint);
 
     auto *splitter = new QSplitter(Qt::Horizontal, this);
     root->addWidget(splitter, 1);
@@ -99,6 +109,24 @@ PromptProfilesDialog::PromptProfilesDialog(PromptProfileStore *store,
     _nameEdit = new QLineEdit(rightWrap);
     nameRow->addWidget(_nameEdit, 1);
     rightLay->addLayout(nameRow);
+
+    auto *appliesRow = new QHBoxLayout();
+    appliesRow->addWidget(new QLabel(tr("Applies:"), rightWrap));
+    _appliesCombo = new QComboBox(rightWrap);
+    //: prompt profile, "Applies: ..."
+    _appliesCombo->addItem(tr("For the chosen models"), false);
+    //: prompt profile, "Applies: ..."
+    _appliesCombo->addItem(tr("When I choose it as the task"), true);
+    _appliesCombo->setToolTip(tr(
+        "For the chosen models: added on its own whenever one of them is used.\n"
+        "When I choose it as the task: added while it is the chosen task, whatever\n"
+        "the model - for MidiPilot and for connected MCP clients."));
+    appliesRow->addWidget(_appliesCombo, 1);
+    rightLay->addLayout(appliesRow);
+
+    _taskFfxivCheck = new QCheckBox(tr("Turn on FFXIV mode when this task is chosen"), rightWrap);
+    _taskFfxivCheck->setToolTip(tr("Leaving the task does not turn FFXIV mode off again."));
+    rightLay->addWidget(_taskFfxivCheck);
 
     _appendCheck = new QCheckBox(tr("Append to default prompt (instead of replacing)"),
                                   rightWrap);
@@ -140,6 +168,7 @@ PromptProfilesDialog::PromptProfilesDialog(PromptProfileStore *store,
     promptLay->addWidget(_tokenLabel);
 
     auto *modelWrap = new QWidget(editSplitter);
+    _modelWrap = modelWrap;
     auto *modelLay = new QVBoxLayout(modelWrap);
     modelLay->setContentsMargins(0, 0, 0, 0);
 
@@ -197,6 +226,10 @@ PromptProfilesDialog::PromptProfilesDialog(PromptProfileStore *store,
 
     connect(_nameEdit, &QLineEdit::textEdited, this,
             &PromptProfilesDialog::onNameEdited);
+    connect(_appliesCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &PromptProfilesDialog::onAppliesChosen);
+    connect(_taskFfxivCheck, &QCheckBox::toggled, this,
+            &PromptProfilesDialog::onTaskFfxivToggled);
     connect(_appendCheck, &QCheckBox::toggled, this,
             &PromptProfilesDialog::onAppendToggled);
     connect(_pitchBendCheck, &QCheckBox::toggled, this,
@@ -217,10 +250,7 @@ void PromptProfilesDialog::rebuildList(const QString &selectId)
     _list->clear();
     for (const PromptProfile &p : _profiles) {
         auto *item = new QListWidgetItem(_list);
-        QString label = p.name.isEmpty() ? tr("(unnamed)") : p.name;
-        if (p.builtin)
-            label = QStringLiteral("\xF0\x9F\x94\x92 ") + label; // 🔒
-        item->setText(label);
+        item->setText(listLabel(p));
         item->setData(kProfileIdRole, p.id);
         item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
         item->setCheckState(p.enabled ? Qt::Checked : Qt::Unchecked);
@@ -231,6 +261,27 @@ void PromptProfilesDialog::rebuildList(const QString &selectId)
         _list->setCurrentRow(0);
     _suppressEditSignals = false;
     onProfileSelected();
+}
+
+QString PromptProfilesDialog::listLabel(const PromptProfile &profile)
+{
+    QString label = profile.name.isEmpty() ? tr("(unnamed)") : profile.name;
+    if (profile.builtin)
+        label = QStringLiteral("\xF0\x9F\x94\x92 ") + label; // 🔒
+    if (profile.task)
+        label += QLatin1Char(' ') + tr("(task)", "mark behind a prompt profile's name");
+    return label;
+}
+
+// A task belongs to no model and always adds to the prompt: the binding, the
+// append box and the pitch-bend box would be switches without an effect.
+void PromptProfilesDialog::showFieldsFor(const PromptProfile *profile)
+{
+    const bool task = profile && profile->task;
+    _taskFfxivCheck->setVisible(task);
+    _appendCheck->setVisible(!task);
+    _pitchBendCheck->setVisible(!task);
+    _modelWrap->setVisible(!task);
 }
 
 void PromptProfilesDialog::populateModelTree()
@@ -347,6 +398,8 @@ void PromptProfilesDialog::onProfileSelected()
     const bool editable = any && !cur->builtin;
 
     _nameEdit->setEnabled(editable);
+    _appliesCombo->setEnabled(editable);
+    _taskFfxivCheck->setEnabled(editable);
     _appendCheck->setEnabled(editable);
     _pitchBendCheck->setEnabled(editable);
     _systemEdit->setReadOnly(!editable);
@@ -369,7 +422,10 @@ void PromptProfilesDialog::onProfileSelected()
         _pitchBendCheck->setChecked(false);
         _systemEdit->clear();
     }
+    _appliesCombo->setCurrentIndex(_appliesCombo->findData(cur && cur->task));
+    _taskFfxivCheck->setChecked(cur && cur->taskFfxivMode);
     _suppressEditSignals = false;
+    showFieldsFor(cur);
 
     populateModelTree();
     updateTokenLabel();
@@ -384,9 +440,31 @@ void PromptProfilesDialog::onNameEdited()
     QListWidgetItem *item = _list->currentItem();
     if (item) {
         _suppressEditSignals = true;
-        item->setText(cur->name.isEmpty() ? tr("(unnamed)") : cur->name);
+        item->setText(listLabel(*cur));
         _suppressEditSignals = false;
     }
+}
+
+void PromptProfilesDialog::onAppliesChosen()
+{
+    if (_suppressEditSignals) return;
+    PromptProfile *cur = currentProfile();
+    if (!cur || cur->builtin) return;
+    cur->task = _appliesCombo->currentData().toBool();
+    if (QListWidgetItem *item = _list->currentItem()) {
+        _suppressEditSignals = true;
+        item->setText(listLabel(*cur));
+        _suppressEditSignals = false;
+    }
+    showFieldsFor(cur);
+}
+
+void PromptProfilesDialog::onTaskFfxivToggled(bool checked)
+{
+    if (_suppressEditSignals) return;
+    PromptProfile *cur = currentProfile();
+    if (!cur || cur->builtin) return;
+    cur->taskFfxivMode = checked;
 }
 
 void PromptProfilesDialog::onAppendToggled(bool checked)
@@ -499,5 +577,6 @@ void PromptProfilesDialog::onAccept()
         order.append(p.id);
     }
     _store->setOrder(order);
+    emit PromptProfileNotifier::instance()->profilesChanged();
     accept();
 }

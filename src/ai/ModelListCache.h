@@ -35,7 +35,9 @@
  * }
  * \endcode
  * \c maxOutputTokens is present only where the provider's model list states
- * it (Anthropic, Gemini, OpenRouter); entries written before it existed lack it.
+ * it (Anthropic, Gemini, OpenRouter, Hugging Face); entries written before it
+ * existed lack it. Hugging Face entries also carry \c reasoningEfforts, the
+ * reasoning levels the model takes, when its list names them.
  *
  * TTL is 7 days. The cache is intentionally synchronous and tiny: the file
  * never exceeds a few KB because we keep at most a few hundred model entries
@@ -100,19 +102,27 @@ public:
     static bool forget(const QString &scope);
 
     /**
+     * \brief The cached entry of one model in one scope; empty when the scope
+     *        does not list it.
+     */
+    static QJsonObject entry(const QString &scope, const QString &modelId);
+
+    /**
      * \brief Returns the context window declared in the cache for the given
-     *        model id, or 0 if unknown.
+     *        model id, or 0 if unknown. Searches every scope except the
+     *        Hugging Face one, whose limits apply to that provider only.
      */
     static int contextWindowFor(const QString &modelId);
 
     /**
-     * rief Returns the output-token limit declared in the cache for the
+     * \brief Returns the output-token limit declared in the cache for the
      *        given model id, or 0 if unknown.
      */
     static int maxOutputTokensFor(const QString &modelId);
 
 private:
-    /// One integer field of the first cached entry with this id, any scope.
+    /// One integer field of the first cached entry with this id, any scope
+    /// but the Hugging Face one.
     static int intFieldFor(const QString &modelId, const QString &field);
     static QJsonObject readFile();
     /// \return false when the cache file could not be (re)written.

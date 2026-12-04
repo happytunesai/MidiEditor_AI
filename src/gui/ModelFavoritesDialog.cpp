@@ -2,6 +2,7 @@
 
 #include "../ai/AiProviderIds.h"
 #include "../ai/ChatGptCredentials.h"
+#include "../ai/HuggingFace.h"
 #include "../ai/ModelFavorites.h"
 #include "../ai/ModelListCache.h"
 #include "../ai/ModelListFetcher.h"
@@ -45,6 +46,7 @@ ModelFavoritesDialog::ModelFavoritesDialog(QWidget *parent)
     buildTab(QStringLiteral("openrouter"), tr("OpenRouter"), QString(), QString());
     buildTab(QStringLiteral("gemini"),     tr("Gemini"),     QString(), QString());
     buildTab(QStringLiteral("anthropic"),  tr("Claude"),     QString(), QString());
+    buildTab(HuggingFace::providerId(), HuggingFace::displayName(), QString(), QString());
     buildTab(QStringLiteral("ollama"),     tr("Ollama"),     QString(), QString());
     buildTab(QStringLiteral("custom"),     tr("Custom"),     QString(),
              tr("The Custom provider configured by hand, without a provider profile."));

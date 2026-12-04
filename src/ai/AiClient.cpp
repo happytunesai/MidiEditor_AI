@@ -1,6 +1,7 @@
 #include "AiClient.h"
 #include "ChatAttachments.h"
 #include "ChatGptCredentials.h"
+#include "HuggingFace.h"
 #include "ModelListCache.h"
 #include "SecretRedactor.h"
 #include "../AppPaths.h"
@@ -559,7 +560,72 @@ bool AiClient::isReasoningModel() const
     // effort picker for it); the Messages API treats both roles alike.
     if (isAnthropicProvider(_provider))
         return AnthropicMessages::traitsFor(_model).effort;
+    // Hugging Face serves open models under names like "openai/gpt-oss-120b":
+    // what they take comes from the model list (huggingFaceEfforts()).
+    if (HuggingFace::isProvider(_provider))
+        return false;
     return isOpenAiReasoningFamily(_model);
+}
+
+// The Hugging Face model list's entry for a model; empty for every other
+// provider and while the list has not been loaded.
+static QJsonObject huggingFaceEntry(const QString &provider, const QString &model)
+{
+    return HuggingFace::isProvider(provider)
+               ? ModelListCache::entry(provider, HuggingFace::baseModelId(model))
+               : QJsonObject();
+}
+
+// The reasoning levels that entry names.
+static QStringList huggingFaceEfforts(const QString &provider, const QString &model)
+{
+    QStringList out;
+    const QJsonArray efforts = huggingFaceEntry(provider, model)
+                                   .value(QStringLiteral("reasoningEfforts")).toArray();
+    for (const QJsonValue &v : efforts)
+        out << v.toString();
+    return out;
+}
+
+// Adds reasoning_effort for a Hugging Face model that takes it; does nothing
+// for any other provider.
+static void applyHuggingFaceEffort(QJsonObject &body, const QString &provider,
+                                   const QString &model, bool thinking, const QString &effort)
+{
+    if (!HuggingFace::isProvider(provider))
+        return;
+    const QString level = HuggingFace::effortToSend(thinking, effort,
+                                                    huggingFaceEfforts(provider, model));
+    if (!level.isEmpty())
+        body[QStringLiteral("reasoning_effort")] = level;
+}
+
+bool AiClient::takesReasoningEffort() const
+{
+    return isReasoningModel() || !huggingFaceEfforts(_provider, _model).isEmpty();
+}
+
+AiError AiClient::huggingFaceHttpError(const QString &provider, int status)
+{
+    if (!HuggingFace::isProvider(provider))
+        return AiError();
+    if (status == 402) {
+        return AiError::http(
+            UiText::translate("AiClient",
+                              "Your Hugging Face credits are used up (HTTP 402). Wait until the next "
+                              "month's free credits arrive, or add credits at %1")
+                .arg(HuggingFace::billingPageUrl()),
+            status).asTerminal();
+    }
+    if (status == 403) {
+        return AiError::http(
+            UiText::translate("AiClient",
+                              "Hugging Face refused the access token (HTTP 403). It needs the permission "
+                              "\"Make calls to Inference Providers\". Edit the token at %1 and try again.")
+                .arg(HuggingFace::tokenPageUrl()),
+            status).asTerminal();
+    }
+    return AiError();
 }
 
 bool AiClient::isGeminiThinkingModel() const
@@ -621,6 +687,14 @@ void AiClient::cancelRequest()
 int AiClient::contextWindowForModel(const QString &model) const
 {
     QString idRaw = (model.isEmpty() ? _model : model);
+
+    if (HuggingFace::isProvider(_provider)) {
+        const int listed = huggingFaceEntry(_provider, idRaw)
+                               .value(QStringLiteral("contextWindow")).toInt();
+        if (listed > 0)
+            return listed;
+        idRaw = HuggingFace::baseModelId(idRaw);
+    }
 
     // Phase 26: prefer the cached value from <userdata>/midipilot_models.json
     int cached = ModelListCache::contextWindowFor(idRaw);
@@ -685,8 +759,11 @@ int AiClient::outputTokenCeilingFromId(const QString &model)
     return 0;
 }
 
-int AiClient::outputTokenCeilingForModel(const QString &model)
+int AiClient::outputTokenCeilingForModel(const QString &model, const QString &provider)
 {
+    // Only what the list states: the ids carry names of other families.
+    if (HuggingFace::isProvider(provider))
+        return huggingFaceEntry(provider, model).value(QStringLiteral("maxOutputTokens")).toInt();
     const int cached = ModelListCache::maxOutputTokensFor(model);
     return cached > 0 ? cached : outputTokenCeilingFromId(model);
 }
@@ -709,7 +786,7 @@ QString AiClient::outputLimitField(const QString &provider)
 int AiClient::outputLimitToSend() const
 {
     return outputLimitToSend(_maxTokensEnabled, _maxTokensLimit,
-                             outputTokenCeilingForModel(_model));
+                             outputTokenCeilingForModel(_model, _provider));
 }
 
 void AiClient::applyChatOutputLimit(QJsonObject &body) const
@@ -980,6 +1057,7 @@ void AiClient::sendMessagesInternal(const QJsonArray &messages,
                 _thinkingEnabled ? _reasoningEffort : QStringLiteral("low");
         } else {
             body[QStringLiteral("temperature")] = 0.3;
+            applyHuggingFaceEffort(body, _provider, _model, _thinkingEnabled, _reasoningEffort);
         }
 
         // Only with an output limit chosen in Settings. On "Automatic" the
@@ -1128,6 +1206,10 @@ void AiClient::testConnection()
             // (Phase 26.2b).
             body[QStringLiteral("reasoning_effort")] = QStringLiteral("low");
             body[QStringLiteral("max_completion_tokens")] = 64;
+        } else if (HuggingFace::isProvider(_provider)) {
+            // Few of the inference providers take max_completion_tokens.
+            body[outputLimitField(_provider)] = 64;
+            applyHuggingFaceEffort(body, _provider, _model, false, QString());
         } else {
             body[QStringLiteral("max_completion_tokens")] = 16;
         }
@@ -1144,7 +1226,10 @@ void AiClient::testConnection()
     // A local server has to LOAD the model into VRAM on the first request -
     // a 9 GB 14B routinely needs longer than that from cold, so the test would
     // report "cannot reach the server" for a setup that is perfectly fine.
-    request.setTransferTimeout(_provider == QStringLiteral("ollama") ? 120000 : 15000);
+    // Hugging Face first routes the request to an inference provider.
+    request.setTransferTimeout(_provider == QStringLiteral("ollama") ? 120000
+                               : HuggingFace::isProvider(_provider)  ? 30000
+                                                                     : 15000);
 
     logApi(QStringLiteral("[TEST-REQ] model=%1 body=%2").arg(_model, QString::fromUtf8(data.left(4000))));
 
@@ -1408,6 +1493,7 @@ static QString providerDisplayName(const QString &id)
     if (id == QStringLiteral("gemini"))     return QStringLiteral("Google Gemini");
     if (id == QStringLiteral("anthropic"))  return QStringLiteral("Claude");
     if (id == QStringLiteral("ollama"))     return QStringLiteral("Ollama");
+    if (HuggingFace::isProvider(id))        return HuggingFace::displayName();
     if (id.isEmpty() || id == QStringLiteral("custom")) return QStringLiteral("the API");
     return id;
 }
@@ -1482,10 +1568,17 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
                 insufficientQuota =
                     e.value(QStringLiteral("code")).toString() == QStringLiteral("insufficient_quota")
                     || e.value(QStringLiteral("type")).toString() == QStringLiteral("insufficient_quota");
+                // The Hugging Face router may send the message itself as "error".
+                if (HuggingFace::isProvider(_provider) && apiErrorMessage.isEmpty())
+                    apiErrorMessage = redactForOutput(
+                        errDoc.object().value(QStringLiteral("error")).toString().trimmed());
             }
         }
+        const AiError huggingFaceError = huggingFaceHttpError(_provider, statusCode);
 
-        if (statusCode == 401) {
+        if (!huggingFaceError.isEmpty()) {
+            errorMsg = huggingFaceError;
+        } else if (statusCode == 401) {
             errorMsg = AiError::http(
                 UiText::translate("AiClient", "Invalid API key. Please check your key in Settings."), 401);
         } else if (statusCode == 429 && insufficientQuota) {
@@ -1585,7 +1678,11 @@ void AiClient::onReplyFinished(QNetworkReply *reply)
         } else {
             // H1: errorString() quotes the full request URL, which carries the
             // key for Gemini and for any key-in-query custom endpoint.
-            const QString qtWords = redactForOutput(reply->errorString());
+            // Hugging Face names the cause in its body (an unknown model, a
+            // model without tool support), which Qt's text does not repeat.
+            const QString qtWords = HuggingFace::isProvider(_provider) && !apiErrorMessage.isEmpty()
+                                        ? apiErrorMessage.left(500)
+                                        : redactForOutput(reply->errorString());
             errorMsg = AiError::http(
                 UiText::translate("AiClient", "API error (HTTP %1): %2").arg(statusCode).arg(qtWords),
                 statusCode, qtWords);
@@ -1991,11 +2088,20 @@ static QString toolsIncapableKey(const QString &provider, const QString &model)
 // menu, and a successful tools request clears it automatically.
 static const int kToolsIncapableExpiryDays = 7;
 
+// True when the Hugging Face model list says that no inference provider of the
+// model runs tools. Holds until something else is known: an observation, or
+// the user's "Retry tool support for this model".
+static bool listedWithoutTools(const QString &provider, const QString &model)
+{
+    const QJsonObject entry = huggingFaceEntry(provider, model);
+    return !entry.isEmpty() && !entry.value(QStringLiteral("supportsTools")).toBool();
+}
+
 bool AiClient::toolsIncapableForCurrentModel() const
 {
     if (_model.isEmpty()) return false;
     const QVariant stored = _settings->value(toolsIncapableKey(_provider, _model));
-    if (!stored.isValid()) return false;
+    if (!stored.isValid()) return listedWithoutTools(_provider, _model);
 
     const QDateTime seenAt = QDateTime::fromString(stored.toString(), Qt::ISODate);
     if (!seenAt.isValid()) {
@@ -2033,6 +2139,11 @@ void AiClient::clearToolsIncapableFlag(const QString &provider,
         // whose slash makes QSettings store them in a SUBGROUP.
         _settings->remove(QString());
         _settings->endGroup();
+        return;
+    }
+    if (listedWithoutTools(provider, model)) {
+        // No date, so it reads as "not flagged" and outranks the list entry.
+        _settings->setValue(toolsIncapableKey(provider, model), QStringLiteral("retry"));
         return;
     }
     _settings->remove(toolsIncapableKey(provider, model));
@@ -2083,7 +2194,9 @@ int AiClient::requestTimeoutMs(bool longThinking) const
     //
     // Local providers therefore get the same allowance as reasoning models.
     const bool localProvider = (_provider == QStringLiteral("ollama"));
-    return (longThinking || localProvider) ? 600000 : 180000;
+    const bool listedReasoning = huggingFaceEntry(_provider, _model)
+                                     .value(QStringLiteral("supportsReasoning")).toBool();
+    return (longThinking || localProvider || listedReasoning) ? 600000 : 180000;
 }
 
 bool AiClient::errorIndicatesNoToolSupport(const QString &error)
@@ -2371,6 +2484,7 @@ void AiClient::sendStreamingMessages(const QJsonArray &messages, const QJsonArra
             _thinkingEnabled ? _reasoningEffort : QStringLiteral("low");
     } else {
         body[QStringLiteral("temperature")] = 0.3;
+        applyHuggingFaceEffort(body, _provider, _model, _thinkingEnabled, _reasoningEffort);
     }
 
     applyChatOutputLimit(body);
@@ -2419,6 +2533,17 @@ void AiClient::sendStreamingMessages(const QJsonArray &messages, const QJsonArra
         if (reply->error() != QNetworkReply::NoError) {
             int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             QString detail = redactForOutput(QString::fromUtf8(reply->readAll().left(500)));
+            // Used-up credits or a missing permission fail without the stream
+            // as well: no second request, and streaming stays on.
+            const AiError huggingFaceError = huggingFaceHttpError(_streamRetryProvider, statusCode);
+            if (!huggingFaceError.isEmpty()) {
+                _streamHasTools = false;
+                _streamToolCalls.clear();
+                clearStreamingRetryContext();
+                reply->deleteLater();
+                emit errorOccurred(huggingFaceError);
+                return;
+            }
             // Streaming-fallback safety net: try once more without `stream:true`.
             if (shouldFallbackToNonStreaming(statusCode, reply->error(), false, false)) {
                 _streamHasTools = false;
@@ -2640,6 +2765,7 @@ void AiClient::sendStreamingRequest(const QString &systemPrompt,
         body[QStringLiteral("reasoning_effort")] = _thinkingEnabled ? _reasoningEffort : QStringLiteral("low");
     } else {
         body[QStringLiteral("temperature")] = 0.3;
+        applyHuggingFaceEffort(body, _provider, _model, _thinkingEnabled, _reasoningEffort);
     }
 
     applyChatOutputLimit(body);
@@ -2689,6 +2815,14 @@ void AiClient::sendStreamingRequest(const QString &systemPrompt,
 
         if (reply->error() != QNetworkReply::NoError) {
             int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            // See the agent stream: no second request for these two.
+            const AiError huggingFaceError = huggingFaceHttpError(_streamRetryProvider, statusCode);
+            if (!huggingFaceError.isEmpty()) {
+                clearStreamingRetryContext();
+                reply->deleteLater();
+                emit errorOccurred(huggingFaceError);
+                return;
+            }
             if (shouldFallbackToNonStreaming(statusCode, reply->error(), false, false)) {
                 reply->deleteLater();
                 tryStreamingFallback(QStringLiteral("HTTP %1").arg(statusCode), isTransientHttpStatus(statusCode));

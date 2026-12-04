@@ -65,6 +65,7 @@ QString providerName(const QString &provider) {
     if (provider == QLatin1String("gemini")) return QStringLiteral("Gemini");
     if (provider == QLatin1String("anthropic")) return QStringLiteral("Claude");
     if (provider == QLatin1String("ollama")) return QStringLiteral("Ollama");
+    if (provider == QLatin1String("huggingface")) return QStringLiteral("Hugging Face");
     return QStringLiteral("Custom");
 }
 

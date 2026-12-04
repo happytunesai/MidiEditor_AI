@@ -666,6 +666,28 @@ private slots:
         }
     }
 
+    // Phase 56: a chosen task may say "ask first". The state layer of the first
+    // request must not order the writing over it. Once something was written,
+    // the answers were there and the normal hints go on.
+    void task_comesBeforeTheNextStepHint()
+    {
+        AgentRunner::AgentWorkingState state = AgentRunner::initialWorkingState(
+            QStringLiteral("compose an intro"));
+        const QString writeHint = state.nextStepHint;
+        AgentRunner::putTaskFirst(state);
+        QVERIFY2(state.nextStepHint.startsWith(QStringLiteral("Follow the user's standing instructions")),
+                 qPrintable(state.nextStepHint));
+        QVERIFY(state.nextStepHint.contains(QStringLiteral("questions only, without a tool call")));
+        QVERIFY(state.nextStepHint.endsWith(writeHint));
+        // the layer has a size limit: the hint is its last line and must survive
+        QVERIFY(AgentRunner::stateLayerContent(state).contains(writeHint));
+
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("insert_events"),
+            QJsonObject{{QStringLiteral("trackIndex"), 0}}, QJsonObject{{QStringLiteral("success"), true}});
+        QVERIFY(!state.nextStepHint.contains(QStringLiteral("questions only")));
+    }
+
     // After the pick the state must stop saying "call write_passage": a kept
     // variant is answered briefly, "Keep None" is answered with a question -
     // a second generation unasked costs quota and opens the window again.
