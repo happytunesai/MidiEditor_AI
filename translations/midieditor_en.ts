@@ -5693,6 +5693,130 @@ Open the SoundFont download dialog now?</source>
     </message>
 </context>
 <context>
+    <name>KeySignatureEvent</name>
+    <message>
+        <source>C major</source>
+        <extracomment>a key: the root, then major or minor (a lower-case root is a minor key)</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>G major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>B major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F sharp major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>F major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>B flat major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>E flat major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A flat major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>D flat major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>G flat major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C sharp major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>C flat major</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>e minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>b minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>f sharp minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>c sharp minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>g sharp minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>d sharp minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>d minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>g minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>c minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>f minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>b flat minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>e flat minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a sharp minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>a flat minor</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>KeybindsSettingsWidget</name>
     <message>
         <source>Customize keyboard shortcuts for actions.</source>
@@ -9865,6 +9989,11 @@ This action can be undone with Ctrl+Z.</source>
         <source>Import Lyrics (LRC)</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 (Drums)</source>
+        <comment>a channel in a menu: the drum channel</comment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -10022,6 +10151,11 @@ This action can be undone with Ctrl+Z.</source>
     </message>
     <message>
         <source>Measure %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (Drums)</source>
+        <comment>a channel in a menu: the drum channel</comment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -18649,6 +18783,35 @@ Right-click: cycle colour theme.</source>
     </message>
     <message>
         <source>Change the duration of the selected event</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Insert or delete measures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit time signatures</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit tempo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Glue notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Split notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Delete overlapping notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Strummer</source>
+        <extracomment>the tool that spreads the notes of a chord like a strum on a guitar</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>

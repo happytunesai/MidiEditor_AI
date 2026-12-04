@@ -7570,7 +7570,7 @@ void MainWindow::updateChannelMenu() {
             // Decided on the English name: a translation may write its brackets
             // differently (or none), the GM names that carry one do not change.
             if (channel == 9 && !MidiFile::instrumentNameEnglish(file->channel(channel)->progAtTick(0)).contains('('))
-                label += " (Drums)";
+                label = tr("%1 (Drums)", "a channel in a menu: the drum channel").arg(label);
             action->setText(label);
             action->setIcon(file->channel(channel)->visible() ? visIcon : hidIcon);
         }

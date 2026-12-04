@@ -1261,10 +1261,10 @@ QVariant EventWidget::fieldContent(EditorField field) {
 // every entry of the key list stays unique and selectable.
 static QString keySignatureName(int tonality, bool minor) {
     if (tonality == 7) {
-        return minor ? QStringLiteral("a sharp minor") : QStringLiteral("C sharp major");
+        return KeySignatureEvent::shownKeyName(minor ? QStringLiteral("a sharp minor") : QStringLiteral("C sharp major"));
     }
     if (tonality == -7) {
-        return minor ? QStringLiteral("a flat minor") : QStringLiteral("C flat major");
+        return KeySignatureEvent::shownKeyName(minor ? QStringLiteral("a flat minor") : QStringLiteral("C flat major"));
     }
     return KeySignatureEvent::displayName(tonality, minor);
 }

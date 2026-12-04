@@ -26,14 +26,14 @@ UiText name(const QString &id) {
         return UiText::translate("ToolNames", "Move Events (left and right)");
     if (id == QLatin1String("change_size"))
         return UiText::translate("ToolNames", "Change the duration of the selected event");
-    // Plain English names until the visible gaps are wrapped.
-    if (id == QLatin1String("measure")) return UiText::verbatim(QStringLiteral("Insert or delete measures"));
-    if (id == QLatin1String("time_signature")) return UiText::verbatim(QStringLiteral("Edit time signatures"));
-    if (id == QLatin1String("tempo")) return UiText::verbatim(QStringLiteral("Edit tempo"));
-    if (id == QLatin1String("glue")) return UiText::verbatim(QStringLiteral("Glue notes"));
-    if (id == QLatin1String("scissors")) return UiText::verbatim(QStringLiteral("Split notes"));
-    if (id == QLatin1String("delete_overlaps")) return UiText::verbatim(QStringLiteral("Delete overlapping notes"));
-    if (id == QLatin1String("strummer")) return UiText::verbatim(QStringLiteral("Strummer"));
+    if (id == QLatin1String("measure")) return UiText::translate("ToolNames", "Insert or delete measures");
+    if (id == QLatin1String("time_signature")) return UiText::translate("ToolNames", "Edit time signatures");
+    if (id == QLatin1String("tempo")) return UiText::translate("ToolNames", "Edit tempo");
+    if (id == QLatin1String("glue")) return UiText::translate("ToolNames", "Glue notes");
+    if (id == QLatin1String("scissors")) return UiText::translate("ToolNames", "Split notes");
+    if (id == QLatin1String("delete_overlaps")) return UiText::translate("ToolNames", "Delete overlapping notes");
+    //: the tool that spreads the notes of a chord like a strum on a guitar
+    if (id == QLatin1String("strummer")) return UiText::translate("ToolNames", "Strummer");
     return UiText();
 }
 

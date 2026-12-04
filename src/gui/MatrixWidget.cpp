@@ -2701,7 +2701,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         // decided on the English name: a translation may write its brackets
         // differently (or none); the GM names that carry one do not change
         if (i == 9 && !(file && MidiFile::instrumentNameEnglish(file->channel(i)->progAtTick(0)).contains('(')))
-            label += " (Drums)";
+            label = tr("%1 (Drums)", "a channel in a menu: the drum channel").arg(label);
         QAction *a = channelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);
@@ -2737,7 +2737,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
         // decided on the English name: a translation may write its brackets
         // differently (or none); the GM names that carry one do not change
         if (i == 9 && !(file && MidiFile::instrumentNameEnglish(file->channel(i)->progAtTick(0)).contains('(')))
-            label += " (Drums)";
+            label = tr("%1 (Drums)", "a channel in a menu: the drum channel").arg(label);
         QAction *a = copyChannelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);

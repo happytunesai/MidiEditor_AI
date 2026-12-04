@@ -129,12 +129,14 @@ public:
     static QString englishName(int tonality, bool minor);
 
     /**
-     * \brief The name of a key as a widget shows it. Today the same English
-     *        text (the key names are not translated yet); a function of its
-     *        own so that the display can be translated without changing what
-     *        the AI reads.
+     * \brief The name of a key as a widget shows it: englishName() in the
+     *        interface language. Display only - the AI reads englishName().
      */
     static QString displayName(int tonality, bool minor);
+
+    /** \brief An English key name ("G major", "a sharp minor") in the
+     *         interface language; an unknown text is returned as it is. */
+    static QString shownKeyName(const QString &englishKeyName);
 
 private:
     /** \brief Number of sharps (positive) or flats (negative) */

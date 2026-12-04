@@ -94,6 +94,16 @@ public:
             if (src == "New Track") return QStringLiteral("Neue Spur");
         }
         if (ctx == "GeneratedSplice" && src == "Channel %1") return QStringLiteral("Kanal %1");
+        if (ctx == "KeySignatureEvent") {
+            if (src == "C major") return QStringLiteral("C-Dur");
+            if (src == "a minor") return QStringLiteral("a-Moll");
+            if (src == "E flat major") return QStringLiteral("Es-Dur");
+            if (src == "a sharp minor") return QStringLiteral("ais-Moll");
+        }
+        if (ctx == "ComposeFrame") {
+            if (src == "Standard") return QStringLiteral("Standardset");
+            if (src == "auto") return QStringLiteral("automatisch");
+        }
         if (ctx == "QObject") {
             if (src == "Pasted Track %1") return QStringLiteral("Eingefuegte Spur %1");
             if (src == "Pasted: %1") return QStringLiteral("Eingefuegt: %1");
@@ -289,6 +299,21 @@ private slots:
         MidiFile f;
         TextEvent text(16, f.track(0));
         QCOMPARE(text.typeString(), QStringLiteral("Text Event"));
+    }
+
+    void keyNames_andComposeValues_translatedOnlyOnDisplay() {
+        // the English name for the AI, the translated one for the event list
+        QCOMPARE(KeySignatureEvent::englishName(0, false), QStringLiteral("C major"));
+        QCOMPARE(KeySignatureEvent::displayName(0, false), QStringLiteral("C-Dur"));
+        QCOMPARE(KeySignatureEvent::displayName(0, true), QStringLiteral("a-Moll"));
+        QCOMPARE(KeySignatureEvent::displayName(-3, false), QStringLiteral("Es-Dur"));
+        QCOMPARE(KeySignatureEvent::shownKeyName(QStringLiteral("a sharp minor")), QStringLiteral("ais-Moll"));
+        QCOMPARE(KeySignatureEvent::shownKeyName(QStringLiteral("no key")), QStringLiteral("no key"));
+        // drum kit and "auto": the id is stored and sent, the list shows the translation
+        QCOMPARE(ComposeFrame::drumKitDisplay(QStringLiteral("Standard")), QStringLiteral("Standardset"));
+        QCOMPARE(ComposeFrame::valueDisplay(QStringLiteral("auto")), QStringLiteral("automatisch"));
+        QCOMPARE(ComposeFrame::valueDisplay(QStringLiteral("4/4")), QStringLiteral("4/4"));
+        QVERIFY(ComposeFrame::drumKits().contains(QStringLiteral("Standard")));
     }
 
     // ---- 4. the quota as a flag -------------------------------------------------
