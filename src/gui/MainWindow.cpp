@@ -863,6 +863,14 @@ MainWindow::MainWindow(QString initFile)
     // controls for velocity widget
     _miscControlLayout = new QGridLayout(_miscWidgetControl);
     _miscControlLayout->setHorizontalSpacing(0);
+    {
+        // The column is as narrow as the piano keys: the lists get all of it,
+        // and a tooltip has the text that does not fit.
+        QMargins margins = _miscControlLayout->contentsMargins();
+        margins.setLeft(qMin(margins.left(), 4));
+        margins.setRight(qMin(margins.right(), 4));
+        _miscControlLayout->setContentsMargins(margins);
+    }
     //_miscWidgetControl->setContentsMargins(0,0,0,0);
     //_miscControlLayout->setContentsMargins(0,0,0,0);
     _miscWidgetControl->setLayout(_miscControlLayout);
@@ -901,6 +909,10 @@ MainWindow::MainWindow(QString initFile)
     _miscControlLayout->addWidget(_miscChannel, 5, 0, 1, 3);
     connect(_miscChannel, SIGNAL(currentIndexChanged(int)), _miscWidgetContainer, SLOT(setChannel(int)));
     _miscControlLayout->setRowStretch(6, 1);
+    for (QComboBox *combo : {_miscMode, _miscController, _miscChannel}) {
+        combo->setToolTip(combo->currentText());
+        connect(combo, &QComboBox::currentTextChanged, combo, &QWidget::setToolTip);
+    }
     _miscMode->setCurrentIndex(0);
     _miscChannel->setEnabled(false);
     _miscController->setEnabled(false);
@@ -3076,7 +3088,7 @@ void MainWindow::toggleCompareView() {
     _compareMatrixWidget->setFile(moveFile);
     _compareFile = moveFile;
 
-    statusBar()->showMessage(tr("Moved %1 into a second editor group (click a pane to focus it)").arg(moveTitle), 4000);
+    statusBar()->showMessage(tr("Moved %1 into a second editor group (click a pane to focus it)").arg(documentTitleDisplay(moveTitle)), 4000);
     // Focus stays on the primary group after the split - dim the new group's tabs.
     updateActiveGroupHighlight();
 }
@@ -5479,7 +5491,7 @@ QJsonObject MainWindow::aiCloseDocument(int index, const QString &source) {
     r["path"] = QDir::toNativeSeparators(path);
     r["note"] = QStringLiteral("Document indexes after this one moved down by one - call "
                                "list_documents before using an index again.");
-    statusBar()->showMessage(tr("%1 closed %2").arg(aiActorLabel(source), title), 8000);
+    statusBar()->showMessage(tr("%1 closed %2").arg(aiActorLabel(source), documentTitleDisplay(title)), 8000);
     return r;
 }
 
@@ -13008,7 +13020,7 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     viewMB->addMenu(divMenu);
 
     // Playback
-    QAction *playStopAction = new QAction("PlayStop", this);
+    QAction *playStopAction = new QAction(tr("Play / Stop"), this);
     QList<QKeySequence> playStopActionShortcuts;
     playStopActionShortcuts << QKeySequence(Qt::Key_Space)
                             << QKeySequence(QKeyCombination(Qt::CTRL, Qt::Key_P));

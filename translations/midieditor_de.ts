@@ -10324,6 +10324,10 @@ Das lässt sich mit Strg+Z rückgängig machen.</numerusform>
             <numerusform>%n davon waren GM/GS/XG-Resets, die bei der Wiedergabe jeden Kanal auf Klavier schalteten</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Play / Stop</source>
+        <translation>Abspielen / Stopp</translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -12344,6 +12348,10 @@ Das GPU-Kontingent deines Hugging-Face-Kontos ist vorerst aufgebraucht.</transla
         <source>Registered Parameter Number (MSB)</source>
         <translation>Registrierte Parameternummer (MSB)</translation>
     </message>
+    <message>
+        <source>New file</source>
+        <translation>Neue Datei</translation>
+    </message>
 </context>
 <context>
     <name>MidiModelsSettings</name>
@@ -14138,7 +14146,7 @@ Bitte prüfe deine Audio-Einrichtung.</translation>
     <name>MiscWidget</name>
     <message>
         <source>Velocity</source>
-        <translation>Anschlagstärke</translation>
+        <translation>Anschlag</translation>
     </message>
     <message>
         <source>Control Change</source>

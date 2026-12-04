@@ -1282,7 +1282,7 @@ Delete &quot;%2&quot; as well, so &quot;%1&quot; simply replaces it? Answer No t
     </message>
     <message>
         <source>Stream agent responses live (text + tool-call arguments)</source>
-        <translation>Mostrar en directo las respuestas del agente (texto + argumentos de llamadas a herramientas)</translation>
+        <translation>Mostrar en directo las respuestas del agente</translation>
     </message>
     <message>
         <source>When enabled, MidiPilot streams the AI&apos;s response token-by-token instead of waiting for the full reply. Recommended; turn off only if your network is flaky or your provider&apos;s SSE implementation is buggy.
@@ -10324,6 +10324,10 @@ Esta acción se puede deshacer con Ctrl+Z.</numerusform>
             <numerusform>%n de ellos eran reinicios GM/GS/XG que cambiaban todos los canales a piano en la reproducción</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Play / Stop</source>
+        <translation>Reproducir / Detener</translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -12343,6 +12347,10 @@ La cuota de GPU de tu cuenta de Hugging Face está agotada por ahora.</translati
     <message>
         <source>Registered Parameter Number (MSB)</source>
         <translation>Número de parámetro registrado (MSB)</translation>
+    </message>
+    <message>
+        <source>New file</source>
+        <translation>Archivo nuevo</translation>
     </message>
 </context>
 <context>

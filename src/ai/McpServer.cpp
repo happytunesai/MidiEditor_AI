@@ -389,8 +389,12 @@ void McpServer::processHttpRequest(QTcpSocket *socket, const HttpRequest &req) {
         QJsonParseError parseErr;
         QJsonDocument doc = QJsonDocument::fromJson(req.body, &parseErr);
         if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
-            QJsonObject err = makeJsonRpcError(QJsonValue::Null, JSONRPC_PARSE_ERROR,
-                                               "Parse error: " + parseErr.errorString());
+            // Own words: QJsonParseError::errorString() speaks the interface
+            // language, and a client gets English.
+            const QString why = parseErr.error != QJsonParseError::NoError
+                ? QStringLiteral("Parse error: invalid JSON at offset %1").arg(parseErr.offset)
+                : QStringLiteral("Parse error: the request body is not a JSON object");
+            QJsonObject err = makeJsonRpcError(QJsonValue::Null, JSONRPC_PARSE_ERROR, why);
             sendJsonResponse(socket, 200, err, QString(), reqOrigin);
             return;
         }

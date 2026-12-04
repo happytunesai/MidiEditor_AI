@@ -665,6 +665,9 @@ private:
     QString _turnProvider;
     QString _turnModel;
     void resetTurnState();
+    /** \brief Ends the thoughts of an answer or run: the spinner stops, the
+     *  text stays in the chat and the next one gets its own label. */
+    void endThought();
     void finalizeTurn(const QString &finalText, const QString &status);
     /// After a provider refused a message: takes the picture and file parts
     /// out of the last user message, so later messages are not refused too.

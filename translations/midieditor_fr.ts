@@ -1282,7 +1282,7 @@ Supprimer aussi «&#xa0;%2&#xa0;», pour que «&#xa0;%1&#xa0;» le remplace simp
     </message>
     <message>
         <source>Stream agent responses live (text + tool-call arguments)</source>
-        <translation>Diffuser les réponses de l&apos;agent en direct (texte + arguments des appels d&apos;outils)</translation>
+        <translation>Diffuser en direct les réponses de l&apos;agent</translation>
     </message>
     <message>
         <source>When enabled, MidiPilot streams the AI&apos;s response token-by-token instead of waiting for the full reply. Recommended; turn off only if your network is flaky or your provider&apos;s SSE implementation is buggy.
@@ -10324,6 +10324,10 @@ Cette action peut être annulée avec Ctrl+Z.</numerusform>
             <numerusform>%n d&apos;entre eux étaient des resets GM/GS/XG qui faisaient passer chaque canal au piano à la lecture</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Play / Stop</source>
+        <translation>Lecture / Arrêt</translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -12343,6 +12347,10 @@ Le quota GPU de votre compte Hugging Face est épuisé pour le moment.</translat
     <message>
         <source>Registered Parameter Number (MSB)</source>
         <translation>Numéro de paramètre enregistré (MSB)</translation>
+    </message>
+    <message>
+        <source>New file</source>
+        <translation>Nouveau fichier</translation>
     </message>
 </context>
 <context>

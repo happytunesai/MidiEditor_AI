@@ -157,8 +157,11 @@ QString fixedProviderLabel(const QString &providerId) {
     if (providerId == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
     if (providerId == QLatin1String("gemini"))     return QStringLiteral("Gemini");
     if (providerId == QLatin1String("anthropic"))  return QStringLiteral("Claude");
-    if (providerId == QLatin1String("ollama"))     return QStringLiteral("Ollama (local)");
-    if (providerId == QLatin1String("custom"))     return QStringLiteral("Custom");
+    // Shown only (the id is in the item data); the words of the settings page.
+    if (providerId == QLatin1String("ollama"))
+        return QCoreApplication::translate("AiSettingsWidget", "Ollama (local)");
+    if (providerId == QLatin1String("custom"))
+        return QCoreApplication::translate("AiSettingsWidget", "Custom");
     return providerId;
 }
 // Endpoint URLs differing only in a trailing slash are the same endpoint. The
@@ -2623,6 +2626,14 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     return true;
 }
 
+void MidiPilotWidget::endThought() {
+    // The shown thoughts stay as history; the next answer gets its own label.
+    if (_thoughtCursorTimer) _thoughtCursorTimer->stop();
+    if (_thoughtLabel) _thoughtLabel->setText(_thoughtBaseText);
+    _thoughtLabel = nullptr;
+    _thoughtBaseText.clear();
+}
+
 void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObject &fullResponse) {
     // Agent mode routes AiClient signals through AgentRunner — ignore them
     // here. But cross-check the runner's REAL state: if _isAgentRunning is
@@ -2633,6 +2644,8 @@ void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObje
         if (_agentRunner && _agentRunner->isRunning()) return;
         _isAgentRunning = false;  // stale — fall through and handle normally
     }
+
+    endThought();
 
     // Successful response — reset the simple-mode self-healing retry counter.
     _simpleRetryCount = 0;
@@ -2650,19 +2663,6 @@ void MidiPilotWidget::onResponseReceived(const QString &content, const QJsonObje
         _totalPromptTokens += _lastPromptTokens;
         _totalCompletionTokens += _lastCompletionTokens;
         updateTokenLabel();
-    }
-
-    // Remove "thinking" indicator if present (check text before removing)
-    if (_chatLayout->count() > 1) {
-        QLayoutItem *last = _chatLayout->itemAt(_chatLayout->count() - 1);
-        if (last && last->widget()) {
-            QLabel *lbl = qobject_cast<QLabel *>(last->widget());
-            if (lbl && lbl->text().contains(QStringLiteral("Thinking"))) {
-                _chatLayout->takeAt(_chatLayout->count() - 1);
-                lbl->deleteLater();
-                delete last;
-            }
-        }
     }
 
     setStatus(tr("Ready"), "green");
@@ -2793,19 +2793,6 @@ void MidiPilotWidget::onStreamDelta(const QString &text) {
                       || trimmed.startsWith("```");
         _streamIsJson = looksJson;
 
-        // Remove "Thinking..." indicator if present (text + JSON paths)
-        if (_chatLayout->count() > 1) {
-            QLayoutItem *lastItem = _chatLayout->itemAt(_chatLayout->count() - 1);
-            if (lastItem && lastItem->widget()) {
-                QLabel *lbl = qobject_cast<QLabel *>(lastItem->widget());
-                if (lbl && lbl->text().contains("Thinking")) {
-                    _chatLayout->removeItem(lastItem);
-                    lbl->deleteLater();
-                    delete lastItem;
-                }
-            }
-        }
-
         bool dark = Appearance::shouldUseDarkMode();
         _streamBubble = new QLabel(_chatContainer);
         _streamBubble->setWordWrap(true);
@@ -2856,7 +2843,6 @@ void MidiPilotWidget::onStreamFinished(const QString &fullContent, const QJsonOb
     if (_isAgentRunning) return;
 
     // Reset streaming state
-    bool wasJson = _streamIsJson;
     _streamIsJson = false;
 
     // Remove the streaming bubble — we'll replace it with a proper chat bubble
@@ -2864,19 +2850,6 @@ void MidiPilotWidget::onStreamFinished(const QString &fullContent, const QJsonOb
         _chatLayout->removeWidget(_streamBubble);
         _streamBubble->deleteLater();
         _streamBubble = nullptr;
-    }
-
-    // Remove "Thinking..." indicator if still present (JSON path skipped the removal)
-    if (wasJson && _chatLayout->count() > 1) {
-        QLayoutItem *lastItem = _chatLayout->itemAt(_chatLayout->count() - 1);
-        if (lastItem && lastItem->widget()) {
-            QLabel *lbl = qobject_cast<QLabel *>(lastItem->widget());
-            if (lbl && lbl->text().contains("Thinking")) {
-                _chatLayout->removeItem(lastItem);
-                lbl->deleteLater();
-                delete lastItem;
-            }
-        }
     }
 
     // Delegate to the same response-processing logic as non-streamed responses
@@ -2891,6 +2864,8 @@ void MidiPilotWidget::onErrorOccurred(const AiError &error) {
         if (_agentRunner && _agentRunner->isRunning()) return;
         _isAgentRunning = false;  // stale — fall through and surface it
     }
+
+    endThought();
 
     // Reset streaming state
     _streamIsJson = false;
@@ -2962,19 +2937,6 @@ void MidiPilotWidget::onErrorOccurred(const AiError &error) {
             _conversationHistory.append(userMsg);
         });
         return;
-    }
-
-    // Remove "thinking" indicator if present (check text before removing)
-    if (_chatLayout->count() > 1) {
-        QLayoutItem *last = _chatLayout->itemAt(_chatLayout->count() - 1);
-        if (last && last->widget()) {
-            QLabel *lbl = qobject_cast<QLabel *>(last->widget());
-            if (lbl && lbl->text().contains(QStringLiteral("Thinking"))) {
-                _chatLayout->takeAt(_chatLayout->count() - 1);
-                lbl->deleteLater();
-                delete last;
-            }
-        }
     }
 
     setStatus(tr("Error"), "red");
@@ -4225,8 +4187,7 @@ void MidiPilotWidget::onAgentFinished(const UiText &finalText) {
 
     // Stop the thought-cursor pulse and freeze the thought label at its
     // final accumulated text (drop the trailing blinking cursor glyph).
-    if (_thoughtCursorTimer) _thoughtCursorTimer->stop();
-    if (_thoughtLabel) _thoughtLabel->setText(_thoughtBaseText);
+    endThought();
 
     // Remove the live-streaming bubble — about to be replaced by the proper
     // final assistant bubble.
@@ -4357,8 +4318,7 @@ void MidiPilotWidget::onAgentError(const AiError &agentError) {
 
     // Stop the thought-cursor pulse and freeze the thought label at its
     // final accumulated text.
-    if (_thoughtCursorTimer) _thoughtCursorTimer->stop();
-    if (_thoughtLabel) _thoughtLabel->setText(_thoughtBaseText);
+    endThought();
 
     // Drop the in-flight live-streaming bubble (if any) before the error bubble.
     if (_streamBubble) {
@@ -4385,13 +4345,16 @@ void MidiPilotWidget::onAgentError(const AiError &agentError) {
     _stopButton->setVisible(false);
     _sendButton->setVisible(true);
 
-    setStatus(tr("Error"), "red");
+    // Stopping a run is the user's own decision, not an error.
+    const bool stopped = agentError.message.kind() == UiErrorKind::Cancelled;
+    if (stopped) setStatus(tr("Ready"), "green");
+    else setStatus(tr("Error"), "red");
     // Phase 9.9c: respect the Show-mode viewer lock when re-enabling.
     _inputField->setEnabled(!_showModeLocked);
     _sendButton->setEnabled(!_showModeLocked);
     setConnectionControlsEnabled(true);
 
-    addChatBubble("system", tr("Agent error: %1").arg(error));
+    addChatBubble("system", stopped ? error : tr("Agent error: %1").arg(error));
     dropRefusedAttachments(agentError);
     // v2.4.0 cross-tab: even an aborted multi-document run has already put
     // undo steps into other tabs' Protocols - same disclosure as the success

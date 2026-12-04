@@ -10079,6 +10079,10 @@ This action can be undone with Ctrl+Z.</source>
             <numerusform></numerusform>
         </translation>
     </message>
+    <message>
+        <source>Play / Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -12093,6 +12097,10 @@ The GPU quota of your Hugging Face account is used up for now.</source>
     </message>
     <message>
         <source>Registered Parameter Number (MSB)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New file</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

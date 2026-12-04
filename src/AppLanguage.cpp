@@ -235,11 +235,15 @@ QString nativeName(const QString &locale) {
     // one language can be told apart.
     const QStringList parts = locale.split(QLatin1Char('_'));
     const bool hasTerritory = parts.size() > 1 && parts.last().size() != 4;
+    const QString territory = loc.nativeTerritoryName();
     if (hasTerritory) {
-        const QString territory = loc.nativeTerritoryName();
         if (!territory.isEmpty()) {
             name += QStringLiteral(" (") + territory + QLatin1Char(')');
         }
+    } else if (const QString of = QStringLiteral(" de ") + territory;
+               !territory.isEmpty() && name.endsWith(of)) {
+        // Qt names plain "es" after its default territory ("Español de España").
+        name.chop(of.size());
     }
     return name;
 }

@@ -57,7 +57,7 @@ MidiFile::MidiFile() {
     midiTicks = 0;
     _cursorTick = 0;
     prot = new Protocol(this);
-    prot->addEmptyAction("New file");
+    prot->addEmptyAction(UiText::translate("MidiFile", "New file"));
     _path = "";
     _pauseTick = -1;
     for (int i = 0; i < 19; i++) {

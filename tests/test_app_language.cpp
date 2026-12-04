@@ -281,6 +281,7 @@ private slots:
 
     void nativeName_inTheLanguageItself() {
         QCOMPARE(AppLanguage::nativeName(QStringLiteral("de")), QStringLiteral("Deutsch"));
+    QCOMPARE(AppLanguage::nativeName(QStringLiteral("es")), QString::fromUtf8("Espa\xc3\xb1ol"));
         QVERIFY(AppLanguage::nativeName(QStringLiteral("pt_BR")).startsWith(QStringLiteral("Portugu")));
         QVERIFY(AppLanguage::nativeName(QStringLiteral("pt_BR")).contains(QLatin1Char('(')));
         QVERIFY(!AppLanguage::nativeName(QStringLiteral("zh_CN")).isEmpty());
