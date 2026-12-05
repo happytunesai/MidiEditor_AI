@@ -4151,23 +4151,40 @@ void MainWindow::cloneCurrentDocument() {
     if (!file) {
         return;
     }
-    // Round-trip the active document through a temp .mid to get an independent
+    // The UI path: the shared work below, its failure as a message box (the
+    // clone_document tool reports the same failure as a tool error instead).
+    if (cloneDocumentToNewTab(file) < 0) {
+        QMessageBox::warning(this, tr("Clone Tab"),
+                             tr("Could not duplicate the current document."));
+    }
+}
+
+int MainWindow::cloneDocumentToNewTab(MidiFile *original, QString *error) {
+    auto fail = [error](const QString &why) {
+        if (error) *error = why;
+        return -1;
+    };
+    if (!original) {
+        return fail(QStringLiteral("There is no document to duplicate."));
+    }
+    // Round-trip the document through a temp .mid to get an independent
     // copy. save() sets the original's saved-flag, so preserve+restore it -
     // cloning must not make unsaved work look saved.
     // The copy is the document, not a variant that is only placed in it for
     // listening: in the copy that one would be ordinary notes nobody chose.
-    takeBackListeningVariants(file);
+    takeBackListeningVariants(original);
     // Remember the source's name now (cloning blanks the copy's path below).
-    const QString cloneTitle = documentTabTitle(file) + copyMark(); // shown by documentTitleDisplay()
+    const QString cloneTitle = documentTabTitle(original) + copyMark(); // shown by documentTitleDisplay()
     const QString tmp = QDir::temp().filePath(
         QStringLiteral("midieditor_clone_%1.mid").arg(QDateTime::currentMSecsSinceEpoch()));
-    const bool wasSaved = file->saved();
-    const bool savedOk = file->save(tmp, false, QHash<QString, int>(), /*markSaved=*/false);
-    file->setSaved(wasSaved);
+    const bool wasSaved = original->saved();
+    const bool savedOk = original->save(tmp, false, QHash<QString, int>(), /*markSaved=*/false);
+    original->setSaved(wasSaved);
     if (!savedOk) {
-        QMessageBox::warning(this, tr("Clone Tab"),
-                             tr("Could not duplicate the current document."));
-        return;
+        QFile::remove(tmp); // a partly written temp file, if any
+        return fail(QStringLiteral("The document could not be duplicated: its temporary copy "
+                                   "could not be written (the temp folder may be full or "
+                                   "read-only). Nothing was changed."));
     }
 
     bool loadOk = false;
@@ -4176,9 +4193,8 @@ void MainWindow::cloneCurrentDocument() {
     QFile::remove(tmp);
     if (!loadOk) {
         MidiFile::destroyDetached(clone);
-        QMessageBox::warning(this, tr("Clone Tab"),
-                             tr("Could not duplicate the current document."));
-        return;
+        return fail(QStringLiteral("The document could not be duplicated: its temporary copy "
+                                   "could not be read back. Nothing was changed."));
     }
     // A fresh, untitled copy the user saves explicitly under a new name; the tab
     // is labelled "<original> (copy)" so it is distinguishable from a blank New.
@@ -4187,6 +4203,7 @@ void MainWindow::cloneCurrentDocument() {
     openInNewTab(clone, cloneTitle);
     // Unsaved from the start, without an undo step that would tell auto-save.
     markEditedFor(clone);
+    return documentListIndexOf(clone);
 }
 
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
@@ -5289,6 +5306,55 @@ QJsonObject MainWindow::aiNewDocument(int ticksPerQuarter, const QString &source
     r["ticksPerQuarter"] = f->ticksPerQuarter();
     r["path"] = QString();
     statusBar()->showMessage(tr("%1 created a new document").arg(aiActorLabel(source)), 8000);
+    return r;
+}
+
+QJsonObject MainWindow::aiCloneDocument(MidiFile *original, const QString &source) {
+    QJsonObject r;
+    r["success"] = false;
+    if (_shuttingDown) {
+        r["error"] = QStringLiteral("The editor is shutting down.");
+        return r;
+    }
+    if (_collabTabsLocked) {
+        r["error"] = QStringLiteral("A live collaboration session keeps the editor on one "
+                                    "document; no copy can be opened in a new tab until it ends.");
+        return r;
+    }
+    if (!original || !isDocumentOpen(original)) {
+        r["error"] = QStringLiteral("The document to duplicate is not open any more - call "
+                                    "list_documents for the current list.");
+        return r;
+    }
+
+    // Like new_document: stop playback before the active file changes
+    // (PlayerThread reads it). The Clone button itself does not stop.
+    stop();
+    QString why;
+    const int index = cloneDocumentToNewTab(original, &why);
+    MidiFile *clone = index >= 0 ? documentFileByListIndex(index) : nullptr;
+    if (!clone) {
+        r["error"] = why.isEmpty() ? QStringLiteral("The document could not be duplicated.") : why;
+        return r;
+    }
+
+    const QString originalTitle = documentTabTitle(original);
+    r["success"] = true;
+    r["documentIndex"] = index;
+    r["title"] = documentShownTitle(clone);
+    // Read after the clone: a new tab in the left group moves the indexes of
+    // the right group's tabs up by one.
+    r["sourceDocumentIndex"] = documentListIndexOf(original);
+    r["ticksPerQuarter"] = clone->ticksPerQuarter();
+    r["path"] = QString();
+    r["modified"] = true;
+    r["note"] = QStringLiteral("The original document was not changed. The copy has no file "
+                               "yet - save it with save_document_as and a name.");
+    // Multi-arg arg(): one pass, so a '%1' inside a file name stays literal.
+    //: %1 = MidiPilot or the MCP client, %2 = the title of the duplicated document
+    statusBar()->showMessage(tr("%1 cloned %2 into a new tab")
+                                 .arg(aiActorLabel(source), documentTitleDisplay(originalTitle)),
+                             8000);
     return r;
 }
 

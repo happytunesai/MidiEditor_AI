@@ -408,6 +408,10 @@
         <source>Convert GM drums — Track %1</source>
         <translation>Convertir la batterie GM — Piste %1</translation>
     </message>
+    <message>
+        <source>Clone document</source>
+        <translation>Cloner le document</translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -678,7 +682,7 @@
     </message>
     <message>
         <source>Hugging Face refused the access token (HTTP 403). It needs the permission &quot;Make calls to Inference Providers&quot;. Edit the token at %1 and try again.</source>
-        <translation>Hugging Face a refusé le jeton d&apos;accès (HTTP 403). Il lui faut l&apos;autorisation « Make calls to Inference Providers ». Modifiez le jeton sur %1 et réessayez.</translation>
+        <translation>Hugging Face a refusé le jeton d&apos;accès (HTTP 403). Il lui faut l&apos;autorisation «&#xa0;Make calls to Inference Providers&#xa0;». Modifiez le jeton sur %1 et réessayez.</translation>
     </message>
 </context>
 <context>
@@ -1415,11 +1419,11 @@ Collez-le dans le fichier de configuration MCP de votre client.</translation>
     </message>
     <message>
         <source>Enter a Hugging Face access token. Create one at %1 and give it the permission &quot;Make calls to Inference Providers&quot;.</source>
-        <translation>Saisissez un jeton d&apos;accès Hugging Face. Créez-en un sur %1 et donnez-lui l&apos;autorisation « Make calls to Inference Providers ».</translation>
+        <translation>Saisissez un jeton d&apos;accès Hugging Face. Créez-en un sur %1 et donnez-lui l&apos;autorisation «&#xa0;Make calls to Inference Providers&#xa0;».</translation>
     </message>
     <message>
         <source>Task:</source>
-        <translation>Tâche :</translation>
+        <translation>Tâche&#xa0;:</translation>
     </message>
     <message>
         <source>Instructions you write once for a recurring job. Choose a task, and from then on a
@@ -1445,7 +1449,7 @@ Les tâches s&apos;écrivent dans les profils de prompt.</translation>
     </message>
     <message>
         <source>The MIDI models (MidiCreator, Song Plan) can run on the Spaces with the token entered below: choose it on the %1 page.</source>
-        <translation>Les modèles MIDI (MidiCreator, Song Plan) peuvent s&apos;exécuter sur les Spaces avec le token saisi ci-dessous : choisissez-le sur la page %1.</translation>
+        <translation>Les modèles MIDI (MidiCreator, Song Plan) peuvent s&apos;exécuter sur les Spaces avec le token saisi ci-dessous&#xa0;: choisissez-le sur la page %1.</translation>
     </message>
 </context>
 <context>
@@ -10370,6 +10374,11 @@ Cette action peut être annulée avec Ctrl+Z.</numerusform>
         <source>Play / Stop</source>
         <translation>Lecture / Arrêt</translation>
     </message>
+    <message>
+        <source>%1 cloned %2 into a new tab</source>
+        <extracomment>%1 = MidiPilot or the MCP client, %2 = the title of the duplicated document</extracomment>
+        <translation>%1 a cloné %2 dans un nouvel onglet</translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -12644,7 +12653,7 @@ Personne&#xa0;: aucun token n&apos;est envoyé et les exécutions sont anonymes.
     </message>
     <message>
         <source>The token entered for the provider &quot;Hugging Face&quot; on that page can be used as well. It goes to a Space only after you choose it here.</source>
-        <translation>Le token saisi pour le fournisseur « Hugging Face » sur cette page peut aussi être utilisé. Il n&apos;est envoyé à un Space qu&apos;après que vous l&apos;avez choisi ici.</translation>
+        <translation>Le token saisi pour le fournisseur «&#xa0;Hugging Face&#xa0;» sur cette page peut aussi être utilisé. Il n&apos;est envoyé à un Space qu&apos;après que vous l&apos;avez choisi ici.</translation>
     </message>
 </context>
 <context>
@@ -13922,7 +13931,7 @@ La tâche n&apos;est peut-être pas encore terminée. Voulez-vous continuer&#xa0
     </message>
     <message>
         <source>Task: None</source>
-        <translation>Tâche : aucune</translation>
+        <translation>Tâche&#xa0;: aucune</translation>
     </message>
     <message>
         <source>(unnamed)</source>
@@ -13932,7 +13941,7 @@ La tâche n&apos;est peut-être pas encore terminée. Voulez-vous continuer&#xa0
         <source>Task: instructions you write once for a recurring job. Choose one, and from then on
 a short request is enough - MidiPilot and connected MCP clients know the rest.
 Applies from the next message.</source>
-        <translation>Tâche : des instructions que vous écrivez une seule fois pour un travail récurrent. Choisissez-en
+        <translation>Tâche&#xa0;: des instructions que vous écrivez une seule fois pour un travail récurrent. Choisissez-en
 une, et une courte demande suffira ensuite - MidiPilot et les clients MCP connectés savent le reste.
 S&apos;applique dès le message suivant.</translation>
     </message>
@@ -16984,11 +16993,11 @@ Astuce&#xa0;: restez bref et fondé sur des règles. L&apos;IA le voit à chaque
     </message>
     <message>
         <source>A profile can also be a task: instructions for a job that comes up again and again. Choose the task in the MidiPilot panel, and from then on a short request is enough. The text may tell the AI to ask you something first.</source>
-        <translation>Un profil peut aussi être une tâche : des instructions pour un travail qui revient sans cesse. Choisissez la tâche dans le panneau MidiPilot, et une courte demande suffira ensuite. Le texte peut demander à l&apos;IA de vous poser d&apos;abord une question.</translation>
+        <translation>Un profil peut aussi être une tâche&#xa0;: des instructions pour un travail qui revient sans cesse. Choisissez la tâche dans le panneau MidiPilot, et une courte demande suffira ensuite. Le texte peut demander à l&apos;IA de vous poser d&apos;abord une question.</translation>
     </message>
     <message>
         <source>Applies:</source>
-        <translation>S&apos;applique :</translation>
+        <translation>S&apos;applique&#xa0;:</translation>
     </message>
     <message>
         <source>For the chosen models</source>
@@ -17004,8 +17013,8 @@ Astuce&#xa0;: restez bref et fondé sur des règles. L&apos;IA le voit à chaque
         <source>For the chosen models: added on its own whenever one of them is used.
 When I choose it as the task: added while it is the chosen task, whatever
 the model - for MidiPilot and for connected MCP clients.</source>
-        <translation>Pour les modèles choisis : ajouté automatiquement dès que l&apos;un d&apos;eux est utilisé.
-Quand je le choisis comme tâche : ajouté tant que c&apos;est la tâche choisie, quel que soit
+        <translation>Pour les modèles choisis&#xa0;: ajouté automatiquement dès que l&apos;un d&apos;eux est utilisé.
+Quand je le choisis comme tâche&#xa0;: ajouté tant que c&apos;est la tâche choisie, quel que soit
 le modèle - pour MidiPilot et pour les clients MCP connectés.</translation>
     </message>
     <message>

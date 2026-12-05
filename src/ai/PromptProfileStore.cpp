@@ -11,7 +11,7 @@ constexpr const char *kRoot          = "AI/prompt_profiles/";
 constexpr const char *kOrderKey      = "AI/prompt_profiles/order";
 constexpr const char *kBuiltinSeeded = "AI/prompt_profiles/builtins_seeded";
 constexpr const char *kBuiltinVersion = "AI/prompt_profiles/builtins_version";
-constexpr const char *kCurrentBuiltinVersion = "2026-12-05.ffxiv-octet-v3";
+constexpr const char *kCurrentBuiltinVersion = "2026-12-05.ffxiv-octet-v4";
 constexpr const char *kBuiltinIdGpt55 = "builtin.gpt55_decisive";
 constexpr const char *kBuiltinIdFfxivOctet = "builtin.ffxiv_octet";
 constexpr const char *kChosenTaskKey = "AI/task_profile";
@@ -89,9 +89,8 @@ Then send ONE short proposal in the user's language and stop:
 - What you found: length, tempo, sections, where melody, vocals or solos are.
 - The version: faithful to the original, or the style the user asked for (see STYLE).
 - A table: player - FFXIV instrument - which original voices it takes over.
-- Where you work: in a copy (recommended: save_document_as with a name such as
-  "<title> FFXIV" - the original file stays as it is), or in a tab the user named. The
-  original tab is never edited.
+- Where you work: in a new tab with a copy of the piece (the default), or in a tab the
+  user named. The original tab stays open and is never edited.
 - At most three multiple-choice questions, only where a real choice exists: numbered,
   with lettered options, your recommendation first and marked, for example
   "2) Drums: A) Bass Drum + Snare (recommended)  B) with Cymbal  C) none".
@@ -99,7 +98,9 @@ Close with: reply "ok" to start, answer like "1B 2A", or say what to change.
 Skip the proposal only when the request already settles everything or says to start at
 once; then state the plan in one line and start.
 After the user's answer, work through to the end without asking again, unless something
-blocks the work.
+blocks the work. First make the working tab: clone_document copies the piece into a new
+tab, then switch_document to its index (MCP clients bind to it with get_editor_state).
+Every change goes there; never use save_document_as on the original tab.
 
 STYLE
 - Faithful (the default): keep main melody, counter-melodies, solos, bass, groove and
@@ -135,10 +136,11 @@ CHECK AND REPORT
 - Run validate_ffxiv and analyze_voice_load (judge by the raw values and the note rate
   per player). Repair with delete_ffxiv_collisions, or auto_fit_voice_load after the
   user agreed, and check again. Judge intended Lute two-note chords separately.
-- Compare with the original: melody and important voices present, range, overlaps,
-  guitar switches.
-- Save with save_document, open the saved file again (open_document) and check it with
-  get_document_overview.
+- Compare with the original tab (get_document_overview reads it without switching):
+  melody and important voices present, range, overlaps, guitar switches.
+- Save the working tab as its own file with save_document_as (a name such as
+  "<title> FFXIV"), then check the written file: open_document with the returned path
+  gives its index, get_document_overview reads it.
 - Report briefly: who plays what, what was left out or simplified, the checks, and where
   it is saved. Never claim you listened to the result.
 )TASK");

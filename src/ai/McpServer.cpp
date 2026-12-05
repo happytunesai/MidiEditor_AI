@@ -849,7 +849,8 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
     }
 
     // The window-level document tools below need no loaded document - opening
-    // or creating one is how a window without one gets it back.
+    // or creating one is how a window without one gets it back. (clone_document
+    // is not one of them: it duplicates the session's bound document.)
     const bool documentWindowTool = toolName == QStringLiteral("new_document")
                                  || toolName == QStringLiteral("open_document")
                                  || toolName == QStringLiteral("close_document")
@@ -917,7 +918,10 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
     // v2.5.0: new_document / open_document / close_document are window-level
     // too - they need no bound document, so they must keep working after the
     // session's own document was closed (close_document on it included).
-    // save_document(_as) acts on the bound document and takes the normal path.
+    // save_document(_as) acts on the bound document and takes the normal path,
+    // and so does clone_document: it duplicates the bound document (or a tab
+    // named by documentIndex), so it needs the bound-file resolution below and
+    // is deliberately NOT one of these window-level tools.
     const bool windowFileTool = toolName == QStringLiteral("new_document")
                              || toolName == QStringLiteral("open_document")
                              || toolName == QStringLiteral("close_document");

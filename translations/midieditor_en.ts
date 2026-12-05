@@ -408,6 +408,10 @@
         <source>Convert GM drums — Track %1</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Clone document</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -10121,6 +10125,11 @@ This action can be undone with Ctrl+Z.</source>
     </message>
     <message>
         <source>Play / Stop</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 cloned %2 into a new tab</source>
+        <extracomment>%1 = MidiPilot or the MCP client, %2 = the title of the duplicated document</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>

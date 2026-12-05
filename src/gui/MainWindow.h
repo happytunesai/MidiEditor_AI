@@ -338,6 +338,18 @@ public:
      *  group. \a ticksPerQuarter <= 0 = the configured default. */
     QJsonObject aiNewDocument(int ticksPerQuarter, const QString &source);
 
+    /** \brief Duplicates \a original into a new tab of the focused group,
+     *  like the Clone button (cloneDocumentToNewTab()); the original is not
+     *  changed. Refused during a live collaboration session. */
+    QJsonObject aiCloneDocument(MidiFile *original, const QString &source);
+
+    /** \brief The Clone button's work, shared with clone_document: an
+     *  independent copy of \a original in a new tab of the focused group -
+     *  untitled, unsaved, titled "<original> (copy)". No dialog. Returns the
+     *  new tab's list index (listOpenDocumentsJson()), or -1 with \a error
+     *  set (English, for a tool result). */
+    int cloneDocumentToNewTab(MidiFile *original, QString *error = nullptr);
+
     /** \brief Opens a MIDI or importable file in a new tab. Never writes;
      *  refuses SID (its import asks questions); a file that is already open
      *  is reported with its index instead of a second tab. */

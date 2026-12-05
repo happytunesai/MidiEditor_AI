@@ -910,6 +910,26 @@ QJsonArray ToolDefinitions::toolSchemas(const ToolSchemaOptions &options) {
             makeParams(props, {"ppq"})));
     }
 
+    // clone_document - the toolbar's Clone for the AI
+    {
+        QJsonObject props;
+        props["documentIndex"] = QJsonObject{
+            {"anyOf", QJsonArray{QJsonObject{{"type", "integer"}}, QJsonObject{{"type", "null"}}}},
+            {"description", "Document index from list_documents of the document to "
+                            "duplicate. null = the document being edited."}};
+        tools.append(makeTool(
+            "clone_document",
+            "Duplicate the document being edited into a new tab, like the editor's Clone "
+            "button: an independent, untitled copy with unsaved changes, titled like the "
+            "original plus \" (copy)\"; it becomes the visible tab. The original is not "
+            "modified and stays open. Use it when the original must stay open and untouched "
+            "while you work on a copy. Returns the copy's list_documents index and title. "
+            "The MidiPilot agent stays on its current document until it calls "
+            "switch_document with that index; an MCP session binds to it with "
+            "get_editor_state. Save the copy later with save_document_as and a name.",
+            makeParams(props, {"documentIndex"})));
+    }
+
     // open_document
     {
         QJsonObject props;
@@ -1621,8 +1641,8 @@ QJsonObject ToolDefinitions::executeTool(const QString &toolName,
         return execImportTracksFromDocument(args, file, widget, source);
     }
     if (toolName == "save_document" || toolName == "save_document_as"
-        || toolName == "new_document" || toolName == "open_document"
-        || toolName == "close_document") {
+        || toolName == "new_document" || toolName == "clone_document"
+        || toolName == "open_document" || toolName == "close_document") {
         return execDocumentFileTool(toolName, args, file, widget, source);
     }
     if (toolName == "switch_document") {
@@ -2328,7 +2348,7 @@ QJsonObject ToolDefinitions::execGetTimingMap(MidiFile *file) {
 
 // ---------------------------------------------------------------------------
 // v2.5.0 (Phase 51): save_document / save_document_as / new_document /
-// open_document / close_document
+// open_document / close_document; clone_document (the Clone button's copy)
 // ---------------------------------------------------------------------------
 // The work - and the AI gate - lives in MainWindow's ai*Document() methods
 // (per-document save core, tab plumbing, no dialogs). This layer reads the
@@ -2416,6 +2436,32 @@ QJsonObject ToolDefinitions::execDocumentFileTool(const QString &toolName,
             tpq = ppq.toInt();
         }
         result = mw->aiNewDocument(tpq, source);
+    } else if (toolName == QStringLiteral("clone_document")) {
+        // The source: the document being edited (the agent's bound document,
+        // the MCP session's), or another open tab by its list index.
+        MidiFile *original = file;
+        const QJsonValue index = args.value(QStringLiteral("documentIndex"));
+        if (!index.isUndefined() && !index.isNull()) {
+            if (!index.isDouble()) {
+                result["success"] = false;
+                result["error"] = QStringLiteral("documentIndex must be an integer from "
+                                                 "list_documents, or null for the document "
+                                                 "being edited.");
+                return result;
+            }
+            original = mw->documentFileByListIndex(index.toInt(-1));
+            if (!original) {
+                result["success"] = false;
+                result["error"] = QStringLiteral("Invalid document index - call list_documents "
+                                                 "for the current list.");
+                return result;
+            }
+        } else if (!file) {
+            result["success"] = false;
+            result["error"] = QStringLiteral("No file loaded.");
+            return result;
+        }
+        result = mw->aiCloneDocument(original, source);
     } else { // open_document
         const QJsonValue path = args.value(QStringLiteral("path"));
         if (!path.isString()) {
@@ -2426,8 +2472,8 @@ QJsonObject ToolDefinitions::execDocumentFileTool(const QString &toolName,
         result = mw->aiOpenDocument(path.toString(), source);
     }
 
-    // new_document / open_document: the new tab is VISIBLE, but neither caller
-    // is re-bound silently - say how to move there.
+    // new_document / clone_document / open_document: the new tab is VISIBLE,
+    // but neither caller is re-bound silently - say how to move there.
     if (result.value(QStringLiteral("success")).toBool()) {
         const QString index = QString::number(result.value(QStringLiteral("documentIndex")).toInt(-1));
         result["next"] = mcp

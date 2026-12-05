@@ -408,6 +408,10 @@
         <source>Convert GM drums — Track %1</source>
         <translation>GM-Schlagzeug umwandeln — Spur %1</translation>
     </message>
+    <message>
+        <source>Clone document</source>
+        <translation>Dokument klonen</translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -10369,6 +10373,11 @@ Das lässt sich mit Strg+Z rückgängig machen.</numerusform>
     <message>
         <source>Play / Stop</source>
         <translation>Abspielen / Stopp</translation>
+    </message>
+    <message>
+        <source>%1 cloned %2 into a new tab</source>
+        <extracomment>%1 = MidiPilot or the MCP client, %2 = the title of the duplicated document</extracomment>
+        <translation>%1 hat %2 in einen neuen Tab geklont</translation>
     </message>
 </context>
 <context>

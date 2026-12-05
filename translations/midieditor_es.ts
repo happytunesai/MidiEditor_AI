@@ -408,6 +408,10 @@
         <source>Convert GM drums — Track %1</source>
         <translation>Convertir batería GM — Pista %1</translation>
     </message>
+    <message>
+        <source>Clone document</source>
+        <translation>Clonar documento</translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -10369,6 +10373,11 @@ Esta acción se puede deshacer con Ctrl+Z.</numerusform>
     <message>
         <source>Play / Stop</source>
         <translation>Reproducir / Detener</translation>
+    </message>
+    <message>
+        <source>%1 cloned %2 into a new tab</source>
+        <extracomment>%1 = MidiPilot or the MCP client, %2 = the title of the duplicated document</extracomment>
+        <translation>%1 clonó %2 en una pestaña nueva</translation>
     </message>
 </context>
 <context>

@@ -125,7 +125,7 @@ MidiEditor AI
 │   ├── AnthropicMessages → Claude's native Messages API (thinking, tools, prompt caching)
 │   ├── ConversationStore → Persistent history (JSON save/load/resume)
 │   ├── EditorContext     → Musical context extraction for AI
-│   ├── ToolDefinitions   → 39 MIDI and document tools (32 core + switch_document + 6 FFXIV)
+│   ├── ToolDefinitions   → 40 MIDI and document tools (33 core + switch_document + 6 FFXIV)
 │   └── SystemPrompts     → Customizable per-mode AI instructions
 ├── Collaboration        → Live multi-peer co-editing + async PR workflow
 │   ├── LanLiveSession    → LAN host/joiner state machine + heartbeat + ghost-peer dedup
@@ -541,7 +541,7 @@ MidiEditor AI checks for new versions on GitHub at every startup. When an update
 
 ## 🛠️ MidiPilot Tools
 
-The AI has access to **32 core tools** plus `switch_document`, and **6 more when FFXIV mode is on** (39 total), for inspecting and modifying MIDI files and for creating, opening, saving and closing documents:
+The AI has access to **33 core tools** plus `switch_document`, and **6 more when FFXIV mode is on** (40 total), for inspecting and modifying MIDI files and for creating, cloning, opening, saving and closing documents:
 
 | Tool | Description |
 |------|-------------|
@@ -562,6 +562,7 @@ The AI has access to **32 core tools** plus `switch_document`, and **6 more when
 | `switch_document` | Re-bind the run to another open tab when you explicitly ask for it - reads, writes, and undo steps then act on that document while the visible tab stays put |
 | `save_document` / `save_document_as` | Save without a dialog - a file you opened is overwritten only on your answer to the AI's question (or the *AI saves your file* setting); otherwise a marked copy (`mozart.mid` → `mozart.midipilot.mid`, over MCP `mozart.mcp.mid`), a taken name gets a counter |
 | `new_document` / `open_document` / `close_document` | Create an empty document, open a MIDI or importable file, close a saved tab (a tab with unsaved changes stays open) |
+| `clone_document` | Duplicate the current document into a new, untitled tab like the **Clone** button - the original tab stays open and untouched while the AI works on the copy |
 | `search_help` / `get_help_section` | Ask about the editor itself - the AI searches the built-in manual and answers from it, citing the page |
 | `set_tempo` / `set_time_signature` | Change tempo (BPM with fractions, or exact microseconds per quarter note) and meter |
 | `convert_tempo_preserve_duration` | Re-tempo material while keeping its real-time duration (e.g. fit a 90 BPM vocal into a 180 BPM project) - dry run first, your confirmation required |
@@ -588,7 +589,7 @@ MidiEditor AI includes a built-in **MCP server** that exposes all MidiPilot tool
 
 1. Enable the MCP server in **Settings → MidiPilot AI → MCP Server**
 2. Copy the MCP config JSON to your AI client's configuration
-3. The client discovers the tools automatically and can compose, edit, analyze and save MIDI - 33 by default (the 32 core tools plus MCP's own `switch_document` for driving the open tabs), 39 with FFXIV mode on
+3. The client discovers the tools automatically and can compose, edit, analyze and save MIDI - 34 by default (the 33 core tools plus MCP's own `switch_document` for driving the open tabs), 40 with FFXIV mode on
 
 ### Quick Setup
 

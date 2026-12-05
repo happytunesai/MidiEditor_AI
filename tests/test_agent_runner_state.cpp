@@ -816,6 +816,25 @@ private slots:
         QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document")),
                  qPrintable(state.nextStepHint));
     }
+
+    // --- clone_document ----------------------------------------------------
+    // The copy exists to be worked on while the original stays as it is: the
+    // state says the original is unchanged and how to move to the copy.
+    void workingState_cloneDocument_saysOriginalUnchangedAndHowToMove()
+    {
+        AgentRunner::AgentWorkingState state = AgentRunner::initialWorkingState(
+            QStringLiteral("Keep the original tab untouched and work in a copy"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("clone_document"), QJsonObject{},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 2},
+                        {QStringLiteral("title"), QStringLiteral("song.mid (copy)")}});
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("copy as document #2")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("original is unchanged")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document with index 2")),
+                 qPrintable(state.nextStepHint));
+    }
 };
 
 // The run loop with an asynchronous tool (MidiCreator's

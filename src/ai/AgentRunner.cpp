@@ -391,6 +391,16 @@ void AgentRunner::updateWorkingStateFromToolResult(AgentWorkingState &state,
                                          "its previous document)")
                               .arg(toolName)
                               .arg(result.value(QStringLiteral("documentIndex")).toInt(-1)));
+    } else if (toolName == QStringLiteral("clone_document")) {
+        // The copy exists to be worked on - say how to get there, and that
+        // the original stays as it is.
+        const int index = result.value(QStringLiteral("documentIndex")).toInt(-1);
+        appendFact(state, QStringLiteral("clone_document opened a copy as document #%1 (the "
+                                         "original is unchanged; the run is still bound to "
+                                         "its previous document)")
+                              .arg(index));
+        state.nextStepHint = QStringLiteral(
+            "To work on the copy, call switch_document with index %1 first.").arg(index);
     } else if (toolName == QStringLiteral("close_document")) {
         appendFact(state, QStringLiteral("Closed document #%1 - later indexes moved down")
                               .arg(result.value(QStringLiteral("closedIndex")).toInt(-1)));
@@ -1639,6 +1649,9 @@ UiText AgentRunner::buildStepLabel(const QString &toolName, const QJsonObject &a
     }
     if (toolName == "new_document") {
         return UiText::translate("AgentRunner", "New document");
+    }
+    if (toolName == "clone_document") {
+        return UiText::translate("AgentRunner", "Clone document");
     }
     if (toolName == "open_document") {
         const QString path = args["path"].toString();
