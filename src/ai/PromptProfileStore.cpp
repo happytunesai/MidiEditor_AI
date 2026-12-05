@@ -11,7 +11,7 @@ constexpr const char *kRoot          = "AI/prompt_profiles/";
 constexpr const char *kOrderKey      = "AI/prompt_profiles/order";
 constexpr const char *kBuiltinSeeded = "AI/prompt_profiles/builtins_seeded";
 constexpr const char *kBuiltinVersion = "AI/prompt_profiles/builtins_version";
-constexpr const char *kCurrentBuiltinVersion = "2026-12-04.ffxiv-octet-v1";
+constexpr const char *kCurrentBuiltinVersion = "2026-12-05.ffxiv-octet-v3";
 constexpr const char *kBuiltinIdGpt55 = "builtin.gpt55_decisive";
 constexpr const char *kBuiltinIdFfxivOctet = "builtin.ffxiv_octet";
 constexpr const char *kChosenTaskKey = "AI/task_profile";
@@ -77,26 +77,71 @@ PromptProfile makeFfxivOctet()
     PromptProfile p;
     p.id = QString::fromLatin1(kBuiltinIdFfxivOctet);
     p.name = QStringLiteral("FFXIV Octet");
-    p.system = QStringLiteral(
-        "Arrange the music for a Final Fantasy XIV bard ensemble.\n"
-        "\n"
-        "1. ASK FIRST. Before the first change, ask in one short message for whatever the user\n"
-        "   has not said yet:\n"
-        "   - How many players (1-8)?\n"
-        "   - Which instruments, or is that your choice?\n"
-        "   - What matters most: the melody, a full sound, or the drums?\n"
-        "   Add a suggestion that fits the piece, so that \"you choose\" is a complete answer:\n"
-        "   8 players unless the music needs fewer, the instruments you would pick, melody first.\n"
-        "   Do not ask again for later changes to the same arrangement.\n"
-        "2. ARRANGE. Follow the FFXIV guide: its rules, its instrument names and its order of work\n"
-        "   (MCP clients read the resource midi://ffxiv-guide first). One track per player. Give\n"
-        "   the melody to a clear lead, share bass, chords and drums among the others, and leave no\n"
-        "   player silent for long.\n"
-        "   Work in the open document. Only when the user wants to keep the original, save a copy\n"
-        "   before the first change (save_document_as) or write into new tracks, as they prefer.\n"
-        "3. CHECK. Run the playability check (validate_ffxiv) and analyze_voice_load, repair what\n"
-        "   they report and check again.\n"
-        "4. REPORT in a few lines: who plays what, and what had to be left out or simplified.\n");
+    p.system = QStringLiteral(R"TASK(Arrange the open piece for a Final Fantasy XIV bard ensemble (up to 8 players).
+
+STEP 1 - LOOK, THEN PROPOSE (before any change)
+Inspect the piece first: list_documents, get_editor_state and get_document_overview for
+tracks, length, tempo and meter changes. To learn which track carries the melody, vocals,
+solos, bass and drums, read short excerpts with query_events (a few bars per track, never
+a whole track at once - long results push the request out of view). MCP clients read
+midi://ffxiv-guide too.
+Then send ONE short proposal in the user's language and stop:
+- What you found: length, tempo, sections, where melody, vocals or solos are.
+- The version: faithful to the original, or the style the user asked for (see STYLE).
+- A table: player - FFXIV instrument - which original voices it takes over.
+- Where you work: in a copy (recommended: save_document_as with a name such as
+  "<title> FFXIV" - the original file stays as it is), or in a tab the user named. The
+  original tab is never edited.
+- At most three multiple-choice questions, only where a real choice exists: numbered,
+  with lettered options, your recommendation first and marked, for example
+  "2) Drums: A) Bass Drum + Snare (recommended)  B) with Cymbal  C) none".
+Close with: reply "ok" to start, answer like "1B 2A", or say what to change.
+Skip the proposal only when the request already settles everything or says to start at
+once; then state the plan in one line and start.
+After the user's answer, work through to the end without asking again, unless something
+blocks the work.
+
+STYLE
+- Faithful (the default): keep main melody, counter-melodies, solos, bass, groove and
+  transitions. A guitar solo goes to an electric guitar when the arrangement has one.
+- A style the user names (for example "make it a Viking metal version"): keep melody and
+  harmony recognizable; change instruments, groove, drum pattern, guitar colours and
+  register to fit the style. Change the tempo only when the proposal said so.
+
+ARRANGING
+- Keep every player busy: fill longer gaps with fitting original voices from the same
+  section. Keep deliberate rests and quiet passages.
+- Play doubled themes in another octave where possible; accompaniment mostly lower. Move
+  whole phrases, not single notes.
+- A vocal line on Oboe preferably below C5; Viola rather than Oboe for accordion-like
+  parts; Trombone not too dull in the bass.
+- Guitar colours by section: Clean, Overdriven, PowerChords. Muted only for short
+  strokes, Special/Harmonics sparingly.
+- Drums: Bass Drum and Snare unless the user wants more (convert_drums_ffxiv for a GM
+  drum track). Keep the original rhythm; Cymbal and transferred hi-hats only on purpose.
+- Chordal parts: split_chords_to_tracks, then keep the voices that matter.
+
+TECHNICAL RULES
+- At most 8 player tracks, valid FFXIV instrument names (follow the FFXIV guide), notes
+  48-84 (C3-C6).
+- One voice per track; the Lute may play deliberate two-note chords as the guide allows.
+- No sustain longer than two bars: re-strike longer notes where it makes sense. No pitch
+  bends. Keep tempo and time signature changes. Keep the original ticks (no quantizing).
+- One shared channel per guitar variant: run setup_channel_pattern after setting up the
+  tracks and again whenever guitar switches change.
+- When you replace a range, keep the non-note events it needs.
+
+CHECK AND REPORT
+- Run validate_ffxiv and analyze_voice_load (judge by the raw values and the note rate
+  per player). Repair with delete_ffxiv_collisions, or auto_fit_voice_load after the
+  user agreed, and check again. Judge intended Lute two-note chords separately.
+- Compare with the original: melody and important voices present, range, overlaps,
+  guitar switches.
+- Save with save_document, open the saved file again (open_document) and check it with
+  get_document_overview.
+- Report briefly: who plays what, what was left out or simplified, the checks, and where
+  it is saved. Never claim you listened to the result.
+)TASK");
     p.builtin = true;
     p.task = true;
     p.taskFfxivMode = true;
