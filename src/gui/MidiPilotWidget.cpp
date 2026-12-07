@@ -1481,8 +1481,6 @@ void MidiPilotWidget::setupSetupPrompt() {
         _effortCombo->setVisible(_client->takesReasoningEffort());
         int effortIdx = _effortCombo->findData(_client->reasoningEffort());
         if (effortIdx >= 0) _effortCombo->setCurrentIndex(effortIdx);
-        // Sync FFXIV checkbox with settings
-        _ffxivCheck->setChecked(AppPaths::settings()->value("AI/ffxiv_mode", false).toBool());
     } else if (AiProviderIds::isChatGpt(_client->provider())) {
         // The plan needs a sign-in (and a model from the plan's list), not a key -
         // "Not configured" would send the user looking for a key field.
@@ -1523,6 +1521,18 @@ void MidiPilotWidget::setupSetupPrompt() {
         _modelCombo->blockSignals(false);
     } else {
         setStatus(tr("Not configured"), "orange");
+    }
+    // The FFXIV checkbox follows the setting whether or not a provider is
+    // configured (the settings page has the last word on it). The setting is
+    // already right, so the toggled handler does not write it back; a real
+    // change is still announced, so MCP clients refresh their tool list.
+    const bool ffxivMode = AppPaths::settings()->value("AI/ffxiv_mode", false).toBool();
+    if (_ffxivCheck && _ffxivCheck->isChecked() != ffxivMode) {
+        {
+            const QSignalBlocker block(_ffxivCheck);
+            _ffxivCheck->setChecked(ffxivMode);
+        }
+        emit ffxivModeChanged(ffxivMode);
     }
     if (configured || !AiProviderIds::isChatGpt(_client->provider())) {
         if (_setupDescLabel)
@@ -2320,6 +2330,18 @@ bool MidiPilotWidget::sendCurrentPrompt(bool withAttachments) {
     if ((currentMode() == "agent" || currentMode() == "agent_pr" || currentMode() == "creator") &&
         _client->toolsIncapableForCurrentModel()) {
         setStatus(tr("Model does not support tools"), "red");
+        // A refusal from the Hugging Face model list has no expiry: it follows
+        // the list, so it says that instead of the observation's days.
+        if (_client->toolsRefusalFromModelList()) {
+            addChatBubble(QStringLiteral("system"),
+                tr("⚠ The Hugging Face model list reports no inference provider with tool calling "
+                   "for the selected model, so it cannot be used in Agent mode.\n\n"
+                   "Pick a different model, or switch this chat to Simple mode.\n\n"
+                   "If you believe this model can call tools, choose "
+                   "\"Retry tool support for this model\" in the ⚙ menu below. The check is "
+                   "made again whenever the model list is refreshed."));
+            return false;
+        }
         addChatBubble(QStringLiteral("system"),
             tr("⚠ The selected model does not support tool calling and "
                "cannot be used in Agent mode.\n\n"
@@ -3248,13 +3270,17 @@ void MidiPilotWidget::rebindAgentRun(MidiFile *target, const QString &title) {
                   QString::fromUtf8("\u21C4 ")
                       + tr("Switched to '%1' — the agent now reads and edits that tab. The view "
                            "stays here; from now on its edits (and their undo steps) are in '%1'.")
-                            .arg(title));
+                            .arg(MainWindow::documentTitleDisplay(title))); // the tab bar's name of the English title
 }
 
 QStringList MidiPilotWidget::runDocumentLabels() const {
+    // The titles as the tab bar shows them (the list titles are English);
+    // empty stays empty: the document is not listed any more.
     QStringList titles;
-    for (MidiFile *f : _runDocs)
-        titles << documentTitleForFile(f);
+    for (MidiFile *f : _runDocs) {
+        const QString title = documentTitleForFile(f);
+        titles << (title.isEmpty() ? QString() : MainWindow::documentTitleDisplay(title));
+    }
     QStringList out;
     for (int i = 0; i < _runDocs.size(); ++i) {
         QString label = titles.at(i);
@@ -6115,10 +6141,11 @@ void MidiPilotWidget::loadConversation(const QString &id)
                         // v2.4.0 cross-tab: a step that landed in ANOTHER
                         // document than the run's own carries its tab title -
                         // keep saying so after a reload (undo lives there).
+                        // (stored English, shown as the tab bar names it)
                         const QString doc = s.value(QStringLiteral("document")).toString();
                         if (!doc.isEmpty())
                             //: a step under a reloaded answer, %2 = the title of the tab it worked in
-                            part = tr("%1 [in %2]").arg(part, doc);
+                            part = tr("%1 [in %2]").arg(part, MainWindow::documentTitleDisplay(doc));
                         parts << part;
                     }
                     bool dark = Appearance::shouldUseDarkMode();

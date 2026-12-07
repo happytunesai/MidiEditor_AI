@@ -1179,6 +1179,67 @@ private slots:
         QStandardPaths::setTestModeEnabled(false);
     }
 
+    // The Agent-mode refusal says where it comes from: a refusal from the
+    // Hugging Face model list has no expiry and follows the list, an observed
+    // refusal expires. toolsRefusalFromModelList() tells the two apart; a
+    // stored value of any kind outranks the list.
+    void huggingFace_toolsRefusalFromTheListOrObserved()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        const QString hf = HuggingFace::providerId();
+        const QString withTools = QStringLiteral("org/calls-tools");
+        const QString noTools = QStringLiteral("org/talks-only");
+        ModelListCache::store(hf, QJsonArray{
+            QJsonObject{{"id", withTools}, {"contextWindow", 32000}, {"supportsTools", true}},
+            QJsonObject{{"id", noTools}, {"contextWindow", 32000}, {"supportsTools", false}}});
+
+        AiClient client;
+        client.setProvider(hf);
+
+        // listed with tools: no refusal of either kind
+        client.setModel(withTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+
+        // listed without tools: refused, and the refusal is the list's
+        client.setModel(noTools);
+        QVERIFY(client.toolsIncapableForCurrentModel());
+        QVERIFY(client.toolsRefusalFromModelList());
+
+        // "Retry tool support for this model" overrides the list
+        client.clearToolsIncapableFlag(hf, noTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+
+        // an observed refusal (it expires) is not the list's, even for a model
+        // the list has without tools
+        client.markToolsIncapableForCurrentModel(QStringLiteral("test"));
+        QVERIFY(client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+        client.setModel(withTools);
+        client.markToolsIncapableForCurrentModel(QStringLiteral("test"));
+        QVERIFY(client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+        client.clearToolsIncapableFlag(hf, withTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+
+        // a refreshed list decides again: without the entry there is no refusal
+        client.setModel(noTools);
+        ModelListCache::forget(hf);
+        client.clearToolsIncapableFlag(hf, noTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+        ModelListCache::store(hf, QJsonArray{
+            QJsonObject{{"id", noTools}, {"contextWindow", 32000}, {"supportsTools", true}}});
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+
+        ModelListCache::forget(hf);
+        client.clearToolsIncapableFlag(hf, noTools);
+        client.clearToolsIncapableFlag(hf, withTools);
+        QStandardPaths::setTestModeEnabled(false);
+    }
+
     void huggingFace_creditsAndPermissionErrors()
     {
         const QString hf = HuggingFace::providerId();

@@ -82,6 +82,14 @@ void uninstall(QCoreApplication *app);
 /** The locale install() put in place; empty for English. */
 QString installedLocale();
 
+/** The installed locale the last install() chose but whose file did not load
+ *  (a damaged file: the interface stayed in English); empty otherwise - also
+ *  for a language that is not installed. uninstall() clears it. */
+QString failedLocale();
+
+/** Forgets failedLocale() - after its file was replaced by a fresh copy. */
+void clearFailedLocale();
+
 /** The language's name in that language, e.g. "Deutsch",
  *  "Português (Brasil)"; the territory is added when the locale names one. */
 QString nativeName(const QString &locale);

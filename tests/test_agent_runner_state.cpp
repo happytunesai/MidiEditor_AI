@@ -27,8 +27,11 @@ public:
     QString documentTitleForFile(MidiFile *f) const;
     void rebindAgentRun(MidiFile *target, const QString &title);
 };
-MidiFile *MidiPilotWidget::documentFileByListIndex(int) const { return nullptr; }
-QString MidiPilotWidget::documentTitleForFile(MidiFile *) const { return QString(); }
+// What the stubbed widget resolves a switch_document call to (none by default).
+static MidiFile *g_switchTarget = nullptr;
+static QString g_switchTitle;
+MidiFile *MidiPilotWidget::documentFileByListIndex(int) const { return g_switchTarget; }
+QString MidiPilotWidget::documentTitleForFile(MidiFile *) const { return g_switchTitle; }
 void MidiPilotWidget::rebindAgentRun(MidiFile *, const QString &) {}
 
 // Recorded by the stubs so the run-loop tests can see what the runner did.
@@ -910,6 +913,8 @@ private slots:
         g_asyncTools = {QStringLiteral("slow_tool")};
         g_callers.clear();
         g_model.clear();
+        g_switchTarget = nullptr;
+        g_switchTitle.clear();
         AppPaths::settings()->remove(QStringLiteral("AI/ffxiv_mode"));
     }
     void cleanup()
@@ -1120,6 +1125,75 @@ private slots:
         shown.replace(QStringLiteral("%1"), QStringLiteral("1")).replace(QStringLiteral("%n"), QStringLiteral("2"));
         QCOMPARE(labels.at(0).display(), shown);
         runner.cancel();
+    }
+
+    // After switch_document the step label names the tab the way the tab bar
+    // does ("Untitled" and the " (copy)" mark in the interface language);
+    // english() keeps the English list title.
+    void switchedStepLabel_documentTitleDisplayTranslated_englishUnchanged()
+    {
+        const QString untitledShown = ScramblingTranslator::scramble(QStringLiteral("Untitled"));
+        const QString copyShown = ScramblingTranslator::scramble(QStringLiteral("%1 (copy)"))
+                                      .replace(QStringLiteral("%1"), untitledShown);
+        const QList<QPair<QString, QString>> cases{
+            {QStringLiteral("Untitled"), untitledShown},
+            {QStringLiteral("Untitled (copy)"), copyShown},
+            {QStringLiteral("Song.mid"), QStringLiteral("Song.mid")}};
+        for (const auto &c : cases) {
+            g_asyncEnabled = false;
+            g_agentTools = {QStringLiteral("a_tool"), QStringLiteral("switch_document")};
+            static int fakeDoc = 0;
+            g_switchTarget = reinterpret_cast<MidiFile *>(&fakeDoc);
+            g_switchTitle = c.first;
+            MidiPilotWidget widget;
+            AiClient client;
+            AgentRunner runner(&client);
+            QSignalSpy started(&runner, &AgentRunner::stepStarted);
+            runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                       nullptr, &widget);
+            ScopedScrambling scrambling;
+            QVERIFY(scrambling.installed());
+            emit client.responseReceived(QString(), response({QStringLiteral("switch_document"),
+                                                              QStringLiteral("a_tool")}));
+            g_switchTarget = nullptr;
+            g_switchTitle.clear();
+            QCOMPARE(started.count(), 2);
+            const UiText label = started.at(1).at(1).value<UiText>();
+            QCOMPARE(label.english(), QStringLiteral("a_tool [in %1]").arg(c.first));
+            const QString shown = label.display();
+            QVERIFY2(shown.endsWith(QStringLiteral(" %1]").arg(c.second)), qPrintable(shown));
+            if (c.first != c.second)
+                QVERIFY2(!shown.contains(c.first), qPrintable(shown));
+            runner.cancel();
+        }
+    }
+
+    // The final text of a run stopped at the step limit is shown in the
+    // interface language, like every other final text; english() (the
+    // history's form) stays English.
+    void stopAtLimit_finalTextDisplayTranslated_englishUnchanged()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy finished(&runner, &AgentRunner::finished);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        runner.stopAtLimit();
+        QCOMPARE(finished.count(), 1);
+        const UiText text = finished.at(0).at(0).value<UiText>();
+        // the English plural forms built into the executable (every test target
+        // links them): no step taken yet reads "0 steps", never "step(s)"
+        QCOMPARE(text.english(), QStringLiteral("Agent stopped at step limit (0 steps)."));
+        QCOMPARE(UiText::translate("AgentRunner", "Agent stopped at step limit (%n step(s)).", nullptr, 1).english(),
+                 QStringLiteral("Agent stopped at step limit (1 step)."));
+        QCOMPARE(UiText::translate("AgentRunner", "Agent stopped at step limit (%n step(s)).", nullptr, 5).english(),
+                 QStringLiteral("Agent stopped at step limit (5 steps)."));
+        QVERIFY2(!text.display().contains(QStringLiteral("Agent stopped")), qPrintable(text.display()));
+        QVERIFY2(text.display().startsWith(ScramblingTranslator::scramble(QStringLiteral("Agent stopped at step limit"))),
+                 qPrintable(text.display()));
     }
 
     void unlistedAsyncTool_isRefusedBeforeItStarts()

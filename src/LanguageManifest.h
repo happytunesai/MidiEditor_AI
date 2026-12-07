@@ -163,6 +163,46 @@ QList<Row> rows(const Manifest *manifest, const QList<InstalledFile> &installed)
  *  file of its own and falls back to it. Only names present in \a installed. */
 QStringList filesToRemove(const QString &locale, const QList<InstalledFile> &installed);
 
+// --- putting downloaded files into place -------------------------------------
+
+/** The suffix of a downloaded file that waits for its check: "<name>.part". */
+QString partSuffix();
+/** The suffix an installed file carries while it is replaced: "<name>.old". */
+QString oldSuffix();
+
+enum class InstallProblem {
+    None,
+    CannotReplace,  ///< an installed file (or a stale "<name>.old") could not be moved away
+    CannotWrite     ///< a downloaded "<name>.part" could not take its place
+};
+
+struct InstallResult {
+    InstallProblem problem = InstallProblem::None;
+    QString file;  ///< the file name the problem is about
+    bool ok() const { return problem == InstallProblem::None; }
+};
+
+/**
+ * Replaces the files \a names in \a dir with the downloaded "<name>.part"
+ * files, all or nothing:
+ *   1. a stale "<name>.old" (left by an interrupted earlier run) is deleted -
+ *      or, when "<name>" is missing, it is the previous file and gets its
+ *      name back;
+ *   2. every installed "<name>" is renamed to "<name>.old";
+ *   3. every "<name>.part" is renamed to "<name>";
+ *   4. the "<name>.old" files are deleted; one that cannot be deleted does not
+ *      fail the install (step 1 of the next run deletes it).
+ * When step 1, 2 or 3 fails, what was done is undone - the files already put
+ * into place are deleted and the "<name>.old" files get their names back - so
+ * the folder holds the previous files as before; the "<name>.part" files that
+ * were not moved stay for the caller to delete. A placed file that cannot be
+ * deleted stays together with its "<name>.old" (nothing is overwritten); being
+ * a complete, checked download, step 1 of the next run keeps it and deletes
+ * the "<name>.old". Every delete clears a read-only state and tries again. A
+ * "<name>" that is a folder counts as a file that cannot be replaced.
+ */
+InstallResult installDownloadedFiles(const QString &dir, const QStringList &names);
+
 } // namespace LanguageManifest
 
 #endif // LANGUAGEMANIFEST_H_

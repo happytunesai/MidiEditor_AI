@@ -798,8 +798,9 @@ void AgentRunner::continueRunning(int additionalSteps)
 void AgentRunner::stopAtLimit()
 {
     cleanup();
-    emit finished(UiText::verbatim(QStringLiteral("Agent stopped at step limit (%1 steps).")
-                                       .arg(_currentStep)));
+    // shown translated, english() goes into the history
+    emit finished(UiText::translate("AgentRunner", "Agent stopped at step limit (%n step(s)).", nullptr,
+                                    _currentStep));
 }
 
 void AgentRunner::sendNextRequest()
@@ -1469,12 +1470,27 @@ QJsonObject AgentRunner::interceptSwitchDocument(const QJsonObject &args)
     return result;
 }
 
+// A document's list title (English: "Untitled", "<name> (copy)") as a message:
+// english() is the title itself, display() names the tab as the tab bar does.
+// The same context and source texts as MainWindow::documentTitleDisplay(), so
+// both read the same translation; any other title is a name and stays as it is.
+static UiText documentTitleText(const QString &title)
+{
+    static const QString untitled = QStringLiteral("Untitled");
+    static const QString copyMark = QStringLiteral(" (copy)");
+    if (title == untitled)
+        return UiText::translate("MainWindow", "Untitled");
+    if (title.endsWith(copyMark) && title.size() > copyMark.size())
+        return UiText::translate("MainWindow", "%1 (copy)").arg(documentTitleText(title.chopped(copyMark.size())));
+    return UiText::verbatim(title);
+}
+
 UiText AgentRunner::decorateStepLabel(const UiText &label) const
 {
     if (_boundDocTitle.isEmpty())
         return label;
     //: a step of the Agent Steps pane, %2 = the title of the tab the step works in
-    return UiText::translate("AgentRunner", "%1 [in %2]").arg(label).arg(_boundDocTitle);
+    return UiText::translate("AgentRunner", "%1 [in %2]").arg(label).arg(documentTitleText(_boundDocTitle));
 }
 
 // The step labels of the Agent Steps pane - display only (the widget shows

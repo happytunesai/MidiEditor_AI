@@ -365,20 +365,24 @@ void LanguagesDialog::downloadNextFile() {
     }
     const QDir dir(_dir);
     if (_queue.isEmpty()) {
-        // Every file arrived and passed its check: only now do they take their place
+        // Every file arrived and passed its check: only now do they take their place,
+        // all of them or none (a failure leaves the previous files as they were)
+        QStringList names;
+        for (const File &f : std::as_const(_target.files)) {
+            names << f.name;
+        }
+        const InstallResult result = installDownloadedFiles(_dir, names);
         QString error;
-        for (const File &f : _target.files) {
-            const QString target = dir.filePath(f.name);
-            const QString part = target + QStringLiteral(".part");
-            if (QFileInfo::exists(target) && !QFile::remove(target)) {
-                error = tr("%1 cannot be replaced").arg(f.name);
-                break;
-            }
-            if (!QFile::rename(part, target)) {
-                error = tr("%1 cannot be written").arg(f.name);
-                break;
-            }
-            _parts.removeAll(part);
+        switch (result.problem) {
+        case InstallProblem::None:
+            _parts.clear();
+            break;
+        case InstallProblem::CannotReplace:
+            error = tr("%1 cannot be replaced").arg(result.file);
+            break;
+        case InstallProblem::CannotWrite:
+            error = tr("%1 cannot be written").arg(result.file);
+            break;
         }
         finishDownload(error);
         return;

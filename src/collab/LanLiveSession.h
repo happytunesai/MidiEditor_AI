@@ -380,6 +380,17 @@ public:
     /** \brief What the screen shows for a peer without a display name. */
     static UiText anonymousPeerText();
 
+    /** \brief A peer name as it goes into a hat frame: the English
+     *  placeholder (anonymousPeerText().english()) for a peer without a
+     *  name - peers that show the received name as it is then show a name,
+     *  not an empty one. */
+    static QString peerNameForWire(const QString &name);
+
+    /** \brief A received peer name for the screen: an empty name and the
+     *  English placeholder peerNameForWire() sends both mean "unnamed" and
+     *  show anonymousPeerText().display(). */
+    static QString peerNameForScreen(const QString &receivedName);
+
 signals:
     void roleChanged(Role newRole);
     void peerCountChanged(int newCount);

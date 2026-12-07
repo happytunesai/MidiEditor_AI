@@ -525,6 +525,15 @@ public:
     bool toolsIncapableForCurrentModel() const;
 
     /**
+     * \brief True when toolsIncapableForCurrentModel() refuses the model
+     *        because the Hugging Face model list reports no provider with
+     *        tool calling for it, not because of an observation. Such a
+     *        refusal has no expiry: it follows the list and is lifted by a
+     *        refreshed list or by clearToolsIncapableFlag().
+     */
+    bool toolsRefusalFromModelList() const;
+
+    /**
      * \brief Mark the current provider/model as not supporting tool calling,
      *        stamped with the current UTC time so the flag can expire.
      */

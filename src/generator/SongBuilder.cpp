@@ -406,6 +406,7 @@ bool SongBuilder::start(const SongPlan::Plan &plan, MainWindow *mainWindow, cons
     _placedNotes.clear();
     _filling = false;
     _sectionStep.clear();
+    _failureKind = UiErrorKind::None; // what ended an earlier build
     _started = true;
     _running = true;
     ++_buildNumber;
@@ -491,6 +492,7 @@ bool SongBuilder::resume(UiText *error, const Options *options) {
     }
     if (_pickOnResume && !_pendingJob.variants.isEmpty()) {
         applyOptions();
+        _failureKind = UiErrorKind::None; // what stopped it before
         _running = true;
         reserveGenerator();
         qCInfo(generatorLog) << "song build" << _buildNumber << "resumes at section" << _index + 1
@@ -544,6 +546,7 @@ bool SongBuilder::resume(UiText *error, const Options *options) {
         return false;
     }
     applyOptions();
+    _failureKind = UiErrorKind::None; // what stopped it before
     _running = true;
     reserveGenerator();
     qCInfo(generatorLog) << "song build" << _buildNumber << "resumes at section" << _index + 1;
@@ -621,6 +624,9 @@ void SongBuilder::onSongGone() {
     _waitingForDevice = false;
     _regenerating = false;
     _running = false;
+    // failureKind() is the kind of the failure reported below, not of an
+    // earlier build's
+    _failureKind = UiErrorKind::Other;
     service->release(this);
     qCInfo(generatorLog) << "song build" << _buildNumber << "ended: its tab was closed";
     // told a turn later: the song is in the middle of being destroyed, and
@@ -629,7 +635,8 @@ void SongBuilder::onSongGone() {
     const int generation = _generation;
     QTimer::singleShot(0, this, [this, generation]() {
         if (generation == _generation) {
-            emit failed(UiText::translate("SongBuilder", "The song's tab was closed."));
+            emit failed(UiText::translate("SongBuilder", "The song's tab was closed.")
+                            .withKind(UiErrorKind::Other));
         }
     });
 }

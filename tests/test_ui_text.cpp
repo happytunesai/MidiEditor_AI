@@ -229,6 +229,16 @@ private slots:
         TestPseudoLanguage::suspend();
     }
 
+    // The test translator scrambles letters only: every placeholder Qt fills
+    // (%n, %Ln, %1..%99, %L1) survives as it is.
+    void scramblingKeepsPlaceholders() {
+        QCOMPARE(ScramblingTranslator::scramble(QStringLiteral("%Ln notes")), QStringLiteral("%Ln abgrf"));
+        QCOMPARE(ScramblingTranslator::scramble(QStringLiteral("%n notes")), QStringLiteral("%n abgrf"));
+        QCOMPARE(ScramblingTranslator::scramble(QStringLiteral("%L1 of %L2")), QStringLiteral("%L1 bs %L2"));
+        QCOMPARE(ScramblingTranslator::scramble(QStringLiteral("%1 and %99")), QStringLiteral("%1 naq %99"));
+        QCOMPARE(ScramblingTranslator::scramble(QStringLiteral("at %Ln%")), QStringLiteral("ng %Ln%"));
+    }
+
     // display() with a language that has the text: its own forms.
     void displayPluralWithTranslator() {
         class PluralGerman : public QTranslator {

@@ -401,8 +401,13 @@ void AppearanceSettingsWidget::rebuildLanguageCombo() {
     // "English" is the source language's own name - deliberately not tr().
     _languageCombo->addItem(QStringLiteral("English"), QStringLiteral("en"));
     const QStringList locales = AppLanguage::availableLocales();
+    const QString failedLocale = AppLanguage::failedLocale();
     for (const QString &locale : locales) {
-        _languageCombo->addItem(AppLanguage::nativeName(locale), locale);
+        // The language whose file did not load at start-up carries a mark
+        //: A language in the interface language list whose file is damaged; %1 = the language's name
+        _languageCombo->addItem(locale == failedLocale ? tr("%1 (cannot be loaded)").arg(AppLanguage::nativeName(locale))
+                                                       : AppLanguage::nativeName(locale),
+                                locale);
     }
     const QString configuredLocale = AppLanguage::resolveLocale(AppLanguage::configuredLanguage(), locales);
     const int index = configuredLocale.isEmpty() ? 0 : _languageCombo->findData(configuredLocale);
@@ -417,6 +422,15 @@ void AppearanceSettingsWidget::languageChosen(int index) {
     if (locale == AppLanguage::installedLocale()) {
         return;  // back to the language in use: nothing to restart for
     }
+    if (!locale.isEmpty() && locale == AppLanguage::failedLocale()) {
+        // A restart would load the same damaged file again: say how to repair it
+        QMessageBox::warning(this, tr("Language"),
+                             //: %1 = the language's name; "Languages..." is the button next to the language list
+                             tr("The language file for %1 is damaged and cannot be loaded. Download it "
+                                "again under Languages...")
+                                 .arg(AppLanguage::nativeName(locale)));
+        return;
+    }
     offerLanguageRestart(this, tr("The interface changes to %1 when the editor restarts.")
                                    .arg(_languageCombo->itemText(index)));
 }
@@ -426,6 +440,9 @@ void AppearanceSettingsWidget::openLanguagesDialog() {
     connect(&dialog, &LanguagesDialog::languageInstalled, this, [this, &dialog](const QString &locale) {
         // Downloaded to be used: it becomes the interface language from the next start
         AppLanguage::setConfiguredLanguage(locale);
+        if (locale == AppLanguage::failedLocale()) {
+            AppLanguage::clearFailedLocale();  // its damaged file was just replaced
+        }
         rebuildLanguageCombo();
         offerLanguageRestart(&dialog, tr("%1 is installed and chosen as the interface language. It is used "
                                          "when the editor restarts.")

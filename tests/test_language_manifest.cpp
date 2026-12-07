@@ -6,11 +6,15 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QTemporaryDir>
 #include <QTest>
+
+#include <iterator>
 
 #include "../src/LanguageManifest.h"
 
@@ -97,6 +101,33 @@ InstalledFile installedFile(const QString &name, const QByteArray &data) {
     f.sha256 = sha(data).toLatin1();
     return f;
 }
+
+// Every entry of \a dir with its content ("<folder>" for a folder)
+QMap<QString, QByteArray> folderContents(const QString &dir) {
+    QMap<QString, QByteArray> result;
+    const QDir d(dir);
+    const QStringList names = d.entryList(QDir::Files | QDir::Dirs | QDir::Hidden | QDir::System
+                                          | QDir::NoDotAndDotDot);
+    for (const QString &name : names) {
+        const QString path = d.filePath(name);
+        if (QFileInfo(path).isDir()) {
+            result.insert(name, QByteArray("<folder>"));
+            continue;
+        }
+        QFile f(path);
+        result.insert(name, f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<unreadable>"));
+    }
+    return result;
+}
+
+QMap<QString, QByteArray> withoutParts(QMap<QString, QByteArray> contents) {
+    for (auto it = contents.begin(); it != contents.end();) {
+        it = it.key().endsWith(QLatin1String(".part")) ? contents.erase(it) : std::next(it);
+    }
+    return contents;
+}
+
+const QStringList kDeNames{QStringLiteral("midieditor_de.qm"), QStringLiteral("qtbase_de.qm")};
 
 } // namespace
 
@@ -477,6 +508,194 @@ private slots:
         QCOMPARE(filesToRemove(QStringLiteral("fr"), {de, deQt}), QStringList());
         QCOMPARE(filesToRemove(QStringLiteral("../de"), {de, deQt}), QStringList());
         QCOMPARE(filesToRemove(QStringLiteral("en"), {de, deQt}), QStringList());
+    }
+
+    // --- putting downloaded files into place -------------------------------------
+
+    void installDownloadedFiles_replacesEveryFile() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        // an update: the editor's file is installed, Qt's file is new
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+
+        const InstallResult result = installDownloadedFiles(tmp.path(), kDeNames);
+        QVERIFY(result.ok());
+        QCOMPARE(result.problem, InstallProblem::None);
+        QMap<QString, QByteArray> expected;
+        expected.insert(QStringLiteral("midieditor_de.qm"), kDeData);
+        expected.insert(QStringLiteral("qtbase_de.qm"), kDeQtData);
+        // no "<name>.part" and no "<name>.old" stays behind
+        QCOMPARE(folderContents(tmp.path()), expected);
+    }
+
+    void installDownloadedFiles_staleOldFileFromAnEarlierRun() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm")), "old qt"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.old")), "left by a crash"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+
+        QVERIFY(installDownloadedFiles(tmp.path(), kDeNames).ok());
+        QMap<QString, QByteArray> expected;
+        expected.insert(QStringLiteral("midieditor_de.qm"), kDeData);
+        expected.insert(QStringLiteral("qtbase_de.qm"), kDeQtData);
+        QCOMPARE(folderContents(tmp.path()), expected);
+
+        // a stale "<name>.old" that cannot be deleted (a folder): nothing changes
+        QTemporaryDir tmp2;
+        QVERIFY(tmp2.isValid());
+        const QDir d2(tmp2.path());
+        QVERIFY(writeFile(d2.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d2.filePath(QStringLiteral("qtbase_de.qm")), "old qt"));
+        QVERIFY(d2.mkdir(QStringLiteral("qtbase_de.qm.old")));
+        QVERIFY(writeFile(d2.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d2.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+        const QMap<QString, QByteArray> before = folderContents(tmp2.path());
+        const InstallResult result = installDownloadedFiles(tmp2.path(), kDeNames);
+        QCOMPARE(result.problem, InstallProblem::CannotReplace);
+        QCOMPARE(result.file, QStringLiteral("qtbase_de.qm"));
+        QCOMPARE(folderContents(tmp2.path()), before);
+
+        // a "<name>.old" without its "<name>" is the previous file: a failing
+        // install leaves it back under its own name
+        QTemporaryDir tmp3;
+        QVERIFY(tmp3.isValid());
+        const QDir d3(tmp3.path());
+        QVERIFY(writeFile(d3.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d3.filePath(QStringLiteral("qtbase_de.qm.old")), "old qt"));
+        QVERIFY(writeFile(d3.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        const InstallResult missing = installDownloadedFiles(tmp3.path(), kDeNames);
+        QCOMPARE(missing.problem, InstallProblem::CannotWrite);
+        QCOMPARE(missing.file, QStringLiteral("qtbase_de.qm"));
+        QMap<QString, QByteArray> restored;
+        restored.insert(QStringLiteral("midieditor_de.qm"), QByteArray("old german"));
+        restored.insert(QStringLiteral("qtbase_de.qm"), QByteArray("old qt"));
+        QCOMPARE(withoutParts(folderContents(tmp3.path())), restored);
+    }
+
+    void installDownloadedFiles_folderInTheWayRestoresEverything() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(d.mkdir(QStringLiteral("qtbase_de.qm")));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+        const QMap<QString, QByteArray> before = folderContents(tmp.path());
+
+        const InstallResult result = installDownloadedFiles(tmp.path(), kDeNames);
+        QVERIFY(!result.ok());
+        QCOMPARE(result.problem, InstallProblem::CannotReplace);
+        QCOMPARE(result.file, QStringLiteral("qtbase_de.qm"));
+        // the first file was moved aside and is back; the downloads wait for the caller
+        QCOMPARE(folderContents(tmp.path()), before);
+    }
+
+    void installDownloadedFiles_lockedFileRestoresEverything() {
+#ifdef Q_OS_WIN
+        // On Windows a file another handle holds open cannot be renamed
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm")), "old qt"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+        const QMap<QString, QByteArray> before = folderContents(tmp.path());
+
+        QFile held(d.filePath(QStringLiteral("qtbase_de.qm")));
+        QVERIFY(held.open(QIODevice::ReadOnly));
+        const InstallResult result = installDownloadedFiles(tmp.path(), kDeNames);
+        held.close();
+        QCOMPARE(result.problem, InstallProblem::CannotReplace);
+        QCOMPARE(result.file, QStringLiteral("qtbase_de.qm"));
+        QCOMPARE(folderContents(tmp.path()), before);
+#else
+        QSKIP("an open file can be renamed on this system");
+#endif
+    }
+
+    void installDownloadedFiles_missingDownloadRestoresEverything() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm")), "old qt"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        // qtbase_de.qm.part is missing: the second file cannot take its place
+        const QMap<QString, QByteArray> before = folderContents(tmp.path());
+
+        const InstallResult result = installDownloadedFiles(tmp.path(), kDeNames);
+        QCOMPARE(result.problem, InstallProblem::CannotWrite);
+        QCOMPARE(result.file, QStringLiteral("qtbase_de.qm"));
+        // the first download was put into place and taken away again; the previous
+        // files are back under their names and no "<name>.old" stays
+        QCOMPARE(withoutParts(folderContents(tmp.path())), withoutParts(before));
+        QCOMPARE(folderContents(tmp.path()).value(QStringLiteral("midieditor_de.qm")), QByteArray("old german"));
+    }
+
+    void installDownloadedFiles_readOnlyPreviousFile() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm")), "old qt"));
+        QVERIFY(QFile::setPermissions(d.filePath(QStringLiteral("qtbase_de.qm")),
+                                      QFileDevice::ReadOwner | QFileDevice::ReadUser));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+        const InstallResult first = installDownloadedFiles(tmp.path(), kDeNames);
+        const QMap<QString, QByteArray> afterFirst = folderContents(tmp.path());
+        // a second update of the same language
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+        const InstallResult second = installDownloadedFiles(tmp.path(), kDeNames);
+        const QMap<QString, QByteArray> afterSecond = folderContents(tmp.path());
+        // every file deletable again for QTemporaryDir
+        const QStringList left = d.entryList(QDir::Files | QDir::Hidden | QDir::System);
+        for (const QString &n : left) {
+            QFile::setPermissions(d.filePath(n), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        }
+
+        QMap<QString, QByteArray> expected;
+        expected.insert(QStringLiteral("midieditor_de.qm"), kDeData);
+        expected.insert(QStringLiteral("qtbase_de.qm"), kDeQtData);
+        QVERIFY(first.ok());
+        // the read-only previous file does not stay behind as "<name>.old"
+        QCOMPARE(afterFirst, expected);
+        QVERIFY(second.ok());
+        QCOMPARE(afterSecond, expected);
+    }
+
+    void installDownloadedFiles_readOnlyStaleOldFile() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const QDir d(tmp.path());
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm")), "old german"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm")), "old qt"));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.old")), "left by an earlier run"));
+        QVERIFY(QFile::setPermissions(d.filePath(QStringLiteral("qtbase_de.qm.old")),
+                                      QFileDevice::ReadOwner | QFileDevice::ReadUser));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("midieditor_de.qm.part")), kDeData));
+        QVERIFY(writeFile(d.filePath(QStringLiteral("qtbase_de.qm.part")), kDeQtData));
+        const InstallResult result = installDownloadedFiles(tmp.path(), kDeNames);
+        const QMap<QString, QByteArray> after = folderContents(tmp.path());
+        const QStringList left = d.entryList(QDir::Files | QDir::Hidden | QDir::System);
+        for (const QString &n : left) {
+            QFile::setPermissions(d.filePath(n), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        }
+
+        QVERIFY(result.ok());
+        QMap<QString, QByteArray> expected;
+        expected.insert(QStringLiteral("midieditor_de.qm"), kDeData);
+        expected.insert(QStringLiteral("qtbase_de.qm"), kDeQtData);
+        QCOMPARE(after, expected);
     }
 };
 

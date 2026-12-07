@@ -412,6 +412,13 @@
         <source>Clone document</source>
         <translation>Dokument klonen</translation>
     </message>
+    <message numerus="yes">
+        <source>Agent stopped at step limit (%n step(s)).</source>
+        <translation>
+            <numerusform>Agent am Schrittlimit gestoppt (%n Schritt).</numerusform>
+            <numerusform>Agent am Schrittlimit gestoppt (%n Schritte).</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -1736,6 +1743,16 @@ Die aktuelle Datei wird gespeichert und automatisch wieder geöffnet.</translati
     <message>
         <source>Track %1</source>
         <translation>Spur %1</translation>
+    </message>
+    <message>
+        <source>%1 (cannot be loaded)</source>
+        <extracomment>A language in the interface language list whose file is damaged; %1 = the language&apos;s name</extracomment>
+        <translation>%1 (kann nicht geladen werden)</translation>
+    </message>
+    <message>
+        <source>The language file for %1 is damaged and cannot be loaded. Download it again under Languages...</source>
+        <extracomment>%1 = the language&apos;s name; &quot;Languages...&quot; is the button next to the language list</extracomment>
+        <translation>Die Sprachdatei für %1 ist beschädigt und kann nicht geladen werden. Lade sie unter „Sprachen...“ erneut herunter.</translation>
     </message>
 </context>
 <context>
@@ -10379,6 +10396,11 @@ Das lässt sich mit Strg+Z rückgängig machen.</numerusform>
         <extracomment>%1 = MidiPilot or the MCP client, %2 = the title of the duplicated document</extracomment>
         <translation>%1 hat %2 in einen neuen Tab geklont</translation>
     </message>
+    <message>
+        <source>%1 (%2)</source>
+        <extracomment>A peer name that occurs more than once in the list; %1 = the name, %2 = a running number</extracomment>
+        <translation>%1 (%2)</translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -13944,6 +13966,18 @@ Applies from the next message.</source>
         <translation>Aufgabe: Anweisungen, die du einmal für eine wiederkehrende Arbeit schreibst. Wähle eine, danach
 genügt eine kurze Anfrage - MidiPilot und verbundene MCP-Clients kennen den Rest.
 Gilt ab der nächsten Nachricht.</translation>
+    </message>
+    <message>
+        <source>⚠ The Hugging Face model list reports no inference provider with tool calling for the selected model, so it cannot be used in Agent mode.
+
+Pick a different model, or switch this chat to Simple mode.
+
+If you believe this model can call tools, choose &quot;Retry tool support for this model&quot; in the ⚙ menu below. The check is made again whenever the model list is refreshed.</source>
+        <translation>⚠ Laut der Modellliste von Hugging Face bietet kein Inference-Anbieter Tool-Aufrufe für das gewählte Modell an, daher kann es im Agent-Modus nicht verwendet werden.
+
+Wähle ein anderes Modell oder wechsle diesen Chat in den Einfach-Modus.
+
+Wenn du glaubst, dass dieses Modell Tools aufrufen kann, wähle unten im ⚙-Menü „Tool-Unterstützung für dieses Modell erneut versuchen“. Die Prüfung wird bei jeder Aktualisierung der Modellliste wiederholt.</translation>
     </message>
 </context>
 <context>

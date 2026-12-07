@@ -883,6 +883,18 @@ UiText LanLiveSession::anonymousPeerText() {
     return UiText::translate("LanLiveSession", "(anonymous)");
 }
 
+QString LanLiveSession::peerNameForWire(const QString &name) {
+    return name.isEmpty() ? anonymousPeerText().english() : name;
+}
+
+QString LanLiveSession::peerNameForScreen(const QString &receivedName) {
+    const UiText anonymous = anonymousPeerText();
+    if (receivedName.isEmpty() || receivedName == anonymous.english()) {
+        return anonymous.display();
+    }
+    return receivedName;
+}
+
 // ---------------------------------------------------------------------
 // Hat-passing public API (Phase 9.9b §15.2)
 // ---------------------------------------------------------------------

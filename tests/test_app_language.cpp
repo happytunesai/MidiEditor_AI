@@ -249,6 +249,33 @@ private slots:
         QCOMPARE(translated("QPlatformTheme", "Cancel"), QStringLiteral("Cancel"));
     }
 
+    void failedLocale_onlyForAnInstalledFileThatDoesNotLoad() {
+        // the broken file: chosen, installed, not loaded
+        QVERIFY(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("fr"), _dir).isEmpty());
+        QCOMPARE(AppLanguage::failedLocale(), QStringLiteral("fr"));
+        QVERIFY(AppLanguage::installedLocale().isEmpty());
+        AppLanguage::clearFailedLocale();
+        QVERIFY(AppLanguage::failedLocale().isEmpty());
+
+        // the next install() starts over
+        QVERIFY(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("fr"), _dir).isEmpty());
+        QCOMPARE(AppLanguage::failedLocale(), QStringLiteral("fr"));
+        QCOMPARE(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("de"), _dir),
+                 QStringLiteral("de"));
+        QVERIFY(AppLanguage::failedLocale().isEmpty());
+
+        // not installed, English, an invalid name: nothing failed to load
+        for (const char *setting : {"it", "en", "", "../languages/de"}) {
+            QVERIFY(AppLanguage::install(QCoreApplication::instance(), QLatin1String(setting), _dir).isEmpty());
+            QVERIFY2(AppLanguage::failedLocale().isEmpty(), setting);
+        }
+
+        // uninstall() forgets it
+        QVERIFY(AppLanguage::install(QCoreApplication::instance(), QStringLiteral("fr"), _dir).isEmpty());
+        AppLanguage::uninstall(QCoreApplication::instance());
+        QVERIFY(AppLanguage::failedLocale().isEmpty());
+    }
+
     void resolveLocale_onlyInstalledLanguages() {
         const QStringList available{QStringLiteral("de"), QStringLiteral("zh_CN")};
         QCOMPARE(AppLanguage::resolveLocale(QStringLiteral("de"), available), QStringLiteral("de"));

@@ -2,7 +2,7 @@
  * MidiEditor AI - test support
  *
  * A translator for the tests of the display bridge (Phase 54): ROT13 on the
- * letters of every text of every context, placeholders (%1, %L1, %n) and
+ * letters of every text of every context, placeholders (%1, %L1, %n, %Ln) and
  * digits unchanged - not one English word of a translated sentence survives.
  * A test installs it around the call it checks: english() must still be the
  * English sentence (the AI, tool results, files, logs), display() the
@@ -38,7 +38,10 @@ public:
             if (c == QLatin1Char('%') && i + 1 < in.size()) {
                 out += c;
                 int j = i + 1;
-                if (in.at(j) == QLatin1Char('L') || in.at(j) == QLatin1Char('n'))
+                // %n, %1..%99, %L1 and %Ln stay as they are
+                if (in.at(j) == QLatin1Char('L'))
+                    out += in.at(j++);
+                if (j < in.size() && in.at(j) == QLatin1Char('n'))
                     out += in.at(j++);
                 while (j < in.size() && in.at(j).isDigit())
                     out += in.at(j++);

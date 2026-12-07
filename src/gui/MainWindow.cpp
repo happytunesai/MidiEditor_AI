@@ -1533,9 +1533,7 @@ MainWindow::MainWindow(QString initFile)
                 if (svc->role() == LanLiveSession::Role::Hosting) {
                     for (const auto &p : svc->connectedPeerInfo()) {
                         if (p.first == svc->presenterMachineId()) {
-                            presenterName = p.second.isEmpty()
-                                ? LanLiveSession::anonymousPeerText().display()
-                                : p.second;
+                            presenterName = LanLiveSession::peerNameForScreen(p.second);
                             break;
                         }
                     }
@@ -6264,8 +6262,10 @@ bool MainWindow::saveas() {
     // a generated variant has a name of its own; a plain new one has none.
     QString base = oldInfo.completeBaseName();
     if (base.isEmpty()) {
+        // the title as the tab shows it (a clone's mark in the interface language)
         const QString title = documentShownTitle(file);
-        if (title != untitledDocumentTitle()) base = AiFileNaming::fileNameForTitle(title);
+        if (title != untitledDocumentTitle())
+            base = AiFileNaming::fileNameForTitle(documentTitleDisplay(title));
 #ifdef MIDIEDITOR_GENERATOR_ENABLED
         // made by a model: its name goes with the file, as ".midipilot" / ".mcp" do for AI saves
         // (the tab's title carries it already since it opened; a title from before does not)
@@ -11496,12 +11496,19 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
                 tr("No peers are currently connected to pass the hat to."));
             return;
         }
-        // Shown names: an unnamed peer gets the placeholder here; the
-        // name sent with the transfer below stays the data (Phase 54).
+        // Shown names: an unnamed peer gets the placeholder here (Phase 54).
+        // Every label is unique - a repeated name gets a running number -
+        // so the chosen text stands for exactly one peer.
         QStringList labels;
-        for (const auto &p : peers)
-            labels.append(p.second.isEmpty() ? LanLiveSession::anonymousPeerText().display()
-                                             : p.second);
+        for (const auto &p : peers) {
+            const QString name = LanLiveSession::peerNameForScreen(p.second);
+            QString label = name;
+            for (int n = 2; labels.contains(label); ++n) {
+                //: A peer name that occurs more than once in the list; %1 = the name, %2 = a running number
+                label = tr("%1 (%2)").arg(name, QString::number(n));
+            }
+            labels.append(label);
+        }
         bool ok = false;
         QString chosen = QInputDialog::getItem(this, tr("Pass the hat"),
             tr("Choose a peer to hand editing rights to:"),
@@ -11509,7 +11516,9 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
         if (!ok || chosen.isEmpty()) return;
         int idx = labels.indexOf(chosen);
         if (idx < 0) return;
-        svc->transferHatTo(peers[idx].first, peers[idx].second);
+        // An unnamed peer goes out as the English placeholder: peers that
+        // show the received name as it is then show a name, not nothing.
+        svc->transferHatTo(peers[idx].first, LanLiveSession::peerNameForWire(peers[idx].second));
     });
 
     // "Yield the hat" — presenter (non-host) gives the hat back to
@@ -11582,9 +11591,8 @@ QWidget *MainWindow::setupActions(QWidget *parent) {
     connect(LanLiveSession::instance(), &LanLiveSession::hatTransferred,
             this, [this](const QString &mid, const QString &sentName, const QString &reason) {
                 Q_UNUSED(mid);
-                const QString name = sentName.isEmpty()
-                    ? LanLiveSession::anonymousPeerText().display()
-                    : sentName;
+                // empty and the English placeholder both mean "unnamed"
+                const QString name = LanLiveSession::peerNameForScreen(sentName);
                 if (reason == QLatin1String("host-takeover")) {
                     statusBar()->showMessage(
                         tr("Host took the hat (presenter was silent)."), 4000);

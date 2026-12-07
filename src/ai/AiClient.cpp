@@ -2118,6 +2118,15 @@ bool AiClient::toolsIncapableForCurrentModel() const
     return qAbs(ageSecs) < qint64(kToolsIncapableExpiryDays) * 24 * 60 * 60;
 }
 
+bool AiClient::toolsRefusalFromModelList() const
+{
+    // the same order as toolsIncapableForCurrentModel(): a stored value of any
+    // kind outranks the list
+    if (_model.isEmpty()) return false;
+    if (_settings->value(toolsIncapableKey(_provider, _model)).isValid()) return false;
+    return listedWithoutTools(_provider, _model);
+}
+
 void AiClient::markToolsIncapableForCurrentModel(const QString &reason)
 {
     if (_model.isEmpty()) return;

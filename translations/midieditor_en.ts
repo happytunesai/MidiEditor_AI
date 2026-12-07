@@ -412,6 +412,13 @@
         <source>Clone document</source>
         <translation type="unfinished"></translation>
     </message>
+    <message numerus="yes">
+        <source>Agent stopped at step limit (%n step(s)).</source>
+        <translation type="unfinished">
+            <numerusform></numerusform>
+            <numerusform></numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
@@ -1686,6 +1693,16 @@ Your current file will be saved and reopened automatically.</source>
     </message>
     <message>
         <source>Track %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 (cannot be loaded)</source>
+        <extracomment>A language in the interface language list whose file is damaged; %1 = the language&apos;s name</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The language file for %1 is damaged and cannot be loaded. Download it again under Languages...</source>
+        <extracomment>%1 = the language&apos;s name; &quot;Languages...&quot; is the button next to the language list</extracomment>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -10132,6 +10149,11 @@ This action can be undone with Ctrl+Z.</source>
         <extracomment>%1 = MidiPilot or the MCP client, %2 = the title of the duplicated document</extracomment>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 (%2)</source>
+        <extracomment>A peer name that occurs more than once in the list; %1 = the name, %2 = a running number</extracomment>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>MatrixWidget</name>
@@ -13663,6 +13685,14 @@ The task may not be complete yet. Would you like to continue?</source>
         <source>Task: instructions you write once for a recurring job. Choose one, and from then on
 a short request is enough - MidiPilot and connected MCP clients know the rest.
 Applies from the next message.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>⚠ The Hugging Face model list reports no inference provider with tool calling for the selected model, so it cannot be used in Agent mode.
+
+Pick a different model, or switch this chat to Simple mode.
+
+If you believe this model can call tools, choose &quot;Retry tool support for this model&quot; in the ⚙ menu below. The check is made again whenever the model list is refreshed.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

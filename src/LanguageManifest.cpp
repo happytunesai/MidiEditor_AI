@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace LanguageManifest {
 
@@ -423,6 +424,108 @@ QStringList filesToRemove(const QString &locale, const QList<InstalledFile> &ins
     }
     if (!neededByAVariant) {
         result << qtFileName(locale);
+    }
+    return result;
+}
+
+QString partSuffix() {
+    return QStringLiteral(".part");
+}
+
+QString oldSuffix() {
+    return QStringLiteral(".old");
+}
+
+InstallResult installDownloadedFiles(const QString &dir, const QStringList &names) {
+    const QDir d(dir);
+    InstallResult result;
+    QStringList movedAside;  // names whose installed file is now "<name>.old"
+    QStringList placed;      // names whose downloaded file is now in place
+
+    // Deletes a file; a read-only one (Windows refuses to delete those) gets
+    // its write permission and a second try.
+    const auto removeFile = [](const QString &path) {
+        if (QFile::remove(path)) {
+            return true;
+        }
+        const QFileInfo info(path);
+        if (!info.exists() && !info.isSymLink()) {
+            return true;
+        }
+        if (info.isDir()) {
+            return false;
+        }
+        QFile::setPermissions(path, QFile::permissions(path) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
+        return QFile::remove(path);
+    };
+
+    // A placed file that cannot be deleted stays, and so does its "<name>.old":
+    // nothing is overwritten, and step 1 of the next run finds a complete,
+    // checked download next to a stale "<name>.old" - it keeps the download.
+    const auto rollBack = [&]() {
+        QStringList kept;
+        for (const QString &name : std::as_const(placed)) {
+            if (!removeFile(d.filePath(name))) {
+                kept << name;
+            }
+        }
+        for (const QString &name : std::as_const(movedAside)) {
+            if (!kept.contains(name)) {
+                QFile::rename(d.filePath(name + oldSuffix()), d.filePath(name));
+            }
+        }
+    };
+
+    // 1. stale "<name>.old" files (an earlier run that stopped, or whose
+    //    clean-up failed). Next to an existing "<name>" - the previous file, or
+    //    a complete download a failed rollback kept - the "<name>.old" is
+    //    deleted. One whose "<name>" is missing is the only copy of the previous
+    //    file: it gets its name back instead. When neither works, nothing has
+    //    changed and the install fails (step 2 needs the "<name>.old" name
+    //    free); the next run tries again, so it works once the obstacle is gone.
+    for (const QString &name : names) {
+        const QString old = d.filePath(name + oldSuffix());
+        const QString target = d.filePath(name);
+        if (QFileInfo(old).exists() || QFileInfo(old).isSymLink()) {
+            const bool targetThere = QFileInfo(target).exists() || QFileInfo(target).isSymLink();
+            const bool cleared = !QFileInfo(old).isDir()
+                && (targetThere ? removeFile(old) : QFile::rename(old, target));
+            if (!cleared) {
+                result.problem = InstallProblem::CannotReplace;
+                result.file = name;
+                return result;
+            }
+        }
+    }
+    // 2. the installed files step aside
+    for (const QString &name : names) {
+        const QString target = d.filePath(name);
+        const QFileInfo info(target);
+        if (!info.exists() && !info.isSymLink()) {
+            continue;
+        }
+        if (info.isDir() || !QFile::rename(target, d.filePath(name + oldSuffix()))) {
+            rollBack();
+            result.problem = InstallProblem::CannotReplace;
+            result.file = name;
+            return result;
+        }
+        movedAside << name;
+    }
+    // 3. the downloaded files take their place
+    for (const QString &name : names) {
+        if (!QFile::rename(d.filePath(name + partSuffix()), d.filePath(name))) {
+            rollBack();
+            result.problem = InstallProblem::CannotWrite;
+            result.file = name;
+            return result;
+        }
+        placed << name;
+    }
+    // 4. the previous files are no longer needed. One that cannot be deleted
+    //    does not fail the complete install: step 1 of the next run deletes it.
+    for (const QString &name : std::as_const(movedAside)) {
+        removeFile(d.filePath(name + oldSuffix()));
     }
     return result;
 }

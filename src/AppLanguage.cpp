@@ -30,6 +30,8 @@ const QString kSuffix = QStringLiteral(".qm");
 QPointer<QTranslator> s_editorTranslator;
 QPointer<QTranslator> s_qtTranslator;
 QString s_installedLocale;
+// The installed locale whose file failed to load in the last install()
+QString s_failedLocale;
 
 // The number and date formats before any language was installed (those of
 // Windows): the default locale again when no language is in use.
@@ -151,6 +153,7 @@ void uninstall(QCoreApplication *app) {
         *slot = nullptr;
     }
     s_installedLocale.clear();
+    s_failedLocale.clear();
     QLocale::setDefault(formatsBeforeLanguage());
 }
 
@@ -177,6 +180,7 @@ QString install(QCoreApplication *app, const QString &setting, const QString &di
     if (!editor) {
         qWarning().noquote() << "Interface language" << locale
                              << "could not be loaded - the interface stays in English";
+        s_failedLocale = locale;
         return QString();
     }
     app->installTranslator(editor);
@@ -213,6 +217,14 @@ QString installFromSettings(QCoreApplication *app) {
 
 QString installedLocale() {
     return s_installedLocale;
+}
+
+QString failedLocale() {
+    return s_failedLocale;
+}
+
+void clearFailedLocale() {
+    s_failedLocale.clear();
 }
 
 QString nativeName(const QString &locale) {

@@ -38,6 +38,13 @@
             <numerusform>Import %n tracks — from document #%1</numerusform>
         </translation>
     </message>
+    <message numerus="yes">
+        <source>Agent stopped at step limit (%n step(s)).</source>
+        <translation>
+            <numerusform>Agent stopped at step limit (%n step).</numerusform>
+            <numerusform>Agent stopped at step limit (%n steps).</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>AiClient</name>
