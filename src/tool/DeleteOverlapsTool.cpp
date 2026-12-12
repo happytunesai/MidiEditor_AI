@@ -35,7 +35,7 @@
 DeleteOverlapsTool::DeleteOverlapsTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/deleteoverlap.png");
-    setToolTipText("Delete overlapping notes");
+    setToolId(QStringLiteral("delete_overlaps")); // name: ToolNames
 }
 
 DeleteOverlapsTool::DeleteOverlapsTool(DeleteOverlapsTool &other)
@@ -107,16 +107,16 @@ void DeleteOverlapsTool::performDeleteOverlapsOperation(OverlapMode mode, bool r
     }
 
     // Start protocol action
-    QString actionName;
+    UiText actionName;
     switch (mode) {
         case MONO_MODE:
-            actionName = QObject::tr("Delete overlaps (mono)");
+            actionName = UiText::translate("DeleteOverlapsTool", "Delete overlaps (mono)");
             break;
         case POLY_MODE:
-            actionName = QObject::tr("Delete overlaps (poly)");
+            actionName = UiText::translate("DeleteOverlapsTool", "Delete overlaps (poly)");
             break;
         case DOUBLES_MODE:
-            actionName = QObject::tr("Delete doubles");
+            actionName = UiText::translate("DeleteOverlapsTool", "Delete doubles");
             break;
     }
 

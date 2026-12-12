@@ -419,7 +419,7 @@ void MiscWidget::mousePressEvent(QMouseEvent *event) {
                     if (velocity > 0) {
                         int h = (height() * velocity) / 128;
                         if (!dragging && mouseInRect(event->x() - LEFT_BORDER_MATRIX_WIDGET, height() - h - 5, WIDTH, 10)) {
-                            matrixWidget->midiFile()->protocol()->startNewAction(tr("Changed selection"));
+                            matrixWidget->midiFile()->protocol()->startNewAction(UiText::translate("MiscWidget", "Changed selection"));
                             ProtocolEntry *toCopy = _dummyTool->copy();
                             EventTool::selectEvent(event, true);
                             matrixWidget->update();
@@ -434,7 +434,7 @@ void MiscWidget::mousePressEvent(QMouseEvent *event) {
 
             // if nothing selected deselect all
             if (displayedSelectedEvents().size() > 0 && !clickHandlesSelected && !selectedNew) {
-                matrixWidget->midiFile()->protocol()->startNewAction(tr("Cleared selection"));
+                matrixWidget->midiFile()->protocol()->startNewAction(UiText::translate("MiscWidget", "Cleared selection"));
                 ProtocolEntry *toCopy = _dummyTool->copy();
                 EventTool::clearSelection();
                 _dummyTool->protocol(toCopy, _dummyTool);
@@ -460,7 +460,7 @@ void MiscWidget::mousePressEvent(QMouseEvent *event) {
                     trackIndex = i;
 
                     if (accordingEvents.at(i)) {
-                        matrixWidget->midiFile()->protocol()->startNewAction(tr("Changed selection"));
+                        matrixWidget->midiFile()->protocol()->startNewAction(UiText::translate("MiscWidget", "Changed selection"));
                         ProtocolEntry *toCopy = _dummyTool->copy();
                         EventTool::clearSelection();
                         EventTool::selectEvent(accordingEvents.at(i), true, true);
@@ -522,7 +522,7 @@ void MiscWidget::mouseReleaseEvent(QMouseEvent *event) {
                 int dX = dragY - mouseY;
 
                 if (dX < -3 || dX > 3) {
-                    matrixWidget->midiFile()->protocol()->startNewAction(tr("Edited velocity"));
+                    matrixWidget->midiFile()->protocol()->startNewAction(UiText::translate("MiscWidget", "Edited velocity"));
 
                     int dV = 127 * dX / height();
                     foreach(MidiEvent* event, displayedSelectedEvents()) {
@@ -561,26 +561,26 @@ void MiscWidget::mouseReleaseEvent(QMouseEvent *event) {
                 if (dX < -3 || dX > 3) {
                     int v = value(mouseY);
 
-                    QString text = "";
+                    UiText text;
                     switch (mode) {
                         case ControllEditor: {
-                            text = tr("Edited Control Change Events");
+                            text = UiText::translate("MiscWidget", "Edited Control Change Events");
                             break;
                         }
                         case PitchBendEditor: {
-                            text = tr("Edited Pitch Bend Events");
+                            text = UiText::translate("MiscWidget", "Edited Pitch Bend Events");
                             break;
                         }
                         case KeyPressureEditor: {
-                            text = tr("Edited Key Pressure Events");
+                            text = UiText::translate("MiscWidget", "Edited Key Pressure Events");
                             break;
                         }
                         case ChannelPressureEditor: {
-                            text = tr("Edited Channel Pressure Events");
+                            text = UiText::translate("MiscWidget", "Edited Channel Pressure Events");
                             break;
                         }
                         case TempoEditor: {
-                            text = tr("Edited Tempo Change Events");
+                            text = UiText::translate("MiscWidget", "Edited Tempo Change Events");
                             break;
                         }
                     }
@@ -706,26 +706,26 @@ void MiscWidget::mouseReleaseEvent(QMouseEvent *event) {
                 int tick = tickOfXPos(mouseX);
                 int v = value(mouseY);
 
-                QString text = "";
+                UiText text;
                 switch (mode) {
                     case ControllEditor: {
-                        text = tr("Inserted Control Change Event");
+                        text = UiText::translate("MiscWidget", "Inserted Control Change Event");
                         break;
                     }
                     case PitchBendEditor: {
-                        text = tr("Inserted Pitch Bend Event");
+                        text = UiText::translate("MiscWidget", "Inserted Pitch Bend Event");
                         break;
                     }
                     case KeyPressureEditor: {
-                        text = tr("Inserted Key Pressure Event");
+                        text = UiText::translate("MiscWidget", "Inserted Key Pressure Event");
                         break;
                     }
                     case ChannelPressureEditor: {
-                        text = tr("Inserted Channel Pressure Event");
+                        text = UiText::translate("MiscWidget", "Inserted Channel Pressure Event");
                         break;
                     }
                     case TempoEditor: {
-                        text = tr("Inserted Tempo Change Event");
+                        text = UiText::translate("MiscWidget", "Inserted Tempo Change Event");
                         break;
                     }
                 }
@@ -853,7 +853,7 @@ void MiscWidget::mouseReleaseEvent(QMouseEvent *event) {
                 }
 
                 if (events.size() > 0) {
-                    matrixWidget->midiFile()->protocol()->startNewAction(tr("Changed velocity"));
+                    matrixWidget->midiFile()->protocol()->startNewAction(UiText::translate("MiscWidget", "Changed velocity"));
 
                     // process per event
                     foreach(MidiEvent* event, events) {
@@ -874,26 +874,26 @@ void MiscWidget::mouseReleaseEvent(QMouseEvent *event) {
                     matrixWidget->midiFile()->protocol()->endAction();
                 }
             } else {
-                QString text = "";
+                UiText text;
                 switch (mode) {
                     case ControllEditor: {
-                        text = tr("Edited Control Change Events");
+                        text = UiText::translate("MiscWidget", "Edited Control Change Events");
                         break;
                     }
                     case PitchBendEditor: {
-                        text = tr("Edited Pitch Bend Events");
+                        text = UiText::translate("MiscWidget", "Edited Pitch Bend Events");
                         break;
                     }
                     case KeyPressureEditor: {
-                        text = tr("Edited Key Pressure Events");
+                        text = UiText::translate("MiscWidget", "Edited Key Pressure Events");
                         break;
                     }
                     case ChannelPressureEditor: {
-                        text = tr("Edited Channel Pressure Events");
+                        text = UiText::translate("MiscWidget", "Edited Channel Pressure Events");
                         break;
                     }
                     case TempoEditor: {
-                        text = tr("Edited Tempo Change Events");
+                        text = UiText::translate("MiscWidget", "Edited Tempo Change Events");
                         break;
                     }
                 }

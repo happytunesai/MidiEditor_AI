@@ -33,6 +33,13 @@ struct PromptProfile {
     /// placeholder bend instead of the notes it just planned. Taking the
     /// branch away is the only mitigation the model cannot ignore.
     bool disallowPitchBend = false;
+    /// Phase 56: false = the profile applies on its own to \ref models; true =
+    /// it is a task, the standing instructions for a recurring job. A task
+    /// applies when the user chooses it (PromptProfileStore::chosenTask), is
+    /// never matched by model and always adds to the prompt, so \ref models,
+    /// \ref appendToDefault and \ref disallowPitchBend mean nothing for it.
+    bool task = false;
+    bool taskFfxivMode = false; ///< Choosing the task turns the FFXIV mode on.
     QStringList models;         ///< "<provider>:<modelId>" or "<provider>:<prefix>*".
 };
 

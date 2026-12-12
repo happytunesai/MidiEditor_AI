@@ -360,12 +360,22 @@ void InstrumentDefinitions::saveOverrides(QSettings* settings) {
 }
 
 QString InstrumentDefinitions::instrumentName(int program) const {
+    const QString custom = customInstrumentName(program);
+    if (!custom.isEmpty()) {
+        return custom;
+    }
+
+    // Fallback to GM
+    return gmInstrumentName(program);
+}
+
+QString InstrumentDefinitions::customInstrumentName(int program) const {
     // Check overrides first
     QString key = _currentInstrument;
     if (_overrides.contains(key) && _overrides[key].contains(program)) {
         return _overrides[key][program];
     }
-    
+
     // Fallback to definitions
     if (!_currentInstrument.isEmpty() && _definitions.contains(_currentInstrument)) {
         const QMap<int, QString>& bank = _definitions.value(_currentInstrument);
@@ -373,9 +383,8 @@ QString InstrumentDefinitions::instrumentName(int program) const {
             return bank.value(program);
         }
     }
-    
-    // Fallback to GM
-    return gmInstrumentName(program);
+
+    return QString();
 }
 
 QString InstrumentDefinitions::gmInstrumentName(int program) {

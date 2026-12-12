@@ -13,6 +13,7 @@
 #include <QPushButton>
 #include <QKeySequenceEdit>
 #include <QLabel>
+#include <QLocale>
 #include <QSettings>
 #include <QAction>
 #include <QKeyEvent>
@@ -72,7 +73,7 @@ void CustomKeySequenceEdit::keyPressEvent(QKeyEvent *event) {
 }
 
 KeybindsSettingsWidget::KeybindsSettingsWidget(SettingsDialog *dialog, QWidget *parent)
-    : SettingsWidget(QObject::tr("Keybinds"), parent)
+    : SettingsWidget(KeybindsSettingsWidget::tr("Keybinds"), parent)
     , _dialog(dialog)
     , _table(nullptr) {
     buildUI();
@@ -301,15 +302,17 @@ bool KeybindsSettingsWidget::accept() {
     if (!_dialog || !_dialog->mainWindow()) return true;
 
     // First pass: collect all shortcuts and check for duplicates
+    // (the names shown in the first column, for the message)
     QMap<QKeySequence, QStringList> shortcutToActions;
     for (auto it = _rowToActionId.constBegin(); it != _rowToActionId.constEnd(); ++it) {
         int row = it.key();
-        const QString id = it.value();
+        const QLabel *nameLabel = qobject_cast<QLabel*>(_table->cellWidget(row, 0));
+        const QString name = nameLabel ? nameLabel->text() : it.value();
         QWidget *w = _table->cellWidget(row, 1);
         if (QKeySequenceEdit *e = qobject_cast<QKeySequenceEdit*>(w)) {
             QKeySequence seq = e->keySequence();
             if (!seq.isEmpty()) {
-                shortcutToActions[seq].append(id);
+                shortcutToActions[seq].append(name);
             }
         }
     }
@@ -317,10 +320,10 @@ bool KeybindsSettingsWidget::accept() {
     // Check for duplicates
     QStringList duplicates;
     for (auto it = shortcutToActions.constBegin(); it != shortcutToActions.constEnd(); ++it) {
-        const QStringList &actionIds = it.value();
-        if (actionIds.size() > 1) {
+        const QStringList &actionNames = it.value();
+        if (actionNames.size() > 1) {
             QString keyStr = it.key().toString(QKeySequence::NativeText);
-            QString actionsStr = actionIds.join(", ");
+            QString actionsStr = QLocale().createSeparatedList(actionNames);
             duplicates.append(tr("Shortcut '%1' assigned to: %2").arg(keyStr, actionsStr));
         }
     }

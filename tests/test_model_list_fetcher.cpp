@@ -242,6 +242,61 @@ private slots:
 
         QCOMPARE(ModelListFetcher::normaliseChatGpt(QJsonArray{}).size(), 0);
     }
+
+    // The Hugging Face router's list: text models that an inference provider
+    // serves, with the limits of those providers and the model's own levels.
+    void huggingFace_textModelsWithTheirLimits() {
+        auto provider = [](const char *status, int context, int output, bool tools) {
+            return QJsonObject{{QStringLiteral("status"), QLatin1String(status)},
+                               {QStringLiteral("context_length"), context},
+                               {QStringLiteral("max_completion_tokens"), output},
+                               {QStringLiteral("supports_tools"), tools}};
+        };
+        auto model = [](const char *id, const QJsonArray &providers, const char *in = "text",
+                        const char *out = "text") {
+            return QJsonObject{
+                {QStringLiteral("id"), QLatin1String(id)},
+                {QStringLiteral("architecture"),
+                 QJsonObject{{QStringLiteral("input_modalities"), QJsonArray{QLatin1String(in)}},
+                             {QStringLiteral("output_modalities"), QJsonArray{QLatin1String(out)}}}},
+                {QStringLiteral("providers"), providers}};
+        };
+        // Limits: the middle value of the providers that run tools; one that
+        // does not, or is not live, does not count.
+        QJsonObject tools = model("Qwen/Qwen4-35B-A3B",
+                                  {provider("live", 100000, 8000, true), provider("live", 300000, 0, true),
+                                   provider("live", 200000, 4000, true), provider("live", 1000, 10, false),
+                                   provider("error", 5, 5, true)});
+        tools[QStringLiteral("reasoning")] = QJsonObject{
+            {QStringLiteral("supported_efforts"), QJsonArray{QStringLiteral("high"), QStringLiteral("low")}}};
+        QJsonObject noLevels = model("org/o3-like-name", {provider("live", 0, 0, false)});
+        noLevels[QStringLiteral("reasoning")] = QJsonObject{{QStringLiteral("mandatory"), true}};
+
+        const QJsonArray out = ModelListFetcher::normaliseHuggingFace(
+            {tools, noLevels, model("org/image", {provider("live", 1, 1, true)}, "text", "image"),
+             model("org/speech", {provider("live", 1, 1, true)}, "audio", "text"),
+             model("org/offline", {provider("staging", 1, 1, true)}), model("org/nobody", {}),
+             model("", {provider("live", 1, 1, true)})});
+        QCOMPARE(out.size(), 2);
+
+        const QJsonObject first = out[0].toObject();
+        QCOMPARE(first.value("id").toString(), QStringLiteral("Qwen/Qwen4-35B-A3B"));
+        QCOMPARE(first.value("displayName").toString(), QStringLiteral("Qwen/Qwen4-35B-A3B"));
+        QCOMPARE(first.value("contextWindow").toInt(), 200000);
+        QCOMPARE(first.value("maxOutputTokens").toInt(), 4000); // the lower one of two
+        QCOMPARE(first.value("supportsTools").toBool(), true);
+        QCOMPARE(first.value("supportsReasoning").toBool(), true);
+        QCOMPARE(first.value("reasoningEfforts").toArray(),
+                 (QJsonArray{QStringLiteral("high"), QStringLiteral("low")}));
+
+        // Nothing stated: 0, never a guess from the letters "o3" in the name.
+        const QJsonObject second = out[1].toObject();
+        QCOMPARE(second.value("contextWindow").toInt(-1), 0);
+        QCOMPARE(second.value("maxOutputTokens").toInt(-1), 0);
+        QCOMPARE(second.value("supportsTools").toBool(true), false);
+        QCOMPARE(second.value("supportsReasoning").toBool(), true);
+        QVERIFY(!second.contains("reasoningEfforts"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestModelListFetcher)

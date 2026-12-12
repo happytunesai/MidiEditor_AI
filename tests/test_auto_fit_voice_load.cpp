@@ -94,6 +94,8 @@
  */
 
 #include <QtTest/QtTest>
+
+#include "support/ScramblingTranslator.h"
 #include <QObject>
 #include <QList>
 #include <QMultiMap>
@@ -394,6 +396,7 @@ private slots:
     void singleTickScope_isValid();
     void notesEndingAtScopeStart_dontPrimePeak();
     void actionLabel_overridesTheProtocolStepName();
+    void texts_englishInHistoryShownTranslated();
 };
 
 // -------------------------------------------------------------------------
@@ -1039,7 +1042,7 @@ void TestAutoFitVoiceLoadService::singleTickScope_isValid() {
     AutoFitResult r = AutoFitVoiceLoadService::apply(f.file, o);
 
     QVERIFY(r.ok);
-    QCOMPARE(r.error, QString());
+    QVERIFY(r.error.isEmpty());
     QCOMPARE(r.totalNotesInScope, 17); // only the chord AT the tick
     QCOMPARE(r.removedCount, 1);
     QCOMPARE(r.ceilingRemoved, 1);
@@ -1103,14 +1106,38 @@ void TestAutoFitVoiceLoadService::actionLabel_overridesTheProtocolStepName() {
         buildOverflow(f);
         AutoFitOptions o = baseOptions();
         o.dryRun = false;
-        o.actionLabel =
-            QStringLiteral("MidiPilotMCP (VS Code Copilot): Agent auto-fit voice load");
+        o.actionLabel = UiText::verbatim(
+            QStringLiteral("MidiPilotMCP (VS Code Copilot): Agent auto-fit voice load"));
         AutoFitResult r = AutoFitVoiceLoadService::apply(f.file, o);
         QVERIFY(r.ok);
         QCOMPARE(r.removedCount, 1);
         QCOMPARE(f.protocol->stepsBack(), 1);
-        QCOMPARE(f.protocol->undoStep(0)->description(), o.actionLabel);
+        QCOMPARE(f.protocol->undoStep(0)->description(), o.actionLabel.english());
     }
+}
+
+// Phase 54: under a translator the undo step keeps its English name (history,
+// the AI) and the Protocol list shows the translated one; the refusal too.
+void TestAutoFitVoiceLoadService::texts_englishInHistoryShownTranslated() {
+    ScopedScrambling scrambling;
+    ScopedFile f;
+    for (int i = 0; i < 17; ++i) {
+        const int pitch = 40 + i;
+        f.addNote(0, 1000, 6000, pitch, (pitch == 48) ? 1 : 100);
+    }
+    AutoFitOptions o = baseOptions();
+    o.dryRun = false;
+    const AutoFitResult r = AutoFitVoiceLoadService::apply(f.file, o);
+    QVERIFY(r.ok);
+    QCOMPARE(r.removedCount, 1);  // the same decision as without a translator
+    QCOMPARE(f.protocol->undoStep(0)->description(), QStringLiteral("Auto-fit voice load"));
+    QCOMPARE(f.protocol->undoStep(0)->name().display(),
+             ScramblingTranslator::scramble(QStringLiteral("Auto-fit voice load")));
+
+    const AutoFitResult refused = AutoFitVoiceLoadService::apply(nullptr, baseOptions());
+    QVERIFY(!refused.ok);
+    QCOMPARE(refused.error.english(), QStringLiteral("No MIDI file."));
+    QCOMPARE(refused.error.display(), ScramblingTranslator::scramble(QStringLiteral("No MIDI file.")));
 }
 
 QTEST_MAIN(TestAutoFitVoiceLoadService)

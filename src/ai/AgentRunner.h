@@ -9,6 +9,7 @@
 #include <functional>
 
 #include "AgentToolPolicy.h"
+#include "AiError.h"
 
 class AiClient;
 class MidiFile;
@@ -119,6 +120,17 @@ public:
         if (!_running)
             _creatorMode = creator;
     }
+    /** Phase 56: the next run's system prompt carries the user's standing task
+     *  instructions. Set before every run(), like the two above. */
+    void setTaskActive(bool active)
+    {
+        if (!_running)
+            _taskActive = active;
+    }
+    /** A starting state whose next step does not talk over a task that says to
+     *  ask the user first: "insert substantial sections" in the state layer is
+     *  an order to write. Tool results replace the hint as usual. */
+    static void putTaskFirst(AgentWorkingState &state);
 
     void cancel();
     bool isRunning() const;
@@ -136,14 +148,17 @@ public:
 
 signals:
     /**
-     * \brief Emitted with all tool names from a batch before any are executed.
+     * \brief Emitted with the step labels of a batch before any tool runs.
+     *
+     * The labels are display only (the steps pane shows display()).
      */
-    void stepsPlanned(int firstStep, const QStringList &toolNames);
+    void stepsPlanned(int firstStep, const QList<UiText> &labels);
 
     /**
-     * \brief Emitted when beginning to execute a tool call.
+     * \brief Emitted when beginning to execute a tool call, with its step
+     *        label (display only).
      */
-    void stepStarted(int stepNumber, const QString &toolName);
+    void stepStarted(int stepNumber, const UiText &label);
 
     /**
      * \brief Emitted after a tool call finishes.
@@ -152,8 +167,11 @@ signals:
 
     /**
      * \brief Emitted when the agent produces its final text response.
+     *
+     * english() goes into the conversation history and the next prompt,
+     * display() into the chat bubble.
      */
-    void finished(const QString &finalMessage);
+    void finished(const UiText &finalMessage);
 
     /**
      * \brief Emitted when the step limit is reached, allowing the user to continue or stop.
@@ -161,9 +179,9 @@ signals:
     void stepLimitReached(int currentStep, int maxSteps);
 
     /**
-     * \brief Emitted on error (API or tool execution).
+     * \brief Emitted on error (API or tool execution), with its kind.
      */
-    void errorOccurred(const QString &error);
+    void errorOccurred(const AiError &error);
 
     /**
      * \brief Emitted with token usage from each API response during the agent loop.
@@ -175,11 +193,11 @@ signals:
      * (MALFORMED_FUNCTION_CALL, MAX_TOKENS, empty response, network blip)
      * by injecting a corrective hint and retrying the same step.
      */
-    void agentRetrying(int attempt, int maxAttempts, const QString &reason);
+    void agentRetrying(int attempt, int maxAttempts, const AiError &reason);
 
 private slots:
     void onApiResponse(const QString &content, const QJsonObject &fullResponse);
-    void onApiError(const QString &error);
+    void onApiError(const AiError &error);
 
 private:
     void sendNextRequest();
@@ -204,7 +222,7 @@ private:
      */
     bool finishToolCall(const QString &toolCallId, const QString &toolName,
                         const QJsonObject &args, const QJsonObject &result);
-    static QString buildStepLabel(const QString &toolName, const QJsonObject &args);
+    static UiText buildStepLabel(const QString &toolName, const QJsonObject &args);
 
     /**
      * \brief v2.4.0 cross-tab: appends " [in <tab title>]" to a step label
@@ -212,7 +230,7 @@ private:
      *        started on, so the steps dock says where each edit (and its undo
      *        step) landed. Empty-suffix (= no-op) on the origin document.
      */
-    QString decorateStepLabel(const QString &label) const;
+    UiText decorateStepLabel(const UiText &label) const;
 
     /**
      * \brief v2.4.0 cross-tab: handles a `switch_document` tool call BEFORE
@@ -260,12 +278,12 @@ private:
     void applyFfxivModeChange(bool enabled);
 
 public:
-    // Retry helpers — classify a raw API error string into a recoverable
+    // Retry helpers — classify an API error by its kind into a recoverable
     // category and craft a corrective message to feed back to the model.
     // Pure and free of network/editor state; public so the classification can
     // be unit-tested directly (tests/test_agent_runner_state.cpp).
-    enum class RetryKind { None, Malformed, MaxTokens, Empty, Network, ToolCallCutOff };
-    static RetryKind classifyError(const QString &error);
+    using RetryKind = AiRetryKind;
+    static RetryKind classifyError(const AiError &error);
     /// \a creatorMode: the hint for a Creator run. The general hints teach how
     /// to split an insert_events call - a tool that run does not have, and
     /// naming it there invites the model to write notes itself.
@@ -326,6 +344,7 @@ private:
     // `_policy.allowPitchBendEvents`.
     bool _profileDisallowsPitchBend = false;
     bool _creatorMode = false;
+    bool _taskActive = false;
     // Counter of consecutive write-tool calls that produced an "incomplete
     // payload" rejection (e.g. only program_change / cc, no notes). Used by
     // `policy.boundedIncompleteWriteStop` to terminate the run with a clear

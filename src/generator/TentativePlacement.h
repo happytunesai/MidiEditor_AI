@@ -35,6 +35,8 @@
 
 #include <functional>
 
+#include "../UiText.h"
+
 class MidiEvent;
 class MidiFile;
 class MidiTrack;
@@ -60,8 +62,13 @@ public:
      *  channel) go out - nothing is cleared when \a clearTo <= \a clearFrom. A
      *  variant placed before is taken back first. Returns \a fill's answer;
      *  at 0 or less nothing stays in the document and nothing is remembered. */
-    int place(MidiFile *file, int variant, const QString &label, int clearFrom, int clearTo,
+    int place(MidiFile *file, int variant, const UiText &label, int clearFrom, int clearTo,
               const QSet<int> &clearChannels, const std::function<int()> &fill);
+    /** place() with a plain undo step name (UiText::verbatim). */
+    int place(MidiFile *file, int variant, const QString &label, int clearFrom, int clearTo,
+              const QSet<int> &clearChannels, const std::function<int()> &fill) {
+        return place(file, variant, UiText::verbatim(label), clearFrom, clearTo, clearChannels, fill);
+    }
 
     /** Takes the placed variant back out (see above); true when the document
      *  changed. Nothing is placed afterwards. */
@@ -129,11 +136,12 @@ private:
     QPointer<MidiFile> _file;
     bool _placed = false;
     int _variant = -1;
-    QString _label;
+    UiText _label;                  ///< its undo step's name (the take-back step is named after it)
     QList<MidiEvent *> _inserted;   ///< the notes put in (note-ons; for comparing with the channel maps)
     QList<Original> _removed;       ///< the notes taken out
     QList<Shortened> _shortened;    ///< the document's notes it ended early
-    ProtocolStep *_step = nullptr;  ///< its undo step (compared, together with the label)
+    ProtocolStep *_step = nullptr;  ///< its undo step (compared, together with the id)
+    quint64 _stepId = 0;            ///< ProtocolStep::id() of its undo step - kept through undo and redo
     int _depth = 0;                 ///< undo steps right after the placement
     bool _savedBefore = false;      ///< the document was unmodified before the placement
     quint64 _marks = 0;             ///< MidiFile::changeMarks() right after the placement
@@ -153,7 +161,11 @@ public:
     /** The action's step is the last one of \a file's undo stack now (just
      *  recorded, named \a label); with \a stepIsLast false something was
      *  recorded after it, and the first part becomes a step of its own. */
-    void start(MidiFile *file, const QString &label, bool stepIsLast = true);
+    void start(MidiFile *file, const UiText &label, bool stepIsLast = true);
+    /** start() with a plain undo step name (UiText::verbatim). */
+    void start(MidiFile *file, const QString &label, bool stepIsLast = true) {
+        start(file, UiText::verbatim(label), stepIsLast);
+    }
     /** Records a part: \a part writes it (with SongAssembly - the steps it
      *  records are joined) and returns how many notes. Joined with the
      *  action's step when that was still the last one (\a joined true), else
@@ -168,9 +180,9 @@ public:
 
 private:
     QPointer<MidiFile> _file;
-    QString _label;
+    UiText _label;
     bool _hasStep = false;          ///< false: the next part cannot join anything
-    QString _stepName;              ///< the action's step as it was named
+    quint64 _stepId = 0;            ///< ProtocolStep::id() of the action's step
     int _depth = 0;                 ///< undo steps right after it
     quint64 _marks = 0;             ///< MidiFile::changeMarks() right after it
 };

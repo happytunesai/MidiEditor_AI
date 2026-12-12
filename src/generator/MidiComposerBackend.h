@@ -39,6 +39,8 @@
 
 #include <functional>
 
+#include "../UiText.h"
+
 class GradioClient;
 
 class MidiComposerBackend : public QObject {
@@ -100,7 +102,7 @@ public:
 
     struct Schema {
         bool valid = false;
-        QString error;
+        UiText error;
         QString apiPrefix;
         int fnCompose = -1;   ///< "lambda"
         int fnContinue = -1;  ///< "lambda_1"
@@ -135,11 +137,15 @@ public:
      *  its own, so the end of a run does not drop it. An answer that arrives
      *  after setRootUrl() moved to another server is dropped (\a done is not
      *  called, as for a cancelled request). */
-    void loadSchema(std::function<void(bool ok, const QString &error)> done);
+    void loadSchema(std::function<void(bool ok, const UiText &error)> done);
     /** Starts one generation (8 variants). Emits finished() or failed(). */
     void start(const Request &request);
     void cancel();
     bool isRunning() const;
+    /** After failed(): the run ended on an exhausted GPU quota
+     *  (GradioClient::failureIsQuota()) - what a widget decides its account
+     *  hint on, never the wording of the error (Phase 54). */
+    bool failureIsQuota() const;
     /** The client for lookups (the Space's status): not the runs' one, whose
      *  cancel() would drop a lookup in flight together with the run. */
     GradioClient *client() const;
@@ -156,7 +162,7 @@ public:
     /** Resolves instrumentPrograms to names and checks model, drum kit,
      *  meter and key against \a schema. Empty = fine; else a readable error
      *  that lists the accepted values. */
-    static QString resolveRequest(Request &request, const Schema &schema);
+    static UiText resolveRequest(Request &request, const Schema &schema);
     /** "Bb" -> "B\u266D", "F#m" -> "F\u266Fm", "Eb major" -> "E\u266D" (the
      *  Space's spelling); empty -> "auto"; anything else unchanged. */
     static QString normalizeKey(const QString &key);
@@ -166,19 +172,22 @@ public:
                                    const QString &prefix);
 
 signals:
-    void statusChanged(const QString &text);
+    /** Status and errors are UiText (Phase 54): english() for MCP job progress
+     *  and the AI tools, display() for the tab. */
+    void statusChanged(const UiText &text);
     void progressChanged(int percent);
     /** \a seed = the seed the Space actually used (also for "random"), or
      *  -1 when it did not report one: same seed + same settings + same
      *  prompt = the same 8 variants. Fewer than 8 when some downloads failed
      *  even when tried again - the last status line says how many. */
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
-    void failed(const QString &error);
+    /** \a error's kind is Quota when the run ended on an exhausted GPU quota. */
+    void failed(const UiText &error);
 
 private:
     void runSession(const Request &request);
-    void readSchema(GradioClient *client, std::function<void(bool ok, const QString &error)> done);
-    void fail(const QString &error);
+    void readSchema(GradioClient *client, std::function<void(bool ok, const UiText &error)> done);
+    void fail(const UiText &error, bool quota = false);
     void onQueueMessage(const QJsonObject &msg);
     /** finish_run after the GPU step: asked again (\a attempt counts) when it
      *  fails in passing, then the files are downloaded. */
@@ -191,6 +200,7 @@ private:
     GradioClient *_lookup = nullptr;   ///< loadSchema() and client(): lookups a run's end must not drop
     Schema _schema;
     bool _running = false;
+    bool _failedForQuota = false; ///< failureIsQuota()
     QString _session;
     QElapsedTimer _timer;
     qint64 _seed = -1;

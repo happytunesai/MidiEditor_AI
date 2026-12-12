@@ -1,0 +1,406 @@
+{
+  "language": "es",
+  "page": "collab-lan.html",
+  "segments": [
+    {
+      "source": "LAN Live Session | MidiEditor AI Manual",
+      "translation": "Sesión en vivo por LAN | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Real-time co-editing on the same network. UDP multicast discovery, TCP transport, file-transfer-on-join, bi-directional sync.",
+      "translation": "Coedición en tiempo real en la misma red. Detección por multicast UDP, transporte TCP, transferencia del archivo al unirse y sincronización bidireccional.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F3E0; LAN Live Session",
+      "translation": "&#x1F3E0; Sesión en vivo por LAN",
+      "context": "h1"
+    },
+    {
+      "source": "Two or more PCs on the same network can co-edit a MIDI file in realtime. UDP multicast handles peer discovery, TCP carries the data, and the host's file auto-transfers to anyone who joins. Edits flow in every direction about once a second.",
+      "translation": "Dos o más PC de la misma red pueden coeditar un archivo MIDI en tiempo real. El multicast UDP se ocupa de detectar a los participantes, el TCP lleva los datos y el archivo del anfitrión se transfiere automáticamente a quien se une. Las ediciones fluyen en todas las direcciones más o menos una vez por segundo.",
+      "context": "p"
+    },
+    {
+      "source": "When you click <em>Start LAN Live Session</em> a mode picker asks <em>Edit</em> (everyone can edit, the behaviour described here) or <em>Show</em> (one peer at a time holds the hat, everyone else watches). See the <a href=\"collab-show-mode.html\">Show Mode page</a> for the hat-passing + follow-the-host details. The <a href=\"collab-chat.html\">in-session chat panel</a> appears in the lower sidebar in both modes.",
+      "translation": "Al hacer clic en <em>Iniciar sesión en vivo por LAN</em>, un selector de modo te pregunta si quieres <em>Editar</em> (todos pueden editar; es el comportamiento que se describe aquí) o <em>Presentar</em> (un participante a la vez tiene el derecho de edición y los demás miran). Consulta la <a href=\"collab-show-mode.html\">página del modo de presentación</a> para ver los detalles de la cesión del derecho de edición y de cómo se sigue al anfitrión. El <a href=\"collab-chat.html\">panel de chat de la sesión</a> aparece en la barra lateral inferior en ambos modos.",
+      "context": "p"
+    },
+    {
+      "source": "A Live Session shares a single document. While one is running, the <a href=\"editor-groups.html\">tabs and editor groups</a> are locked to the session document - any other tabs stay put and reopen for editing the moment the session ends. You can still keep several files open in tabs before you start.",
+      "translation": "Una sesión en vivo comparte un único documento. Mientras hay una en marcha, las <a href=\"editor-groups.html\">pestañas y los grupos de editores</a> quedan bloqueados en el documento de la sesión; las demás pestañas se quedan como están y vuelven a estar disponibles para editar en cuanto termina la sesión. Antes de empezar, puedes mantener abiertos varios archivos en pestañas.",
+      "context": "p"
+    },
+    {
+      "source": "PC 1 - Host",
+      "translation": "PC 1 - Anfitrión",
+      "context": "div"
+    },
+    {
+      "source": "Edits Live, ships diffs about once a second",
+      "translation": "Edita en vivo y envía las diferencias más o menos una vez por segundo",
+      "context": "div"
+    },
+    {
+      "source": "LAN sync",
+      "translation": "Sincronización por LAN",
+      "context": "div"
+    },
+    {
+      "source": "PC 2 - Joiner",
+      "translation": "PC 2 - Invitado",
+      "context": "div"
+    },
+    {
+      "source": "Sees host's edits within ~1 s",
+      "translation": "Ve las ediciones del anfitrión en ~1 s",
+      "context": "div"
+    },
+    {
+      "source": "Two screen captures recorded simultaneously on a real LAN session. Notes typed on either side land on the other within a tick.",
+      "translation": "Dos capturas de pantalla grabadas a la vez en una sesión LAN real. Las notas escritas en un lado llegan al otro en cuestión de un tick.",
+      "context": "p"
+    },
+    {
+      "source": "+ rendezvous",
+      "translation": "+ rendezvous",
+      "context": "div"
+    },
+    {
+      "source": "<span class=\"phase-label discover\">Phase 1 (blue):</span> Host generates the 4-character code locally, announces via UDP multicast on the local network (the ripples around the host), joiner discovers the host and opens a TCP connection back - <span class=\"phase-label tcp\">Phase 2 (green):</span> direct TCP carries every MIDI edit, no external service in path",
+      "translation": "<span class=\"phase-label discover\">Fase 1 (azul):</span> el anfitrión genera localmente el código de 4 caracteres y lo anuncia por multicast UDP en la red local (las ondas alrededor del anfitrión); quien se une encuentra al anfitrión y abre una conexión TCP de vuelta - <span class=\"phase-label tcp\">Fase 2 (verde):</span> el TCP directo lleva cada edición MIDI, sin ningún servicio externo en el camino",
+      "context": "div"
+    },
+    {
+      "source": "LAN sessions don't touch the internet at all - the host generates and verifies the pairing code on its own. For sessions across the internet, see <a href=\"collab-wan.html\"><b>WAN Live Session</b> &rarr;</a>",
+      "translation": "Las sesiones LAN no tocan internet en absoluto: el anfitrión genera y verifica por sí mismo el código de emparejamiento. Para sesiones a través de internet, consulta <a href=\"collab-wan.html\"><b>Sesión en vivo por WAN</b> &rarr;</a>",
+      "context": "p",
+      "hints": {
+        "WAN Live Session": [
+          "Sesión en vivo por WAN"
+        ]
+      }
+    },
+    {
+      "source": "LAN Live Session is the right pick when everyone's on the same network - band rehearsal room, office, home Wi-Fi, classroom, even a VPN that forwards multicast. No internet required, no third-party server in the path, lowest possible latency. The host's PC acts as the central hub (host-star topology) and accepts up to 8 simultaneous joiners.",
+      "translation": "La sesión en vivo por LAN es la opción adecuada cuando todos están en la misma red: sala de ensayo de una banda, oficina, wifi de casa, aula e incluso una VPN que reenvíe el multicast. No hace falta internet, no hay ningún servidor de terceros en el camino y la latencia es la menor posible. El PC del anfitrión actúa como centro (topología en estrella) y acepta hasta 8 participantes que se unen a la vez.",
+      "context": "p"
+    },
+    {
+      "source": "For users on different networks (across the internet), pick <a href=\"collab-wan.html\">WAN Live Session</a> instead - same UX, same features, just routed via WebRTC + a tiny rendezvous worker.",
+      "translation": "Si los participantes están en redes distintas (a través de internet), elige en su lugar la <a href=\"collab-wan.html\">sesión en vivo por WAN</a>: la misma experiencia y las mismas funciones, solo que enrutada con WebRTC y un pequeño worker de rendezvous.",
+      "context": "p"
+    },
+    {
+      "source": "Host opens a MIDI file, picks <em>Collab &rarr; Start LAN Live Session&hellip;</em>. A 4-character pairing code appears.",
+      "translation": "El anfitrión abre un archivo MIDI y elige <em>Colaboración &rarr; Iniciar sesión en vivo por LAN&hellip;</em>. Aparece un código de emparejamiento de 4 caracteres.",
+      "context": "li"
+    },
+    {
+      "source": "Each joiner picks <em>Collab &rarr; Join LAN Live Session&hellip;</em>. The host shows up in the discovery list automatically.",
+      "translation": "Cada participante que se une elige <em>Colaboración &rarr; Unirse a la sesión en vivo por LAN&hellip;</em>. El anfitrión aparece automáticamente en la lista de detección.",
+      "context": "li"
+    },
+    {
+      "source": "Joiner either double-clicks the host entry or types the 4-character code if discovery is blocked on their network.",
+      "translation": "Quien se une hace doble clic en la entrada del anfitrión o escribe el código de 4 caracteres si la detección está bloqueada en su red.",
+      "context": "li"
+    },
+    {
+      "source": "The host's file transfers automatically. The status bar on both sides flips to <code>LIVE [Local] &middot; N peer(s)</code> and edits start flowing.",
+      "translation": "El archivo del anfitrión se transfiere automáticamente. La barra de estado de ambos lados cambia a <code>LIVE [Local] &middot; N peer(s)</code> y las ediciones empiezan a fluir.",
+      "context": "li"
+    },
+    {
+      "source": "Hosting",
+      "translation": "Alojar",
+      "context": "h2"
+    },
+    {
+      "source": "LAN Live Session start dialog showing the 4-character pairing code, copy code / copy invite buttons, and a peer list",
+      "translation": "Diálogo de inicio de la sesión en vivo por LAN con el código de emparejamiento de 4 caracteres, los botones para copiar el código y la invitación, y una lista de participantes",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Start dialog - share the code or click <em>Copy invite</em> for a paste-ready message.",
+      "translation": "El diálogo de inicio: comparte el código o haz clic en <em>Copiar invitación</em> para obtener un mensaje listo para pegar.",
+      "context": "div"
+    },
+    {
+      "source": "The Start dialog gives you a 4-character code (excluding ambiguous letters and digits like I, L, O, 0, 1) plus two buttons:",
+      "translation": "El diálogo de inicio te da un código de 4 caracteres (sin letras ni cifras que se confunden, como I, L, O, 0, 1) y dos botones:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Copy code</b> - copies just the four characters, e.g. <code>K7XP</code>. For voice / in-person sharing.",
+      "translation": "<b>Copiar código</b> - copia solo los cuatro caracteres, por ejemplo <code>K7XP</code>. Para compartirlo de viva voz o en persona.",
+      "context": "li",
+      "hints": {
+        "Copy code": [
+          "Copiar código"
+        ]
+      }
+    },
+    {
+      "source": "<b>Copy invite</b> - copies a small prepared sentence with the code embedded, ready to drop into chat.",
+      "translation": "<b>Copiar invitación</b> - copia una frase breve ya preparada con el código incluido, lista para pegar en un chat.",
+      "context": "li",
+      "hints": {
+        "Copy invite": [
+          "Copiar invitación"
+        ]
+      }
+    },
+    {
+      "source": "The dialog also shows a peer list that grows live as joiners arrive. The status bar in the main window mirrors the count: <code>LIVE [Local] &middot; 1 peer</code> when the first joiner is in, <code>2 peers</code> next, and so on.",
+      "translation": "El diálogo también muestra una lista de participantes que crece en directo a medida que llegan. La barra de estado de la ventana principal refleja el recuento: <code>LIVE [Local] &middot; 1 peer</code> cuando entra el primero, <code>2 peers</code> después, y así sucesivamente.",
+      "context": "p"
+    },
+    {
+      "source": "By default, hosting starts with the <em>Work on a copy</em> safety net turned on. Your file is duplicated to <code>Documents/MidiEditor_AI/shared/&lt;name&gt;_shared.mid</code> and the editor switches to that copy. Your original on disk stays untouched.",
+      "translation": "De forma predeterminada, al alojar está activada la red de seguridad <em>Trabajar sobre una copia</em>. Tu archivo se duplica en <code>Documents/MidiEditor_AI/shared/&lt;name&gt;_shared.mid</code> y el editor cambia a esa copia. Tu original en el disco no se toca.",
+      "context": "p"
+    },
+    {
+      "source": "Joining",
+      "translation": "Unirse",
+      "context": "h2"
+    },
+    {
+      "source": "LAN Live Session join dialog showing the discovery list and a manual-IP fallback field",
+      "translation": "Diálogo para unirse a la sesión en vivo por LAN con la lista de detección y un campo alternativo para introducir la IP a mano",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Join dialog - pick a discovered host or use Manual IP if multicast is blocked.",
+      "translation": "El diálogo Unirse: elige un anfitrión detectado o usa IP manual si el multicast está bloqueado.",
+      "context": "div"
+    },
+    {
+      "source": "Client view of an active LAN Live Session with the LIVE indicator and peer label",
+      "translation": "Vista de quien se une durante una sesión en vivo por LAN activa, con el indicador LIVE y la etiqueta de participantes",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Client side of an active session - the LIVE indicator shows the host's name and peer count.",
+      "translation": "El lado de quien se une durante una sesión activa: el indicador LIVE muestra el nombre del anfitrión y el número de participantes.",
+      "context": "div"
+    },
+    {
+      "source": "The Join dialog scans the local network via UDP multicast and lists every host that's currently sharing. Double-click the entry, or type the 4-character code if you got it via voice / chat.",
+      "translation": "El diálogo Unirse explora la red local mediante multicast UDP y enumera todos los anfitriones que están compartiendo en ese momento. Haz doble clic en la entrada o escribe el código de 4 caracteres si lo recibiste por voz o por chat.",
+      "context": "p"
+    },
+    {
+      "source": "Some networks (managed switches, hotel Wi-Fi, certain VPN configurations) block multicast. If the host doesn't appear in the list, expand <em>Connect manually</em>, paste the host's IP and port shown in the host's Start dialog, and the join goes direct via TCP.",
+      "translation": "Algunas redes (conmutadores gestionados, wifi de hoteles, ciertas configuraciones de VPN) bloquean el multicast. Si el anfitrión no aparece en la lista, despliega <em>Conectar manualmente</em>, pega la IP y el puerto que muestra el diálogo de inicio del anfitrión y la conexión se hará directamente por TCP.",
+      "context": "p"
+    },
+    {
+      "source": "Modal asking the joiner to confirm receiving the host's MIDI file",
+      "translation": "Ventana modal que pide a quien se une que confirme la recepción del archivo MIDI del anfitrión",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "When you join, the host's file transfers to your machine into <code>Documents/MidiEditor_AI/shared/</code>.",
+      "translation": "Al unirte, el archivo del anfitrión se transfiere a tu equipo, a <code>Documents/MidiEditor_AI/shared/</code>.",
+      "context": "div"
+    },
+    {
+      "source": "The first time you join a session you confirm the file transfer in a modal. The host's <code>.mid</code> arrives as <code>&lt;name&gt;_shared.mid</code> next to the existing shared folder. It holds the song exactly as it stands in the session when you join, including every edit nobody has saved yet. From here on the editor edits the shared copy - if you had your own version of the file open, it stays untouched on disk.",
+      "translation": "La primera vez que te unes a una sesión, confirmas la transferencia del archivo en una ventana modal. El <code>.mid</code> del anfitrión llega como <code>&lt;name&gt;_shared.mid</code>, junto a la carpeta compartida que ya existe. Contiene la canción exactamente como está en la sesión cuando te unes, incluidas todas las ediciones que nadie ha guardado todavía. A partir de ahí, el editor edita la copia compartida; si tenías abierta tu propia versión del archivo, queda intacta en el disco.",
+      "context": "p"
+    },
+    {
+      "source": "What's synced",
+      "translation": "Qué se sincroniza",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor with an active LAN Live session: matrix view, peer labels, and LIVE [Local] indicator",
+      "translation": "MidiEditor con una sesión en vivo por LAN activa: vista de matriz, etiquetas de participantes e indicador LIVE [Local]",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "An active LAN session in the editor - LIVE indicator, peer count, and the realtime sync running quietly in the background.",
+      "translation": "Una sesión LAN activa en el editor: indicador LIVE, número de participantes y la sincronización en tiempo real funcionando discretamente en segundo plano.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Note events</b> (note-on, note-off, durations, velocities, positions).",
+      "translation": "<b>Eventos de nota</b> (note-on, note-off, duraciones, velocity, posiciones).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Controller events</b> (CCs, pitch bend, channel/key pressure, program changes).",
+      "translation": "<b>Eventos de controlador</b> (CC, pitch bend, presión de canal y de tecla, cambios de programa).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Meta events</b> (tempo, time signature, key signature, text, track name).",
+      "translation": "<b>Eventos meta</b> (tempo, indicación de compás, armadura, texto, nombre de pista).",
+      "context": "li"
+    },
+    {
+      "source": "<b>File length</b> (end-tick) - insertions and deletions of empty measures propagate cleanly in both directions. A shorter length from another peer never cuts off notes you have past it: your file stays long enough for them, and the other peers get that length back.",
+      "translation": "<b>Longitud del archivo</b> (tick final): las inserciones y eliminaciones de compases vacíos se propagan sin problemas en ambos sentidos. Una longitud menor que llegue de otro participante nunca corta las notas que tengas más allá: tu archivo se mantiene lo bastante largo para ellas y los demás participantes reciben de vuelta esa longitud.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Track structure</b> - new tracks created by one peer (e.g. via <a href=\"split-channels.html\">Split Channels</a>) auto-extend on receivers.",
+      "translation": "<b>Estructura de pistas</b>: las pistas nuevas creadas por un participante (por ejemplo, con <a href=\"split-channels.html\">Dividir canales en pistas</a>) se añaden automáticamente en los receptores.",
+      "context": "li"
+    },
+    {
+      "source": "What's deliberately <em>not</em> synced:",
+      "translation": "Lo que a propósito <em>no</em> se sincroniza:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Selection state</b> - each peer keeps their own selection.",
+      "translation": "<b>El estado de la selección</b>: cada participante mantiene la suya.",
+      "context": "li"
+    },
+    {
+      "source": "<b>View / scroll position</b> - each peer scrolls their own matrix.",
+      "translation": "<b>La vista y la posición de desplazamiento</b>: cada participante se desplaza por su propia matriz.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Undo history</b> - each peer's undo stack is per-PC, not shared. The collab history (right-side panel) shows the merged log instead.",
+      "translation": "<b>El historial de deshacer</b>: la pila de deshacer de cada participante es propia de su PC y no se comparte. En su lugar, el historial de colaboración (panel de la derecha) muestra el registro combinado.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Mute / solo state</b> - local-only, doesn't bleed across peers.",
+      "translation": "<b>El estado de silencio y solo</b>: es solo local y no se transmite a los demás.",
+      "context": "li"
+    },
+    {
+      "source": "Returning peers &amp; reconciliation",
+      "translation": "Participantes que regresan y reconciliación",
+      "context": "h2"
+    },
+    {
+      "source": "Live sessions are tolerant of leave-and-rejoin. If a peer drops (Wi-Fi hiccup, app restart) and rejoins the same session, MidiEditor compares the local commit history against the host's and either fast-forwards the rejoiner (if their state is a subset of the host's) or surfaces a <em>diverged-history</em> dialog where the host can pick which edits to accept.",
+      "translation": "Las sesiones en vivo toleran salir y volver a entrar. Si un participante se cae (un corte del wifi, un reinicio de la aplicación) y vuelve a la misma sesión, MidiEditor compara el historial local de commits con el del anfitrión y, o bien pone al día a quien regresa (si su estado es un subconjunto del del anfitrión), o bien muestra un diálogo de <em>historiales divergentes</em> en el que el anfitrión puede elegir qué ediciones acepta.",
+      "context": "p"
+    },
+    {
+      "source": "For most short interruptions you'll never see a dialog - the returning peer just catches up. The diverged dialog only appears when the rejoining peer made offline edits that the host doesn't have.",
+      "translation": "En la mayoría de las interrupciones breves nunca verás ningún diálogo: quien regresa simplemente se pone al día. El diálogo de divergencia solo aparece cuando quien vuelve hizo ediciones sin conexión que el anfitrión no tiene.",
+      "context": "p"
+    },
+    {
+      "source": "Review mode (host approves edits)",
+      "translation": "Modo de revisión (el anfitrión aprueba las ediciones)",
+      "context": "h2"
+    },
+    {
+      "source": "By default, edits from any peer apply on every other peer immediately. For situations where the host wants veto power - teaching scenario, testing an AI agent's output, untrusted joiner - toggle <em>Collab &rarr; Review mode</em>. Incoming hunks queue up instead of applying; the host cherry-picks via the Review dialog (same UI as the <a href=\"collab-pr.html\">async PR</a> review) before they take effect.",
+      "translation": "De forma predeterminada, las ediciones de cualquier participante se aplican de inmediato en todos los demás. Para las situaciones en las que el anfitrión quiere poder vetar (una clase, probar el resultado de un agente de IA, alguien que se une y no es de confianza), activa <em>Colaboración &rarr; Pausar las ediciones en vivo entrantes para revisarlas</em>. Los hunks entrantes se ponen en cola en lugar de aplicarse, y el anfitrión elige cuáles aplicar en el diálogo de revisión (la misma interfaz que la revisión de un <a href=\"collab-pr.html\">PR asíncrono</a>) antes de que surtan efecto.",
+      "context": "p"
+    },
+    {
+      "source": "Leaving cleanly",
+      "translation": "Salir sin problemas",
+      "context": "h2"
+    },
+    {
+      "source": "Pick <em>Collab &rarr; Leave Live Session</em> on either side. Everyone else sees the peer count tick down and the editor returns to solo mode. The shared file in <code>Documents/MidiEditor_AI/shared/</code> stays on disk so you can re-open it later or save a Save-As copy back to your real working location. Originals (the file you started from before hosting / joining) stay untouched if work-on-copy was on.",
+      "translation": "Elige <em>Colaboración &rarr; Salir de la sesión en vivo</em> en cualquiera de los dos lados. Todos los demás ven bajar el número de participantes y el editor vuelve al modo individual. El archivo compartido en <code>Documents/MidiEditor_AI/shared/</code> permanece en el disco, para que puedas volver a abrirlo más tarde o guardar con Guardar como una copia en tu ubicación de trabajo habitual. Los originales (el archivo del que partiste antes de alojar o unirte) quedan intactos si estaba activado trabajar sobre una copia.",
+      "context": "p"
+    },
+    {
+      "source": "\"Host can't see me\" / \"Connection refused\"",
+      "translation": "“El anfitrión no me ve” / “Conexión rechazada”",
+      "context": "h3"
+    },
+    {
+      "source": "Same root cause as the WAN firewall issue: Windows Defender (or third-party antivirus) silently blocks the app's UDP multicast announcements and TCP sockets without a popup prompt. Add <code>MidiEditorAI.exe</code> to the firewall allow-list for <em>both</em> Private and Public:",
+      "translation": "La causa de fondo es la misma que en el problema del firewall de WAN: Windows Defender (o un antivirus de terceros) bloquea en silencio los anuncios multicast UDP y los sockets TCP de la aplicación sin mostrar ningún aviso. Añade <code>MidiEditorAI.exe</code> a la lista de permitidos del firewall en <em>ambos</em> perfiles, Privada y Pública:",
+      "context": "p"
+    },
+    {
+      "source": "Windows Security &rarr; Firewall &amp; network protection &rarr; <em>Allow an app through firewall</em>",
+      "translation": "Seguridad de Windows &rarr; Protección de firewall y red &rarr; <em>Permitir una aplicación a través del firewall</em>",
+      "context": "li"
+    },
+    {
+      "source": "Add <code>MidiEditorAI.exe</code>, check both Private + Public",
+      "translation": "Añade <code>MidiEditorAI.exe</code> y marca tanto Privada como Pública",
+      "context": "li"
+    },
+    {
+      "source": "If you have third-party AV, add an exception there too",
+      "translation": "Si tienes un antivirus de terceros, añade también ahí una excepción",
+      "context": "li"
+    },
+    {
+      "source": "See <a href=\"collab-wan.html#firewall\">the WAN troubleshooting page</a> for the full walkthrough - the fix is identical.",
+      "translation": "Consulta <a href=\"collab-wan.html#firewall\">la página de solución de problemas de WAN</a> para ver el procedimiento completo: la solución es idéntica.",
+      "context": "p"
+    },
+    {
+      "source": "\"Host doesn't appear in the discovery list\"",
+      "translation": "“El anfitrión no aparece en la lista de detección”",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Multicast disabled on your LAN.</b> Some routers / managed switches block multicast. Use the <em>Manual IP</em> fallback in the Join dialog - host shows its IP in the LIVE indicator.",
+      "translation": "<b>El multicast está desactivado en tu LAN.</b> Algunos routers o conmutadores gestionados bloquean el multicast. Usa la alternativa <em>IP manual</em> del diálogo Unirse: el anfitrión muestra su IP en el indicador LIVE.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Different network segments.</b> Wi-Fi guest network + wired LAN are usually isolated. Both PCs must be on the same SSID / same VLAN.",
+      "translation": "<b>Segmentos de red distintos.</b> La red wifi de invitados y la LAN por cable suelen estar aisladas. Ambos PC deben estar en el mismo SSID o en la misma VLAN.",
+      "context": "li"
+    },
+    {
+      "source": "<b>VPN active.</b> A VPN can re-route multicast through a tunnel that doesn't reach the local LAN. Pause the VPN or use Manual IP.",
+      "translation": "<b>VPN activa.</b> Una VPN puede redirigir el multicast por un túnel que no llega a la LAN local. Pausa la VPN o usa IP manual.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Windows network type set to \"Public\".</b> Windows blocks discovery on Public networks by default. Set to <em>Private</em> in network settings, or add the app to the firewall exception list under both profiles.",
+      "translation": "<b>El tipo de red de Windows está en “Pública”.</b> Windows bloquea la detección en las redes públicas de forma predeterminada. Cámbialo a <em>Privada</em> en la configuración de red o añade la aplicación a la lista de excepciones del firewall en ambos perfiles.",
+      "context": "li"
+    },
+    {
+      "source": "\"Ghost notes after sync\"",
+      "translation": "“Notas fantasma tras la sincronización”",
+      "context": "h3"
+    },
+    {
+      "source": "Symptom: the file plays notes that aren't visible in the editor, or the end-tick keeps resetting after a delete-measures operation. The receiver removes events past a shrunken end-tick atomically with the file-length change, so this shouldn't happen. If you ever see it, please file an issue with the <code>midieditor_ai.log</code> that's saved next to the executable.",
+      "translation": "Síntoma: el archivo reproduce notas que no se ven en el editor, o el tick final se restablece una y otra vez tras una operación de eliminar compases. El receptor elimina los eventos que quedan más allá de un tick final reducido de forma atómica con el cambio de longitud del archivo, así que esto no debería ocurrir. Si alguna vez lo ves, abre una incidencia con el <code>midieditor_ai.log</code> que se guarda junto al ejecutable.",
+      "context": "p"
+    },
+    {
+      "source": "\"Live sync paused - last edit was too large to send\"",
+      "translation": "“Sincronización en vivo en pausa - la última edición era demasiado grande para enviarla”",
+      "context": "h3"
+    },
+    {
+      "source": "Single hunks frame exceeded the 16 MiB negotiated max-message-size on the wire. Save the file (Ctrl+S), then split your edit into smaller chunks (e.g. apply the same tool twice on half the events each time). The status message clears as soon as the next sync tick has a fits-in-budget diff.",
+      "translation": "Un único fotograma de hunks superó el tamaño máximo de mensaje de 16 MiB negociado en la red. Guarda el archivo (Ctrl+S) y divide tu edición en partes más pequeñas (por ejemplo, aplica la misma herramienta dos veces, con la mitad de los eventos cada vez). El mensaje de estado desaparece en cuanto el siguiente ciclo de sincronización tiene una diferencia que cabe en el límite.",
+      "context": "p"
+    },
+    {
+      "source": "Other",
+      "translation": "Otros",
+      "context": "h3"
+    },
+    {
+      "source": "<b>\"Couldn't write the received MIDI to %1\"</b> - antivirus quarantined the shared-folder. Check Documents/MidiEditor_AI/shared/ exists and is writable.",
+      "translation": "<b>“No se pudo escribir el MIDI recibido en %1”</b>: el antivirus puso en cuarentena la carpeta compartida. Comprueba que Documents/MidiEditor_AI/shared/ existe y que se puede escribir en ella.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Both PCs disconnect after ~30 s</b> - one side has heartbeat disabled or a packet-filter that drops idle TCP. Check both PCs' firewalls.",
+      "translation": "<b>Ambos PC se desconectan tras ~30 s</b>: uno de los lados tiene desactivado el heartbeat o un filtro de paquetes que descarta el TCP inactivo. Revisa los firewalls de ambos PC.",
+      "context": "li"
+    }
+  ]
+}

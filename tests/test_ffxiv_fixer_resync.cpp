@@ -70,6 +70,8 @@
  */
 
 #include <QtTest/QtTest>
+
+#include "support/ScramblingTranslator.h"
 #include <QObject>
 #include <QColor>
 #include <QDir>
@@ -717,6 +719,76 @@ private slots:
         gate = FFXIVChannelFixer::checkEligibility(h);
         QVERIFY(!gate["eligible"].toBool());
         QVERIFY(gate["reason"].toString().startsWith("No FFXIV instrument names detected."));
+        delete f;
+        delete g;
+        delete h;
+    }
+
+    // Phase 54: under a translator the gate's JSON - the AI tool's answer -
+    // stays English, the renderers give the dialog and MainWindow the same
+    // sentence translated (built from the gate's codes and numbers), and the
+    // decisions do not change.
+    void gate_textsEnglishForTheToolShownTranslated() {
+        ScopedScrambling scrambling;
+        MidiFile *g = makeFile("Flute", 1);
+        addNote(g, 1, g->track(1), 60, 0, 100);
+        addNoteTrack(g, "Drums", 5);
+        const QJsonObject gate = FFXIVChannelFixer::checkEligibility(g);
+        QVERIFY(!gate["eligible"].toBool());
+        QCOMPARE(gate["reasonCode"].toString(), QString("not_ffxiv_tracks"));
+        QCOMPARE(gate["reason"].toString(),
+                 QString("Track 2 Drums is not an FFXIV instrument - rename it first."));
+        const UiText reason = FFXIVChannelFixer::eligibilityReason(gate);
+        QCOMPARE(reason.english(), gate["reason"].toString());
+        QCOMPARE(reason.display(),
+                 ScramblingTranslator::scramble(
+                     QString("Track %1 is not an FFXIV instrument - rename it first."))
+                     .arg(QString("2 Drums")));
+        const QJsonObject refused = runTier(g, 2);
+        QVERIFY(!refused["success"].toBool());
+        QCOMPARE(refused["error"].toString(), gate["reason"].toString());
+        QCOMPARE(FFXIVChannelFixer::errorText(refused).display(), reason.display());
+
+        // The placeholder of an unnamed track: English in the JSON, shown translated.
+        QJsonObject unnamed;
+        unnamed["index"] = 3;
+        unnamed["name"] = QString("(unnamed)");
+        QCOMPARE(FFXIVChannelFixer::trackLabel(unnamed).english(), QString("3 (unnamed)"));
+        QCOMPARE(FFXIVChannelFixer::trackLabel(unnamed).display(),
+                 QString("3 ") + ScramblingTranslator::scramble(QString("(unnamed)")));
+
+        // Zero FFXIV names.
+        MidiFile *h = makeFile("Lead", 1);
+        addNote(h, 1, h->track(1), 60, 0, 100);
+        const QJsonObject noNames = FFXIVChannelFixer::checkEligibility(h);
+        QVERIFY(noNames["reason"].toString().startsWith("No FFXIV instrument names detected."));
+        QCOMPARE(FFXIVChannelFixer::eligibilityReason(noNames).display(),
+                 ScramblingTranslator::scramble(noNames["reason"].toString()));
+
+        // Rule (c): the mode names inside the refusal are the dialog's labels.
+        const QStringList names = {
+            "Piano", "Harp", "Fiddle", "Lute", "Fife", "Flute", "Oboe",
+            "Panpipes", "Clarinet", "Trumpet", "Saxophone", "Trombone",
+            "Horn", "Tuba", "Violin", "Viola", "Cello"};
+        MidiFile *f = makeFile(names.first(), 1);
+        addNote(f, 1, f->track(1), 60, 0, 100);
+        for (int i = 1; i < names.size(); ++i)
+            addNoteTrack(f, names.at(i), (i + 1) % 16);
+        const QJsonObject wide = FFXIVChannelFixer::checkEligibility(f);
+        QVERIFY(wide["eligible"].toBool());
+        QVERIFY(!wide["tier2Eligible"].toBool());
+        const UiText rebuild = FFXIVChannelFixer::tier2Reason(wide);
+        QCOMPARE(rebuild.english(), wide["tier2Reason"].toString());
+        QVERIFY(rebuild.english().contains("- Rebuild (Full Reassignment) would merge them"));
+        QVERIFY(rebuild.english().contains("Use Preserve (Minimal Changes) instead"));
+        QVERIFY2(rebuild.display().contains(
+                     ScramblingTranslator::scramble(QString("Rebuild (Full Reassignment)"))),
+                 qPrintable(rebuild.display()));
+        const QJsonObject preserved = runTier(f, 3);
+        QVERIFY2(preserved["success"].toBool(), qPrintable(preserved["error"].toString()));
+        QCOMPARE(preserved["tierDescription"].toString(), QString("Preserve (Minimal Changes)"));
+        QCOMPARE(FFXIVChannelFixer::tierName(preserved["tier"].toInt()).display(),
+                 ScramblingTranslator::scramble(QString("Preserve (Minimal Changes)")));
         delete f;
         delete g;
         delete h;

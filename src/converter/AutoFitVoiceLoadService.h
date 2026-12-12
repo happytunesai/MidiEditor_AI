@@ -35,6 +35,8 @@
 #include <QSet>
 #include <QString>
 
+#include "../UiText.h"
+
 class MidiFile;
 class MidiEvent;
 
@@ -77,7 +79,8 @@ struct AutoFitOptions {
     /// "Auto-fit voice load". The AI/MCP tool sets it so the action carries
     /// the same actor attribution ("MidiPilot" / "MidiPilotMCP (<client>)")
     /// every other agent action has - see ToolDefinitions::protocolActorPrefix.
-    QString actionLabel;
+    /// (UiText: english() for the AI's history, display() for the panel.)
+    UiText actionLabel;
 };
 
 struct AutoFitRemovedNote {
@@ -100,7 +103,7 @@ struct AutoFitTrackSummary {
 
 struct AutoFitResult {
     bool ok = false;
-    QString error;
+    UiText error;  ///< english() for a tool result, display() for the dialog (Phase 54)
 
     int peakBefore = 0;        ///< RAW voice peak before thinning (in scope)
     int remainingPeak = 0;     ///< RAW voice peak after thinning (predicted for dryRun)

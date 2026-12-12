@@ -68,6 +68,9 @@ struct Instrument {
 const QList<Instrument> &instruments();
 /** "Acoustic guitar" for "acoustic_guitar". */
 QString instrumentLabel(const QString &id);
+/** instrumentLabel() as shown on screen, in the interface language (display
+ *  only: the transcription file's track names use instrumentLabel()). */
+QString instrumentDisplay(const QString &id);
 /** The group a decoded note belongs to ("drums" for drums), empty when the
  *  program is none of the named groups' own. */
 QString instrumentIdForProgram(int program, bool drum);

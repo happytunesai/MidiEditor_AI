@@ -10,7 +10,7 @@
 TimeSignatureTool::TimeSignatureTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/meter.png");
-    setToolTipText("Edit time signatures");
+    setToolId(QStringLiteral("time_signature")); // name: ToolNames
 }
 
 TimeSignatureTool::TimeSignatureTool(TimeSignatureTool &other) : TimeSignatureTool() {

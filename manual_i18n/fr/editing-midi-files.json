@@ -1,0 +1,805 @@
+{
+  "language": "fr",
+  "page": "editing-midi-files.html",
+  "segments": [
+    {
+      "source": "Editing MIDI Files - MidiEditor AI Manual",
+      "translation": "Modifier des fichiers MIDI - Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Editing Midi files",
+      "translation": "Modifier des fichiers MIDI",
+      "context": "h2"
+    },
+    {
+      "source": "Selecting Events",
+      "translation": "Sélectionner des événements",
+      "context": "h3"
+    },
+    {
+      "source": "In order to edit Midi events, the events which will be edited have to be selected. There are many different ways how to select events. Events can be selected using the <a href=\"#std_tool\">standard tool</a> or using one of the tools listed below.",
+      "translation": "Pour modifier des événements MIDI, il faut d'abord sélectionner ceux que vous voulez modifier. Il existe de nombreuses façons de les sélectionner&nbsp;: avec l'<a href=\"#std_tool\">outil standard</a> ou avec l'un des outils listés ci-dessous.",
+      "context": "p"
+    },
+    {
+      "source": "When pressing SHIFT while selecting events, the old selection will be extended with the newly selected events. In order to remove events from a selection, the events can be accessed as if you wanted to select them while pressing CTRL.",
+      "translation": "Si vous maintenez Maj pendant la sélection, la sélection précédente est étendue avec les événements nouvellement sélectionnés. Pour retirer des événements d'une sélection, accédez-y comme si vous vouliez les sélectionner, en maintenant Ctrl.",
+      "context": "p"
+    },
+    {
+      "source": "<i>Select single Events</i><br> Click on an event in the view to select it.",
+      "translation": "<i>Sélectionner des événements individuels</i><br> Cliquez sur un événement dans la vue pour le sélectionner.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select Events (Box)</i><br> If you want to select more events at the same time you can use the &quot;Select Box&quot; Tool. Click at any point in the event view and drag the appearing box. All events in the box will be selected.",
+      "translation": "<i>Sélectionner des événements (zone)</i><br> Pour sélectionner plusieurs événements à la fois, vous pouvez utiliser l'outil «&nbsp;Sélection par zone&nbsp;». Cliquez en un point quelconque de la vue des événements et faites glisser la zone qui apparaît. Tous les événements de la zone sont sélectionnés.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all Events on the left side</i><br> Select the tool and click at the wished horizontal position. All events before the clicked position will be selected.",
+      "translation": "<i>Sélectionner tous les événements à gauche</i><br> Choisissez l'outil et cliquez à la position horizontale voulue. Tous les événements situés avant la position cliquée sont sélectionnés.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all Events on the right side</i><br> Select the tool and click at the wished horizontal position. All events after the clicked position will be selected.",
+      "translation": "<i>Sélectionner tous les événements à droite</i><br> Choisissez l'outil et cliquez à la position horizontale voulue. Tous les événements situés après la position cliquée sont sélectionnés.",
+      "context": "td"
+    },
+    {
+      "source": "When pressing CTRL+A, all visible events will be selected. Moreover, events from a specific track or from a specific channel can be selected using the according actions in the <a href=\"editor-and-components.html#edit\">edit menu in the menubar</a>.",
+      "translation": "Avec Ctrl+A, tous les événements visibles sont sélectionnés. Vous pouvez aussi sélectionner les événements d'une piste ou d'un canal précis avec les actions correspondantes du <a href=\"editor-and-components.html#edit\">menu Édition de la barre de menus</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Once an event has been selected, you can navigate the selection to nearby events using the arrow keys on the keyboard.",
+      "translation": "Une fois un événement sélectionné, vous pouvez naviguer dans la sélection jusqu'aux événements voisins avec les touches fléchées du clavier.",
+      "context": "p"
+    },
+    {
+      "source": "Moving events",
+      "translation": "Déplacer des événements",
+      "context": "h3"
+    },
+    {
+      "source": "Moving events will either change their start- and endtimes (horizontal movement) or the note height of note events (moving notes up and down). While the <a href=\"#std_tool\">standard tool</a> can select and move events at the same time, selected events can either be moved with one of the tools listed below, or by accessing the according values of the events in the <a href=\"editor-and-components.html#event_editor\">event editor.</a>",
+      "translation": "Déplacer des événements change soit leurs heures de début et de fin (déplacement horizontal), soit la hauteur des notes (déplacement des notes vers le haut et le bas). L'<a href=\"#std_tool\">outil standard</a> peut sélectionner et déplacer des événements en même temps&nbsp;; vous pouvez aussi déplacer les événements sélectionnés avec l'un des outils listés ci-dessous, ou en modifiant les valeurs correspondantes dans l'<a href=\"editor-and-components.html#event_editor\">éditeur d'événements.</a>",
+      "context": "p"
+    },
+    {
+      "source": "<i>Move Events (all directions)</i><br> Click inside the event view and drag the mouse in order to move all selected events.",
+      "translation": "<i>Déplacer des événements (toutes directions)</i><br> Cliquez dans la vue des événements et faites glisser la souris pour déplacer tous les événements sélectionnés.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (Left and Right)</i><br> Click inside the event view and drag the mouse in order to move all selected events horizontal.",
+      "translation": "<i>Déplacer des événements (vers la gauche et la droite)</i><br> Cliquez dans la vue des événements et faites glisser la souris pour déplacer tous les événements sélectionnés horizontalement.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (Up and Down)</i><br> Click inside the event view and drag the mouse in order to move all selected events vertical. This tool only works with note events.",
+      "translation": "<i>Déplacer des événements (vers le haut et le bas)</i><br> Cliquez dans la vue des événements et faites glisser la souris pour déplacer tous les événements sélectionnés verticalement. Cet outil ne fonctionne qu'avec les événements de note.",
+      "context": "td"
+    },
+    {
+      "source": "Moreover, the timing of the events can be corrected by <a href=#quantization>quantifying</a> them.",
+      "translation": "Vous pouvez aussi corriger le timing des événements en les <a href=#quantization>quantifiant</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Changing the duration of events",
+      "translation": "Changer la durée des événements",
+      "context": "h3"
+    },
+    {
+      "source": "Resizing note events changes the start or the end time of the event - this means the duration of the note. All other events can not be resized. The duration of a note can either be directly set using the <a href=\"editor-and-components.html#event_editor\">event editor</a> or by selecting the resizing tool (shown on the left). To use the tool, select the events to resize and move the mouse over the start or the end of a selected event. Drag the mouse in order to resize the event. The <a href=\"#std_tool\">standard tool</a> can also resize events.",
+      "translation": "Redimensionner des événements de note change le début ou la fin de l'événement - c'est-à-dire la durée de la note. Les autres événements ne peuvent pas être redimensionnés. La durée d'une note se définit soit directement dans l'<a href=\"editor-and-components.html#event_editor\">éditeur d'événements</a>, soit avec l'outil de redimensionnement (montré à gauche). Pour utiliser l'outil, sélectionnez les événements à redimensionner et placez la souris sur le début ou la fin d'un événement sélectionné. Faites glisser la souris pour redimensionner l'événement. L'<a href=\"#std_tool\">outil standard</a> peut aussi redimensionner des événements.",
+      "context": "p"
+    },
+    {
+      "source": "Creating and deleting events",
+      "translation": "Créer et supprimer des événements",
+      "context": "h3"
+    },
+    {
+      "source": "Creating events can be done with the <a href=\"#std_tool\">standard tool</a> or with the new events tool (shown on the left). Clicking inside the event view and dragging the mouse will create the events. New events will be assigned to the track and the channel which are defined in the lower right corner of the editor.",
+      "translation": "Vous pouvez créer des événements avec l'<a href=\"#std_tool\">outil standard</a> ou avec l'outil de nouveaux événements (montré à gauche). Cliquer dans la vue des événements et faire glisser la souris crée les événements. Les nouveaux événements sont affectés à la piste et au canal définis en bas à droite de l'éditeur.",
+      "context": "p"
+    },
+    {
+      "source": "In order to remove events, you can press the DEL key which will delete all selected events. Moreover, events from a specific channel can be removed by clicking the according action in the <a href=\"menu-tools.html\">tools menu</a>. The remove events tool can remove specific events.",
+      "translation": "Pour supprimer des événements, vous pouvez appuyer sur la touche Suppr, qui supprime tous les événements sélectionnés. Vous pouvez aussi retirer les événements d'un canal précis avec l'action correspondante du <a href=\"menu-tools.html\">menu Outils</a>. L'outil de suppression d'événements peut supprimer des événements précis.",
+      "context": "p"
+    },
+    {
+      "source": "Standard Tool",
+      "translation": "Outil standard",
+      "context": "h3"
+    },
+    {
+      "source": "This tool is the most often used tool in MidiEditor. It provides a mixture of all selectable tools above. Events can be selected by clicking on them or by dragging a box around the events to select. In order to add an event to an already existing selection, hold the SHIFT key while selecting new events in the above explained manner. In order to remove individual events, hold CTRL and click on the events to deselect. Events can be moved up and down as well as left and right by clicking inside the event and dragging the mouse. Clicking at the left or right border of an event and dragging the mouse afterwards will change the duration and the starting time of the event. All actions will be applied to all selected events. <b>Ctrl+Right-Click</b> creates new notes; a plain <b>Right-Click</b> on selected events opens the <a href=\"#context_menu\">context menu</a>.",
+      "translation": "Cet outil est le plus utilisé dans MidiEditor. Il combine tous les outils de sélection ci-dessus. Vous sélectionnez des événements en cliquant dessus ou en traçant une zone autour d'eux. Pour ajouter un événement à une sélection existante, maintenez la touche Maj en sélectionnant de nouveaux événements comme expliqué ci-dessus. Pour retirer des événements un par un, maintenez Ctrl et cliquez sur les événements à désélectionner. Les événements peuvent être déplacés vers le haut et le bas ainsi qu'à gauche et à droite en cliquant à l'intérieur de l'événement et en faisant glisser la souris. Cliquer sur le bord gauche ou droit d'un événement puis faire glisser la souris change la durée et le début de l'événement. Toutes les actions s'appliquent à tous les événements sélectionnés. <b>Ctrl+clic droit</b> crée de nouvelles notes&nbsp;; un simple <b>clic droit</b> sur des événements sélectionnés ouvre le <a href=\"#context_menu\">menu contextuel</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Right-Click Context Menu",
+      "translation": "Menu contextuel du clic droit",
+      "context": "h3"
+    },
+    {
+      "source": "Right-clicking on one or more selected events opens a <b>context menu</b> with quick access to the most common editing operations - no need to dig through the menubar or remember keyboard shortcuts.",
+      "translation": "Un clic droit sur un ou plusieurs événements sélectionnés ouvre un <b>menu contextuel</b> qui donne un accès rapide aux opérations d'édition les plus courantes - inutile de fouiller la barre de menus ou de retenir des raccourcis clavier.",
+      "context": "p"
+    },
+    {
+      "source": "The complete note context menu of the piano roll",
+      "translation": "Le menu contextuel complet des notes du piano roll",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The note context menu - every entry acts on the current selection.",
+      "translation": "Le menu contextuel des notes - chaque entrée agit sur la sélection actuelle.",
+      "context": "p"
+    },
+    {
+      "source": "The context menu contains, from top to bottom:",
+      "translation": "Le menu contextuel contient, de haut en bas&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Quantize Selection</b> - snap the selected events to the current <a href=\"#quantization\">quantization grid</a>",
+      "translation": "<b>Quantifier la sélection</b> - aimante les événements sélectionnés sur la <a href=\"#quantization\">grille de quantification</a> actuelle",
+      "context": "li",
+      "hints": {
+        "Quantize Selection": [
+          "Quantifier la sélection"
+        ]
+      }
+    },
+    {
+      "source": "<b>Convert Tempo, Preserve Duration&hellip;</b> - opens the <a href=\"tempo-conversion.html\">tempo conversion</a> with exactly these events as its scope",
+      "translation": "<b>Convertir le tempo en conservant la durée&hellip;</b> - ouvre la <a href=\"tempo-conversion.html\">conversion du tempo</a> avec exactement ces événements pour portée",
+      "context": "li",
+      "hints": {
+        "Convert Tempo, Preserve Duration": [
+          "Convertir le tempo en conservant la durée"
+        ]
+      }
+    },
+    {
+      "source": "<b>Auto-Fit Voice Load (selection)&hellip;</b> - thin exactly the selected notes, nothing around them (see <a href=\"auto-fit-voice-load.html#selection\">Auto-Fit Voice Load</a>)",
+      "translation": "<b>Auto-Fit de la charge de voix (sélection)&hellip;</b> - allège exactement les notes sélectionnées, rien autour (voir <a href=\"auto-fit-voice-load.html#selection\">Auto-Fit de la charge de voix</a>)",
+      "context": "li",
+      "hints": {
+        "Auto-Fit Voice Load (selection)": [
+          "Auto-Fit de la charge de voix (sélection)"
+        ]
+      }
+    },
+    {
+      "source": "<b>Ask MidiPilot about the selection</b> - sends the selected notes to the AI and asks what stands out. The question describes the selection (how many notes, which bars, which track, the pitch range) and the notes travel along with it, so the answer appears in the MidiPilot panel without any typing. For something specific, ask a follow-up there - the selection is already part of the conversation. The entry appears once MidiPilot has an AI provider set up (see <a href=\"midipilot.html\">MidiPilot</a>)",
+      "translation": "<b>Interroger MidiPilot sur la sélection</b> - envoie les notes sélectionnées à l'IA et demande ce qui ressort. La question décrit la sélection (combien de notes, quelles mesures, quelle piste, la plage de hauteurs) et les notes l'accompagnent, si bien que la réponse apparaît dans le panneau MidiPilot sans rien taper. Pour quelque chose de précis, posez une question complémentaire là-bas - la sélection fait déjà partie de la conversation. L'entrée apparaît dès que MidiPilot a un fournisseur d'IA configuré (voir <a href=\"midipilot.html\">MidiPilot</a>)",
+      "context": "li",
+      "hints": {
+        "Ask MidiPilot about the selection": [
+          "Interroger MidiPilot sur la sélection"
+        ]
+      }
+    },
+    {
+      "source": "<b>Copy</b> - copy the selection to the clipboard",
+      "translation": "<b>Copier</b> - copie la sélection dans le presse-papiers",
+      "context": "li",
+      "hints": {
+        "Copy": [
+          "Copier"
+        ]
+      }
+    },
+    {
+      "source": "<b>Delete</b> - remove the selected events",
+      "translation": "<b>Supprimer</b> - retire les événements sélectionnés",
+      "context": "li",
+      "hints": {
+        "Delete": [
+          "Supprimer"
+        ]
+      }
+    },
+    {
+      "source": "<b>Transpose&hellip;</b> - shift the selected notes by a number of semitones",
+      "translation": "<b>Transposer&hellip;</b> - décale les notes sélectionnées d'un nombre de demi-tons",
+      "context": "li",
+      "hints": {
+        "Transpose": [
+          "Transposer"
+        ]
+      }
+    },
+    {
+      "source": "<b>Transpose Octave Up</b> / <b>Transpose Octave Down</b> - a full octave in either direction, without a dialog",
+      "translation": "<b>Transposer d'une octave vers le haut</b> / <b>Transposer d'une octave vers le bas</b> - une octave entière dans un sens ou dans l'autre, sans boîte de dialogue",
+      "context": "li",
+      "hints": {
+        "Transpose Octave Up": [
+          "Transposer d'une octave vers le haut"
+        ],
+        "Transpose Octave Down": [
+          "Transposer d'une octave vers le bas"
+        ]
+      }
+    },
+    {
+      "source": "<b>Move to Track</b> / <b>Move to Channel</b> - submenus that reassign the selected events to another track or MIDI channel; each entry carries an eye icon showing whether that target is currently <a href=\"editor-and-components.html#context-menu-visibility\">visible</a>. Program changes stay on their channel when events move to another channel: a channel keeps its instrument, and the moved notes play with the instrument of the channel they move to",
+      "translation": "<b>Déplacer vers la piste</b> / <b>Déplacer vers le canal</b> - sous-menus qui réaffectent les événements sélectionnés à une autre piste ou un autre canal MIDI&nbsp;; chaque entrée porte une icône en forme d'œil qui indique si la cible est actuellement <a href=\"editor-and-components.html#context-menu-visibility\">visible</a>. Les changements de programme restent sur leur canal quand des événements passent à un autre canal&nbsp;: un canal garde son instrument, et les notes déplacées jouent avec l'instrument du canal vers lequel elles vont",
+      "context": "li",
+      "hints": {
+        "Move to Track": [
+          "Déplacer vers la piste"
+        ],
+        "Move to Channel": [
+          "Déplacer vers le canal"
+        ]
+      }
+    },
+    {
+      "source": "<b>Copy to Track</b> / <b>Copy to Channel</b> - duplicate the selection onto another track / channel (see <a href=\"#copy-to-track-channel\">below</a>)",
+      "translation": "<b>Copier vers la piste</b> / <b>Copier vers le canal</b> - duplique la sélection vers une autre piste / un autre canal (voir <a href=\"#copy-to-track-channel\">ci-dessous</a>)",
+      "context": "li",
+      "hints": {
+        "Copy to Track": [
+          "Copier vers la piste"
+        ],
+        "Copy to Channel": [
+          "Copier vers le canal"
+        ]
+      }
+    },
+    {
+      "source": "<b>Scale Selection&hellip;</b> - asks for a scale factor and stretches or compresses the selected events in time around the earliest one, note ends included; 2.0 makes the passage twice as long, 0.5 half as long",
+      "translation": "<b>Mettre la sélection à l'échelle&hellip;</b> - demande un facteur d'échelle et étire ou comprime dans le temps les événements sélectionnés autour du premier, fins de notes comprises&nbsp;; 2,0 rend le passage deux fois plus long, 0,5 deux fois plus court",
+      "context": "li",
+      "hints": {
+        "Scale Selection": [
+          "Mettre la sélection à l'échelle"
+        ]
+      }
+    },
+    {
+      "source": "<b>Export Selection as Audio&hellip;</b> - opens the <a href=\"export-audio.html\">audio export</a> with the selection's time range pre-filled",
+      "translation": "<b>Exporter la sélection en audio&hellip;</b> - ouvre l'<a href=\"export-audio.html\">export audio</a> avec la plage de temps de la sélection déjà renseignée",
+      "context": "li",
+      "hints": {
+        "Export Selection as Audio": [
+          "Exporter la sélection en audio"
+        ]
+      }
+    },
+    {
+      "source": "<b>Note:</b> Plain right-click opens the menu, and only when at least one event is selected. To <i>create a new note</i> with the standard tool, hold <kbd>Ctrl</kbd> while right-clicking.",
+      "translation": "<b>Remarque&nbsp;:</b> un simple clic droit ouvre le menu, et seulement si au moins un événement est sélectionné. Pour <i>créer une nouvelle note</i> avec l'outil standard, maintenez <kbd>Ctrl</kbd> en faisant un clic droit.",
+      "context": "p"
+    },
+    {
+      "source": "Copy to Track / Copy to Channel",
+      "translation": "Copier vers la piste / Copier vers le canal",
+      "context": "h3"
+    },
+    {
+      "source": "Next to the <b>Move to Track</b> / <b>Move to Channel</b> entries, the matrix right-click menu and the <b>Tools</b> menu offer <b>Copy events to track&hellip;</b> and <b>Copy events to channel&hellip;</b>. Both duplicate the current selection onto the chosen target while leaving the originals exactly where they were - nothing is shifted, scaled, or quantised. Copy to Channel leaves program changes out (see below).",
+      "translation": "À côté des entrées <b>Déplacer vers la piste</b> / <b>Déplacer vers le canal</b>, le menu contextuel de la matrice et le menu <b>Outils</b> proposent <b>Copier les événements vers la piste&hellip;</b> et <b>Copier les événements vers le canal&hellip;</b>. Les deux dupliquent la sélection actuelle vers la cible choisie en laissant les originaux exactement là où ils étaient - rien n'est décalé, mis à l'échelle ni quantifié. Copier vers le canal omet les changements de programme (voir plus bas).",
+      "context": "p",
+      "hints": {
+        "Move to Track": [
+          "Déplacer vers la piste"
+        ],
+        "Move to Channel": [
+          "Déplacer vers le canal"
+        ],
+        "Tools": [
+          "Outils"
+        ],
+        "Copy events to track": [
+          "Copier les événements vers la piste"
+        ],
+        "Copy events to channel": [
+          "Copier les événements vers le canal"
+        ]
+      }
+    },
+    {
+      "source": "<b>Selection switches to the copies.</b> After the action, the new duplicates become the active selection so an immediate <i>Octave Up</i>, velocity edit, or recolour only affects the copies. The originals stay where they are, deselected.",
+      "translation": "<b>La sélection passe aux copies.</b> Après l'action, les nouveaux doublons deviennent la sélection active&nbsp;: un <i>Monter d'une octave</i>, une modification de vélocité ou un changement de couleur immédiats n'affectent donc que les copies. Les originaux restent où ils sont, désélectionnés.",
+      "context": "li"
+    },
+    {
+      "source": "<b>NoteOn / Off pairing is preserved.</b> Each duplicated NoteOn gets a duplicated paired OffEvent on the same target track / channel at the same off-tick - no orphan note ever appears in the file.",
+      "translation": "<b>L'appariement NoteOn / Off est conservé.</b> Chaque NoteOn dupliqué reçoit un OffEvent apparié dupliqué sur la même piste / le même canal cibles au même tick de fin - aucune note orpheline n'apparaît jamais dans le fichier.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Single undo step.</b> The whole duplication runs inside one <code>Protocol::startNewAction(\"Copy to Track ...\")</code> block - one Ctrl+Z restores the file byte-identically.",
+      "translation": "<b>Une seule étape d'annulation.</b> Toute la duplication s'exécute dans un seul bloc <code>Protocol::startNewAction(\"Copy to Track ...\")</code> - un seul Ctrl+Z restaure le fichier à l'octet près.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Cross-track selections collapse to a single target.</b> A selection that spans tracks 1 and 2, copied to track 3, lands all duplicates on track 3 on the channels they had originally (matches the existing <i>Move to Track</i> behaviour).",
+      "translation": "<b>Les sélections sur plusieurs pistes se regroupent sur une seule cible.</b> Une sélection qui couvre les pistes 1 et 2, copiée vers la piste 3, place tous les doublons sur la piste 3, sur les canaux qu'ils avaient à l'origine (comme le comportement existant de <i>Déplacer vers la piste</i>).",
+      "context": "li"
+    },
+    {
+      "source": "<b>A channel keeps its program.</b> A program change sets the instrument of its channel; the copied notes play with the instrument of the target channel, which keeps its own program.",
+      "translation": "<b>Un canal garde son programme.</b> Un changement de programme définit l'instrument de son canal&nbsp;; les notes copiées jouent avec l'instrument du canal cible, qui garde son propre programme.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Meta channels are skipped.</b> Channels 16 (lyrics/text), 17 (tempo) and 18 (time signature) do not appear in the <i>Copy to Channel</i> submenu - \"channel\" doesn't apply to those event types.",
+      "translation": "<b>Les canaux méta sont ignorés.</b> Les canaux 16 (paroles/texte), 17 (tempo) et 18 (signature rythmique) n'apparaissent pas dans le sous-menu <i>Copier vers le canal</i> - la notion de «&nbsp;canal&nbsp;» ne s'applique pas à ces types d'événements.",
+      "context": "li"
+    },
+    {
+      "source": "Typical workflow: select a melody line, <i>Copy to Track</i> to a fresh track, then transpose the duplicate by an octave for a doubled lead - the original lead stays untouched. For ensemble work, copy a single channel to channels 1-3 and pan / re-instrument each copy for instant layering.",
+      "translation": "Flux de travail typique&nbsp;: sélectionnez une ligne mélodique, faites <i>Copier vers la piste</i> vers une piste neuve, puis transposez le doublon d'une octave pour obtenir un lead doublé - le lead d'origine reste intact. Pour un travail d'ensemble, copiez un canal vers les canaux 1 à 3 et réglez le panoramique et l'instrument de chaque copie pour obtenir tout de suite des couches superposées.",
+      "context": "p"
+    },
+    {
+      "source": "Copy to Track / Copy to Channel submenus",
+      "translation": "Sous-menus Copier vers la piste / Copier vers le canal",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Copy to Track / Copy to Channel sit next to the existing Move-to entries.",
+      "translation": "Copier vers la piste / Copier vers le canal se placent à côté des entrées Déplacer vers existantes.",
+      "context": "p"
+    },
+    {
+      "source": "Magnet and Raster",
+      "translation": "Magnétisme et grille",
+      "context": "h3"
+    },
+    {
+      "source": "When the magnet (shown on the left) is enabled, timing operations inside the event view - <b>drawing</b> new notes, <b>moving</b> events, and <b>resizing</b> them - are aligned to the raster. The raster size can be controlled from within the <a href=\"editor-and-components.html#view\">view menu in the menubar</a> and can be set to any known note length (eighths, quarters, etc.).",
+      "translation": "Quand le magnétisme (montré à gauche) est activé, les opérations de timing dans la vue des événements - <b>dessin</b> de nouvelles notes, <b>déplacement</b> et <b>redimensionnement</b> d'événements - sont alignées sur la grille. La taille de la grille se règle dans le <a href=\"editor-and-components.html#view\">menu Affichage de la barre de menus</a> et peut être fixée à n'importe quelle durée de note connue (croches, noires, etc.).",
+      "context": "p"
+    },
+    {
+      "source": "There are two snap behaviours, switchable under <i>Settings &rarr; Additional MIDI Settings &rarr; Modern grid snap</i>:",
+      "translation": "Il existe deux comportements d'aimantation, commutables sous <i>Paramètres &rarr; Paramètres MIDI supplémentaires &rarr; Aimantation moderne à la grille</i>&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Modern snap</b> (default) - snaps hard to the <i>nearest</i> raster line, like a typical DAW. This also applies when <b>drawing</b> new notes: click anywhere and the note starts on the grid. If a fixed <a href=\"shortcuts.html#duration\">Note Duration preset</a> is selected, the note's start is placed on the grid and its length follows the chosen duration; in drag mode, both the start and the end snap to the grid.",
+      "translation": "<b>Aimantation moderne</b> (par défaut) - aimante fermement à la ligne de grille <i>la plus proche</i>, comme une DAW classique. Cela vaut aussi pour le <b>dessin</b> de nouvelles notes&nbsp;: cliquez n'importe où et la note commence sur la grille. Si un <a href=\"shortcuts.html#duration\">préréglage de durée de note</a> fixe est sélectionné, le début de la note est placé sur la grille et sa longueur suit la durée choisie&nbsp;; en mode glissement, le début et la fin sont tous deux aimantés à la grille.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Legacy snap</b> - the historical behaviour: events only snap when the pointer is already within a few pixels of a raster line (a &quot;magnetic pull&quot;); otherwise the exact position is kept. Turn <i>Modern grid snap</i> off to use it.",
+      "translation": "<b>Aimantation héritée</b> - le comportement historique&nbsp;: les événements ne s'aimantent que lorsque le pointeur est déjà à quelques pixels d'une ligne de grille (une «&nbsp;attraction magnétique&nbsp;»)&nbsp;; sinon la position exacte est conservée. Désactivez <i>Aimantation moderne à la grille</i> pour l'utiliser.",
+      "context": "li"
+    },
+    {
+      "source": "When the magnet is disabled, no snapping happens in either mode - events keep their exact position. Snapping is purely an editing aid in the event view; it does not affect notes created by MidiPilot or via the MCP server, which place events at exact ticks.",
+      "translation": "Quand le magnétisme est désactivé, aucune aimantation n'a lieu, quel que soit le mode - les événements gardent leur position exacte. L'aimantation est uniquement une aide à l'édition dans la vue des événements&nbsp;; elle n'affecte pas les notes créées par MidiPilot ou via le serveur MCP, qui placent les événements sur des ticks exacts.",
+      "context": "p"
+    },
+    {
+      "source": "Quantization",
+      "translation": "Quantification",
+      "context": "h3"
+    },
+    {
+      "source": "While an event can start and end at any time, it is often required to make the timing &quot;correct&quot; which means, that the event starts at an exact position within the measure and have a duration which is equal to a known note duration (quarter, 8th, ...). This exact timing can be achieved by quantifying the events. Pressing the quantify button (shown on the left) will align all selected events to a grid. The size of this grid, the quantization fractions, can be controlled from within the <a href=\"menu-tools.html\">tools menu in the menubar</a>.",
+      "translation": "Un événement peut commencer et finir à n'importe quel instant, mais il faut souvent rendre le timing «&nbsp;correct&nbsp;», c'est-à-dire que l'événement commence à une position exacte dans la mesure et ait une durée égale à une durée de note connue (noire, croche, ...). On obtient ce timing exact en quantifiant les événements. Un clic sur le bouton de quantification (montré à gauche) aligne tous les événements sélectionnés sur une grille. La taille de cette grille, les fractions de quantification, se règle dans le <a href=\"menu-tools.html\">menu Outils de la barre de menus</a>.",
+      "context": "p"
+    },
+    {
+      "source": "The following picture shows some notes before (left) and after (right) quantization. The quantization fractions were set to 8ths.",
+      "translation": "L'image suivante montre quelques notes avant (à gauche) et après (à droite) la quantification. Les fractions de quantification étaient réglées sur les croches.",
+      "context": "p"
+    },
+    {
+      "source": "Eight notes slightly off the beat (left) and the same notes on the eighth-note grid (right)",
+      "translation": "Huit notes légèrement décalées par rapport au temps (à gauche) et les mêmes notes sur la grille de croches (à droite)",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "As tuplets are not aligned on the usual grid, you can select the events which belong to a tuplet und use the action quantify tuplet in order to correct a tuplet's timing.",
+      "translation": "Comme les nolets ne sont pas alignés sur la grille habituelle, vous pouvez sélectionner les événements qui appartiennent à un nolet et utiliser l'action de quantification de nolet pour corriger le timing du nolet.",
+      "context": "p"
+    },
+    {
+      "source": "Copying/Pasting Events",
+      "translation": "Copier et coller des événements",
+      "context": "h3"
+    },
+    {
+      "source": "In order to copy events, select the events to copy and press CTRL+C. This will copy the events to the clipboard. Set the <a href=\"playback.html#cursor\">cursor</a> at the time where you want the copied events to start and press CTRL+V which will paste the events at the wished position.",
+      "translation": "Pour copier des événements, sélectionnez-les et appuyez sur CTRL+C. Les événements sont alors copiés dans le presse-papiers. Placez le <a href=\"playback.html#cursor\">curseur</a> à l'instant où les événements copiés doivent commencer et appuyez sur CTRL+V pour les coller à la position voulue.",
+      "context": "p"
+    },
+    {
+      "source": "The clipboard works <b>both within the same MidiEditor window and across two windows</b>. Copy a selection in one instance, switch to another instance (or another file in the same instance) and paste - the events arrive at the cursor position. The two flows behave slightly differently:",
+      "translation": "Le presse-papiers fonctionne <b>dans la même fenêtre MidiEditor comme entre deux fenêtres</b>. Copiez une sélection dans une instance, passez à une autre instance (ou à un autre fichier de la même instance) et collez - les événements arrivent à la position du curseur. Les deux cas se comportent un peu différemment&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Same-file paste</b> - events are pasted onto the current edit track / channel (or whatever <i>Paste options</i> dictates). This is the classic Ctrl+C / Ctrl+V loop.",
+      "translation": "<b>Collage dans le même fichier</b> - les événements sont collés sur la piste / le canal d'édition actuels (ou selon les <i>Options de collage</i>). C'est la boucle classique Ctrl+C / Ctrl+V.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Cross-instance paste</b> - the source file's track names and channel layout travel with the clipboard, so MidiEditor can offer to recreate that structure in the target file via the new <a href=\"#paste-special\">Paste Special&hellip;</a> dialog.",
+      "translation": "<b>Collage entre instances</b> - les noms de piste et la disposition des canaux du fichier source voyagent avec le presse-papiers, si bien que MidiEditor peut proposer de recréer cette structure dans le fichier cible grâce à la nouvelle boîte de dialogue <a href=\"#paste-special\">Collage spécial&hellip;</a>.",
+      "context": "li"
+    },
+    {
+      "source": "Paste Special (Cross-Instance Paste)",
+      "translation": "Collage spécial (collage entre instances)",
+      "context": "h3"
+    },
+    {
+      "source": "When the clipboard contains events copied from another MidiEditor instance (or from a different file in the same instance), pressing <kbd>Ctrl</kbd>+<kbd>V</kbd> opens the <b>Paste Special&hellip;</b> dialog instead of collapsing everything onto the current edit track. You can also reach it any time via <b>Edit &rarr; Paste Special&hellip;</b>.",
+      "translation": "Quand le presse-papiers contient des événements copiés depuis une autre instance de MidiEditor (ou depuis un autre fichier de la même instance), <kbd>Ctrl</kbd>+<kbd>V</kbd> ouvre la boîte de dialogue <b>Collage spécial&hellip;</b> au lieu de ramener tout sur la piste d'édition actuelle. Vous pouvez aussi l'ouvrir à tout moment avec <b>Édition &rarr; Collage spécial&hellip;</b>.",
+      "context": "p",
+      "hints": {
+        "Paste Special": [
+          "Collage spécial"
+        ],
+        "Edit": [
+          "Édition"
+        ]
+      }
+    },
+    {
+      "source": "The dialog header shows a one-line summary - <i>&ldquo;Clipboard: N event(s), M source track(s), C channel(s), D of music&rdquo;</i> - followed by three target-assignment modes:",
+      "translation": "L'en-tête de la boîte de dialogue affiche un résumé d'une ligne - <i>&laquo;&nbsp;Presse-papiers&nbsp;: N événement(s), M piste(s) source, C canal(aux), D de musique&nbsp;&raquo;</i> - suivi de trois modes d'affectation de la cible&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Create new tracks per source</b> (default) - every distinct source track becomes a fresh track in the current file, named <code>Pasted: &lt;original name&gt;</code>. Channels are preserved 1:1. Best when you are merging arrangements and want each contributor on its own track.",
+      "translation": "<b>Créer de nouvelles pistes pour les événements collés (recommandé)</b> (par défaut) - chaque piste source distincte devient une nouvelle piste dans le fichier actuel, nommée <code>Pasted: &lt;original name&gt;</code>. Les canaux sont conservés 1:1. Idéal quand vous fusionnez des arrangements et voulez chaque contributeur sur sa propre piste.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Preserve source track + channel mapping (1:1)</b> - reuses target tracks whose names match the source, otherwise creates them with the original name. Channels are kept as-is. Best when both files already share a track structure and you just want events to land where they came from.",
+      "translation": "<b>Conserver la correspondance piste source + canal (1:1)</b> - réutilise les pistes cibles dont le nom correspond à la source, sinon les crée avec le nom d'origine. Les canaux sont conservés tels quels. Idéal quand les deux fichiers partagent déjà une structure de pistes et que vous voulez simplement que les événements arrivent là d'où ils viennent.",
+      "context": "li",
+      "hints": {
+        "Preserve source track + channel mapping (1:1)": [
+          "Conserver la correspondance piste source + canal (1:1)"
+        ]
+      }
+    },
+    {
+      "source": "<b>Paste to current edit track + channel (legacy)</b> - the classic behaviour. All events collapse onto the current <i>edit track</i> and <i>edit channel</i>; program changes of other channels are left out, so the edit channel keeps its instrument. Useful for quick one-off paste of a single phrase.",
+      "translation": "<b>Coller dans la piste et le canal d'édition actuels (ancien mode)</b> - le comportement classique. Tous les événements se regroupent sur la <i>piste d'édition</i> et le <i>canal d'édition</i> actuels&nbsp;; les changements de programme des autres canaux sont omis, si bien que le canal d'édition garde son instrument. Utile pour coller rapidement une seule phrase, une fois.",
+      "context": "li",
+      "hints": {
+        "Paste to current edit track + channel (legacy)": [
+          "Coller dans la piste et le canal d'édition actuels (ancien mode)"
+        ]
+      }
+    },
+    {
+      "source": "Two checkboxes at the bottom control how often the dialog appears:",
+      "translation": "Deux cases à cocher en bas de la boîte de dialogue contrôlent la fréquence à laquelle elle apparaît&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Don&rsquo;t ask again this session</b> - subsequent <kbd>Ctrl</kbd>+<kbd>V</kbd> presses silently reuse the chosen mode until MidiEditor is closed.",
+      "translation": "<b>Ne plus demander - utiliser ceci pour le reste de la session</b> - les <kbd>Ctrl</kbd>+<kbd>V</kbd> suivants réutilisent silencieusement le mode choisi jusqu'à la fermeture de MidiEditor.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Make this the new default</b> - persists the chosen mode across restarts (only enabled when the &ldquo;don&rsquo;t ask&rdquo; box is also ticked).",
+      "translation": "<b>En faire le nouveau réglage par défaut (conservé d'un lancement à l'autre)</b> - conserve le mode choisi d'un redémarrage à l'autre (activée seulement quand la case «&nbsp;Ne plus demander&nbsp;» est elle aussi cochée).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Single undo step.</b> Track creation and event insertion happen in the same protocol action, so one <kbd>Ctrl</kbd>+<kbd>Z</kbd> rewinds both the pasted events <em>and</em> any freshly-created tracks. The original same-file Ctrl+C / Ctrl+V fast-path is unchanged.",
+      "translation": "<b>Une seule étape d'annulation.</b> La création des pistes et l'insertion des événements se font dans la même action d'historique&nbsp;: un seul <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule à la fois les événements collés <em>et</em> les pistes tout juste créées. Le chemin rapide d'origine Ctrl+C / Ctrl+V dans le même fichier est inchangé.",
+      "context": "p"
+    },
+    {
+      "source": "Paste Special dialog with the three target-assignment modes",
+      "translation": "Boîte de dialogue Collage spécial avec les trois modes d'affectation de la cible",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Paste Special opens automatically when the clipboard came from another MidiEditor instance.",
+      "translation": "Collage spécial s'ouvre automatiquement quand le presse-papiers vient d'une autre instance de MidiEditor.",
+      "context": "p"
+    },
+    {
+      "source": "Editing Tempo and Meter",
+      "translation": "Modifier le tempo et la mesure",
+      "context": "h3"
+    },
+    {
+      "source": "Tempo and meter can be changed using the according tools. Tempo can also be changed using the <a href=\"#controls-and-velocities\">control editor</a> below the event view.",
+      "translation": "Le tempo et la mesure se changent avec les outils correspondants. Le tempo peut aussi se changer avec l'<a href=\"#controls-and-velocities\">éditeur de contrôles</a> sous la vue des événements.",
+      "context": "p"
+    },
+    {
+      "source": "<i>Edit Tempo</i><br> After selecting the tool, click inside the event view at the position were you want to change the tempo. A dialog will pop up letting you enter the new tempo. <br> You can also select a time period by letting the mouse pressed after clicking and moving the mouse to the end of the time period. This allows you to gradually increase or decrease the tempo (Smooth Transition) - see <a href=\"#tempo-curves\">Smooth Transitions &amp; Curves</a> below.",
+      "translation": "<i>Modifier le tempo</i><br> Après avoir choisi l'outil, cliquez dans la vue des événements à la position où vous voulez changer le tempo. Une boîte de dialogue s'ouvre pour saisir le nouveau tempo. <br> Vous pouvez aussi sélectionner une période en gardant la souris appuyée après le clic et en la déplaçant jusqu'à la fin de la période. Cela permet d'augmenter ou de diminuer le tempo progressivement (Transition progressive) - voir <a href=\"#tempo-curves\">Transitions progressives et courbes</a> plus bas.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit time signatures</i><br> This tool allows you to select a measure and set the according time signature (meter).",
+      "translation": "<i>Modifier les signatures rythmiques</i><br> Cet outil permet de sélectionner une mesure et de définir sa signature rythmique.",
+      "context": "td"
+    },
+    {
+      "source": "Smooth Transitions &amp; Curves",
+      "translation": "Transitions progressives et courbes",
+      "context": "h3"
+    },
+    {
+      "source": "A smooth transition ramps the tempo across the selected time period instead of jumping to the new value. Drag the Edit Tempo tool over a range, enter the starting and ending BPM, tick <b>Smooth transition</b>, and pick a <b>Curve</b> - the shape decides <i>where along the range the tempo change happens</i>, which is what makes a ramp feel musical rather than mechanical.",
+      "translation": "Une transition progressive fait évoluer le tempo sur la période sélectionnée au lieu de sauter à la nouvelle valeur. Faites glisser l'outil Modifier le tempo sur une plage, saisissez le BPM de départ et d'arrivée, cochez <b>Transition progressive</b> et choisissez une <b>Courbe</b> - sa forme décide <i>à quels endroits de la plage le tempo change</i>, ce qui rend une rampe musicale plutôt que mécanique.",
+      "context": "p"
+    },
+    {
+      "source": "Curve",
+      "translation": "Courbe",
+      "context": "th"
+    },
+    {
+      "source": "Behaviour",
+      "translation": "Comportement",
+      "context": "th"
+    },
+    {
+      "source": "Musical use",
+      "translation": "Usage musical",
+      "context": "th"
+    },
+    {
+      "source": "<b>Linear</b> (default)",
+      "translation": "<b>Linéaire</b> (par défaut)",
+      "context": "td",
+      "hints": {
+        "Linear": [
+          "Linéaire"
+        ]
+      }
+    },
+    {
+      "source": "The tempo changes evenly across the whole range.",
+      "translation": "Le tempo change uniformément sur toute la plage.",
+      "context": "td"
+    },
+    {
+      "source": "Neutral ramps, technical adjustments, click-track-style transitions.",
+      "translation": "Rampes neutres, ajustements techniques, transitions façon piste de clic.",
+      "context": "td"
+    },
+    {
+      "source": "Ease-in",
+      "translation": "Entrée progressive",
+      "context": "td>b"
+    },
+    {
+      "source": "Barely changes at first, then accelerates toward the end.",
+      "translation": "Change à peine au début, puis accélère vers la fin.",
+      "context": "td"
+    },
+    {
+      "source": "The natural accelerando: a band speeding up leans in gradually before it really takes off. Also the natural shape for a ritardando into a fermata when ramping downward.",
+      "translation": "L'accelerando naturel&nbsp;: un groupe qui accélère s'y engage peu à peu avant de vraiment décoller. C'est aussi la forme naturelle d'un ritardando vers un point d'orgue quand la rampe descend.",
+      "context": "td"
+    },
+    {
+      "source": "Ease-out",
+      "translation": "Sortie progressive",
+      "context": "td>b"
+    },
+    {
+      "source": "Changes quickly at first, then settles gently into the target.",
+      "translation": "Change vite au début, puis se pose en douceur sur la cible.",
+      "context": "td"
+    },
+    {
+      "source": "Arriving at a new tempo without overshooting the feel - e.g. dropping into a half-time section that should lock in early.",
+      "translation": "Arriver à un nouveau tempo sans dépasser le ressenti - par exemple tomber dans une section en demi-tempo qui doit se verrouiller tôt.",
+      "context": "td"
+    },
+    {
+      "source": "S-curve",
+      "translation": "Courbe en S",
+      "context": "td>b"
+    },
+    {
+      "source": "Gentle at both ends, steepest in the middle.",
+      "translation": "Douce aux deux extrémités, la plus raide au milieu.",
+      "context": "td"
+    },
+    {
+      "source": "Long transitions that should neither lurch at the start nor slam into the target - the smoothest option for big BPM distances.",
+      "translation": "Transitions longues qui ne doivent ni démarrer brusquement ni s'écraser sur la cible - l'option la plus fluide pour de grands écarts de BPM.",
+      "context": "td"
+    },
+    {
+      "source": "Under the hood the transition writes <b>one tempo event per whole BPM step</b> plus the starting tempo, not one event every few ticks - a 25-BPM ramp is 26 events, not thousands, so scrolling and tick-to-time conversions stay fast afterwards. The last event always lands exactly on the end of the range carrying the target BPM, whichever curve is chosen, and everything after the range plays at that tempo. The whole transition is <b>a single undo step</b>: Ctrl+Z restores the previous tempo map, and applying again with a different curve replaces the ramp cleanly, so comparing two curves is undo, re-apply, listen.",
+      "translation": "En interne, la transition écrit <b>un événement de tempo par pas de BPM entier</b> plus le tempo de départ, et non un événement tous les quelques ticks - une rampe de 25 BPM fait 26 événements, pas des milliers, si bien que le défilement et les conversions tick-temps restent rapides ensuite. Le dernier événement tombe toujours exactement à la fin de la plage avec le BPM cible, quelle que soit la courbe choisie, et tout ce qui suit la plage est joué à ce tempo. Toute la transition forme <b>une seule étape d'annulation</b>&nbsp;: Ctrl+Z restaure la carte des tempos précédente, et appliquer de nouveau une autre courbe remplace proprement la rampe&nbsp;; comparer deux courbes revient donc à annuler, réappliquer, écouter.",
+      "context": "p"
+    },
+    {
+      "source": "The Edit Tempo dialog over a selected range with the Curve dropdown open",
+      "translation": "La boîte de dialogue Modifier le tempo sur une plage sélectionnée, avec la liste déroulante Courbe ouverte",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A smooth transition over the selected range (200 &rarr; 210 BPM) with the Curve dropdown open - Linear, Ease-in, Ease-out and S-curve",
+      "translation": "Une transition progressive sur la plage sélectionnée (200 &rarr; 210 BPM) avec la liste déroulante Courbe ouverte - Linéaire, Entrée progressive, Sortie progressive et Courbe en S",
+      "context": "div"
+    },
+    {
+      "source": "Applying a smooth tempo transition with a curve",
+      "translation": "Application d'une transition de tempo progressive avec une courbe",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/edit-tempo_curves.webm\">Download the clip</a>.",
+      "translation": "Désolé, votre navigateur ne prend pas en charge la vidéo intégrée. <a href=\"screenshots/edit-tempo_curves.webm\">Télécharger le clip</a>.",
+      "context": "video"
+    },
+    {
+      "source": "Applying a curved transition: one Edit Tempo step in the protocol, and the song runs seamlessly into the new tempo",
+      "translation": "Application d'une transition courbe&nbsp;: une seule étape Modifier le tempo dans l'historique, et le morceau passe sans rupture au nouveau tempo",
+      "context": "p"
+    },
+    {
+      "source": "Add or remove measures",
+      "translation": "Ajouter ou supprimer des mesures",
+      "context": "h3"
+    },
+    {
+      "source": "<i>Add or remove measures</i><br> Either click on the line between two measures to add measures, or select a single or multiple measures and press the DELETE key on your keyboard to remove the measures.",
+      "translation": "<i>Ajouter ou supprimer des mesures</i><br> Cliquez sur la ligne entre deux mesures pour ajouter des mesures, ou sélectionnez une ou plusieurs mesures et appuyez sur la touche Suppr de votre clavier pour les supprimer.",
+      "context": "td"
+    },
+    {
+      "source": "Editing Controls and Velocities",
+      "translation": "Modifier les contrôles et les vélocités",
+      "context": "h3"
+    },
+    {
+      "source": "Below the event view there is a window which allows you to edit and visualize the control change events, the velocity of the notes, and other parameters.",
+      "translation": "Sous la vue des événements se trouve une fenêtre qui permet de modifier et de visualiser les événements Control Change, la vélocité des notes et d'autres paramètres.",
+      "context": "p"
+    },
+    {
+      "source": "Editing can be done with three different modes:",
+      "translation": "L'édition peut se faire selon trois modes&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<i>Single mode</i><br> The curve's points can be selected and dragged. New points can be created by clicking areas with no points.",
+      "translation": "<i>Mode simple</i><br> Les points de la courbe peuvent être sélectionnés et déplacés. De nouveaux points se créent en cliquant sur des zones sans point.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Free-hand mode</i><br> A freehand curve can be entered by moving the mouse while pressing the left button.",
+      "translation": "<i>Mode main levée</i><br> Une courbe à main levée se dessine en déplaçant la souris avec le bouton gauche enfoncé.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Line mode</i><br> A line can be dragged with the mouse.",
+      "translation": "<i>Mode ligne</i><br> Une ligne se trace en la faisant glisser avec la souris.",
+      "context": "td"
+    },
+    {
+      "source": "Tracks and Channels",
+      "translation": "Pistes et canaux",
+      "context": "h3"
+    },
+    {
+      "source": "Each Midi file seperates its events in one or more tracks. Each track can contain multiple channels.",
+      "translation": "Chaque fichier MIDI répartit ses événements dans une ou plusieurs pistes. Chaque piste peut contenir plusieurs canaux.",
+      "context": "p"
+    },
+    {
+      "source": "Each track has a name. This name describes the tracks content. To change it you can press the button <img src=\"tools/rename.png\" width=\"12\" height=\"12\"/> in the <a href=\"editor-and-components.html#track_editor\">track editor.</a> A dialog will open up to enter the tracks new name.",
+      "translation": "Chaque piste a un nom, qui décrit son contenu. Pour le changer, cliquez sur le bouton <img src=\"tools/rename.png\" width=\"12\" height=\"12\"/> dans l'<a href=\"editor-and-components.html#track_editor\">éditeur de pistes.</a> Une boîte de dialogue s'ouvre pour saisir le nouveau nom de la piste.",
+      "context": "p"
+    },
+    {
+      "source": "To create a new track you can press the button <img src=\"tools/add.png\" width=\"12\" height=\"12\"/> in the <a href=\"editor-and-components.html#track_editor\">track editor.</a> To remove a whole track you can press <img src=\"tools/remove.png\" width=\"12\" height=\"12\"/>. This will delete all events of the selected track and the track itself. If there is only one track left, this track can not be deleted.",
+      "translation": "Pour créer une nouvelle piste, cliquez sur le bouton <img src=\"tools/add.png\" width=\"12\" height=\"12\"/> dans l'<a href=\"editor-and-components.html#track_editor\">éditeur de pistes.</a> Pour supprimer une piste entière, cliquez sur <img src=\"tools/remove.png\" width=\"12\" height=\"12\"/>. Cela supprime tous les événements de la piste sélectionnée ainsi que la piste elle-même. S'il ne reste qu'une seule piste, elle ne peut pas être supprimée.",
+      "context": "p"
+    },
+    {
+      "source": "Channel 0 - 15 are the instrument channels. They contain information about the notes to play and the instruments sound. The sound of the instrument can be chosen from a list of instruments. Press <img src=\"tools/instrument.png\" width=\"12\" height=\"12\"/> in the channel list to change the instrument. This will open up the following dialog:",
+      "translation": "Les canaux 0 à 15 sont les canaux d'instrument. Ils contiennent les informations sur les notes à jouer et le son de l'instrument. Le son de l'instrument se choisit dans une liste d'instruments. Cliquez sur <img src=\"tools/instrument.png\" width=\"12\" height=\"12\"/> dans la liste des canaux pour changer l'instrument. La boîte de dialogue suivante s'ouvre&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Choose Instrument dialog for channel 0",
+      "translation": "Boîte de dialogue de choix de l'instrument pour le canal 0",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "You can specify the instrument from the given list. Accepting the dialog will set the channel's instrument in the beginning of the file to the instrument from the list - every Program Change Event of the channel at the very beginning gets it (files set up by Fix X|V Channels carry one per track there). Later in the file there may be Program Change Events changing the channel's instrument. To prevent this, you can select &quot;Remove other Program Change Events&quot; before accepting the dialog. All other Program Change Events of the channel will be removed.",
+      "translation": "Vous pouvez choisir l'instrument dans la liste proposée. Valider la boîte de dialogue définit l'instrument du canal au début du fichier avec l'instrument de la liste - chaque événement Program Change du canal tout au début le reçoit (les fichiers préparés par Corriger les canaux X|V en comportent un par piste à cet endroit). Plus loin dans le fichier, il peut y avoir des événements Program Change qui changent l'instrument du canal. Pour l'éviter, vous pouvez cocher «&nbsp;Supprimer les autres changements de programme&nbsp;» avant de valider la boîte de dialogue. Tous les autres événements Program Change du canal sont alors supprimés.",
+      "context": "p"
+    },
+    {
+      "source": "When several Program Change Events of a channel sit at the same position, the one added last decides the instrument - in the channel list, during playback and in the saved file. A Program Change Event is always played and saved before the notes of its channel that start at the same position.",
+      "translation": "Quand plusieurs événements Program Change d'un canal se trouvent à la même position, celui qui a été ajouté en dernier décide de l'instrument - dans la liste des canaux, pendant la lecture et dans le fichier enregistré. Un événement Program Change est toujours joué et enregistré avant les notes de son canal qui commencent à la même position.",
+      "context": "p"
+    },
+    {
+      "source": "Tweaking Event Properties",
+      "translation": "Ajuster finement les propriétés des événements",
+      "context": "h3"
+    },
+    {
+      "source": "You can finely tweak the properties of selected events using the keyboard. First choose which property to tweak:",
+      "translation": "Vous pouvez ajuster finement les propriétés des événements sélectionnés avec le clavier. Choisissez d'abord la propriété à ajuster&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Time, preserving duration = 1",
+      "translation": "Temps, en conservant la durée = 1",
+      "context": "li"
+    },
+    {
+      "source": "Start time = 2",
+      "translation": "Heure de début = 2",
+      "context": "li"
+    },
+    {
+      "source": "End time = 3",
+      "translation": "Heure de fin = 3",
+      "context": "li"
+    },
+    {
+      "source": "Note = 4",
+      "translation": "Note = 4",
+      "context": "li"
+    },
+    {
+      "source": "Note velocity, controller value, or tempo = 5",
+      "translation": "Vélocité de la note, valeur de contrôleur ou tempo = 5",
+      "context": "li"
+    },
+    {
+      "source": "Then choose how you'd like that property of the respective selected events to be modified:",
+      "translation": "Choisissez ensuite comment modifier cette propriété pour les événements sélectionnés&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Small decrease = 9",
+      "translation": "Petite diminution = 9",
+      "context": "li"
+    },
+    {
+      "source": "Small increase = 0",
+      "translation": "Petite augmentation = 0",
+      "context": "li"
+    },
+    {
+      "source": "Medium decrease = Alt + 9",
+      "translation": "Diminution moyenne = Alt + 9",
+      "context": "li"
+    },
+    {
+      "source": "Medium increase = Alt + 0",
+      "translation": "Augmentation moyenne = Alt + 0",
+      "context": "li"
+    },
+    {
+      "source": "Large decrease = Alt + Shift + 9",
+      "translation": "Grande diminution = Alt + Maj + 9",
+      "context": "li"
+    },
+    {
+      "source": "Large increase = Alt + Shift + 0",
+      "translation": "Grande augmentation = Alt + Maj + 0",
+      "context": "li"
+    }
+  ]
+}

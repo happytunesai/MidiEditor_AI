@@ -21,6 +21,7 @@
 #include "../protocol/Protocol.h"
 #include "EditorTool.h"
 #include "ToolButton.h"
+#include "ToolNames.h"
 
 EditorTool *Tool::_currentTool = 0;
 MidiFile *Tool::_currentFile = 0;
@@ -46,6 +47,7 @@ Tool::Tool(Tool &other) {
     _imagePath = other._imagePath;
     _button = other._button;
     _toolTip = other._toolTip;
+    _toolId = other._toolId;
     _standardTool = other._standardTool;
 }
 
@@ -75,8 +77,21 @@ bool Tool::selected() {
     return false;
 }
 
+void Tool::setToolId(const QString &id) {
+    _toolId = id;
+}
+
+QString Tool::toolId() const {
+    return _toolId;
+}
+
+UiText Tool::toolName() const {
+    const UiText named = _toolId.isEmpty() ? UiText() : ToolNames::name(_toolId);
+    return named.isEmpty() ? UiText::verbatim(_toolTip) : named;
+}
+
 QString Tool::toolTip() {
-    return _toolTip;
+    return toolName().display();
 }
 
 ProtocolEntry *Tool::copy() {
@@ -93,6 +108,7 @@ void Tool::reloadState(ProtocolEntry *entry) {
     _imagePath = other->_imagePath;
     _button = other->_button;
     _toolTip = other->_toolTip;
+    _toolId = other->_toolId;
     _standardTool = other->_standardTool;
 }
 

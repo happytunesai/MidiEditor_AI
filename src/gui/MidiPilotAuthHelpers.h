@@ -4,13 +4,15 @@
 #include <QSettings>
 #include <QString>
 
+#include "../UiText.h"
 #include "../ai/AiProviderIds.h"
 #include "../ai/ChatGptCredentials.h"
 
 /**
  * \file MidiPilotAuthHelpers.h
  * \brief The decisions behind the MidiPilot panel's "ChatGPT plan | API key" switch,
- *  billing indicator, limit banner and deferred connection reload.
+ *  billing indicator, limit banner and deferred connection reload - and when the
+ *  status bar's busy animation runs (MidiPilotStatus).
  *
  * Header-only and free of widgets, so the rules can be unit-tested without the panel
  * (test_midipilot_auth_helpers). The panel only turns the answers into UI.
@@ -134,25 +136,32 @@ inline Billing billingFor(const QString &provider, bool keyRequired, bool planRe
 inline QString manageUsageLink() { return QStringLiteral("midipilot:manage-usage"); }
 inline QString signInLink() { return QStringLiteral("midipilot:sign-in"); }
 
-/// Rich text of the always-visible indicator.
-inline QString billingText(Billing b) {
-    const QString manage =
-        QStringLiteral(" - <a href=\"%1\">Manage usage</a>").arg(manageUsageLink());
+/// Rich text of the always-visible indicator (the panel shows display(); the
+/// link targets are values, never part of the translated text).
+inline UiText billingText(Billing b) {
     switch (b) {
     case Billing::Plan:
-        return QStringLiteral("Using ChatGPT plan") + manage;
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "Using ChatGPT plan - <a href=\"%1\">Manage usage</a>")
+            .arg(manageUsageLink());
     case Billing::PlanPaused:
-        return QStringLiteral("ChatGPT plan limit reached") + manage;
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "ChatGPT plan limit reached - <a href=\"%1\">Manage usage</a>")
+            .arg(manageUsageLink());
     case Billing::PlanSignIn:
-        return QStringLiteral("ChatGPT sign-in needed - <a href=\"%1\">Sign in</a>").arg(signInLink());
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "ChatGPT sign-in needed - <a href=\"%1\">Sign in</a>")
+            .arg(signInLink());
     case Billing::NotEligible:
-        return QStringLiteral("ChatGPT plan not available - <a href=\"%1\">Settings</a>").arg(signInLink());
+        //: %1 = an internal link target - keep the <a href="%1"> markup as it is
+        return UiText::translate("MidiPilotAuth", "ChatGPT plan not available - <a href=\"%1\">Settings</a>")
+            .arg(signInLink());
     case Billing::ApiKey:
-        return QStringLiteral("Using API key");
+        return UiText::translate("MidiPilotAuth", "Using API key");
     case Billing::Local:
-        return QStringLiteral("Local endpoint");
+        return UiText::translate("MidiPilotAuth", "Local endpoint");
     }
-    return QString();
+    return UiText::verbatim(QString());
 }
 
 // --- the limit banner -----------------------------------------------------
@@ -196,27 +205,83 @@ inline BannerActions bannerActionsFor(ChatGpt::PlanEvent event, bool hasOpenAiKe
     return a;
 }
 
-/// Headline of the banner.
-inline QString bannerText(ChatGpt::PlanEvent event) {
+/// Headline of the banner (empty for the events without a banner).
+inline UiText bannerText(ChatGpt::PlanEvent event) {
     switch (event) {
     case ChatGpt::PlanEvent::LimitReached:
-        return QStringLiteral("Your ChatGPT plan's usage for MidiEditor AI is used up for now.");
+        return UiText::translate("MidiPilotAuth", "Your ChatGPT plan's usage for MidiEditor AI is used up for now.");
     case ChatGpt::PlanEvent::NotEligible:
-        return QStringLiteral("This ChatGPT account or workspace can't use its plan in MidiEditor AI. "
-                              "Check your plan, or ask your workspace admin.");
+        return UiText::translate("MidiPilotAuth",
+                                 "This ChatGPT account or workspace can't use its plan in MidiEditor AI. "
+                                 "Check your plan, or ask your workspace admin.");
     case ChatGpt::PlanEvent::ReauthRequired:
-        return QStringLiteral("Your ChatGPT sign-in has expired. Sign in again to keep using your plan.");
+        return UiText::translate("MidiPilotAuth",
+                                 "Your ChatGPT sign-in has expired. Sign in again to keep using your plan.");
     default:
-        return QString();
+        return UiText::verbatim(QString());
     }
 }
 
 /// Confirmation after "Use API key instead" - the switch is explicit and says so.
-inline QString switchedToApiKeyText() {
-    return QStringLiteral("MidiPilot now uses your OpenAI API key - requests are billed to your "
-                          "API account. This applies from your next request; nothing was resent.");
+inline UiText switchedToApiKeyText() {
+    return UiText::translate("MidiPilotAuth",
+                             "MidiPilot now uses your OpenAI API key - requests are billed to your "
+                             "API account. This applies from your next request; nothing was resent.");
 }
 
 } // namespace MidiPilotAuth
+
+namespace MidiPilotStatus {
+
+// --- the status bar ----------------------------------------------------------
+
+/// What a status line stands for. The panel's setStatus() takes it as a colour key:
+/// "busy" and "notice" share the orange look, "red" is an error, every other key
+/// ("green", "gray") has the calm look.
+enum class Kind {
+    Calm,   ///< idle, done or informational
+    Busy,   ///< work in flight: a request, an agent step, a pending retry
+    Notice, ///< a hint or a refusal: orange, but it starts nothing
+    Error   ///< a failure
+};
+
+/// The kind behind a colour key. A bare "orange" counts as a notice: an orange line
+/// that does not say it is work must never start the busy animation.
+inline Kind kindFor(const QString &colorKey) {
+    if (colorKey == QLatin1String("busy"))
+        return Kind::Busy;
+    if (colorKey == QLatin1String("notice") || colorKey == QLatin1String("orange"))
+        return Kind::Notice;
+    if (colorKey == QLatin1String("red"))
+        return Kind::Error;
+    return Kind::Calm;
+}
+
+/**
+ * Whether the animated dots and the cycling "working" phrases run after a status line
+ * of \a kind. They belong to work in flight only:
+ *  - a Busy line declares that work starts or goes on (the request may not have been
+ *    handed to the client yet when the line is set);
+ *  - a Notice keeps the animation of work that is already running (a refused second
+ *    submit) and is static otherwise, so it stays readable;
+ *  - a calm or error line keeps it only while an agent run is in flight (the green
+ *    "Step N: OK" flash between steps); every run clears \a agentRunning before its
+ *    final status, so that status ends the animation.
+ * \a workInFlight = a request of the client, an agent run or a pending retry.
+ */
+inline bool animates(Kind kind, bool agentRunning, bool workInFlight) {
+    switch (kind) {
+    case Kind::Busy:
+        return true;
+    case Kind::Notice:
+        return workInFlight;
+    case Kind::Calm:
+    case Kind::Error:
+        return agentRunning;
+    }
+    return false;
+}
+
+} // namespace MidiPilotStatus
 
 #endif // MIDIPILOTAUTHHELPERS_H

@@ -17,6 +17,8 @@
 
 #include <cstring>
 
+#include "../UiTextJoin.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -31,10 +33,6 @@ constexpr int kVariants = 10;        // NUM_OUT_BATCHES
 constexpr int kPreviewTokens = 120;  // PREVIEW_LENGTH
 constexpr double kTokensPerEvent = 2.2;  // measured: a note is two or three tokens
 constexpr int kPromptEvents = 2000;      // the most a prompt holds (the Space's window of 6656 tokens)
-
-QString tr(const char *text) {
-    return QCoreApplication::translate("OrpheusBackend", text);
-}
 
 QString typeOf(const QJsonObject &component) {
     return component.value(QStringLiteral("type")).toString();
@@ -86,7 +84,7 @@ OrpheusBackend::OrpheusBackend(QObject *parent)
     _lane->onStopped([this]() { emit stoppingFinished(); });
     // a run that waits for a waking Space says so; a lookup on the same
     // client (no run) must not write into another job's status line
-    connect(_client, &GradioClient::retrying, this, [this](const QString &text) {
+    connect(_client, &GradioClient::retrying, this, [this](const UiText &text) {
         if (_running) {
             emit statusChanged(text);
         }
@@ -172,7 +170,7 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
     s.fnSetModel = GradioClient::fnIndexOf(config, QStringLiteral("update_state_from_dropdown"));
     s.fnGenerate = GradioClient::fnIndexOf(config, QStringLiteral("generate_music_and_state"));
     if (s.fnSetModel < 0 || s.fnGenerate < 0) {
-        s.error = tr("The Space does not offer the expected handlers (update_state_from_dropdown, "
+        s.error = UiText::translate("OrpheusBackend", "The Space does not offer the expected handlers (update_state_from_dropdown, "
                      "generate_music_and_state) - it may have changed.");
         return s;
     }
@@ -181,15 +179,15 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
                                                   "slider", "checkbox", "checkbox", "state", "state",
                                                   "state", "state", "checkbox"};
     if (inputs.size() != kInputs) {
-        s.error = tr("generate_music_and_state takes %1 inputs, expected %2 - the Space has changed.")
+        s.error = UiText::translate("OrpheusBackend", "generate_music_and_state takes %1 inputs, expected %2 - the Space has changed.")
                       .arg(inputs.size()).arg(kInputs);
         return s;
     }
     for (int i = 0; i < kInputs; ++i) {
         if (typeOf(inputs.at(i)) != QLatin1String(expected[i])) {
             // the type name is the server's text: a short piece of it is enough
-            s.error = tr("Input %1 of generate_music_and_state is a %2, expected a %3 - the Space has changed.")
-                          .arg(i).arg(typeOf(inputs.at(i)).simplified().left(40), QLatin1String(expected[i]));
+            s.error = UiText::translate("OrpheusBackend", "Input %1 of generate_music_and_state is a %2, expected a %3 - the Space has changed.")
+                          .arg(i).arg(typeOf(inputs.at(i)).simplified().left(40)).arg(QString::fromLatin1(expected[i]));
             return s;
         }
     }
@@ -200,7 +198,7 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
     bool outputsListed = false;
     s.fileOutputs = GradioClient::fileOutputsOf(config, s.fnGenerate, &outputsListed);
     if (outputsListed && s.fileOutputs.isEmpty()) {
-        s.error = tr("generate_music_and_state returns no MIDI files - the Space has changed.");
+        s.error = UiText::translate("OrpheusBackend", "generate_music_and_state returns no MIDI files - the Space has changed.");
         return s;
     }
     s.maxPromptTokens = maximumOf(inputs.at(2), 6656, 1);
@@ -211,7 +209,7 @@ OrpheusBackend::Schema OrpheusBackend::parseSchema(const QJsonObject &config) {
         s.defaultModel = propsOf(modelInputs.first()).value(QStringLiteral("value")).toString();
     }
     if (s.models.isEmpty()) {
-        s.error = tr("The Space lists no models.");
+        s.error = UiText::translate("OrpheusBackend", "The Space lists no models.");
         return s;
     }
     if (s.defaultModel.isEmpty()) {
@@ -291,12 +289,13 @@ OrpheusBackend::Budget OrpheusBackend::budget(const QString &model, int promptEv
                      promptEvents);
 }
 
-QString OrpheusBackend::shortRunNote(int events, int maxTokens) {
+UiText OrpheusBackend::shortRunNote(int events, int maxTokens) {
     if (int(std::lround(double(qMax(1, events)) * kTokensPerEvent)) <= qMax(64, maxTokens)) {
-        return QString();
+        return UiText();
     }
-    return tr("One run writes about %1 notes at most - %2 were asked for, the rest is left out.")
-        .arg(eventsFor(maxTokens)).arg(events);
+    return UiText::translate("OrpheusBackend", "One run writes about %n note(s) at most - %1 were asked for, the rest is left out.",
+                             nullptr, eventsFor(maxTokens))
+        .arg(events);
 }
 
 int OrpheusBackend::stopSteps(const OrpheusConvert::Song &song, const OrpheusTokenizer::Tokenized &t, int primeTokens,
@@ -327,10 +326,11 @@ int OrpheusBackend::stopSteps(const OrpheusConvert::Song &song, const OrpheusTok
     return qMax(1, int(std::ceil(ms / 16.0 - 1e-9)));
 }
 
-void OrpheusBackend::loadSchema(std::function<void(bool, const QString &)> done) {
-    _client->fetchConfig([this, done](bool ok, const QJsonObject &config, const QString &error) {
+void OrpheusBackend::loadSchema(std::function<void(bool, const UiText &)> done) {
+    _client->fetchConfig([this, done](bool ok, const QJsonObject &config, const UiText &error) {
         if (!ok) {
-            done(false, tr("Could not read the Orpheus Space's configuration: %1").arg(error));
+            done(false, UiText::translate("OrpheusBackend", "Could not read the Orpheus Space's configuration: %1").arg(error)
+                            .withKind(error.kind(), error.httpStatus()));
             return;
         }
         _schema = parseSchema(config);
@@ -345,26 +345,27 @@ void OrpheusBackend::start(const MidiComposerBackend::Request &request) {
     if (_running) {
         return;
     }
+    _failedForQuota = false;
     if (NativeModels::isNativeName(request.model)) {
         startNative(request);
         return;
     }
     if (request.mode == MidiComposerBackend::Mode::Inpaint) {
-        emit failed(tr("Re-pitching runs with a native Orpheus model only (MidiCreator > Models...: "
-                       "download one)."));
+        emit failed(UiText::translate("OrpheusBackend", "Re-pitching runs with a native Orpheus model only (MidiCreator > Models...: "
+                       "download one).").withKind(UiErrorKind::Other));
         return;
     }
     _seedUsed = -1;
     _running = true;
     _timer.start();
     emit progressChanged(-1);
-    emit statusChanged(tr("Reading the Orpheus Space's configuration..."));
-    loadSchema([this, request](bool ok, const QString &error) {
+    emit statusChanged(UiText::translate("OrpheusBackend", "Reading the Orpheus Space's configuration..."));
+    loadSchema([this, request](bool ok, const UiText &error) {
         if (!_running) {
             return;
         }
         if (!ok) {
-            fail(error);
+            fail(error, _client->failureIsQuota());
             return;
         }
         runSession(request);
@@ -378,7 +379,7 @@ bool OrpheusBackend::prepare(const MidiComposerBackend::Request &request, QByteA
         // the Space marks the prompt's end by its last pitched note: drums
         // alone make it fail
         if (request.instrumentPrograms.isEmpty()) {
-            fail(tr("Orpheus composes from instruments: choose at least one pitched instrument "
+            fail(UiText::translate("OrpheusBackend", "Orpheus composes from instruments: choose at least one pitched instrument "
                     "(drums alone are not enough)."));
             return false;
         }
@@ -391,7 +392,7 @@ bool OrpheusBackend::prepare(const MidiComposerBackend::Request &request, QByteA
     } else {
         _original = OrpheusConvert::read(request.promptSmf);
         if (!_original.ok || _original.notes.isEmpty()) {
-            fail(tr("There is no prompt material to continue."));
+            fail(UiText::translate("OrpheusBackend", "There is no prompt material to continue."));
             return false;
         }
         *input = OrpheusConvert::withJoinNotes(request.promptSmf);
@@ -400,7 +401,7 @@ bool OrpheusBackend::prepare(const MidiComposerBackend::Request &request, QByteA
             return n.program != OrpheusConvert::kDrums;
         });
         if (!pitched) {
-            fail(tr("Orpheus continues from pitched instruments - the prompt has drums only. "
+            fail(UiText::translate("OrpheusBackend", "Orpheus continues from pitched instruments - the prompt has drums only. "
                     "Use midi-composer for it, or include an instrument."));
             return false;
         }
@@ -415,7 +416,7 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
         for (const QString &m : _schema.models) {
             ours << QStringLiteral("Orpheus ") + m;
         }
-        fail(tr("Unknown Orpheus model \"%1\". Models: %2.").arg(request.model, listed(ours)));
+        fail(UiText::translate("OrpheusBackend", "Unknown Orpheus model \"%1\". Models: %2.").arg(request.model).arg(listed(ours)));
         return;
     }
     _session = GradioClient::newSessionHash();
@@ -425,14 +426,16 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
     }
 
     auto uploadAndGenerate = [this, request, input]() {
-        emit statusChanged(tr("Uploading the prompt..."));
+        emit statusChanged(UiText::translate("OrpheusBackend", "Uploading the prompt..."));
         _client->upload(input, QStringLiteral("prompt.mid"),
-                        [this, request](bool ok, const QString &path, const QString &error) {
+                        [this, request](bool ok, const QString &path, const UiText &error) {
                             if (!_running) {
                                 return;
                             }
                             if (!ok) {
-                                fail(tr("Upload failed: %1").arg(error));
+                                fail(UiText::translate("OrpheusBackend", "Upload failed: %1").arg(error)
+                                         .withKind(error.kind(), error.httpStatus()),
+                                     _client->failureIsQuota());
                                 return;
                             }
                             generate(request, path);
@@ -442,14 +445,14 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
         uploadAndGenerate();
         return;
     }
-    emit statusChanged(tr("Choosing the model %1...").arg(model));
+    emit statusChanged(UiText::translate("OrpheusBackend", "Choosing the model %1...").arg(model));
     _client->predict(_schema.fnSetModel, QJsonArray{model, QJsonValue::Null}, _session, nullptr,
-                     [this, uploadAndGenerate](bool ok, const QJsonArray &, const QString &error) {
+                     [this, uploadAndGenerate](bool ok, const QJsonArray &, const UiText &error) {
                          if (!_running) {
                              return;
                          }
                          if (!ok) {
-                             fail(error);
+                             fail(error, _client->failureIsQuota());
                              return;
                          }
                          uploadAndGenerate();
@@ -458,27 +461,27 @@ void OrpheusBackend::runSession(const MidiComposerBackend::Request &request) {
 
 void OrpheusBackend::generate(const MidiComposerBackend::Request &request, const QString &promptPath) {
     // (a request for more notes than the Space writes in one run is said, not cut in silence)
-    const QString shortRun = shortRunNote(request.generateEvents, _schema.maxGenerateTokens);
-    emit statusChanged(shortRun.isEmpty() ? tr("Waiting for the GPU...")
-                                          : tr("Waiting for the GPU... %1").arg(shortRun));
+    const UiText shortRun = shortRunNote(request.generateEvents, _schema.maxGenerateTokens);
+    emit statusChanged(shortRun.isEmpty() ? UiText::translate("OrpheusBackend", "Waiting for the GPU...")
+                                          : UiText::translate("OrpheusBackend", "Waiting for the GPU... %1").arg(shortRun));
     const QJsonArray data = buildGenerateData(promptPath, tokensFor(request.generateEvents, _schema),
                                               request.temperature, request.topP, _schema);
     _client->predict(
         _schema.fnGenerate, data, _session, [this](const QJsonObject &msg) { onQueueMessage(msg); },
-        [this](bool ok, const QJsonArray &outputs, const QString &error) {
+        [this](bool ok, const QJsonArray &outputs, const UiText &error) {
             if (!_running) {
                 return;
             }
             if (!ok) {
-                fail(error);
+                fail(error, _client->failureIsQuota());
                 return;
             }
             const QList<QUrl> urls = resultFiles(outputs, _schema, _client->rootUrl(), _client->apiPrefix());
             if (urls.isEmpty()) {
-                fail(tr("The Orpheus Space returned no MIDI files."));
+                fail(UiText::translate("OrpheusBackend", "The Orpheus Space returned no MIDI files."));
                 return;
             }
-            emit statusChanged(tr("Downloading %1 variants...").arg(urls.size()));
+            emit statusChanged(UiText::translate("OrpheusBackend", "Downloading %n variant(s)...", nullptr, int(urls.size())));
             downloadAll(urls);
         });
 }
@@ -512,10 +515,10 @@ void OrpheusBackend::onQueueMessage(const QJsonObject &msg) {
     if (kind == QLatin1String("estimation")) {
         const int rank = msg.value(QStringLiteral("rank")).toInt();
         const int size = msg.value(QStringLiteral("queue_size")).toInt();
-        emit statusChanged(rank > 0 ? tr("Queued: position %1 of %2...").arg(rank + 1).arg(size)
-                                    : tr("Waiting for the GPU..."));
+        emit statusChanged(rank > 0 ? UiText::translate("OrpheusBackend", "Queued: position %1 of %2...").arg(rank + 1).arg(size)
+                                    : UiText::translate("OrpheusBackend", "Waiting for the GPU..."));
     } else if (kind == QLatin1String("process_starts")) {
-        emit statusChanged(tr("Orpheus is composing (10 variants)..."));
+        emit statusChanged(UiText::translate("OrpheusBackend", "Orpheus is composing (10 variants)..."));
     }
 }
 
@@ -525,41 +528,42 @@ void OrpheusBackend::downloadAll(const QList<QUrl> &urls) {
     // failure in passing, kept in their order. The GPU step is paid for by
     // now: when only some arrive, the run ends with those.
     const int wanted = int(urls.size());
-    _client->downloadAll(urls, [this, wanted](const QList<QByteArray> &files, int lost, const QString &firstError) {
+    _client->downloadAll(urls, [this, wanted](const QList<QByteArray> &files, int lost, const UiText &firstError) {
         if (!_running) {
             return;
         }
         if (files.isEmpty()) {
-            fail(tr("Download failed: %1").arg(firstError));
+            fail(UiText::translate("OrpheusBackend", "Download failed: %1").arg(firstError)
+                     .withKind(firstError.kind(), firstError.httpStatus()));
             return;
         }
-        QString note;
+        UiText note;
         if (lost > 0) {
             qCWarning(generatorLog).noquote() << "space (Orpheus):" << lost << "of" << wanted
-                                              << "variant downloads failed -" << firstError.left(200);
+                                              << "variant downloads failed -" << firstError.english().left(200);
             // one pass: a "%" in the server's error text must not take a number meant for the sentence
-            note = tr("%1 of %2 variants could not be downloaded (%3) - the other %4 are kept.")
-                       .arg(QString::number(lost), QString::number(wanted), firstError,
-                            QString::number(files.size()));
+            note = UiText::translate("OrpheusBackend", "%1 of %n variant(s) could not be downloaded (%2) - the other %3 are kept.", nullptr, wanted)
+                       .arg(lost).arg(firstError).arg(int(files.size()));
         }
         convertAndFinish(files, note);
     });
 }
 
-void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw, const QString &note) {
+void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw, const UiText &note) {
     QList<QByteArray> variants;
-    QString firstError;
+    UiText firstError;
     for (const QByteArray &bytes : raw) {
         const OrpheusConvert::Converted c = _compose ? OrpheusConvert::composition(_seed, bytes)
                                                      : OrpheusConvert::continuation(_sent, _original, bytes);
         if (c.ok && c.newNotes > 0) {
             variants.append(c.smf);
         } else if (firstError.isEmpty()) {
-            firstError = c.ok ? tr("A variant has no new notes.") : c.error;
+            firstError = c.ok ? UiText::translate("OrpheusBackend", "A variant has no new notes.") : c.error;
         }
     }
     if (variants.isEmpty()) {
-        fail(tr("No variant could be placed on the song's grid: %1").arg(firstError));
+        fail(UiText::translate("OrpheusBackend", "No variant could be placed on the song's grid: %1").arg(firstError)
+                 .withKind(UiErrorKind::Other));
         return;
     }
     _running = false;
@@ -570,10 +574,17 @@ void OrpheusBackend::convertAndFinish(const QList<QByteArray> &raw, const QStrin
     emit finished(variants, _timer.elapsed(), _seedUsed);
 }
 
-void OrpheusBackend::fail(const QString &error) {
+bool OrpheusBackend::failureIsQuota() const {
+    return _failedForQuota;
+}
+
+void OrpheusBackend::fail(const UiText &error, bool quota) {
+    _failedForQuota = quota; // read before cancel(): a later request's end changes the client's flag
     _running = false;
     _client->cancel();
-    emit failed(error);
+    // the kind says it, not the wording (Phase 54): a quota is a quota
+    emit failed(quota ? error.withKind(UiErrorKind::Quota)
+                      : error.kind() == UiErrorKind::None ? error.withKind(UiErrorKind::Other) : error);
 }
 
 void OrpheusBackend::cancel() {
@@ -589,14 +600,16 @@ void OrpheusBackend::cancel() {
 
 void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     if (!OrpheusGenerator::available()) {
-        emit failed(tr("This build has no ONNX Runtime - native models are not available."));
+        emit failed(UiText::translate("OrpheusBackend", "This build has no ONNX Runtime - native models are not available.")
+                        .withKind(UiErrorKind::Other));
         return;
     }
     const QString modelFolder = NativeModels::folderFor(request.model);
     if (modelFolder.isEmpty()) {
-        emit failed(tr("The model \"%1\" is not installed - download it (or add its folder) with \"Models...\" in the "
+        emit failed(UiText::translate("OrpheusBackend", "The model \"%1\" is not installed - download it (or add its folder) with \"Models...\" in the "
                        "MidiCreator.")
-                        .arg(request.model));
+                        .arg(request.model)
+                        .withKind(UiErrorKind::Other));
         return;
     }
     _running = true;
@@ -658,14 +671,14 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     const QString folder = QDir(modelFolder).absolutePath();
     emit progressChanged(0);
     const bool gpu = onGpu;
-    const QString composing = gpu ? tr("Orpheus is composing on the graphics card (%1 variants)...").arg(kVariants)
-                                  : tr("Orpheus is composing on this PC (%1 variants)...").arg(kVariants);
-    const QString loading = tr("Loading the Orpheus model...");
+    const UiText composing = gpu ? UiText::translate("OrpheusBackend", "Orpheus is composing on the graphics card (%n variant(s))...", nullptr, kVariants)
+                                 : UiText::translate("OrpheusBackend", "Orpheus is composing on this PC (%n variant(s))...", nullptr, kVariants);
+    const UiText loading = UiText::translate("OrpheusBackend", "Loading the Orpheus model...");
     // A run before this one may still be on the worker thread (a cancelled one
     // loading its model): this one follows it there. Nothing waits here, and
     // the generator that run writes to is not looked at.
     const bool follows = _lane->isActive();
-    emit statusChanged(follows ? tr("Waiting for the previous run to stop...")
+    emit statusChanged(follows ? UiText::translate("OrpheusBackend", "Waiting for the previous run to stop...")
                                : _native->loadedFolder() == folder ? composing : loading);
 
     // The run may outlive this object (the editor quitting while a model
@@ -676,13 +689,13 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
     _lane->start(stop, [this, generator, stop, folder, input, settings, events, generation, gpu, deviceCheck,
                         composing, loading, follows, timeline, stopFromTick,
                         stopQuarters](const OrtShared::Lane::Post &post) {
-        QString error;
+        UiText error;      // what the model's run reports
         QList<QByteArray> raw;
-        QString stopNote;  // how much the stop saved, said with the result
+        UiText stopNote;   // how much the stop saved, said with the result
         generator->setInterrupt(stop);
         if (follows) {
             // the status this run could not know while it waited
-            const QString text = generator->loadedFolder() == folder ? composing : loading;
+            const UiText text = generator->loadedFolder() == folder ? composing : loading;
             post([this, generation, text]() {
                 if (generation == _generation) emit statusChanged(text);
             });
@@ -708,12 +721,12 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             // the prime ends where the tokens end: its last note is the prompt's last
             run.stopAfterSteps = stopSteps(timeline, tokenized, int(tokenized.tokens.size()), stopFromTick,
                                            stopQuarters);
-            const QString shortRun = shortRunNote(events, room);
-            const QString note = generator->deviceNote();
+            const UiText shortRun = shortRunNote(events, room);
+            const UiText note = generator->deviceNote();
             post([this, generation, composing, note, shortRun]() {
                 if (generation != _generation) return;
-                const QString text = note.isEmpty() ? composing : note;
-                emit statusChanged(shortRun.isEmpty() ? text : text + QStringLiteral(" ") + shortRun);
+                const UiText text = note.isEmpty() ? composing : note;
+                emit statusChanged(UiTextJoin::spaced(text, shortRun));
             });
             int lastPercent = -1;
             const QVector<QVector<int>> variants = generator->generate(prime, run, [&](int done, int total) {
@@ -736,8 +749,10 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
                 if (passed) ++stopped;
             }
             if (stopped > 0) {
-                stopNote = tr("%1 of %2 variants stopped at the end of the bars asked for, after %3 of up to %4 tokens.")
-                               .arg(stopped).arg(int(variants.size())).arg(written).arg(run.tokens);
+                stopNote = UiText::translate("OrpheusBackend", "%1 of %n variant(s) stopped at the end of the bars asked for, after %2 of up to %3.",
+                                             nullptr, int(variants.size()))
+                               .arg(stopped).arg(written)
+                               .arg(UiText::translate("OrpheusBackend", "%n token(s)", "stopped ... after %2 of up to %3", run.tokens));
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
@@ -745,7 +760,9 @@ void OrpheusBackend::startNative(const MidiComposerBackend::Request &request) {
             if (generation != _generation) return;
             if (raw.isEmpty()) {
                 _running = false;
-                emit failed(error.isEmpty() ? tr("The native Orpheus model returned no variants.") : error);
+                emit failed(error.isEmpty() ? UiText::translate("OrpheusBackend", "The native Orpheus model returned no variants.")
+                                                .withKind(UiErrorKind::Other)
+                                            : error.kind() == UiErrorKind::None ? error.withKind(UiErrorKind::Other) : error);
                 return;
             }
             // the note goes out after the progress reaches 100, so the job keeps it as
@@ -765,12 +782,12 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
     auto stop = std::make_shared<OrtShared::Interrupt>();
     emit progressChanged(0);
     const bool gpu = NativeDevice::preferred() == NativeDevice::Device::Cuda;
-    const QString choosing = gpu ? tr("Orpheus is choosing new pitches on the graphics card...")
-                                 : tr("Orpheus is choosing new pitches on this PC...");
-    const QString loading = tr("Loading the Orpheus model...");
+    const UiText choosing = gpu ? UiText::translate("OrpheusBackend", "Orpheus is choosing new pitches on the graphics card...")
+                                : UiText::translate("OrpheusBackend", "Orpheus is choosing new pitches on this PC...");
+    const UiText loading = UiText::translate("OrpheusBackend", "Loading the Orpheus model...");
     // as in startNative(): a run still on the worker thread is followed, not waited for
     const bool follows = _lane->isActive();
-    emit statusChanged(follows ? tr("Waiting for the previous run to stop...")
+    emit statusChanged(follows ? UiText::translate("OrpheusBackend", "Waiting for the previous run to stop...")
                                : _native->loadedFolder() == folder ? choosing : loading);
     std::shared_ptr<OrpheusGenerator> generator = _native;
     const QByteArray smf = request.promptSmf;
@@ -778,18 +795,19 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
     const int deviceCheck = NativeDevice::checkSerial();
     _lane->start(stop, [this, generator, stop, folder, smf, notes, settings, generation, gpu, deviceCheck, choosing,
                         loading, follows](const OrtShared::Lane::Post &post) {
-        QString error;
+        UiText error;
+        UiText modelError;   // what the model's run reports
         QList<QByteArray> raw;
         QList<QList<int>> pitches;
         generator->setInterrupt(stop);
         if (follows) {
-            const QString text = generator->loadedFolder() == folder ? choosing : loading;
+            const UiText text = generator->loadedFolder() == folder ? choosing : loading;
             post([this, generation, text]() {
                 if (generation == _generation) emit statusChanged(text);
             });
         }
-        if (generator->load(folder, &error, gpu, deviceCheck)) {
-            const QString note = generator->deviceNote();
+        if (generator->load(folder, &modelError, gpu, deviceCheck)) {
+            const UiText note = generator->deviceNote();
             post([this, generation, choosing, note]() {
                 if (generation == _generation) emit statusChanged(note.isEmpty() ? choosing : note);
             });
@@ -798,7 +816,7 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
             run.window = nativeWindow(generator->usesGpu());
             const RepitchPlan plan = repitchPlan(OrpheusTokenizer::tokenize(smf), notes, run.window);
             if (plan.masked.isEmpty()) {
-                error = tr("None of the chosen notes reached the model (muted, or outside the prompt).");
+                error = UiText::translate("OrpheusBackend", "None of the chosen notes reached the model (muted, or outside the prompt).");
             } else {
                 int lastPercent = -1;
                 const QVector<QVector<int>> rows = generator->infill(plan.tokens, plan.masked, run,
@@ -811,7 +829,7 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
                         });
                     }
                     return !stop->requested();
-                }, &error);
+                }, &modelError);
                 for (const QVector<int> &row : rows) {
                     QList<int> p;
                     for (int i = 0; i < notes.size(); ++i) p << -1;
@@ -823,11 +841,15 @@ void OrpheusBackend::startInpaint(const MidiComposerBackend::Request &request, c
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
+        if (error.isEmpty() && !modelError.isEmpty()) {
+            error = modelError;
+        }
         post([this, generation, raw, pitches, error]() {
             if (generation != _generation) return;
             _running = false;
             if (raw.isEmpty()) {
-                emit failed(error.isEmpty() ? tr("The native Orpheus model returned no variants.") : error);
+                const UiText why = error.isEmpty() ? UiText::translate("OrpheusBackend", "The native Orpheus model returned no variants.") : error;
+                emit failed(why.kind() == UiErrorKind::None ? why.withKind(UiErrorKind::Other) : why);
                 return;
             }
             _lastPitches = pitches;

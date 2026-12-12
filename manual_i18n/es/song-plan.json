@@ -1,0 +1,852 @@
+{
+  "language": "es",
+  "page": "song-plan.html",
+  "segments": [
+    {
+      "source": "Song Plan | MidiEditor AI Manual",
+      "translation": "Song Plan | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F4DD; Song Plan",
+      "translation": "&#x1F4DD; Song Plan",
+      "context": "h1"
+    },
+    {
+      "source": "<b>Song Plan</b> builds a whole song from a description. You say what the song should be, a language model turns that into a plan of sections, and a MIDI-generation model composes the plan section by section into a new document.",
+      "translation": "<b>Song Plan</b> crea una canción entera a partir de una descripción. Dices cómo debe ser la canción, un modelo de lenguaje lo convierte en un plan de secciones y un modelo de generación de MIDI compone el plan sección por sección en un documento nuevo.",
+      "context": "p",
+      "hints": {
+        "Song Plan": [
+          "Song Plan"
+        ]
+      }
+    },
+    {
+      "source": "How it works",
+      "translation": "Cómo funciona",
+      "context": "h2"
+    },
+    {
+      "source": "The models that write the notes read no text - words like \"chorus\" or \"pirate metal\" mean nothing to them. Song Plan puts a language model in front of them: it understands the description, decides on tempo, key, band and form, and then steers the MIDI model with what that model does understand - instruments, tempo, meter, key and the music written so far.",
+      "translation": "Los modelos que escriben las notas no leen texto - palabras como “estribillo” o “metal pirata” no significan nada para ellos. Song Plan pone delante un modelo de lenguaje: entiende la descripción, decide el tempo, la tonalidad, la banda y la forma, y luego guía al modelo MIDI con lo que este sí entiende - instrumentos, tempo, compás, tonalidad y la música escrita hasta ese momento.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the tab <b>Song Plan</b> of the MidiPilot dock. The MIDI models are the ones of the <a href=\"midicreator.html\">MidiCreator</a> tab, the language model comes from your provider profiles in <b>Settings &rarr; MidiPilot AI</b>.",
+      "translation": "&#x1F4A1; <b>Dónde encontrarlo:</b> la pestaña <b>Song Plan</b> del panel de MidiPilot. Los modelos MIDI son los de la pestaña <a href=\"midicreator.html\">MidiCreator</a>; el modelo de lenguaje procede de tus perfiles de proveedor en <b>Configuración &rarr; MidiPilot AI</b>.",
+      "context": "p",
+      "hints": {
+        "Song Plan": [
+          "Song Plan"
+        ],
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "The Song Plan tab with the description of a Celtic folk tune, the planner's answer listing the sections, the plan table with eight sections and the Build group below",
+      "translation": "La pestaña Song Plan con la descripción de una melodía folk celta, la respuesta del planificador con la lista de secciones, la tabla del plan con ocho secciones y el grupo Crear debajo",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A described song and its plan: eight sections with their bars, instruments and how each one is made.",
+      "translation": "Una canción descrita y su plan: ocho secciones con sus compases, instrumentos y cómo se hace cada una.",
+      "context": "p"
+    },
+    {
+      "source": "The work has three steps: describe the song, check the plan, build it.",
+      "translation": "El trabajo tiene tres pasos: describir la canción, comprobar el plan y crearla.",
+      "context": "p"
+    },
+    {
+      "source": "Describing the song",
+      "translation": "Describir la canción",
+      "context": "h2"
+    },
+    {
+      "source": "What goes in",
+      "translation": "Qué se introduce",
+      "context": "th"
+    },
+    {
+      "source": "Language model",
+      "translation": "Modelo de lenguaje",
+      "context": "td>b"
+    },
+    {
+      "source": "The model that plans the song, changes the plan and picks the variants. The list shows the provider profiles of <b>Settings &rarr; MidiPilot AI</b> with their model and favourites; it is independent of the model MidiPilot's chat uses. The keys stay in the Settings.",
+      "translation": "El modelo que planifica la canción, cambia el plan y elige las variantes. La lista muestra los perfiles de proveedor de <b>Configuración &rarr; MidiPilot AI</b> con su modelo y sus favoritos; es independiente del modelo que usa el chat de MidiPilot. Las claves se quedan en la configuración.",
+      "context": "td",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "Style",
+      "translation": "Estilo",
+      "context": "td>b"
+    },
+    {
+      "source": "Genre, instruments and feel, for example <i>pirate metal, accordion and fiddle, fast shanty feel</i>",
+      "translation": "Género, instrumentos y sensación, por ejemplo <i>metal pirata, acordeón y violín, aire rápido de shanty</i>",
+      "context": "td"
+    },
+    {
+      "source": "Song",
+      "translation": "Canción",
+      "context": "td>b",
+      "hints": {
+        "Song": [
+          "Canción"
+        ]
+      }
+    },
+    {
+      "source": "What happens in the song, for example <i>an upbeat anthem about a storm at sea: a lonely accordion intro, a big singalong chorus, a heavy breakdown before the last chorus</i>",
+      "translation": "Lo que ocurre en la canción, por ejemplo <i>un himno animado sobre una tormenta en el mar: una introducción solitaria de acordeón, un gran estribillo para cantar a coro, una parte pesada antes del último estribillo</i>",
+      "context": "td"
+    },
+    {
+      "source": "Exclude",
+      "translation": "Excluir",
+      "context": "td>b"
+    },
+    {
+      "source": "What the song should not have, for example <i>no synths, no slow ballad parts</i>. The planner leaves these out and the variant picker avoids them.",
+      "translation": "Lo que la canción no debe tener, por ejemplo <i>sin sintetizadores, sin partes de balada lenta</i>. El planificador lo deja fuera y el selector de variantes lo evita.",
+      "context": "td"
+    },
+    {
+      "source": "Length",
+      "translation": "Longitud",
+      "context": "td>b",
+      "hints": {
+        "Length": [
+          "Longitud"
+        ]
+      }
+    },
+    {
+      "source": "About how long the song should be, in minutes",
+      "translation": "Más o menos cuánto debe durar la canción, en minutos",
+      "context": "td"
+    },
+    {
+      "source": "Weirdness",
+      "translation": "Rareza",
+      "context": "td>b",
+      "hints": {
+        "Weirdness": [
+          "Rareza"
+        ]
+      }
+    },
+    {
+      "source": "How adventurous the generator is - its temperature, top-p and top-k for each section - and how unusual the planner may get",
+      "translation": "Cuán aventurero es el generador - su temperatura, top-p y top-k en cada sección - y cuán inusual puede llegar a ser el planificador",
+      "context": "td"
+    },
+    {
+      "source": "Accuracy",
+      "translation": "Precisión",
+      "context": "td>b",
+      "hints": {
+        "Accuracy": [
+          "Precisión"
+        ]
+      }
+    },
+    {
+      "source": "How strictly each section must have the wanted instruments, stay in key and fit the style when one of the variants is picked",
+      "translation": "Con qué rigor debe cada sección tener los instrumentos deseados, mantenerse en la tonalidad y ajustarse al estilo cuando se elige una de las variantes",
+      "context": "td"
+    },
+    {
+      "source": "<b>Create plan</b> sends the description to the language model. The plan appears below. While the model writes, the button reads <b>Cancel plan</b>: it ends the request at once - also one that MidiPilot or an MCP client sent - and the plan on screen stays as it was. The planner works on one request at a time; a request that cannot go out (no description, no language model, another request still running) says why in the Planner area.",
+      "translation": "<b>Crear plan</b> envía la descripción al modelo de lenguaje. El plan aparece debajo. Mientras el modelo escribe, el botón dice <b>Cancelar plan</b>: termina la petición al instante - también una enviada por MidiPilot o por un cliente MCP - y el plan que hay en pantalla se queda como estaba. El planificador trabaja con una petición a la vez; una petición que no puede salir (sin descripción, sin modelo de lenguaje, otra petición todavía en curso) dice por qué en el área del planificador.",
+      "context": "p",
+      "hints": {
+        "Create plan": [
+          "Crear plan"
+        ],
+        "Cancel plan": [
+          "Cancelar plan"
+        ]
+      }
+    },
+    {
+      "source": "The <b>Planner</b> area under the button shows the conversation with the language model while it happens, as chat bubbles: on the right your request exactly as it is sent; on the left the model's thinking when the provider sends a summary of it, and the planner's answer, which grows by every section as soon as the model has written it - the plan table fills at the same time. While the model thinks before it writes, a running time shows that it is still working. The header line - title, tempo, meter, key, band, drum kit and lead - appears once the model has written all of it. A change in words (see <a href=\"#change\">Changing the plan</a>) shows your request, the header line only when one of its fields changed, and only the sections that changed, were added or were removed - compared with the plan the change was made to. <b>Planner</b> folds the area away, <b>Clear</b> empties it; while the model is writing, <b>Clear</b> is not available.",
+      "translation": "El área <b>Planificador</b> bajo el botón muestra la conversación con el modelo de lenguaje mientras ocurre, como burbujas de chat: a la derecha, tu petición exactamente como se envía; a la izquierda, el razonamiento del modelo cuando el proveedor envía un resumen, y la respuesta del planificador, que crece con cada sección en cuanto el modelo la ha escrito - la tabla del plan se rellena a la vez. Mientras el modelo piensa antes de escribir, un tiempo en marcha muestra que sigue trabajando. La línea de encabezado - título, tempo, compás, tonalidad, banda, kit de batería y lead - aparece cuando el modelo la ha escrito entera. Un cambio con palabras (consulta <a href=\"#change\">Cambiar el plan</a>) muestra tu petición, la línea de encabezado solo cuando cambió alguno de sus campos, y únicamente las secciones que cambiaron, se añadieron o se quitaron - comparado con el plan al que se aplicó el cambio. <b>Planificador</b> pliega el área, <b>Borrar</b> la vacía; mientras el modelo escribe, <b>Borrar</b> no está disponible.",
+      "context": "p",
+      "hints": {
+        "Planner": [
+          "Planificador"
+        ],
+        "Clear": [
+          "Borrar"
+        ]
+      }
+    },
+    {
+      "source": "The fields are stored as you type, and the plan text as you edit it - closing the editor keeps them.",
+      "translation": "Los campos se guardan mientras escribes, y el texto del plan mientras lo editas - cerrar el editor los conserva.",
+      "context": "p"
+    },
+    {
+      "source": "The plan",
+      "translation": "El plan",
+      "context": "h2"
+    },
+    {
+      "source": "The header line of the plan names the title, tempo, time signature, key, the number of bars and the resulting length, the band with its drum kit, and the <b>lead</b> - the instrument that carries the tune. The table lists the sections in order with their length in bars and how each one is made:",
+      "translation": "La línea de encabezado del plan indica el título, el tempo, la indicación de compás, la tonalidad, el número de compases y la duración resultante, la banda con su kit de batería y el <b>lead</b> - el instrumento que lleva la melodía. La tabla enumera las secciones en orden con su longitud en compases y cómo se hace cada una:",
+      "context": "p"
+    },
+    {
+      "source": "What happens",
+      "translation": "Qué ocurre",
+      "context": "th"
+    },
+    {
+      "source": "compose",
+      "translation": "componer",
+      "context": "td>b",
+      "hints": {
+        "compose": [
+          "componer"
+        ]
+      }
+    },
+    {
+      "source": "New material from the frame alone: tempo, meter, key, instruments. This is how the first section starts.",
+      "translation": "Material nuevo solo a partir del marco: tempo, compás, tonalidad, instrumentos. Así empieza la primera sección.",
+      "context": "td"
+    },
+    {
+      "source": "continue",
+      "translation": "continuar",
+      "context": "td>b",
+      "hints": {
+        "continue": [
+          "continuar"
+        ]
+      }
+    },
+    {
+      "source": "The model hears the last bars of the song and goes on. A section can change the band: instruments that join are announced to the model, the others fall silent.",
+      "translation": "El modelo oye los últimos compases de la canción y sigue. Una sección puede cambiar la banda: los instrumentos que se incorporan se anuncian al modelo, los demás callan.",
+      "context": "td"
+    },
+    {
+      "source": "repeat",
+      "translation": "repetir",
+      "context": "td>b"
+    },
+    {
+      "source": "A copy of an earlier section, optionally transposed - every chorus that comes back. It needs no generation.",
+      "translation": "Una copia de una sección anterior, opcionalmente transpuesta - cada estribillo que vuelve. No necesita generación.",
+      "context": "td"
+    },
+    {
+      "source": "vary",
+      "translation": "variar",
+      "context": "td>b"
+    },
+    {
+      "source": "The first bars of an earlier section, then developed anew - a second verse, a reprise in the outro. It plays the instruments of that section (the whole band when that section names none) and no others; an <code>instruments</code> list of its own in the plan's JSON gives it another band.",
+      "translation": "Los primeros compases de una sección anterior, desarrollados luego de nuevo - una segunda estrofa, una reexposición en el final. Toca los instrumentos de esa sección (toda la banda cuando esa sección no nombra ninguno) y ningún otro; una lista <code>instruments</code> propia en el JSON del plan le da otra banda.",
+      "context": "td"
+    },
+    {
+      "source": "The tooltip of <b>Build song</b> says how many generator runs the plan needs: one for every compose, continue and vary section, none for repeats.",
+      "translation": "La descripción emergente de <b>Crear canción</b> indica cuántas ejecuciones del generador necesita el plan: una por cada sección de componer, continuar y variar, ninguna para las repeticiones.",
+      "context": "p",
+      "hints": {
+        "Build song": [
+          "Crear canción"
+        ]
+      }
+    },
+    {
+      "source": "What the editor had to correct in a plan is listed under the table as <b>Corrected</b> - for the planner's answer as well as for a plan typed by hand: a time signature or drum kit that is not available, an instrument outside the band, a repeat of a section that does not come earlier, a number written as text or with a fraction, a value outside its range. A song has at most 400 bars; the planner is told so, and the sections after that limit are left out of a plan, which the list says too.",
+      "translation": "Lo que el editor tuvo que corregir en un plan aparece bajo la tabla como <b>Corregido</b> - tanto para la respuesta del planificador como para un plan escrito a mano: una indicación de compás o un kit de batería que no está disponible, un instrumento fuera de la banda, una repetición de una sección que no viene antes, un número escrito como texto o con fracción, un valor fuera de su rango. Una canción tiene como máximo 400 compases; se lo dicen al planificador, y las secciones posteriores a ese límite se dejan fuera del plan, y la lista también lo indica.",
+      "context": "p"
+    },
+    {
+      "source": "Changing the plan",
+      "translation": "Cambiar el plan",
+      "context": "h3"
+    },
+    {
+      "source": "<b>In words</b> - type into the line under the table, for example <i>longer chorus, add a breakdown after chorus 2</i>, and click <b>Send</b>. The language model changes the plan and the table updates.",
+      "translation": "<b>Con palabras</b> - escribe en la línea bajo la tabla, por ejemplo <i>estribillo más largo, añadir un breakdown después del estribillo 2</i>, y haz clic en <b>Enviar</b>. El modelo de lenguaje cambia el plan y la tabla se actualiza.",
+      "context": "li",
+      "hints": {
+        "Send": [
+          "Enviar"
+        ]
+      }
+    },
+    {
+      "source": "<b>By hand</b> - <b>Plan as JSON (editable)</b> shows the plan as text. Edit it there; the table follows, and an error in the plan is named above it.",
+      "translation": "<b>A mano</b> - <b>Plan como JSON (editable)</b> muestra el plan como texto. Edítalo allí; la tabla lo sigue, y un error en el plan se nombra encima.",
+      "context": "li",
+      "hints": {
+        "Plan as JSON (editable)": [
+          "Plan como JSON (editable)"
+        ]
+      }
+    },
+    {
+      "source": "<b>Recent plans</b> - the last plans that were created, changed or built, here or by MidiPilot or an MCP client. Picking one loads it. Whenever another plan replaces the one on screen, that one is kept in the list - also an edit that is not a valid plan yet.",
+      "translation": "<b>Planes recientes</b> - los últimos planes que se crearon, cambiaron o construyeron, aquí o por MidiPilot o un cliente MCP. Al elegir uno, se carga. Siempre que otro plan sustituye al que hay en pantalla, ese se conserva en la lista - también una edición que todavía no es un plan válido.",
+      "context": "li"
+    },
+    {
+      "source": "While a song is being built, the plan on screen is the build's own: its <b>Result</b> column fills section by section, so the plan text and <b>Recent plans</b> are locked. A plan that MidiPilot or an MCP client asks for meanwhile is shown in the Planner area and waits in <b>Recent plans</b>.",
+      "translation": "Mientras se crea una canción, el plan en pantalla es el propio de la creación: su columna <b>Resultado</b> se rellena sección por sección, así que el texto del plan y <b>Planes recientes</b> están bloqueados. Un plan que MidiPilot o un cliente MCP pidan entretanto se muestra en el área del planificador y espera en <b>Planes recientes</b>.",
+      "context": "p",
+      "hints": {
+        "Result": [
+          "Resultado"
+        ]
+      }
+    },
+    {
+      "source": "Building the song",
+      "translation": "Crear la canción",
+      "context": "h2"
+    },
+    {
+      "source": "MIDI model",
+      "translation": "Modelo MIDI",
+      "context": "td>b, th"
+    },
+    {
+      "source": "The model that writes the notes. <b>As in the plan</b> uses the model named in the plan, midi-composer by default. With an Orpheus model every continue and variation comes from Orpheus, while new material (compose) and the continuation of bars that hold only drums come from midi-composer, which takes tempo, meter, key and instruments directly. With Orpheus on its Space that is the midi-composer Space. With Orpheus on this PC it is a midi-composer model on this PC: install one too with <b>Models&hellip;</b> - without one the build does not start, and nothing goes to a Space. Models ending in <b>(native)</b> run on this PC - <b>Models&hellip;</b> downloads them, see <a href=\"native-models.html\">Models on This PC</a>. The build's status lines name the model of every section and where it runs. A build that MidiPilot or an MCP client starts without naming a model uses the model chosen here.",
+      "translation": "El modelo que escribe las notas. <b>Como en el plan</b> usa el modelo indicado en el plan, midi-composer de forma predeterminada. Con un modelo Orpheus, cada continuación y variación procede de Orpheus, mientras que el material nuevo (componer) y la continuación de compases que solo tienen batería proceden de midi-composer, que acepta directamente tempo, compás, tonalidad e instrumentos. Con Orpheus en su Space, ese es el Space de midi-composer. Con Orpheus en este PC, es un modelo midi-composer en este PC: instala también uno con <b>Modelos&hellip;</b> - sin él la creación no empieza, y no se envía nada a un Space. Los modelos que terminan en <b>(nativo)</b> se ejecutan en este PC - <b>Modelos&hellip;</b> los descarga, consulta <a href=\"native-models.html\">Modelos en este PC</a>. Las líneas de estado de la creación nombran el modelo de cada sección y dónde se ejecuta. Una creación que MidiPilot o un cliente MCP inician sin nombrar un modelo usa el modelo elegido aquí.",
+      "context": "td",
+      "hints": {
+        "Models": [
+          "Modelos"
+        ]
+      }
+    },
+    {
+      "source": "Variant pick",
+      "translation": "Elección de variante",
+      "context": "td>b"
+    },
+    {
+      "source": "Who picks each section's variant from the ones the MIDI model wrote:",
+      "translation": "Quién elige la variante de cada sección entre las que escribió el modelo MIDI:",
+      "context": "td"
+    },
+    {
+      "source": "<b>The score picks</b> - bars covered, instruments, a full beat (kick, snare and hi-hats or cymbals), a melodic lead that does not just repeat a short figure, voices that do not double each other, notes on the song's grid, the key - without language-model calls. A lead that plays in only a few bars of a section counts for that much less. The score is strictest with the first section, which everything after it grows from: when the plan names a lead, a variant loses there if the lead is missing, plays chords or has four or fewer different notes in its line; without a lead, the busiest part is judged leniently.",
+      "translation": "<b>La puntuación elige</b> - compases cubiertos, instrumentos, un ritmo completo (bombo, caja y hi-hats o platillos), un lead melódico que no se limita a repetir una figura corta, voces que no se duplican entre sí, notas en la cuadrícula de la canción, la tonalidad - sin llamadas al modelo de lenguaje. Un lead que suena solo en unos pocos compases de una sección cuenta en proporción. La puntuación es más estricta con la primera sección, de la que crece todo lo demás: cuando el plan nombra un lead, una variante pierde en ella si falta el lead, toca acordes o tiene cuatro notas distintas o menos en su línea; sin lead, la parte más activa se juzga con indulgencia.",
+      "context": "li",
+      "hints": {
+        "The score picks": [
+          "La puntuación elige"
+        ]
+      }
+    },
+    {
+      "source": "<b>The language model picks</b> - it reads a summary of the variants and picks the one that fits the plan.",
+      "translation": "<b>El modelo de lenguaje elige</b> - lee un resumen de las variantes y elige la que encaja con el plan.",
+      "context": "li",
+      "hints": {
+        "The language model picks": [
+          "El modelo de lenguaje elige"
+        ]
+      }
+    },
+    {
+      "source": "<b>You pick - listen first</b> - the build waits after every section until you have listened and chosen, see <a href=\"#pick\">Picking the variants yourself</a>.",
+      "translation": "<b>Tú eliges - escucha primero</b> - la creación espera tras cada sección hasta que hayas escuchado y elegido; consulta <a href=\"#pick\">Elegir las variantes tú mismo</a>.",
+      "context": "li",
+      "hints": {
+        "You pick - listen first": [
+          "Tú eliges - escucha primero"
+        ]
+      }
+    },
+    {
+      "source": "<b>You pick - the language model suggests</b> - the same, with the language model's pick marked in the list.",
+      "translation": "<b>Tú eliges - el modelo de lenguaje sugiere</b> - lo mismo, con la elección del modelo de lenguaje marcada en la lista.",
+      "context": "li",
+      "hints": {
+        "You pick - the language model suggests": [
+          "Tú eliges - el modelo de lenguaje sugiere"
+        ]
+      }
+    },
+    {
+      "source": "<b>Build song</b> builds the plan on screen, also while the planner is still writing another one, and opens a new tab that it fills section by section: one track for each instrument of the band, a marker at the start of every section, and a line in the <b>Result</b> column with the bars and the number of notes. When the variant a section keeps stops a bar or more before the section ends - one run of a model does not always reach that far - a second run continues the song from the first empty bar and fills the missing bars, and a third one if needed; the <b>Result</b> line says how many bars were filled that way. A model that runs on this PC lets each variant stop as soon as it has passed the end of its section, so its runs rarely fall short and no time goes into music that would be cut away. Each section is one undo step together with its marker (also a variation, and a section with its filled end), so a section can be taken back on its own. The tab is named with the MIDI model of the build, for example <i>Song - Sunlit Harbour.orpheus-medium-4bit.mid</i>, and <b>Save</b> suggests that name.",
+      "translation": "<b>Crear canción</b> crea el plan en pantalla, también mientras el planificador sigue escribiendo otro, y abre una pestaña nueva que rellena sección por sección: una pista por cada instrumento de la banda, un marcador al principio de cada sección y una línea en la columna <b>Resultado</b> con los compases y el número de notas. Cuando la variante que conserva una sección se detiene uno o más compases antes del final de la sección - una ejecución de un modelo no siempre llega tan lejos - una segunda ejecución continúa la canción desde el primer compás vacío y rellena los compases que faltan, y una tercera si hace falta; la línea de <b>Resultado</b> dice cuántos compases se rellenaron así. Un modelo que se ejecuta en este PC deja que cada variante se detenga en cuanto ha pasado el final de su sección, así que sus ejecuciones rara vez se quedan cortas y no se pierde tiempo en música que se recortaría. Cada sección es un paso de deshacer junto con su marcador (también una variación, y una sección con su final rellenado), de modo que una sección se puede deshacer por separado. La pestaña lleva el nombre del modelo MIDI de la creación, por ejemplo <i>Song - Sunlit Harbour.orpheus-medium-4bit.mid</i>, y <b>Guardar</b> propone ese nombre.",
+      "context": "p",
+      "hints": {
+        "Build song": [
+          "Crear canción"
+        ],
+        "Result": [
+          "Resultado"
+        ],
+        "Save": [
+          "Guardar"
+        ]
+      }
+    },
+    {
+      "source": "Each continue and variation hears the song as it was written: channels muted or soloed in the song's tab - to listen to one instrument, for example - are still part of what the next sections continue. When the bars right before a section are silent, the model hears the song from its start instead; a section becomes new material only when nothing plays before it at all.",
+      "translation": "Cada continuación y variación oye la canción tal como se escribió: los canales silenciados o en solo en la pestaña de la canción - para escuchar un instrumento, por ejemplo - siguen formando parte de lo que continúan las secciones siguientes. Cuando los compases justo anteriores a una sección están en silencio, el modelo oye la canción desde su principio; una sección pasa a ser material nuevo solo cuando no suena nada antes de ella.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Stop</b> ends the build at once: the section being generated is dropped, and <b>Resume</b> generates it again (a run on a Space that is stopped still counts against the GPU quota). Variants that are already complete are kept: stopped while the language model picks one, <b>Resume</b> asks it again instead of generating anew. A section whose end is being filled keeps what it has, and <b>Resume</b> goes on with the next one. Sections that were finished stay in the song with their markers. <b>Resume</b> also continues after a stop caused by the connection or the GPU quota. With no build running, <b>Stop</b> ends a plan request that is being written.",
+      "translation": "<b>Detener</b> termina la creación al instante: la sección que se está generando se descarta, y <b>Reanudar</b> la genera de nuevo (una ejecución en un Space que se detiene sigue contando contra la cuota de GPU). Las variantes que ya están completas se conservan: si se detuvo mientras el modelo de lenguaje elegía una, <b>Reanudar</b> se lo pregunta otra vez en lugar de generar de nuevo. Una sección cuyo final se está rellenando conserva lo que tiene, y <b>Reanudar</b> sigue con la siguiente. Las secciones terminadas permanecen en la canción con sus marcadores. <b>Reanudar</b> también continúa tras una parada causada por la conexión o por la cuota de GPU. Sin ninguna creación en curso, <b>Detener</b> termina una petición de plan que se está escribiendo.",
+      "context": "p",
+      "hints": {
+        "Stop": [
+          "Detener"
+        ],
+        "Resume": [
+          "Reanudar"
+        ]
+      }
+    },
+    {
+      "source": "From its first section to its end - also while the language model or you pick a variant - the build holds the MIDI model: a generation from the MidiCreator tab, from MidiPilot or from an MCP client is refused until the build is done or stopped, so it cannot take the model from the next section. A transcription can run next to a build on a Space. With a model on this PC both use the same processor or graphics card: a transcription waits while the build generates, but may start while the build waits for your pick - the next section then waits until the transcription is done.",
+      "translation": "Desde su primera sección hasta el final - también mientras el modelo de lenguaje o tú eliges una variante - la creación retiene el modelo MIDI: una generación desde la pestaña MidiCreator, desde MidiPilot o desde un cliente MCP se rechaza hasta que la creación termine o se detenga, para que no pueda quitarle el modelo a la sección siguiente. Una transcripción puede ejecutarse junto a una creación en un Space. Con un modelo en este PC, ambas usan el mismo procesador o tarjeta gráfica: una transcripción espera mientras la creación genera, pero puede empezar mientras la creación espera tu elección - entonces la sección siguiente espera hasta que la transcripción termine.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Resume</b> goes on with the build's own plan - its first sections were built from it - and with the <b>MIDI model</b>, <b>Variant pick</b>, <b>Weirdness</b> and <b>Accuracy</b> the tab shows when you click it. After a stop on the GPU quota, for example, choosing a model on this PC lets the rest of the song come from there. When another plan is on screen, the build's plan comes back into the editor and the other one is kept in <b>Recent plans</b>. A build can be resumed while its song's tab is open: nothing of the build is stored with the song, so after the editor restarts the half-built song opens as an ordinary document and its remaining sections cannot be continued from there.",
+      "translation": "<b>Reanudar</b> sigue con el plan propio de la creación - sus primeras secciones se crearon con él - y con el <b>Modelo MIDI</b>, la <b>Elección de variante</b>, la <b>Rareza</b> y la <b>Precisión</b> que muestra la pestaña cuando haces clic. Tras una parada por la cuota de GPU, por ejemplo, elegir un modelo en este PC permite que el resto de la canción salga de allí. Cuando hay otro plan en pantalla, el plan de la creación vuelve al editor y el otro se conserva en <b>Planes recientes</b>. Una creación se puede reanudar mientras la pestaña de su canción está abierta: nada de la creación se guarda con la canción, así que tras reiniciar el editor la canción a medio crear se abre como un documento corriente y sus secciones restantes ya no se pueden continuar desde allí.",
+      "context": "p",
+      "hints": {
+        "Resume": [
+          "Reanudar"
+        ],
+        "Weirdness": [
+          "Rareza"
+        ],
+        "Accuracy": [
+          "Precisión"
+        ]
+      }
+    },
+    {
+      "source": "Picking the variants yourself",
+      "translation": "Elegir las variantes tú mismo",
+      "context": "h3"
+    },
+    {
+      "source": "With <b>You pick</b> the build stops after every generated section and the window <b>Pick a Variant</b> opens. It lists the section's variants in the score's order - the ones that fill the whole section first - with their score and what the score says about them. The score's favourite and the language model's suggestion are marked in the <b>Pick</b> column.",
+      "translation": "Con <b>Tú eliges</b> la creación se detiene tras cada sección generada y se abre la ventana <b>Elegir variante</b>. Muestra las variantes de la sección en el orden de la puntuación - primero las que rellenan toda la sección - con su puntuación y lo que esta dice de ellas. El favorito de la puntuación y la sugerencia del modelo de lenguaje se marcan en la columna <b>Recomendación</b>.",
+      "context": "p",
+      "hints": {
+        "Pick a Variant": [
+          "Elegir variante"
+        ],
+        "Pick": [
+          "Recomendación"
+        ]
+      }
+    },
+    {
+      "source": "The selected variant is placed in the song's tab right away, exactly as it would be used: on the song's tracks, with the section's instruments. You see its notes in the piano roll, and the <b>Notes</b> column shows how many it placed. Selecting another variant takes the previous one back and places the new one.",
+      "translation": "La variante seleccionada se coloca de inmediato en la pestaña de la canción, exactamente como se usaría: en las pistas de la canción, con los instrumentos de la sección. Ves sus notas en el piano roll, y la columna <b>Notas</b> muestra cuántas colocó. Al seleccionar otra variante se retira la anterior y se coloca la nueva.",
+      "context": "p",
+      "hints": {
+        "Notes": [
+          "Notas"
+        ]
+      }
+    },
+    {
+      "source": "Play Alone",
+      "translation": "Reproducir solo",
+      "context": "td>b",
+      "hints": {
+        "Play Alone": [
+          "Reproducir solo"
+        ]
+      }
+    },
+    {
+      "source": "Plays the section with the selected variant on its own.",
+      "translation": "Reproduce la sección con la variante seleccionada por sí sola.",
+      "context": "td"
+    },
+    {
+      "source": "Play in Context",
+      "translation": "Reproducir en contexto",
+      "context": "td>b",
+      "hints": {
+        "Play in Context": [
+          "Reproducir en contexto"
+        ]
+      }
+    },
+    {
+      "source": "Plays the end of the song so far and then the section, to hear whether the transition fits. The list next to it sets where it starts: 1, 2, 4 or 8 bars before the section, or from the start of the song.",
+      "translation": "Reproduce el final de la canción hasta ese punto y luego la sección, para oír si la transición encaja. La lista junto a él define dónde empieza: 1, 2, 4 u 8 compases antes de la sección, o desde el principio de la canción.",
+      "context": "td"
+    },
+    {
+      "source": "Stop",
+      "translation": "Detener",
+      "context": "td>b",
+      "hints": {
+        "Stop": [
+          "Detener"
+        ]
+      }
+    },
+    {
+      "source": "Stops playing. <kbd>Space</kbd> plays again (as the last Play button) or stops.",
+      "translation": "Detiene la reproducción. <kbd>Espacio</kbd> reproduce de nuevo (como el último botón de reproducción) o detiene.",
+      "context": "td"
+    },
+    {
+      "source": "Use This Variant",
+      "translation": "Usar esta variante",
+      "context": "td>b",
+      "hints": {
+        "Use This Variant": [
+          "Usar esta variante"
+        ]
+      }
+    },
+    {
+      "source": "Keeps the selected variant for the section. The build goes on, and the next section is built on it. <kbd>Enter</kbd> does the same.",
+      "translation": "Conserva la variante seleccionada para la sección. La creación continúa y la sección siguiente se construye sobre ella. <kbd>Intro</kbd> hace lo mismo.",
+      "context": "td"
+    },
+    {
+      "source": "Generate Again",
+      "translation": "Generar de nuevo",
+      "context": "td>b",
+      "hints": {
+        "Generate Again": [
+          "Generar de nuevo"
+        ]
+      }
+    },
+    {
+      "source": "New variants for the same section. When the new run fails (the GPU quota, a busy Space), the variants that were on offer come back and the window waits again.",
+      "translation": "Variantes nuevas para la misma sección. Cuando la nueva ejecución falla (la cuota de GPU, un Space ocupado), vuelven las variantes que se ofrecían y la ventana espera de nuevo.",
+      "context": "td"
+    },
+    {
+      "source": "Let the Score Pick the Rest",
+      "translation": "Que la puntuación elija el resto",
+      "context": "td>b",
+      "hints": {
+        "Let the Score Pick the Rest": [
+          "Que la puntuación elija el resto"
+        ]
+      }
+    },
+    {
+      "source": "Let the Language Model Pick the Rest",
+      "translation": "Que el modelo de lenguaje elija el resto",
+      "context": "td>b",
+      "hints": {
+        "Let the Language Model Pick the Rest": [
+          "Que el modelo de lenguaje elija el resto"
+        ]
+      }
+    },
+    {
+      "source": "The score picks this section and all that follow; the build no longer waits. With <b>You pick - the language model suggests</b> the button reads <b>Let the Language Model Pick the Rest</b>, and the language model picks them.",
+      "translation": "La puntuación elige esta sección y todas las siguientes; la creación ya no espera. Con <b>Tú eliges - el modelo de lenguaje sugiere</b> el botón dice <b>Que el modelo de lenguaje elija el resto</b>, y el modelo de lenguaje las elige.",
+      "context": "td",
+      "hints": {
+        "You pick - the language model suggests": [
+          "Tú eliges - el modelo de lenguaje sugiere"
+        ],
+        "Let the Language Model Pick the Rest": [
+          "Que el modelo de lenguaje elija el resto"
+        ]
+      }
+    },
+    {
+      "source": "With <b>Play a variant when it is selected</b> ticked, every variant you select starts playing at once - go through the list with the arrow keys to compare them.",
+      "translation": "Con <b>Reproducir una variante al seleccionarla</b> marcado, cada variante que seleccionas empieza a sonar de inmediato - recorre la lista con las teclas de flecha para compararlas.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Close</b> only hides the window: the build keeps waiting, and <b>Pick Variant&hellip;</b> in the Build group opens it again. <b>Stop</b> in the Song Plan tab takes the variant you were listening to out of the song; <b>Resume</b> offers the same variants again.",
+      "translation": "<b>Cerrar</b> solo oculta la ventana: la creación sigue esperando, y <b>Elegir variante&hellip;</b> en el grupo Crear la abre de nuevo. <b>Detener</b> en la pestaña Song Plan retira de la canción la variante que estabas escuchando; <b>Reanudar</b> vuelve a ofrecer las mismas variantes.",
+      "context": "p",
+      "hints": {
+        "Close": [
+          "Cerrar"
+        ],
+        "Pick Variant": [
+          "Elegir variante"
+        ],
+        "Stop": [
+          "Detener"
+        ],
+        "Resume": [
+          "Reanudar"
+        ]
+      }
+    },
+    {
+      "source": "The Pick a Variant window for the intro of a song: eight variants with score, notes, pick and the score's reasons; the language model's suggestion v3 is selected and its notes are in the piano roll behind",
+      "translation": "La ventana Elegir variante para la introducción de una canción: ocho variantes con puntuación, notas, recomendación y los motivos de la puntuación; la sugerencia del modelo de lenguaje, v3, está seleccionada y sus notas se ven en el piano roll detrás",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "You pick, the language model suggests: its choice is already in the song for listening, and the score explains every variant.",
+      "translation": "Tú eliges, el modelo de lenguaje sugiere: su elección ya está en la canción para escucharla, y la puntuación explica cada variante.",
+      "context": "p"
+    },
+    {
+      "source": "Build song: the new tab fills section by section while the Result column counts up, then the finished song plays",
+      "translation": "Crear canción: la pestaña nueva se rellena sección por sección mientras la columna Resultado va contando, y después suena la canción terminada",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/song-plan-build.webm\">Download the clip</a>.",
+      "translation": "Lo sentimos, tu navegador no admite vídeo incrustado. <a href=\"screenshots/song-plan-build.webm\">Descarga el clip</a>.",
+      "context": "video"
+    },
+    {
+      "source": "A build with the language model picking the variants - eight sections on the graphics card, the waiting shown faster.",
+      "translation": "Una creación con el modelo de lenguaje eligiendo las variantes - ocho secciones en la tarjeta gráfica, con la espera mostrada más rápido.",
+      "context": "p"
+    },
+    {
+      "source": "After the build",
+      "translation": "Después de crear la canción",
+      "context": "h2"
+    },
+    {
+      "source": "The result is an ordinary document: play it, edit it, hand it to MidiPilot. To write a passage anew, select its notes, right-click and choose <b>Regenerate These Bars with MidiPilot...</b> - MidiPilot's <a href=\"midipilot-modes.html#creator-mode\">Creator mode</a> has the MIDI model write those bars again, and you keep one of its variants. For new notes on the same rhythm, right-click the selection and choose <b>Re-pitch Selection with Orpheus...</b> (<a href=\"midicreator.html#repitch\">Re-pitch</a> in the MidiCreator tab). <b>Continue</b> in the <a href=\"midicreator.html\">MidiCreator</a> tab does not replace bars: it adds new notes after the selection, into the tracks that play those channels, to extend a piece.",
+      "translation": "El resultado es un documento corriente: reprodúcelo, edítalo, pásaselo a MidiPilot. Para escribir un pasaje de nuevo, selecciona sus notas, haz clic derecho y elige <b>Regenerar estos compases con MidiPilot...</b> - el <a href=\"midipilot-modes.html#creator-mode\">modo creador</a> de MidiPilot hace que el modelo MIDI escriba esos compases otra vez, y tú conservas una de sus variantes. Para notas nuevas sobre el mismo ritmo, haz clic derecho en la selección y elige <b>Cambiar la altura de la selección con Orpheus...</b> (<a href=\"midicreator.html#repitch\">Cambiar altura</a> en la pestaña MidiCreator). <b>Continuar</b> en la pestaña <a href=\"midicreator.html\">MidiCreator</a> no sustituye compases: añade notas nuevas después de la selección, en las pistas que tocan esos canales, para alargar una pieza.",
+      "context": "p",
+      "hints": {
+        "Regenerate These Bars with MidiPilot": [
+          "Regenerar estos compases con MidiPilot"
+        ],
+        "Re-pitch Selection with Orpheus": [
+          "Cambiar la altura de la selección con Orpheus"
+        ],
+        "Continue": [
+          "Continuar"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot's Agent mode and MCP clients can do the same when the generator tools are switched on: <code>plan_song</code> and <code>change_song_plan</code> let this tab's planner write and change a plan - it shows here in the <b>Planner</b> area under the client's name - and <code>build_song</code> builds it, with the same choices for picking the variants. The fields of this tab then show what the client asked for - description, length, weirdness, accuracy, who picks - so a build started here runs with the same settings. They are not stored as yours until you change something in the tab yourself. A description you had typed and not sent yet is not lost - a note in the <b>Planner</b> area offers <b>Restore your description</b>. See <a href=\"midipilot-tools.html#generator-tools\">Generator and transcription tools</a>.",
+      "translation": "El modo agente de MidiPilot y los clientes MCP pueden hacer lo mismo cuando las herramientas del generador están activadas: <code>plan_song</code> y <code>change_song_plan</code> permiten que el planificador de esta pestaña escriba y cambie un plan - se muestra aquí, en el área <b>Planificador</b>, bajo el nombre del cliente - y <code>build_song</code> lo construye, con las mismas opciones para elegir las variantes. Los campos de esta pestaña muestran entonces lo que pidió el cliente - descripción, longitud, rareza, precisión, quién elige - así que una creación iniciada aquí se ejecuta con los mismos ajustes. No se guardan como tuyos hasta que cambies algo tú mismo en la pestaña. Una descripción que habías escrito y todavía no enviaste no se pierde: una nota en el área <b>Planificador</b> ofrece <b>Restaurar tu descripción</b>. Consulta <a href=\"midipilot-tools.html#generator-tools\">Herramientas de generación y transcripción</a>.",
+      "context": "p",
+      "hints": {
+        "Planner": [
+          "Planificador"
+        ]
+      }
+    },
+    {
+      "source": "Comparing the MIDI models",
+      "translation": "Comparar los modelos MIDI",
+      "context": "h2"
+    },
+    {
+      "source": "The same plan, built once with each MIDI model: <i>Metal Mozart</i> - 176 BPM, D minor, a violin lead over harpsichord, distorted guitar and electric bass, a French horn in the chorus and the Power drum kit; nine sections and 72 bars, six of them written by the model, the rest repeats. The score picked every section, so the model is the only difference. The songs are played with the GeneralUser GS SoundFont, as the editor's audio export does.",
+      "translation": "El mismo plan, creado una vez con cada modelo MIDI: <i>Metal Mozart</i> - 176 BPM, re menor, un lead de violín sobre clavicémbalo, guitarra distorsionada y bajo eléctrico, una trompa en el estribillo y el kit de batería Power; nueve secciones y 72 compases, seis de ellas escritas por el modelo, el resto repeticiones. La puntuación eligió todas las secciones, así que el modelo es la única diferencia. Las canciones suenan con el SoundFont GeneralUser GS, como hace la exportación de audio del editor.",
+      "context": "p"
+    },
+    {
+      "source": "Runs on",
+      "translation": "Se ejecuta en",
+      "context": "th"
+    },
+    {
+      "source": "Build",
+      "translation": "Creación",
+      "context": "th"
+    },
+    {
+      "source": "Listen",
+      "translation": "Escuchar",
+      "context": "th"
+    },
+    {
+      "source": "midi-composer tv2o-medium",
+      "translation": "midi-composer tv2o-medium",
+      "context": "td>b"
+    },
+    {
+      "source": "Dense and guitar-driven; violin and harpsichord play the tune in unison.",
+      "translation": "Denso y guiado por la guitarra; el violín y el clavicémbalo tocan la melodía al unísono.",
+      "context": "td>span"
+    },
+    {
+      "source": "Local (GPU)",
+      "translation": "Local (GPU)",
+      "context": "td"
+    },
+    {
+      "source": "Metal Mozart built with midi-composer tv2o-medium",
+      "translation": "Metal Mozart creada con midi-composer tv2o-medium",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "MIDI",
+      "translation": "MIDI",
+      "context": "td>a"
+    },
+    {
+      "source": "Music-Llama-Medium",
+      "translation": "Music-Llama-Medium",
+      "context": "td>b"
+    },
+    {
+      "source": "Light and airy: drums in front, violin and harpsichord, the bass almost silent.",
+      "translation": "Ligero y aireado: la batería delante, violín y clavicémbalo, el bajo casi en silencio.",
+      "context": "td>span"
+    },
+    {
+      "source": "Metal Mozart built with Music-Llama-Medium",
+      "translation": "Metal Mozart creada con Music-Llama-Medium",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "Orpheus medium",
+      "translation": "Orpheus medium",
+      "context": "td>b"
+    },
+    {
+      "source": "Bass and harpsichord carry it, drums all the way; the most varied melodies.",
+      "translation": "El bajo y el clavicémbalo la llevan, con batería todo el tiempo; las melodías más variadas.",
+      "context": "td>span"
+    },
+    {
+      "source": "Metal Mozart built with Orpheus medium",
+      "translation": "Metal Mozart creada con Orpheus medium",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "Orpheus large (quality fine-tune)",
+      "translation": "Orpheus large (quality fine-tune)",
+      "context": "td>b"
+    },
+    {
+      "source": "The most even band: all five instruments with a similar share.",
+      "translation": "La banda más equilibrada: los cinco instrumentos con una participación parecida.",
+      "context": "td>span"
+    },
+    {
+      "source": "Metal Mozart built with Orpheus large (quality fine-tune)",
+      "translation": "Metal Mozart creada con Orpheus large (quality fine-tune)",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "tv2o-medium J-pop",
+      "translation": "tv2o-medium J-pop",
+      "context": "td>b"
+    },
+    {
+      "source": "Harpsichord-led and bright, little guitar.",
+      "translation": "Guiado por el clavicémbalo y brillante, poca guitarra.",
+      "context": "td>span"
+    },
+    {
+      "source": "Space (midi-composer)",
+      "translation": "Space (midi-composer)",
+      "context": "td"
+    },
+    {
+      "source": "Metal Mozart built with tv2o-medium J-pop",
+      "translation": "Metal Mozart creada con tv2o-medium J-pop",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "tv2o-medium Touhou",
+      "translation": "tv2o-medium Touhou",
+      "context": "td>b"
+    },
+    {
+      "source": "Driving drums and guitar, a steady game-music feel.",
+      "translation": "Batería y guitarra con empuje, una sensación constante de música de juego.",
+      "context": "td>span"
+    },
+    {
+      "source": "Metal Mozart built with tv2o-medium Touhou",
+      "translation": "Metal Mozart creada con tv2o-medium Touhou",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "tv2o-large (Music-Llama)",
+      "translation": "tv2o-large (Music-Llama)",
+      "context": "td>b"
+    },
+    {
+      "source": "The densest: walls of guitar and harpsichord.",
+      "translation": "El más denso: muros de guitarra y clavicémbalo.",
+      "context": "td>span"
+    },
+    {
+      "source": "Metal Mozart built with tv2o-large (Music-Llama)",
+      "translation": "Metal Mozart creada con tv2o-large (Music-Llama)",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "Orpheus large (base)",
+      "translation": "Orpheus large (base)",
+      "context": "td>b"
+    },
+    {
+      "source": "Bass and drums drive a full, energetic band.",
+      "translation": "El bajo y la batería impulsan una banda completa y enérgica.",
+      "context": "td>span"
+    },
+    {
+      "source": "Space (Orpheus)",
+      "translation": "Space (Orpheus)",
+      "context": "td"
+    },
+    {
+      "source": "Metal Mozart built with Orpheus large (base)",
+      "translation": "Metal Mozart creada con Orpheus large (base)",
+      "context": "attr:aria-label audio"
+    },
+    {
+      "source": "A build time runs from the start to the finished song; the local models ran on the graphics card, and a Space's time depends on how busy it is. The Orpheus builds have their first section - a new idea - written by a midi-composer model (locally or on its Space), since Orpheus continues music. Each build gives other songs: the variants are drawn anew every time.",
+      "translation": "Un tiempo de creación va desde el inicio hasta la canción terminada; los modelos locales se ejecutaron en la tarjeta gráfica, y el tiempo de un Space depende de lo ocupado que esté. Las creaciones con Orpheus tienen su primera sección - una idea nueva - escrita por un modelo midi-composer (en local o en su Space), ya que Orpheus continúa música. Cada creación da canciones distintas: las variantes se sortean de nuevo cada vez.",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"midicreator.html\">MidiCreator</a> - the same models for a single continuation, a new idea, or new pitches.",
+      "translation": "<a href=\"midicreator.html\">MidiCreator</a> - los mismos modelos para una sola continuación, una idea nueva o alturas nuevas.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"native-models.html\">Models on This PC</a> - the models that run inside the editor.",
+      "translation": "<a href=\"native-models.html\">Modelos en este PC</a> - los modelos que se ejecutan dentro del editor.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - the provider profiles the language model list is made of.",
+      "translation": "<a href=\"midipilot-settings.html\">MidiPilot: configuración y proveedores</a> - los perfiles de proveedor de los que se compone la lista de modelos de lenguaje.",
+      "context": "li"
+    }
+  ]
+}

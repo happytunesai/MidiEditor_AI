@@ -96,7 +96,7 @@ void Protocol::redo(bool emitChanged) {
     }
 }
 
-void Protocol::startNewAction(QString description, QImage *img) {
+void Protocol::startNewAction(const UiText &name, QImage *img, ProtocolOrigin origin) {
     // When there is a new Action started the redoStack has to be cleared
     qDeleteAll(*_redoSteps);
     _redoSteps->clear();
@@ -105,7 +105,11 @@ void Protocol::startNewAction(QString description, QImage *img) {
     endAction();
 
     // create a new Step
-    _currentStep = new ProtocolStep(description, img);
+    _currentStep = new ProtocolStep(name, img, origin);
+}
+
+void Protocol::startNewAction(const QString &description, QImage *img) {
+    startNewAction(UiText::verbatim(description), img, ProtocolOrigin::Local);
 }
 
 void Protocol::endAction() {
@@ -162,11 +166,19 @@ void Protocol::goTo(ProtocolStep *toGo) {
     emit undoRedoPerformed();
 }
 
-void Protocol::addEmptyAction(QString name) {
+void Protocol::addEmptyAction(const UiText &name) {
     _undoSteps->append(new ProtocolStep(name));
 }
 
-ProtocolStep *Protocol::joinLastUndoSteps(int count, QString description) {
+void Protocol::addEmptyAction(const QString &name) {
+    addEmptyAction(UiText::verbatim(name));
+}
+
+ProtocolStep *Protocol::joinLastUndoSteps(int count, const QString &description) {
+    return joinLastUndoSteps(count, UiText::verbatim(description));
+}
+
+ProtocolStep *Protocol::joinLastUndoSteps(int count, const UiText &name) {
     if (_currentStep || count < 1 || count > _undoSteps->size()) {
         return nullptr;
     }
@@ -174,7 +186,8 @@ ProtocolStep *Protocol::joinLastUndoSteps(int count, QString description) {
         return _undoSteps->last();
     }
     const int first = int(_undoSteps->size()) - count;
-    ProtocolStep *joined = new ProtocolStep(description, _undoSteps->last()->image());
+    ProtocolStep *joined = new ProtocolStep(name, _undoSteps->last()->image(),
+                                            _undoSteps->last()->origin());
     for (int i = first; i < _undoSteps->size(); i++) {
         // oldest first: released, the newest items are undone first
         joined->takeItems(_undoSteps->at(i));

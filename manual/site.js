@@ -5,6 +5,18 @@
 (function () {
     'use strict';
 
+    // Language pages: scripts/manual_i18n.py writes the translated pages into
+    // one folder per language (de/, fr/, ...) together with a copy of this
+    // file in which I18N_ROOT (the way back to the English site), I18N_LANG
+    // (the language folder) and the TEXT strings are set for that language.
+    // The English site keeps these values.
+    var I18N_ROOT = '';
+    var I18N_LANG = '';
+    var TEXT = {
+        themePreviewAlt: '%1 Theme Preview',
+        languageLabel: 'Language: %1'
+    };
+
     // ----------------------------------------------------------
     // 1. Sticky nav — add .scrolled class
     // ----------------------------------------------------------
@@ -75,7 +87,7 @@
         requestAnimationFrame(step);
     }
     // Shared parse of changelog.html — used by bugfix counter and What's New card
-    var changelogDocReady = (typeof fetch === 'function')
+    var changelogDocReady = (typeof fetch === 'function' && !I18N_LANG)
         ? fetch('changelog.html')
             .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
             .then(function (html) {
@@ -91,7 +103,8 @@
     // Dynamic "What's New" card from changelog (latest version)
     (function populateWhatsNew() {
         var card = document.querySelector('.whats-new');
-        if (!card) return;
+        // A language page keeps its translated card; the changelog is English.
+        if (!card || I18N_LANG) return;
         changelogDocReady.then(function (doc) {
             if (!doc) return; // keep hardcoded fallback
             var latest = doc.querySelector('.cl-version');
@@ -259,7 +272,7 @@
             previewImg.classList.add('fade-out');
             setTimeout(function () {
                 previewImg.src = themeMap[theme];
-                previewImg.alt = themeTabs[idx].textContent + ' Theme Preview';
+                previewImg.alt = TEXT.themePreviewAlt.replace('%1', themeTabs[idx].textContent);
                 previewImg.onload = function () {
                     previewImg.classList.remove('fade-out');
                 };
@@ -284,5 +297,101 @@
         // Start auto-advance
         resetThemeTimer();
     }
+
+    // ----------------------------------------------------------
+    // 10. Language switcher
+    // ----------------------------------------------------------
+    // languages.json (written by scripts/manual_i18n.py build) lists every
+    // language and the pages it has. The switcher offers English and the
+    // languages that have this page, and keeps the #section. Without the
+    // file (a working copy without a build, or a page opened from disk)
+    // nothing is added.
+    (function languageSwitcher() {
+        var navList = document.querySelector('.site-nav .nav-links');
+        if (!navList || typeof fetch !== 'function') return;
+        var page = window.location.pathname.split('/').pop() || 'index.html';
+        fetch(I18N_ROOT + 'languages.json')
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+            .then(function (data) {
+                var english = data.english || { lang: 'en', name: 'English' };
+                var entries = [{ folder: '', lang: english.lang, name: english.name }];
+                (data.languages || []).forEach(function (l) {
+                    if (l.folder && l.name && l.pages && l.pages.indexOf(page) !== -1) {
+                        entries.push({ folder: l.folder, lang: l.lang, name: l.name });
+                    }
+                });
+                var current = null;
+                entries.forEach(function (e) { if (e.folder === I18N_LANG) current = e; });
+                if (entries.length < 2 || !current) return;
+
+                var tail = window.location.search + window.location.hash;
+                var li = document.createElement('li');
+                li.className = 'nav-dropdown nav-lang';
+                var trigger = document.createElement('span');
+                trigger.className = 'nav-dropdown-trigger';
+                trigger.setAttribute('role', 'button');
+                trigger.setAttribute('tabindex', '0');
+                trigger.setAttribute('aria-expanded', 'false');
+                trigger.setAttribute('aria-label', TEXT.languageLabel.replace('%1', current.name));
+                trigger.textContent = '\uD83C\uDF10 ' + current.name + ' \u25BE';
+                var menu = document.createElement('div');
+                menu.className = 'nav-dropdown-menu';
+                entries.forEach(function (e) {
+                    var a = document.createElement('a');
+                    a.href = I18N_ROOT + (e.folder ? e.folder + '/' : '') + page + tail;
+                    a.textContent = e.name;
+                    a.setAttribute('lang', e.lang);
+                    a.setAttribute('hreflang', e.lang);
+                    if (e === current) {
+                        a.className = 'active';
+                        a.setAttribute('aria-current', 'true');
+                    }
+                    menu.appendChild(a);
+                });
+                li.appendChild(trigger);
+                li.appendChild(menu);
+                navList.appendChild(li);
+
+                // In the hamburger layout (site.css, max-width 860px) the list
+                // is always shown: nothing to toggle, and aria-expanded says so.
+                var phoneLayout = window.matchMedia ? window.matchMedia('(max-width: 860px)') : null;
+                function alwaysShown() { return !!(phoneLayout && phoneLayout.matches); }
+                function setOpen(open) {
+                    var shown = alwaysShown();
+                    li.classList.toggle('open', open && !shown);
+                    trigger.setAttribute('aria-expanded', (open || shown) ? 'true' : 'false');
+                }
+                setOpen(false);
+                if (phoneLayout) {
+                    var onLayoutChange = function () { setOpen(false); };
+                    if (phoneLayout.addEventListener) phoneLayout.addEventListener('change', onLayoutChange);
+                    else if (phoneLayout.addListener) phoneLayout.addListener(onLayoutChange);
+                }
+                trigger.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    setOpen(!li.classList.contains('open'));
+                });
+                trigger.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setOpen(!li.classList.contains('open'));
+                    }
+                });
+                // Escape anywhere in the switcher closes it and returns to the trigger.
+                li.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && li.classList.contains('open')) {
+                        setOpen(false);
+                        trigger.focus();
+                    }
+                });
+                // Tabbing out of the switcher closes it. A click elsewhere moves
+                // focus to no element; the document click below closes it then.
+                li.addEventListener('focusout', function (e) {
+                    if (e.relatedTarget && !li.contains(e.relatedTarget)) setOpen(false);
+                });
+                document.addEventListener('click', function () { setOpen(false); });
+            })
+            .catch(function () { /* no languages.json: no switcher */ });
+    })();
 
 })();

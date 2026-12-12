@@ -31,6 +31,7 @@
 #include "ai/EditorContext.h"
 #include "LoggingConfig.h"
 #include "AppPaths.h"
+#include "AppLanguage.h"
 #include "DpiEnvOverrides.h"
 
 #include <QDateTime>
@@ -438,6 +439,11 @@ int main(int argc, char *argv[]) {
     // Warnings, matching Qt's own default.
     LoggingConfig::applyFromSettings();
     qInfo() << "MidiEditor AI" << a.applicationVersion() << "starting up";
+
+    // Phase 54: the interface language, before the first translated text is
+    // made (MIDI port names below, every window). English when not set or
+    // when the language file is missing or broken.
+    AppLanguage::installFromSettings(&a);
 
     a.setAttribute(Qt::AA_CompressHighFrequencyEvents, true);
     a.setAttribute(Qt::AA_CompressTabletEvents, true);

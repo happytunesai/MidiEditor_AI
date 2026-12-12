@@ -1,0 +1,466 @@
+{
+  "language": "es",
+  "page": "collab-show-mode.html",
+  "segments": [
+    {
+      "source": "Show Mode - Hat-passing Presentation Sessions | MidiEditor AI Manual",
+      "translation": "Modo de presentación - Sesiones de presentación con cesión del derecho de edición | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Show Mode for MidiEditor AI Live Sessions: one peer at a time holds the editing hat, every viewer follows along. Designed for tutorials, demos, and classroom teaching.",
+      "translation": "El modo de presentación para las sesiones en vivo de MidiEditor AI: un participante a la vez tiene el derecho de edición y todos los espectadores lo siguen. Pensado para tutoriales, demostraciones y clases.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F3A9; Show Mode",
+      "translation": "&#x1F3A9; Modo de presentación",
+      "context": "h1"
+    },
+    {
+      "source": "Show Mode turns any LAN or WAN Live Session into a <strong>presentation session</strong>. One peer at a time holds <em>the hat</em> - the right to edit - while every other peer watches in real time. The hat can be passed via an explicit request-and-approve handshake, or reclaimed by the host if the presenter goes silent.",
+      "translation": "El modo de presentación convierte cualquier sesión en vivo por LAN o WAN en una <strong>sesión de presentación</strong>. Un participante a la vez tiene <em>el derecho de edición</em> - la facultad de editar - mientras todos los demás miran en tiempo real. El derecho de edición se puede ceder mediante un handshake explícito de solicitud y aprobación, o lo puede recuperar el anfitrión si el presentador deja de responder.",
+      "context": "p"
+    },
+    {
+      "source": "The use cases:",
+      "translation": "Casos de uso:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Tutorial streams</b> - show \"how to fix FFXIV channels\" in a real editor instead of via a screen-share video; every viewer sees every click in <em>their own</em> editor.",
+      "translation": "<b>Streams de tutoriales</b>: muestra “cómo corregir los canales de FFXIV” en un editor real en lugar de en un vídeo con pantalla compartida; cada espectador ve cada clic en <em>su propio</em> editor.",
+      "context": "li"
+    },
+    {
+      "source": "<b>MIDI code review</b> - a composer walks a friend through a passage; the friend watches without accidentally re-editing the same bar.",
+      "translation": "<b>Revisión de código MIDI</b>: un compositor guía a un amigo por un pasaje; el amigo mira sin volver a editar por accidente el mismo compás.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Classroom teaching</b> - the instructor demonstrates a comping pattern, then passes the hat so a student can try while everyone watches.",
+      "translation": "<b>Clases</b>: el profesor demuestra un patrón de acompañamiento y luego cede el derecho de edición para que un alumno lo pruebe mientras todos miran.",
+      "context": "li"
+    },
+    {
+      "source": "<b>AI walkthroughs</b> - one user runs MidiPilot, every viewer sees each tool call land in real time.",
+      "translation": "<b>Demostraciones con IA</b>: un usuario ejecuta MidiPilot y cada espectador ve cómo se aplica cada llamada a herramienta en tiempo real.",
+      "context": "li"
+    },
+    {
+      "source": "Picking the mode at session start",
+      "translation": "Elegir el modo al iniciar la sesión",
+      "context": "h2"
+    },
+    {
+      "source": "The host chooses Edit or Show mode <em>before</em> the session starts. A small picker dialog appears right after clicking <em>Start LAN Live Session</em> or <em>Start WAN Live Session</em>.",
+      "translation": "El anfitrión elige el modo de edición o el de presentación <em>antes</em> de que empiece la sesión. Justo después de hacer clic en <em>Iniciar sesión en vivo por LAN</em> o en <em>Iniciar sesión en vivo por WAN</em> aparece un pequeño diálogo selector.",
+      "context": "p"
+    },
+    {
+      "source": "Mode picker dialog: How should peers be able to edit? - Edit / Show / Cancel buttons.",
+      "translation": "Diálogo selector de modo: ¿Cómo deben poder editar los participantes? - botones Editar / Presentar / Cancelar.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The mode is locked for the lifetime of the session - switching means leaving and restarting. Edit mode is the original free-for-all behaviour; Show mode is the topic of this page.",
+      "translation": "El modo queda fijado mientras dura la sesión: cambiarlo implica salir y volver a empezar. El modo de edición es el comportamiento original en el que todos pueden editar a la vez; el modo de presentación es el tema de esta página.",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Joining a Show-mode session</strong> Joiners don't see a mode picker - they adopt the host's choice automatically via the <code>sessionWelcome</code> handshake. From the joiner's perspective the only visible difference is the &#x1F441; <b>Watching <em>&lt;name&gt;</em></b> indicator that appears in the status bar and the editor going read-only.",
+      "translation": "<strong>Unirse a una sesión en modo de presentación</strong> Quienes se unen no ven ningún selector de modo: adoptan automáticamente la elección del anfitrión mediante el handshake <code>sessionWelcome</code>. Desde su punto de vista, la única diferencia visible es el indicador &#x1F441; <b>Viendo <em>&lt;nombre&gt;</em></b> que aparece en la barra de estado y que el editor pasa a ser de solo lectura.",
+      "context": "div"
+    },
+    {
+      "source": "Switching modes mid-session",
+      "translation": "Cambiar de modo durante la sesión",
+      "context": "h3"
+    },
+    {
+      "source": "The host can flip the active session between Edit and Show at any time - no need to leave and restart. The Collab menu shows a single toggle action whose text adapts to the current mode:",
+      "translation": "El anfitrión puede alternar la sesión activa entre el modo de edición y el de presentación en cualquier momento, sin necesidad de salir y volver a empezar. El menú Colaboración muestra una única acción de alternancia cuyo texto se adapta al modo actual:",
+      "context": "p"
+    },
+    {
+      "source": "In Edit: <em>Switch to Show mode</em>. The host becomes the initial presenter; viewers' locks engage instantly.",
+      "translation": "En el modo de edición: <em>Cambiar al modo de presentación</em>. El anfitrión pasa a ser el presentador inicial y los bloqueos de los espectadores se activan al instante.",
+      "context": "li"
+    },
+    {
+      "source": "In Show: <em>Switch to Edit mode</em>. The presenter pointer clears; every peer regains editing rights.",
+      "translation": "En el modo de presentación: <em>Cambiar al modo de edición</em>. Se borra el puntero del presentador y todos los participantes recuperan el derecho de edición.",
+      "context": "li"
+    },
+    {
+      "source": "Typical use: two peers are co-editing in Edit mode, one wants to briefly demo an idea. The host flips into Show, shows the idea (passing the hat to whoever should present), then flips back to Edit and the session resumes normal co-editing. Only the host can trigger the switch; on non-host peers the menu entry is hidden.",
+      "translation": "Uso típico: dos participantes coeditan en modo de edición y uno quiere mostrar una idea brevemente. El anfitrión pasa al modo de presentación, muestra la idea (cediendo el derecho de edición a quien deba presentar), vuelve después al modo de edición y la sesión retoma la coedición normal. Solo el anfitrión puede hacer el cambio; en los demás participantes la entrada de menú está oculta.",
+      "context": "p"
+    },
+    {
+      "source": "Status indicators - who holds the hat",
+      "translation": "Indicadores de estado: quién tiene el derecho de edición",
+      "context": "h2"
+    },
+    {
+      "source": "Every peer's status bar carries a Show-mode indicator while a Show session is active:",
+      "translation": "La barra de estado de cada participante muestra un indicador del modo de presentación mientras hay una sesión de presentación activa:",
+      "context": "p"
+    },
+    {
+      "source": "Status bar on the host showing the presenter indicator.",
+      "translation": "Barra de estado del anfitrión con el indicador de presentador.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "&#x1F3A9; PRESENTING - this peer currently holds the hat and is the only one allowed to edit.",
+      "translation": "&#x1F3A9; PRESENTANDO - este participante tiene ahora el derecho de edición y es el único que puede editar.",
+      "context": "p"
+    },
+    {
+      "source": "Status bar on the viewer showing the watching indicator.",
+      "translation": "Barra de estado del espectador con el indicador de que está viendo.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "&#x1F441; Watching <em>&lt;name&gt;</em> - this peer is a viewer, following the named presenter's edits.",
+      "translation": "&#x1F441; Viendo <em>&lt;nombre&gt;</em> - este participante es un espectador y sigue las ediciones del presentador indicado.",
+      "context": "p"
+    },
+    {
+      "source": "What changes for a viewer",
+      "translation": "Qué cambia para un espectador",
+      "context": "h2"
+    },
+    {
+      "source": "While a peer is a viewer (i.e. not the current presenter), MidiEditor AI disables every edit pathway so accidental input can't diverge their local file from the rest of the session. The lock covers:",
+      "translation": "Mientras un participante es espectador (es decir, no es el presentador actual), MidiEditor AI desactiva todas las vías de edición para que una entrada accidental no pueda hacer que su archivo local se aparte del resto de la sesión. El bloqueo abarca:",
+      "context": "p"
+    },
+    {
+      "source": "<b>The piano roll</b> - tool-driven mouse press / move / release is suppressed. Scrolling, zooming, and piano-key preview (audio playback of clicked keys) still work.",
+      "translation": "<b>El piano roll</b>: se suprimen las pulsaciones, los movimientos y las liberaciones del ratón que manejan las herramientas. El desplazamiento, el zoom y la vista previa de teclas del piano (reproducción de audio de las teclas pulsadas) siguen funcionando.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The toolbar</b> - every tool icon is greyed out.",
+      "translation": "<b>La barra de herramientas</b>: todos los iconos de herramienta aparecen atenuados.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Edit / Tools / Midi menus</b> - greyed out, including their keyboard shortcuts.",
+      "translation": "<b>Los menús Editar / Herramientas / Midi</b>: atenuados, incluidos sus atajos de teclado.",
+      "context": "li"
+    },
+    {
+      "source": "<b>MidiPilot</b> - the input field is disabled with an explanatory placeholder. The chat history stays visible so a viewer can still <em>read</em> a presenter's AI walkthrough.",
+      "translation": "<b>MidiPilot</b>: el campo de entrada está desactivado y muestra un texto de ayuda que lo explica. El historial del chat sigue visible, de modo que un espectador puede seguir <em>leyendo</em> la demostración con IA de un presentador.",
+      "context": "li",
+      "hints": {
+        "MidiPilot": [
+          "MidiPilot"
+        ]
+      }
+    },
+    {
+      "source": "<b>MCP server</b> - any <code>tools/call</code> request is rejected with a structured error message. Read-only resources (<code>midi://state</code>, <code>midi://tracks</code>, <code>midi://config</code>) stay reachable for external observers.",
+      "translation": "<b>Servidor MCP</b>: cualquier solicitud <code>tools/call</code> se rechaza con un mensaje de error estructurado. Los recursos de solo lectura (<code>midi://state</code>, <code>midi://tracks</code>, <code>midi://config</code>) siguen siendo accesibles para observadores externos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Playback / View / Help menus</b> - stay enabled. Space-bar play/pause works locally. When the presenter starts or stops playback, every viewer's player follows the same trigger and seeks to the presenter's cursor position.",
+      "translation": "<b>Los menús Reproducción / Ver / Ayuda</b>: siguen activados. La barra espaciadora reproduce o pausa en local. Cuando el presentador inicia o detiene la reproducción, el reproductor de cada espectador sigue el mismo disparador y se sitúa en la posición del cursor del presentador.",
+      "context": "li"
+    },
+    {
+      "source": "Viewer window in Show mode: matrix populated with notes, Edit / Tools / Midi menus and toolbar greyed out, MidiPilot input disabled.",
+      "translation": "Ventana de un espectador en modo de presentación: matriz con notas, menús Editar / Herramientas / Midi y barra de herramientas atenuados, entrada de MidiPilot desactivada.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A viewer's interface during Show mode. The host's edits land in real time, but local input is locked until the hat is passed.",
+      "translation": "La interfaz de un espectador durante el modo de presentación. Las ediciones del anfitrión llegan en tiempo real, pero la entrada local queda bloqueada hasta que se le ceda el derecho de edición.",
+      "context": "p"
+    },
+    {
+      "source": "Follow-the-host - what viewers see",
+      "translation": "Seguir al anfitrión: lo que ven los espectadores",
+      "context": "h2"
+    },
+    {
+      "source": "Show Mode is more than just a write lock. Viewers <em>follow</em> the presenter's view in real time: the viewport (scroll + zoom), visibility of tracks and channels, the active editing tool, the edit cursor, and the presenter's selected notes all mirror onto every viewer's editor.",
+      "translation": "El modo de presentación es más que un simple bloqueo de escritura. Los espectadores <em>siguen</em> en tiempo real la vista del presentador: la ventana de visualización (desplazamiento y zoom), la visibilidad de pistas y canales, la herramienta de edición activa, el cursor de edición y las notas seleccionadas del presentador se reflejan en el editor de cada espectador.",
+      "context": "p"
+    },
+    {
+      "source": "Side-by-side comparison: presenter's window with selected notes and limited track visibility next to the viewer's window showing the same area with the same selection and visibility.",
+      "translation": "Comparación lado a lado: la ventana del presentador con notas seleccionadas y visibilidad de pistas limitada junto a la ventana del espectador, que muestra la misma zona con la misma selección y la misma visibilidad.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Presenter on the left, viewer on the right. The viewer's matrix fits to the presenter's visible region automatically - if the viewer's window is bigger, they see the same content plus a small margin; if smaller, the viewer zooms in to match.",
+      "translation": "El presentador a la izquierda, el espectador a la derecha. La matriz del espectador se ajusta automáticamente a la región visible del presentador: si la ventana del espectador es mayor, ve el mismo contenido con un pequeño margen; si es menor, el espectador acerca el zoom para que coincida.",
+      "context": "p"
+    },
+    {
+      "source": "Specifically synced from the presenter to every viewer:",
+      "translation": "Lo que se sincroniza específicamente del presentador a cada espectador:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Viewport</b> - horizontal scroll position, vertical scroll position, zoom level. Viewers don't just mirror the scroll value 1:1 (which would snap them to the wrong area when window sizes differ) - instead the viewer's matrix recomputes its own scale so the presenter's visible region fits inside the viewer's pixel geometry with ~5&nbsp;% padding.",
+      "translation": "<b>Ventana de visualización</b>: posición de desplazamiento horizontal y vertical, y nivel de zoom. Los espectadores no se limitan a reflejar el valor de desplazamiento 1:1 (lo que los dejaría en una zona equivocada si los tamaños de ventana difieren): la matriz del espectador recalcula su propia escala para que la región visible del presentador quepa en la geometría en píxeles del espectador con un margen de ~5&nbsp;%.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Track visibility</b> - show / hide a track on the presenter and every viewer follows.",
+      "translation": "<b>Visibilidad de pistas</b>: si el presentador muestra u oculta una pista, todos los espectadores lo siguen.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Channel visibility</b> - same for the per-channel visibility toggles.",
+      "translation": "<b>Visibilidad de canales</b>: lo mismo para los interruptores de visibilidad por canal.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Active tool</b> - a transient status-bar tip on every viewer: \"Presenter is using: <em>&lt;tool name&gt;</em>\".",
+      "translation": "<b>Herramienta activa</b>: un aviso pasajero en la barra de estado de cada espectador: “El presentador está usando: <em>&lt;nombre de la herramienta&gt;</em>”.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Edit cursor</b> - the cursor tick mirrors across, so when the presenter clicks to a position viewers see their own cursor jump too.",
+      "translation": "<b>Cursor de edición</b>: el tick del cursor se refleja, de modo que cuando el presentador hace clic en una posición, los espectadores ven saltar también su propio cursor.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Selection</b> - whichever notes the presenter has selected appear highlighted on every viewer's piano roll. Identity is matched by (tick, channel, line, type) tuple, so divergent local edits never crash the apply - missing matches are silently skipped.",
+      "translation": "<b>Selección</b>: las notas que el presentador tenga seleccionadas aparecen resaltadas en el piano roll de cada espectador. La identidad se compara con la tupla (tick, canal, línea, tipo), así que las ediciones locales divergentes nunca provocan un fallo al aplicar: las coincidencias que faltan se omiten sin avisar.",
+      "context": "li",
+      "hints": {
+        "Selection": [
+          "Selección"
+        ]
+      }
+    },
+    {
+      "source": "<b>Playback</b> - the presenter pressing Play or Stop triggers every viewer's local player to start or stop at the presenter's cursor position. Each peer plays through its own audio output (Windows MIDI / FluidSynth / whatever's configured under Settings); if a viewer hasn't picked an output yet, the editor's normal \"configure your MIDI output\" dialog appears on the first trigger. No clock-sync is attempted, so initial latency (50-200&nbsp;ms typical) and longer-playback drift are part of the trade-off - good enough for tutorials and demos, not a substitute for shared audio recording.",
+      "translation": "<b>Reproducción</b>: cuando el presentador pulsa Reproducir o Detener, el reproductor local de cada espectador empieza o se detiene en la posición del cursor del presentador. Cada participante reproduce por su propia salida de audio (MIDI de Windows / FluidSynth / lo que esté configurado en Configuración); si un espectador aún no ha elegido una salida, en el primer disparo aparece el diálogo habitual del editor para configurar la salida MIDI. No se intenta sincronizar los relojes, así que la latencia inicial (50-200&nbsp;ms habitual) y la deriva en reproducciones largas forman parte del compromiso: basta para tutoriales y demostraciones, pero no sustituye a una grabación de audio compartida.",
+      "context": "li",
+      "hints": {
+        "Playback": [
+          "Reproducción"
+        ]
+      }
+    },
+    {
+      "source": "Status bar tip on a viewer showing which editing tool the presenter is currently using.",
+      "translation": "Aviso en la barra de estado de un espectador que indica qué herramienta de edición está usando el presentador en ese momento.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Tool-name tip on the viewer side. Refreshes every time the host's view-state broadcast lands (max 4&nbsp;Hz).",
+      "translation": "Aviso con el nombre de la herramienta en el lado del espectador. Se actualiza cada vez que llega la difusión del estado de la vista del anfitrión (máx. 4&nbsp;Hz).",
+      "context": "p"
+    },
+    {
+      "source": "Passing the hat",
+      "translation": "Ceder el derecho de edición",
+      "context": "h2"
+    },
+    {
+      "source": "Only the current presenter can transfer the hat. Viewers ask for the hat via an explicit request; the presenter receives a modal prompt and either accepts or declines.",
+      "translation": "Solo el presentador actual puede ceder el derecho de edición. Los espectadores lo piden con una solicitud explícita; el presentador recibe un aviso modal y lo acepta o lo rechaza.",
+      "context": "p"
+    },
+    {
+      "source": "Presenter",
+      "translation": "Presentador",
+      "context": "div"
+    },
+    {
+      "source": "holds the hat",
+      "translation": "tiene el derecho de edición",
+      "context": "div"
+    },
+    {
+      "source": "&larr;&nbsp;requestHat",
+      "translation": "&larr;&nbsp;requestHat",
+      "context": "div"
+    },
+    {
+      "source": "Viewer",
+      "translation": "Espectador",
+      "context": "div"
+    },
+    {
+      "source": "wants the hat",
+      "translation": "quiere el derecho de edición",
+      "context": "div"
+    },
+    {
+      "source": "<b>Viewer:</b> opens the Collaboration menu, clicks <em>Request the hat</em>. The status bar acknowledges: \"Hat request sent to the presenter.\"",
+      "translation": "<b>Espectador:</b> abre el menú Colaboración y hace clic en <em>Solicitar el derecho de edición</em>. La barra de estado lo confirma: “Solicitud de derecho de edición enviada al presentador.”",
+      "context": "li"
+    },
+    {
+      "source": "<b>Presenter:</b> receives a modal prompt naming the requester - \"Alice is requesting the hat. Accept to hand them editing rights, or decline to keep the hat.\"",
+      "translation": "<b>Presentador:</b> recibe un aviso modal con el nombre de quien lo solicita: “Alice solicita el derecho de edición. Acepta para cederle los permisos de edición, o rechaza para conservar el derecho de edición.”",
+      "context": "li"
+    },
+    {
+      "source": "<b>Presenter clicks Accept:</b> the hat-transfer frame is broadcast to every peer. The new presenter's matrix unlocks; the old presenter's matrix locks; every viewer's status bar updates to \"&#x1F441; Watching <em>&lt;new name&gt;</em>\".",
+      "translation": "<b>El presentador hace clic en Aceptar:</b> el fotograma de cesión se difunde a todos los participantes. La matriz del nuevo presentador se desbloquea, la del anterior se bloquea y la barra de estado de cada espectador se actualiza a “&#x1F441; Viendo <em>&lt;nombre nuevo&gt;</em>”.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Presenter clicks Decline:</b> the status bar reports \"Hat request from <em>&lt;name&gt;</em> declined.\" The hat stays with the current presenter.",
+      "translation": "<b>El presentador hace clic en Rechazar:</b> la barra de estado informa: “Solicitud de derecho de edición de <em>&lt;nombre&gt;</em> rechazada.” El derecho de edición se queda con el presentador actual.",
+      "context": "li"
+    },
+    {
+      "source": "Modal prompt on the presenter announcing that a peer is requesting the hat, with Accept and Decline buttons.",
+      "translation": "Aviso modal en el presentador que anuncia que un participante solicita el derecho de edición, con los botones Aceptar y Rechazar.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Incoming hat-request prompt. The presenter sees the requester's display name; the request never auto-grants.",
+      "translation": "Aviso de solicitud entrante del derecho de edición. El presentador ve el nombre visible de quien lo solicita; la solicitud nunca se concede automáticamente.",
+      "context": "p"
+    },
+    {
+      "source": "Passing the hat as the presenter",
+      "translation": "Ceder el derecho de edición como presentador",
+      "context": "h3"
+    },
+    {
+      "source": "The presenter can also <em>initiate</em> a transfer without waiting for a request - useful when teaching (\"now Alice's turn\") or demoing (\"Bob, show them what you tried\"). The Collaboration menu carries a <em>Pass the hat to&hellip;</em> entry that lists every currently-connected peer.",
+      "translation": "El presentador también puede <em>iniciar</em> una cesión sin esperar a una solicitud, algo útil al enseñar (“ahora le toca a Alice”) o al hacer una demostración (“Bob, enséñales lo que probaste”). El menú Colaboración incluye una entrada <em>Ceder el derecho de edición a&hellip;</em> que enumera a todos los participantes conectados en ese momento.",
+      "context": "p"
+    },
+    {
+      "source": "Collaboration menu opened showing the Pass the hat to..., Request the hat, and Take the hat entries.",
+      "translation": "Menú Colaboración abierto con las entradas Ceder el derecho de edición a..., Solicitar el derecho de edición y Tomar el derecho de edición.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Hat-pass actions in the Collab menu. Each entry is context-sensitive - <em>Pass</em> is visible only to the presenter, <em>Request</em> only to viewers, <em>Take</em> only to the host when the presenter is silent (see below).",
+      "translation": "Acciones de cesión del derecho de edición en el menú Colaboración. Cada entrada depende del contexto: <em>Ceder</em> solo la ve el presentador, <em>Solicitar</em> solo los espectadores y <em>Tomar</em> solo el anfitrión cuando el presentador no responde (consulta más abajo).",
+      "context": "p"
+    },
+    {
+      "source": "Peer-list picker dialog with a dropdown of connected peers and OK / Cancel buttons.",
+      "translation": "Diálogo selector de participantes con una lista desplegable de los participantes conectados y botones OK / Cancelar.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Picker dialog when the presenter chooses <em>Pass the hat to&hellip;</em>. The list updates live - a peer that disconnects between menu-open and click won't appear, and if they disconnect <em>during</em> the click the transfer bounces back with a \"peer disconnected\" status-bar toast.",
+      "translation": "Diálogo selector cuando el presentador elige <em>Ceder el derecho de edición a&hellip;</em>. La lista se actualiza en directo: un participante que se desconecte entre la apertura del menú y el clic no aparecerá, y si se desconecta <em>durante</em> el clic, la cesión rebota con un aviso emergente en la barra de estado de “participante desconectado”.",
+      "context": "p"
+    },
+    {
+      "source": "Yielding the hat",
+      "translation": "Devolver el derecho de edición",
+      "context": "h3"
+    },
+    {
+      "source": "When the presenter is done and has no specific next presenter in mind, they can use <em>Yield the hat</em> from the Collab menu. This hands the hat back to the host without picking a successor; the host then becomes the presenter and any viewer can request the hat from them as usual. Only available to a non-host presenter (yielding to yourself when you're already the host is a no-op).",
+      "translation": "Cuando el presentador termina y no tiene pensado un siguiente presentador concreto, puede usar <em>Devolver el derecho de edición</em> en el menú Colaboración. Esto devuelve el derecho de edición al anfitrión sin elegir un sucesor; el anfitrión pasa entonces a ser el presentador y cualquier espectador puede solicitárselo como de costumbre. Solo está disponible para un presentador que no sea el anfitrión (devolvértelo a ti mismo cuando ya eres el anfitrión no hace nada).",
+      "context": "p"
+    },
+    {
+      "source": "Host takeover after silence",
+      "translation": "El anfitrión toma el control tras un silencio",
+      "context": "h3"
+    },
+    {
+      "source": "If the presenter goes silent - network drop, hard crash, laptop closed - the session would normally be stuck. To prevent that, the host (whoever started the session) gets a special <em>Take the hat</em> menu entry that becomes active once the presenter has been absent past the heartbeat deadline (~30&nbsp;seconds).",
+      "translation": "Si el presentador deja de responder (caída de la red, cierre brusco, portátil cerrado), la sesión normalmente quedaría bloqueada. Para evitarlo, el anfitrión (quien inició la sesión) dispone de una entrada de menú especial, <em>Tomar el derecho de edición</em>, que se activa cuando el presentador lleva ausente más allá del plazo del heartbeat (~30&nbsp;segundos).",
+      "context": "p"
+    },
+    {
+      "source": "<strong>This is a host-only privilege</strong> <em>Take the hat</em> bypasses the normal request-and-approve flow. It is gated server-side: even a tampered client cannot send a <code>hatTransferred</code> frame with the takeover reason from a remote peer - only the host's own local code path is allowed to escalate.",
+      "translation": "<strong>Este es un privilegio exclusivo del anfitrión</strong> <em>Tomar el derecho de edición</em> se salta el flujo normal de solicitud y aprobación. Está protegido en el lado del servidor: ni siquiera un cliente manipulado puede enviar desde un participante remoto un fotograma <code>hatTransferred</code> con el motivo de toma de control; solo la ruta de código local del propio anfitrión puede escalar.",
+      "context": "div"
+    },
+    {
+      "source": "Joining with an older version",
+      "translation": "Unirse con una versión anterior",
+      "context": "h2"
+    },
+    {
+      "source": "If a peer on an older build joins the session, the wire protocol degrades gracefully but the older peer misses the UI affordances - they don't see the locks, the indicators, or the hat-pass menus. Their local edits never reach the rest of the session because the host's hunk validator drops anything that isn't from the current presenter; the net effect is one peer running a divergent local copy they can't share, which is confusing.",
+      "translation": "Si un participante con una versión anterior se une a la sesión, el protocolo de red se degrada con elegancia, pero el participante antiguo no tiene los elementos de interfaz: no ve los bloqueos, los indicadores ni los menús de cesión del derecho de edición. Sus ediciones locales nunca llegan al resto de la sesión porque el validador de hunks del anfitrión descarta todo lo que no venga del presentador actual; el resultado neto es un participante con una copia local divergente que no puede compartir, lo cual resulta confuso.",
+      "context": "p"
+    },
+    {
+      "source": "Mismatches are detected automatically and surfaced on every peer that knows how to look:",
+      "translation": "Las discrepancias se detectan automáticamente y se señalan en todos los participantes que saben buscarlas:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Host detects an older joiner:</b> a modal popup names the peer and explains what they won't see. The host can then ask them to update and reconnect.",
+      "translation": "<b>El anfitrión detecta a un participante antiguo:</b> una ventana modal nombra al participante y explica lo que no verá. El anfitrión puede entonces pedirle que actualice y se vuelva a conectar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Joiner detects an older host:</b> the symmetric modal popup, triggered by the absence of the host's session-welcome handshake.",
+      "translation": "<b>Quien se une detecta un anfitrión antiguo:</b> la ventana modal simétrica, activada por la ausencia del handshake de bienvenida de sesión del anfitrión.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Both peers on builds that differ but are wire-compatible:</b> a low-key status-bar tip on both sides. No modal - the indicators, locks, and hat-pass menus all work.",
+      "translation": "<b>Ambos participantes con versiones distintas pero compatibles en la red:</b> un aviso discreto en la barra de estado de ambos lados. Sin ventana modal: los indicadores, los bloqueos y los menús de cesión funcionan.",
+      "context": "li"
+    },
+    {
+      "source": "Modal popup: Older peer connected - describes which features the older peer won't see and suggests asking them to update and reconnect.",
+      "translation": "Ventana modal: Participante con versión anterior conectado - describe qué funciones no verá el participante antiguo y sugiere pedirle que actualice y se vuelva a conectar.",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "\"Blind generation\" warning. The older peer can't see any warning on <em>their</em> side, so the local user is the only one who can act - hence the modal acknowledgement.",
+      "translation": "Aviso de “generación a ciegas”. El participante antiguo no puede ver ningún aviso en <em>su</em> lado, así que el usuario local es el único que puede actuar; de ahí la confirmación modal.",
+      "context": "p"
+    },
+    {
+      "source": "How is Show Mode different from Review Mode?",
+      "translation": "¿En qué se diferencia el modo de presentación del modo de revisión?",
+      "context": "h2"
+    },
+    {
+      "source": "<a href=\"collab-lan.html\">Review Mode</a> lets the host approve each incoming edit before it lands. It might sound similar to Show Mode - both are about controlling what gets applied - but the intent is different:",
+      "translation": "El <a href=\"collab-lan.html\">modo de revisión</a> permite que el anfitrión apruebe cada edición entrante antes de que se aplique. Puede sonar parecido al modo de presentación (ambos controlan lo que se aplica), pero la intención es distinta:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Review Mode:</b> anyone <em>can</em> edit, the host approves before applying. Edits pile up in a queue; the host cherry-picks. Useful for trust-asymmetric collaboration (\"my AI agent is editing, I want to vet\"). Good when there are simultaneous editors.",
+      "translation": "<b>Modo de revisión:</b> cualquiera <em>puede</em> editar y el anfitrión aprueba antes de aplicar. Las ediciones se acumulan en una cola y el anfitrión elige cuáles. Es útil en colaboraciones con confianza asimétrica (“mi agente de IA está editando y quiero revisarlo”). Va bien cuando hay editores simultáneos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Show Mode:</b> only the presenter <em>can</em> edit, viewers can't even attempt. No queue, no approval - just a one-way stream. Useful for zero-noise demonstrations.",
+      "translation": "<b>Modo de presentación:</b> solo el presentador <em>puede</em> editar; los espectadores ni siquiera pueden intentarlo. Sin cola ni aprobación: solo un flujo en un sentido. Es útil para demostraciones sin ruido.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-lan.html\">LAN Live Session</a> - the underlying same-network transport that hosts Show sessions inside your LAN.",
+      "translation": "<a href=\"collab-lan.html\">Sesión en vivo por LAN</a>: el transporte subyacente en la misma red que aloja las sesiones de presentación dentro de tu LAN.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-wan.html\">WAN Live Session</a> - the WebRTC transport for Show sessions across the internet.",
+      "translation": "<a href=\"collab-wan.html\">Sesión en vivo por WAN</a>: el transporte WebRTC para sesiones de presentación a través de internet.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-chat.html\">Chat side-channel</a> - the in-session text chat panel. Works in both Edit and Show modes; viewers in Show mode can chat even though they can't edit MIDI - that's the whole point.",
+      "translation": "<a href=\"collab-chat.html\">Canal de chat auxiliar</a>: el panel de chat de texto de la sesión. Funciona en los modos de edición y de presentación; los espectadores en el modo de presentación pueden chatear aunque no puedan editar MIDI: ese es justo el objetivo.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"collab-settings.html\">Collaboration settings</a> - ICE / rendezvous / heartbeat thresholds.",
+      "translation": "<a href=\"collab-settings.html\">Configuración de la colaboración</a>: umbrales de ICE, rendezvous y heartbeat.",
+      "context": "li"
+    }
+  ]
+}

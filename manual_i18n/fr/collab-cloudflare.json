@@ -1,0 +1,491 @@
+{
+  "language": "fr",
+  "page": "collab-cloudflare.html",
+  "segments": [
+    {
+      "source": "Self-Host the Cloudflare Rendezvous | MidiEditor AI Manual",
+      "translation": "Auto-hébergement du rendezvous Cloudflare | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Deploy your own Cloudflare Worker for WAN Live rendezvous. Free tier, 5-minute setup, full control over rate limits and uptime.",
+      "translation": "Déployez votre propre Cloudflare Worker pour le rendezvous des sessions WAN. Offre gratuite, mise en place en 5 minutes, contrôle total des limites de débit et de la disponibilité.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x2601;&#xFE0F; Self-Host the Cloudflare Rendezvous",
+      "translation": "&#x2601;&#xFE0F; Auto-hébergement du rendezvous Cloudflare",
+      "context": "h1"
+    },
+    {
+      "source": "WAN Live ships with a default rendezvous URL hosted by Happy Tunes. It works out of the box, but the free tier is shared with everyone - if you run lots of sessions, build CI bots that smoke- test connections, or just want a custom domain, deploy your own Cloudflare Worker. The script is ~120 lines, and the free tier covers <b>100&thinsp;000 requests/day</b>, which is enough for hundreds of sessions.",
+      "translation": "Les sessions WAN sont fournies avec une URL de rendezvous par défaut hébergée par Happy Tunes. Elle fonctionne dès l'installation, mais l'offre gratuite est partagée avec tout le monde - si vous lancez beaucoup de sessions, créez des bots de CI qui testent les connexions, ou voulez simplement un domaine personnalisé, déployez votre propre Cloudflare Worker. Le script fait ~120 lignes, et l'offre gratuite couvre <b>100&thinsp;000 requêtes par jour</b>, ce qui suffit pour des centaines de sessions.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4B0; Cost: $0/month for hobby use",
+      "translation": "&#x1F4B0; Coût&nbsp;: 0 $ par mois pour un usage de loisir",
+      "context": "h4"
+    },
+    {
+      "source": "Cloudflare Workers free tier: 100k requests/day, KV reads 100k/day, KV writes 1k/day. Each session uses ~4 requests + ~3 KV writes (offer, answer, polling). You can run hundreds of sessions per day without ever leaving the free tier. <em>Source: Cloudflare pricing as of 2026-05.</em>",
+      "translation": "Offre gratuite de Cloudflare Workers&nbsp;: 100k requêtes par jour, 100k lectures KV par jour, 1k écritures KV par jour. Chaque session utilise ~4 requêtes + ~3 écritures KV (offre, réponse, interrogations). Vous pouvez lancer des centaines de sessions par jour sans jamais quitter l'offre gratuite. <em>Source&nbsp;: tarifs Cloudflare à mai 2026.</em>",
+      "context": "p"
+    },
+    {
+      "source": "Browser showing the rendezvous Worker /health endpoint returning JSON",
+      "translation": "Navigateur affichant le point de terminaison /health du Worker de rendezvous qui renvoie du JSON",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Once deployed, your Worker's <code>/health</code> endpoint returns a small JSON blob that confirms it's live.",
+      "translation": "Une fois déployé, le point de terminaison <code>/health</code> de votre Worker renvoie un petit bloc JSON qui confirme qu'il est actif.",
+      "context": "div"
+    },
+    {
+      "source": "Why self-host?",
+      "translation": "Pourquoi s'auto-héberger&nbsp;?",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Privacy.</b> Your rendezvous, your logs - the default operator can see who connects when (just metadata, no MIDI).",
+      "translation": "<b>Confidentialité.</b> Votre rendezvous, vos journaux - l'opérateur par défaut peut voir qui se connecte et quand (seulement des métadonnées, pas de MIDI).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Quota.</b> The shared default is rate-limited per IP. Heavy users hit it.",
+      "translation": "<b>Quota.</b> La valeur par défaut partagée est limitée en débit par IP. Les gros utilisateurs l'atteignent.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Custom domain.</b> Use <code>rdv.your-band.com</code> instead of <code>workers.dev</code>.",
+      "translation": "<b>Domaine personnalisé.</b> Utilisez <code>rdv.your-band.com</code> au lieu de <code>workers.dev</code>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Uptime control.</b> If the default goes down, your sessions still work.",
+      "translation": "<b>Maîtrise de la disponibilité.</b> Si le service par défaut tombe, vos sessions fonctionnent toujours.",
+      "context": "li"
+    },
+    {
+      "source": "<b>It's tiny.</b> The Worker is ~120 LoC, all in <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/cloudflare/rendezvous.js\" target=\"_blank\" rel=\"noopener noreferrer\">cloudflare/rendezvous.js</a>.",
+      "translation": "<b>Il est minuscule.</b> Le Worker fait ~120 LoC, tout dans <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/cloudflare/rendezvous.js\" target=\"_blank\" rel=\"noopener noreferrer\">cloudflare/rendezvous.js</a>.",
+      "context": "li"
+    },
+    {
+      "source": "How rendezvous works",
+      "translation": "Comment fonctionne le rendezvous",
+      "context": "h2"
+    },
+    {
+      "source": "The Worker is a tiny key-value store with an HTTP front. Each session uses three short-lived records (5-minute TTL): a session marker, the joiner's offer SDP, and the host's answer SDP. Once both sides have each other's SDP, the peers establish a <em>direct</em> DTLS-encrypted WebRTC connection - the Worker isn't in the path anymore.",
+      "translation": "Le Worker est un minuscule magasin clé-valeur avec une façade HTTP. Chaque session utilise trois enregistrements de courte durée (TTL de 5 minutes)&nbsp;: un marqueur de session, le SDP d'offre du participant et le SDP de réponse de l'hôte. Une fois que chaque côté a le SDP de l'autre, les participants établissent une connexion WebRTC <em>directe</em> chiffrée par DTLS - le Worker n'est plus sur le trajet.",
+      "context": "p"
+    },
+    {
+      "source": "Cloudflare<br><small>Worker + KV</small>",
+      "translation": "Cloudflare<br><small>Worker + KV</small>",
+      "context": "div"
+    },
+    {
+      "source": "<code>POST /session</code> - host registers, gets a 4-char code (e.g. <code>AB12</code>)",
+      "translation": "<code>POST /session</code> - l'hôte s'enregistre et reçoit un code à 4 caractères (par ex. <code>AB12</code>)",
+      "context": "li"
+    },
+    {
+      "source": "<code>POST /code/AB12/joiner-offer</code> - joiner publishes its WebRTC offer SDP",
+      "translation": "<code>POST /code/AB12/joiner-offer</code> - le participant publie son SDP d'offre WebRTC",
+      "context": "li"
+    },
+    {
+      "source": "<code>GET /code/AB12/joiner-offers</code> - host polls for new joiners, receives the offer",
+      "translation": "<code>GET /code/AB12/joiner-offers</code> - l'hôte interroge les nouveaux participants et reçoit l'offre",
+      "context": "li"
+    },
+    {
+      "source": "<code>POST /code/AB12/host-answer</code> - host returns its answer SDP for that joiner",
+      "translation": "<code>POST /code/AB12/host-answer</code> - l'hôte renvoie son SDP de réponse pour ce participant",
+      "context": "li"
+    },
+    {
+      "source": "<code>GET /code/AB12/host-answer/&lt;joinerId&gt;</code> - joiner picks up the answer",
+      "translation": "<code>GET /code/AB12/host-answer/&lt;joinerId&gt;</code> - le participant récupère la réponse",
+      "context": "li"
+    },
+    {
+      "source": "<b>Direct DTLS handshake</b> peer-to-peer - <em>Cloudflare no longer in the path</em>",
+      "translation": "<b>Handshake DTLS direct</b> de pair à pair - <em>Cloudflare n'est plus sur le trajet</em>",
+      "context": "li"
+    },
+    {
+      "source": "The Worker only sees five small HTTPS calls per joiner (steps 1-5, ~5&nbsp;KB total). After the SDPs have been exchanged, ICE finds a path between the peers and DTLS handshakes them directly - your MIDI edits never traverse Cloudflare. Each step in the list above highlights as its dot animates; the green dots in step 6 represent direct peer-to-peer traffic on the new bottom track.",
+      "translation": "Le Worker ne voit que cinq petits appels HTTPS par participant (étapes 1 à 5, ~5&nbsp;KB au total). Une fois les SDP échangés, ICE trouve un chemin entre les participants et DTLS les relie directement - vos modifications MIDI ne passent jamais par Cloudflare. Chaque étape de la liste ci-dessus s'illumine pendant que son point s'anime&nbsp;; les points verts de l'étape 6 représentent le trafic direct de pair à pair sur la nouvelle piste du bas.",
+      "context": "p"
+    },
+    {
+      "source": "Five-minute deploy walkthrough",
+      "translation": "Pas à pas du déploiement en cinq minutes",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Sign up at <a href=\"https://dash.cloudflare.com\" target=\"_blank\" rel=\"noopener noreferrer\">dash.cloudflare.com</a>.</b> Free tier is fine. You don't need a domain to start - you'll get <code>your-worker.workers.dev</code>.",
+      "translation": "<b>Inscrivez-vous sur <a href=\"https://dash.cloudflare.com\" target=\"_blank\" rel=\"noopener noreferrer\">dash.cloudflare.com</a>.</b> L'offre gratuite suffit. Vous n'avez pas besoin de domaine pour commencer - vous obtiendrez <code>your-worker.workers.dev</code>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Create the KV namespace.</b> In the Cloudflare dashboard: <em>Workers &amp; Pages &rarr; KV &rarr; Create namespace</em>. Name it <code>RDV</code>. <span style=\"color: var(--text-muted);\">The Worker code references the binding by this exact name - spelling matters.</span>",
+      "translation": "<b>Créez l'espace de noms KV.</b> Dans le tableau de bord Cloudflare&nbsp;: <em>Workers &amp; Pages &rarr; KV &rarr; Create namespace</em>. Nommez-le <code>RDV</code>. <span style=\"color: var(--text-muted);\">Le code du Worker référence la liaison par ce nom exact - l'orthographe compte.</span>",
+      "context": "li"
+    },
+    {
+      "source": "Cloudflare dashboard, KV namespaces menu, with Create button highlighted",
+      "translation": "Tableau de bord Cloudflare, menu des espaces de noms KV, avec le bouton Create en surbrillance",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Naming the new KV namespace 'RDV'",
+      "translation": "Nommer le nouvel espace de noms KV 'RDV'",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Create the KV namespace named <code>RDV</code>.",
+      "translation": "Créez l'espace de noms KV nommé <code>RDV</code>.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Create the Worker.</b> <em>Workers &amp; Pages &rarr; Create application &rarr; Create Worker</em>. Pick any name - e.g. <code>midi-rendezvous</code>. Click <em>Deploy</em> on the default &quot;Hello World&quot; template; we'll replace the code in the next step.",
+      "translation": "<b>Créez le Worker.</b> <em>Workers &amp; Pages &rarr; Create application &rarr; Create Worker</em>. Choisissez le nom que vous voulez - par ex. <code>midi-rendezvous</code>. Cliquez sur <em>Deploy</em> sur le modèle &laquo;&nbsp;Hello World&nbsp;&raquo; par défaut&nbsp;; nous remplacerons le code à l'étape suivante.",
+      "context": "li"
+    },
+    {
+      "source": "Cloudflare Workers list with the Create Worker button",
+      "translation": "Liste des Cloudflare Workers avec le bouton Create Worker",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Cloudflare default Hello World worker template",
+      "translation": "Modèle de Worker Hello World par défaut de Cloudflare",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Deploy button on the Hello World template",
+      "translation": "Bouton Deploy sur le modèle Hello World",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Deploy the default template first - we just need a Worker shell to paste into.",
+      "translation": "Déployez d'abord le modèle par défaut - il nous faut juste une coquille de Worker dans laquelle coller.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Paste the rendezvous code.</b> On the Worker page, click <em>Edit code</em>. Open <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/cloudflare/rendezvous.js\" target=\"_blank\" rel=\"noopener noreferrer\">cloudflare/rendezvous.js</a> in the GitHub repo, copy the full contents (header comment included), paste into the Cloudflare editor replacing the Hello-World body, then click <em>Save and Deploy</em>.",
+      "translation": "<b>Collez le code du rendezvous.</b> Sur la page du Worker, cliquez sur <em>Edit code</em>. Ouvrez <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/cloudflare/rendezvous.js\" target=\"_blank\" rel=\"noopener noreferrer\">cloudflare/rendezvous.js</a> dans le dépôt GitHub, copiez tout le contenu (commentaire d'en-tête compris), collez-le dans l'éditeur Cloudflare à la place du corps Hello World, puis cliquez sur <em>Save and Deploy</em>.",
+      "context": "li"
+    },
+    {
+      "source": "Cloudflare Worker editor showing the default code",
+      "translation": "Éditeur de Worker Cloudflare affichant le code par défaut",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Save and Deploy button in the Worker editor",
+      "translation": "Bouton Save and Deploy dans l'éditeur de Worker",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Save &amp; Deploy after pasting <code>rendezvous.js</code>.",
+      "translation": "Save &amp; Deploy après avoir collé <code>rendezvous.js</code>.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Bind the KV namespace to the Worker.</b> Worker page &rarr; <em>Settings &rarr; Variables and Secrets</em> &rarr; scroll to <em>KV Namespace Bindings</em>. Click <em>Add binding</em>:",
+      "translation": "<b>Liez l'espace de noms KV au Worker.</b> Page du Worker &rarr; <em>Settings &rarr; Variables and Secrets</em> &rarr; faites défiler jusqu'à <em>KV Namespace Bindings</em>. Cliquez sur <em>Add binding</em>&nbsp;:",
+      "context": "li"
+    },
+    {
+      "source": "<b>Variable name:</b> <code>RDV</code> (must match exactly - the Worker code reads <code>env.RDV.put(&hellip;)</code>)",
+      "translation": "<b>Nom de la variable&nbsp;:</b> <code>RDV</code> (doit correspondre exactement - le code du Worker lit <code>env.RDV.put(&hellip;)</code>)",
+      "context": "li"
+    },
+    {
+      "source": "<b>KV namespace:</b> pick the <code>RDV</code> namespace you created in step 2",
+      "translation": "<b>Espace de noms KV&nbsp;:</b> choisissez l'espace de noms <code>RDV</code> que vous avez créé à l'étape 2",
+      "context": "li"
+    },
+    {
+      "source": "Click <em>Deploy</em> to publish the binding.",
+      "translation": "Cliquez sur <em>Deploy</em> pour publier la liaison.",
+      "context": "li"
+    },
+    {
+      "source": "Worker Settings → Variables and Secrets, with the Add binding entry visible",
+      "translation": "Worker Settings → Variables and Secrets, avec l'entrée Add binding visible",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Add binding dialog opening, with KV Namespace selected as the binding type",
+      "translation": "Ouverture de la boîte de dialogue Add binding, avec KV Namespace sélectionné comme type de liaison",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Binding dialog filled with variable name RDV and the RDV namespace",
+      "translation": "Boîte de dialogue de liaison remplie avec le nom de variable RDV et l'espace de noms RDV",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Variable name <code>RDV</code> bound to the namespace also called <code>RDV</code>.",
+      "translation": "Le nom de variable <code>RDV</code> lié à l'espace de noms qui s'appelle aussi <code>RDV</code>.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Test with <code>/health</code>.</b> Open <code>https://your-worker.workers.dev/health</code> in a browser. You should get JSON like:",
+      "translation": "<b>Testez avec <code>/health</code>.</b> Ouvrez <code>https://your-worker.workers.dev/health</code> dans un navigateur. Vous devriez obtenir du JSON comme ceci&nbsp;:",
+      "context": "li"
+    },
+    {
+      "source": "If you see this, the Worker is live. If you get a 404 or 5xx, double check that the deploy ran and the KV binding name is exactly <code>RDV</code>.",
+      "translation": "Si vous voyez cela, le Worker est actif. Si vous obtenez un 404 ou un 5xx, vérifiez que le déploiement a bien eu lieu et que le nom de la liaison KV est exactement <code>RDV</code>.",
+      "context": "li"
+    },
+    {
+      "source": "Worker live tail showing successful requests",
+      "translation": "Journal en direct du Worker montrant des requêtes réussies",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Worker live tail (optional) lets you watch requests fly through during a session.",
+      "translation": "Le journal en direct du Worker (facultatif) permet de regarder défiler les requêtes pendant une session.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Point MidiEditor at it.</b> Open <em>Edit &rarr; Settings &rarr; Collaboration</em> &rarr; <em>Rendezvous URL</em>. Paste your worker URL (without <code>/health</code> - just the base, e.g. <code>https://midi-rendezvous.your-name.workers.dev</code>). Click <em>Test connection</em>. You should see a green &quot;Connection works&quot;.",
+      "translation": "<b>Pointez MidiEditor dessus.</b> Ouvrez <em>Édition &rarr; Paramètres &rarr; Collaboration</em> &rarr; <em>URL du rendezvous</em>. Collez l'URL de votre Worker (sans <code>/health</code> - juste la base, par exemple <code>https://midi-rendezvous.your-name.workers.dev</code>). Cliquez sur <em>Tester la connexion</em>. Vous devriez voir un message vert &laquo;&nbsp;La connexion fonctionne.&nbsp;&raquo;.",
+      "context": "li"
+    },
+    {
+      "source": "MidiEditor Settings, Collaboration tab, custom rendezvous URL pasted",
+      "translation": "Paramètres de MidiEditor, onglet Collaboration, URL de rendezvous personnalisée collée",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Paste your Worker URL into the Rendezvous URL field; close the dialog to save.",
+      "translation": "Collez l'URL de votre Worker dans le champ URL du rendezvous&nbsp;; fermez la boîte de dialogue pour enregistrer.",
+      "context": "div"
+    },
+    {
+      "source": "<b>You're done.</b> Start a WAN session as usual - your code, SDPs, and answer-poll all flow through your own Worker now.",
+      "translation": "<b>C'est terminé.</b> Démarrez une session WAN comme d'habitude - votre code, les SDP et l'interrogation des réponses passent maintenant tous par votre propre Worker.",
+      "context": "li"
+    },
+    {
+      "source": "Endpoint reference",
+      "translation": "Référence des points de terminaison",
+      "context": "h2"
+    },
+    {
+      "source": "For the curious, here's exactly what the Worker exposes. Every record TTL is 5 minutes.",
+      "translation": "Pour les curieux, voici exactement ce que le Worker expose. Chaque enregistrement a un TTL de 5 minutes.",
+      "context": "p"
+    },
+    {
+      "source": "Method",
+      "translation": "Méthode",
+      "context": "th"
+    },
+    {
+      "source": "Path",
+      "translation": "Chemin",
+      "context": "th"
+    },
+    {
+      "source": "Body",
+      "translation": "Corps",
+      "context": "th"
+    },
+    {
+      "source": "Returns",
+      "translation": "Renvoie",
+      "context": "th"
+    },
+    {
+      "source": "Purpose",
+      "translation": "Rôle",
+      "context": "th"
+    },
+    {
+      "source": "JSON: service info",
+      "translation": "JSON&nbsp;: informations sur le service",
+      "context": "td"
+    },
+    {
+      "source": "Pre-flight, monitoring",
+      "translation": "Vérification préalable, supervision",
+      "context": "td"
+    },
+    {
+      "source": "Host announces a new session, gets a 4-char code",
+      "translation": "L'hôte annonce une nouvelle session et reçoit un code à 4 caractères",
+      "context": "td"
+    },
+    {
+      "source": "Joiner verifies the code is valid before initiating",
+      "translation": "Le participant vérifie que le code est valide avant de commencer",
+      "context": "td"
+    },
+    {
+      "source": "Joiner publishes their WebRTC offer (one per joiner)",
+      "translation": "Le participant publie son offre WebRTC (une par participant)",
+      "context": "td"
+    },
+    {
+      "source": "Host polls for pending offers; returns all not-yet-paired ones",
+      "translation": "L'hôte interroge les offres en attente&nbsp;; renvoie toutes celles qui ne sont pas encore appariées",
+      "context": "td"
+    },
+    {
+      "source": "Host publishes the answer SDP for one specific joiner",
+      "translation": "L'hôte publie le SDP de réponse pour un participant précis",
+      "context": "td"
+    },
+    {
+      "source": "Joiner polls for their specific answer",
+      "translation": "Le participant interroge pour obtenir sa réponse précise",
+      "context": "td"
+    },
+    {
+      "source": "The 4-character alphabet excludes visually ambiguous characters (no 0/O/1/I/L) and uses the remaining 31 (A-Z minus I/L/O = 23, plus 2-9 = 8), giving 31&Hat;4 &asymp; 923&thinsp;000 codes. The 5-minute TTL means stale codes auto-expire; collisions are detected and re-rolled on the host side. Each joiner generates its own random joinerId (16 url-safe chars) so the host can route answers to the right peer.",
+      "translation": "L'alphabet à 4 caractères exclut les caractères visuellement ambigus (pas de 0/O/1/I/L) et utilise les 31 restants (A-Z sans I/L/O = 23, plus 2-9 = 8), ce qui donne 31&Hat;4 &asymp; 923&thinsp;000 codes. Le TTL de 5 minutes fait expirer automatiquement les codes périmés&nbsp;; les collisions sont détectées et retirées au sort côté hôte. Chaque participant génère son propre joinerId aléatoire (16 caractères compatibles URL) pour que l'hôte puisse router les réponses vers le bon participant.",
+      "context": "p"
+    },
+    {
+      "source": "Security notes",
+      "translation": "Notes de sécurité",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Joiner-offer slots can't be overwritten.</b> Once a joinerId slot is filled the worker returns 409 on a second POST for the same ID. This blocks an attacker who'd otherwise race to claim a slot ahead of a legitimate joiner. Each joiner generates a fresh random joinerId on connect, so a real collision is astronomically unlikely.",
+      "translation": "<b>Les emplacements d'offre de participant ne peuvent pas être écrasés.</b> Une fois qu'un emplacement joinerId est rempli, le Worker renvoie 409 à un second POST pour le même ID. Cela bloque un attaquant qui chercherait à réclamer un emplacement avant un participant légitime. Chaque participant génère un nouveau joinerId aléatoire à la connexion, donc une vraie collision est astronomiquement improbable.",
+      "context": "li"
+    },
+    {
+      "source": "<b>DTLS fingerprint in the SDP.</b> Both peers verify the other's certificate fingerprint as part of the WebRTC handshake. The Worker sees the SDPs but can't impersonate either party unless it actively swaps both SDPs - an attack you'd only see if Cloudflare itself became hostile.",
+      "translation": "<b>Empreinte DTLS dans le SDP.</b> Les deux participants vérifient l'empreinte du certificat de l'autre pendant le handshake WebRTC. Le Worker voit les SDP mais ne peut se faire passer pour aucune des parties, sauf s'il échange activement les deux SDP - une attaque que vous ne verriez que si Cloudflare lui-même devenait hostile.",
+      "context": "li"
+    },
+    {
+      "source": "<b>No persistent data.</b> Records have a 5-minute TTL. Failed sessions leave no trace.",
+      "translation": "<b>Aucune donnée persistante.</b> Les enregistrements ont un TTL de 5 minutes. Les sessions en échec ne laissent aucune trace.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Soft per-session slot cap.</b> Worker rejects new joiners with 503 once 8 slots are filled. Protects host bandwidth, doesn't escalate into the global 100k req/day quota.",
+      "translation": "<b>Plafond souple d'emplacements par session.</b> Le Worker rejette les nouveaux participants avec un 503 une fois 8 emplacements remplis. Protège la bande passante de l'hôte, sans empiéter sur le quota global de 100k requêtes par jour.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Per-IP rate limiting (optional).</b> Cloudflare's WAF lets you add a rate-limit rule (60 req/IP/min is plenty for legitimate users and stops naive scanners cold). Highly recommended on shared deployments - in your Worker's <em>Security</em> settings, add a rule matching path <code>/code/*</code> with a 60-per-minute threshold.",
+      "translation": "<b>Limitation de débit par IP (facultative).</b> Le WAF de Cloudflare permet d'ajouter une règle de limitation de débit (60 requêtes par IP et par minute, c'est largement assez pour les utilisateurs légitimes et cela arrête net les scanners naïfs). Fortement recommandé pour les déploiements partagés - dans les paramètres <em>Security</em> de votre Worker, ajoutez une règle correspondant au chemin <code>/code/*</code> avec un seuil de 60 par minute.",
+      "context": "li"
+    },
+    {
+      "source": "Custom domain",
+      "translation": "Domaine personnalisé",
+      "context": "h2"
+    },
+    {
+      "source": "The default <code>your-worker.workers.dev</code> URL works fine, but mapping a real domain looks more polished and stays stable if you ever rename the Worker:",
+      "translation": "L'URL par défaut <code>your-worker.workers.dev</code> fonctionne très bien, mais associer un vrai domaine fait plus soigné et reste stable si vous renommez un jour le Worker&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Add the domain to your Cloudflare account (free for any registrar).",
+      "translation": "Ajoutez le domaine à votre compte Cloudflare (gratuit quel que soit le registrar).",
+      "context": "li"
+    },
+    {
+      "source": "Worker page &rarr; <em>Settings &rarr; Triggers &rarr; Add Custom Domain</em>. Pick a subdomain like <code>rdv.your-band.com</code>.",
+      "translation": "Page du Worker &rarr; <em>Settings &rarr; Triggers &rarr; Add Custom Domain</em>. Choisissez un sous-domaine comme <code>rdv.your-band.com</code>.",
+      "context": "li"
+    },
+    {
+      "source": "Cloudflare auto-provisions an SSL cert and wires DNS for you.",
+      "translation": "Cloudflare provisionne automatiquement un certificat SSL et configure le DNS pour vous.",
+      "context": "li"
+    },
+    {
+      "source": "Update <em>Settings &rarr; Collaboration &rarr; Rendezvous URL</em> in MidiEditor to the new URL.",
+      "translation": "Mettez à jour <em>Paramètres &rarr; Collaboration &rarr; URL du rendezvous</em> dans MidiEditor avec la nouvelle URL.",
+      "context": "li"
+    },
+    {
+      "source": "Your existing <code>workers.dev</code> URL keeps working in parallel - you can roll the change to your users without breaking anyone in the middle of a session.",
+      "translation": "Votre URL <code>workers.dev</code> existante continue de fonctionner en parallèle - vous pouvez déployer le changement auprès de vos utilisateurs sans gêner personne en pleine session.",
+      "context": "p"
+    },
+    {
+      "source": "Adding a TURN server",
+      "translation": "Ajouter un serveur TURN",
+      "context": "h2"
+    },
+    {
+      "source": "For peers behind symmetric NAT (rare on home networks, common on some mobile carriers and corporate VPNs), STUN alone isn't enough - they need a TURN server to actually relay traffic. MidiEditor doesn't ship with a TURN URL because TURN incurs real bandwidth costs.",
+      "translation": "Pour les participants derrière un NAT symétrique (rare sur les réseaux domestiques, courant chez certains opérateurs mobiles et sur les VPN d'entreprise), STUN seul ne suffit pas - il leur faut un serveur TURN pour relayer vraiment le trafic. MidiEditor n'est pas fourni avec une URL TURN, car TURN entraîne de vrais coûts de bande passante.",
+      "context": "p"
+    },
+    {
+      "source": "Three options if you need TURN:",
+      "translation": "Trois options si vous avez besoin de TURN&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Self-host Coturn</b> on a small VPS (~&euro;5/month). Maximum control, full bandwidth. Drop the URL into the ICE list.",
+      "translation": "<b>Auto-hébergez Coturn</b> sur un petit VPS (~5&nbsp;&euro; par mois). Contrôle maximal, bande passante complète. Placez l'URL dans la liste ICE.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Twilio Network Traversal</b>. Pay-per-GB, no server to run.",
+      "translation": "<b>Twilio Network Traversal</b>. Facturation au Go, aucun serveur à gérer.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Metered.ca / similar TURN-as-a-service</b>. Generous free tier for hobby use.",
+      "translation": "<b>Metered.ca / TURN en tant que service similaire</b>. Offre gratuite généreuse pour un usage de loisir.",
+      "context": "li"
+    },
+    {
+      "source": "MidiEditor's ICE server list holds one <code>stun:</code> or <code>turn:</code> URL per line. It's stored in your QSettings under <code>Collab/lan/iceServers</code> - edit that key if you need to override the defaults.",
+      "translation": "La liste de serveurs ICE de MidiEditor contient une URL <code>stun:</code> ou <code>turn:</code> par ligne. Elle est stockée dans vos QSettings sous <code>Collab/lan/iceServers</code> - modifiez cette clé si vous devez remplacer les valeurs par défaut.",
+      "context": "p"
+    },
+    {
+      "source": "<b><code>/health</code> returns Cloudflare error 1101 / 1042</b> - the Worker threw an exception at startup. Most common cause: the KV binding isn't there or has a wrong variable name. Worker page &rarr; <em>Settings &rarr; Variables</em> &rarr; verify <code>RDV</code> is bound to the right namespace.",
+      "translation": "<b><code>/health</code> renvoie l'erreur Cloudflare 1101 / 1042</b> - le Worker a levé une exception au démarrage. Cause la plus fréquente&nbsp;: la liaison KV est absente ou son nom de variable est erroné. Page du Worker &rarr; <em>Settings &rarr; Variables</em> &rarr; vérifiez que <code>RDV</code> est lié au bon espace de noms.",
+      "context": "li"
+    },
+    {
+      "source": "<b><code>POST /session</code> returns 500</b> - the Worker can't write to KV. Often this means the namespace was deleted but the binding wasn't updated. Re-bind to a fresh KV namespace and re-deploy.",
+      "translation": "<b><code>POST /session</code> renvoie 500</b> - le Worker ne peut pas écrire dans KV. Souvent, l'espace de noms a été supprimé mais la liaison n'a pas été mise à jour. Reliez-le à un nouvel espace de noms KV et redéployez.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Legitimate joiner gets 409</b> - another browser tab is holding the same joinerId. Tell the joiner to close any extra tabs / copies of MidiEditor and try again. Each fresh client picks a new ID.",
+      "translation": "<b>Un participant légitime obtient 409</b> - un autre onglet de navigateur utilise le même joinerId. Dites au participant de fermer les onglets ou copies de MidiEditor en trop et de réessayer. Chaque nouveau client choisit un nouvel ID.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Connection Test says &quot;Connection failed&quot;</b> - either the rendezvous URL is wrong, the Worker is still deploying (give it 60 seconds), or DNS hasn't propagated for a custom domain. Open the URL in a browser and confirm the JSON appears.",
+      "translation": "<b>Le test de connexion indique &laquo;&nbsp;Échec de la connexion&nbsp;&raquo;</b> - soit l'URL du rendezvous est erronée, soit le Worker est encore en cours de déploiement (laissez-lui 60 secondes), soit le DNS ne s'est pas encore propagé pour un domaine personnalisé. Ouvrez l'URL dans un navigateur et vérifiez que le JSON s'affiche.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Worker hits the 100k req/day cap</b> - you're being scanned or you have a lot of sessions. Add the rate-limit rule from the security section. If legit traffic genuinely exceeds 100k/day, upgrade to Workers Paid ($5/mo) for 10M req/day.",
+      "translation": "<b>Le Worker atteint le plafond de 100k requêtes par jour</b> - vous êtes scanné, ou vous avez beaucoup de sessions. Ajoutez la règle de limitation de débit de la section sur la sécurité. Si le trafic légitime dépasse vraiment 100k par jour, passez à Workers Paid (5 $ par mois) pour 10M de requêtes par jour.",
+      "context": "li"
+    },
+    {
+      "source": "Worker repo README",
+      "translation": "README du dépôt du Worker",
+      "context": "div>a"
+    }
+  ]
+}

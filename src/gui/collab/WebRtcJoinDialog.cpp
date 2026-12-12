@@ -152,10 +152,9 @@ void WebRtcJoinDialog::onStatusMessage(const QString &message) {
 
 void WebRtcJoinDialog::onSearchTimeout() {
     LanLiveSession::instance()->leaveSession();
-    _statusLabel->setText(tr("⚠ Could not connect within %1 seconds. "
+    _statusLabel->setText(tr("⚠ Could not connect within %n second(s). "
                              "Double-check the code, or have your peer click "
-                             "Start again to mint a fresh one.")
-                                .arg(kJoinTimeoutMs / 1000));
+                             "Start again to mint a fresh one.", nullptr, int(kJoinTimeoutMs / 1000)));
     _connectButton->setEnabled(true);
     _codeEdit->setEnabled(true);
 }

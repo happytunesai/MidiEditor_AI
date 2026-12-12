@@ -1,0 +1,2224 @@
+{
+  "language": "es",
+  "page": "midipilot-settings.html",
+  "segments": [
+    {
+      "source": "MidiPilot Settings &amp; Providers | MidiEditor AI Manual",
+      "translation": "MidiPilot: configuración y proveedores | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Configuring MidiPilot: provider and model setup, supported providers including local Ollama, provider profiles, prompt profiles, custom system prompts, per-file presets, auto-save, token tracking, and the API log.",
+      "translation": "Configuración de MidiPilot: ajuste de proveedores y modelos, proveedores compatibles incluido Ollama local, perfiles de proveedor, perfiles de prompt, prompts del sistema personalizados, preajustes por archivo, guardado automático, seguimiento de tokens y registro de la API.",
+      "context": "meta:description"
+    },
+    {
+      "source": "MidiPilot Settings and Providers",
+      "translation": "MidiPilot: configuración y proveedores",
+      "context": "h1"
+    },
+    {
+      "source": "Everything you set up once and then stop thinking about: the provider and model connection, the prompts MidiPilot sends with each request, the settings it remembers per file, and the counters and logs that show what a request actually cost - plus the <a href=\"#midi-models\">MIDI Models</a> page for the MidiCreator, Song Plan and Transcribe tabs.",
+      "translation": "Todo lo que configuras una vez y después dejas de pensar en ello: la conexión con el proveedor y el modelo, los prompts que MidiPilot envía con cada solicitud, los ajustes que recuerda por archivo y los contadores y registros que muestran lo que costó realmente una solicitud, además de la página <a href=\"#midi-models\">Modelos MIDI</a> para las pestañas MidiCreator, Song Plan y Transcribe.",
+      "context": "p"
+    },
+    {
+      "source": "AI Settings",
+      "translation": "Configuración de IA",
+      "context": "h2"
+    },
+    {
+      "source": "Configure your AI connection from <b>Settings &rarr; MidiPilot AI</b>. Select a provider, enter your API key, choose a model, and customize behavior.",
+      "translation": "Configura tu conexión con la IA desde <b>Configuración &rarr; MidiPilot AI</b>. Selecciona un proveedor, introduce tu clave de API, elige un modelo y personaliza el comportamiento.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot AI settings",
+      "translation": "Configuración de MidiPilot AI",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Connection test successful",
+      "translation": "Prueba de conexión correcta",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Provider configuration - Connection test: &#x2705; Model: gemini-2.5-flash",
+      "translation": "Configuración del proveedor - prueba de conexión: &#x2705; Modelo: gemini-2.5-flash",
+      "context": "div"
+    },
+    {
+      "source": "Provider profile",
+      "translation": "Perfil de proveedor",
+      "context": "td>b"
+    },
+    {
+      "source": "Fills provider, base URL, API key and model from a <a href=\"#provider-profiles\">saved endpoint</a>. <b>Save as&hellip;</b> stores the current four fields under a name - it is also how a profile is edited, since it offers the name of the profile on screen. <b>Delete</b> removes the selected profile and is available only while one is selected.",
+      "translation": "Rellena el proveedor, la URL base, la clave de API y el modelo a partir de un <a href=\"#provider-profiles\">punto de conexión guardado</a>. <b>Guardar como&hellip;</b> guarda los cuatro campos actuales con un nombre; también es la forma de editar un perfil, ya que ofrece el nombre del perfil que hay en pantalla. <b>Eliminar</b> quita el perfil seleccionado y solo está disponible mientras hay uno seleccionado.",
+      "context": "td",
+      "hints": {
+        "Save as": [
+          "Guardar como"
+        ],
+        "Delete": [
+          "Eliminar"
+        ]
+      }
+    },
+    {
+      "source": "Provider",
+      "translation": "Proveedor",
+      "context": "td>b, th"
+    },
+    {
+      "source": "OpenAI, OpenRouter, Google Gemini, <a href=\"#claude\">Anthropic Claude</a>, <a href=\"#huggingface\">Hugging Face</a>, Ollama (local), or Custom - and below a separator, every saved <a href=\"#provider-profiles\">provider profile</a> as its own entry, whichever provider it was saved with. <b>Custom</b> is the unsaved, ad-hoc endpoint: picking it loads the custom base URL you last worked with (empty if there is none) rather than keeping the previous entry's URL and key. With <b>OpenAI</b> selected, a <b>Use:</b> row below offers <b>ChatGPT plan</b> or <b>API key</b> - see <a href=\"#chatgpt-plan\">ChatGPT plan</a>.",
+      "translation": "OpenAI, OpenRouter, Google Gemini, <a href=\"#claude\">Anthropic Claude</a>, <a href=\"#huggingface\">Hugging Face</a>, Ollama (local) o Personalizado - y, debajo de un separador, cada <a href=\"#provider-profiles\">perfil de proveedor</a> guardado como entrada propia, con cualquiera que sea el proveedor con el que se guardó. <b>Personalizado</b> es el punto de conexión ad hoc sin guardar: al elegirlo se carga la última URL base personalizada con la que trabajaste (vacía si no hay ninguna) en lugar de conservar la URL y la clave de la entrada anterior. Con <b>OpenAI</b> seleccionado, una fila <b>Usar:</b> debajo ofrece <b>Suscripción de ChatGPT</b> o <b>Clave de API</b> - consulta <a href=\"#chatgpt-plan\">Suscripción de ChatGPT</a>.",
+      "context": "td",
+      "hints": {
+        "Custom": [
+          "Personalizado"
+        ],
+        "OpenAI": [
+          "OpenAI"
+        ],
+        "Use:": [
+          "Usar:"
+        ],
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ],
+        "API key": [
+          "Clave de API"
+        ]
+      }
+    },
+    {
+      "source": "Base URL",
+      "translation": "URL base",
+      "context": "td>b, th"
+    },
+    {
+      "source": "Filled in for you by the provider entry. <b>Ollama (local)</b> and <b>Custom</b> keep it editable so you can point at another host, port or OpenAI-compatible server.",
+      "translation": "La rellena automáticamente la entrada del proveedor. <b>Ollama (local)</b> y <b>Personalizado</b> la dejan editable para que puedas apuntar a otro host, otro puerto o un servidor compatible con OpenAI.",
+      "context": "td",
+      "hints": {
+        "Ollama (local)": [
+          "Ollama (local)"
+        ],
+        "Custom": [
+          "Personalizado"
+        ]
+      }
+    },
+    {
+      "source": "API Key",
+      "translation": "Clave de API",
+      "context": "td>b, th"
+    },
+    {
+      "source": "Your provider API key - get one from <a href=\"https://platform.openai.com/settings/organization/api-keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenAI</a>, <a href=\"https://openrouter.ai/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenRouter</a>, <a href=\"https://aistudio.google.com/app/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">Google Gemini</a>, the <a href=\"https://platform.claude.com/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">Claude Console</a>, or <a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">Hugging Face</a> (an access token). Not needed for <a href=\"#ollama\">Ollama (local)</a>, and not needed for a <b>Custom</b> base URL that points at this machine: the field then says so instead of showing the <code>sk-&hellip;</code> hint, and the connection counts as configured with the key left empty. With OpenAI set to <b>ChatGPT plan</b>, the Base URL and API Key rows are replaced by the <a href=\"#chatgpt-plan\">ChatGPT account card</a>; your OpenAI API key stays stored and is used again when you switch back to <b>API key</b>.",
+      "translation": "La clave de API de tu proveedor: consíguela en <a href=\"https://platform.openai.com/settings/organization/api-keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenAI</a>, <a href=\"https://openrouter.ai/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">OpenRouter</a>, <a href=\"https://aistudio.google.com/app/apikey\" target=\"_blank\" rel=\"noopener noreferrer\">Google Gemini</a>, la <a href=\"https://platform.claude.com/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">Claude Console</a> o <a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">Hugging Face</a> (un token de acceso). No hace falta para <a href=\"#ollama\">Ollama (local)</a> ni para una URL base <b>Personalizado</b> que apunte a este equipo: el campo lo indica en lugar de mostrar la pista <code>sk-&hellip;</code> y la conexión cuenta como configurada con la clave vacía. Con OpenAI en <b>Suscripción de ChatGPT</b>, las filas URL base y Clave de API se sustituyen por la <a href=\"#chatgpt-plan\">tarjeta de cuenta de ChatGPT</a>; tu clave de API de OpenAI sigue guardada y se vuelve a usar cuando regresas a <b>Clave de API</b>.",
+      "context": "td",
+      "hints": {
+        "Custom": [
+          "Personalizado"
+        ],
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ],
+        "API key": [
+          "Clave de API"
+        ]
+      }
+    },
+    {
+      "source": "Model",
+      "translation": "Modelo",
+      "context": "td>b",
+      "hints": {
+        "Model": [
+          "Modelo"
+        ]
+      }
+    },
+    {
+      "source": "Editable dropdown populated from the active provider's cached model list. If no cache exists, MidiPilot falls back to a small built-in starter list.",
+      "translation": "Desplegable editable rellenado con la lista de modelos en caché del proveedor activo. Si no hay caché, MidiPilot recurre a una pequeña lista inicial integrada.",
+      "context": "td"
+    },
+    {
+      "source": "Refresh Models",
+      "translation": "Actualizar modelos",
+      "context": "td>b"
+    },
+    {
+      "source": "Fetches the live provider model list from <code>/models</code>, normalizes provider-specific fields, filters obvious non-chat models, and stores the result in <code>&lt;userdata&gt;/midipilot_models.json</code>.",
+      "translation": "Obtiene la lista de modelos en vivo del proveedor desde <code>/models</code>, normaliza los campos propios de cada proveedor, filtra los modelos claramente ajenos al chat y guarda el resultado en <code>&lt;userdata&gt;/midipilot_models.json</code>.",
+      "context": "td"
+    },
+    {
+      "source": "Manage favourites&hellip;",
+      "translation": "Gestionar favoritos&hellip;",
+      "context": "td>b",
+      "hints": {
+        "Manage favourites": [
+          "Gestionar favoritos"
+        ]
+      }
+    },
+    {
+      "source": "Pick the models that should stay visible per provider, and per <a href=\"#provider-profiles\">custom provider profile</a>. If no favourites are selected, all cached chat-capable models are shown.",
+      "translation": "Elige los modelos que deben seguir visibles por proveedor y por <a href=\"#provider-profiles\">perfil de proveedor personalizado</a>. Si no se selecciona ningún favorito, se muestran todos los modelos de chat en caché.",
+      "context": "td"
+    },
+    {
+      "source": "Streaming OK",
+      "translation": "Streaming correcto",
+      "context": "td>b",
+      "hints": {
+        "Streaming OK": [
+          "Streaming correcto"
+        ]
+      }
+    },
+    {
+      "source": "Force Streaming",
+      "translation": "Forzar streaming",
+      "context": "td>b"
+    },
+    {
+      "source": "The button below the model row. It reads <b>Streaming OK</b> and stays greyed out while nothing is blocked; once the selected provider/model has failed live streaming during this app session it becomes clickable and names the blocked path - <b>Force Streaming (Simple Mode blocked)</b>, <b>(Agent Mode blocked)</b> or <b>(Simple + Agent blocked)</b>. Clicking it clears the mark so the next request tries live streaming again.",
+      "translation": "El botón situado debajo de la fila del modelo. Dice <b>Streaming correcto</b> y permanece atenuado mientras no haya nada bloqueado; cuando el proveedor o modelo seleccionado ha fallado con el streaming en directo durante esta sesión de la aplicación, pasa a ser pulsable y nombra la ruta bloqueada: <b>Forzar streaming (modo simple bloqueado)</b>, <b>(modo agente bloqueado)</b> o <b>(modo simple y agente bloqueados)</b>. Al hacer clic se borra la marca para que la siguiente solicitud pruebe de nuevo el streaming en directo.",
+      "context": "td",
+      "hints": {
+        "Streaming OK": [
+          "Streaming correcto"
+        ],
+        "Force Streaming (Simple Mode blocked)": [
+          "Forzar streaming (modo simple bloqueado)"
+        ]
+      }
+    },
+    {
+      "source": "Token Limit",
+      "translation": "Límite de tokens",
+      "context": "td>b"
+    },
+    {
+      "source": "The most tokens one answer may use - thinking counts toward it. <b>Automatic</b> lets the model use its full output capacity. The steps from 8,000 to 128,000 tokens cap the cost of a single answer. Next to the list the page shows what the selected model can write in one answer; a step above that is lowered to the model's maximum. Agent Mode with OpenAI's GPT-5 and GPT-6 models runs on Automatic.",
+      "translation": "Los tokens máximos que puede usar una respuesta; el razonamiento cuenta para el límite. <b>Automático</b> deja que el modelo use toda su capacidad de salida. Los pasos de 8000 a 128 000 tokens limitan el coste de una sola respuesta. Junto a la lista, la página muestra lo que el modelo seleccionado puede escribir en una respuesta; un paso superior a eso se reduce al máximo del modelo. El modo agente con los modelos GPT-5 y GPT-6 de OpenAI funciona en Automático.",
+      "context": "td"
+    },
+    {
+      "source": "Thinking",
+      "translation": "Pensando",
+      "context": "td>b",
+      "hints": {
+        "Thinking": [
+          "Pensando"
+        ]
+      }
+    },
+    {
+      "source": "Enable reasoning for o-series, GPT-5.x and GPT-6 models. These models take no temperature; with tools (Agent Mode) their requests go through OpenAI's Responses API automatically. For Claude, Thinking shows Claude's summarized reasoning live - see <a href=\"#claude\">Claude (Anthropic)</a>.",
+      "translation": "Activa el razonamiento en los modelos de la serie o, GPT-5.x y GPT-6. Estos modelos no admiten temperatura; con herramientas (modo agente), sus solicitudes pasan automáticamente por la API Responses de OpenAI. Con Claude, Pensando muestra en directo el razonamiento resumido de Claude - consulta <a href=\"#claude\">Claude (Anthropic)</a>.",
+      "context": "td"
+    },
+    {
+      "source": "Reasoning Effort",
+      "translation": "Esfuerzo de razonamiento",
+      "context": "td>b"
+    },
+    {
+      "source": "None / Low / Medium / High / Extra High / Max. <b>Max</b> is accepted by GPT-6 (Astra) and by current Claude models; every other model is sent Extra High instead. GPT-6 has no <b>None</b> level - it runs at Low when None is selected, and so do the Claude models that always think.",
+      "translation": "Ninguno / Bajo / Medio / Alto / Muy alto / Máx. <b>Máx.</b> lo aceptan GPT-6 (Astra) y los modelos Claude actuales; a cualquier otro modelo se le envía Muy alto. GPT-6 no tiene el nivel <b>Ninguno</b>: funciona en Bajo cuando se selecciona Ninguno, igual que los modelos Claude que siempre razonan.",
+      "context": "td",
+      "hints": {
+        "None": [
+          "Ninguna",
+          "Ninguno"
+        ]
+      }
+    },
+    {
+      "source": "Live Streaming",
+      "translation": "Streaming en directo",
+      "context": "td>b"
+    },
+    {
+      "source": "Streams both Simple and Agent responses live (text, reasoning summaries, and tool-call arguments) when the provider supports it. Failed paths automatically fall back to non-streaming for the rest of the session.",
+      "translation": "Transmite en directo las respuestas del modo simple y del modo agente (texto, resúmenes de razonamiento y argumentos de las llamadas a herramientas) cuando el proveedor lo permite. Las rutas que fallan vuelven automáticamente al modo sin streaming durante el resto de la sesión.",
+      "context": "td"
+    },
+    {
+      "source": "Prompt Profiles&hellip;",
+      "translation": "Perfiles de prompt&hellip;",
+      "context": "td>b",
+      "hints": {
+        "Prompt Profiles": [
+          "Perfiles de prompt"
+        ]
+      }
+    },
+    {
+      "source": "Open the <a href=\"#prompt-profiles\">Prompt Profiles</a> dialog to attach custom system prompts to specific provider/model combinations, or to write a <a href=\"#tasks\">task</a>.",
+      "translation": "Abre el diálogo <a href=\"#prompt-profiles\">Perfiles de prompt</a> para asociar prompts del sistema personalizados a combinaciones concretas de proveedor y modelo, o para escribir una <a href=\"#tasks\">tarea</a>.",
+      "context": "td"
+    },
+    {
+      "source": "Task",
+      "translation": "Tarea",
+      "context": "td>b"
+    },
+    {
+      "source": "The <a href=\"#tasks\">task</a> MidiPilot and connected MCP clients work by. The same choice is in the input bar of the MidiPilot panel.",
+      "translation": "La <a href=\"#tasks\">tarea</a> con la que trabajan MidiPilot y los clientes MCP conectados. La misma opción está en la barra de entrada del panel de MidiPilot.",
+      "context": "td"
+    },
+    {
+      "source": "Context Range",
+      "translation": "Rango de contexto",
+      "context": "td>b"
+    },
+    {
+      "source": "Measures before/after cursor sent as musical context (0-50)",
+      "translation": "Compases antes y después del cursor enviados como contexto musical (0-50)",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV Mode",
+      "translation": "Modo FFXIV",
+      "context": "td>b"
+    },
+    {
+      "source": "Enable Bard Performance rule enforcement",
+      "translation": "Activa la aplicación de las reglas de la Interpretación de bardo",
+      "context": "td"
+    },
+    {
+      "source": "Agent Max Steps",
+      "translation": "Máx. de pasos del agente",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>Limit steps per request</b> - off by default, so the Agent works until the task is done (<b>Stop</b> ends it at any time). Ticked, the field (1-999) sets after how many steps the Agent asks whether to continue.",
+      "translation": "<b>Limitar pasos por solicitud</b> - desactivado de forma predeterminada, de modo que el agente trabaja hasta terminar la tarea (<b>Detener</b> la termina en cualquier momento). Con la casilla marcada, el campo (1-999) fija tras cuántos pasos el agente pregunta si debe continuar.",
+      "context": "td",
+      "hints": {
+        "Limit steps per request": [
+          "Limitar pasos por solicitud"
+        ],
+        "Stop": [
+          "Detener"
+        ]
+      }
+    },
+    {
+      "source": "AI saves your file",
+      "translation": "La IA guarda tu archivo",
+      "context": "td>b"
+    },
+    {
+      "source": "What happens when MidiPilot or an MCP client saves a document you opened from a MIDI file: <b>Ask each time</b> (default - the AI asks whether to overwrite the file or save a copy, and your answer counts for that tab), <b>Always save a copy</b> (the file stays untouched, the tab continues on the copy) or <b>Always overwrite</b> (the file itself is saved). See <a href=\"midipilot-tools.html#files\">Saving and opening documents</a>.",
+      "translation": "Qué ocurre cuando MidiPilot o un cliente MCP guarda un documento que abriste desde un archivo MIDI: <b>Preguntar cada vez</b> (opción predeterminada: la IA pregunta si debe sobrescribir el archivo o guardar una copia, y tu respuesta vale para esa pestaña), <b>Guardar siempre una copia</b> (el archivo queda intacto y la pestaña continúa con la copia) o <b>Sobrescribir siempre</b> (se guarda el propio archivo). Consulta <a href=\"midipilot-tools.html#files\">Guardar y abrir documentos</a>.",
+      "context": "td",
+      "hints": {
+        "Ask each time": [
+          "Preguntar cada vez"
+        ],
+        "Always save a copy": [
+          "Guardar siempre una copia"
+        ],
+        "Always overwrite": [
+          "Sobrescribir siempre"
+        ]
+      }
+    },
+    {
+      "source": "Test Connection",
+      "translation": "Probar conexión",
+      "context": "td>b",
+      "hints": {
+        "Test Connection": [
+          "Probar conexión"
+        ]
+      }
+    },
+    {
+      "source": "Verify your API key and model work correctly",
+      "translation": "Comprueba que tu clave de API y el modelo funcionan correctamente",
+      "context": "td"
+    },
+    {
+      "source": "The AI saves your file setting with its three choices: Ask each time, Always save a copy, Always overwrite",
+      "translation": "El ajuste La IA guarda tu archivo con sus tres opciones: Preguntar cada vez, Guardar siempre una copia, Sobrescribir siempre",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "AI saves your file - how MidiPilot and MCP clients save a MIDI file you opened",
+      "translation": "La IA guarda tu archivo: cómo guardan MidiPilot y los clientes MCP un archivo MIDI que abriste",
+      "context": "div"
+    },
+    {
+      "source": "Model Refresh &amp; Favorites",
+      "translation": "Actualización de modelos y favoritos",
+      "context": "h3"
+    },
+    {
+      "source": "MidiEditor AI can fetch provider model lists directly instead of relying on a fixed dropdown. The refresh button is available both in <b>Settings &rarr; MidiPilot AI</b> and in the MidiPilot footer, so you can update models without leaving the chat panel. Refreshed models are cached for seven days and used for context-window estimates.",
+      "translation": "MidiEditor AI puede obtener las listas de modelos directamente de los proveedores en lugar de depender de un desplegable fijo. El botón de actualizar está disponible tanto en <b>Configuración &rarr; MidiPilot AI</b> como en el pie de MidiPilot, así que puedes actualizar los modelos sin salir del panel de chat. Los modelos actualizados se guardan en caché durante siete días y se usan para estimar la ventana de contexto.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "Refreshing provider model list",
+      "translation": "Actualización de la lista de modelos del proveedor",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Model favorites dialog",
+      "translation": "Diálogo de favoritos de modelos",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Refresh provider models, then keep the dropdown focused with per-provider favourites",
+      "translation": "Actualiza los modelos del proveedor y mantén el desplegable enfocado con favoritos por proveedor",
+      "context": "div"
+    },
+    {
+      "source": "When the footer refresh completes, MidiPilot reports the result in the chat/status area so you know whether the cache was updated or the provider rejected the request.",
+      "translation": "Cuando termina la actualización desde el pie, MidiPilot informa del resultado en el chat o en la zona de estado para que sepas si se actualizó la caché o si el proveedor rechazó la solicitud.",
+      "context": "p"
+    },
+    {
+      "source": "Model update status in MidiPilot chat",
+      "translation": "Estado de la actualización de modelos en el chat de MidiPilot",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Model update feedback after a successful refresh",
+      "translation": "Respuesta sobre la actualización de modelos tras una actualización correcta",
+      "context": "div"
+    },
+    {
+      "source": "If a model fails live streaming but still works without streaming, MidiPilot retries automatically and marks that model with a warning icon for the current app session. The mark is <b>scoped per mode</b> - Simple Mode (no tools) and Agent Mode (with tools) are tracked independently, because some models support live streaming in only one of the two paths. The dropdown shows which mode is blocked: <code>&#x26A0; &lt;model&gt; (Simple)</code>, <code>(Agent)</code>, or <code>(Simple+Agent)</code>. Use the <b>Force Streaming</b> button to clear the temporary mark after switching providers, updating the model, or testing a fixed endpoint.",
+      "translation": "Si un modelo falla con el streaming en directo pero sigue funcionando sin streaming, MidiPilot reintenta automáticamente y marca ese modelo con un icono de advertencia durante la sesión actual de la aplicación. La marca <b>se aplica por modo</b>: el modo simple (sin herramientas) y el modo agente (con herramientas) se registran de forma independiente, porque algunos modelos admiten el streaming en directo solo en una de las dos rutas. El desplegable muestra qué modo está bloqueado: <code>&#x26A0; &lt;model&gt; (Simple)</code>, <code>(Agent)</code> o <code>(Simple+Agent)</code>. Usa el botón <b>Forzar streaming</b> para borrar la marca temporal después de cambiar de proveedor, actualizar el modelo o probar un punto de conexión fijo.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Capability-aware error handling</b> - if the active provider returns HTTP&nbsp;404 with <i>&ldquo;No endpoints found that support tool use&rdquo;</i> (or any equivalent &ldquo;tools not supported&rdquo; error), MidiPilot stops retrying immediately, posts a clear <i>&ldquo;Model does not support tool calling - pick a different model in Settings &rarr; AI, or switch to Simple mode for this request&rdquo;</i> bubble, and remembers the flag per <code>provider:model</code>. Picking a different model re-enables Agent Mode straight away. The flag is remembered between sessions and clears itself again in three ways: it expires a week after it was set, an Agent request that does come back with tool calls clears it at once, and <b>Retry tool support for this model</b> in the &#x2699; gear menu of the MidiPilot footer clears it on the spot for the model currently selected.",
+      "translation": "<b>Gestión de errores según la capacidad</b> - si el proveedor activo devuelve HTTP&nbsp;404 con <i>&ldquo;No endpoints found that support tool use&rdquo;</i> (o cualquier error equivalente de &ldquo;herramientas no compatibles&rdquo;), MidiPilot deja de reintentar de inmediato, publica una burbuja clara con <i>&ldquo;El modelo no admite llamadas a herramientas: elige otro modelo en Configuración &rarr; IA o cambia al modo simple para esta solicitud&rdquo;</i> y recuerda la marca por <code>provider:model</code>. Al elegir otro modelo, el modo agente se reactiva al instante. La marca se conserva entre sesiones y se borra sola de tres maneras: caduca una semana después de ponerse, una solicitud del agente que sí devuelve llamadas a herramientas la borra al momento, y <b>Reintentar la compatibilidad con herramientas para este modelo</b> en el menú del engranaje &#x2699; del pie de MidiPilot la borra en el acto para el modelo seleccionado en ese momento.",
+      "context": "p",
+      "hints": {
+        "Retry tool support for this model": [
+          "Reintentar la compatibilidad con herramientas para este modelo"
+        ]
+      }
+    },
+    {
+      "source": "Supported Providers",
+      "translation": "Proveedores compatibles",
+      "context": "h2"
+    },
+    {
+      "source": "Free Tier",
+      "translation": "Nivel gratuito",
+      "context": "th"
+    },
+    {
+      "source": "api.openai.com/v1",
+      "translation": "api.openai.com/v1",
+      "context": "td"
+    },
+    {
+      "source": "Get API Key &rarr;",
+      "translation": "Conseguir clave de API &rarr;",
+      "context": "td>a"
+    },
+    {
+      "source": "Limited",
+      "translation": "Limitado",
+      "context": "td"
+    },
+    {
+      "source": "OpenAI - ChatGPT plan",
+      "translation": "OpenAI - suscripción de ChatGPT",
+      "context": "td>b>a"
+    },
+    {
+      "source": "api.openai.com/v1 (fixed)",
+      "translation": "api.openai.com/v1 (fija)",
+      "context": "td"
+    },
+    {
+      "source": "None - <b>Continue with ChatGPT</b> signs in with your ChatGPT account",
+      "translation": "Ninguna: <b>Continuar con ChatGPT</b> inicia sesión con tu cuenta de ChatGPT",
+      "context": "td",
+      "hints": {
+        "Continue with ChatGPT": [
+          "Continuar con ChatGPT"
+        ]
+      }
+    },
+    {
+      "source": "Uses your ChatGPT plan's usage",
+      "translation": "Usa el uso de tu suscripción de ChatGPT",
+      "context": "td"
+    },
+    {
+      "source": "OpenRouter",
+      "translation": "OpenRouter",
+      "context": "td>b",
+      "hints": {
+        "OpenRouter": [
+          "OpenRouter"
+        ]
+      }
+    },
+    {
+      "source": "openrouter.ai/api/v1",
+      "translation": "openrouter.ai/api/v1",
+      "context": "td"
+    },
+    {
+      "source": "Free models available",
+      "translation": "Hay modelos gratuitos",
+      "context": "td"
+    },
+    {
+      "source": "Google Gemini",
+      "translation": "Google Gemini",
+      "context": "td>b"
+    },
+    {
+      "source": "generativelanguage.googleapis.com/v1beta/openai",
+      "translation": "generativelanguage.googleapis.com/v1beta/openai",
+      "context": "td"
+    },
+    {
+      "source": "15 RPM, 1M TPM",
+      "translation": "15 RPM, 1M TPM",
+      "context": "td"
+    },
+    {
+      "source": "Anthropic Claude",
+      "translation": "Anthropic Claude",
+      "context": "td>b>a"
+    },
+    {
+      "source": "api.anthropic.com/v1",
+      "translation": "api.anthropic.com/v1",
+      "context": "td"
+    },
+    {
+      "source": "Monthly API credits with a Claude Max or Team plan",
+      "translation": "Créditos mensuales de API con un plan Claude Max o Team",
+      "context": "td"
+    },
+    {
+      "source": "Ollama (local)",
+      "translation": "Ollama (local)",
+      "context": "td>b",
+      "hints": {
+        "Ollama (local)": [
+          "Ollama (local)"
+        ]
+      }
+    },
+    {
+      "source": "localhost:11434/v1",
+      "translation": "localhost:11434/v1",
+      "context": "td"
+    },
+    {
+      "source": "None - runs on your PC",
+      "translation": "Ninguna: se ejecuta en tu PC",
+      "context": "td"
+    },
+    {
+      "source": "Free &amp; unlimited",
+      "translation": "Gratuito e ilimitado",
+      "context": "td"
+    },
+    {
+      "source": "Hugging Face",
+      "translation": "Hugging Face",
+      "context": "td>b>a, h3"
+    },
+    {
+      "source": "router.huggingface.co/v1",
+      "translation": "router.huggingface.co/v1",
+      "context": "td"
+    },
+    {
+      "source": "<a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">Get access token &rarr;</a> (Inference Providers permission)",
+      "translation": "<a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">Conseguir token de acceso &rarr;</a> (permiso Inference Providers)",
+      "context": "td"
+    },
+    {
+      "source": "Free monthly credits",
+      "translation": "Créditos mensuales gratuitos",
+      "context": "td"
+    },
+    {
+      "source": "Custom",
+      "translation": "Personalizado",
+      "context": "td>b",
+      "hints": {
+        "Custom": [
+          "Personalizado"
+        ]
+      }
+    },
+    {
+      "source": "User-specified",
+      "translation": "Definido por el usuario",
+      "context": "td"
+    },
+    {
+      "source": "User-specified - none when the URL points at this machine",
+      "translation": "Definida por el usuario; ninguna cuando la URL apunta a este equipo",
+      "context": "td"
+    },
+    {
+      "source": "Varies",
+      "translation": "Variable",
+      "context": "td"
+    },
+    {
+      "source": "The base URLs above are what the provider entries fill in for you. <b>Ollama (local)</b> and <b>Custom</b> leave the field open for editing, so a local server on another host or port and any OpenAI-compatible endpoint can be typed in. Each provider remembers its own API key, so switching back and forth between two cloud providers does not make you paste a key again.",
+      "translation": "Las URL base de arriba son las que rellenan por ti las entradas de proveedor. <b>Ollama (local)</b> y <b>Personalizado</b> dejan el campo abierto a edición, de modo que se puede escribir un servidor local en otro host o puerto y cualquier punto de conexión compatible con OpenAI. Cada proveedor recuerda su propia clave de API, así que alternar entre dos proveedores en la nube no te obliga a pegar una clave de nuevo.",
+      "context": "p",
+      "hints": {
+        "Ollama (local)": [
+          "Ollama (local)"
+        ],
+        "Custom": [
+          "Personalizado"
+        ]
+      }
+    },
+    {
+      "source": "Claude (Anthropic)",
+      "translation": "Claude (Anthropic)",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Anthropic Claude</b> talks to Claude through Anthropic's own Messages API, in Simple and in Agent Mode. Pick it as the provider, paste an API key from the <a href=\"https://platform.claude.com/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">Claude Console</a> and choose a model - <b>&#x1F504; Refresh</b> lists every Claude model the key can use. A Claude <b>Max</b> or <b>Team</b> plan includes monthly API credits: link a Console organization to the plan on claude.ai (<b>Settings &rarr; Billing</b>), and the keys of that organization use them (<a href=\"https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers\" target=\"_blank\" rel=\"noopener noreferrer\">how the credits work</a>).",
+      "translation": "<b>Anthropic Claude</b> habla con Claude a través de la propia API Messages de Anthropic, en el modo simple y en el modo agente. Elígelo como proveedor, pega una clave de API de la <a href=\"https://platform.claude.com/settings/keys\" target=\"_blank\" rel=\"noopener noreferrer\">Claude Console</a> y elige un modelo; <b>&#x1F504; Actualizar</b> enumera todos los modelos Claude que puede usar la clave. Un plan Claude <b>Max</b> o <b>Team</b> incluye créditos mensuales de API: vincula una organización de la Console al plan en claude.ai (<b>Configuración &rarr; Facturación</b>) y las claves de esa organización los usan (<a href=\"https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers\" target=\"_blank\" rel=\"noopener noreferrer\">cómo funcionan los créditos</a>).",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ]
+      }
+    },
+    {
+      "source": "<b>Thinking and effort</b> - with <b>Thinking</b> on, MidiPilot shows Claude's summarized reasoning live and sends the selected <b>Reasoning Effort</b>. With Thinking off or effort <b>None</b>, the models that always think (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable) run at Low effort and the others do not think. A level a model does not have is sent as the next lower one.",
+      "translation": "<b>Razonamiento y esfuerzo</b> - con <b>Pensando</b> activado, MidiPilot muestra en directo el razonamiento resumido de Claude y envía el <b>Esfuerzo de razonamiento</b> seleccionado. Con Pensando desactivado o con esfuerzo <b>Ninguno</b>, los modelos que siempre razonan (Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable) funcionan con esfuerzo Bajo y los demás no razonan. Un nivel que un modelo no tiene se envía como el inmediatamente inferior.",
+      "context": "li",
+      "hints": {
+        "Thinking": [
+          "Pensando"
+        ],
+        "None": [
+          "Ninguna",
+          "Ninguno"
+        ]
+      }
+    },
+    {
+      "source": "<b>Prompt caching</b> - the tool list, the system prompt and the conversation so far are cached, so each step of an Agent run pays the full price only for what it adds. The token counter's prompt count includes the cached part.",
+      "translation": "<b>Caché de prompts</b> - la lista de herramientas, el prompt del sistema y la conversación hasta el momento se guardan en caché, de modo que cada paso de una ejecución del agente paga el precio completo solo por lo que añade. El recuento de prompt del contador de tokens incluye la parte en caché.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Live streaming</b> - text, reasoning summaries and tool-call arguments appear as Claude writes them.",
+      "translation": "<b>Streaming en directo</b> - el texto, los resúmenes de razonamiento y los argumentos de las llamadas a herramientas aparecen a medida que Claude los escribe.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Declined requests</b> - when a safety check of Opus 5.5, Sonnet 5.5 or Fable declines a request, Anthropic answers it with another Claude model instead. A request no model answers is reported in the chat together with its category.",
+      "translation": "<b>Solicitudes rechazadas</b> - cuando una comprobación de seguridad de Opus 5.5, Sonnet 5.5 o Fable rechaza una solicitud, Anthropic la responde con otro modelo Claude. Una solicitud que ningún modelo responde se notifica en el chat junto con su categoría.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Attachments</b> - images go to Claude as images, PDFs as documents.",
+      "translation": "<b>Adjuntos</b> - las imágenes llegan a Claude como imágenes y los PDF como documentos.",
+      "context": "li"
+    },
+    {
+      "source": "ChatGPT plan (Continue with ChatGPT)",
+      "translation": "Suscripción de ChatGPT (Continuar con ChatGPT)",
+      "context": "h3"
+    },
+    {
+      "source": "If you have a ChatGPT plan, MidiPilot can use it instead of an OpenAI API key. You sign in with your ChatGPT account once, and MidiPilot's requests then count toward your plan's usage rather than being billed to an API account. The requests go to OpenAI's own API, in Simple and in Agent Mode.",
+      "translation": "Si tienes una suscripción de ChatGPT, MidiPilot puede usarla en lugar de una clave de API de OpenAI. Inicias sesión una vez con tu cuenta de ChatGPT y, a partir de ahí, las solicitudes de MidiPilot cuentan para el uso de tu suscripción en lugar de facturarse a una cuenta de API. Las solicitudes van a la propia API de OpenAI, en el modo simple y en el modo agente.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Who can use it</b> - OpenAI offers plan usage to apps like MidiEditor AI as a preview. It is available for ChatGPT Plus and Pro, and according to OpenAI's help pages also for Go and Business. In a Business workspace the admin decides whether apps may use the plan. An account that can't use its plan here is told so after signing in, with the option to use an API key instead.",
+      "translation": "<b>Quién puede usarla</b> - OpenAI ofrece el uso de la suscripción a aplicaciones como MidiEditor AI como vista previa. Está disponible para ChatGPT Plus y Pro y, según las páginas de ayuda de OpenAI, también para Go y Business. En un espacio de trabajo Business, el administrador decide si las aplicaciones pueden usar la suscripción. A una cuenta que no puede usar aquí su suscripción se le informa de ello tras iniciar sesión, con la opción de usar una clave de API en su lugar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Where</b> - on Windows and macOS. On macOS the sign-in is kept only while MidiEditor AI runs, so you sign in again after restarting it.",
+      "translation": "<b>Dónde</b> - en Windows y macOS. En macOS el inicio de sesión se conserva solo mientras MidiEditor AI se está ejecutando, así que tendrás que iniciar sesión de nuevo tras reiniciarlo.",
+      "context": "li"
+    },
+    {
+      "source": "Switching between the plan and the API key",
+      "translation": "Alternar entre la suscripción y la clave de API",
+      "context": "h4"
+    },
+    {
+      "source": "OpenAI is one entry in the provider list. With OpenAI selected, the <b>Use:</b> row in <b>Settings &rarr; MidiPilot AI</b> switches between <b>ChatGPT plan</b> and <b>API key</b>, and the MidiPilot footer has the same switch next to the provider list. Both can be set up at once: your API key stays stored while the plan is in use, and the plan stays signed in while you use the key. A switch applies to your next request - never to a request or Agent run that is already running, which is why the switch is locked while one runs.",
+      "translation": "OpenAI es una entrada de la lista de proveedores. Con OpenAI seleccionado, la fila <b>Usar:</b> de <b>Configuración &rarr; MidiPilot AI</b> alterna entre <b>Suscripción de ChatGPT</b> y <b>Clave de API</b>, y el pie de MidiPilot tiene el mismo conmutador junto a la lista de proveedores. Se pueden configurar ambas a la vez: tu clave de API sigue guardada mientras se usa la suscripción, y la suscripción sigue con la sesión iniciada mientras usas la clave. Un cambio se aplica a tu siguiente solicitud, nunca a una solicitud o ejecución del agente que ya esté en curso, y por eso el conmutador se bloquea mientras hay una en marcha.",
+      "context": "p",
+      "hints": {
+        "Use:": [
+          "Usar:"
+        ],
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ],
+        "API key": [
+          "Clave de API"
+        ]
+      }
+    },
+    {
+      "source": "Choosing <b>ChatGPT plan</b> in the footer while you are not signed in opens Settings at the account card instead; choosing <b>API key</b> without a stored key opens Settings at the key field. The footer only switches once the mode it switches to can work.",
+      "translation": "Si eliges <b>Suscripción de ChatGPT</b> en el pie sin haber iniciado sesión, se abre Configuración en la tarjeta de cuenta; si eliges <b>Clave de API</b> sin una clave guardada, se abre Configuración en el campo de la clave. El pie solo cambia cuando el modo al que cambia puede funcionar.",
+      "context": "p",
+      "hints": {
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ],
+        "API key": [
+          "Clave de API"
+        ]
+      }
+    },
+    {
+      "source": "The MidiPilot footer always shows how the next request is paid for: <b>Using ChatGPT plan</b> with a <b>Manage usage</b> link, or <b>Using API key</b> (<b>Local endpoint</b> for Ollama and other servers that need no key). It reads <b>ChatGPT sign-in needed</b> with a <b>Sign in</b> link when the plan is selected but not signed in, and <b>ChatGPT plan limit reached</b> after the limit was hit.",
+      "translation": "El pie de MidiPilot muestra siempre cómo se paga la siguiente solicitud: <b>Usando la suscripción de ChatGPT</b> con un enlace <b>Gestionar el uso</b>, o <b>Usando la clave de API</b> (<b>Punto de conexión local</b> para Ollama y otros servidores que no necesitan clave). Dice <b>Se necesita iniciar sesión en ChatGPT</b> con un enlace <b>Iniciar sesión</b> cuando la suscripción está seleccionada pero no se ha iniciado sesión, y <b>Límite de la suscripción de ChatGPT alcanzado</b> cuando se alcanzó el límite.",
+      "context": "p",
+      "hints": {
+        "Manage usage": [
+          "Gestionar el uso"
+        ],
+        "Using API key": [
+          "Usando la clave de API"
+        ],
+        "Local endpoint": [
+          "Punto de conexión local"
+        ]
+      }
+    },
+    {
+      "source": "The MidiPilot footer with Using ChatGPT plan and a Manage usage link, the provider OpenAI, the switch set to ChatGPT plan and a plan model",
+      "translation": "El pie de MidiPilot con Usando la suscripción de ChatGPT y un enlace Gestionar el uso, el proveedor OpenAI, el conmutador en Suscripción de ChatGPT y un modelo de la suscripción",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The footer: the indicator says how the next request is paid for, the switch next to the provider chooses ChatGPT plan or API key.",
+      "translation": "El pie: el indicador dice cómo se paga la siguiente solicitud y el conmutador junto al proveedor elige Suscripción de ChatGPT o Clave de API.",
+      "context": "p"
+    },
+    {
+      "source": "A <a href=\"#presets\">per-file AI preset</a> stores only \"OpenAI\" for both modes. Opening a file with a preset keeps the mode you chose, so a shared file can never move you from your plan to your API key or back. A ChatGPT sign-in can't be saved as a <a href=\"#provider-profiles\">provider profile</a>.",
+      "translation": "Un <a href=\"#presets\">preajuste de IA por archivo</a> guarda solo “OpenAI” para ambos modos. Al abrir un archivo con un preajuste se conserva el modo que elegiste, de modo que un archivo compartido nunca puede pasarte de tu suscripción a tu clave de API ni al revés. Un inicio de sesión de ChatGPT no se puede guardar como <a href=\"#provider-profiles\">perfil de proveedor</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Signing in and the account card",
+      "translation": "Iniciar sesión y la tarjeta de cuenta",
+      "context": "h4"
+    },
+    {
+      "source": "With <b>ChatGPT plan</b> selected, the Base URL and API Key rows are replaced by the account card.",
+      "translation": "Con <b>Suscripción de ChatGPT</b> seleccionada, las filas URL base y Clave de API se sustituyen por la tarjeta de cuenta.",
+      "context": "p",
+      "hints": {
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ]
+      }
+    },
+    {
+      "source": "Settings - MidiPilot AI with the provider OpenAI, Use set to ChatGPT plan and the account card with the Continue with ChatGPT button",
+      "translation": "Configuración - MidiPilot AI con el proveedor OpenAI, Usar en Suscripción de ChatGPT y la tarjeta de cuenta con el botón Continuar con ChatGPT",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; MidiPilot AI: OpenAI with <b>ChatGPT plan</b> selected, before signing in.",
+      "translation": "Configuración &rarr; MidiPilot AI: OpenAI con <b>Suscripción de ChatGPT</b> seleccionada, antes de iniciar sesión.",
+      "context": "p",
+      "hints": {
+        "ChatGPT plan": [
+          "Suscripción de ChatGPT"
+        ]
+      }
+    },
+    {
+      "source": "Click <b>Continue with ChatGPT</b>. Your browser opens OpenAI's sign-in page (in your browser's language), and the card shows <b>Waiting for your browser...</b> with <b>Cancel</b> and a link to open the sign-in page again.",
+      "translation": "Haz clic en <b>Continuar con ChatGPT</b>. El navegador abre la página de inicio de sesión de OpenAI (en el idioma de tu navegador) y la tarjeta muestra <b>Esperando al navegador...</b> con <b>Cancelar</b> y un enlace para abrir de nuevo la página de inicio de sesión.",
+      "context": "li",
+      "hints": {
+        "Continue with ChatGPT": [
+          "Continuar con ChatGPT"
+        ],
+        "Cancel": [
+          "Cancelar"
+        ]
+      }
+    },
+    {
+      "source": "Choose the ChatGPT account to use - or sign in to ChatGPT first if your browser isn't signed in.",
+      "translation": "Elige la cuenta de ChatGPT que quieres usar, o inicia sesión primero en ChatGPT si tu navegador no tiene la sesión iniciada.",
+      "context": "li"
+    },
+    {
+      "source": "OpenAI shows what MidiEditor AI gets: your identity (name and email) and the use of your ChatGPT plan's usage. Confirm with <b>Continue</b>.",
+      "translation": "OpenAI muestra lo que obtiene MidiEditor AI: tu identidad (nombre y correo electrónico) y el uso de tu suscripción de ChatGPT. Confirma con <b>Continuar</b>.",
+      "context": "li",
+      "hints": {
+        "Continue": [
+          "Continuar"
+        ]
+      }
+    },
+    {
+      "source": "The browser tab tells you to return to MidiEditor AI, where the card now shows your account. The first time you sign in, OpenAI's short welcome note is shown once.",
+      "translation": "La pestaña del navegador te indica que vuelvas a MidiEditor AI, donde la tarjeta ya muestra tu cuenta. La primera vez que inicias sesión, se muestra una vez la breve nota de bienvenida de OpenAI.",
+      "context": "li"
+    },
+    {
+      "source": "OpenAI's page Sign in to MidiEditor AI with ChatGPT, listing the ChatGPT accounts to choose from",
+      "translation": "La página de OpenAI Inicia sesión en MidiEditor AI con ChatGPT, con la lista de cuentas de ChatGPT entre las que elegir",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "OpenAI's page Connect MidiEditor AI with ChatGPT, asking for the identity and the ChatGPT plan, with Continue and Cancel",
+      "translation": "La página de OpenAI Conecta MidiEditor AI con ChatGPT, que pide la identidad y la suscripción de ChatGPT, con Continuar y Cancelar",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "OpenAI's pages in the browser: choosing the account, then allowing MidiEditor AI your identity and the use of your plan (name and email replaced).",
+      "translation": "Las páginas de OpenAI en el navegador: elegir la cuenta y luego permitir a MidiEditor AI tu identidad y el uso de tu suscripción (nombre y correo sustituidos).",
+      "context": "p"
+    },
+    {
+      "source": "The account card while waiting for the browser, with Cancel and Open the sign-in page again",
+      "translation": "La tarjeta de cuenta mientras espera al navegador, con Cancelar y Abrir de nuevo la página de inicio de sesión",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The one-time note You're using your ChatGPT plan, with Manage usage and Got it",
+      "translation": "La nota única Estás usando tu suscripción de ChatGPT, con Gestionar el uso y Entendido",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "While the browser is open, and the welcome note after the first sign-in.",
+      "translation": "Mientras el navegador está abierto, y la nota de bienvenida tras el primer inicio de sesión.",
+      "context": "p"
+    },
+    {
+      "source": "The browser page after the sign-in: You can close this tab and return to MidiEditor AI",
+      "translation": "La página del navegador tras iniciar sesión: Puedes cerrar esta pestaña y volver a MidiEditor AI",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The last page in the browser - MidiEditor AI takes over from here.",
+      "translation": "La última página en el navegador: a partir de aquí MidiEditor AI toma el relevo.",
+      "context": "p"
+    },
+    {
+      "source": "Card actions take effect immediately - <b>Cancel</b> on the Settings dialog does not undo a sign-in or a sign-out.",
+      "translation": "Las acciones de la tarjeta surten efecto de inmediato: <b>Cancelar</b> en el diálogo de configuración no deshace un inicio ni un cierre de sesión.",
+      "context": "p",
+      "hints": {
+        "Cancel": [
+          "Cancelar"
+        ]
+      }
+    },
+    {
+      "source": "The account card signed in: name and email, Plan usage granted, the plan models, the requests and tokens MidiEditor AI used today and this week, Manage usage, Use another account and Sign out",
+      "translation": "La tarjeta de cuenta con la sesión iniciada: nombre y correo, uso de la suscripción concedido, los modelos de la suscripción, las solicitudes y los tokens que MidiEditor AI usó hoy y esta semana, Gestionar el uso, Usar otra cuenta y Cerrar sesión",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Signed in (name and email replaced): plan access, the plan&rsquo;s models and this app&rsquo;s own counts.",
+      "translation": "Con la sesión iniciada (nombre y correo sustituidos): acceso a la suscripción, los modelos de la suscripción y los recuentos propios de la aplicación.",
+      "context": "p"
+    },
+    {
+      "source": "Once signed in, the card shows:",
+      "translation": "Una vez iniciada la sesión, la tarjeta muestra:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Your account</b> - your name, and your email address when ChatGPT has verified it.",
+      "translation": "<b>Tu cuenta</b> - tu nombre y tu correo electrónico cuando ChatGPT lo ha verificado.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Plan usage</b> - <b>granted</b>, or <b>not granted</b> with a <b>Grant access</b> button that asks for the permission again. MidiPilot uses the plan only when this permission was granted.",
+      "translation": "<b>Uso de la suscripción</b> - <b>concedido</b>, o <b>no concedido</b> con un botón <b>Conceder acceso</b> que vuelve a pedir el permiso. MidiPilot usa la suscripción solo cuando se concedió este permiso.",
+      "context": "li",
+      "hints": {
+        "Grant access": [
+          "Conceder acceso"
+        ]
+      }
+    },
+    {
+      "source": "<b>Models</b> - the models your plan offers, loaded from your account, with a refresh button. The model list in Settings and in the footer shows exactly these models.",
+      "translation": "<b>Modelos</b> - los modelos que ofrece tu suscripción, cargados desde tu cuenta, con un botón de actualizar. La lista de modelos de Configuración y del pie muestra exactamente estos modelos.",
+      "context": "li",
+      "hints": {
+        "Models": [
+          "Modelos"
+        ]
+      }
+    },
+    {
+      "source": "<b>Used by MidiEditor AI on this computer</b> - how many requests and tokens MidiEditor AI itself sent on your plan today and this week. These are this app's own counts on this computer, kept locally and approximate - not your plan's limits and not what is left of them.",
+      "translation": "<b>Usado por MidiEditor AI en este equipo</b> - cuántas solicitudes y tokens envió MidiEditor AI con tu suscripción hoy y esta semana. Son recuentos propios de la aplicación en este equipo, guardados en local y aproximados: no son los límites de tu suscripción ni lo que queda de ellos.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Manage usage</b> - opens ChatGPT's usage settings in your browser. OpenAI gives apps no figures about your plan's usage or limits, so MidiEditor AI can't show them; that page is where you see your usage and can set a limit for this app.",
+      "translation": "<b>Gestionar el uso</b> - abre en el navegador la configuración de uso de ChatGPT. OpenAI no da a las aplicaciones cifras sobre el uso ni los límites de tu suscripción, así que MidiEditor AI no puede mostrarlas; en esa página ves tu uso y puedes fijar un límite para esta aplicación.",
+      "context": "li",
+      "hints": {
+        "Manage usage": [
+          "Gestionar el uso"
+        ]
+      }
+    },
+    {
+      "source": "<b>Use another account</b> - signs in with a different ChatGPT account.",
+      "translation": "<b>Usar otra cuenta</b> - inicia sesión con una cuenta de ChatGPT distinta.",
+      "context": "li",
+      "hints": {
+        "Use another account": [
+          "Usar otra cuenta"
+        ]
+      }
+    },
+    {
+      "source": "<b>Sign out</b> - see below.",
+      "translation": "<b>Cerrar sesión</b> - consulta más abajo.",
+      "context": "li",
+      "hints": {
+        "Sign out": [
+          "Cerrar sesión"
+        ]
+      }
+    },
+    {
+      "source": "<b>Test Connection</b> checks the sign-in by loading your plan's model list, which uses none of your plan's usage. The <b>Token Limit</b> setting is not used with the ChatGPT plan, and live streaming is always on for it.",
+      "translation": "<b>Probar conexión</b> comprueba el inicio de sesión cargando la lista de modelos de tu suscripción, lo cual no consume nada del uso de tu suscripción. El ajuste <b>Límite de tokens</b> no se usa con la suscripción de ChatGPT, y el streaming en directo está siempre activado.",
+      "context": "p",
+      "hints": {
+        "Test Connection": [
+          "Probar conexión"
+        ]
+      }
+    },
+    {
+      "source": "When the plan's usage runs out",
+      "translation": "Cuando se agota el uso de la suscripción",
+      "context": "h4"
+    },
+    {
+      "source": "When your plan's usage for MidiEditor AI is used up for now, the request stops with a message in the chat: <b>Manage usage</b> opens ChatGPT's usage page. If an OpenAI API key is stored, <b>Use API key instead</b> switches MidiPilot to that key for your next request and says so in the chat - the request that hit the limit is not sent again, and nothing is switched without that click. Without a stored key, <b>Add an API key...</b> opens Settings. <b>Try plan again</b> lets your next request use the plan again. MidiPilot does not guess when the limit resets; ChatGPT's usage page shows it.",
+      "translation": "Cuando el uso de tu suscripción para MidiEditor AI se agota por ahora, la solicitud se detiene con un mensaje en el chat: <b>Gestionar el uso</b> abre la página de uso de ChatGPT. Si hay una clave de API de OpenAI guardada, <b>Usar la clave de API en su lugar</b> cambia MidiPilot a esa clave para tu siguiente solicitud y lo indica en el chat; la solicitud que alcanzó el límite no se vuelve a enviar y no se cambia nada sin ese clic. Sin una clave guardada, <b>Añadir una clave de API...</b> abre Configuración. <b>Reintentar con la suscripción</b> permite que tu siguiente solicitud vuelva a usar la suscripción. MidiPilot no adivina cuándo se restablece el límite; la página de uso de ChatGPT lo muestra.",
+      "context": "p",
+      "hints": {
+        "Manage usage": [
+          "Gestionar el uso"
+        ],
+        "Use API key instead": [
+          "Usar la clave de API en su lugar"
+        ],
+        "Add an API key": [
+          "Añadir una clave de API"
+        ],
+        "Try plan again": [
+          "Reintentar con la suscripción"
+        ]
+      }
+    },
+    {
+      "source": "If the account or workspace can't use its plan here, the chat says so and offers the same choices except trying again. If the sign-in has expired - for example after you disconnected MidiEditor AI in your ChatGPT settings - the chat asks you to sign in again, and <b>Sign in again</b> opens the account card. A model or attachment the plan doesn't support is named in the error message, so you can pick another model or remove the attachment.",
+      "translation": "Si la cuenta o el espacio de trabajo no puede usar aquí su suscripción, el chat lo dice y ofrece las mismas opciones salvo reintentar. Si el inicio de sesión ha caducado (por ejemplo, después de desconectar MidiEditor AI en la configuración de ChatGPT), el chat te pide que inicies sesión de nuevo, y <b>Iniciar sesión de nuevo</b> abre la tarjeta de cuenta. Un modelo o adjunto que la suscripción no admite se nombra en el mensaje de error, para que puedas elegir otro modelo o quitar el adjunto.",
+      "context": "p",
+      "hints": {
+        "Sign in again": [
+          "Iniciar sesión de nuevo"
+        ]
+      }
+    },
+    {
+      "source": "Signing out",
+      "translation": "Cerrar sesión",
+      "context": "h4"
+    },
+    {
+      "source": "<b>Sign out</b> asks for confirmation, stops every request that is running on the plan (MidiPilot and the Song Plan alike), tells OpenAI to end the session and deletes the sign-in from this computer. If OpenAI can't be reached, the sign-in is still removed from this computer and the card tells you how to disconnect MidiEditor AI in your ChatGPT settings to be sure.",
+      "translation": "<b>Cerrar sesión</b> pide confirmación, detiene todas las solicitudes que se ejecutan con la suscripción (tanto las de MidiPilot como las de Song Plan), indica a OpenAI que finalice la sesión y elimina el inicio de sesión de este equipo. Si no se puede contactar con OpenAI, el inicio de sesión se quita igualmente de este equipo y la tarjeta te explica cómo desconectar MidiEditor AI en la configuración de ChatGPT para estar seguro.",
+      "context": "p",
+      "hints": {
+        "Sign out": [
+          "Cerrar sesión"
+        ]
+      }
+    },
+    {
+      "source": "Security",
+      "translation": "Seguridad",
+      "context": "h4"
+    },
+    {
+      "source": "MidiEditor AI never sees your ChatGPT password: you sign in on ChatGPT's own page in your browser, which hands the sign-in back to MidiEditor AI on this computer only.",
+      "translation": "MidiEditor AI nunca ve tu contraseña de ChatGPT: inicias sesión en la propia página de ChatGPT en tu navegador, que devuelve el inicio de sesión a MidiEditor AI solo en este equipo.",
+      "context": "li"
+    },
+    {
+      "source": "On Windows the sign-in is stored encrypted with Windows' data protection (DPAPI) for your Windows user account, in your own user profile - not in the program folder, so a copied or shared program folder never carries it. Another user or another computer can't read it; a portable copy keeps it next to the program, and on another computer you simply sign in again. On macOS it is kept in memory only.",
+      "translation": "En Windows el inicio de sesión se guarda cifrado con la protección de datos de Windows (DPAPI) para tu cuenta de usuario de Windows, en tu propio perfil de usuario y no en la carpeta del programa, de modo que una carpeta de programa copiada o compartida nunca lo lleva consigo. Otro usuario u otro equipo no puede leerlo; una copia portátil lo conserva junto al programa y en otro equipo simplemente inicias sesión de nuevo. En macOS solo se mantiene en memoria.",
+      "context": "li"
+    },
+    {
+      "source": "The sign-in tokens are never written to the settings, the <a href=\"#api-log\">API log</a>, error messages or any other log, and they are only ever sent to OpenAI.",
+      "translation": "Los tokens de inicio de sesión nunca se escriben en la configuración, en el <a href=\"#api-log\">registro de la API</a>, en los mensajes de error ni en ningún otro registro, y solo se envían a OpenAI.",
+      "context": "li"
+    },
+    {
+      "source": "Provider profiles (saved endpoints)",
+      "translation": "Perfiles de proveedor (puntos de conexión guardados)",
+      "context": "h3"
+    },
+    {
+      "source": "A provider profile is a named connection: <b>provider</b>, <b>base URL</b>, <b>API key</b> and <b>model</b> stored together under a name you choose. Picking a profile sets all four at once, so several endpoints can live side by side - two OpenAI-compatible servers, for example, both of which use the <b>Custom</b> provider and would otherwise share a single set of fields.",
+      "translation": "Un perfil de proveedor es una conexión con nombre: el <b>proveedor</b>, la <b>URL base</b>, la <b>clave de API</b> y el <b>modelo</b> guardados juntos con un nombre que eliges. Al elegir un perfil se fijan los cuatro a la vez, de modo que varios puntos de conexión pueden convivir; por ejemplo, dos servidores compatibles con OpenAI que usan el proveedor <b>Personalizado</b> y que de otro modo compartirían un único conjunto de campos.",
+      "context": "p",
+      "hints": {
+        "API key": [
+          "Clave de API"
+        ],
+        "Custom": [
+          "Personalizado"
+        ]
+      }
+    },
+    {
+      "source": "Settings - MidiPilot AI with the Provider profile row above the provider, base URL, key and model fields, with Save as... and Delete beside it",
+      "translation": "Configuración - MidiPilot AI con la fila Perfil de proveedor sobre los campos de proveedor, URL base, clave y modelo, con Guardar como... y Eliminar a su lado",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Provider profile row sits above the connection fields; Save as... captures what the fields show. The row honestly reads (No profile) here because the chosen model differs from the saved one, while the provider entry still names the endpoint.",
+      "translation": "La fila Perfil de proveedor está sobre los campos de conexión; Guardar como... captura lo que muestran los campos. Aquí la fila dice con razón (Sin perfil) porque el modelo elegido difiere del guardado, mientras que la entrada del proveedor sigue nombrando el punto de conexión.",
+      "context": "p"
+    },
+    {
+      "source": "Where",
+      "translation": "Dónde",
+      "context": "th"
+    },
+    {
+      "source": "Settings &rarr; MidiPilot AI",
+      "translation": "Configuración &rarr; MidiPilot AI",
+      "context": "td>b",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "The <b>Provider profile</b> row directly above the connection fields. It starts at <b>(No profile)</b> and lists every saved profile, whichever provider it was saved with. Selecting one fills the fields below; they are stored when you confirm the settings dialog. <b>Save as&hellip;</b> writes the current provider, base URL, API key and model to a profile. It pre-fills the name of the profile currently on screen, so keeping that name updates it - you are asked to confirm the update first - and typing a new name saves a copy; if the profile you started from still describes the same endpoint, you are then offered to delete it, which turns the copy into a rename. <b>Delete</b> removes the selected one and leaves the fields as they are.",
+      "translation": "La fila <b>Perfil de proveedor</b>, justo encima de los campos de conexión. Empieza en <b>(Sin perfil)</b> y enumera todos los perfiles guardados, con cualquiera que sea el proveedor con el que se guardaron. Al seleccionar uno se rellenan los campos de abajo; se guardan cuando confirmas el diálogo de configuración. <b>Guardar como&hellip;</b> escribe en un perfil el proveedor, la URL base, la clave de API y el modelo actuales. Rellena de antemano el nombre del perfil que hay en pantalla, de modo que conservar ese nombre lo actualiza (antes se te pide confirmar la actualización) y escribir un nombre nuevo guarda una copia; si el perfil del que partiste sigue describiendo el mismo punto de conexión, se te ofrece entonces eliminarlo, con lo que la copia pasa a ser un cambio de nombre. <b>Eliminar</b> quita el seleccionado y deja los campos como están.",
+      "context": "td",
+      "hints": {
+        "(No profile)": [
+          "(Sin perfil)"
+        ],
+        "Save as": [
+          "Guardar como"
+        ],
+        "Delete": [
+          "Eliminar"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot footer",
+      "translation": "Pie de MidiPilot",
+      "context": "td>b"
+    },
+    {
+      "source": "The <b>Provider</b> dropdown is the footer's single connection picker: built-in providers first, then a separator, then every saved profile, whichever provider it was saved with. Picking one switches the whole connection in one step and reports the applied profile in the status line - and if that endpoint still needs a key, it says that instead. <b>Save connection as provider profile&hellip;</b> in the &#x2699; gear menu stores the connection MidiPilot is using right now under a name, without opening the settings dialog, and selects the new entry in the dropdown.",
+      "translation": "El desplegable <b>Proveedor</b> es el único selector de conexión del pie: primero los proveedores integrados, luego un separador y después cada perfil guardado, con cualquiera que sea el proveedor con el que se guardó. Al elegir uno se cambia toda la conexión de una vez y se informa del perfil aplicado en la línea de estado; y si ese punto de conexión aún necesita una clave, lo dice en su lugar. <b>Guardar conexión como perfil de proveedor&hellip;</b> en el menú del engranaje &#x2699; guarda con un nombre la conexión que MidiPilot está usando ahora mismo, sin abrir el diálogo de configuración, y selecciona la nueva entrada en el desplegable.",
+      "context": "td",
+      "hints": {
+        "Save connection as provider profile": [
+          "Guardar conexión como perfil de proveedor"
+        ]
+      }
+    },
+    {
+      "source": "Per-file preset",
+      "translation": "Preajuste por archivo",
+      "context": "td>b"
+    },
+    {
+      "source": "A <a href=\"#presets\">per-file AI preset</a> also records the <i>name</i> of the active profile - never a URL or a key. Opening that file on a machine that has a profile of the same name reconnects to the right endpoint and MidiPilot says which profile it applied; where that name is unknown it says so too and uses the preset's own provider and model instead.",
+      "translation": "Un <a href=\"#presets\">preajuste de IA por archivo</a> también registra el <i>nombre</i> del perfil activo, nunca una URL ni una clave. Al abrir ese archivo en un equipo que tiene un perfil con el mismo nombre, se vuelve a conectar al punto de conexión correcto y MidiPilot indica qué perfil aplicó; donde ese nombre no se conoce, también lo dice y usa en su lugar el proveedor y el modelo propios del preajuste.",
+      "context": "td"
+    },
+    {
+      "source": "Saved profiles appear in the <b>Provider</b> dropdown itself, listed below a separator after the built-in providers, so switching to a saved endpoint is the same gesture as switching provider. Both the footer and the settings page list every saved profile there, whichever provider it was saved with, and picking one has exactly the same effect as picking it in the <b>Provider profile</b> row.",
+      "translation": "Los perfiles guardados aparecen en el propio desplegable <b>Proveedor</b>, debajo de un separador tras los proveedores integrados, de modo que cambiar a un punto de conexión guardado es el mismo gesto que cambiar de proveedor. Tanto el pie como la página de configuración enumeran ahí todos los perfiles guardados, con cualquiera que sea el proveedor con el que se guardaron, y elegir uno tiene exactamente el mismo efecto que elegirlo en la fila <b>Perfil de proveedor</b>.",
+      "context": "p"
+    },
+    {
+      "source": "In the footer the plain <b>Custom</b> entry - the unsaved, ad-hoc endpoint - is listed when there is one to pick: when a custom base URL is configured, and whenever the connection in use is a custom endpoint you have not selected a profile for - including one a saved profile happens to describe, because picking a profile is what puts that profile on screen. Whatever MidiPilot is talking to is always on the list. The settings page always offers <b>Custom</b>, because that is where a custom endpoint is entered in the first place. Picking it there loads the ad-hoc endpoint itself: the last custom base URL you worked with outside any profile, together with the API key remembered for custom endpoints - a server on your own machine authenticates by being yours, so its key field stays empty - and that endpoint's model list. It does not keep the URL and key of the entry you came from. When there is no such endpoint the entry starts completely blank - no URL, no key and no models - because a key and a model list belong to a particular server. Type the base URL of the endpoint you want, then its key and model.",
+      "translation": "En el pie, la entrada simple <b>Personalizado</b> (el punto de conexión ad hoc sin guardar) aparece cuando hay algo que elegir: cuando hay una URL base personalizada configurada y siempre que la conexión en uso es un punto de conexión personalizado para el que no seleccionaste un perfil, incluido uno que un perfil guardado describe por casualidad, porque elegir un perfil es lo que pone ese perfil en pantalla. Aquello con lo que MidiPilot se comunica siempre está en la lista. La página de configuración ofrece siempre <b>Personalizado</b>, porque es donde se introduce un punto de conexión personalizado en primer lugar. Al elegirlo allí se carga el propio punto de conexión ad hoc: la última URL base personalizada con la que trabajaste fuera de cualquier perfil, junto con la clave de API recordada para los puntos de conexión personalizados (un servidor en tu propio equipo se autentica por ser tuyo, así que su campo de clave queda vacío) y la lista de modelos de ese punto de conexión. No conserva la URL ni la clave de la entrada de la que vienes. Cuando no existe tal punto de conexión, la entrada empieza completamente en blanco, sin URL, sin clave y sin modelos, porque una clave y una lista de modelos pertenecen a un servidor concreto. Escribe la URL base del punto de conexión que quieres y después su clave y su modelo.",
+      "context": "p",
+      "hints": {
+        "Custom": [
+          "Personalizado"
+        ]
+      }
+    },
+    {
+      "source": "The MidiPilot footer with the provider dropdown open: the four built-in providers, a separator, and two saved profiles below it",
+      "translation": "El pie de MidiPilot con el desplegable de proveedor abierto: los cuatro proveedores integrados, un separador y debajo dos perfiles guardados",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "One picker for everything: built-in providers on top, saved profiles below the separator. The plain Custom entry appears while a custom endpoint is configured, and while the connection in use is a custom one you have not picked a profile for.",
+      "translation": "Un solo selector para todo: los proveedores integrados arriba y los perfiles guardados bajo el separador. La entrada simple Personalizado aparece mientras hay un punto de conexión personalizado configurado y mientras la conexión en uso es una personalizada para la que no elegiste un perfil.",
+      "context": "p"
+    },
+    {
+      "source": "The name of the profile you picked is shown only while the connection still matches it. Change the provider, the URL, the key or the model afterwards and the <b>Provider profile</b> row returns to <b>(No profile)</b> - the settings then behave exactly as they always did, unsaved and ad-hoc, and the profile keeps the values it was saved with. Use <b>Save as&hellip;</b> and keep the offered name to update it.",
+      "translation": "El nombre del perfil que elegiste se muestra solo mientras la conexión siga coincidiendo con él. Si después cambias el proveedor, la URL, la clave o el modelo, la fila <b>Perfil de proveedor</b> vuelve a <b>(Sin perfil)</b>: la configuración se comporta entonces exactamente como siempre, sin guardar y ad hoc, y el perfil conserva los valores con los que se guardó. Usa <b>Guardar como&hellip;</b> y conserva el nombre ofrecido para actualizarlo.",
+      "context": "p",
+      "hints": {
+        "(No profile)": [
+          "(Sin perfil)"
+        ],
+        "Save as": [
+          "Guardar como"
+        ]
+      }
+    },
+    {
+      "source": "The <b>Provider</b> dropdowns follow the endpoint rather than the exact saved configuration, because picking another model keeps you on the same server: the profile entry stays selected in the footer and on the settings page, and only a different provider, URL or key drops the selection back to the plain provider entry.",
+      "translation": "Los desplegables <b>Proveedor</b> siguen el punto de conexión y no la configuración guardada exacta, porque elegir otro modelo te mantiene en el mismo servidor: la entrada del perfil sigue seleccionada en el pie y en la página de configuración, y solo un proveedor, una URL o una clave distintos devuelven la selección a la entrada simple del proveedor.",
+      "context": "p"
+    },
+    {
+      "source": "Both dropdowns show what you picked. Choosing a built-in provider is a choice in its own right: the entry stays on that provider even when a saved profile describes the very same endpoint, on the settings page and in the footer, and it is still that provider when you open the settings again. Choosing a profile is what puts its name on screen - in the dropdown, and in the <b>Provider profile</b> row as long as the model matches too.",
+      "translation": "Ambos desplegables muestran lo que elegiste. Elegir un proveedor integrado es una decisión por sí misma: la entrada se queda en ese proveedor aunque un perfil guardado describa el mismo punto de conexión, en la página de configuración y en el pie, y sigue siendo ese proveedor cuando vuelves a abrir la configuración. Elegir un perfil es lo que pone su nombre en pantalla, en el desplegable y en la fila <b>Perfil de proveedor</b> mientras el modelo también coincida.",
+      "context": "p"
+    },
+    {
+      "source": "Each <b>Custom</b> profile keeps its own model list and its own favourites: <b>Manage favourites&hellip;</b> shows one tab per custom profile next to the provider tabs, and its <b>Refresh from endpoint</b> button fetches that profile's model list without changing the connection MidiPilot is currently using. Profiles of a built-in provider share that provider's tab, because they talk to the same catalogue. Deleting a profile takes its own model list and favourites with it; the shared provider lists are left alone.",
+      "translation": "Cada perfil <b>Personalizado</b> conserva su propia lista de modelos y sus propios favoritos: <b>Gestionar favoritos&hellip;</b> muestra una pestaña por cada perfil personalizado junto a las pestañas de proveedor, y su botón <b>Actualizar desde el punto de conexión</b> obtiene la lista de modelos de ese perfil sin cambiar la conexión que MidiPilot usa en ese momento. Los perfiles de un proveedor integrado comparten la pestaña de ese proveedor, porque hablan con el mismo catálogo. Al eliminar un perfil se va con él su propia lista de modelos y sus favoritos; las listas compartidas del proveedor no se tocan.",
+      "context": "p",
+      "hints": {
+        "Custom": [
+          "Personalizado"
+        ],
+        "Manage favourites": [
+          "Gestionar favoritos"
+        ],
+        "Refresh from endpoint": [
+          "Actualizar desde el punto de conexión"
+        ]
+      }
+    },
+    {
+      "source": "Saving a custom endpoint you had been using ad-hoc hands it over completely: the models and favourites it had collected while it was unsaved move into the new profile's own tab, and its remembered URL and key move into the profile as well. The endpoint is reachable through its profile entry from then on, and the plain <b>Custom</b> entry is free for the next one you want to try.",
+      "translation": "Guardar un punto de conexión personalizado que venías usando ad hoc lo traspasa por completo: los modelos y favoritos que había reunido mientras estaba sin guardar pasan a la pestaña propia del nuevo perfil, y su URL y su clave recordadas pasan también al perfil. A partir de entonces el punto de conexión es accesible a través de su entrada de perfil, y la entrada simple <b>Personalizado</b> queda libre para el siguiente que quieras probar.",
+      "context": "p",
+      "hints": {
+        "Custom": [
+          "Personalizado"
+        ]
+      }
+    },
+    {
+      "source": "The Model Favorites dialog with a saved profile's own tab active, some models ticked and the Refresh from endpoint button below the list",
+      "translation": "El diálogo Favoritos de modelos con la pestaña propia de un perfil guardado activa, algunos modelos marcados y el botón Actualizar desde el punto de conexión debajo de la lista",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Every saved custom profile gets its own favourites tab with its own remembered model list; Refresh from endpoint fetches over the profile's URL without touching the active connection.",
+      "translation": "Cada perfil personalizado guardado tiene su propia pestaña de favoritos con su propia lista de modelos recordada; Actualizar desde el punto de conexión la obtiene por la URL del perfil sin tocar la conexión activa.",
+      "context": "p"
+    },
+    {
+      "source": "API keys stay in the same place as the rest of MidiPilot's settings and are never written into the preset file next to a MIDI file.",
+      "translation": "Las claves de API se quedan en el mismo lugar que el resto de la configuración de MidiPilot y nunca se escriben en el archivo de preajuste que acompaña a un archivo MIDI.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Not the same as <a href=\"#prompt-profiles\">Prompt Profiles</a>:</b> a <i>provider</i> profile decides <i>where</i> a request goes; a <i>prompt</i> profile decides <i>what instructions</i> a model gets. They can be used together and never overwrite each other.",
+      "translation": "<b>No es lo mismo que los <a href=\"#prompt-profiles\">Perfiles de prompt</a>:</b> un perfil de <i>proveedor</i> decide <i>adónde</i> va una solicitud; un perfil de <i>prompt</i> decide <i>qué instrucciones</i> recibe un modelo. Pueden usarse juntos y nunca se sobrescriben entre sí.",
+      "context": "p"
+    },
+    {
+      "source": "Local AI with Ollama (free, private, no API key)",
+      "translation": "IA local con Ollama (gratuita, privada, sin clave de API)",
+      "context": "h3"
+    },
+    {
+      "source": "<a href=\"https://ollama.com\" target=\"_blank\" rel=\"noopener noreferrer\">Ollama</a> runs an open-weight language model entirely on your own machine - no API key, no cloud account, no per-token cost, and nothing leaves your PC. Setup is a one-time step, comparable to getting a cloud API key:",
+      "translation": "<a href=\"https://ollama.com\" target=\"_blank\" rel=\"noopener noreferrer\">Ollama</a> ejecuta un modelo de lenguaje de pesos abiertos íntegramente en tu propio equipo: sin clave de API, sin cuenta en la nube, sin coste por token y sin que nada salga de tu PC. La preparación es un paso único, comparable a conseguir una clave de API en la nube:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Install Ollama.</b> Download it from <a href=\"https://ollama.com\" target=\"_blank\" rel=\"noopener noreferrer\">ollama.com</a> and run the installer. After installation the Ollama server runs in the background and listens on <code>http://localhost:11434</code>.",
+      "translation": "<b>Instala Ollama.</b> Descárgalo de <a href=\"https://ollama.com\" target=\"_blank\" rel=\"noopener noreferrer\">ollama.com</a> y ejecuta el instalador. Tras la instalación, el servidor de Ollama se ejecuta en segundo plano y escucha en <code>http://localhost:11434</code>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Pull a model.</b> From a terminal, run e.g. <code>ollama pull llama3.1:8b</code>. Pick a model that advertises the <b>tools</b> capability if you want to use <b>Agent Mode</b> (the agent drives MidiPilot's tools to compose/edit; a chat-only model can still answer in Simple Mode). Smaller models download faster and respond quicker; large models need a capable GPU and lots of disk.",
+      "translation": "<b>Descarga un modelo.</b> Desde un terminal, ejecuta p. ej. <code>ollama pull llama3.1:8b</code>. Elige un modelo que anuncie la capacidad <b>tools</b> si quieres usar el <b>modo agente</b> (el agente maneja las herramientas de MidiPilot para componer y editar; un modelo solo de chat puede responder igualmente en el modo simple). Los modelos más pequeños se descargan antes y responden más rápido; los grandes necesitan una GPU potente y mucho disco.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Configure MidiPilot.</b> In <b>Settings &rarr; MidiPilot AI</b>, set <b>Provider</b> to <b>Ollama (local)</b>. The Base URL auto-fills to <code>http://localhost:11434/v1</code> and the API key field can stay empty. Click the <b>&#x1F504; Refresh</b> button to list your installed models (with size badges), pick one, and click <b>Test Connection</b>.",
+      "translation": "<b>Configura MidiPilot.</b> En <b>Configuración &rarr; MidiPilot AI</b>, pon <b>Proveedor</b> en <b>Ollama (local)</b>. La URL base se rellena automáticamente con <code>http://localhost:11434/v1</code> y el campo de la clave de API puede quedar vacío. Haz clic en el botón <b>&#x1F504; Actualizar</b> para enumerar tus modelos instalados (con indicadores de tamaño), elige uno y haz clic en <b>Probar conexión</b>.",
+      "context": "li",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "Ollama (local)": [
+          "Ollama (local)"
+        ],
+        "Test Connection": [
+          "Probar conexión"
+        ]
+      }
+    },
+    {
+      "source": "If Test Connection reports the server can't be reached, make sure Ollama is actually running (launch the Ollama app, or run <code>ollama serve</code> in a terminal), then try again.",
+      "translation": "Si Probar conexión informa de que no se puede alcanzar el servidor, comprueba que Ollama se esté ejecutando (abre la aplicación Ollama o ejecuta <code>ollama serve</code> en un terminal) e inténtalo de nuevo.",
+      "context": "p"
+    },
+    {
+      "source": "Two things worth knowing about local models",
+      "translation": "Dos cosas que conviene saber sobre los modelos locales",
+      "context": "h4"
+    },
+    {
+      "source": "<b>They are given more time.</b> A local model runs on your own GPU and a mid-sized one routinely needs minutes for a single turn - and without live streaming a local server sends nothing at all until the whole answer is finished, so from the outside the request looks idle the entire time. MidiPilot therefore allows a local provider a considerably longer request window than a cloud provider, and a slow answer is not treated as a dead connection. If a request does time out, the message says so and suggests the answer may simply need longer.",
+      "translation": "<b>Se les da más tiempo.</b> Un modelo local se ejecuta en tu propia GPU y uno de tamaño medio suele necesitar minutos para un solo turno; y sin streaming en directo, un servidor local no envía nada hasta que termina toda la respuesta, así que desde fuera la solicitud parece inactiva todo el tiempo. Por eso MidiPilot concede a un proveedor local una ventana de solicitud considerablemente más larga que a uno en la nube, y una respuesta lenta no se trata como una conexión caída. Si una solicitud agota el tiempo, el mensaje lo dice y sugiere que la respuesta quizá simplemente necesite más tiempo.",
+      "context": "li"
+    },
+    {
+      "source": "<b>If it writes bends instead of notes, take the option away.</b> Small models sometimes answer &ldquo;write me a melody&rdquo; with a lone pitch bend, because a bend is the cheapest event to produce. Give that model a <a href=\"#prompt-profiles\">prompt profile</a> with <b>Hide pitch-bend events from this model</b> ticked and the shortcut disappears - it has to write real notes.",
+      "translation": "<b>Si escribe pitch bends en lugar de notas, quítale esa opción.</b> A veces los modelos pequeños responden a &ldquo;escríbeme una melodía&rdquo; con un único pitch bend, porque un pitch bend es el evento más barato de producir. Dale a ese modelo un <a href=\"#prompt-profiles\">perfil de prompt</a> con <b>Ocultar los eventos de pitch bend a este modelo (a nivel de esquema)</b> marcado y el atajo desaparece: tendrá que escribir notas de verdad.",
+      "context": "li"
+    },
+    {
+      "source": "With one Hugging Face access token MidiPilot can use many open models, such as the Qwen, DeepSeek and GLM families and gpt-oss. They run at Hugging Face's inference partners; your account's free monthly credits pay for the requests first.",
+      "translation": "Con un único token de acceso de Hugging Face, MidiPilot puede usar muchos modelos abiertos, como las familias Qwen, DeepSeek y GLM y gpt-oss. Se ejecutan en los socios de inferencia de Hugging Face; primero pagan las solicitudes los créditos mensuales gratuitos de tu cuenta.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Create an access token.</b> On <a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">huggingface.co/settings/tokens</a>, create a token and give it the permission <b>Make calls to Inference Providers</b>.",
+      "translation": "<b>Crea un token de acceso.</b> En <a href=\"https://huggingface.co/settings/tokens\" target=\"_blank\" rel=\"noopener noreferrer\">huggingface.co/settings/tokens</a>, crea un token y dale el permiso <b>Make calls to Inference Providers</b>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Configure MidiPilot.</b> In <b>Settings &rarr; MidiPilot AI</b>, set <b>Provider</b> to <b>Hugging Face</b> and paste the token as the API key.",
+      "translation": "<b>Configura MidiPilot.</b> En <b>Configuración &rarr; MidiPilot AI</b>, pon <b>Proveedor</b> en <b>Hugging Face</b> y pega el token como clave de API.",
+      "context": "li",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "<b>Pick a model.</b> The list is loaded the first time you choose the provider, and the refresh button updates it. It also tells the editor which models can call tools and can be used in Agent mode, how much text each one can read, and which thinking levels it has.",
+      "translation": "<b>Elige un modelo.</b> La lista se carga la primera vez que eliges el proveedor y el botón de actualizar la renueva. También indica al editor qué modelos pueden llamar a herramientas y usarse en el modo agente, cuánto texto puede leer cada uno y qué niveles de razonamiento tiene.",
+      "context": "li"
+    },
+    {
+      "source": "The MidiPilot AI settings with the provider Hugging Face, the base URL of its router, the empty field for the access token and a model of the list",
+      "translation": "La configuración de MidiPilot AI con el proveedor Hugging Face, la URL base de su router, el campo vacío para el token de acceso y un modelo de la lista",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; MidiPilot AI with the provider <b>Hugging Face</b>: the access token goes into <b>API Key</b>, the line below it names the permission the token needs.",
+      "translation": "Configuración &rarr; MidiPilot AI con el proveedor <b>Hugging Face</b>: el token de acceso va en <b>Clave de API</b> y la línea de debajo nombra el permiso que necesita el token.",
+      "context": "p"
+    },
+    {
+      "source": "Hugging Face chooses which of its partners answers. To influence that, add a suffix to the model name: <code>:fastest</code>, or the name of a partner.",
+      "translation": "Hugging Face elige cuál de sus socios responde. Para influir en ello, añade un sufijo al nombre del modelo: <code>:fastest</code> o el nombre de un socio.",
+      "context": "p"
+    },
+    {
+      "source": "When the credits are used up, or the token lacks the permission, MidiPilot says so in the chat together with the page where you can change it.",
+      "translation": "Cuando se agotan los créditos o el token carece del permiso, MidiPilot lo dice en el chat junto con la página donde puedes cambiarlo.",
+      "context": "p"
+    },
+    {
+      "source": "The same token can also go with the runs of the <a href=\"midicreator.html\">MidiCreator</a> and the <a href=\"song-plan.html\">Song Plan</a> on Hugging Face Spaces, so they count against your own account's GPU quota. Choose the token in <a href=\"#midi-models\">Settings &rarr; MIDI Models</a> under <b>Use the token of</b>: the one of the <b>Hugging Face</b> provider or of a <a href=\"#provider-profiles\">provider profile</a>. Until you choose one, the runs are anonymous. Below the <b>Provider profile</b> row, a line says whether the MIDI models use the token, with a link to that page. A Space is a program of its author - for this a read-only token is the recommended choice, for example in a profile of its own next to the one MidiPilot uses with the <b>Inference</b> permission.",
+      "translation": "El mismo token puede acompañar también a las ejecuciones de <a href=\"midicreator.html\">MidiCreator</a> y de <a href=\"song-plan.html\">Song Plan</a> en Spaces de Hugging Face, de modo que cuenten contra la cuota de GPU de tu propia cuenta. Elige el token en <a href=\"#midi-models\">Configuración &rarr; Modelos MIDI</a>, en <b>Usar el token de</b>: el del proveedor <b>Hugging Face</b> o el de un <a href=\"#provider-profiles\">perfil de proveedor</a>. Hasta que elijas uno, las ejecuciones son anónimas. Bajo la fila <b>Perfil de proveedor</b>, una línea indica si los modelos MIDI usan el token, con un enlace a esa página. Un Space es el programa de su autor; para esto se recomienda un token de solo lectura, por ejemplo en un perfil propio junto al que MidiPilot usa con el permiso <b>Inference</b>.",
+      "context": "p"
+    },
+    {
+      "source": "MIDI Models settings",
+      "translation": "Configuración de modelos MIDI",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Settings &rarr; MIDI Models</b>, next to <b>MidiPilot AI</b>, holds what the <a href=\"midicreator.html\">MidiCreator</a>, <a href=\"song-plan.html\">Song Plan</a> and <a href=\"transcribe.html\">Transcribe</a> tabs use for every run. The model, the mode and the knobs of a run stay in the tabs. Every change on the page counts at once; a generation that is already running keeps its server and its token. The MidiCreator tab shows these settings in one line at its bottom, and the Song Plan and Transcribe tabs name the device below their model row - each with a <b>Settings&hellip;</b> link to this page.",
+      "translation": "<b>Configuración &rarr; Modelos MIDI</b>, junto a <b>MidiPilot AI</b>, contiene lo que usan las pestañas <a href=\"midicreator.html\">MidiCreator</a>, <a href=\"song-plan.html\">Song Plan</a> y <a href=\"transcribe.html\">Transcribe</a> en cada ejecución. El modelo, el modo y los controles de una ejecución se quedan en las pestañas. Cada cambio de la página cuenta de inmediato; una generación que ya está en curso conserva su servidor y su token. La pestaña MidiCreator muestra esta configuración en una línea en su parte inferior, y las pestañas Song Plan y Transcribe nombran el dispositivo bajo su fila de modelo, cada una con un enlace <b>Configuración&hellip;</b> a esta página.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MIDI Models": [
+          "Modelos MIDI"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ]
+      }
+    },
+    {
+      "source": "Settings - MIDI Models with the Hugging Face Spaces, Hugging Face account, AI tools, Device, Models on this PC and Song building groups",
+      "translation": "Configuración - Modelos MIDI con los grupos Spaces de Hugging Face, Cuenta de Hugging Face, Herramientas de IA, Dispositivo, Modelos en este PC y Creación de canciones",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The MIDI Models page: where the models run, whose token goes with the Space runs, the AI tools, the graphics card, the models folder and the song building option.",
+      "translation": "La página Modelos MIDI: dónde se ejecutan los modelos, de quién es el token que acompaña a las ejecuciones en Spaces, las herramientas de IA, la tarjeta gráfica, la carpeta de modelos y la opción de creación de canciones.",
+      "context": "p"
+    },
+    {
+      "source": "midi-composer server",
+      "translation": "Servidor midi-composer",
+      "context": "td>b",
+      "hints": {
+        "midi-composer server": [
+          "Servidor midi-composer"
+        ]
+      }
+    },
+    {
+      "source": "Orpheus server",
+      "translation": "Servidor Orpheus",
+      "context": "td>b",
+      "hints": {
+        "Orpheus server": [
+          "Servidor Orpheus"
+        ]
+      }
+    },
+    {
+      "source": "Where the models that do not end in <b>(native)</b> run. Empty, or <b>Default</b>, means the public Hugging Face Space. A local copy of a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A Hugging Face address is always used over <code>https</code>, also when it is typed without <code>https://</code>. Plain <code>http</code> is for a server on this PC; a server on another machine, also in your local network, needs an <code>https</code> address - the page says so below the fields. The generated files are fetched from the server you entered and from nowhere else. With such a model the prompt material - the selection or the bars - is sent to that server; a model running on this PC sends nothing anywhere. While a generation runs, the fields wait for it to finish.",
+      "translation": "Dónde se ejecutan los modelos que no terminan en <b>(nativo)</b>. Vacío, o <b>Predeterminado</b>, significa el Space público de Hugging Face. Una copia local de un Space funciona igual; introduce su dirección, por ejemplo <code>http://127.0.0.1:7861</code>. Una dirección de Hugging Face se usa siempre por <code>https</code>, también cuando se escribe sin <code>https://</code>. El <code>http</code> simple es para un servidor de este PC; un servidor de otro equipo, también en tu red local, necesita una dirección <code>https</code>: la página lo indica bajo los campos. Los archivos generados se obtienen del servidor que introdujiste y de ningún otro. Con un modelo así, el material del prompt (la selección o los compases) se envía a ese servidor; un modelo que se ejecuta en este PC no envía nada a ninguna parte. Mientras se ejecuta una generación, los campos esperan a que termine.",
+      "context": "td",
+      "hints": {
+        "Default": [
+          "Predeterminado"
+        ]
+      }
+    },
+    {
+      "source": "Use the token of",
+      "translation": "Usar el token de",
+      "context": "td>b"
+    },
+    {
+      "source": "Whose Hugging Face token goes with the runs on the Spaces: the <a href=\"#huggingface\">Hugging Face</a> provider's, that of a <a href=\"#provider-profiles\">provider profile</a>, or <b>Nobody (anonymous runs)</b>. A token entered on the MidiPilot AI page is sent to a Space only after you choose it here. The list holds the Hugging Face provider once it has a token, and the saved profiles whose base URL is a Hugging Face address (for example <code>https://router.huggingface.co/v1</code>) and whose token starts with <code>hf_</code>. The token is sent over <code>https</code> only, to the Spaces set above and to huggingface.co - never to another server. A read-only token is enough. A chosen profile that has no usable token any more stays in the list, marked as such, and the runs are anonymous until it has one again. Renaming the profile on the MidiPilot AI page keeps the choice; deleting it sets the choice back to nobody.",
+      "translation": "De quién es el token de Hugging Face que acompaña a las ejecuciones en los Spaces: el del proveedor <a href=\"#huggingface\">Hugging Face</a>, el de un <a href=\"#provider-profiles\">perfil de proveedor</a> o <b>Nadie (ejecuciones anónimas)</b>. Un token introducido en la página MidiPilot AI se envía a un Space solo después de elegirlo aquí. La lista contiene el proveedor Hugging Face una vez que tiene un token, y los perfiles guardados cuya URL base es una dirección de Hugging Face (por ejemplo <code>https://router.huggingface.co/v1</code>) y cuyo token empieza por <code>hf_</code>. El token se envía solo por <code>https</code>, a los Spaces indicados arriba y a huggingface.co, nunca a otro servidor. Basta un token de solo lectura. Un perfil elegido que ya no tiene un token utilizable permanece en la lista, marcado como tal, y las ejecuciones son anónimas hasta que vuelva a tenerlo. Cambiar el nombre del perfil en la página MidiPilot AI conserva la elección; eliminarlo devuelve la elección a nadie.",
+      "context": "td",
+      "hints": {
+        "Nobody (anonymous runs)": [
+          "Nadie (ejecuciones anónimas)"
+        ]
+      }
+    },
+    {
+      "source": "Let MidiPilot and MCP clients use the generator and the transcriber",
+      "translation": "Permitir que MidiPilot y los clientes MCP usen el generador y el transcriptor",
+      "context": "td>b",
+      "hints": {
+        "Let MidiPilot and MCP clients use the generator and the transcriber": [
+          "Permitir que MidiPilot y los clientes MCP usen el generador y el transcriptor"
+        ]
+      }
+    },
+    {
+      "source": "Adds the generator and transcription tools to MidiPilot's Agent mode and to connected MCP clients, together with a guide on how to steer the models - see <a href=\"midipilot-tools.html#generator-tools\">Generator and transcription tools</a>. Connected MCP clients are told that the tool list changed. Every generation they start on a Space costs GPU quota; transcribing and comparing run on this PC only.",
+      "translation": "Añade las herramientas de generación y de transcripción al modo agente de MidiPilot y a los clientes MCP conectados, junto con una guía sobre cómo dirigir los modelos; consulta <a href=\"midipilot-tools.html#generator-tools\">Herramientas de generación y transcripción</a>. A los clientes MCP conectados se les avisa de que la lista de herramientas cambió. Cada generación que inician en un Space cuesta cuota de GPU; transcribir y comparar se ejecutan solo en este PC.",
+      "context": "td"
+    },
+    {
+      "source": "Run local models on the graphics card when one can",
+      "translation": "Ejecutar los modelos locales en la tarjeta gráfica cuando sea posible",
+      "context": "td>b",
+      "hints": {
+        "Run local models on the graphics card when one can": [
+          "Ejecutar los modelos locales en la tarjeta gráfica cuando sea posible"
+        ]
+      }
+    },
+    {
+      "source": "The models on this PC run on an NVIDIA graphics card instead of the processor. The line below names the card or what is missing, and while the card cannot run them the models run on the processor. <b>Check again</b> looks again after you installed a driver, the CUDA Toolkit or cuDNN. See <a href=\"native-models.html#gpu\">Processor or graphics card</a>.",
+      "translation": "Los modelos de este PC se ejecutan en una tarjeta gráfica NVIDIA en lugar del procesador. La línea de debajo nombra la tarjeta o lo que falta, y mientras la tarjeta no puede ejecutarlos, los modelos se ejecutan en el procesador. <b>Comprobar de nuevo</b> vuelve a mirar después de instalar un controlador, el CUDA Toolkit o cuDNN. Consulta <a href=\"native-models.html#gpu\">Procesador o tarjeta gráfica</a>.",
+      "context": "td",
+      "hints": {
+        "Check again": [
+          "Comprobar de nuevo"
+        ]
+      }
+    },
+    {
+      "source": "Models on this PC",
+      "translation": "Modelos en este PC",
+      "context": "td>b",
+      "hints": {
+        "Models on this PC": [
+          "Modelos en este PC"
+        ]
+      }
+    },
+    {
+      "source": "The folder the models are stored in, with <b>Open folder</b>, the runtime the models run on, and <b>Models&hellip;</b>, which opens the <a href=\"native-models.html\">model manager</a>.",
+      "translation": "La carpeta donde se guardan los modelos, con <b>Abrir carpeta</b>, el runtime en el que se ejecutan los modelos y <b>Modelos&hellip;</b>, que abre el <a href=\"native-models.html\">gestor de modelos</a>.",
+      "context": "td",
+      "hints": {
+        "Open folder": [
+          "Abrir carpeta"
+        ],
+        "Models": [
+          "Modelos"
+        ]
+      }
+    },
+    {
+      "source": "Fill sections to the end",
+      "translation": "Rellenar las secciones hasta el final",
+      "context": "td>b",
+      "hints": {
+        "Fill sections to the end": [
+          "Rellenar las secciones hasta el final"
+        ]
+      }
+    },
+    {
+      "source": "When one run of the model does not reach the end of a section of a <a href=\"song-plan.html\">song build</a>, a second run continues the missing bars. On by default.",
+      "translation": "Cuando una ejecución del modelo no llega al final de una sección de una <a href=\"song-plan.html\">creación de canción</a>, una segunda ejecución continúa los compases que faltan. Activado de forma predeterminada.",
+      "context": "td"
+    },
+    {
+      "source": "Prompt Profiles (Per-Model System Prompts)",
+      "translation": "Perfiles de prompt (prompts del sistema por modelo)",
+      "context": "h2"
+    },
+    {
+      "source": "Open <b>Settings &rarr; MidiPilot AI &rarr; Prompt Profiles&hellip;</b>, or <b>Prompt Profiles&hellip;</b> from the &#x2699; gear menu in the MidiPilot footer, to manage profiles. A profile binds a custom system prompt to one or more model patterns and decides whether the profile <i>replaces</i> or <i>appends to</i> the default mode prompt.",
+      "translation": "Abre <b>Configuración &rarr; MidiPilot AI &rarr; Perfiles de prompt&hellip;</b>, o <b>Perfiles de prompt&hellip;</b> en el menú del engranaje &#x2699; del pie de MidiPilot, para gestionar los perfiles. Un perfil asocia un prompt del sistema personalizado a uno o más patrones de modelo y decide si el perfil <i>reemplaza</i> o <i>se añade</i> al prompt predeterminado del modo.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "Prompt Profiles": [
+          "Perfiles de prompt"
+        ]
+      }
+    },
+    {
+      "source": "These are the <i>prompt</i> profiles - the instructions a model receives. The named connections (provider, base URL, key and model) are <a href=\"#provider-profiles\">provider profiles</a> and are managed separately.",
+      "translation": "Estos son los perfiles de <i>prompt</i>: las instrucciones que recibe un modelo. Las conexiones con nombre (proveedor, URL base, clave y modelo) son <a href=\"#provider-profiles\">perfiles de proveedor</a> y se gestionan por separado.",
+      "context": "p"
+    },
+    {
+      "source": "Name",
+      "translation": "Nombre",
+      "context": "td>b",
+      "hints": {
+        "Name": [
+          "Nombre"
+        ]
+      }
+    },
+    {
+      "source": "Free-text label shown in the profile list (e.g. &ldquo;GPT-5.5 Decisive&rdquo;, &ldquo;Claude Strict JSON&rdquo;).",
+      "translation": "Etiqueta de texto libre que se muestra en la lista de perfiles (p. ej., &ldquo;GPT-5.5 Decisive&rdquo;, &ldquo;Claude Strict JSON&rdquo;).",
+      "context": "td"
+    },
+    {
+      "source": "Applies",
+      "translation": "Se aplica",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>For the chosen models</b> adds the profile on its own whenever one of these models is used. <b>When I choose it as the task</b> makes it a <a href=\"#tasks\">task</a>, which belongs to no model; the fields below that concern models are then hidden.",
+      "translation": "<b>A los modelos elegidos</b> añade el perfil por sí solo siempre que se usa alguno de esos modelos. <b>Cuando lo elija como tarea</b> lo convierte en una <a href=\"#tasks\">tarea</a>, que no pertenece a ningún modelo; los campos de abajo que se refieren a modelos se ocultan entonces.",
+      "context": "td",
+      "hints": {
+        "For the chosen models": [
+          "A los modelos elegidos"
+        ],
+        "When I choose it as the task": [
+          "Cuando lo elija como tarea"
+        ]
+      }
+    },
+    {
+      "source": "Model patterns",
+      "translation": "Patrones de modelo",
+      "context": "td>b"
+    },
+    {
+      "source": "One or more <code>provider:model</code> entries with optional glob suffix, e.g. <code>openai:gpt-5.5*</code>, <code>openrouter:openai/gpt-5.5*</code>, <code>gemini:gemini-2.5-pro</code>. The first matching profile wins.",
+      "translation": "Una o más entradas <code>provider:model</code> con sufijo glob opcional, p. ej. <code>openai:gpt-5.5*</code>, <code>openrouter:openai/gpt-5.5*</code>, <code>gemini:gemini-2.5-pro</code>. Gana el primer perfil que coincida.",
+      "context": "td"
+    },
+    {
+      "source": "System prompt",
+      "translation": "Prompt del sistema",
+      "context": "td>b"
+    },
+    {
+      "source": "The prompt text that should be sent for matching models. Markdown is allowed.",
+      "translation": "El texto del prompt que debe enviarse a los modelos coincidentes. Se admite Markdown.",
+      "context": "td"
+    },
+    {
+      "source": "Append to default",
+      "translation": "Añadir al predeterminado",
+      "context": "td>b"
+    },
+    {
+      "source": "When checked, the profile is appended to the active mode prompt (Simple/Agent/FFXIV) instead of replacing it - useful for adding small, model-specific guardrails.",
+      "translation": "Si está marcada, el perfil se añade al prompt del modo activo (simple/agente/FFXIV) en lugar de reemplazarlo; útil para añadir pequeñas salvaguardas propias de un modelo.",
+      "context": "td"
+    },
+    {
+      "source": "Hide pitch-bend events from this model (schema-level)",
+      "translation": "Ocultar los eventos de pitch bend a este modelo (a nivel de esquema)",
+      "context": "td>b",
+      "hints": {
+        "Hide pitch-bend events from this model (schema-level)": [
+          "Ocultar los eventos de pitch bend a este modelo (a nivel de esquema)"
+        ]
+      }
+    },
+    {
+      "source": "Removes the pitch-bend event type from the tool list the model sees in Agent mode. See the note below.",
+      "translation": "Quita el tipo de evento de pitch bend de la lista de herramientas que ve el modelo en el modo agente. Consulta la nota de abajo.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Hide pitch-bend events from this model (schema-level).</b> Of all the things MidiPilot can write into a track, a pitch bend is the cheapest to describe - a note needs a pitch, a velocity, a length and a position, a bend needs almost nothing. A model that is unsure of itself will therefore sometimes answer a &ldquo;write me a melody&rdquo; request with a single pitch bend and nothing else, no matter how clearly the prompt asks for notes. Tick this box and the bend simply stops being an option: it is taken out of the tool description the model receives, so it has to write real notes.",
+      "translation": "<b>Ocultar los eventos de pitch bend a este modelo (a nivel de esquema).</b> De todo lo que MidiPilot puede escribir en una pista, un pitch bend es lo más barato de describir: una nota necesita una altura, una velocity, una duración y una posición, y un pitch bend casi no necesita nada. Un modelo inseguro responderá por eso a veces a una petición de &ldquo;escríbeme una melodía&rdquo; con un único pitch bend y nada más, por muy claramente que el prompt pida notas. Marca esta casilla y el pitch bend deja de ser una opción: se quita de la descripción de herramientas que recibe el modelo, así que tiene que escribir notas de verdad.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Per profile, per model.</b> The switch belongs to the profile, so it only affects the <code>provider:model</code> patterns that profile is bound to. Every other model keeps the full set of event types.",
+      "translation": "<b>Por perfil y por modelo.</b> El interruptor pertenece al perfil, así que solo afecta a los patrones <code>provider:model</code> a los que está asociado ese perfil. Todos los demás modelos conservan el conjunto completo de tipos de evento.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Agent mode only.</b> That is where a tool schema exists; Simple mode sends a single request without one, so the setting has nothing to act on there.",
+      "translation": "<b>Solo en el modo agente.</b> Ahí es donde existe un esquema de herramientas; el modo simple envía una única solicitud sin él, así que el ajuste no tiene nada sobre lo que actuar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>MidiPilot only.</b> An external client connected to the <a href=\"mcp-server.html\">MCP server</a> always receives the complete schema, bends included - the switch is a setting for the built-in agent, not a property of the file or of the tools themselves.",
+      "translation": "<b>Solo MidiPilot.</b> Un cliente externo conectado al <a href=\"mcp-server.html\">servidor MCP</a> recibe siempre el esquema completo, pitch bends incluidos: el interruptor es un ajuste del agente integrado, no una propiedad del archivo ni de las propias herramientas.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Turn it off when you want bends.</b> If you want that model to write real pitch bends or vibrato for you, leave the box unchecked. This is a workaround for a model that substitutes bends for notes, not a rule about how music should be written.",
+      "translation": "<b>Desactívalo cuando quieras pitch bends.</b> Si quieres que ese modelo escriba pitch bends o vibrato de verdad, deja la casilla sin marcar. Es un remedio para un modelo que sustituye las notas por pitch bends, no una regla sobre cómo debe escribirse la música.",
+      "context": "li"
+    },
+    {
+      "source": "A local model is the most common reason to reach for it - see <a href=\"#ollama\">Local AI with Ollama</a>.",
+      "translation": "Un modelo local es el motivo más habitual para recurrir a ello; consulta <a href=\"#ollama\">IA local con Ollama</a>.",
+      "context": "p"
+    },
+    {
+      "source": "The Prompt Profiles dialog with Hide pitch-bend events from this model ticked and the model bindings below",
+      "translation": "El diálogo Perfiles de prompt con Ocultar los eventos de pitch bend a este modelo marcado y las asociaciones de modelo debajo",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The per-profile switch: tick it for a model that writes placeholder bends and leave every other model untouched.",
+      "translation": "El interruptor por perfil: márcalo para un modelo que escribe pitch bends de relleno y deja intactos todos los demás modelos.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot ships with one built-in profile for models: <b>GPT-5.5 Decisive</b>, bound to <code>openai:gpt-5.5*</code> and <code>openrouter:openai/gpt-5.5*</code>. It nudges the model to commit to a tool call instead of asking clarifying questions, which is a known weak spot of that family. You can edit, duplicate, or disable it like any other profile.",
+      "translation": "MidiPilot incluye un perfil integrado para modelos: <b>GPT-5.5 Decisive</b>, asociado a <code>openai:gpt-5.5*</code> y <code>openrouter:openai/gpt-5.5*</code>. Empuja al modelo a comprometerse con una llamada a herramienta en lugar de hacer preguntas aclaratorias, que es un punto débil conocido de esa familia. Puedes editarlo, duplicarlo o desactivarlo como cualquier otro perfil.",
+      "context": "p"
+    },
+    {
+      "source": "Prompt Profiles dialog showing the built-in GPT-5.5 Decisive profile, model patterns, append-to-default toggle, and system prompt editor",
+      "translation": "Diálogo Perfiles de prompt con el perfil integrado GPT-5.5 Decisive, los patrones de modelo, el interruptor de añadir al predeterminado y el editor del prompt del sistema",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Prompt Profiles dialog with the built-in <b>GPT-5.5 Decisive</b> profile bound to <code>openai:gpt-5.5*</code> and <code>openrouter:openai/gpt-5.5*</code>",
+      "translation": "Diálogo Perfiles de prompt con el perfil integrado <b>GPT-5.5 Decisive</b> asociado a <code>openai:gpt-5.5*</code> y <code>openrouter:openai/gpt-5.5*</code>",
+      "context": "div"
+    },
+    {
+      "source": "Tasks (Standing Instructions)",
+      "translation": "Tareas (instrucciones permanentes)",
+      "context": "h2"
+    },
+    {
+      "source": "A task is a prompt profile for a job that comes up again and again. Write once how the job is done - for example how you want a song arranged for your band - then choose the task, and from then on give only the request: &ldquo;do this song&rdquo;. The AI knows the rest.",
+      "translation": "Una tarea es un perfil de prompt para un trabajo que se repite una y otra vez. Escribes una vez cómo se hace el trabajo, por ejemplo cómo quieres que se arregle una canción para tu banda, eliges la tarea y a partir de entonces solo das la petición: &ldquo;haz esta canción&rdquo;. La IA sabe el resto.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Writing a task</b> - open <b>Prompt Profiles&hellip;</b>, click <b>Add</b>, set <b>Applies</b> to <b>When I choose it as the task</b>, and write the instructions as the prompt text.",
+      "translation": "<b>Escribir una tarea</b> - abre <b>Perfiles de prompt&hellip;</b>, haz clic en <b>Añadir</b>, pon <b>Se aplica</b> en <b>Cuando lo elija como tarea</b> y escribe las instrucciones como texto del prompt.",
+      "context": "li",
+      "hints": {
+        "Prompt Profiles": [
+          "Perfiles de prompt"
+        ],
+        "Add": [
+          "Añadir"
+        ],
+        "When I choose it as the task": [
+          "Cuando lo elija como tarea"
+        ]
+      }
+    },
+    {
+      "source": "<b>Choosing it</b> - pick it in the task list next to the mode selector of the MidiPilot panel, or under <b>Settings &rarr; MidiPilot AI &rarr; Task</b>. It is one choice for the whole editor, and it applies from your next message. <b>None</b> works without a task.",
+      "translation": "<b>Elegirla</b> - elígela en la lista de tareas junto al selector de modo del panel de MidiPilot, o en <b>Configuración &rarr; MidiPilot AI &rarr; Tarea</b>. Es una sola elección para todo el editor y se aplica desde tu siguiente mensaje. <b>Ninguna</b> funciona sin tarea.",
+      "context": "li",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "MidiPilot AI": [
+          "MidiPilot AI"
+        ],
+        "None": [
+          "Ninguna",
+          "Ninguno"
+        ]
+      }
+    },
+    {
+      "source": "<b>Letting the AI ask first</b> - the text can tell the AI to ask you something before it starts, such as which instruments or how many players. MidiPilot then answers with the questions only; your reply continues the job.",
+      "translation": "<b>Dejar que la IA pregunte primero</b> - el texto puede indicar a la IA que te pregunte algo antes de empezar, como qué instrumentos o cuántos intérpretes. MidiPilot responde entonces solo con las preguntas; tu respuesta continúa el trabajo.",
+      "context": "li"
+    },
+    {
+      "source": "<b>FFXIV mode</b> - with <b>Turn on FFXIV mode when this task is chosen</b> ticked, choosing the task also turns <a href=\"midipilot-ffxiv.html#ffxiv-mode\">FFXIV mode</a> on. Leaving the task leaves the mode as it is.",
+      "translation": "<b>Modo FFXIV</b> - con <b>Activar el modo FFXIV cuando se elija esta tarea</b> marcada, al elegir la tarea también se activa el <a href=\"midipilot-ffxiv.html#ffxiv-mode\">modo FFXIV</a>. Al dejar la tarea, el modo se queda como está.",
+      "context": "li",
+      "hints": {
+        "Turn on FFXIV mode when this task is chosen": [
+          "Activar el modo FFXIV cuando se elija esta tarea"
+        ]
+      }
+    },
+    {
+      "source": "<b>Everywhere</b> - a task is added on top of the mode's prompt in Simple, Agent and Creator mode; in Simple and Agent mode it also comes on top of the model's own profile. Connected <a href=\"mcp-server.html#tasks\">MCP clients</a> get the same instructions.",
+      "translation": "<b>En todas partes</b> - una tarea se añade encima del prompt del modo en el modo simple, el modo agente y el modo creador; en el modo simple y en el modo agente también va encima del propio perfil del modelo. Los <a href=\"mcp-server.html#tasks\">clientes MCP</a> conectados reciben las mismas instrucciones.",
+      "context": "li"
+    },
+    {
+      "source": "The Prompt Profiles dialog with the built-in task FFXIV Octet selected: Applies is set to When I choose it as the task, the FFXIV mode box is ticked, the instructions are below",
+      "translation": "El diálogo Perfiles de prompt con la tarea integrada FFXIV Octet seleccionada: Se aplica en Cuando lo elija como tarea, la casilla del modo FFXIV marcada y las instrucciones debajo",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A task in the Prompt Profiles dialog: <b>Applies</b> is set to <b>When I choose it as the task</b>, the instructions are the prompt text.",
+      "translation": "Una tarea en el diálogo Perfiles de prompt: <b>Se aplica</b> está en <b>Cuando lo elija como tarea</b> y las instrucciones son el texto del prompt.",
+      "context": "p",
+      "hints": {
+        "When I choose it as the task": [
+          "Cuando lo elija como tarea"
+        ]
+      }
+    },
+    {
+      "source": "The input area of the MidiPilot panel with the mode selector set to Simple and the task list next to it set to FFXIV Octet",
+      "translation": "El área de entrada del panel de MidiPilot con el selector de modo en Simple y la lista de tareas junto a él en FFXIV Octet",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The task list next to the mode selector of the MidiPilot panel.",
+      "translation": "La lista de tareas junto al selector de modo del panel de MidiPilot.",
+      "context": "p"
+    },
+    {
+      "source": "The built-in task <b>FFXIV Octet</b> arranges the open piece for a bard ensemble of up to eight players. It first looks at the piece and proposes a version: what it found, which player takes which voices on which instrument, where it works (a new tab with a copy, so the original tab stays open and unchanged) and up to three multiple-choice questions where a real choice exists. Reply <b>ok</b>, answer like <b>1B 2A</b>, or say what to change - then it works through to the end, checks playability, voice load and the saved file, and reports. A request can also name a style, for example &ldquo;make it a Viking metal version&rdquo;: melody and harmony stay recognizable, instruments, groove and drums follow the style. The task is read-only; <b>Duplicate</b> gives you a copy to change.",
+      "translation": "La tarea integrada <b>FFXIV Octet</b> arregla la pieza abierta para un conjunto de bardos de hasta ocho intérpretes. Primero examina la pieza y propone una versión: lo que encontró, qué intérprete toma qué voces con qué instrumento, dónde trabaja (una pestaña nueva con una copia, de modo que la pestaña original sigue abierta y sin cambios) y hasta tres preguntas de opción múltiple donde hay una elección real. Responde <b>ok</b>, contesta como <b>1B 2A</b> o di qué cambiar; entonces trabaja hasta el final, comprueba la capacidad de interpretación, la carga de voces y el archivo guardado, e informa. Una petición también puede nombrar un estilo, por ejemplo &ldquo;hazla en versión viking metal&rdquo;: la melodía y la armonía siguen siendo reconocibles, y los instrumentos, el groove y la batería siguen el estilo. La tarea es de solo lectura; <b>Duplicar</b> te da una copia para modificar.",
+      "context": "p",
+      "hints": {
+        "Duplicate": [
+          "Duplicar"
+        ]
+      }
+    },
+    {
+      "source": "Custom System Prompts",
+      "translation": "Prompts del sistema personalizados",
+      "context": "h2"
+    },
+    {
+      "source": "Click <b>Edit System Prompts&hellip;</b> in settings to open the built-in editor. Each mode (Simple, Agent, FFXIV, FFXIV Compact) has its own tab with fully customizable instructions.",
+      "translation": "Haz clic en <b>Editar prompts del sistema&hellip;</b> en la configuración para abrir el editor integrado. Cada modo (simple, agente, FFXIV, FFXIV compacto) tiene su propia pestaña con instrucciones totalmente personalizables.",
+      "context": "p",
+      "hints": {
+        "Edit System Prompts": [
+          "Editar prompts del sistema"
+        ]
+      }
+    },
+    {
+      "source": "System Prompt Editor",
+      "translation": "Editor de prompts del sistema",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Built-in System Prompt Editor with tab-based mode selection",
+      "translation": "Editor de prompts del sistema integrado con selección de modo por pestañas",
+      "context": "div"
+    },
+    {
+      "source": "<b>Load Default</b> - Reset the current tab to the built-in default prompt",
+      "translation": "<b>Cargar predeterminado</b> - restablece la pestaña actual al prompt predeterminado integrado",
+      "context": "li",
+      "hints": {
+        "Load Default": [
+          "Cargar predeterminado"
+        ]
+      }
+    },
+    {
+      "source": "<b>Export to JSON</b> - Save all prompts to a file for backup or sharing",
+      "translation": "<b>Exportar a JSON</b> - guarda todos los prompts en un archivo como copia de seguridad o para compartirlos",
+      "context": "li",
+      "hints": {
+        "Export to JSON": [
+          "Exportar a JSON"
+        ]
+      }
+    },
+    {
+      "source": "<b>Import from JSON</b> - Load prompts from a previously exported file",
+      "translation": "<b>Importar desde JSON</b> - carga prompts de un archivo exportado anteriormente",
+      "context": "li",
+      "hints": {
+        "Import from JSON": [
+          "Importar desde JSON"
+        ]
+      }
+    },
+    {
+      "source": "<b>Reset All to Defaults</b> - Restore all modes to factory defaults",
+      "translation": "<b>Restablecer todo a los valores predeterminados</b> - devuelve todos los modos a los valores de fábrica",
+      "context": "li",
+      "hints": {
+        "Reset All to Defaults": [
+          "Restablecer todo a los valores predeterminados"
+        ]
+      }
+    },
+    {
+      "source": "Prompts are saved as <code>system_prompts.json</code> in the application directory. If no custom file exists, MidiPilot uses the hardcoded defaults.",
+      "translation": "Los prompts se guardan como <code>system_prompts.json</code> en el directorio de la aplicación. Si no existe un archivo personalizado, MidiPilot usa los valores predeterminados incorporados en el código.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Looking for per-model overrides?</b> The newer <a href=\"#prompt-profiles\">Prompt Profiles</a> dialog lets you attach a dedicated system prompt to one or more <code>provider:model</code> combinations - great for guiding a single &ldquo;quirky&rdquo; model without touching the global mode prompts.",
+      "translation": "<b>¿Buscas ajustes específicos por modelo?</b> El diálogo más reciente <a href=\"#prompt-profiles\">Perfiles de prompt</a> te permite asociar un prompt del sistema dedicado a una o más combinaciones <code>provider:model</code>: ideal para guiar a un modelo &ldquo;caprichoso&rdquo; sin tocar los prompts globales de los modos.",
+      "context": "p"
+    },
+    {
+      "source": "Per-File AI Presets",
+      "translation": "Preajustes de IA por archivo",
+      "context": "h2"
+    },
+    {
+      "source": "Different MIDI files may need different AI settings. A 16-track orchestral arrangement needs different guidance than a 3-track FFXIV bard song. Per-file presets let you save and auto-load settings for each file.",
+      "translation": "Distintos archivos MIDI pueden necesitar distintos ajustes de IA. Un arreglo orquestal de 16 pistas necesita una guía distinta de la de una canción de bardo de FFXIV de 3 pistas. Los preajustes por archivo te permiten guardar y cargar automáticamente los ajustes de cada archivo.",
+      "context": "p"
+    },
+    {
+      "source": "What&rsquo;s Saved",
+      "translation": "Qué se guarda",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Provider</b> - OpenAI, OpenRouter, Gemini, Claude, Hugging Face, Ollama (local), or Custom. OpenAI is stored without the <a href=\"#chatgpt-plan\">ChatGPT plan / API key</a> choice: the file keeps whichever you use.",
+      "translation": "<b>Proveedor</b> - OpenAI, OpenRouter, Gemini, Claude, Hugging Face, Ollama (local) o Personalizado. OpenAI se guarda sin la elección entre <a href=\"#chatgpt-plan\">suscripción de ChatGPT y clave de API</a>: el archivo conserva la que uses.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Model</b> - e.g., gpt-5.4, gemini-2.5-flash. On the ChatGPT plan the preset's model is used only when your plan offers it.",
+      "translation": "<b>Modelo</b> - p. ej., gpt-5.4, gemini-2.5-flash. Con la suscripción de ChatGPT, el modelo del preajuste se usa solo cuando tu suscripción lo ofrece.",
+      "context": "li",
+      "hints": {
+        "Model": [
+          "Modelo"
+        ]
+      }
+    },
+    {
+      "source": "<b>Provider profile name</b> - the name of the active <a href=\"#provider-profiles\">provider profile</a>, if one is in use. Only the name is stored, never a URL or an API key; a machine that has a profile of that name reconnects to the same endpoint, and every other machine uses the provider and model above.",
+      "translation": "<b>Nombre del perfil de proveedor</b> - el nombre del <a href=\"#provider-profiles\">perfil de proveedor</a> activo, si hay uno en uso. Solo se guarda el nombre, nunca una URL ni una clave de API; un equipo que tenga un perfil con ese nombre se vuelve a conectar al mismo punto de conexión, y cualquier otro equipo usa el proveedor y el modelo indicados arriba.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Mode</b> - Simple or Agent",
+      "translation": "<b>Modo</b> - simple o agente",
+      "context": "li"
+    },
+    {
+      "source": "<b>FFXIV mode</b> - On or off",
+      "translation": "<b>Modo FFXIV</b> - activado o desactivado",
+      "context": "li"
+    },
+    {
+      "source": "<b>Reasoning effort</b> - None / Low / Medium / High / Extra High / Max",
+      "translation": "<b>Esfuerzo de razonamiento</b> - Ninguno / Bajo / Medio / Alto / Muy alto / Máx.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Custom instructions</b> - Free-text notes appended to the system prompt (e.g., &ldquo;This is a jazz arrangement, keep swing feel&rdquo;)",
+      "translation": "<b>Instrucciones personalizadas</b> - notas de texto libre añadidas al prompt del sistema (p. ej., &ldquo;Es un arreglo de jazz, mantén el swing&rdquo;)",
+      "context": "li"
+    },
+    {
+      "source": "How to Use",
+      "translation": "Cómo usarlo",
+      "context": "h3"
+    },
+    {
+      "source": "Click the <b>&#x2699; gear button</b> in the MidiPilot footer",
+      "translation": "Haz clic en el <b>botón de engranaje &#x2699;</b> del pie de MidiPilot",
+      "context": "li"
+    },
+    {
+      "source": "Select <b>&ldquo;Save AI preset for this file&rdquo;</b>",
+      "translation": "Selecciona <b>&ldquo;Guardar preajuste de IA para este archivo&rdquo;</b>",
+      "context": "li"
+    },
+    {
+      "source": "The current settings are saved as a <code>.midipilot.json</code> sidecar file next to your MIDI file",
+      "translation": "La configuración actual se guarda como un archivo auxiliar <code>.midipilot.json</code> junto a tu archivo MIDI",
+      "context": "li"
+    },
+    {
+      "source": "Next time you open that MIDI file, the preset is <b>auto-loaded</b>",
+      "translation": "La próxima vez que abras ese archivo MIDI, el preajuste se <b>carga automáticamente</b>",
+      "context": "li"
+    },
+    {
+      "source": "Gear menu with Save AI preset option",
+      "translation": "Menú del engranaje con la opción Guardar preajuste de IA",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Preset saved confirmation",
+      "translation": "Confirmación de preajuste guardado",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Preset auto-loaded on file reopen",
+      "translation": "Preajuste cargado automáticamente al reabrir el archivo",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Sidecar File",
+      "translation": "Archivo auxiliar",
+      "context": "h3"
+    },
+    {
+      "source": "Presets are stored as <code>&lt;filename&gt;.midipilot.json</code> next to the MIDI file. For example:",
+      "translation": "Los preajustes se guardan como <code>&lt;filename&gt;.midipilot.json</code> junto al archivo MIDI. Por ejemplo:",
+      "context": "p"
+    },
+    {
+      "source": "The preset file is a simple JSON object. All fields are optional - any field not present falls back to the global default.",
+      "translation": "El archivo de preajuste es un sencillo objeto JSON. Todos los campos son opcionales: cualquier campo que falte recurre al valor predeterminado global.",
+      "context": "p"
+    },
+    {
+      "source": "Auto-Save",
+      "translation": "Guardado automático",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI automatically writes a backup copy of every open document that has unsaved changes, so a crash costs you only the changes since the last backup. Your original file is <b>never overwritten</b> - the backup is a separate file.",
+      "translation": "MidiEditor AI escribe automáticamente una copia de seguridad de cada documento abierto con cambios sin guardar, de modo que un fallo solo te cuesta los cambios desde la última copia. Tu archivo original <b>nunca se sobrescribe</b>: la copia de seguridad es un archivo aparte.",
+      "context": "p"
+    },
+    {
+      "source": "<b>After a pause</b> - each change restarts a countdown. The backups are written once nothing has changed for the configured interval (default: 120 seconds). The status bar shows &ldquo;Auto-saved&rdquo;.",
+      "translation": "<b>Tras una pausa</b> - cada cambio reinicia una cuenta atrás. Las copias se escriben cuando no ha cambiado nada durante el intervalo configurado (predeterminado: 120 segundos). La barra de estado muestra &ldquo;Guardado automático&rdquo;.",
+      "context": "li"
+    },
+    {
+      "source": "<b>During long activity</b> - when changes keep coming without a pause (a song that is being built section by section, an agent at work), the backups are written after twice the interval at the latest.",
+      "translation": "<b>Durante una actividad prolongada</b> - cuando los cambios siguen llegando sin pausa (una canción que se construye sección a sección, un agente trabajando), las copias se escriben como máximo tras el doble del intervalo.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Before a generation</b> - when a MIDI generation or an audio transcription starts, every document with unsaved changes is backed up first.",
+      "translation": "<b>Antes de una generación</b> - cuando empieza una generación MIDI o una transcripción de audio, antes se hace copia de seguridad de todos los documentos con cambios sin guardar.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Named files</b> - the backup is <code>YourSong.mid.autosave</code>, next to the original file.",
+      "translation": "<b>Archivos con nombre</b> - la copia de seguridad es <code>YourSong.mid.autosave</code>, junto al archivo original.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Documents without a file</b> - a new document, a generated song, a transcription or a cloned tab gets a backup file of its own in <code>AppData/MidiEditor AI/autosave/</code>, whichever tab is in front. Its tab title is stored with it.",
+      "translation": "<b>Documentos sin archivo</b> - un documento nuevo, una canción generada, una transcripción o una pestaña clonada tiene su propio archivo de copia de seguridad en <code>AppData/MidiEditor AI/autosave/</code>, sea cual sea la pestaña que esté delante. El título de su pestaña se guarda con él.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Variants placed for listening</b> - a variant that a pick window has put into the document so you can hear it is left out of the backup. The backup is written as soon as the variant is out again. If it stays in the document for a whole further interval, it is taken out for the backup; the pick window stays open and you can select the variant again.",
+      "translation": "<b>Variantes colocadas para escuchar</b> - una variante que una ventana de elección ha colocado en el documento para que puedas oírla se deja fuera de la copia de seguridad. La copia se escribe en cuanto la variante vuelve a salir. Si permanece en el documento durante todo un intervalo más, se quita para la copia; la ventana de elección sigue abierta y puedes seleccionar la variante de nuevo.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Cleanup</b> - a document's backup is deleted when you save the document, when you close its tab (saved or without saving), and when you exit or restart the editor after answering its save prompts.",
+      "translation": "<b>Limpieza</b> - la copia de seguridad de un documento se elimina cuando guardas el documento, cuando cierras su pestaña (guardado o sin guardar) y cuando sales del editor o lo reinicias tras responder a sus avisos de guardado.",
+      "context": "li"
+    },
+    {
+      "source": "Crash Recovery",
+      "translation": "Recuperación tras un fallo",
+      "context": "h3"
+    },
+    {
+      "source": "When opening a file, if a newer <code>.autosave</code> backup exists, MidiEditor AI offers to recover it.",
+      "translation": "Al abrir un archivo, si existe una copia de seguridad <code>.autosave</code> más reciente, MidiEditor AI ofrece recuperarla.",
+      "context": "li"
+    },
+    {
+      "source": "On startup, the backups of documents without a file that a crash left behind are listed by tab title and time. <b>Yes</b> opens every one of them in a tab of its own, next to the file or the session the editor starts with; <b>No</b> deletes them.",
+      "translation": "Al iniciar, las copias de seguridad de documentos sin archivo que dejó un fallo se enumeran por título de pestaña y hora. <b>Sí</b> abre cada una en una pestaña propia, junto al archivo o la sesión con los que arranca el editor; <b>No</b> las elimina.",
+      "context": "li",
+      "hints": {
+        "Yes": [
+          "Sí"
+        ],
+        "No": [
+          "No"
+        ]
+      }
+    },
+    {
+      "source": "Recovered documents open as unsaved and are backed up again right away - use <b>Save As</b> to give them a permanent name.",
+      "translation": "Los documentos recuperados se abren como sin guardar y se les vuelve a hacer copia de seguridad de inmediato; usa <b>Guardar como</b> para darles un nombre permanente.",
+      "context": "li",
+      "hints": {
+        "Save As": [
+          "Guardar como"
+        ]
+      }
+    },
+    {
+      "source": "Each running editor window keeps its own backups: a second editor that you start does not offer or remove the backups of the first.",
+      "translation": "Cada ventana del editor en ejecución mantiene sus propias copias de seguridad: un segundo editor que inicies no ofrece ni elimina las copias del primero.",
+      "context": "li"
+    },
+    {
+      "source": "Settings",
+      "translation": "Configuración",
+      "context": "h3"
+    },
+    {
+      "source": "Auto-save options are in <b>Settings &rarr; System &amp; Performance</b>:",
+      "translation": "Las opciones de guardado automático están en <b>Configuración &rarr; Sistema y rendimiento</b>:",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "System & Performance": [
+          "Sistema y rendimiento"
+        ]
+      }
+    },
+    {
+      "source": "Auto-Save settings in System &amp; Performance",
+      "translation": "Configuración del guardado automático en Sistema y rendimiento",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Auto-Save settings with enable toggle and interval configuration",
+      "translation": "Configuración del guardado automático con el interruptor de activación y la configuración del intervalo",
+      "context": "div"
+    },
+    {
+      "source": "Enable auto-save",
+      "translation": "Activar el guardado automático",
+      "context": "td>b",
+      "hints": {
+        "Enable auto-save": [
+          "Activar el guardado automático"
+        ]
+      }
+    },
+    {
+      "source": "Toggle automatic backups on or off (default: on)",
+      "translation": "Activa o desactiva las copias de seguridad automáticas (predeterminado: activado)",
+      "context": "td"
+    },
+    {
+      "source": "Save after idle (seconds)",
+      "translation": "Guardar tras inactividad (segundos)",
+      "context": "td>b"
+    },
+    {
+      "source": "Seconds of inactivity before a backup is written (30-600, default: 120)",
+      "translation": "Segundos de inactividad antes de escribir una copia de seguridad (30-600, predeterminado: 120)",
+      "context": "td"
+    },
+    {
+      "source": "Token Tracking &amp; Context Window",
+      "translation": "Seguimiento de tokens y ventana de contexto",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot tracks token usage per API call and per session, with automatic normalization across providers (OpenAI, Anthropic, Gemini). The token counter is displayed at the bottom of the chat panel:",
+      "translation": "MidiPilot registra el uso de tokens por llamada a la API y por sesión, con normalización automática entre proveedores (OpenAI, Anthropic, Gemini). El contador de tokens se muestra en la parte inferior del panel de chat:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Last call</b> - Prompt + completion tokens from the most recent API call",
+      "translation": "<b>Última llamada</b> - tokens de prompt y de respuesta de la llamada a la API más reciente",
+      "context": "li"
+    },
+    {
+      "source": "<b>Session total</b> - Cumulative tokens since the chat was opened (&#x1F525; fire icon)",
+      "translation": "<b>Total de la sesión</b> - tokens acumulados desde que se abrió el chat (icono de fuego &#x1F525;)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Context window</b> - The model&rsquo;s known context limit (e.g., 128k for GPT-4o, 1M for GPT-5). Turns yellow when usage exceeds 80%",
+      "translation": "<b>Ventana de contexto</b> - el límite de contexto conocido del modelo (p. ej., 128k para GPT-4o, 1M para GPT-5). Se pone amarillo cuando el uso supera el 80%",
+      "context": "li"
+    },
+    {
+      "source": "<b>Limit</b> - Only shown when a max token limit is enabled (&#x2702; scissors icon)",
+      "translation": "<b>Límite</b> - solo se muestra cuando hay activado un límite máximo de tokens (icono de tijeras &#x2702;)",
+      "context": "li"
+    },
+    {
+      "source": "With the <a href=\"#chatgpt-plan\">ChatGPT plan</a>, the counter works the same way. The account card in Settings additionally adds up the requests and tokens MidiEditor AI sent on your plan today and this week. Both are this app's own counts on this computer - OpenAI provides no figures about your plan's usage or limits; <b>Manage usage</b> opens ChatGPT's page that shows them.",
+      "translation": "Con la <a href=\"#chatgpt-plan\">suscripción de ChatGPT</a>, el contador funciona igual. La tarjeta de cuenta de Configuración suma además las solicitudes y los tokens que MidiEditor AI envió con tu suscripción hoy y esta semana. Ambos son recuentos propios de la aplicación en este equipo: OpenAI no ofrece cifras sobre el uso ni los límites de tu suscripción; <b>Gestionar el uso</b> abre la página de ChatGPT que los muestra.",
+      "context": "p",
+      "hints": {
+        "Manage usage": [
+          "Gestionar el uso"
+        ]
+      }
+    },
+    {
+      "source": "Context Window Management",
+      "translation": "Gestión de la ventana de contexto",
+      "context": "h3"
+    },
+    {
+      "source": "When conversations grow long, MidiPilot automatically manages context to prevent exceeding the model&rsquo;s limit:",
+      "translation": "Cuando las conversaciones se alargan, MidiPilot gestiona el contexto automáticamente para no superar el límite del modelo:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Sliding window</b> - When estimated token usage exceeds 70% of the context window, older messages are dropped while keeping the system prompt, first 2 messages (task context), and most recent messages",
+      "translation": "<b>Ventana deslizante</b> - cuando el uso estimado de tokens supera el 70% de la ventana de contexto, se descartan los mensajes más antiguos conservando el prompt del sistema, los 2 primeros mensajes (contexto de la tarea) y los más recientes",
+      "context": "li"
+    },
+    {
+      "source": "<b>Truncation marker</b> - A &ldquo;[Context truncated]&rdquo; message is inserted where older messages were removed",
+      "translation": "<b>Marca de truncamiento</b> - se inserta un mensaje &ldquo;[Context truncated]&rdquo; donde se quitaron mensajes antiguos",
+      "context": "li"
+    },
+    {
+      "source": "<b>Visual warning</b> - The token label turns yellow when approaching 80% of the context window",
+      "translation": "<b>Aviso visual</b> - la etiqueta de tokens se pone amarilla al acercarse al 80% de la ventana de contexto",
+      "context": "li"
+    },
+    {
+      "source": "Multi-Provider Token Normalization",
+      "translation": "Normalización de tokens entre varios proveedores",
+      "context": "h3"
+    },
+    {
+      "source": "Different providers report token usage in different formats. MidiPilot normalizes all of them:",
+      "translation": "Cada proveedor informa del uso de tokens en un formato distinto. MidiPilot los normaliza todos:",
+      "context": "p"
+    },
+    {
+      "source": "<b>OpenAI Chat Completions</b> - <code>prompt_tokens</code> / <code>completion_tokens</code> (native format)",
+      "translation": "<b>OpenAI Chat Completions</b> - <code>prompt_tokens</code> / <code>completion_tokens</code> (formato nativo)",
+      "context": "li"
+    },
+    {
+      "source": "<b>OpenAI Responses API</b> - <code>input_tokens</code> / <code>output_tokens</code> &rarr; normalized",
+      "translation": "<b>API Responses de OpenAI</b> - <code>input_tokens</code> / <code>output_tokens</code> &rarr; normalizado",
+      "context": "li"
+    },
+    {
+      "source": "<b>Anthropic</b> - <code>input_tokens</code> + <code>cache_read_input_tokens</code> + <code>cache_creation_input_tokens</code> / <code>output_tokens</code> &rarr; normalized (the prompt count is the sum - <code>input_tokens</code> alone is only the uncached part)",
+      "translation": "<b>Anthropic</b> - <code>input_tokens</code> + <code>cache_read_input_tokens</code> + <code>cache_creation_input_tokens</code> / <code>output_tokens</code> &rarr; normalizado (el recuento de prompt es la suma: <code>input_tokens</code> por sí solo es solo la parte sin caché)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Google Gemini</b> - <code>usageMetadata.promptTokenCount</code> / <code>candidatesTokenCount</code> &rarr; normalized",
+      "translation": "<b>Google Gemini</b> - <code>usageMetadata.promptTokenCount</code> / <code>candidatesTokenCount</code> &rarr; normalizado",
+      "context": "li"
+    },
+    {
+      "source": "<b>Estimation fallback</b> - When a provider returns no usage data, MidiPilot estimates ~4 characters per token",
+      "translation": "<b>Estimación de reserva</b> - cuando un proveedor no devuelve datos de uso, MidiPilot estima unos 4 caracteres por token",
+      "context": "li"
+    },
+    {
+      "source": "API Log",
+      "translation": "Registro de la API",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot writes every API request and response to a log file for debugging and transparency. The log is saved as <code>midipilot_api.log</code> in the same directory as the MidiEditor AI executable.",
+      "translation": "MidiPilot escribe cada solicitud y respuesta de la API en un archivo de registro para depuración y transparencia. El registro se guarda como <code>midipilot_api.log</code> en el mismo directorio que el ejecutable de MidiEditor AI.",
+      "context": "p"
+    },
+    {
+      "source": "Detail",
+      "translation": "Detalle",
+      "context": "th"
+    },
+    {
+      "source": "Location",
+      "translation": "Ubicación",
+      "context": "td>b"
+    },
+    {
+      "source": "<code>midipilot_api.log</code> next to the <code>.exe</code>",
+      "translation": "<code>midipilot_api.log</code> junto al <code>.exe</code>",
+      "context": "td"
+    },
+    {
+      "source": "ISO-8601 timestamp + direction (<code>[REQUEST]</code> / <code>[RESPONSE]</code>) + JSON body",
+      "translation": "Marca de tiempo ISO-8601 + dirección (<code>[REQUEST]</code> / <code>[RESPONSE]</code>) + cuerpo JSON",
+      "context": "td"
+    },
+    {
+      "source": "Cleared on",
+      "translation": "Se borra al",
+      "context": "td>b"
+    },
+    {
+      "source": "Starting a new chat. Switching documents keeps it; past 8 MB it is moved to <code>midipilot_api.log.1</code> at the next switch, replacing the older copy.",
+      "translation": "Iniciar un chat nuevo. Cambiar de documento lo conserva; si supera los 8 MB, se mueve a <code>midipilot_api.log.1</code> en el siguiente cambio, reemplazando la copia más antigua.",
+      "context": "td"
+    },
+    {
+      "source": "Manual clear",
+      "translation": "Borrado manual",
+      "context": "td>b"
+    },
+    {
+      "source": "Delete the file - it will be recreated on the next API call",
+      "translation": "Elimina el archivo: se volverá a crear en la siguiente llamada a la API",
+      "context": "td"
+    },
+    {
+      "source": "If the AI produces unexpected results, open the log to inspect the raw JSON sent to and received from the provider. This is especially useful for debugging tool-call sequences in Agent mode.",
+      "translation": "Si la IA produce resultados inesperados, abre el registro para inspeccionar el JSON sin procesar enviado al proveedor y recibido de él. Es especialmente útil para depurar secuencias de llamadas a herramientas en el modo agente.",
+      "context": "p"
+    },
+    {
+      "source": "The log holds request and response bodies only - never request headers, so no API key and no <a href=\"#chatgpt-plan\">ChatGPT sign-in</a> token is written to it. The ChatGPT sign-in itself is not logged either: neither its browser address nor what OpenAI sends back.",
+      "translation": "El registro contiene solo los cuerpos de las solicitudes y las respuestas, nunca las cabeceras, de modo que no se escribe en él ninguna clave de API ni ningún token del <a href=\"#chatgpt-plan\">inicio de sesión de ChatGPT</a>. Tampoco se registra el propio inicio de sesión de ChatGPT: ni su dirección del navegador ni lo que OpenAI devuelve.",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"midipilot-modes.html\">MidiPilot Modes and Conversations</a> - what the mode, streaming, and reasoning settings on this page actually switch between.",
+      "translation": "<a href=\"midipilot-modes.html\">MidiPilot: modos y conversaciones</a> - entre qué alternan realmente los ajustes de modo, streaming y razonamiento de esta página.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-ffxiv.html\">MidiPilot in FFXIV Bard Mode</a> - what the FFXIV Mode setting turns on.",
+      "translation": "<a href=\"midipilot-ffxiv.html\">MidiPilot en el modo bardo de FFXIV</a> - qué activa el ajuste Modo FFXIV.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-tools.html\">MidiPilot AI Tools Reference</a> - every tool Agent mode can call, and the MCP server that exposes the same set.",
+      "translation": "<a href=\"midipilot-tools.html\">MidiPilot: referencia de herramientas de IA</a> - todas las herramientas que puede llamar el modo agente y el servidor MCP que expone el mismo conjunto.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"native-models.html\">Models on This PC</a> - the models the MIDI Models page sets the device and the folder for.",
+      "translation": "<a href=\"native-models.html\">Modelos en este PC</a> - los modelos para los que la página Modelos MIDI fija el dispositivo y la carpeta.",
+      "context": "li"
+    }
+  ]
+}

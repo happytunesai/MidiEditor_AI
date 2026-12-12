@@ -218,7 +218,7 @@ private slots:
         const QByteArray local("caf\xe9");
         QCOMPARE(OrtShared::errorText(local.constData()), QString::fromLocal8Bit(local));
         QCOMPARE(OrtShared::errorText(static_cast<const char *>(nullptr)), QString());
-        QVERIFY(OrtShared::cpuFallbackNote(QStringLiteral("x")).contains(QStringLiteral("processor")));
+        QVERIFY(OrtShared::cpuFallbackNote(QStringLiteral("x")).english().contains(QStringLiteral("processor")));
     }
 
     void memoryPoolsToGiveBack() {

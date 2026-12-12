@@ -159,7 +159,8 @@ QJsonObject MidiEventSerializer::serializeControlChangeEvent(MidiEvent *event)
     obj[QStringLiteral("type")] = QStringLiteral("cc");
     obj[QStringLiteral("tick")] = cc->midiTime();
     obj[QStringLiteral("control")] = cc->control();
-    obj[QStringLiteral("controlName")] = MidiFile::controlChangeName(cc->control());
+    // The model reads this: the English name, whatever the interface language.
+    obj[QStringLiteral("controlName")] = MidiFile::controlChangeNameEnglish(cc->control());
     obj[QStringLiteral("value")] = cc->value();
     obj[QStringLiteral("channel")] = cc->channel();
     // BUG-COLLAB-031: live-sync of channel-property events (cc, pb,
@@ -191,7 +192,7 @@ QJsonObject MidiEventSerializer::serializeProgChangeEvent(MidiEvent *event)
     obj[QStringLiteral("type")] = QStringLiteral("program_change");
     obj[QStringLiteral("tick")] = pc->midiTime();
     obj[QStringLiteral("program")] = pc->program();
-    obj[QStringLiteral("programName")] = MidiFile::instrumentName(pc->program());
+    obj[QStringLiteral("programName")] = MidiFile::instrumentNameEnglish(pc->program());
     obj[QStringLiteral("channel")] = pc->channel();
     if (pc->track()) obj[QStringLiteral("track")] = pc->track()->number();
     return obj;

@@ -182,11 +182,11 @@ private slots:
         bool called = false, ok = false;
         QJsonObject config;
         QString error;
-        auto done = [&](bool o, const QJsonObject &c, const QString &e) {
+        auto done = [&](bool o, const QJsonObject &c, const UiText &e) {
             called = true;
             ok = o;
             config = c;
-            error = e;
+            error = e.english();
         };
         client.fetchConfig(done);
         QTRY_VERIFY(called);
@@ -254,11 +254,11 @@ private slots:
         QString error;
         client.predict(7, QJsonArray{"prompt", QJsonValue()}, QStringLiteral("abc12345678"),
                        [&](const QJsonObject &m) { messages << m; },
-                       [&](bool o, const QJsonArray &d, const QString &e) {
+                       [&](bool o, const QJsonArray &d, const UiText &e) {
                            ++calls;
                            ok = o;
                            data = d;
-                           error = e;
+                           error = e.english();
                        });
         QTRY_COMPARE(calls, 1);
         QVERIFY2(ok, qPrintable(error));
@@ -302,10 +302,10 @@ private slots:
         int calls = 0;
         bool ok = true;
         QString error;
-        auto done = [&](bool o, const QJsonArray &, const QString &e) {
+        auto done = [&](bool o, const QJsonArray &, const UiText &e) {
             ++calls;
             ok = o;
-            error = e;
+            error = e.english();
         };
         client.predict(0, QJsonArray(), QStringLiteral("s1"), nullptr, done);
         QTRY_COMPARE(calls, 1);
@@ -353,10 +353,10 @@ private slots:
         int calls = 0;
         bool ok = true;
         QString error;
-        auto done = [&](bool o, const QJsonArray &, const QString &e) {
+        auto done = [&](bool o, const QJsonArray &, const UiText &e) {
             ++calls;
             ok = o;
-            error = e;
+            error = e.english();
         };
         client.predict(0, QJsonArray(), QStringLiteral("s5"), nullptr, done);
         QTRY_COMPARE(calls, 1);
@@ -395,7 +395,7 @@ private slots:
                            ++messages;
                            client.cancel();
                        },
-                       [&](bool, const QJsonArray &, const QString &) { ++calls; });
+                       [&](bool, const QJsonArray &, const UiText &) { ++calls; });
         QTRY_COMPARE(messages, 1);
         QTest::qWait(100);
         QCOMPARE(calls, 0);
@@ -421,7 +421,7 @@ private slots:
         GradioClient client;
         client.setRootUrl(server.root());
         bool called = false, ok = true;
-        client.upload(QByteArray("MThd"), QStringLiteral("prompt.mid"), [&](bool o, const QString &, const QString &) {
+        client.upload(QByteArray("MThd"), QStringLiteral("prompt.mid"), [&](bool o, const QString &, const UiText &) {
             called = true;
             ok = o;
         });
@@ -452,7 +452,7 @@ private slots:
         client.setRootUrl(server.root());
         int messages = 0, calls = 0;
         client.predict(0, QJsonArray(), QStringLiteral("s3"), [&](const QJsonObject &) { ++messages; },
-                       [&](bool, const QJsonArray &, const QString &) { ++calls; });
+                       [&](bool, const QJsonArray &, const UiText &) { ++calls; });
         QTRY_VERIFY(messages >= 1);
         client.cancel();
         QVERIFY(!client.busy());
@@ -491,10 +491,10 @@ private slots:
         int status = -2;
         QString error;
         client.download(QUrl(server.root().toString() + QStringLiteral("/gradio_api/file=/tmp/cut.mid")),
-                        [&](bool o, const QByteArray &, const QString &e) {
+                        [&](bool o, const QByteArray &, const UiText &e) {
                             called = true;
                             ok = o;
-                            error = e;
+                            error = e.english();
                             status = client.failureStatus();
                             transient = client.failureIsTransient();
                         });
@@ -509,10 +509,10 @@ private slots:
         ok = true;
         status = -2;
         client.predict(0, QJsonArray(), QStringLiteral("s1"), nullptr,
-                       [&](bool o, const QJsonArray &, const QString &e) {
+                       [&](bool o, const QJsonArray &, const UiText &e) {
                            called = true;
                            ok = o;
-                           error = e;
+                           error = e.english();
                            status = client.failureStatus();
                        });
         QTRY_VERIFY(called);
@@ -544,11 +544,11 @@ private slots:
 
         bool called = false, ok = false;
         QString path, error;
-        client.upload(midi, QStringLiteral("prompt.mid"), [&](bool o, const QString &p, const QString &e) {
+        client.upload(midi, QStringLiteral("prompt.mid"), [&](bool o, const QString &p, const UiText &e) {
             called = true;
             ok = o;
             path = p;
-            error = e;
+            error = e.english();
         });
         QTRY_VERIFY(called);
         QVERIFY2(ok, qPrintable(error));
@@ -563,11 +563,11 @@ private slots:
         called = false;
         const QUrl file = GradioClient::fileUrl(QJsonObject{{"path", "/tmp/gradio/out/v1.mid"}}, server.root(),
                                                 QStringLiteral("/gradio_api"));
-        client.download(file, [&](bool o, const QByteArray &b, const QString &e) {
+        client.download(file, [&](bool o, const QByteArray &b, const UiText &e) {
             called = true;
             ok = o;
             bytes = b;
-            error = e;
+            error = e.english();
         });
         QTRY_VERIFY(called);
         QVERIFY2(ok, qPrintable(error));
@@ -575,11 +575,11 @@ private slots:
 
         called = false;
         client.download(QUrl(server.root().toString() + QStringLiteral("/gradio_api/file=/tmp/gone.mid")),
-                        [&](bool o, const QByteArray &b, const QString &e) {
+                        [&](bool o, const QByteArray &b, const UiText &e) {
                             called = true;
                             ok = o;
                             bytes = b;
-                            error = e;
+                            error = e.english();
                         });
         QTRY_VERIFY(called);
         QVERIFY(!ok);

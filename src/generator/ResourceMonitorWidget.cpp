@@ -65,6 +65,7 @@ QString providerName(const QString &provider) {
     if (provider == QLatin1String("gemini")) return QStringLiteral("Gemini");
     if (provider == QLatin1String("anthropic")) return QStringLiteral("Claude");
     if (provider == QLatin1String("ollama")) return QStringLiteral("Ollama");
+    if (provider == QLatin1String("huggingface")) return QStringLiteral("Hugging Face");
     return QStringLiteral("Custom");
 }
 
@@ -89,6 +90,9 @@ const char kEditorId[] = "editor";
 /** One task-manager graph: a title, the current value, and the history as a
  *  light area (the whole machine) with a strong area inside (the models). */
 class UsageGraph : public QWidget {
+    // No Q_OBJECT: the translation context for tr() (otherwise QWidget's)
+    Q_DECLARE_TR_FUNCTIONS(UsageGraph)
+
 public:
     UsageGraph(const QString &title, const QColor &color, QWidget *parent = nullptr)
         : QWidget(parent), _title(title), _color(color) {
@@ -452,6 +456,7 @@ void ResourceMonitorWidget::reloadEndpoints() {
     pilot.url = QUrl::fromUserInput(base);
     pilot.ollama = provider == QLatin1String("ollama");
     if (base.isEmpty() || ResourceStats::localPort(pilot.url, _ownHosts) < 0) {
+        //: shown after MidiPilot's name when its AI provider is not on this machine: "MidiPilot (OpenAI) - a remote service"
         pilot.remoteNote = tr("a remote service");
     }
     list << pilot;
@@ -626,14 +631,15 @@ void ResourceMonitorWidget::onSample(const ResourceSample &sample) {
         const qint64 sharedTotal = sample.sharedTotal > 0 ? sample.sharedTotal : sample.memoryTotal / 2;
         _shared->push(share(sample.sharedUsed, sharedTotal), 0.0, false);
         _shared->setValueText(usedOfTotal(sample.sharedUsed, sample.sharedTotal));
-        QString adapter = sample.gpuName.isEmpty()
-                              ? QString()
-                              : tr("Graphics card: %1, %2 video memory")
-                                    .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal));
-        if (!adapter.isEmpty() && !sample.otherGpus.isEmpty()) {
-            adapter += tr(" (also: %1 - the video memory by process counts every card; the graphs show the "
-                          "card that holds most of the models' memory)")
-                           .arg(sample.otherGpus.join(QStringLiteral(", ")));
+        QString adapter;
+        if (!sample.gpuName.isEmpty() && !sample.otherGpus.isEmpty()) {
+            adapter = tr("Graphics card: %1, %2 video memory (also: %3 - the video memory by process counts every "
+                         "card; the graphs show the card that holds most of the models' memory)")
+                          .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal),
+                               QLocale().createSeparatedList(sample.otherGpus));
+        } else if (!sample.gpuName.isEmpty()) {
+            adapter = tr("Graphics card: %1, %2 video memory")
+                          .arg(sample.gpuName, ResourceStats::formatBytes(sample.vramTotal));
         }
         _adapter->setText(adapter);
     } else {
@@ -686,11 +692,10 @@ void ResourceMonitorWidget::pollOllama(const Endpoint &endpoint) {
 }
 
 QString ResourceMonitorWidget::usageHtml(const EndpointUse &use) const {
-    QString process = tr("%1, PID %2").arg(use.process.isEmpty() ? tr("process") : use.process,
-                                           QString::number(use.pid));
-    if (use.processCount > 1) {
-        process += tr(" + %n child process(es)", nullptr, use.processCount - 1);
-    }
+    const QString name = use.process.isEmpty() ? tr("process") : use.process;
+    const QString process = use.processCount > 1
+        ? tr("%1, PID %2 + %n child process(es)", nullptr, use.processCount - 1).arg(name, QString::number(use.pid))
+        : tr("%1, PID %2").arg(name, QString::number(use.pid));
     return process.toHtmlEscaped() + QStringLiteral("<br>")
            + tr("CPU %1 &middot; RAM %2 &middot; VRAM %3 &middot; GPU %4")
                  .arg(percent(use.cpu), ResourceStats::formatBytes(use.ram),
@@ -748,6 +753,7 @@ QString ResourceMonitorWidget::serversHtml(const ResourceSample &sample) const {
         html += QStringLiteral(" <span style='color:%1'>%2:%3 - %4</span><br>")
                     .arg(muted, endpoint.url.host().toHtmlEscaped())
                     .arg(port)
+                    //: after a local server's address: "127.0.0.1:7860 - on this PC"
                     .arg(tr("on this PC"));
         const EndpointUse *use = useOf(endpoint.id);
         if (!use) {

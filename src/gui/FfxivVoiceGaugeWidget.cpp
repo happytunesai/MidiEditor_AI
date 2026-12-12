@@ -110,9 +110,11 @@ void FfxivVoiceGaugeWidget::refresh()
         _overflowEvents = r.overflowEvents;
         QString tip = tr("FFXIV voices: %1 / %2").arg(v).arg(FfxivVoiceAnalyzer::kVoiceCeiling);
         if (_peakVoices > 0) {
-            tip += tr("\nMax in piece: %1 voices").arg(_peakVoices);
-            if (_peakVoices > FfxivVoiceAnalyzer::kVoiceCeiling)
-                tip += tr(" (overflow: %1 events)").arg(_overflowEvents);
+            tip += QLatin1Char('\n');
+            tip += _peakVoices > FfxivVoiceAnalyzer::kVoiceCeiling
+                ? tr("Max in piece: %n voice(s) (overflow: %1)", nullptr, _peakVoices)
+                      .arg(tr("%n event(s)", "Max in piece: %n voice(s) (overflow: %1)", _overflowEvents))
+                : tr("Max in piece: %n voice(s)", nullptr, _peakVoices);
         }
         setToolTip(tip);
     }

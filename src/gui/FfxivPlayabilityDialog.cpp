@@ -266,18 +266,16 @@ void FfxivPlayabilityDialog::rebuildTree() {
     const int problemCount = _report.issues.size();
     if (_report.valid()) {
         _summaryLabel->setText(
-            tr("<b>File is FFXIV-playable.</b> %1 note(s) on %2 track(s) "
-               "checked with the selected checks - nothing found.")
-                .arg(_report.checkedNotes)
-                .arg(_report.checkedTracks));
+            tr("<b>File is FFXIV-playable.</b> %n note(s) on %1 "
+               "checked with the selected checks - nothing found.", nullptr, _report.checkedNotes)
+                .arg(tr("%n track(s)", "File is FFXIV-playable. %n note(s) on %1 checked", _report.checkedTracks)));
     } else {
         _summaryLabel->setText(
-            tr("<b>%1 finding(s)</b> in %2 note(s) on %3 track(s). "
+            tr("<b>%n finding(s)</b> in %1 on %2. "
                "A performer plays one note at a time: chords are rolled as "
-               "a fast arpeggio, stacked notes waste the duplicate.")
-                .arg(problemCount)
-                .arg(_report.checkedNotes)
-                .arg(_report.checkedTracks));
+               "a fast arpeggio, stacked notes waste the duplicate.", nullptr, problemCount)
+                .arg(tr("%n note(s)", "%n finding(s) in %1 on %2", _report.checkedNotes))
+                .arg(tr("%n track(s)", "%n finding(s) in %1 on %2", _report.checkedTracks)));
     }
 
     // Fixed presentation order: what breaks playback first.
@@ -309,8 +307,8 @@ void FfxivPlayabilityDialog::rebuildTree() {
             // File-level findings (voice limit, rate hotspots) carry track -1.
             item->setText(0, issue.track >= 0
                                  ? tr("Track %1: %2").arg(issue.track)
-                                                     .arg(issue.details)
-                                 : issue.details);
+                                                     .arg(issue.details.display())
+                                 : issue.details.display());
             item->setData(0, kIssueIndexRole, idx);
         }
         group->setExpanded(count <= 20);
@@ -425,7 +423,7 @@ void FfxivPlayabilityDialog::updateCollisionButton() {
         _fixOverlapsButton->setEnabled(false);
         return;
     }
-    _fixOverlapsButton->setText(tr("Delete selected (%1 notes)").arg(n));
+    _fixOverlapsButton->setText(tr("Delete selected (%n note(s))", nullptr, n));
     _fixOverlapsButton->setToolTip(
         tr("Deletes the surplus notes of the selected findings only, in one "
            "undo step: duplicates keep one copy, simultaneous chords keep "
@@ -511,8 +509,8 @@ QString FfxivPlayabilityDialog::buildAnalysisPrompt() const {
         // hotspots) carry track -1 and were reaching the AI as "Track -1: ...".
         lines << (issue.track >= 0
                       ? QStringLiteral("- Track %1: %2").arg(issue.track)
-                                                        .arg(issue.details)
-                      : QStringLiteral("- File: %1").arg(issue.details));
+                                                        .arg(issue.details.english())
+                      : QStringLiteral("- File: %1").arg(issue.details.english()));
     }
     if (_report.issues.size() > cap)
         lines << QStringLiteral("(%1 more findings omitted)")

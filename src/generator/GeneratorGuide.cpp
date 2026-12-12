@@ -241,10 +241,11 @@ QString limitNotes() {
 - A compose result has the model's own tempo, meter and key; bring parts into
   another document with import_tracks_from_document.
 - The Space can be asleep (the first run is slower) or out of quota (the error
-  says so) - tell the user; a Hugging Face provider profile (Settings >
-  MidiPilot AI, base URL https://router.huggingface.co/v1) chosen under "Use
-  the token of" in Settings > MIDI Models gives them their own account's
-  quota. With "Nobody" there the runs are anonymous.
+  says so) - tell the user; the token of the provider "Hugging Face" or of a
+  Hugging Face provider profile (Settings > MidiPilot AI, base URL
+  https://router.huggingface.co/v1) chosen under "Use the token of" in
+  Settings > MIDI Models gives them their own account's quota. With "Nobody"
+  there the runs are anonymous.
 )GUIDE");
 }
 

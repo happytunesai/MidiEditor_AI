@@ -53,6 +53,8 @@
  */
 
 #include <QtTest/QtTest>
+
+#include "support/ScramblingTranslator.h"
 #include <QObject>
 #include <QColor>
 
@@ -140,7 +142,7 @@ private slots:
         QVERIFY(r.ok);
         QVERIFY2(r.valid(), qPrintable(r.issues.isEmpty()
                                            ? QString()
-                                           : r.issues.first().details));
+                                           : r.issues.first().details.english()));
         QCOMPARE(r.checkedNotes, 3);
         delete f;
     }
@@ -164,7 +166,7 @@ private slots:
         const FfxivPlayabilityReport r = FfxivPlayabilityValidator::validate(f);
         QVERIFY2(r.valid(), qPrintable(r.issues.isEmpty()
                                            ? QString()
-                                           : r.issues.first().details));
+                                           : r.issues.first().details.english()));
         delete f;
     }
 
@@ -243,7 +245,7 @@ private slots:
         addNote(f, 0, f->track(1), 60, 0, 100);
         r = FfxivPlayabilityValidator::validate(f);
         QCOMPARE(r.countOf(Type::TrackName), 1);
-        QVERIFY(r.issues.first().details.contains("Lead Guitar"));
+        QVERIFY(r.issues.first().details.english().contains("Lead Guitar"));
         delete f;
     }
 
@@ -266,7 +268,7 @@ private slots:
         const FfxivPlayabilityReport r = FfxivPlayabilityValidator::validate(f);
         QVERIFY2(r.valid(), qPrintable(r.issues.isEmpty()
                                            ? QString()
-                                           : r.issues.first().details));
+                                           : r.issues.first().details.english()));
         delete f;
     }
 
@@ -593,10 +595,10 @@ private slots:
         QVERIFY(issue.events.isEmpty());
         // The text names the count and the shape - that is what tells the user
         // this came out of a DAW rather than out of their arrangement.
-        QVERIFY2(issue.details.contains(QStringLiteral("1,201")),
-                 qPrintable(issue.details));
-        QVERIFY2(issue.details.contains(QStringLiteral("ramp up")),
-                 qPrintable(issue.details));
+        QVERIFY2(issue.details.english().contains(QStringLiteral("1,201")),
+                 qPrintable(issue.details.english()));
+        QVERIFY2(issue.details.english().contains(QStringLiteral("ramp up")),
+                 qPrintable(issue.details.english()));
         delete f;
     }
 
@@ -702,9 +704,9 @@ private slots:
         QVERIFY(issue);
         QCOMPARE(issue->track, 1);
         QCOMPARE(issue->tick, 0);
-        QVERIFY(issue->details.contains("3 SysEx (2 GM/GS/XG resets"));
-        QVERIFY(issue->details.contains("2 controllers (1 bank select)"));
-        QVERIFY(issue->details.contains("1 pitch bend - FFXIV ignores them"));
+        QVERIFY(issue->details.english().contains("3 SysEx (2 GM/GS/XG resets"));
+        QVERIFY(issue->details.english().contains("2 controllers (1 bank select)"));
+        QVERIFY(issue->details.english().contains("1 pitch bend - FFXIV ignores them"));
         QVERIFY(issue->events.isEmpty()); // nothing for "select offending notes"
 
         FfxivPlayabilityChecks off;
@@ -746,8 +748,8 @@ private slots:
             if (i.type != Type::MidSongProgram) continue;
             QCOMPARE(i.track, 1);
             QCOMPARE(i.tick, 1920);
-            QVERIFY(i.details.contains("(75)"));
-            QVERIFY(i.details.contains("CH2"));
+            QVERIFY(i.details.english().contains("(75)"));
+            QVERIFY(i.details.english().contains("CH2"));
         }
         delete f;
     }
@@ -765,6 +767,50 @@ private slots:
         addProgChange(f, 2, f->track(1), 75, 1920);
         QCOMPARE(FfxivPlayabilityValidator::validate(f).countOf(Type::MidSongProgram), 1);
         delete f;
+    }
+
+    // Phase 54: a finding carries two renderings - English for the AI tool
+    // and the analysis prompt, translated for the dialog - and a translator
+    // changes neither the findings nor their English text.
+    void details_englishForTheAiShownTranslated() {
+        ScopedScrambling scrambling;
+        MidiFile *f = makeFile("Lead Guitar", 0);
+        addNote(f, 0, f->track(1), 60, 0, 100);
+        const FfxivPlayabilityReport r = FfxivPlayabilityValidator::validate(f);
+        QCOMPARE(r.countOf(Type::TrackName), 1);
+        const UiText details = r.issues.first().details;
+        QCOMPARE(details.english(),
+                 QStringLiteral("Track name 'Lead Guitar' doesn't match any FFXIV instrument"));
+        QCOMPARE(details.display(),
+                 ScramblingTranslator::scramble(
+                     QStringLiteral("Track name '%1' doesn't match any FFXIV instrument"))
+                     .arg(QStringLiteral("Lead Guitar")));
+        delete f;
+
+        // The GM name of a mid-song program change: English for the AI,
+        // translated in the dialog.
+        MidiFile *g = makeFile("Flute", 2);
+        addNote(g, 2, g->track(1), 72, 0, 100);
+        addNote(g, 2, g->track(1), 74, 2000, 2100);
+        addProgChange(g, 2, g->track(1), 73, 0);
+        addProgChange(g, 2, g->track(1), 75, 1920);
+        const FfxivPlayabilityReport p = FfxivPlayabilityValidator::validate(g);
+        QCOMPARE(p.countOf(Type::MidSongProgram), 1);
+        const QString gmName = MidiFile::gmInstrumentNameEnglish(75);
+        for (const auto &i : p.issues) {
+            if (i.type != Type::MidSongProgram) continue;
+            QVERIFY2(i.details.english().contains(gmName + QStringLiteral(" (75)")),
+                     qPrintable(i.details.english()));
+            QVERIFY2(i.details.display().contains(
+                         ScramblingTranslator::scramble(gmName) + QStringLiteral(" (75)")),
+                     qPrintable(i.details.display()));
+        }
+        delete g;
+
+        const FfxivPlayabilityReport none = FfxivPlayabilityValidator::validate(nullptr);
+        QVERIFY(!none.ok);
+        QCOMPARE(none.error.english(), QStringLiteral("No file loaded."));
+        QCOMPARE(none.error.display(), ScramblingTranslator::scramble(QStringLiteral("No file loaded.")));
     }
 };
 

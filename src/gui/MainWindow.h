@@ -56,6 +56,7 @@ class DocumentManager;
 class Document;
 class AutoSaveScheduler;
 class UntitledBackupStore;
+class UiText;
 
 #ifdef FLUIDSYNTH_SUPPORT
 struct ExportOptions;
@@ -175,13 +176,18 @@ public:
      * \brief MidiCreator: opens generated MIDI as a
      *        new untitled tab (the cloneCurrentDocument() pattern).
      * \return The new document, or nullptr with \a error set - no message
-     *         box: agent and MCP calls land here too.
+     *         box: agent and MCP calls land here too (english() for them,
+     *         display() for a widget).
      */
     MidiFile *openGeneratedDocument(const QByteArray &smf, const QString &title,
-                                    QString *error = nullptr, const QString &model = QString());
+                                    UiText *error = nullptr, const QString &model = QString());
     /** The title its tab shows (a generated or transcribed document has one of
      *  its own while it has no file yet); else documentTabTitle(). */
     QString documentShownTitle(MidiFile *f) const;
+    /** A document title as a tab or dialog shows it: "Untitled" and the
+     *  " (copy)" mark of a cloned tab in the interface language, any other
+     *  title as it is. Display only - never stored, compared or sent. */
+    static QString documentTitleDisplay(const QString &title);
 
     /** \brief Shows the MidiCreator dock prepared to continue the selection. */
     void showMidiCreatorForSelection();
@@ -220,7 +226,8 @@ public:
     /** \brief Empty, or the sentence that says why the generator features
      *         (MidiCreator, Song Plan, Transcribe, Creator mode) are refused
      *         right now: a live collaboration session is running. For the
-     *         surfaces that only know this window (the piano roll's menus). */
+     *         surfaces that only know this window (the piano roll's menus):
+     *         shown only. */
     QString generatorRefusal() const;
 
     /** \brief \a document is a transcription: the Transcribe tab's last result,
@@ -330,6 +337,18 @@ public:
     /** \brief Opens an empty untitled document in a new tab of the focused
      *  group. \a ticksPerQuarter <= 0 = the configured default. */
     QJsonObject aiNewDocument(int ticksPerQuarter, const QString &source);
+
+    /** \brief Duplicates \a original into a new tab of the focused group,
+     *  like the Clone button (cloneDocumentToNewTab()); the original is not
+     *  changed. Refused during a live collaboration session. */
+    QJsonObject aiCloneDocument(MidiFile *original, const QString &source);
+
+    /** \brief The Clone button's work, shared with clone_document: an
+     *  independent copy of \a original in a new tab of the focused group -
+     *  untitled, unsaved, titled "<original> (copy)". No dialog. Returns the
+     *  new tab's list index (listOpenDocumentsJson()), or -1 with \a error
+     *  set (English, for a tool result). */
+    int cloneDocumentToNewTab(MidiFile *original, QString *error = nullptr);
 
     /** \brief Opens a MIDI or importable file in a new tab. Never writes;
      *  refuses SID (its import asks questions); a file that is already open
@@ -1285,6 +1304,7 @@ public slots:
      */
     void showPostUpdateDialog(const QString &updatedFromVersion);
 
+#ifdef FLUIDSYNTH_SUPPORT
     /**
      * \brief Exports the current MIDI file as audio.
      */
@@ -1294,6 +1314,7 @@ public slots:
      * \brief Exports the current selection as audio.
      */
     void exportAudioSelection();
+#endif
 
     /**
      * \brief Refreshes toolbar icons when theme changes.
@@ -1659,7 +1680,9 @@ private:
      */
     void openInNewTab(MidiFile *f, const QString &title = QString());
 
-    /** \brief Phase 28: tab label for a file (basename, or "Untitled"). */
+    /** \brief Phase 28: the title of a file's document (basename, or
+     *  "Untitled"). English: list_documents, backups and comparisons use it;
+     *  a widget shows documentTitleDisplay() of it. */
     QString documentTabTitle(MidiFile *f) const;
     /** \brief Re-sync a file's tab label + Document title to its current path
      *  (in whichever editor group holds it). Used after Save As renames a file. */
@@ -2177,10 +2200,12 @@ private:
     bool creatorPromptReady(const QString &draft, const QString &hint);
 #endif
 
+    /** \brief Action to export the current file as MusicXML (no FluidSynth needed) */
+    QAction *_exportMusicXmlAction = nullptr;
+
 #ifdef FLUIDSYNTH_SUPPORT
     /** \brief Action to export audio */
     QAction *_exportAudioAction = nullptr;
-    QAction *_exportMusicXmlAction = nullptr;
 
     /** \brief Progress dialog for audio export */
     QProgressDialog *_exportProgressDialog = nullptr;

@@ -56,7 +56,8 @@ QString PrReviewDialog::formatHunkLabel(const QJsonObject &hunk) const {
         ? tr("m. %1").arg(mStart + 1)
         : tr("m. %1–%2").arg(mStart + 1).arg(mEnd + 1);
 
-    QString base = QStringLiteral("ch %1  trk %2  %3   +%4  ⋅%5  ~%6")
+    QString base = tr("ch %1  trk %2  %3   +%4  ⋅%5  ~%6",
+                                     "a change in a list: channel, track, bars, notes added / removed / changed")
         .arg(ch).arg(trk).arg(measureLabel)
         .arg(addedN).arg(removedN).arg(modifiedN);
 
@@ -86,8 +87,9 @@ QString PrReviewDialog::formatHunkLabel(const QJsonObject &hunk) const {
     if (preexistingFound == preexistingExpected) {
         return base + QStringLiteral("   ✓");
     }
-    return base + QStringLiteral("   ⚠ %1/%2 found")
-                      .arg(preexistingFound).arg(preexistingExpected);
+    return base + QStringLiteral("   ")
+           + tr("⚠ %1/%2 found", "PR review: of the events the change expects, this many are in the file")
+                 .arg(preexistingFound).arg(preexistingExpected);
 }
 
 bool PrReviewDialog::sessionMatchesTarget() const {
@@ -272,11 +274,11 @@ void PrReviewDialog::onApply() {
                 tr("The PR could not be applied. %1").arg(r.warnings.value(0)));
             return;
         }
-        QString summary = tr("Merged: +%1 added, ⋅%2 removed, ~%3 modified")
-            .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
-        if (r.skippedCount > 0) {
-            summary += tr(" (%1 skipped — see details below)").arg(r.skippedCount);
-        }
+        const QString summary = r.skippedCount > 0
+            ? tr("Merged: +%1 added, ⋅%2 removed, ~%3 modified (%4 skipped — see details below)")
+                  .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount).arg(r.skippedCount)
+            : tr("Merged: +%1 added, ⋅%2 removed, ~%3 modified")
+                  .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
         if (!r.warnings.isEmpty() && r.skippedCount > 0) {
             QMessageBox b(QMessageBox::Information, tr("PR merged"), summary, QMessageBox::Ok, this);
             b.setDetailedText(r.warnings.join(QStringLiteral("\n")));
@@ -293,24 +295,27 @@ void PrReviewDialog::onApply() {
     // there's nothing to do — close as accept.
     if (rejected.isEmpty()) {
         QMessageBox::information(this, tr("All changes kept"),
-            tr("Kept all %1 hunks. The AI's changes remain in the file.").arg(selected.size()));
+            tr("Kept all %n hunk(s). The AI's changes remain in the file.", nullptr, int(selected.size())));
         accept();
         return;
     }
 
+    // Part of the undo step's name: shown translated in the Protocol list,
+    // sent in English to the peers of a live session.
     PrApply::Result r = PrApply::applyInverted(_file, rejected, _bundle.author,
-        tr("rejected %1 of %2 hunks").arg(rejected.size()).arg(_hunks.size()));
+        UiText::translate("PrReviewDialog", "rejected %1 of %n hunk(s)", nullptr, int(_hunks.size()))
+            .arg(int(rejected.size())));
     if (!r.success) {
         QMessageBox::warning(this, tr("Revert failed"),
             tr("Some hunks could not be reverted. %1").arg(r.warnings.value(0)));
         return;
     }
-    QString summary = tr("Kept %1 of %2 hunks. Reverted: -%3 added, +%4 removed, ~%5 modified")
-        .arg(selected.size()).arg(_hunks.size())
-        .arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
-    if (r.skippedCount > 0) {
-        summary += tr(" (%1 skipped)").arg(r.skippedCount);
-    }
+    const QString kept = tr("Kept %1 of %n hunk(s).", nullptr, int(_hunks.size())).arg(selected.size());
+    const QString summary = r.skippedCount > 0
+        ? tr("%1 Reverted: -%2 added, +%3 removed, ~%4 modified (%5 skipped)")
+              .arg(kept).arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount).arg(r.skippedCount)
+        : tr("%1 Reverted: -%2 added, +%3 removed, ~%4 modified")
+              .arg(kept).arg(r.addedCount).arg(r.removedCount).arg(r.modifiedCount);
     QMessageBox::information(this, tr("AI changes reviewed"), summary);
     accept();
 }
@@ -322,7 +327,7 @@ void PrReviewDialog::onCancel() {
     }
     // ReviewApplied: revert ALL hunks — agent's run is undone in full.
     PrApply::Result r = PrApply::applyInverted(_file, _hunks, _bundle.author,
-        tr("revert all AI changes"));
+        UiText::translate("PrReviewDialog", "revert all AI changes"));
     if (!r.success) {
         QMessageBox::warning(this, tr("Revert failed"),
             tr("Some hunks could not be reverted. %1").arg(r.warnings.value(0)));

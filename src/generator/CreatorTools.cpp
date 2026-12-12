@@ -177,9 +177,9 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     }
     // The track is made for write_passage, which a live session refuses: it
     // would stay behind empty (and reach every peer).
-    const QString live = GeneratorService::instance()->liveSessionRefusal();
+    const UiText live = GeneratorService::instance()->liveSessionRefusal();
     if (!live.isEmpty()) {
-        return failure(live);
+        return failure(live.english());  // the tool result is English (Phase 54)
     }
     const QString name = args.value(QStringLiteral("name")).toString().trimmed().left(60);
     const bool drums = args.value(QStringLiteral("drums")).toBool(false);
@@ -197,8 +197,9 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
                                               "track instead (write_passage with channels: [9]).")
                              : QStringLiteral("No channel is free any more (15 instruments and drums are in use)."));
     }
-    file->protocol()->startNewAction(QStringLiteral("%1 Creator: new track - %2")
-                                         .arg(actor.isEmpty() ? QStringLiteral("MidiPilot") : actor, name));
+    file->protocol()->startNewAction(UiText::translate("CreatorTools", "%1 Creator: new track - %2")
+                                         .arg(actor.isEmpty() ? QStringLiteral("MidiPilot") : actor)
+                                         .arg(name));
     file->addTrack();
     MidiTrack *track = file->tracks()->last();
     track->setName(name);
@@ -215,7 +216,7 @@ QJsonObject CreatorTools::execute(const QString &toolName, const QJsonObject &ar
     r[QStringLiteral("trackName")] = name;
     r[QStringLiteral("channel")] = channel;
     r[QStringLiteral("program")] = program;
-    r[QStringLiteral("instrument")] = drums ? QStringLiteral("Drums") : MidiFile::gmInstrumentName(program);
+    r[QStringLiteral("instrument")] = drums ? QStringLiteral("Drums") : MidiFile::gmInstrumentNameEnglish(program);
     r[QStringLiteral("next")] = QStringLiteral("The track is empty. To have the MIDI model write it, call "
                                                "write_passage with channels: [%1] and the bars it should play. "
                                                "If the user keeps none of the variants, or that run fails or is "
@@ -296,9 +297,9 @@ std::function<void()> CreatorTools::executeAsync(const QString &toolName, const 
     request.description = args.value(QStringLiteral("description")).toString().left(120);
     request.actor = actor.isEmpty() ? QStringLiteral("MidiPilot") : actor;
     CreatorSession *session = CreatorSession::instance();
-    QString error;
+    UiText error;
     if (!session->start(request, mainWindow, done, &error)) {
-        return fail(error);
+        return fail(error.english());  // the tool result is English (Phase 54)
     }
     const int run = session->run();
     return [run]() {

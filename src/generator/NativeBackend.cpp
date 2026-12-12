@@ -1,5 +1,7 @@
 #include "NativeBackend.h"
 
+#include "../UiTextJoin.h"
+
 #include "MidiTokenizer.h"
 #include "NativeDevice.h"
 #include "NativeGenerator.h"
@@ -81,16 +83,16 @@ void NativeBackend::cancel() {
 
 void NativeBackend::start(const MidiComposerBackend::Request &request) {
     if (_running) {
-        emit failed(tr("A generation is already running."));
+        emit failed(UiText::translate("NativeBackend", "A generation is already running."));
         return;
     }
     if (!NativeGenerator::available()) {
-        emit failed(tr("This build has no ONNX Runtime - the native generator is not available."));
+        emit failed(UiText::translate("NativeBackend", "This build has no ONNX Runtime - the native generator is not available."));
         return;
     }
     const QString modelFolder = NativeModels::folderFor(request.model);
     if (modelFolder.isEmpty()) {
-        emit failed(tr("The model \"%1\" is not installed - download it or add a folder with "
+        emit failed(UiText::translate("NativeBackend", "The model \"%1\" is not installed - download it or add a folder with "
                        "\"Models...\" in the MidiCreator.").arg(request.model));
         return;
     }
@@ -98,11 +100,11 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     // the prompt, exactly as the Space makes it
     Rows prompt;
     NativeGenerator::Settings settings;
-    QStringList unexpressed;  // what the compose prompt cannot hold: the model chooses it itself
+    Unexpressed unexpressed;  // what the compose prompt cannot hold: the model chooses it itself
     if (request.mode == MidiComposerBackend::Mode::Continue) {
         const Score score = readScore(request.promptSmf);
         if (!score.ok) {
-            emit failed(tr("The prompt is not a MIDI file."));
+            emit failed(UiText::translate("NativeBackend", "The prompt is not a MIDI file."));
             return;
         }
         prompt = tokenize(score);
@@ -151,20 +153,32 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     const int deviceCheck = NativeDevice::checkSerial();
     // Said with every status of the run: the Space refuses such a request, here
     // the model is told what it can be told and chooses the rest.
-    const QString unexpressedNote =
-        unexpressed.isEmpty()
-            ? QString()
-            : QStringLiteral(" ") + tr("The model cannot be given %1 - it chooses that itself.")
-                                        .arg(unexpressed.join(tr(" or ")));
-    const QString generating = (gpu ? tr("Generating on the graphics card (%1 variants)...").arg(kVariants)
-                                    : tr("Generating on this PC (%1 variants)...").arg(kVariants))
-                               + unexpressedNote;
-    const QString loading = tr("Loading the model...");
+    UiText unexpressedNote;
+    if (!unexpressed.meter.isEmpty() && !unexpressed.key.isEmpty()) {
+        unexpressedNote = UiText::translate("NativeBackend",
+                                            "The model cannot be given the meter \"%1\" or the key \"%2\" - it chooses "
+                                            "that itself.")
+                              .arg(unexpressed.meter)
+                              .arg(unexpressed.key);
+    } else if (!unexpressed.meter.isEmpty()) {
+        unexpressedNote = UiText::translate("NativeBackend", "The model cannot be given the meter \"%1\" - it chooses "
+                                                             "that itself.")
+                              .arg(unexpressed.meter);
+    } else if (!unexpressed.key.isEmpty()) {
+        unexpressedNote = UiText::translate("NativeBackend", "The model cannot be given the key \"%1\" - it chooses "
+                                                             "that itself.")
+                              .arg(unexpressed.key);
+    }
+    const UiText generating = UiTextJoin::spaced(
+        gpu ? UiText::translate("NativeBackend", "Generating on the graphics card (%n variant(s))...", nullptr, kVariants)
+            : UiText::translate("NativeBackend", "Generating on this PC (%n variant(s))...", nullptr, kVariants),
+        unexpressedNote);
+    const UiText loading = UiText::translate("NativeBackend", "Loading the model...");
     // A run before this one may still be on the worker thread (a cancelled one
     // loading its model): this one follows it there. Nothing waits here, and
     // the generator that run writes to is not looked at.
     const bool follows = _lane->isActive();
-    emit statusChanged(follows ? tr("Waiting for the previous run to stop...")
+    emit statusChanged(follows ? UiText::translate("NativeBackend", "Waiting for the previous run to stop...")
                                : _generator->loadedFolder() == folder ? generating : loading);
     emit progressChanged(0);
 
@@ -174,21 +188,22 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
     std::shared_ptr<NativeGenerator> generator = _generator;
     _lane->start(stop, [this, generator, stop, folder, prompt, settings, generation, seed, gpu, deviceCheck, generating,
                         loading, follows, unexpressedNote](const OrtShared::Lane::Post &post) {
-        QString error;
+        UiText error;
         QList<QByteArray> variants;
-        QString stopNote;  // how much the stop saved, said with the result
+        UiText stopNote;  // how much the stop saved, said with the result
         generator->setInterrupt(stop);
         if (follows) {
             // the status this run could not know while it waited
-            const QString text = generator->loadedFolder() == folder ? generating : loading;
+            const UiText text = generator->loadedFolder() == folder ? generating : loading;
             post([this, generation, text]() {
                 if (generation == _generation) emit statusChanged(text);
             });
         }
         if (generator->load(folder, &error, gpu, deviceCheck)) {
-            const QString note = generator->deviceNote();
+            const UiText note = generator->deviceNote();
             post([this, generation, generating, note, unexpressedNote]() {
-                if (generation == _generation) emit statusChanged(note.isEmpty() ? generating : note + unexpressedNote);
+                if (generation == _generation) emit statusChanged(note.isEmpty() ? generating
+                                                                   : UiTextJoin::spaced(note, unexpressedNote));
             });
             int lastPercent = -1;
             const QVector<Rows> rows = generator->generate(prompt, settings, [&](int done) {
@@ -212,8 +227,10 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
                 }
             }
             if (stopped > 0) {
-                stopNote = tr("%1 of %2 variants stopped at the end of the bars asked for, after %3 of up to %4 events.")
-                               .arg(stopped).arg(int(rows.size())).arg(written).arg(settings.events);
+                stopNote = UiText::translate("NativeBackend", "%1 of %n variant(s) stopped at the end of the bars asked for, after %2 of up to %3.",
+                                             nullptr, int(rows.size()))
+                               .arg(stopped).arg(written)
+                               .arg(UiText::translate("NativeBackend", "%n event(s)", "stopped ... after %2 of up to %3", settings.events));
             }
         }
         generator->setInterrupt(nullptr);  // the next user of the generator brings its own
@@ -221,9 +238,10 @@ void NativeBackend::start(const MidiComposerBackend::Request &request) {
             if (generation != _generation) return;
             _running = false;
             if (variants.isEmpty()) {
-                emit failed(error.isEmpty() ? tr("The native generator returned no variants.") : error);
+                emit failed(error.isEmpty() ? UiText::translate("NativeBackend", "The native generator returned no variants.")
+                                            : error);
             } else {
-                const QString last = (stopNote + unexpressedNote).trimmed();
+                const UiText last = UiTextJoin::spaced(stopNote, unexpressedNote);
                 if (!last.isEmpty()) emit statusChanged(last);
                 emit finished(variants, _timer.elapsed(), qint64(seed));
             }

@@ -10,6 +10,7 @@
 
 #include "RtcRendezvousClient.h"
 
+#include "WanTestFailure.h"
 #include "../AppPaths.h"
 
 #ifdef MIDIEDITOR_WEBRTC_ENABLED
@@ -462,11 +463,10 @@ void RtcRendezvousClient::ping(int timeoutMs) {
         // failure that took 3+ seconds and is still propagating),
         // include it in the user-visible message so the failure isn't
         // a generic "timeout" when we know more.
+        // No detail = nothing came back at all: kind Timeout, which the
+        // connection test reads as the silent-firewall-block signature.
         QString detail = reply ? reply->errorString() : QString();
-        QString msg = detail.isEmpty()
-            ? tr("Timed out after %1 ms (no response)").arg(elapsed)
-            : tr("Timed out after %1 ms — %2").arg(elapsed).arg(detail);
-        emit pingResult(false, -1, msg);
+        emit pingResult(false, -1, WanTestFailure::pingTimeoutReason(elapsed, detail));
         cleanup();
     });
 
@@ -478,9 +478,14 @@ void RtcRendezvousClient::ping(int timeoutMs) {
         qint64 elapsed = clock->elapsed();
         if (reply->error() != QNetworkReply::NoError) {
             if (reply->error() == QNetworkReply::OperationCanceledError) {
-                emit pingResult(false, -1, tr("Aborted"));
+                emit pingResult(false, -1,
+                                UiText::translate("RtcRendezvousClient", "Aborted")
+                                    .withKind(UiErrorKind::Cancelled));
             } else {
-                emit pingResult(false, -1, reply->errorString());
+                // Qt's own message (in Qt's language): shown as is.
+                emit pingResult(false, -1,
+                                UiText::verbatim(reply->errorString())
+                                    .withKind(UiErrorKind::Network));
             }
             cleanup();
             return;
@@ -489,11 +494,13 @@ void RtcRendezvousClient::ping(int timeoutMs) {
             QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status != 200) {
             emit pingResult(false, elapsed,
-                tr("Rendezvous returned HTTP %1").arg(status));
+                UiText::translate("RtcRendezvousClient", "Rendezvous returned HTTP %1")
+                    .arg(status)
+                    .withKind(UiErrorKind::HttpStatus, status));
             cleanup();
             return;
         }
-        emit pingResult(true, elapsed, QString());
+        emit pingResult(true, elapsed, UiText());
         cleanup();
     });
 

@@ -19,6 +19,7 @@
 #include <vector>
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QFile>
 #include <QInputDialog>
 #include <QObject>
@@ -123,8 +124,8 @@ MidiFile *SidImporter::loadFile(QString path, bool *ok, QWidget *parent,
             bool pressedOk = false;
             int chosen = QInputDialog::getInt(
                 parent,
-                QObject::tr("SID Import - No Loop Detected"),
-                QObject::tr("No loop was detected in this tune, so it has no natural end "
+                QCoreApplication::translate("SidImporter", "SID Import - No Loop Detected"),
+                QCoreApplication::translate("SidImporter", "No loop was detected in this tune, so it has no natural end "
                             "(a SID plays forever).\n\nHow many seconds should be imported?\n"
                             "Tip: you can read the length from your SID player."),
                 defaultSeconds, 5, maxSeconds, 5, &pressedOk);

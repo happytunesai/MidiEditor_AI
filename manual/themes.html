@@ -210,6 +210,7 @@ are reachable at any window size. From top to bottom you can:
 </p>
 
 <ul>
+<li><b>Language</b> - the language of menus, dialogs and messages; <b>Languages&hellip;</b> downloads more (see <a href="#language">Interface Language</a>)</li>
 <li><b>Theme</b> - pick one of the seven built-in themes or the Follow-OS auto-switch (requires restart)</li>
 <li><b>Color Preset</b> - choose from 10 one-click channel color schemes</li>
 <li><b>Smooth Playback Scrolling</b> - toggle smooth viewport following during playback</li>
@@ -220,8 +221,8 @@ are reachable at any window size. From top to bottom you can:
 </ul>
 
 <div class="screenshot-single">
-<a href="screenshots/appearance_settings.png" class="lightbox-link"><img src="screenshots/appearance_settings.png" width="700" alt="Appearance settings panel showing theme selector, color preset, marker toggles, and collapsible channel/track color sections"></a>
-<p class="caption">Settings &rarr; Appearance - Theme, color preset, timeline marker toggles, and collapsible color pickers.</p>
+<a href="screenshots/appearance_settings.png" class="lightbox-link"><img src="screenshots/appearance_settings.png" width="700" alt="Appearance settings panel showing the language list with the Languages button, theme selector, color preset, marker toggles, and collapsible channel/track color sections"></a>
+<p class="caption">Settings &rarr; Appearance - Language, theme, color preset, timeline marker toggles, and collapsible color pickers.</p>
 </div>
 
 <div class="highlight-box">
@@ -236,6 +237,79 @@ so you&rsquo;re right back where you left off.
 <div class="screenshot-single">
 <img src="screenshots/theme_change_popup.png" width="420" alt="Theme change restart confirmation dialog">
 <p class="caption">The restart confirmation popup - Cancel keeps your current theme.</p>
+</div>
+
+<h3 id="language">Interface Language</h3>
+
+<p>
+<b>Language</b>, at the top of the Appearance tab, sets the language of the editor&rsquo;s menus,
+dialogs and messages. English is built in. The list holds <b>English</b> and every language
+installed on this computer, each shown by its own name (for example <i>Deutsch</i>). After a
+change the editor offers <b>Restart now</b> or <b>Later</b>: <b>Restart now</b> asks about
+unsaved documents first and opens your tabs again; with <b>Later</b> the language is used the
+next time the editor starts. While no other language is installed, the list shows English
+only and cannot be changed. A language whose file is damaged, so that it could not be loaded
+when the editor started, is marked <i>(cannot be loaded)</i>; choosing it tells you to download
+it again with <b>Languages&hellip;</b>, and after that download the mark is gone.
+</p>
+
+<h4 id="language-download">Downloading a language</h4>
+
+<p>
+<b>Languages&hellip;</b>, next to the list, opens a window with the languages offered for
+this version of the editor. Each line shows the language by its own name, how complete it
+is (for example <i>3,515 of 3,739 texts</i>), its download size and its status:
+</p>
+
+<ul>
+<li><b>available</b> - offered, not installed</li>
+<li><b>installed</b> - on this computer, the same files as offered</li>
+<li><b>update available</b> - installed, but the files differ from the offered ones</li>
+<li><b>installed by hand</b> - a language file someone put into the languages folder that is not offered for this version</li>
+</ul>
+
+<p>
+<b>Download</b> (or <b>Update</b>) fetches the selected language, checks each file against
+the size and checksum the list names, and only then puts it into place - a download that
+fails or is cancelled leaves nothing behind. A downloaded language becomes the interface
+language, and the editor offers the restart. <b>Remove</b> deletes the selected language
+from the languages folder; when it is the language in use, the editor returns to English at
+the next start. <b>Open folder</b> shows the languages folder.
+</p>
+
+<p>
+The editor asks for the list when the window opens and downloads a language only when you
+click <b>Download</b>. Without a connection, or for a version no languages are offered for,
+the window says so and still lists the languages that are installed.
+</p>
+
+<h4 id="language-folder">The languages folder</h4>
+
+<p>
+Languages live in the <code>languages</code> folder next to <code>MidiEditorAI.exe</code>
+(in portable mode as well); on macOS and Linux it is in the editor&rsquo;s application data
+folder. A language file is called <code>midieditor_&lt;language&gt;.qm</code>, for example
+<code>midieditor_de.qm</code> or <code>midieditor_pt_BR.qm</code>; next to it,
+<code>qtbase_&lt;language&gt;.qm</code> translates Qt&rsquo;s own standard buttons and file
+dialogs. Files with other names are ignored. A file put there by hand appears in the Language
+list once the Languages window is closed or the Settings window is opened again.
+</p>
+
+<p>
+A text that has no translation yet is shown in English. The log and the instructions
+MidiPilot sends to the AI stay in English. This website and manual have their own
+languages - the language list in the navigation at the top switches them.
+</p>
+
+<div class="highlight-box">
+<p>
+&#x1F310; <b>Translating the editor.</b> A language is one <code>.ts</code> file, sent as a pull
+request to the project. How to start one, the rules every translation must keep, how to check
+a file against the texts of a release and how to try it locally are described in
+<a href="https://github.com/happytunesai/MidiEditor_AI/blob/main/translations/README.md">translations/README.md</a>.
+Each release page offers <code>midieditor_en.ts</code> (that release&rsquo;s texts) and
+<code>check_translations.py</code> to check a file with Python.
+</p>
 </div>
 
 <!-- --- Theme Palette Gallery --- -->

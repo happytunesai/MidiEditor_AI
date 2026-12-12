@@ -52,7 +52,11 @@ VariantPickDialog::VariantPickDialog(MainWindow *mainWindow, VariantPicker *pick
 
     _list = new QTreeWidget(this);
     _list->setColumnCount(5);
-    _list->setHeaderLabels({tr("Variant"), tr("Score"), tr("Notes"), tr("Pick"), tr("What the score says")});
+    _list->setHeaderLabels({tr("Variant"),
+                            //: column header: the rating the editor gave a variant (a number, not sheet music)
+                            tr("Score"), tr("Notes"),
+                            //: column header (a noun): who recommends the variant - the score, the language model or both
+                            tr("Pick"), tr("What the score says")});
     _list->setRootIsDecorated(false);
     _list->setAlternatingRowColors(true);
     _list->setUniformRowHeights(true);
@@ -270,13 +274,15 @@ void VariantPickDialog::fill() {
         item->setText(ColScore, QString::number(v.score, 'f', 2));
         item->setTextAlignment(ColScore, Qt::AlignRight | Qt::AlignVCenter);
         item->setTextAlignment(ColNotes, Qt::AlignRight | Qt::AlignVCenter);
-        QStringList tags;
-        if (v.index == _offer.scoreBest) tags << tr("score");
-        if (v.index == _offer.suggested) tags << tr("language model");
-        item->setText(ColPick, tags.join(QStringLiteral(" + ")));
-        item->setText(ColReason, v.reason);
-        item->setToolTip(ColReason, v.reason);
-        if (!tags.isEmpty()) {
+        const bool byScore = v.index == _offer.scoreBest;
+        const bool byModel = v.index == _offer.suggested;
+        item->setText(ColPick, byScore && byModel ? tr("score + language model")
+                               : byScore          ? tr("score")
+                               : byModel          ? tr("language model")
+                                                  : QString());
+        item->setText(ColReason, v.reason.display());
+        item->setToolTip(ColReason, v.reason.display());
+        if (byScore || byModel) {
             QFont bold = item->font(ColVariant);
             bold.setBold(true);
             item->setFont(ColVariant, bold);
@@ -333,16 +339,16 @@ void VariantPickDialog::preview(bool autoPlay) {
         updateUi();
         return;
     }
-    QString error;
+    UiText error;
     const int notes = _picker->previewVariant(variant, &error);
     updateRow(variant);
     if (notes < 0) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
     } else if (notes == 0) {
         setStatus(tr("v%1 has nothing that fits the range - pick another one.").arg(variant + 1), true);
     } else {
-        setStatus(tr("v%1 is in the document for listening: %2 notes. \"Use This Variant\" keeps it.")
-                      .arg(variant + 1).arg(notes));
+        setStatus(tr("v%1 is in the document for listening: %n note(s). \"Use This Variant\" keeps it.", nullptr, notes)
+                      .arg(variant + 1));
     }
     updateUi();
     if (autoPlay && notes > 0 && _autoPlay->isChecked()) {
@@ -411,9 +417,9 @@ void VariantPickDialog::useSelected() {
     if (variant < 0) {
         return;
     }
-    QString error;
+    UiText error;
     if (!_picker->choose(variant, &error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateRow(variant);
         updateUi();
         return;
@@ -425,9 +431,9 @@ void VariantPickDialog::useSelected() {
 }
 
 void VariantPickDialog::generateAgain() {
-    QString error;
+    UiText error;
     if (!_picker->generateAgain(&error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateUi();
         return;
     }
@@ -435,9 +441,9 @@ void VariantPickDialog::generateAgain() {
 }
 
 void VariantPickDialog::handOver() {
-    QString error;
+    UiText error;
     if (!_picker->handOver(&error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateUi();
         return;
     }
@@ -445,9 +451,9 @@ void VariantPickDialog::handOver() {
 }
 
 void VariantPickDialog::discard() {
-    QString error;
+    UiText error;
     if (!_picker->discard(&error)) {
-        setStatus(error, true);
+        setStatus(error.display(), true);
         updateUi();
         return;
     }

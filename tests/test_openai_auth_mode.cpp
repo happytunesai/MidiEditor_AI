@@ -28,8 +28,8 @@ private slots:
     void otherProvidersIgnoreTheSwitch()
     {
         const QStringList others{QStringLiteral("openrouter"), QStringLiteral("gemini"),
-                                 QStringLiteral("anthropic"), QStringLiteral("ollama"),
-                                 QStringLiteral("custom"), QString()};
+                                 QStringLiteral("anthropic"), QStringLiteral("huggingface"),
+                                 QStringLiteral("ollama"), QStringLiteral("custom"), QString()};
         for (const QString &p : others) {
             QCOMPARE(AiSettingsWidget::providerIdFor(p, false, true), p);
             QCOMPARE(AiSettingsWidget::providerIdFor(p, false, false), p);

@@ -115,6 +115,11 @@ bool hasAttachments(const QJsonValue &content);
  *        file parts and inlined text files, \a imageNames (by hash) for
  *        images - "image" when the table does not know it.
  */
+/// The name attachmentNames() gives a picture it has no name for. English:
+/// it also goes into the model-facing "[Not sent: ...]" note; a bubble shows
+/// it in the interface language.
+inline QString unnamedImageName() { return QStringLiteral("image"); }
+
 QStringList attachmentNames(const QJsonValue &content,
                             const QHash<QString, QString> &imageNames = {});
 
@@ -130,9 +135,10 @@ QJsonValue withoutImageAndFileParts(const QJsonValue &content,
                                     const QHash<QString, QString> &imageNames,
                                     QStringList *removed);
 
-/// True when \a error reports a provider refusing the request's content
-/// (HTTP 400, 413, 415 or 422) - not a key, quota, rate or server problem.
-bool isContentRefusal(const QString &error);
+/// True when \a httpStatus (the status a failed request reports, see
+/// AiError::httpStatus) is a provider refusing the request's content (HTTP
+/// 400, 413, 415 or 422) - not a key, quota, rate or server problem.
+bool isContentRefusal(int httpStatus);
 
 /**
  * \brief Rough token estimate of a content for the context budget: text at

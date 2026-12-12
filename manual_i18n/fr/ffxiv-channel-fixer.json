@@ -1,0 +1,775 @@
+{
+  "language": "fr",
+  "page": "ffxiv-channel-fixer.html",
+  "segments": [
+    {
+      "source": "Fix X|V Channels - FFXIV Channel Fixer | MidiEditor AI Manual",
+      "translation": "Corriger les canaux X|V - Correcteur de canaux FFXIV | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "Fix X|V",
+      "translation": "Corriger X|V",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Fix X|V Channels - FFXIV Channel Fixer",
+      "translation": "Corriger les canaux X|V - Correcteur de canaux FFXIV",
+      "context": "h1"
+    },
+    {
+      "source": "The <b>Fix X|V Channels</b> tool provides a <b>one-click, deterministic</b> channel fixer that sets up the complete <a href=\"https://github.com/fluentechco/MidiBard2\" target=\"_blank\" rel=\"noopener noreferrer\">MidiBard2</a> channel mapping for FFXIV Bard Performance. It requires <b>no AI calls</b>, no API key, and works fully offline.",
+      "translation": "L'outil <b>Corriger les canaux X|V</b> est un correcteur de canaux <b>déterministe, en un clic</b>, qui met en place toute l'affectation des canaux <a href=\"https://github.com/fluentechco/MidiBard2\" target=\"_blank\" rel=\"noopener noreferrer\">MidiBard2</a> pour la Performance de barde FFXIV. Il ne demande <b>aucun appel à l'IA</b>, aucune clé d'API, et fonctionne entièrement hors ligne.",
+      "context": "p",
+      "hints": {
+        "Fix X|V Channels": [
+          "Corriger les canaux X|V"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/ffxiv_fix.png\" alt=\"Fix X|V\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; Fix X|V Channels</b>",
+      "translation": "&#x1F4A1; <b>Où le trouver&nbsp;:</b> bouton de la barre d'outils <img src=\"tools/ffxiv_fix.png\" alt=\"Fix X|V\" style=\"height:1.1em;vertical-align:middle;\"> ou menu <b>Outils &rarr; Corriger les canaux X|V</b>",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Fix X|V Channels": [
+          "Corriger les canaux X|V"
+        ]
+      }
+    },
+    {
+      "source": "The fixer analyzes your MIDI file by track name, auto-detects the best mode, and applies a <b>5-step algorithm</b> to set up all channel assignments and program changes. The entire operation is wrapped in a single undo action.",
+      "translation": "Le correcteur analyse votre fichier MIDI d'après les noms de piste, détecte automatiquement le meilleur mode et applique un <b>algorithme en 5 étapes</b> pour définir toutes les affectations de canaux et les changements de programme. L'ensemble de l'opération forme une seule action d'annulation.",
+      "context": "p"
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Analyze",
+      "translation": "1&#xFE0F;&#x20E3; Analyse",
+      "context": "h4"
+    },
+    {
+      "source": "Scans all tracks and identifies FFXIV instruments by track name. Counts existing program changes and guitar variants.",
+      "translation": "Parcourt toutes les pistes et identifie les instruments FFXIV d'après le nom de piste. Compte les changements de programme existants et les variantes de guitare.",
+      "context": "p"
+    },
+    {
+      "source": "Before anything is changed, the fixer checks that the file is an FFXIV MIDI: every track that contains notes must be named after an FFXIV instrument. If some are not, the fixer stops and lists them by track number and name so you can rename them first; tracks without notes (tempo, title or empty tracks) are ignored, and a General MIDI drum track that plays on the percussion channel (CH9) is accepted as it is. Rebuild (Full Reassignment) is only offered while every melodic track with notes sits within the first 16 tracks, because MIDI has 16 channels - larger files can still use Preserve (Minimal Changes). The File Analysis box shows how many tracks contain notes and how many of those are not FFXIV instruments.",
+      "translation": "Avant toute modification, le correcteur vérifie que le fichier est un MIDI FFXIV&nbsp;: chaque piste qui contient des notes doit porter le nom d'un instrument FFXIV. Si ce n'est pas le cas, le correcteur s'arrête et les liste par numéro et nom de piste, pour que vous puissiez d'abord les renommer&nbsp;; les pistes sans notes (tempo, titre ou pistes vides) sont ignorées, et une piste de batterie General MIDI qui joue sur le canal de percussions (CH9) est acceptée telle quelle. Reconstruire (réaffectation complète) n'est proposé que si chaque piste mélodique contenant des notes se trouve parmi les 16 premières pistes, car le MIDI n'a que 16 canaux - les fichiers plus grands peuvent toujours utiliser Conserver (modifications minimales). L'encadré Analyse du fichier indique combien de pistes contiennent des notes et combien d'entre elles ne sont pas des instruments FFXIV.",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Clean",
+      "translation": "2&#xFE0F;&#x20E3; Nettoyage",
+      "context": "h4"
+    },
+    {
+      "source": "Removes existing <code>program_change</code> events. Rebuild mode removes all; Preserve mode removes only guitar channels. Both modes remove what FFXIV ignores but the editor plays: controllers (bank select included), pitch bend, aftertouch and SysEx. A GM, GS or XG reset message in the file would otherwise switch every channel to piano when the song plays from the start.",
+      "translation": "Supprime les événements <code>program_change</code> existants. Le mode Reconstruire les supprime tous&nbsp;; le mode Conserver ne supprime que ceux des canaux de guitare. Les deux modes retirent ce que FFXIV ignore mais que l'éditeur joue&nbsp;: contrôleurs (bank select compris), pitch bend, aftertouch et SysEx. Sinon, un message de réinitialisation GM, GS ou XG présent dans le fichier ferait passer tous les canaux en piano quand le morceau est lu depuis le début.",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Migrate",
+      "translation": "3&#xFE0F;&#x20E3; Migration",
+      "context": "h4"
+    },
+    {
+      "source": "Assigns each track a unique MIDI channel (T0&rarr;CH0, T1&rarr;CH1, etc.). Percussion goes to CH9, and CH9 stays with the percussion: a melodic track at track index 9 takes the next free channel. Guitar tracks get 5 channels for variant switching.",
+      "translation": "Attribue à chaque piste un canal MIDI unique (T0&rarr;CH0, T1&rarr;CH1, etc.). Les percussions vont sur CH9, et CH9 reste réservé aux percussions&nbsp;: une piste mélodique à l'index de piste 9 prend le prochain canal libre. Les pistes de guitare reçoivent 5 canaux pour le changement de variante.",
+      "context": "p"
+    },
+    {
+      "source": "4&#xFE0F;&#x20E3; Program",
+      "translation": "4&#xFE0F;&#x20E3; Programmes",
+      "context": "h4"
+    },
+    {
+      "source": "Inserts correct <code>program_change</code> events at tick 0 for every channel on every track. Preserve mode also detects mid-song guitar variant switches and inserts PCs at switch points.",
+      "translation": "Insère les événements <code>program_change</code> corrects au tick 0 pour chaque canal de chaque piste. Le mode Conserver détecte aussi les changements de variante de guitare en cours de morceau et insère des changements de programme aux points de bascule.",
+      "context": "p"
+    },
+    {
+      "source": "5&#xFE0F;&#x20E3; Report",
+      "translation": "5&#xFE0F;&#x20E3; Rapport",
+      "context": "h4"
+    },
+    {
+      "source": "Shows a rich HTML result summary with channel mapping table, removed/inserted program changes, track renames, and undo hint.",
+      "translation": "Affiche un récapitulatif HTML détaillé avec le tableau d'affectation des canaux, les changements de programme supprimés et insérés, les pistes renommées et un rappel de l'annulation.",
+      "context": "p"
+    },
+    {
+      "source": "Two Modes",
+      "translation": "Deux modes",
+      "context": "h2"
+    },
+    {
+      "source": "When you click <b>Fix X|V Channels</b>, a confirmation dialog appears with two modes. The tool auto-detects the best mode based on your file, but you can override the selection.",
+      "translation": "Quand vous cliquez sur <b>Corriger les canaux X|V</b>, une boîte de dialogue de confirmation propose deux modes. L'outil détecte automatiquement le meilleur mode d'après votre fichier, mais vous pouvez modifier la sélection.",
+      "context": "p",
+      "hints": {
+        "Fix X|V Channels": [
+          "Corriger les canaux X|V"
+        ]
+      }
+    },
+    {
+      "source": "Fix X|V Channels confirmation dialog",
+      "translation": "Boîte de dialogue de confirmation de Corriger les canaux X|V",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Mode selection dialog - auto-detects Rebuild or Preserve based on file analysis",
+      "translation": "Sélection du mode - détecte automatiquement Reconstruire ou Conserver d'après l'analyse du fichier",
+      "context": "div"
+    },
+    {
+      "source": "What It Does",
+      "translation": "Ce que ça fait",
+      "context": "th"
+    },
+    {
+      "source": "<b>&#x1F504; Rebuild</b><br>(Full Reassignment)",
+      "translation": "<b>&#x1F504; Reconstruire</b><br>(réaffectation complète)",
+      "context": "td"
+    },
+    {
+      "source": "Maps every track to a fresh channel (T0&rarr;CH0, T1&rarr;CH1, &hellip;)",
+      "translation": "Affecte chaque piste à un nouveau canal (T0&rarr;CH0, T1&rarr;CH1, &hellip;)",
+      "context": "li"
+    },
+    {
+      "source": "Percussion tracks &rarr; CH9 &nbsp;(Timpani stays on track index - it's tonal)",
+      "translation": "Pistes de percussions &rarr; CH9 &nbsp;(Timpani reste sur l'index de piste - c'est un instrument tonal)",
+      "context": "li"
+    },
+    {
+      "source": "CH9 is kept for percussion - a melodic or guitar track at track index 9 moves to the next free channel, and no reserved guitar channel lands on CH9",
+      "translation": "CH9 est réservé aux percussions - une piste mélodique ou de guitare à l'index de piste 9 passe sur le prochain canal libre, et aucun canal de guitare réservé ne tombe sur CH9",
+      "context": "li"
+    },
+    {
+      "source": "Removes <b>all</b> existing program changes and the events FFXIV ignores (controllers, pitch bend, aftertouch, SysEx)",
+      "translation": "Supprime <b>tous</b> les changements de programme existants et les événements que FFXIV ignore (contrôleurs, pitch bend, aftertouch, SysEx)",
+      "context": "li"
+    },
+    {
+      "source": "Moves all events to the correct channel",
+      "translation": "Déplace tous les événements vers le bon canal",
+      "context": "li"
+    },
+    {
+      "source": "Reserves channels for <b>all 5 guitar variants</b>, even if only 1-2 are present as tracks",
+      "translation": "Réserve des canaux pour <b>les 5 variantes de guitare</b>, même si seulement 1 ou 2 sont présentes sous forme de pistes",
+      "context": "li"
+    },
+    {
+      "source": "Inserts <code>program_change</code> at tick 0 for every instrument on every track",
+      "translation": "Insère un <code>program_change</code> au tick 0 pour chaque instrument de chaque piste",
+      "context": "li"
+    },
+    {
+      "source": "Reserves channels for all 5 guitar variants - preparing the file for guitar variant switching in subsequent Preserve runs",
+      "translation": "Réserve des canaux pour les 5 variantes de guitare - prépare le fichier au changement de variante de guitare lors des exécutions suivantes en mode Conserver",
+      "context": "li"
+    },
+    {
+      "source": "Normalizes all note velocities to 127 (FFXIV has no dynamics)",
+      "translation": "Normalise toutes les vélocités de notes à 127 (FFXIV n'a pas de dynamique)",
+      "context": "li"
+    },
+    {
+      "source": "New or unconfigured MIDI files, files exported from a DAW, files with scrambled channels",
+      "translation": "Fichiers MIDI neufs ou non configurés, fichiers exportés depuis une station audio (DAW), fichiers aux canaux désordonnés",
+      "context": "td"
+    },
+    {
+      "source": "<b>&#x1F6E1;&#xFE0F; Preserve</b><br>(Minimal Changes)",
+      "translation": "<b>&#x1F6E1;&#xFE0F; Conserver</b><br>(modifications minimales)",
+      "context": "td"
+    },
+    {
+      "source": "Keeps all existing channel assignments (uses <code>assignedChannel()</code>) - percussion tracks included",
+      "translation": "Conserve toutes les affectations de canaux existantes (utilise <code>assignedChannel()</code>) - pistes de percussions comprises",
+      "context": "li"
+    },
+    {
+      "source": "Keeps the program changes of non-guitar channels and moves no notes (unless the optional <a href=\"#resync\">instrument re-sync</a> is enabled)",
+      "translation": "Conserve les changements de programme des canaux hors guitare et ne déplace aucune note (sauf si la <a href=\"#resync\">resynchronisation des instruments</a> facultative est activée)",
+      "context": "li"
+    },
+    {
+      "source": "Removes controllers, pitch bend, aftertouch and SysEx - FFXIV ignores them, so the editor sounds like the game",
+      "translation": "Supprime contrôleurs, pitch bend, aftertouch et SysEx - FFXIV les ignore, l'éditeur sonne donc comme le jeu",
+      "context": "li"
+    },
+    {
+      "source": "Recognizes <b>reserved guitar channels</b> from a previous Rebuild (e.g. CH5, CH6 for unused variants)",
+      "translation": "Reconnaît les <b>canaux de guitare réservés</b> par un Reconstruire précédent (p. ex. CH5, CH6 pour les variantes inutilisées)",
+      "context": "li"
+    },
+    {
+      "source": "Refreshes guitar program changes at tick 0 and writes the switch PCs at variant change points anew - running Preserve again does not stack them, on reserved guitar channels either",
+      "translation": "Actualise les changements de programme de guitare au tick 0 et réécrit les changements de programme aux points de changement de variante - relancer Conserver ne les empile pas, y compris sur les canaux de guitare réservés",
+      "context": "li"
+    },
+    {
+      "source": "Auto-renames guitar tracks if first note sits on a different variant's channel (an octave suffix like <code>+1</code> stays)",
+      "translation": "Renomme automatiquement les pistes de guitare si la première note se trouve sur le canal d'une autre variante (un suffixe d'octave comme <code>+1</code> est conservé)",
+      "context": "li"
+    },
+    {
+      "source": "Already configured files needing a guitar touch-up, files after manual note editing, files partially fixed by MidiPilot AI",
+      "translation": "Fichiers déjà configurés qui demandent une retouche des guitares, fichiers après une édition manuelle des notes, fichiers partiellement corrigés par MidiPilot AI",
+      "context": "td"
+    },
+    {
+      "source": "Auto-Detection Logic",
+      "translation": "Logique de détection automatique",
+      "context": "h3"
+    },
+    {
+      "source": "The tool auto-selects the mode based on these criteria:",
+      "translation": "L'outil choisit automatiquement le mode d'après ces critères&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Rebuild</b> is selected when the file has FFXIV instrument names but no guitar program at the start of the song",
+      "translation": "<b>Reconstruire</b> est choisi quand le fichier contient des noms d'instruments FFXIV mais aucun programme de guitare au début du morceau",
+      "context": "li"
+    },
+    {
+      "source": "<b>Preserve</b> is selected when a channel starts with a guitar program, or when a guitar track has notes on more than one guitar channel (indicating a pre-configured file)",
+      "translation": "<b>Conserver</b> est choisi quand un canal démarre avec un programme de guitare, ou quand une piste de guitare a des notes sur plus d'un canal de guitare (signe d'un fichier déjà configuré)",
+      "context": "li"
+    },
+    {
+      "source": "MidiPilot and MCP clients (<code>setup_channel_pattern</code>) choose the mode by the same rules, so the dialog proposes the mode they would run.",
+      "translation": "MidiPilot et les clients MCP (<code>setup_channel_pattern</code>) choisissent le mode selon les mêmes règles, de sorte que la boîte de dialogue propose le mode qu'ils exécuteraient.",
+      "context": "p"
+    },
+    {
+      "source": "Optional: Re-sync Non-Guitar Instruments (Preserve mode)",
+      "translation": "Facultatif&nbsp;: resynchroniser les instruments hors guitare (mode Conserver)",
+      "context": "h3"
+    },
+    {
+      "source": "When you rename a track to a different instrument - say <b>Trumpet</b> becomes <b>Trombone</b> - the track name changes, but the channel's program change still plays the old instrument. Preserve mode has an optional checkbox for exactly this case:",
+      "translation": "Quand vous renommez une piste en un autre instrument - par exemple <b>Trumpet</b> devient <b>Trombone</b> - le nom de la piste change, mais le changement de programme du canal joue toujours l'ancien instrument. Le mode Conserver propose une case à cocher facultative pour ce cas précis&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Trumpet": [
+          "Trompette"
+        ],
+        "Trombone": [
+          "Trombone"
+        ]
+      }
+    },
+    {
+      "source": "&#x2611;&#xFE0F; <b>Re-sync non-guitar channel instruments from track names</b> - rewrites a channel's program change at tick 0 when it no longer matches the track name. Available under the Preserve mode selection; off by default.",
+      "translation": "&#x2611;&#xFE0F; <b>Resynchroniser les instruments des canaux hors guitare d'après les noms de piste</b> - réécrit le changement de programme d'un canal au tick 0 quand il ne correspond plus au nom de la piste. Disponible sous la sélection du mode Conserver&nbsp;; désactivée par défaut.",
+      "context": "p",
+      "hints": {
+        "Re-sync non-guitar channel instruments from track names": [
+          "Resynchroniser les instruments des canaux hors guitare d'après les noms de piste"
+        ]
+      }
+    },
+    {
+      "source": "Preserve mode with the instrument re-sync checkbox",
+      "translation": "Mode Conserver avec la case de resynchronisation des instruments",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Preserve mode with the optional instrument re-sync enabled",
+      "translation": "Mode Conserver avec la resynchronisation facultative des instruments activée",
+      "context": "div"
+    },
+    {
+      "source": "What it does - and deliberately does not do:",
+      "translation": "Ce que cela fait - et volontairement ne fait pas&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Only mismatched channels are touched</b> - a channel whose program already matches its track name is left byte-identical",
+      "translation": "<b>Seuls les canaux qui ne correspondent pas sont modifiés</b> - un canal dont le programme correspond déjà au nom de sa piste reste identique à l'octet près",
+      "context": "li"
+    },
+    {
+      "source": "<b>Only the program change at tick 0 is rewritten</b> - instrument switches you placed later in the song survive",
+      "translation": "<b>Seul le changement de programme au tick 0 est réécrit</b> - les changements d'instrument que vous avez placés plus loin dans le morceau sont conservés",
+      "context": "li"
+    },
+    {
+      "source": "<b>Running the fixer again changes nothing</b> - once names and programs agree, repeated Preserve runs with the option enabled are no-ops",
+      "translation": "<b>Relancer le correcteur ne change rien</b> - une fois que les noms et les programmes concordent, les exécutions répétées de Conserver avec l'option activée n'ont aucun effet",
+      "context": "li"
+    },
+    {
+      "source": "<b>Percussion and the drum channel are never touched</b> - the drum instruments follow their track names at playback; Timpani (a tonal instrument) is re-synced like any melodic track",
+      "translation": "<b>Les percussions et le canal de batterie ne sont jamais touchés</b> - les instruments de batterie suivent leur nom de piste à la lecture&nbsp;; Timpani (un instrument tonal) est resynchronisé comme n'importe quelle piste mélodique",
+      "context": "li"
+    },
+    {
+      "source": "<b>Shared channels follow the playing track</b> - when several tracks point at one channel, the track whose first note sounds earliest on that channel decides the instrument",
+      "translation": "<b>Les canaux partagés suivent la piste qui joue</b> - quand plusieurs pistes pointent vers un même canal, la piste dont la première note sonne le plus tôt sur ce canal décide de l'instrument",
+      "context": "li"
+    },
+    {
+      "source": "<b>Tracks without notes on a channel cannot claim it</b> - an empty or moved-away track never overwrites another track's instrument",
+      "translation": "<b>Les pistes sans notes sur un canal ne peuvent pas le revendiquer</b> - une piste vide ou déplacée n'écrase jamais l'instrument d'une autre piste",
+      "context": "li"
+    },
+    {
+      "source": "<b>A non-guitar track on a guitar channel gets a channel of its own</b> - a guitar track you renamed to Cello still plays on the guitar channel, with the guitar's sound. The re-sync gives it the first free channel, moves its notes from the guitar channels there and sets the Cello's program on it. The guitar tracks, their channels and their program changes stay as they are. Notes a non-guitar track left on a guitar channel go back to its own channel. When no channel is free, nothing moves and the result names the track.",
+      "translation": "<b>Une piste hors guitare sur un canal de guitare reçoit son propre canal</b> - une piste de guitare que vous avez renommée en Cello joue toujours sur le canal de guitare, avec le son de la guitare. La resynchronisation lui donne le premier canal libre, y déplace ses notes depuis les canaux de guitare et y définit le programme du Cello. Les pistes de guitare, leurs canaux et leurs changements de programme restent tels quels. Les notes qu'une piste hors guitare a laissées sur un canal de guitare retournent sur son propre canal. Quand aucun canal n'est libre, rien ne bouge et le résultat nomme la piste.",
+      "context": "li"
+    },
+    {
+      "source": "Result Summary",
+      "translation": "Récapitulatif du résultat",
+      "context": "h2"
+    },
+    {
+      "source": "After the fix completes, a structured result popup shows exactly what was changed:",
+      "translation": "Une fois la correction terminée, une fenêtre de résultat structurée montre exactement ce qui a été modifié&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Fix X|V Channels result summary",
+      "translation": "Récapitulatif du résultat de Corriger les canaux X|V",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Result summary - channel mapping table, program change statistics, and undo hint",
+      "translation": "Récapitulatif du résultat - tableau d'affectation des canaux, statistiques des changements de programme et rappel de l'annulation",
+      "context": "div"
+    },
+    {
+      "source": "The result includes:",
+      "translation": "Le résultat comprend&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Mode used</b> - Rebuild or Preserve",
+      "translation": "<b>Mode utilisé</b> - Reconstruire ou Conserver",
+      "context": "li"
+    },
+    {
+      "source": "<b>Channel mapping table</b> - Track &rarr; Instrument &rarr; Channel &rarr; Program number",
+      "translation": "<b>Tableau d'affectation des canaux</b> - piste &rarr; instrument &rarr; canal &rarr; numéro de programme",
+      "context": "li"
+    },
+    {
+      "source": "<b>Removed program changes</b> - how many old PCs were cleaned up",
+      "translation": "<b>Changements de programme supprimés</b> - combien d'anciens changements de programme ont été nettoyés",
+      "context": "li"
+    },
+    {
+      "source": "<b>Guitar switches</b> - how many mid-song variant switches were inserted",
+      "translation": "<b>Changements de guitare</b> - combien de changements de variante en cours de morceau ont été insérés",
+      "context": "li"
+    },
+    {
+      "source": "<b>Velocity normalization</b> - how many notes were set to maximum velocity",
+      "translation": "<b>Normalisation des vélocités</b> - combien de notes ont été mises à la vélocité maximale",
+      "context": "li"
+    },
+    {
+      "source": "<b>Removed events FFXIV ignores</b> - controllers, pitch bend and aftertouch, and SysEx messages with the number of GM, GS or XG resets among them",
+      "translation": "<b>Événements supprimés que FFXIV ignore</b> - contrôleurs, pitch bend et aftertouch, ainsi que les messages SysEx, avec le nombre de réinitialisations GM, GS ou XG parmi eux",
+      "context": "li"
+    },
+    {
+      "source": "<b>Moved notes</b> (Preserve with re-sync) - non-guitar tracks whose notes left the guitar channels, with the channel they play on now",
+      "translation": "<b>Notes déplacées</b> (Conserver avec resynchronisation) - pistes hors guitare dont les notes ont quitté les canaux de guitare, avec le canal sur lequel elles jouent maintenant",
+      "context": "li"
+    },
+    {
+      "source": "<b>Track renames</b> - any guitar tracks auto-renamed to match their actual variant",
+      "translation": "<b>Pistes renommées</b> - les pistes de guitare renommées automatiquement pour correspondre à leur variante réelle",
+      "context": "li"
+    },
+    {
+      "source": "<b>Guitar notes on other channels</b> (Preserve) - guitar notes that sit on a channel without a guitar program, for example the Flute's, get no switch program change; the result lists them with their track and channel so you can move them onto a guitar channel",
+      "translation": "<b>Notes de guitare sur d'autres canaux</b> (Conserver) - les notes de guitare qui se trouvent sur un canal sans programme de guitare, par exemple celui de la Flute, ne reçoivent aucun changement de programme&nbsp;; le résultat les liste avec leur piste et leur canal pour que vous puissiez les déplacer vers un canal de guitare",
+      "context": "li"
+    },
+    {
+      "source": "Before &amp; After",
+      "translation": "Avant et après",
+      "context": "h2"
+    },
+    {
+      "source": "Before Fix X|V Channels",
+      "translation": "Avant Corriger les canaux X|V",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "After Fix X|V Channels",
+      "translation": "Après Corriger les canaux X|V",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Left: channels and programs unconfigured &nbsp;&bull;&nbsp; Right: MidiBard2 mapping applied",
+      "translation": "À gauche&nbsp;: canaux et programmes non configurés &nbsp;&bull;&nbsp; À droite&nbsp;: affectation MidiBard2 appliquée",
+      "context": "div"
+    },
+    {
+      "source": "Rebuild Mode Demo",
+      "translation": "Démo du mode Reconstruire",
+      "context": "h3"
+    },
+    {
+      "source": "Fix X|V Channels Rebuild mode demo",
+      "translation": "Démo du mode Reconstruire de Corriger les canaux X|V",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Fix X|V Channels - Rebuild mode demo",
+      "translation": "Corriger les canaux X|V - démo du mode Reconstruire",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>Rebuild</b> - full channel reassignment from scratch",
+      "translation": "<b>Reconstruire</b> - réaffectation complète des canaux à partir de zéro",
+      "context": "div"
+    },
+    {
+      "source": "Preserve Mode Demo",
+      "translation": "Démo du mode Conserver",
+      "context": "h3"
+    },
+    {
+      "source": "Fix X|V Channels Preserve mode demo",
+      "translation": "Démo du mode Conserver de Corriger les canaux X|V",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Fix X|V Channels - Preserve mode demo",
+      "translation": "Corriger les canaux X|V - démo du mode Conserver",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>Preserve</b> - minimal changes, only refreshes guitar channels",
+      "translation": "<b>Conserver</b> - modifications minimales, actualise uniquement les canaux de guitare",
+      "context": "div"
+    },
+    {
+      "source": "Supported Instruments",
+      "translation": "Instruments pris en charge",
+      "context": "h2"
+    },
+    {
+      "source": "The fixer recognizes all FFXIV Bard Performance instruments by track name. Track names must match exactly (case-sensitive). Octave suffixes like <code>+1</code> or <code>-2</code> are automatically stripped.",
+      "translation": "Le correcteur reconnaît tous les instruments de la Performance de barde FFXIV d'après le nom de piste. Les noms de piste doivent correspondre exactement (sensible à la casse). Les suffixes d'octave comme <code>+1</code> ou <code>-2</code> sont retirés automatiquement.",
+      "context": "p"
+    },
+    {
+      "source": "Category",
+      "translation": "Catégorie",
+      "context": "th"
+    },
+    {
+      "source": "Instrument",
+      "translation": "Instrument",
+      "context": "th"
+    },
+    {
+      "source": "GM Program",
+      "translation": "Programme GM",
+      "context": "th"
+    },
+    {
+      "source": "Channel Rule",
+      "translation": "Règle de canal",
+      "context": "th"
+    },
+    {
+      "source": "Keyboard",
+      "translation": "Clavier",
+      "context": "td>b"
+    },
+    {
+      "source": "Piano",
+      "translation": "Piano",
+      "context": "td"
+    },
+    {
+      "source": "Track index",
+      "translation": "Index de piste",
+      "context": "td"
+    },
+    {
+      "source": "Harp",
+      "translation": "Harp",
+      "context": "td"
+    },
+    {
+      "source": "Wind",
+      "translation": "Vents",
+      "context": "td>b"
+    },
+    {
+      "source": "Fife",
+      "translation": "Fife",
+      "context": "td"
+    },
+    {
+      "source": "Flute",
+      "translation": "Flute",
+      "context": "td"
+    },
+    {
+      "source": "Oboe",
+      "translation": "Oboe",
+      "context": "td"
+    },
+    {
+      "source": "Panpipes",
+      "translation": "Panpipes",
+      "context": "td"
+    },
+    {
+      "source": "Reed",
+      "translation": "Anches",
+      "context": "td>b"
+    },
+    {
+      "source": "Clarinet",
+      "translation": "Clarinet",
+      "context": "td"
+    },
+    {
+      "source": "Saxophone",
+      "translation": "Saxophone",
+      "context": "td"
+    },
+    {
+      "source": "Brass",
+      "translation": "Cuivres",
+      "context": "td>b"
+    },
+    {
+      "source": "Trumpet",
+      "translation": "Trumpet",
+      "context": "td"
+    },
+    {
+      "source": "Trombone",
+      "translation": "Trombone",
+      "context": "td"
+    },
+    {
+      "source": "Horn",
+      "translation": "Horn",
+      "context": "td"
+    },
+    {
+      "source": "Tuba",
+      "translation": "Tuba",
+      "context": "td"
+    },
+    {
+      "source": "Strings",
+      "translation": "Cordes",
+      "context": "td>b"
+    },
+    {
+      "source": "Violin",
+      "translation": "Violin",
+      "context": "td"
+    },
+    {
+      "source": "Viola",
+      "translation": "Viola",
+      "context": "td"
+    },
+    {
+      "source": "Cello",
+      "translation": "Cello",
+      "context": "td"
+    },
+    {
+      "source": "Double Bass",
+      "translation": "Double Bass",
+      "context": "td"
+    },
+    {
+      "source": "Fiddle",
+      "translation": "Fiddle",
+      "context": "td"
+    },
+    {
+      "source": "Plucked",
+      "translation": "Cordes pincées",
+      "context": "td>b"
+    },
+    {
+      "source": "Lute",
+      "translation": "Lute",
+      "context": "td"
+    },
+    {
+      "source": "Guitar",
+      "translation": "Guitare",
+      "context": "td>b"
+    },
+    {
+      "source": "ElectricGuitarClean",
+      "translation": "ElectricGuitarClean",
+      "context": "td"
+    },
+    {
+      "source": "5 shared channels with mid-song variant switching",
+      "translation": "5 canaux partagés avec changement de variante en cours de morceau",
+      "context": "td"
+    },
+    {
+      "source": "ElectricGuitarMuted",
+      "translation": "ElectricGuitarMuted",
+      "context": "td"
+    },
+    {
+      "source": "ElectricGuitarOverdriven",
+      "translation": "ElectricGuitarOverdriven",
+      "context": "td"
+    },
+    {
+      "source": "ElectricGuitarPowerChords",
+      "translation": "ElectricGuitarPowerChords",
+      "context": "td"
+    },
+    {
+      "source": "ElectricGuitarSpecial",
+      "translation": "ElectricGuitarSpecial",
+      "context": "td"
+    },
+    {
+      "source": "Percussion",
+      "translation": "Percussions",
+      "context": "td>b",
+      "hints": {
+        "Percussion": [
+          "Percussions"
+        ]
+      }
+    },
+    {
+      "source": "Timpani",
+      "translation": "Timpani",
+      "context": "td"
+    },
+    {
+      "source": "Track index (tonal)",
+      "translation": "Index de piste (tonal)",
+      "context": "td"
+    },
+    {
+      "source": "CH9",
+      "translation": "CH9",
+      "context": "td"
+    },
+    {
+      "source": "Guitar Variant Switching",
+      "translation": "Changement de variante de guitare",
+      "context": "h2"
+    },
+    {
+      "source": "FFXIV electric guitar supports 5 tonal variants that share channels via <code>program_change</code> events. The fixer handles this automatically:",
+      "translation": "La guitare électrique de FFXIV prend en charge 5 variantes tonales qui partagent des canaux via des événements <code>program_change</code>. Le correcteur s'en occupe automatiquement&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>5 channels reserved</b> - Rebuild mode ensures all 5 guitar variants get a channel, even if your file only uses 1-2 variants. These reserved channels persist across saves and are recognized by Preserve mode.",
+      "translation": "<b>5 canaux réservés</b> - le mode Reconstruire garantit un canal à chacune des 5 variantes de guitare, même si votre fichier n'en utilise que 1 ou 2. Ces canaux réservés persistent d'un enregistrement à l'autre et sont reconnus par le mode Conserver.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Reserved channels visible in Preserve</b> - when you manually place notes on a reserved guitar channel (e.g. Guitar harmonics on CH6), Preserve mode detects them for auto-rename and switch-point insertion.",
+      "translation": "<b>Canaux réservés visibles dans Conserver</b> - quand vous placez des notes à la main sur un canal de guitare réservé (p. ex. Guitar harmonics sur CH6), le mode Conserver les détecte pour le renommage automatique et l'insertion des points de changement.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Mid-song switches</b> - when notes jump between guitar channels, a <code>program_change</code> is inserted at the switch point",
+      "translation": "<b>Changements en cours de morceau</b> - quand les notes passent d'un canal de guitare à un autre, un <code>program_change</code> est inséré au point de changement",
+      "context": "li"
+    },
+    {
+      "source": "<b>Auto-rename</b> - in Preserve mode, if a guitar track's first note is on a different variant's channel, the track is automatically renamed to match; an octave suffix like <code>+1</code> stays",
+      "translation": "<b>Renommage automatique</b> - en mode Conserver, si la première note d'une piste de guitare se trouve sur le canal d'une autre variante, la piste est renommée automatiquement en conséquence&nbsp;; un suffixe d'octave comme <code>+1</code> est conservé",
+      "context": "li"
+    },
+    {
+      "source": "<b>Program from the track name</b> - in Preserve mode, a guitar track that plays on a channel without a guitar program (for example a Viola track you renamed to ElectricGuitarOverdriven) gets the program of its own variant on that channel; the analysis dialog lists such tracks. An empty guitar track parked on another instrument's channel leaves that channel alone, and so does a guitar track on a channel another instrument plays on - the channel keeps that instrument, and the analysis dialog and the result list the guitar track so you can move its notes.",
+      "translation": "<b>Programme d'après le nom de piste</b> - en mode Conserver, une piste de guitare qui joue sur un canal sans programme de guitare (par exemple une piste Viola que vous avez renommée en ElectricGuitarOverdriven) reçoit sur ce canal le programme de sa propre variante&nbsp;; la boîte de dialogue d'analyse liste ces pistes. Une piste de guitare vide garée sur le canal d'un autre instrument laisse ce canal tranquille, tout comme une piste de guitare sur un canal où joue un autre instrument - le canal garde cet instrument, et la boîte de dialogue d'analyse et le résultat listent la piste de guitare pour que vous puissiez déplacer ses notes.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Your instrument choice counts</b> - when you give a guitar channel another variant with the channel's instrument dialog, Preserve keeps that program at tick 0 and writes the switches with it, and a guitar track that starts on that channel is renamed to match",
+      "translation": "<b>Votre choix d'instrument compte</b> - quand vous donnez à un canal de guitare une autre variante avec la boîte de dialogue d'instrument du canal, Conserver garde ce programme au tick 0 et écrit les changements avec lui, et une piste de guitare qui démarre sur ce canal est renommée en conséquence",
+      "context": "li"
+    },
+    {
+      "source": "Validation - Check FFXIV Playability",
+      "translation": "Validation - Vérifier la jouabilité FFXIV",
+      "context": "h2"
+    },
+    {
+      "source": "Setting the channels up is one half of the job; the other is making sure the arrangement is something a performer can actually play. <b>Tools &rarr; Check FFXIV Playability&hellip;</b> examines the file the way the game will play it - notes colliding on the same tick, stacked duplicates, range, track names, channel spread and voice load - and offers the matching repair for each kind of finding, this fixer among them.",
+      "translation": "Configurer les canaux n'est que la moitié du travail&nbsp;; l'autre moitié consiste à s'assurer que l'arrangement est quelque chose qu'un interprète peut vraiment jouer. <b>Outils &rarr; Vérifier la jouabilité FFXIV&hellip;</b> examine le fichier comme le jeu le jouera - notes en collision sur le même tick, doublons superposés, plage, noms de piste, répartition des canaux et charge de voix - et propose la réparation adaptée à chaque type de constat, dont ce correcteur.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Check FFXIV Playability": [
+          "Vérifier la jouabilité FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F449; <a href=\"ffxiv-playability.html\"><b>Full documentation: Check FFXIV Playability</b></a> - the checks and the in-game rules behind them, reading the findings list, the selection-scoped repairs, the AI analysis, and the <code>validate_ffxiv</code> tool.",
+      "translation": "&#x1F449; <a href=\"ffxiv-playability.html\"><b>Documentation complète&nbsp;: Vérifier la jouabilité FFXIV</b></a> - les vérifications et les règles du jeu qui les fondent, la lecture de la liste des constats, les réparations limitées à la sélection, l'analyse par l'IA et l'outil <code>validate_ffxiv</code>.",
+      "context": "p"
+    },
+    {
+      "source": "The entire Fix X|V Channels operation is wrapped in a <b>single undo action</b>. Press <b>Ctrl+Z</b> to revert all channel assignments, program changes, and track renames at once.",
+      "translation": "L'opération Corriger les canaux X|V tout entière forme une <b>seule action d'annulation</b>. Appuyez sur <b>Ctrl+Z</b> pour annuler d'un coup toutes les affectations de canaux, les changements de programme et les renommages de pistes.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Name your tracks correctly</b> - the fixer identifies instruments purely by track name. Use the exact FFXIV instrument names listed above",
+      "translation": "<b>Nommez correctement vos pistes</b> - le correcteur identifie les instruments uniquement par le nom de piste. Utilisez les noms exacts des instruments FFXIV listés ci-dessus",
+      "context": "li"
+    },
+    {
+      "source": "<b>Run Rebuild first</b> - for fresh files, always start with Rebuild mode to get a clean baseline",
+      "translation": "<b>Lancez d'abord Reconstruire</b> - pour les fichiers neufs, commencez toujours par le mode Reconstruire afin d'obtenir une base propre",
+      "context": "li"
+    },
+    {
+      "source": "<b>Use Preserve for touch-ups</b> - if you only need to fix guitar variants after manual editing, Preserve keeps your channels and instrument choices",
+      "translation": "<b>Utilisez Conserver pour les retouches</b> - si vous devez seulement corriger les variantes de guitare après une édition manuelle, Conserver garde vos canaux et vos choix d'instruments",
+      "context": "li"
+    },
+    {
+      "source": "<b>Split the drums first</b> - the <a href=\"ffxiv-drum-split.html\">FFXIV Drum Split</a> turns a GM drum track into named percussion tracks the fixer routes automatically",
+      "translation": "<b>Séparez d'abord la batterie</b> - la <a href=\"ffxiv-drum-split.html\">séparation de batterie FFXIV</a> transforme une piste de batterie GM en pistes de percussions nommées que le correcteur affecte automatiquement",
+      "context": "li"
+    },
+    {
+      "source": "<b>Combine with MidiPilot</b> - use \"Convert this for FFXIV Bard performance\" in Agent mode to compose, then Fix X|V to clean up channels",
+      "translation": "<b>Combinez avec MidiPilot</b> - utilisez &laquo;&nbsp;Convertissez ceci pour la performance de barde FFXIV&nbsp;&raquo; en mode agent pour composer, puis Corriger les canaux X|V pour nettoyer les canaux",
+      "context": "li"
+    },
+    {
+      "source": "<b>Check afterwards</b> - run <a href=\"ffxiv-playability.html\">Check FFXIV Playability</a> once the channels are set up; it needs no AI and its findings are clickable. Ask MidiPilot to run <code>validate_ffxiv</code> when you want the same verdict inside a conversation",
+      "translation": "<b>Vérifiez ensuite</b> - lancez <a href=\"ffxiv-playability.html\">Vérifier la jouabilité FFXIV</a> une fois les canaux configurés&nbsp;; cela ne demande pas d'IA et ses constats sont cliquables. Demandez à MidiPilot d'exécuter <code>validate_ffxiv</code> quand vous voulez le même verdict dans une conversation",
+      "context": "li"
+    }
+  ]
+}

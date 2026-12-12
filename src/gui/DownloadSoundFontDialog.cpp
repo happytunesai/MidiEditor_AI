@@ -240,7 +240,7 @@ void DownloadSoundFontDialog::populateTable() {
         // Check if already downloaded
         QString destPath = QDir(currentDir).filePath(item.filename);
         if (QFile::exists(destPath)) {
-            nameItem->setText(item.name + tr(" (Downloaded)"));
+            nameItem->setText(tr("%1 (Downloaded)").arg(item.name));
             nameItem->setFlags(nameItem->flags() & ~Qt::ItemIsEnabled);
             sizeItem->setFlags(sizeItem->flags() & ~Qt::ItemIsEnabled);
             formatItem->setFlags(formatItem->flags() & ~Qt::ItemIsEnabled);

@@ -35,7 +35,7 @@
 GlueTool::GlueTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/glue.png");
-    setToolTipText("Glue notes");
+    setToolId(QStringLiteral("glue")); // name: ToolNames
 }
 
 GlueTool::GlueTool(GlueTool &other)
@@ -100,7 +100,7 @@ void GlueTool::performGlueOperation(bool respectChannels) {
     }
 
     // Start protocol action
-    currentProtocol()->startNewAction(QObject::tr("Glue notes"), image());
+    currentProtocol()->startNewAction(UiText::translate("GlueTool", "Glue notes"), image());
 
     bool anyNotesGlued = false;
 

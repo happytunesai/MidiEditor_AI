@@ -53,7 +53,11 @@ AboutDialog::AboutDialog(QWidget *parent)
         title->setStyleSheet("color: black");
     }
 
-    QLabel *version = new QLabel("Version: " + QApplication::applicationVersion() + " (" + QApplication::instance()->property("arch").toString() + "-Bit" + ")", this);
+    //: %1 = version number, %2 = 32 or 64
+    QLabel *version = new QLabel(tr("Version: %1 (%2-Bit)")
+                                     .arg(QApplication::applicationVersion(),
+                                          QApplication::instance()->property("arch").toString()),
+                                 this);
     layout->addWidget(version, 1, 1, 1, 2);
     if (Appearance::shouldUseDarkMode()) {
         version->setStyleSheet("color: #cccccc");
@@ -74,64 +78,73 @@ AboutDialog::AboutDialog(QWidget *parent)
     // passed on under the MIT license, which wants its notice to go with them,
     // and the models belong to their authors - the place that states each
     // model's license is named here instead of a list that would go stale.
-    // The label does not wrap, so the lines are broken by hand.
+    // Whole sentences: the label wraps them (a translation has its own length).
     QString nativeLibraries;
     QString nativeModels;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
-    nativeLibraries = "<br>"
-                      "<a href=\"https://github.com/microsoft/onnxruntime\">ONNX Runtime</a>"
-                      " (Copyright (c) Microsoft Corporation)<br>"
-                      "&nbsp;&nbsp;MIT License - runs the models on this PC, downloaded<br>"
-                      "&nbsp;&nbsp;on demand with its LICENSE.txt and ThirdPartyNotices.txt";
-    nativeModels = "<h3>Models</h3>"
-                   "<p>"
-                   "The models for MidiCreator, Song Plan and Transcribe are<br>"
-                   "downloaded on demand and are licensed by their authors.<br>"
-                   "The Native models window (Models...) shows each model's<br>"
-                   "license; its Hugging Face page button opens the model's page."
-                   "</p>";
+    nativeLibraries = QStringLiteral("<br>"
+                                     "<a href=\"https://github.com/microsoft/onnxruntime\">ONNX Runtime</a>"
+                                     " (Copyright (c) Microsoft Corporation)<br>")
+                      + tr("MIT License - runs the models on this PC, downloaded "
+                           "on demand with its LICENSE.txt and ThirdPartyNotices.txt");
+    nativeModels = QStringLiteral("<h3>") + tr("Models", "About dialog: heading") + QStringLiteral("</h3><p>")
+                   + tr("The models for MidiCreator, Song Plan and Transcribe are "
+                        "downloaded on demand and are licensed by their authors. "
+                        "The Native models window (Models...) shows each model's "
+                        "license; its Hugging Face page button opens the model's page.")
+                   + QStringLiteral("</p>");
 #endif
 
-    QLabel *content = new QLabel("<html>"
-                                 "<body>"
-                                 "<h3>MidiEditor AI</h3>"
-                                 "<p>"
-                                 "AI-powered fork by happytunesai<br>"
-                                 "GitHub: <a href=\"https://github.com/happytunesai/MidiEditor_AI\">github.com/happytunesai/MidiEditor_AI</a><br>"
-                                 "Hugging Face: <a href=\"https://huggingface.co/happytunesai\">huggingface.co/happytunesai</a> - the models converted for the editor and its ONNX Runtime<br>"
-                                 "</p>"
-                                 "<h3>Based on MidiEditor by Meowchestra</h3>"
-                                 "<p>"
-                                 "Meowchestra - <a href=\"https://ko-fi.com/meowchestra\">ko-fi.com/meowchestra</a><br>"
-                                 "GitHub: <a href=\"https://github.com/Meowchestra/MidiEditor\">github.com/Meowchestra/MidiEditor</a><br>"
-                                 "</p>"
-                                 "<h3>Original MidiEditor by</h3>"
-                                 "<p>"
-                                 "Markus Schwenk - github.com/markusschwenk<br>"
-                                 "Website: <a href=\"https://midieditor.org/\">midieditor.org</a><br>"
-                                 "</p>"
-                                 "<h3>Fork Heritage</h3>"
-                                 "<p>"
-                                 "<a href=\"https://github.com/jingkaimori/midieditor\">jingkaimori/midieditor</a> &rarr; "
-                                 "<a href=\"https://github.com/PROPHESSOR/ProMidEdit\">ProMidEdit</a> &rarr; "
-                                 "<a href=\"https://github.com/markusschwenk/midieditor\">MidiEditor</a>"
-                                 "</p>"
-                                 "<h3>Contributors</h3>"
-                                 + contributors +
-                                 "<h3>Credits</h3>"
-                                 "<p>"
-                                 "3D icons by Double-J Design (http://www.doublejdesign.co.uk)<br>"
-                                 "Flat icons designed by Freepik<br>"
-                                 "Metronome sound by Mike Koenig<br>"
-                                 "</p>"
-                                 "<h3>Third party Libraries</h3>"
-                                 "<p>"
-                                 "RtMidi (Copyright (c) 2003-2014 Gary P. Scavone)"
-                                 + nativeLibraries +
-                                 "</p>"
-                                 + nativeModels +
-                                 "</body>"
-                                 "</html>");
+    // The sentences and headings in the interface language; names, links and
+    // copyright lines as they are written.
+    const QString h3 = QStringLiteral("<h3>%1</h3>");
+    QLabel *content = new QLabel(QStringLiteral("<html><body><h3>MidiEditor AI</h3><p>")
+                                 //: About dialog; %1 = the author's user name
+                                 + tr("AI-powered fork by %1").arg(QStringLiteral("happytunesai"))
+                                 + QStringLiteral("<br>"
+                                                  "GitHub: <a href=\"https://github.com/happytunesai/MidiEditor_AI\">github.com/happytunesai/MidiEditor_AI</a><br>"
+                                                  "Hugging Face: <a href=\"https://huggingface.co/happytunesai\">huggingface.co/happytunesai</a> - ")
+                                 + tr("the models converted for the editor and its ONNX Runtime")
+                                 + QStringLiteral("<br></p>")
+                                 //: About dialog heading; %1 = the author's user name
+                                 + h3.arg(tr("Based on MidiEditor by %1").arg(QStringLiteral("Meowchestra")))
+                                 + QStringLiteral("<p>"
+                                                  "Meowchestra - <a href=\"https://ko-fi.com/meowchestra\">ko-fi.com/meowchestra</a><br>"
+                                                  "GitHub: <a href=\"https://github.com/Meowchestra/MidiEditor\">github.com/Meowchestra/MidiEditor</a><br>"
+                                                  "</p>")
+                                 + h3.arg(tr("Original MidiEditor by", "About dialog heading: the author's name follows"))
+                                 + QStringLiteral("<p>"
+                                                  "Markus Schwenk - github.com/markusschwenk<br>")
+                                 //: About dialog; %1 = a link to the web site
+                                 + tr("Website: %1").arg(QStringLiteral("<a href=\"https://midieditor.org/\">midieditor.org</a>"))
+                                 + QStringLiteral("<br></p>")
+                                 + h3.arg(tr("Fork Heritage", "About dialog heading: the projects this one comes from"))
+                                 + QStringLiteral("<p>"
+                                                  "<a href=\"https://github.com/jingkaimori/midieditor\">jingkaimori/midieditor</a> &rarr; "
+                                                  "<a href=\"https://github.com/PROPHESSOR/ProMidEdit\">ProMidEdit</a> &rarr; "
+                                                  "<a href=\"https://github.com/markusschwenk/midieditor\">MidiEditor</a>"
+                                                  "</p>")
+                                 + h3.arg(tr("Contributors", "About dialog: heading"))
+                                 + contributors
+                                 + h3.arg(tr("Credits", "About dialog: heading"))
+                                 + QStringLiteral("<p>")
+                                 //: About dialog; %1 = the designer's name and web site
+                                 + tr("3D icons by %1").arg(QStringLiteral("Double-J Design (http://www.doublejdesign.co.uk)"))
+                                 + QStringLiteral("<br>")
+                                 //: About dialog; %1 = the designer's name
+                                 + tr("Flat icons designed by %1").arg(QStringLiteral("Freepik"))
+                                 + QStringLiteral("<br>")
+                                 //: About dialog; %1 = the author's name
+                                 + tr("Metronome sound by %1").arg(QStringLiteral("Mike Koenig"))
+                                 + QStringLiteral("<br></p>")
+                                 + h3.arg(tr("Third party Libraries", "About dialog: heading"))
+                                 + QStringLiteral("<p>"
+                                                  "RtMidi (Copyright (c) 2003-2014 Gary P. Scavone)")
+                                 + nativeLibraries
+                                 + QStringLiteral("</p>")
+                                 + nativeModels
+                                 + QStringLiteral("</body></html>"));
+    content->setWordWrap(true);
     a->setWidgetResizable(true);
     a->setWidget(content);
     a->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -158,7 +171,7 @@ AboutDialog::AboutDialog(QWidget *parent)
     f->setFrameStyle(QFrame::HLine | QFrame::Sunken);
     layout->addWidget(f, 4, 0, 1, 3);
 
-    QPushButton *close = new QPushButton("Close");
+    QPushButton *close = new QPushButton(tr("Close"));
     layout->addWidget(close, 5, 2, 1, 1);
     connect(close, SIGNAL(clicked()), this, SLOT(hide()));
 }

@@ -1,0 +1,705 @@
+{
+  "language": "de",
+  "page": "native-models.html",
+  "segments": [
+    {
+      "source": "Models on This PC | MidiEditor AI Manual",
+      "translation": "Modelle auf diesem PC | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F4E6; Models on This PC",
+      "translation": "&#x1F4E6; Modelle auf diesem PC",
+      "context": "h1"
+    },
+    {
+      "source": "The models behind <a href=\"midicreator.html\">MidiCreator</a>, <a href=\"song-plan.html\">Song Plan</a> and <a href=\"transcribe.html\">Transcribe</a> can run inside the editor itself. <b>Models&hellip;</b> opens the model manager, where you choose which ones to download.",
+      "translation": "Die Modelle hinter <a href=\"midicreator.html\">MidiCreator</a>, <a href=\"song-plan.html\">Song Plan</a> und <a href=\"transcribe.html\">Transcribe</a> können im Editor selbst laufen. <b>Modelle&hellip;</b> öffnet die Modellverwaltung, in der du wählst, welche du herunterlädst.",
+      "context": "p",
+      "hints": {
+        "Models": [
+          "Modelle"
+        ]
+      }
+    },
+    {
+      "source": "What it is, and how to open it",
+      "translation": "Was es ist und wie du es öffnest",
+      "context": "h2"
+    },
+    {
+      "source": "A model on this PC needs no Python, no server and no account, spends no quota, and sends nothing anywhere: the music you give it and the recording you transcribe stay on the machine. The editor runs the models with ONNX Runtime, on the processor or on the graphics card.",
+      "translation": "Ein Modell auf diesem PC braucht kein Python, keinen Server und kein Konto, verbraucht kein Kontingent und sendet nichts irgendwohin: Die Musik, die du ihm gibst, und die Aufnahme, die du transkribierst, bleiben auf dem Rechner. Der Editor führt die Modelle mit ONNX Runtime aus, auf dem Prozessor oder auf der Grafikkarte.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the button <b>Models&hellip;</b> next to the model list of the <b>MidiCreator</b>, <b>Song Plan</b> and <b>Transcribe</b> tabs, and in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a>, which also shows the models folder and the runtime. Nothing is bundled with the editor and nothing is downloaded unasked - the models and the runtime they run on are fetched when you ask for them.",
+      "translation": "&#x1F4A1; <b>So findest du es:</b> die Schaltfläche <b>Modelle&hellip;</b> neben der Modellliste der Tabs <b>MidiCreator</b>, <b>Song Plan</b> und <b>Transcribe</b> sowie unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &rarr; MIDI-Modelle</a>, wo auch der Modellordner und die Runtime angezeigt werden. Nichts wird mit dem Editor mitgeliefert, und nichts wird ungefragt heruntergeladen - die Modelle und die Runtime, auf der sie laufen, werden geholt, wenn du es verlangst.",
+      "context": "p",
+      "hints": {
+        "Models": [
+          "Modelle"
+        ],
+        "MidiCreator": [
+          "MidiCreator"
+        ],
+        "Song Plan": [
+          "Song Plan"
+        ],
+        "Transcribe": [
+          "Transcribe",
+          "Transkribieren"
+        ]
+      }
+    },
+    {
+      "source": "The Native models window opened from the Transcribe tab: the box Where to start, the models with what they are for, author, size, license and status (installed or available), the recommended ones in bold, the selected model's description below the list, and the Download, Delete, Hugging Face page and folder buttons",
+      "translation": "Das Fenster Native Modelle, aus dem Tab Transcribe geöffnet: das Feld Wo anfangen, die Modelle mit Verwendungszweck, Autor, Größe, Lizenz und Status (installiert oder verfügbar), die empfohlenen fett, die Beschreibung des ausgewählten Modells unter der Liste und die Schaltflächen Herunterladen, Löschen, Hugging-Face-Seite und Ordner",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Opened from the Transcribe tab: its models come first, the recommended ones are bold, and the line under the list explains the selected one and where it appears in the editor.",
+      "translation": "Aus dem Tab Transcribe geöffnet: Seine Modelle stehen zuerst, die empfohlenen sind fett, und die Zeile unter der Liste erklärt das ausgewählte Modell und wo es im Editor vorkommt.",
+      "context": "p"
+    },
+    {
+      "source": "The runtime",
+      "translation": "Die Runtime",
+      "context": "h2"
+    },
+    {
+      "source": "The models run on ONNX Runtime, a library by Microsoft. It is not part of the editor's download, so nobody who does not use models on their PC has to fetch it. The row at the top of the model manager says what is installed and offers what is missing:",
+      "translation": "Die Modelle laufen auf ONNX Runtime, einer Bibliothek von Microsoft. Sie ist nicht Teil des Downloads des Editors, damit niemand, der keine Modelle auf seinem PC nutzt, sie holen muss. Die Zeile oben in der Modellverwaltung sagt, was installiert ist, und bietet an, was fehlt:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Download runtime</b> fetches the runtime for the processor - a small download, once.",
+      "translation": "<b>Runtime herunterladen</b> holt die Runtime für den Prozessor - ein kleiner Download, einmalig.",
+      "context": "li"
+    },
+    {
+      "source": "<b>With graphics card support</b> or <b>Add graphics card support</b> fetches the larger version that also runs the models on an NVIDIA graphics card. The button names the size.",
+      "translation": "<b>Mit Grafikkartenunterstützung</b> oder <b>Grafikkartenunterstützung hinzufügen</b> holt die größere Version, die die Modelle auch auf einer NVIDIA-Grafikkarte ausführt. Die Schaltfläche nennt die Größe.",
+      "context": "li"
+    },
+    {
+      "source": "You do not have to think of it first: when you download a model and the runtime is not there yet, the model manager asks whether to fetch it, and continues with the model afterwards.",
+      "translation": "Du musst nicht vorher daran denken: Wenn du ein Modell herunterlädst und die Runtime noch nicht da ist, fragt die Modellverwaltung, ob sie sie holen soll, und macht danach mit dem Modell weiter.",
+      "context": "p"
+    },
+    {
+      "source": "The runtime comes from the project's Hugging Face account (<a href=\"https://huggingface.co/happytunesai/onnxruntime-windows\" target=\"_blank\" rel=\"noopener noreferrer\">happytunesai/onnxruntime-windows</a>), like the models: Microsoft's files, unchanged. It is stored in the editor's data folder and stays there when the editor is updated in place. Every downloaded file is checked against its checksum before the editor uses it, and a broken-off download continues where it stopped, as with the models. ONNX Runtime's license and third-party notices are downloaded with the runtime and placed next to it. After adding graphics card support to a runtime that is already in use, restart the editor - until then the graphics card box says so.",
+      "translation": "Die Runtime stammt wie die Modelle vom Hugging-Face-Konto des Projekts (<a href=\"https://huggingface.co/happytunesai/onnxruntime-windows\" target=\"_blank\" rel=\"noopener noreferrer\">happytunesai/onnxruntime-windows</a>): Dateien von Microsoft, unverändert. Sie wird im Datenordner des Editors gespeichert und bleibt dort, wenn der Editor an Ort und Stelle aktualisiert wird. Jede heruntergeladene Datei wird gegen ihre Prüfsumme geprüft, bevor der Editor sie verwendet, und ein abgebrochener Download macht dort weiter, wo er stehen geblieben ist, wie bei den Modellen. Die Lizenz und die Hinweise zu Drittanbietern von ONNX Runtime werden mit der Runtime heruntergeladen und daneben abgelegt. Starte den Editor neu, nachdem du einer bereits verwendeten Runtime die Grafikkartenunterstützung hinzugefügt hast - bis dahin sagt das Feld zur Grafikkarte es.",
+      "context": "p"
+    },
+    {
+      "source": "If a file of the runtime gets damaged on the disk, the runtime does not pass its check when a model is loaded. The model manager then names the runtime's folder and offers the download again (<b>Download runtime again</b> or <b>Download graphics card support again</b>); the new download replaces the damaged files.",
+      "translation": "Wird eine Datei der Runtime auf dem Datenträger beschädigt, besteht die Runtime ihre Prüfung nicht, wenn ein Modell geladen wird. Die Modellverwaltung nennt dann den Ordner der Runtime und bietet den Download erneut an (<b>Runtime erneut herunterladen</b> oder <b>Grafikkartenunterstützung erneut herunterladen</b>); der neue Download ersetzt die beschädigten Dateien.",
+      "context": "p"
+    },
+    {
+      "source": "The models in the list",
+      "translation": "Die Modelle in der Liste",
+      "context": "h2"
+    },
+    {
+      "source": "The list shows every model with what it is for, its author, size, license and status. <b>For</b> names the tabs that use the model - MidiCreator and Song Plan, or Transcribe - and <b>recommended</b> marks the ones to start with: <b>Orpheus medium</b> and <b>midi-composer tv2o-medium</b> for MidiCreator and Song Plan, <b>MuScriptor medium</b> and <b>Beat This!</b> for Transcribe. Opened from a tab, the manager lists that tab's models first. The box <b>Where to start</b> above the list says which of them to take, and names the models that come from the project's Hugging Face account - Orpheus, MuScriptor and the beat tracker, converted for the editor; the midi-composer models come from their authors' own pages. Size, license and availability are read live from Hugging Face. <b>Also as Space</b> says whether the same model also runs online on a Hugging Face Space (the midi-composer or the Orpheus Space): there it can be chosen in the model list without a download, but the bars of the prompt are sent to the Space. A dash means the model runs only on this PC.",
+      "translation": "Die Liste zeigt jedes Modell mit seinem Verwendungszweck, seinem Autor, seiner Größe, Lizenz und seinem Status. <b>Für</b> nennt die Tabs, die das Modell verwenden - MidiCreator und Song Plan oder Transcribe -, und <b>empfohlen</b> kennzeichnet die, mit denen du anfangen solltest: <b>Orpheus medium</b> und <b>midi-composer tv2o-medium</b> für MidiCreator und Song Plan, <b>MuScriptor medium</b> und <b>Beat This!</b> für Transcribe. Wird die Verwaltung aus einem Tab geöffnet, listet sie zuerst die Modelle dieses Tabs auf. Das Feld <b>Wo anfangen</b> über der Liste sagt, welche davon du nehmen solltest, und nennt die Modelle, die vom Hugging-Face-Konto des Projekts stammen - Orpheus, MuScriptor und der Beat-Tracker, für den Editor umgewandelt; die midi-composer-Modelle kommen von den eigenen Seiten ihrer Autoren. Größe, Lizenz und Verfügbarkeit werden live von Hugging Face gelesen. <b>Auch als Space</b> sagt, ob dasselbe Modell auch online auf einem Hugging-Face-Space läuft (dem Space von midi-composer oder von Orpheus): Dort lässt es sich ohne Download in der Modellliste wählen, aber die Takte des Prompts werden an den Space gesendet. Ein Strich bedeutet, dass das Modell nur auf diesem PC läuft.",
+      "context": "p",
+      "hints": {
+        "For": [
+          "Für"
+        ],
+        "Where to start": [
+          "Wo anfangen"
+        ],
+        "Also as Space": [
+          "Auch als Space"
+        ]
+      }
+    },
+    {
+      "source": "Model",
+      "translation": "Modell",
+      "context": "th"
+    },
+    {
+      "source": "Used for",
+      "translation": "Verwendet für",
+      "context": "th"
+    },
+    {
+      "source": "By",
+      "translation": "Von",
+      "context": "th"
+    },
+    {
+      "source": "License",
+      "translation": "Lizenz",
+      "context": "th"
+    },
+    {
+      "source": "midi-composer tv2o-medium",
+      "translation": "midi-composer tv2o-medium",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: compose and continue - the general model",
+      "translation": "MidiCreator, Song Plan: komponieren und weiterführen - das allgemeine Modell",
+      "context": "td"
+    },
+    {
+      "source": "skytnt",
+      "translation": "skytnt",
+      "context": "td"
+    },
+    {
+      "source": "Apache-2.0",
+      "translation": "Apache-2.0",
+      "context": "td"
+    },
+    {
+      "source": "Music-Llama-Medium",
+      "translation": "Music-Llama-Medium",
+      "context": "td>b"
+    },
+    {
+      "source": "Music-Llama",
+      "translation": "Music-Llama",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: general models with their own training; Music-Llama is the large one",
+      "translation": "MidiCreator, Song Plan: allgemeine Modelle mit eigenem Training; Music-Llama ist das große",
+      "context": "td"
+    },
+    {
+      "source": "asigalov61",
+      "translation": "asigalov61",
+      "context": "td"
+    },
+    {
+      "source": "tv2o-medium J-pop",
+      "translation": "tv2o-medium J-pop",
+      "context": "td>b"
+    },
+    {
+      "source": "tv2o-medium Touhou",
+      "translation": "tv2o-medium Touhou",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: tv2o-medium fine-tuned on J-pop and on Touhou game music",
+      "translation": "MidiCreator, Song Plan: tv2o-medium, feinabgestimmt auf J-Pop und auf Touhou-Spielemusik",
+      "context": "td"
+    },
+    {
+      "source": "bread-tv2o-medium",
+      "translation": "bread-tv2o-medium",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator, Song Plan: a community model built like tv2o-medium",
+      "translation": "MidiCreator, Song Plan: ein Community-Modell, gebaut wie tv2o-medium",
+      "context": "td"
+    },
+    {
+      "source": "breadlicker45",
+      "translation": "breadlicker45",
+      "context": "td"
+    },
+    {
+      "source": "as stated on its page",
+      "translation": "laut Angabe auf seiner Seite",
+      "context": "td"
+    },
+    {
+      "source": "Orpheus medium",
+      "translation": "Orpheus medium",
+      "context": "td>b"
+    },
+    {
+      "source": "Orpheus large (quality fine-tune)",
+      "translation": "Orpheus large (quality fine-tune)",
+      "context": "td>b"
+    },
+    {
+      "source": "MidiCreator: continue, compose, and <a href=\"midicreator.html#repitch\">Re-pitch</a>; Song Plan: continue and vary (new material comes from a midi-composer model, see below)",
+      "translation": "MidiCreator: weiterführen, komponieren und <a href=\"midicreator.html#repitch\">Neue Tonhöhen</a>; Song Plan: weiterführen und variieren (neues Material kommt von einem midi-composer-Modell, siehe unten)",
+      "context": "td"
+    },
+    {
+      "source": "Project Los Angeles",
+      "translation": "Project Los Angeles",
+      "context": "td"
+    },
+    {
+      "source": "MuScriptor small",
+      "translation": "MuScriptor small",
+      "context": "td>b"
+    },
+    {
+      "source": "MuScriptor medium",
+      "translation": "MuScriptor medium",
+      "context": "td>b"
+    },
+    {
+      "source": "<a href=\"transcribe.html\">Transcribe</a>: recording to MIDI. Medium is the one to start with: more accurate, and fastest on a graphics card. Small is a third of the size and clearly faster - for a PC that is too slow for medium.",
+      "translation": "<a href=\"transcribe.html\">Transcribe</a>: Aufnahme in MIDI. Medium ist das Modell für den Anfang: genauer und auf einer Grafikkarte am schnellsten. Small ist ein Drittel so groß und deutlich schneller - für einen PC, der für Medium zu langsam ist.",
+      "context": "td"
+    },
+    {
+      "source": "Kyutai and Mirelo",
+      "translation": "Kyutai und Mirelo",
+      "context": "td"
+    },
+    {
+      "source": "CC BY-NC 4.0, non-commercial use only",
+      "translation": "CC BY-NC 4.0, nur nicht kommerzielle Nutzung",
+      "context": "td"
+    },
+    {
+      "source": "Beat This! (beat tracker)",
+      "translation": "Beat This! (beat tracker)",
+      "context": "td>b"
+    },
+    {
+      "source": "<a href=\"transcribe.html#tempo\">Transcribe</a>: tempo, bars and time signature",
+      "translation": "<a href=\"transcribe.html#tempo\">Transcribe</a>: Tempo, Takte und Taktart",
+      "context": "td"
+    },
+    {
+      "source": "JKU Linz",
+      "translation": "JKU Linz",
+      "context": "td"
+    },
+    {
+      "source": "MIT",
+      "translation": "MIT",
+      "context": "td"
+    },
+    {
+      "source": "Orpheus continues music; new material and bars that hold only drums are written by a midi-composer model. In <a href=\"song-plan.html\">Song Plan</a> and MidiPilot's Creator mode an Orpheus model on this PC therefore works together with a midi-composer model on this PC (the first one in this list that is installed). Install one of them as well: without one, those builds and requests are refused instead of going to a Space.",
+      "translation": "Orpheus führt Musik weiter; neues Material und Takte, die nur Schlagzeug enthalten, schreibt ein midi-composer-Modell. Im <a href=\"song-plan.html\">Song Plan</a> und im Creator-Modus von MidiPilot arbeitet ein Orpheus-Modell auf diesem PC deshalb mit einem midi-composer-Modell auf diesem PC zusammen (dem ersten in dieser Liste, das installiert ist). Installiere auch eines davon: Ohne eines werden diese Builds und Anfragen abgelehnt, statt an einen Space zu gehen.",
+      "context": "p"
+    },
+    {
+      "source": "In the model lists of the panels an installed model appears as <b>&lt;name&gt; (native)</b>. A model you found or entered that has the same name as another model in the list also names its author, for example <b>Music-Llama (someone) (native)</b>, so no two entries look alike and each name always runs the same model. The transcription models are listed on the Transcribe tab; the beat tracker is used by that tab without appearing in a list.",
+      "translation": "In den Modelllisten der Bereiche erscheint ein installiertes Modell als <b>&lt;Name&gt; (nativ)</b>. Ein Modell, das du gefunden oder eingegeben hast und das denselben Namen wie ein anderes Modell in der Liste hat, nennt zusätzlich seinen Autor, zum Beispiel <b>Music-Llama (someone) (nativ)</b>, sodass keine zwei Einträge gleich aussehen und jeder Name immer dasselbe Modell ausführt. Die Transkriptionsmodelle stehen im Tab Transcribe; den Beat-Tracker nutzt dieser Tab, ohne dass er in einer Liste erscheint.",
+      "context": "p"
+    },
+    {
+      "source": "Size, license and availability come from Hugging Face. When it cannot be reached - the PC is offline, or Hugging Face is busy - an installed model says <b>installed (Hugging Face not reachable)</b> and still runs; the manager asks again by itself a moment later, and <b>Refresh</b> asks again at once. Only a model that Hugging Face reports as removed says <b>no longer on Hugging Face</b>.",
+      "translation": "Größe, Lizenz und Verfügbarkeit stammen von Hugging Face. Ist es nicht erreichbar - der PC ist offline oder Hugging Face ist ausgelastet -, steht bei einem installierten Modell <b>installiert (Hugging Face nicht erreichbar)</b>, und es läuft trotzdem; die Verwaltung fragt einen Moment später von selbst erneut, und <b>Aktualisieren</b> fragt sofort erneut. Nur bei einem Modell, das Hugging Face als entfernt meldet, steht <b>nicht mehr auf Hugging Face</b>.",
+      "context": "p",
+      "hints": {
+        "installed (Hugging Face not reachable)": [
+          "installiert (Hugging Face nicht erreichbar)"
+        ],
+        "Refresh": [
+          "Aktualisieren"
+        ]
+      }
+    },
+    {
+      "source": "Downloading and removing",
+      "translation": "Herunterladen und entfernen",
+      "context": "h2"
+    },
+    {
+      "source": "Select a model. The line under the list describes it and names its source. While its status says <b>checking...</b>, the manager reads the model's files, sizes and checksums from Hugging Face; <b>Download</b> becomes available as soon as they are there.",
+      "translation": "Wähle ein Modell aus. Die Zeile unter der Liste beschreibt es und nennt seine Quelle. Solange sein Status <b>wird geprüft...</b> lautet, liest die Verwaltung die Dateien, Größen und Prüfsummen des Modells von Hugging Face; <b>Herunterladen</b> wird verfügbar, sobald sie da sind.",
+      "context": "li",
+      "hints": {
+        "checking": [
+          "wird geprüft"
+        ],
+        "Download": [
+          "Download",
+          "Herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "Click <b>Download</b>. The progress bar and the status line show how far it is; <b>Cancel download</b> stops it and removes the unfinished files.",
+      "translation": "Klicke auf <b>Herunterladen</b>. Der Fortschrittsbalken und die Statuszeile zeigen, wie weit es ist; <b>Download abbrechen</b> stoppt ihn und entfernt die unfertigen Dateien.",
+      "context": "li",
+      "hints": {
+        "Download": [
+          "Download",
+          "Herunterladen"
+        ],
+        "Cancel download": [
+          "Download abbrechen"
+        ]
+      }
+    },
+    {
+      "source": "When the status says <b>installed</b>, close the window. The panel that opened it selects the model you just installed.",
+      "translation": "Wenn der Status <b>installiert</b> lautet, schließe das Fenster. Der Bereich, der es geöffnet hat, wählt das Modell, das du gerade installiert hast.",
+      "context": "li",
+      "hints": {
+        "installed": [
+          "installiert"
+        ]
+      }
+    },
+    {
+      "source": "When the connection breaks off, the download tries again by itself a few times and continues where it stopped. If it still ends, what arrived stays: the model shows as <b>partly downloaded</b>, and the next <b>Download</b> continues from there instead of starting over. Closing the window during a download stops it the same way: what arrived stays, and the next <b>Download</b> continues from there. <b>Cancel download</b> removes the unfinished files. A download that continues only needs free disk space for what is still missing.",
+      "translation": "Bricht die Verbindung ab, versucht der Download es von selbst noch ein paar Mal und macht dort weiter, wo er stehen geblieben ist. Endet er trotzdem, bleibt, was angekommen ist: Das Modell wird als <b>teilweise heruntergeladen</b> angezeigt, und das nächste <b>Herunterladen</b> macht von dort aus weiter, statt von vorn zu beginnen. Schließt du das Fenster während eines Downloads, stoppt er auf dieselbe Weise: Was angekommen ist, bleibt, und das nächste <b>Herunterladen</b> macht von dort aus weiter. <b>Download abbrechen</b> entfernt die unfertigen Dateien. Ein Download, der weitermacht, braucht nur freien Speicherplatz für das, was noch fehlt.",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "Download",
+          "Herunterladen"
+        ],
+        "Cancel download": [
+          "Download abbrechen"
+        ]
+      }
+    },
+    {
+      "source": "Before a model is used, every file is checked against the size and the checksum its page on Hugging Face publishes. A file that does not match is removed and downloaded again on the next try, while the files that passed the check stay - a broken download never ends up as a model that fails later.",
+      "translation": "Bevor ein Modell verwendet wird, wird jede Datei gegen die Größe und die Prüfsumme geprüft, die ihre Seite auf Hugging Face veröffentlicht. Eine Datei, die nicht passt, wird entfernt und beim nächsten Versuch erneut heruntergeladen, während die Dateien, die die Prüfung bestanden haben, bleiben - ein abgebrochener Download wird nie zu einem Modell, das später versagt.",
+      "context": "p"
+    },
+    {
+      "source": "Delete",
+      "translation": "Löschen",
+      "context": "td>b",
+      "hints": {
+        "Delete": [
+          "Löschen"
+        ]
+      }
+    },
+    {
+      "source": "Removes a downloaded model from this PC. It can be downloaded again later. For a <b>partly downloaded</b> model it removes the unfinished files - also when the model is no longer on Hugging Face or the PC is offline. While a generation or a transcription runs, nothing is deleted; a model the editor has loaded gives its memory back first.",
+      "translation": "Entfernt ein heruntergeladenes Modell von diesem PC. Es lässt sich später erneut herunterladen. Bei einem <b>teilweise heruntergeladenen</b> Modell entfernt es die unfertigen Dateien - auch wenn das Modell nicht mehr auf Hugging Face ist oder der PC offline ist. Solange eine Generierung oder Transkription läuft, wird nichts gelöscht; ein Modell, das der Editor geladen hat, gibt zuerst seinen Speicher zurück.",
+      "context": "td"
+    },
+    {
+      "source": "Hugging Face page",
+      "translation": "Hugging-Face-Seite",
+      "context": "td>b",
+      "hints": {
+        "Hugging Face page": [
+          "Hugging-Face-Seite"
+        ]
+      }
+    },
+    {
+      "source": "Opens the model's page in the browser - its description, license and files",
+      "translation": "Öffnet die Seite des Modells im Browser - seine Beschreibung, Lizenz und Dateien",
+      "context": "td"
+    },
+    {
+      "source": "Open folder",
+      "translation": "Ordner öffnen",
+      "context": "td>b",
+      "hints": {
+        "Open folder": [
+          "Ordner öffnen"
+        ]
+      }
+    },
+    {
+      "source": "Opens the folder the selected model is stored in",
+      "translation": "Öffnet den Ordner, in dem das ausgewählte Modell gespeichert ist",
+      "context": "td"
+    },
+    {
+      "source": "Remove from list",
+      "translation": "Aus der Liste entfernen",
+      "context": "td>b",
+      "hints": {
+        "Remove from list": [
+          "Aus der Liste entfernen"
+        ]
+      }
+    },
+    {
+      "source": "Takes a model you added yourself, or a folder of your own, out of the list. A downloaded model's files stay; for a partial download it asks whether to delete those files too. Not available while a download runs.",
+      "translation": "Nimmt ein Modell, das du selbst hinzugefügt hast, oder einen eigenen Ordner aus der Liste. Die Dateien eines heruntergeladenen Modells bleiben; bei einem teilweisen Download fragt es, ob diese Dateien auch gelöscht werden sollen. Nicht verfügbar, solange ein Download läuft.",
+      "context": "td"
+    },
+    {
+      "source": "Refresh",
+      "translation": "Aktualisieren",
+      "context": "td>b",
+      "hints": {
+        "Refresh": [
+          "Aktualisieren"
+        ]
+      }
+    },
+    {
+      "source": "Asks Hugging Face again about the models it could not reach",
+      "translation": "Fragt Hugging Face erneut nach den Modellen, die es nicht erreichen konnte",
+      "context": "td"
+    },
+    {
+      "source": "Models and the runtime are stored with this copy of the editor (in its data folder), while the list of found models, your own folders and the chosen models belong to your Windows user. A second copy of the editor in another folder therefore shows the same list but has its own downloads: a model downloaded in one copy shows as available in the other. To use the files of the other copy without downloading them again, add that model's folder with <b>Add folder&hellip;</b>.",
+      "translation": "Modelle und die Runtime werden bei dieser Kopie des Editors gespeichert (in ihrem Datenordner), während die Liste der gefundenen Modelle, deine eigenen Ordner und die gewählten Modelle zu deinem Windows-Benutzer gehören. Eine zweite Kopie des Editors in einem anderen Ordner zeigt deshalb dieselbe Liste, hat aber eigene Downloads: Ein Modell, das in einer Kopie heruntergeladen wurde, wird in der anderen als verfügbar angezeigt. Um die Dateien der anderen Kopie zu verwenden, ohne sie erneut herunterzuladen, füge den Ordner dieses Modells mit <b>Ordner hinzufügen&hellip;</b> hinzu.",
+      "context": "p",
+      "hints": {
+        "Add folder": [
+          "Ordner hinzufügen"
+        ]
+      }
+    },
+    {
+      "source": "Two editor windows of the same copy share the models folder. While one window downloads a model or the runtime, the other shows it as <b>being downloaded in another window</b> and leaves its files alone. When you switch back to a window, its model lists show what the other window installed or deleted meanwhile.",
+      "translation": "Zwei Editorfenster derselben Kopie teilen sich den Modellordner. Während ein Fenster ein Modell oder die Runtime herunterlädt, zeigt das andere es als <b>wird in einem anderen Fenster heruntergeladen</b> an und lässt seine Dateien in Ruhe. Wenn du zu einem Fenster zurückwechselst, zeigen seine Modelllisten, was das andere Fenster inzwischen installiert oder gelöscht hat.",
+      "context": "p",
+      "hints": {
+        "being downloaded in another window": [
+          "wird in einem anderen Fenster heruntergeladen"
+        ]
+      }
+    },
+    {
+      "source": "Conditions of use (MuScriptor)",
+      "translation": "Nutzungsbedingungen (MuScriptor)",
+      "context": "h2"
+    },
+    {
+      "source": "The authors of MuScriptor attach conditions to their model: it is licensed for non-commercial use (CC BY-NC 4.0), and you undertake to transcribe only music you have the necessary rights to. Before a MuScriptor download starts, a window shows the license and the authors' conditions in their own words. <b>Download</b> becomes available once you tick <b>I have read the license and these conditions and accept them</b>.",
+      "translation": "Die Autoren von MuScriptor knüpfen Bedingungen an ihr Modell: Es ist für nicht kommerzielle Nutzung lizenziert (CC BY-NC 4.0), und du verpflichtest dich, nur Musik zu transkribieren, an der du die nötigen Rechte hast. Bevor ein MuScriptor-Download beginnt, zeigt ein Fenster die Lizenz und die Bedingungen der Autoren in deren eigenen Worten. <b>Herunterladen</b> wird verfügbar, sobald du <b>Ich habe die Lizenz und diese Bedingungen gelesen und akzeptiere sie.</b> anhakst.",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "Download",
+          "Herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "Where the converted models come from",
+      "translation": "Woher die umgewandelten Modelle kommen",
+      "context": "h2"
+    },
+    {
+      "source": "The midi-composer models are downloaded from their authors' own Hugging Face repositories. Orpheus, MuScriptor and Beat This! are published by their authors in a form the editor cannot run directly, so the project hosts copies converted to ONNX for the editor at <a href=\"https://huggingface.co/happytunesai\" target=\"_blank\" rel=\"noopener noreferrer\">huggingface.co/happytunesai</a>. The weights are the originals'; nothing was retrained. Each page names the original model, its authors, what was changed for the conversion, and the license:",
+      "translation": "Die midi-composer-Modelle werden von den eigenen Hugging-Face-Repositories ihrer Autoren heruntergeladen. Orpheus, MuScriptor und Beat This! werden von ihren Autoren in einer Form veröffentlicht, die der Editor nicht direkt ausführen kann, deshalb hostet das Projekt für den Editor nach ONNX umgewandelte Kopien unter <a href=\"https://huggingface.co/happytunesai\" target=\"_blank\" rel=\"noopener noreferrer\">huggingface.co/happytunesai</a>. Die Gewichte sind die der Originale; es wurde nichts neu trainiert. Jede Seite nennt das Originalmodell, seine Autoren, was für die Umwandlung geändert wurde, und die Lizenz:",
+      "context": "p"
+    },
+    {
+      "source": "Converted copy",
+      "translation": "Umgewandelte Kopie",
+      "context": "th"
+    },
+    {
+      "source": "Original",
+      "translation": "Original",
+      "context": "th"
+    },
+    {
+      "source": "happytunesai/orpheus-medium-onnx",
+      "translation": "happytunesai/orpheus-medium-onnx",
+      "context": "td>a"
+    },
+    {
+      "source": "happytunesai/orpheus-large-ft-onnx",
+      "translation": "happytunesai/orpheus-large-ft-onnx",
+      "context": "td>a"
+    },
+    {
+      "source": "<a href=\"https://huggingface.co/asigalov61/Orpheus-Music-Transformer\" target=\"_blank\" rel=\"noopener noreferrer\">Orpheus Music Transformer</a> by Project Los Angeles / Tegridy Code",
+      "translation": "<a href=\"https://huggingface.co/asigalov61/Orpheus-Music-Transformer\" target=\"_blank\" rel=\"noopener noreferrer\">Orpheus Music Transformer</a> von Project Los Angeles / Tegridy Code",
+      "context": "td"
+    },
+    {
+      "source": "happytunesai/muscriptor-small-onnx",
+      "translation": "happytunesai/muscriptor-small-onnx",
+      "context": "td>a"
+    },
+    {
+      "source": "happytunesai/muscriptor-medium-onnx",
+      "translation": "happytunesai/muscriptor-medium-onnx",
+      "context": "td>a"
+    },
+    {
+      "source": "<a href=\"https://huggingface.co/MuScriptor\" target=\"_blank\" rel=\"noopener noreferrer\">MuScriptor</a> by Kyutai and Mirelo",
+      "translation": "<a href=\"https://huggingface.co/MuScriptor\" target=\"_blank\" rel=\"noopener noreferrer\">MuScriptor</a> von Kyutai und Mirelo",
+      "context": "td"
+    },
+    {
+      "source": "happytunesai/beat-this-onnx",
+      "translation": "happytunesai/beat-this-onnx",
+      "context": "td>a"
+    },
+    {
+      "source": "<a href=\"https://github.com/CPJKU/beat_this\" target=\"_blank\" rel=\"noopener noreferrer\">Beat This!</a> by the Institute of Computational Perception, JKU Linz",
+      "translation": "<a href=\"https://github.com/CPJKU/beat_this\" target=\"_blank\" rel=\"noopener noreferrer\">Beat This!</a> vom Institute of Computational Perception, JKU Linz",
+      "context": "td"
+    },
+    {
+      "source": "All credit for the models belongs to their authors. A model's page (README.md) is downloaded into its folder together with the model.",
+      "translation": "Alle Anerkennung für die Modelle gebührt ihren Autoren. Die Seite eines Modells (README.md) wird zusammen mit dem Modell in seinen Ordner heruntergeladen.",
+      "context": "p"
+    },
+    {
+      "source": "Finding more models",
+      "translation": "Weitere Modelle finden",
+      "context": "h2"
+    },
+    {
+      "source": "Any ONNX export of a midi-composer-family model works. Type a search word into the line at the top and click <b>Search</b>: the manager looks through Hugging Face and lists the compatible models it finds. A repository id in the form <code>user/name</code> adds that model directly. A found model stays in the list once you download it.",
+      "translation": "Jeder ONNX-Export eines Modells aus der midi-composer-Familie funktioniert. Tippe einen Suchbegriff in die Zeile oben und klicke auf <b>Suchen</b>: Die Verwaltung durchsucht Hugging Face und listet die kompatiblen Modelle auf, die sie findet. Eine Repository-ID in der Form <code>user/name</code> fügt dieses Modell direkt hinzu. Ein gefundenes Modell bleibt in der Liste, sobald du es herunterlädst.",
+      "context": "p",
+      "hints": {
+        "Search": [
+          "Suchen"
+        ]
+      }
+    },
+    {
+      "source": "Gated repositories - those that ask for an access request on Hugging Face - are left out: the downloads do not use a Hugging Face account, so access granted on the page would not help. The status line says how many were left out, and how many results could not be checked because Hugging Face did not answer.",
+      "translation": "Geschützte Repositories - solche, die auf Hugging Face eine Zugriffsanfrage verlangen - werden ausgelassen: Die Downloads verwenden kein Hugging-Face-Konto, sodass ein auf der Seite gewährter Zugriff nicht helfen würde. Die Statuszeile sagt, wie viele ausgelassen wurden und wie viele Ergebnisse nicht geprüft werden konnten, weil Hugging Face nicht antwortete.",
+      "context": "p"
+    },
+    {
+      "source": "A folder of your own",
+      "translation": "Ein eigener Ordner",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Add folder&hellip;</b> adds a model that is already on your disk - for example a smaller quantised copy you made yourself. The files in the folder tell the editor what it is:",
+      "translation": "<b>Ordner hinzufügen&hellip;</b> fügt ein Modell hinzu, das schon auf deinem Datenträger liegt - zum Beispiel eine kleinere quantisierte Kopie, die du selbst gemacht hast. Die Dateien im Ordner sagen dem Editor, was es ist:",
+      "context": "p",
+      "hints": {
+        "Add folder": [
+          "Ordner hinzufügen"
+        ]
+      }
+    },
+    {
+      "source": "Kind",
+      "translation": "Art",
+      "context": "th"
+    },
+    {
+      "source": "Files in the folder",
+      "translation": "Dateien im Ordner",
+      "context": "th"
+    },
+    {
+      "source": "midi-composer family",
+      "translation": "midi-composer-Familie",
+      "context": "td"
+    },
+    {
+      "source": "<code>model_base.onnx</code>, <code>model_token.onnx</code> (and <code>config.json</code>)",
+      "translation": "<code>model_base.onnx</code>, <code>model_token.onnx</code> (und <code>config.json</code>)",
+      "context": "td"
+    },
+    {
+      "source": "Orpheus",
+      "translation": "Orpheus",
+      "context": "td"
+    },
+    {
+      "source": "MuScriptor",
+      "translation": "MuScriptor",
+      "context": "td"
+    },
+    {
+      "source": "<code>frontend.onnx</code>, <code>decoder.onnx</code> with <code>decoder.onnx.data</code>, <code>muscriptor.json</code>",
+      "translation": "<code>frontend.onnx</code>, <code>decoder.onnx</code> mit <code>decoder.onnx.data</code>, <code>muscriptor.json</code>",
+      "context": "td"
+    },
+    {
+      "source": "Beat tracker",
+      "translation": "Beat-Tracker",
+      "context": "td"
+    },
+    {
+      "source": "A folder of your own appears in the model lists as <b>&lt;folder&gt; (native, own)</b>. A second folder of the same name is numbered (<b>&lt;folder&gt; 2 (native, own)</b>), and each folder keeps its name - also while the other one's drive is not connected, or after the other one was removed from the list.",
+      "translation": "Ein eigener Ordner erscheint in den Modelllisten als <b>&lt;Ordner&gt; (nativ, eigener Ordner)</b>. Ein zweiter Ordner mit demselben Namen wird nummeriert (<b>&lt;Ordner&gt; 2 (nativ, eigener Ordner)</b>), und jeder Ordner behält seinen Namen - auch solange das Laufwerk des anderen nicht verbunden ist oder nachdem der andere aus der Liste entfernt wurde.",
+      "context": "p"
+    },
+    {
+      "source": "Processor or graphics card",
+      "translation": "Prozessor oder Grafikkarte",
+      "context": "h2"
+    },
+    {
+      "source": "The box <b>Run local models on the graphics card when one can</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a> runs the models on the graphics card instead of the processor. It is one setting for the MidiCreator, Song Plan and Transcribe tabs; each tab names where its models run, with a <b>Settings&hellip;</b> link to that page.",
+      "translation": "Das Kästchen <b>Modelle auf diesem PC auf der Grafikkarte ausführen, wenn eine das kann</b> unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &rarr; MIDI-Modelle</a> führt die Modelle auf der Grafikkarte statt auf dem Prozessor aus. Es ist eine Einstellung für die Tabs MidiCreator, Song Plan und Transcribe; jeder Tab nennt, wo seine Modelle laufen, mit einem Link <b>Einstellungen&hellip;</b> zu dieser Seite.",
+      "context": "p",
+      "hints": {
+        "Run local models on the graphics card when one can": [
+          "Modelle auf diesem PC auf der Grafikkarte ausführen, wenn eine das kann"
+        ],
+        "Settings": [
+          "Einstellungen"
+        ]
+      }
+    },
+    {
+      "source": "For the graphics card the editor needs the runtime's graphics card support (see <a href=\"#runtime\">The runtime</a>), an NVIDIA card with a current driver, the CUDA Toolkit 12.x and cuDNN 9 for CUDA 12. It finds the last two in their install folders. Any driver for CUDA 12 will do: when the installed CUDA Toolkit is newer than the driver, the line notes it and the card is used anyway. The line below the box names the card, or exactly what is missing and where to get it; while something is missing the models run on the processor, and once it is there they move to the card. <b>Check again</b> looks again after an installation; closing the model manager does the same.",
+      "translation": "Für die Grafikkarte braucht der Editor die Grafikkartenunterstützung der Runtime (siehe <a href=\"#runtime\">Die Runtime</a>), eine NVIDIA-Karte mit aktuellem Treiber, das CUDA Toolkit 12.x und cuDNN 9 für CUDA 12. Die beiden letzten findet er in ihren Installationsordnern. Jeder Treiber für CUDA 12 genügt: Ist das installierte CUDA Toolkit neuer als der Treiber, vermerkt die Zeile es, und die Karte wird trotzdem verwendet. Die Zeile unter dem Kästchen nennt die Karte oder genau, was fehlt und wo man es bekommt; solange etwas fehlt, laufen die Modelle auf dem Prozessor, und sobald es da ist, wechseln sie auf die Karte. <b>Erneut prüfen</b> schaut nach einer Installation noch einmal nach; das Schließen der Modellverwaltung tut dasselbe.",
+      "context": "p",
+      "hints": {
+        "Check again": [
+          "Erneut prüfen"
+        ]
+      }
+    },
+    {
+      "source": "When the graphics card runs out of memory during a run - often because a game, a video or another model holds it - the run stops with a message that says so and names the way out: close what else uses the card, or turn the graphics card off in <b>Settings &rarr; MIDI Models</b> to run on the processor. A model that does not fit on the card when it is loaded runs on the processor by itself (an Orpheus model then reads the shorter prompt it reads on the processor), and the status line says why. The card is tried again when the model is loaded the next time: after <b>Free Model Memory</b> in the Monitor tab, after another model, or after <b>Check again</b>. A transcription model that fits on the card but leaves no room for its working memory also runs on the processor; when the beat detection fails on the card during a run, it runs once more on the processor.",
+      "translation": "Geht der Grafikkarte während eines Laufs der Speicher aus - oft weil ein Spiel, ein Video oder ein anderes Modell ihn belegt -, stoppt der Lauf mit einer Meldung, die das sagt und den Ausweg nennt: schließe, was die Karte sonst noch nutzt, oder schalte die Grafikkarte unter <b>Einstellungen &rarr; MIDI-Modelle</b> aus, um auf dem Prozessor zu laufen. Ein Modell, das beim Laden nicht auf die Karte passt, läuft von selbst auf dem Prozessor (ein Orpheus-Modell liest dann den kürzeren Prompt, den es auf dem Prozessor liest), und die Statuszeile sagt, warum. Die Karte wird beim nächsten Laden des Modells wieder versucht: nach <b>Modellspeicher freigeben</b> im Tab Monitor, nach einem anderen Modell oder nach <b>Erneut prüfen</b>. Ein Transkriptionsmodell, das auf die Karte passt, aber keinen Platz für seinen Arbeitsspeicher lässt, läuft ebenfalls auf dem Prozessor; scheitert die Beat-Erkennung während eines Laufs auf der Karte, läuft sie noch einmal auf dem Prozessor.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Einstellungen"
+        ],
+        "MIDI Models": [
+          "MIDI-Modelle"
+        ],
+        "Free Model Memory": [
+          "Modellspeicher freigeben"
+        ],
+        "Check again": [
+          "Erneut prüfen"
+        ]
+      }
+    },
+    {
+      "source": "When another midi-composer or Orpheus model is chosen, the model of the same kind that was loaded before is released before the new one is loaded. After each run a model gives back the working memory the run took, in main memory and on the graphics card; the model itself stays loaded for the next run.",
+      "translation": "Wird ein anderes midi-composer- oder Orpheus-Modell gewählt, wird das Modell derselben Art, das zuvor geladen war, freigegeben, bevor das neue geladen wird. Nach jedem Lauf gibt ein Modell den Arbeitsspeicher zurück, den der Lauf belegt hat, im Hauptspeicher und auf der Grafikkarte; das Modell selbst bleibt für den nächsten Lauf geladen.",
+      "context": "p"
+    },
+    {
+      "source": "On the processor the models leave one processor core free, so the editor stays responsive and playback does not stutter while a model runs.",
+      "translation": "Auf dem Prozessor lassen die Modelle einen Prozessorkern frei, damit der Editor reaktionsfähig bleibt und die Wiedergabe nicht stottert, während ein Modell läuft.",
+      "context": "p"
+    },
+    {
+      "source": "The <a href=\"resource-monitor.html\">Monitor</a> tab shows what a running model uses of the processor, the memory and the graphics card, and gives the models' memory back on request.",
+      "translation": "Der Tab <a href=\"resource-monitor.html\">Monitor</a> zeigt, was ein laufendes Modell vom Prozessor, vom Arbeitsspeicher und von der Grafikkarte verbraucht, und gibt auf Wunsch den Speicher der Modelle zurück.",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"midicreator.html\">MidiCreator</a> - generating with the models.",
+      "translation": "<a href=\"midicreator.html\">MidiCreator</a> - mit den Modellen erzeugen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"song-plan.html\">Song Plan</a> - whole songs from a description.",
+      "translation": "<a href=\"song-plan.html\">Song Plan</a> - ganze Songs aus einer Beschreibung.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"transcribe.html\">Transcribe</a> - recordings to MIDI.",
+      "translation": "<a href=\"transcribe.html\">Transcribe</a> - Aufnahmen in MIDI.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"resource-monitor.html\">Monitor</a> - resources of the local models.",
+      "translation": "<a href=\"resource-monitor.html\">Monitor</a> - Ressourcen der lokalen Modelle.",
+      "context": "li"
+    }
+  ]
+}

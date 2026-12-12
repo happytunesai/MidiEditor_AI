@@ -17,6 +17,7 @@
  */
 
 #include "MidiFile.h"
+#include "GmNames.h"
 
 #include <QBuffer>
 #include <QDataStream>
@@ -42,6 +43,7 @@
 #include "LyricManager.h"
 #include "MidiChannel.h"
 #include "MidiTrack.h"
+#include "TrackNames.h"
 #include "InstrumentDefinitions.h"
 #include "math.h"
 
@@ -55,7 +57,7 @@ MidiFile::MidiFile() {
     midiTicks = 0;
     _cursorTick = 0;
     prot = new Protocol(this);
-    prot->addEmptyAction("New file");
+    prot->addEmptyAction(UiText::translate("MidiFile", "New file"));
     _path = "";
     _pauseTick = -1;
     for (int i = 0; i < 19; i++) {
@@ -67,12 +69,14 @@ MidiFile::MidiFile() {
 
     _tracks = new QList<MidiTrack *>();
     MidiTrack *tempoTrack = new MidiTrack(this);
-    tempoTrack->setName(tr("Tempo Track"));
+    // Document content: the two names are English in every interface language
+    // (Phase 54; in FFXIV the track name picks the instrument).
+    tempoTrack->setName(TrackNames::tempoTrack());
     tempoTrack->setNumber(0);
     _tracks->append(tempoTrack);
 
     MidiTrack *instrumentTrack = new MidiTrack(this);
-    instrumentTrack->setName(tr("New Instrument"));
+    instrumentTrack->setName(TrackNames::newInstrument());
     instrumentTrack->setNumber(1);
     _tracks->append(instrumentTrack);
 
@@ -110,14 +114,14 @@ MidiFile::MidiFile(QString path, bool *ok, QStringList *log) {
     midiTicks = 0;
     _cursorTick = 0;
     prot = new Protocol(this);
-    prot->addEmptyAction(tr("File opened"));
+    prot->addEmptyAction(UiText::translate("MidiFile", "File opened"));
     _path = path;
     _tracks = new QList<MidiTrack *>();
     QFile *f = new QFile(path);
 
     if (!f->open(QIODevice::ReadOnly)) {
         *ok = false;
-        log->append(tr("Error: File could not be opened."));
+        log->append(QStringLiteral("Error: File could not be opened."));
         printLog(log);
         if (deleteLog) {
             delete log;
@@ -176,7 +180,7 @@ MidiFile::MidiFile(QIODevice *device, bool *ok, QStringList *log) {
     midiTicks = 0;
     _cursorTick = 0;
     prot = new Protocol(this);
-    prot->addEmptyAction(tr("File opened"));
+    prot->addEmptyAction(UiText::translate("MidiFile", "File opened"));
     _tracks = new QList<MidiTrack *>();
     // Everything the destructor looks at exists before the first byte is read:
     // a file that could not be read can be given to destroyDetached().
@@ -191,7 +195,7 @@ MidiFile::MidiFile(QIODevice *device, bool *ok, QStringList *log) {
         stream.setByteOrder(QDataStream::BigEndian);
         *ok = readMidiFile(&stream, log);
     } else {
-        log->append(tr("Error: File could not be opened."));
+        log->append(QStringLiteral("Error: File could not be opened."));
     }
     if (*ok) {
         // as the path constructor: the loader wrote into channel 17 directly
@@ -294,13 +298,15 @@ MidiFile::~MidiFile() {
     }
 }
 
+// The loader's messages go to the log (printLog() -> qWarning) only, so they
+// are English and not translated (Phase 54, I18N-313).
 bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     OffEvent::clearOnEvents();
     _orphanOffEvents.clear();
 
     quint8 tempByte;
 
-    QString badHeader = tr("Error: Bad format in file header (Expected MThd).");
+    QString badHeader = QStringLiteral("Error: Bad format in file header (Expected MThd).");
     (*content) >> tempByte;
     if (tempByte != 'M') {
         log->append(badHeader);
@@ -325,14 +331,14 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     quint32 MThdTrackLength;
     (*content) >> MThdTrackLength;
     if (MThdTrackLength != 6) {
-        log->append(tr("Error: MThdTrackLength wrong (expected 6)."));
+        log->append(QStringLiteral("Error: MThdTrackLength wrong (expected 6)."));
         return false;
     }
 
     quint16 midiFormat;
     (*content) >> midiFormat;
     if (midiFormat > 1) {
-        log->append(tr("Error: MidiFormat v. 2 cannot be loaded with this Editor."));
+        log->append(QStringLiteral("Error: MidiFormat v. 2 cannot be loaded with this Editor."));
         return false;
     }
 
@@ -348,7 +354,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     // computation divides by it - fall back instead of loading a file that
     // makes quantization() and the tempo math degenerate.
     if (timePerQuarter <= 0) {
-        log->append(tr("Warning: header division is 0 - using the default resolution."));
+        log->append(QStringLiteral("Warning: header division is 0 - using the default resolution."));
         timePerQuarter = MidiFile::defaultTimePerQuarter;
     }
 
@@ -356,7 +362,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
     for (int num = 0; num < numTracks; num++) {
         ok = readTrack(content, num, log);
         if (!ok) {
-            log->append(tr("Error in Track ") + QString::number(num));
+            log->append(QStringLiteral("Error in Track ") + QString::number(num));
             // Essential: don't fail completely on one bad track
             // Try to skip to next track
             while (!content->atEnd()) {
@@ -399,7 +405,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
             if (!best || on->midiTime() < best->midiTime()) best = on;
         }
         if (!best) {
-            log->append(tr("Warning: detected offEvent without prior onEvent. Skipping!"));
+            log->append(QStringLiteral("Warning: detected offEvent without prior onEvent. Skipping!"));
             delete off;
             continue;
         }
@@ -421,7 +427,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
                         // Safely remove the event
                         MidiChannel* ch = channel(eventChannel);
                         if (ch) {
-                            log->append(tr("Warning: found OnEvent without OffEvent (line ") + QString::number(onevent->line()) + tr(") - removing..."));
+                            log->append(QStringLiteral("Warning: found OnEvent without OffEvent (line ") + QString::number(onevent->line()) + QStringLiteral(") - removing..."));
                             ch->removeEvent(onevent);
                         }
                     } catch (...) {
@@ -451,7 +457,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
         def = nullptr;
     };
     dropSupersededDefault(_loaderDefaultTimeSig, 18,
-        tr("Warning: no TimeSignatureEvent detected at tick 0. Adding default value."));
+        QStringLiteral("Warning: no TimeSignatureEvent detected at tick 0. Adding default value."));
     dropSupersededDefault(_loaderDefaultTempo, 17,
         QStringLiteral("Warning: no TempoChangeEvent detected at tick 0. Adding default value."));
     invalidateTempoCache();
@@ -477,7 +483,7 @@ bool MidiFile::readMidiFile(QDataStream *content, QStringList *log) {
 bool MidiFile::readTrack(QDataStream *content, int num, QStringList *log) {
     quint8 tempByte;
 
-    QString badHeader = tr("Error: Bad format in track header (Track ") + QString::number(num) + tr(", Expected MTrk).");
+    QString badHeader = QStringLiteral("Error: Bad format in track header (Track ") + QString::number(num) + QStringLiteral(", Expected MTrk).");
     (*content) >> tempByte;
     if (tempByte != 'M') {
         while (!content->atEnd()) {
@@ -589,7 +595,7 @@ bool MidiFile::readTrack(QDataStream *content, int num, QStringList *log) {
 
     // end of track
     (*content) >> tempByte;
-    QString errorText = tr("Error: track ") + QString::number(num) + tr("not ended as expected. ");
+    QString errorText = QStringLiteral("Error: track ") + QString::number(num) + QStringLiteral("not ended as expected. ");
     if (tempByte != 0x00) {
         log->append(errorText);
         return false;
@@ -1219,394 +1225,24 @@ QString MidiFile::instrumentName(int prog) {
     return gmInstrumentName(prog);
 }
 
-QString MidiFile::gmInstrumentName(int prog) {
-    switch (prog + 1) {
-        case 1: {
-            return tr("Acoustic Grand Piano");
-        }
-        case 2: {
-            return tr("Bright Acoustic Piano");
-        }
-        case 3: {
-            return tr("Electric Grand Piano");
-        }
-        case 4: {
-            return tr("Honky-tonk Piano");
-        }
-        case 5: {
-            return tr("Electric Piano 1");
-        }
-        case 6: {
-            return tr("Electric Piano 2");
-        }
-        case 7: {
-            return tr("Harpsichord");
-        }
-        case 8: {
-            return tr("Clavinet (Clavi)");
-        }
-        case 9: {
-            return tr("Celesta");
-        }
-        case 10: {
-            return tr("Glockenspiel");
-        }
-        case 11: {
-            return tr("Music Box");
-        }
-        case 12: {
-            return tr("Vibraphone");
-        }
-        case 13: {
-            return tr("Marimba");
-        }
-        case 14: {
-            return tr("Xylophone");
-        }
-        case 15: {
-            return tr("Tubular Bells");
-        }
-        case 16: {
-            return tr("Dulcimer");
-        }
-        case 17: {
-            return tr("Drawbar Organ");
-        }
-        case 18: {
-            return tr("Percussive Organ");
-        }
-        case 19: {
-            return tr("Rock Organ");
-        }
-        case 20: {
-            return tr("Church Organ");
-        }
-        case 21: {
-            return tr("Reed Organ");
-        }
-        case 22: {
-            return tr("Accordion");
-        }
-        case 23: {
-            return tr("Harmonica");
-        }
-        case 24: {
-            return tr("Tango Accordion");
-        }
-        case 25: {
-            return tr("Acoustic Guitar (nylon)");
-        }
-        case 26: {
-            return tr("Acoustic Guitar (steel)");
-        }
-        case 27: {
-            return tr("Electric Guitar (jazz)");
-        }
-        case 28: {
-            return tr("Electric Guitar (clean)");
-        }
-        case 29: {
-            return tr("Electric Guitar (muted)");
-        }
-        case 30: {
-            return tr("Overdriven Guitar");
-        }
-        case 31: {
-            return tr("Distortion Guitar");
-        }
-        case 32: {
-            return tr("Guitar harmonics");
-        }
-        case 33: {
-            return tr("Acoustic Bass");
-        }
-        case 34: {
-            return tr("Electric Bass (finger)");
-        }
-        case 35: {
-            return tr("Electric Bass (pick)");
-        }
-        case 36: {
-            return tr("Fretless Bass");
-        }
-        case 37: {
-            return tr("Slap Bass 1");
-        }
-        case 38: {
-            return tr("Slap Bass 2");
-        }
-        case 39: {
-            return tr("Synth Bass 1");
-        }
-        case 40: {
-            return tr("Synth Bass 2");
-        }
-        case 41: {
-            return tr("Violin");
-        }
-        case 42: {
-            return tr("Viola");
-        }
-        case 43: {
-            return tr("Cello");
-        }
-        case 44: {
-            return tr("Contrabass");
-        }
-        case 45: {
-            return tr("Tremolo Strings");
-        }
-        case 46: {
-            return tr("Pizzicato Strings");
-        }
-        case 47: {
-            return tr("Orchestral Harp");
-        }
-        case 48: {
-            return tr("Timpani");
-        }
-        case 49: {
-            return tr("String Ensemble 1");
-        }
-        case 50: {
-            return tr("String Ensemble 2");
-        }
-        case 51: {
-            return tr("Synth Strings 1");
-        }
-        case 52: {
-            return tr("Synth Strings 2");
-        }
-        case 53: {
-            return tr("Choir Aahs");
-        }
-        case 54: {
-            return tr("Voice Oohs");
-        }
-        case 55: {
-            return tr("Synth Choir");
-        }
-        case 56: {
-            return tr("Orchestra Hit");
-        }
-        case 57: {
-            return tr("Trumpet");
-        }
-        case 58: {
-            return tr("Trombone");
-        }
-        case 59: {
-            return tr("Tuba");
-        }
-        case 60: {
-            return tr("Muted Trumpet");
-        }
-        case 61: {
-            return tr("French Horn");
-        }
-        case 62: {
-            return tr("Brass Section");
-        }
-        case 63: {
-            return tr("Synth Brass 1");
-        }
-        case 64: {
-            return tr("Synth Brass 2");
-        }
-        case 65: {
-            return tr("Soprano Sax");
-        }
-        case 66: {
-            return tr("Alto Sax");
-        }
-        case 67: {
-            return tr("Tenor Sax");
-        }
-        case 68: {
-            return tr("Baritone Sax");
-        }
-        case 69: {
-            return tr("Oboe");
-        }
-        case 70: {
-            return tr("English Horn");
-        }
-        case 71: {
-            return tr("Bassoon");
-        }
-        case 72: {
-            return tr("Clarinet");
-        }
-        case 73: {
-            return tr("Piccolo");
-        }
-        case 74: {
-            return tr("Flute");
-        }
-        case 75: {
-            return tr("Recorder");
-        }
-        case 76: {
-            return tr("Pan Flute");
-        }
-        case 77: {
-            return tr("Blown Bottle");
-        }
-        case 78: {
-            return tr("Shakuhachi");
-        }
-        case 79: {
-            return tr("Whistle");
-        }
-        case 80: {
-            return tr("Ocarina");
-        }
-        case 81: {
-            return tr("Lead 1 (square)");
-        }
-        case 82: {
-            return tr("Lead 2 (sawtooth)");
-        }
-        case 83: {
-            return tr("Lead 3 (calliope)");
-        }
-        case 84: {
-            return tr("Lead 4 (chiff)");
-        }
-        case 85: {
-            return tr("Lead 5 (charang)");
-        }
-        case 86: {
-            return tr("Lead 6 (voice)");
-        }
-        case 87: {
-            return tr("Lead 7 (fifths)");
-        }
-        case 88: {
-            return tr("Lead 8 (bass + lead)");
-        }
-        case 89: {
-            return tr("Pad 1 (new age)");
-        }
-        case 90: {
-            return tr("Pad 2 (warm)");
-        }
-        case 91: {
-            return tr("Pad 3 (polysynth)");
-        }
-        case 92: {
-            return tr("Pad 4 (choir)");
-        }
-        case 93: {
-            return tr("Pad 5 (bowed)");
-        }
-        case 94: {
-            return tr("Pad 6 (metallic)");
-        }
-        case 95: {
-            return tr("Pad 7 (halo)");
-        }
-        case 96: {
-            return tr("Pad 8 (sweep)");
-        }
-        case 97: {
-            return tr("FX 1 (rain)");
-        }
-        case 98: {
-            return tr("FX 2 (soundtrack)");
-        }
-        case 99: {
-            return tr("FX 3 (crystal)");
-        }
-        case 100: {
-            return tr("FX 4 (atmosphere)");
-        }
-        case 101: {
-            return tr("FX 5 (brightness)");
-        }
-        case 102: {
-            return tr("FX 6 (goblins)");
-        }
-        case 103: {
-            return tr("FX 7 (echoes)");
-        }
-        case 104: {
-            return tr("FX 8 (sci-fi)");
-        }
-        case 105: {
-            return tr("Sitar");
-        }
-        case 106: {
-            return tr("Banjo");
-        }
-        case 107: {
-            return tr("Shamisen");
-        }
-        case 108: {
-            return tr("Koto");
-        }
-        case 109: {
-            return tr("Kalimba");
-        }
-        case 110: {
-            return tr("Bag pipe");
-        }
-        case 111: {
-            return tr("Fiddle");
-        }
-        case 112: {
-            return tr("Shanai");
-        }
-        case 113: {
-            return tr("Tinkle Bell");
-        }
-        case 114: {
-            return tr("Agogo");
-        }
-        case 115: {
-            return tr("Steel Drums");
-        }
-        case 116: {
-            return tr("Woodblock");
-        }
-        case 117: {
-            return tr("Taiko Drum");
-        }
-        case 118: {
-            return tr("Melodic Tom");
-        }
-        case 119: {
-            return tr("Synth Drum");
-        }
-        case 120: {
-            return tr("Reverse Cymbal");
-        }
-        case 121: {
-            return tr("Guitar Fret Noise");
-        }
-        case 122: {
-            return tr("Breath Noise");
-        }
-        case 123: {
-            return tr("Seashore");
-        }
-        case 124: {
-            return tr("Bird Tweet");
-        }
-        case 125: {
-            return tr("Telephone Ring");
-        }
-        case 126: {
-            return tr("Helicopter");
-        }
-        case 127: {
-            return tr("Applause");
-        }
-        case 128: {
-            return tr("Gunshot");
-        }
+QString MidiFile::instrumentNameEnglish(int prog) {
+    // A user's instrument definition is not a translation - it is used as is.
+    // (instrumentName() of InstrumentDefinitions falls back to the translated
+    // GM name; customInstrumentName() does not.)
+    QString customName = InstrumentDefinitions::instance()->customInstrumentName(prog);
+    if (!customName.isEmpty()) {
+        return customName;
     }
-    return tr("out of range");
+
+    return gmInstrumentNameEnglish(prog);
+}
+
+QString MidiFile::gmInstrumentName(int prog) {
+    return GmNames::instrumentDisplay(prog);
+}
+
+QString MidiFile::gmInstrumentNameEnglish(int prog) {
+    return GmNames::instrumentEnglish(prog);
 }
 
 QString MidiFile::controlChangeName(int control) {
@@ -1615,236 +1251,16 @@ QString MidiFile::controlChangeName(int control) {
         return customName;
     }
 
-    switch (control) {
-        case 0: {
-            return tr("Bank Select (MSB)");
-        }
-        case 1: {
-            return tr("Modulation Wheel (MSB)");
-        }
-        case 2: {
-            return tr("Breath Controller (MSB)");
-        }
+    return GmNames::controlDisplay(control);
+}
 
-        case 4: {
-            return tr("Foot Controller (MSB)");
-        }
-        case 5: {
-            return tr("Portamento Time (MSB)");
-        }
-        case 6: {
-            return tr("Data Entry (MSB)");
-        }
-        case 7: {
-            return tr("Channel Volume (MSB)");
-        }
-        case 8: {
-            return tr("Balance (MSB)");
-        }
-
-        case 10: {
-            return tr("Pan (MSB)");
-        }
-        case 11: {
-            return tr("Expression (MSB)");
-        }
-        case 12: {
-            return tr("Effect Control 1 (MSB)");
-        }
-        case 13: {
-            return tr("Effect Control 2 (MSB)");
-        }
-
-        case 16: {
-            return tr("General Purpose Controller 1 (MSB)");
-        }
-        case 17: {
-            return tr("General Purpose Controller 2 (MSB)");
-        }
-        case 18: {
-            return tr("General Purpose Controller 3 (MSB)");
-        }
-        case 19: {
-            return tr("General Purpose Controller 4 (MSB)");
-        }
-
-        case 32: {
-            return tr("Bank Select (LSB)");
-        }
-        case 33: {
-            return tr("Modulation Wheel (LSB)");
-        }
-        case 34: {
-            return tr("Breath Controller (LSB)");
-        }
-
-        case 36: {
-            return tr("Foot Controller (LSB)");
-        }
-        case 37: {
-            return tr("Portamento Time (LSB)");
-        }
-        case 38: {
-            return tr("Data Entry (LSB) Channel");
-        }
-        case 39: {
-            return tr("Channel Volume (LSB)");
-        }
-        case 40: {
-            return tr("Balance (LSB)");
-        }
-
-        case 42: {
-            return tr("Pan (LSB)");
-        }
-        case 43: {
-            return tr("Expression (LSB)");
-        }
-        case 44: {
-            return tr("Effect Control 1 (LSB)");
-        }
-        case 45: {
-            return tr("Effect Control 2 (LSB)");
-        }
-
-        case 48: {
-            return tr("General Purpose Controller 1 (LSB)");
-        }
-        case 49: {
-            return tr("General Purpose Controller 2 (LSB)");
-        }
-        case 50: {
-            return tr("General Purpose Controller 3 (LSB)");
-        }
-        case 51: {
-            return tr("General Purpose Controller 4 (LSB)");
-        }
-
-        case 64: {
-            return tr("Sustain Pedal");
-        }
-        case 65: {
-            return tr("Portamento On/Off");
-        }
-        case 66: {
-            return tr("Sostenuto");
-        }
-        case 67: {
-            return tr("Soft Pedal");
-        }
-        case 68: {
-            return tr("Legato Footswitch");
-        }
-        case 69: {
-            return tr("Hold 2");
-        }
-        case 70: {
-            return tr("Sound Controller 1");
-        }
-        case 71: {
-            return tr("Sound Controller 2");
-        }
-        case 72: {
-            return tr("Sound Controller 3");
-        }
-        case 73: {
-            return tr("Sound Controller 4");
-        }
-        case 74: {
-            return tr("Sound Controller 5");
-        }
-        case 75: {
-            return tr("Sound Controller 6");
-        }
-        case 76: {
-            return tr("Sound Controller 7");
-        }
-        case 77: {
-            return tr("Sound Controller 8");
-        }
-        case 78: {
-            return tr("Sound Controller 9");
-        }
-        case 79: {
-            return tr("Sound Controller 10 (GM2 default: Undefined)");
-        }
-        case 80: {
-            return tr("General Purpose Controller 5");
-        }
-        case 81: {
-            return tr("General Purpose Controller 6");
-        }
-        case 82: {
-            return tr("General Purpose Controller 7");
-        }
-        case 83: {
-            return tr("General Purpose Controller 8");
-        }
-        case 84: {
-            return tr("Portamento Control");
-        }
-
-        case 91: {
-            return tr("Effects 1 Depth (default: Reverb Send)");
-        }
-        case 92: {
-            return tr("Effects 2 Depth (default: Tremolo Depth)");
-        }
-        case 93: {
-            return tr("Effects 3 Depth (default: Chorus Send)");
-        }
-        case 94: {
-            return tr("Effects 4 Depth (default: Celeste [Detune] Depth)");
-        }
-        case 95: {
-            return tr("Effects 5 Depth (default: Phaser Depth)");
-        }
-        case 96: {
-            return tr("Data Increment");
-        }
-        case 97: {
-            return tr("Data Decrement");
-        }
-        case 98: {
-            return tr("Non-Registered Parameter Number (LSB)");
-        }
-        case 99: {
-            return tr("Non-Registered Parameter Number(MSB)");
-        }
-        case 100: {
-            return tr("Registered Parameter Number (LSB)");
-        }
-        case 101: {
-            return tr("Registered Parameter Number(MSB)");
-        }
-
-        case 120: {
-            return tr("All Sound Off");
-        }
-        case 121: {
-            return tr("Reset All Controllers");
-        }
-        case 122: {
-            return tr("Local Control On/Off");
-        }
-        case 123: {
-            return tr("All Notes Off");
-        }
-        case 124: {
-            return tr("Omni Mode Off");
-        }
-        case 125: {
-            return tr("Omni Mode On");
-        }
-        case 126: {
-            return tr("Poly Mode Off");
-        }
-        case 127: {
-            return tr("Poly Mode On");
-        }
+QString MidiFile::controlChangeNameEnglish(int control) {
+    QString customName = InstrumentDefinitions::instance()->controlChangeName(control);
+    if (!customName.isEmpty()) {
+        return customName;
     }
 
-    return tr("undefined");
+    return GmNames::controlEnglish(control);
 }
 
 QList<MidiEvent *> *MidiFile::eventsBetween(int start, int end) {
@@ -2326,7 +1742,7 @@ void MidiFile::addTrack() {
         track->assignChannel(track->number() - 1);
     }
     _tracks->append(track);
-    track->setName("New Track");
+    track->setName(TrackNames::newTrack());
     int n = 0;
     foreach(MidiTrack* track, *_tracks) {
         track->setNumber(n++);

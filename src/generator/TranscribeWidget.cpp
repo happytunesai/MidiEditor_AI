@@ -31,6 +31,7 @@
 #include <QDragLeaveEvent>
 #include <QResizeEvent>
 #include <QDropEvent>
+#include <QEvent>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -101,7 +102,7 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
         if (!request.source.isEmpty() && !request.listenOnly) showRequest(request);
         updateUi();
     });
-    connect(service, &TranscribeService::statusChanged, this, [this](const QString &text) { setStatus(text); });
+    connect(service, &TranscribeService::statusChanged, this, [this](const UiText &text) { setStatus(text.display()); });
     connect(service, &TranscribeService::progressChanged, this, [this](int percent) { _progress->setValue(percent); });
     connect(service, &TranscribeService::finished, this, &TranscribeWidget::onFinished);
     // A tool opens its result after this tab has shown it (its handler is connected
@@ -110,13 +111,13 @@ TranscribeWidget::TranscribeWidget(MainWindow *mainWindow, QWidget *parent)
     connect(service, &TranscribeService::listened, this, [this, service]() {
         // a tool listened to a recording to compare a document with it: nothing to open
         // (one call: a "%2" in the file name would take the count of a chained arg())
-        setStatus(tr("Listened to %1 (%2 readings) for a comparison.")
-                      .arg(QFileInfo(service->evidence().audioPath).fileName(),
-                           QString::number(service->evidence().readings.size())));
+        setStatus(tr("Listened to %1 (%n reading(s)) for a comparison.", nullptr,
+                     int(service->evidence().readings.size()))
+                      .arg(QFileInfo(service->evidence().audioPath).fileName()));
         updateUi();
     });
-    connect(service, &TranscribeService::failed, this, [this](const QString &error) {
-        setStatus(error, true);
+    connect(service, &TranscribeService::failed, this, [this](const UiText &error) {
+        setStatus(error.display(), true);
         _progress->setValue(0);
         updateUi();
     });
@@ -162,7 +163,9 @@ void TranscribeWidget::buildUi() {
     _file->setPlaceholderText(tr("An audio file - or drop one here"));
     // a file dragged over the field goes to the tab (its drop target), not into the text
     _file->setAcceptDrops(false);
-    // (its tool tip names the formats this installation reads: showEvent())
+    // (its tool tip names the formats this installation reads: eventFilter(), on the
+    // first hover)
+    _file->installEventFilter(this);
     connect(_file, &QLineEdit::textChanged, this, [this]() {
         // the two corrections of the beat tracker belong to the recording they were set
         // for: another one starts with the beats and the bars as tracked
@@ -378,7 +381,7 @@ void TranscribeWidget::buildUi() {
     _instruments = new QListWidget(instrumentBox);
     _instruments->setMinimumHeight(140);
     for (const MuScriptorTokens::Instrument &i : MuScriptorTokens::instruments()) {
-        auto *item = new QListWidgetItem(MuScriptorTokens::instrumentLabel(i.id), _instruments);
+        auto *item = new QListWidgetItem(MuScriptorTokens::instrumentDisplay(i.id), _instruments);
         item->setData(Qt::UserRole, i.id);
         item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
         item->setCheckState(Qt::Unchecked);
@@ -455,9 +458,12 @@ void TranscribeWidget::rebuildModels() {
                                                : AppPaths::settings()->value(settingsKey("model")).toString();
     _model->blockSignals(true);
     _model->clear();
-    for (const NativeModels::Model &m : NativeModels::transcribers()) _model->addItem(m.name, m.name);
+    for (const NativeModels::Model &m : NativeModels::transcribers()) _model->addItem(NativeModels::shownName(m.name), m.name);
     const int at = _model->findData(wanted);
-    if (at >= 0) _model->setCurrentIndex(at);
+    // A list with a placeholder text selects nothing on its own: without the saved
+    // model (a first start with models already there, a model that was removed) the
+    // first one is the choice - an empty choice made every job fail as "no model".
+    _model->setCurrentIndex(at >= 0 ? at : (_model->count() > 0 ? 0 : -1));
     _model->blockSignals(false);
     if (_start) updateUi();
 }
@@ -622,7 +628,7 @@ void TranscribeWidget::setAudioFile(const QString &path) {
     // A recording that was dropped (here or on the editor window): one in a format this
     // installation has no decoder for is not taken, and the reason names the formats
     // that work. (Browse... and a typed path stay free to try any file.)
-    const QString reason = TranscribeService::unreadableReason(path);
+    const QString reason = TranscribeService::unreadableReason(path).display();
     if (!reason.isEmpty()) {
         setStatus(reason, true);
         return;
@@ -645,9 +651,9 @@ void TranscribeWidget::browse() {
 void TranscribeWidget::start() {
     // A transcription ends in a new tab; a live collaboration session keeps
     // the editor on one document. Said now rather than after minutes of work.
-    const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+    const UiText refusal = GeneratorService::instance()->liveSessionRefusal();
     if (!refusal.isEmpty()) {
-        setStatus(refusal, true);
+        setStatus(refusal.display(), true);
         return;
     }
     saveSettings();
@@ -670,8 +676,8 @@ void TranscribeWidget::start() {
     request.agreement = _agreement->currentData().toInt();
     request.markUnsure = _markUnsure->isChecked();
     request.findInstruments = _scout->isChecked();
-    QString error;
-    if (!TranscribeService::instance()->start(request, &error)) setStatus(error, true);
+    UiText error;
+    if (!TranscribeService::instance()->start(request, &error)) setStatus(error.display(), true);
     updateUi();
 }
 
@@ -679,9 +685,8 @@ void TranscribeWidget::onFinished() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     QStringList names;
     for (const TranscribeMidi::Track &t : r.tracks) names << tr("%1 (%2)").arg(t.name, QString::number(t.notes));
-    QString text = tr("%1 notes on %2 tracks in %3 s (%4 s of audio, %5): %6")
-                       .arg(r.notes)
-                       .arg(r.tracks.size())
+    QString text = tr("%n note(s) on %1 in %2 s (%3 s of audio, %4): %5", nullptr, int(r.notes))
+                       .arg(tr("%n track(s)", "%n note(s) on %1 in %2 s", int(r.tracks.size())))
                        .arg(r.elapsedSeconds, 0, 'f', 0)
                        .arg(r.audioSeconds, 0, 'f', 0)
                        .arg(r.gpu ? tr("graphics card") : tr("processor"))
@@ -694,8 +699,9 @@ void TranscribeWidget::onFinished() {
                                      .arg(r.beatsPerBar).arg(int(r.meterAgreement * 100.0 + 0.5));
         text += QLatin1Char('\n')
                 + (r.steady ? tr("%1 BPM, %2.").arg(r.bpm, 0, 'f', 1).arg(meter)
-                            : tr("%1 BPM on average, %2; the tempo follows the performance (%3 changes).")
-                                  .arg(r.bpm, 0, 'f', 1).arg(meter).arg(r.tempoChanges));
+                            : tr("%1 BPM on average, %2; the tempo follows the performance (%n change(s)).", nullptr,
+                                int(r.tempoChanges))
+                                  .arg(r.bpm, 0, 'f', 1).arg(meter));
         if (r.request.beatScale == 0.5)
             text += QLatin1Char(' ') + tr("Every other tracked beat is counted as a beat (half as fast).");
         else if (r.request.beatScale == 2.0)
@@ -723,7 +729,7 @@ void TranscribeWidget::onFinished() {
             text += QLatin1Char(' ') + tr("Snapping put %n note(s) onto the next one of the same key: they are one "
                                           "note in the file.", nullptr, r.notesMergedBySnap);
     } else if (!r.tempoNote.isEmpty()) {
-        text += QLatin1Char('\n') + r.tempoNote;
+        text += QLatin1Char('\n') + r.tempoNote.display();
         if (r.request.tempo == TranscribeService::Request::Tempo::Detect && r.request.beatsPerBar > 0)
             text += QLatin1Char(' ') + tr("The bars are %1/4, as asked.").arg(r.beatsPerBar);
     }
@@ -733,14 +739,14 @@ void TranscribeWidget::onFinished() {
         QStringList shared;
         for (int program : t.programs) {
             const QString id = MuScriptorTokens::instrumentIdForProgram(program, false);
-            shared << (id.isEmpty() ? tr("program %1").arg(program) : MuScriptorTokens::instrumentLabel(id));
+            shared << (id.isEmpty() ? tr("program %1").arg(program) : MuScriptorTokens::instrumentDisplay(id));
         }
         text += QLatin1Char('\n') + tr("More instruments than MIDI channels: %1 share the track \"%2\", which plays "
                                        "them all with one sound.").arg(shared.join(QStringLiteral(", ")), t.name);
     }
     if (!r.instrumentsFound.isEmpty()) {
         QStringList labels;
-        for (const QString &id : r.instrumentsFound) labels << MuScriptorTokens::instrumentLabel(id);
+        for (const QString &id : r.instrumentsFound) labels << MuScriptorTokens::instrumentDisplay(id);
         text += QLatin1Char('\n')
                 + tr("The first reading found %1; the other %n reading(s) were limited to them.", nullptr, r.readings - 1)
                       .arg(labels.join(QStringLiteral(", ")));
@@ -756,10 +762,11 @@ void TranscribeWidget::onFinished() {
         }
         text += QLatin1Char('\n')
                 + (r.drumAgreement == r.agreement
-                       ? tr("%1 readings merged, kept what at least %2 of them heard: %3.")
-                             .arg(r.mergedReadings).arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
-                       : tr("%1 readings merged, kept what at least %2 of them heard (drum hits: %3): %4.")
-                             .arg(r.mergedReadings).arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
+                       ? tr("%n reading(s) merged, kept what at least %1 of them heard: %2.", nullptr, int(r.mergedReadings))
+                             .arg(r.agreement).arg(shares.join(QStringLiteral(", ")))
+                       : tr("%n reading(s) merged, kept what at least %1 of them heard (drum hits: %2): %3.", nullptr,
+                            int(r.mergedReadings))
+                             .arg(r.agreement).arg(r.drumAgreement).arg(shares.join(QStringLiteral(", "))));
         const int unsure = TranscribeService::unsureNotes(r);
         if (unsure > 0)
             text += QLatin1Char(' ') + tr("The %n note(s) not every reading had are quieter - \"Select Unsure\" picks "
@@ -770,7 +777,7 @@ void TranscribeWidget::onFinished() {
     if (r.invalidChunks > 0)
         text += QLatin1Char('\n') + tr("%n passage(s) gave the model no usable numbers and have no notes - the audio "
                                        "file may be damaged there.", nullptr, r.invalidChunks);
-    if (!r.deviceNote.isEmpty()) text += QLatin1Char('\n') + r.deviceNote;
+    if (!r.deviceNote.isEmpty()) text += QLatin1Char('\n') + r.deviceNote.display();
     // everything on the piano although the model was free to choose: the list helps
     if (r.request.instruments.isEmpty() && r.tracks.size() == 1 && !r.tracks.first().drums && r.tracks.first().program == 0)
         text += QLatin1Char('\n') + tr("Everything came out as piano. If other instruments play, check them under "
@@ -784,9 +791,10 @@ void TranscribeWidget::onFinished() {
 void TranscribeWidget::openResult() {
     const TranscribeService::Result &r = TranscribeService::instance()->lastResult();
     if (r.midi.isEmpty() || !_mainWindow) return;
-    QString error;
-    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &error, r.request.model);
+    UiText refused;
+    MidiFile *document = _mainWindow->openGeneratedDocument(r.midi, r.title, &refused, r.request.model);
     if (!document) {
+        QString error = refused.display();
         // Refused for a live collaboration session that began while the
         // recording was transcribed: the result is kept.
         if (!GeneratorService::instance()->liveSessionRefusal().isEmpty()) {
@@ -845,7 +853,7 @@ QString TranscribeWidget::selectUnsure() {
         setStatus(none);
         return none;
     }
-    file->protocol()->startNewAction(tr("Select unsure notes"));
+    file->protocol()->startNewAction(UiText::translate("TranscribeWidget", "Select unsure notes"));
     EventTool::batchSelectEvents(unsure);
     file->protocol()->endAction();
     QString text = tr("%n unsure note(s) selected (velocity below %1) - play them, look at them in the velocity "
@@ -855,16 +863,21 @@ QString TranscribeWidget::selectUnsure() {
     return text;
 }
 
+bool TranscribeWidget::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == _file && event->type() == QEvent::ToolTip && _file->toolTip().isEmpty()) {
+        // The formats this installation has decoders for, not a fixed list - asked when
+        // the tip is first wanted: the question loads Qt Multimedia's backend, which
+        // neither the editor's start nor the first look at the tab should wait for.
+        // (The event goes on: the tip shows on this very hover.)
+        _file->setToolTip(tr("%1 - up to %n minute(s)", nullptr, TranscribeService::kMaxMinutes)
+                              .arg(TranscribeService::readableEndings().join(QStringLiteral(", "))));
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void TranscribeWidget::showEvent(QShowEvent *event) {
     QWidget::showEvent(event);
-    if (_file && _file->toolTip().isEmpty()) {
-        // The formats this installation has decoders for, not a fixed list - asked when
-        // the tab is first looked at: the question loads Qt Multimedia's backend, which
-        // the editor's start should not wait for.
-        _file->setToolTip(tr("%1 - up to %2 minutes")
-                              .arg(TranscribeService::readableEndings().join(QStringLiteral(", ")))
-                              .arg(TranscribeService::kMaxMinutes));
-    }
+    // (the file field's tool tip is not filled here: eventFilter())
     // what the check found the first time; looked for again after "Models..."
     // and by "Check again" in the Settings - not on every visit of the tab
     updateDeviceInfo();
@@ -992,7 +1005,7 @@ void TranscribeWidget::showDropOverlay(const QString &path) {
     DropOverlay *overlay = _dropOverlay;
     // the tab as it is, before the overlay covers it
     const QPixmap snapshot = overlay->isVisible() ? QPixmap() : grab();
-    const QString reason = TranscribeService::unreadableReason(path);
+    const QString reason = TranscribeService::unreadableReason(path).display();
     const QString name = QFileInfo(path).fileName();
     if (!reason.isEmpty()) {
         const QString title = TranscribeService::isAudioFile(path) ? tr("This recording cannot be read")

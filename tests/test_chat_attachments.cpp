@@ -232,14 +232,17 @@ private slots:
                  QJsonValue(QStringLiteral("s")));
     }
 
+    // Decided on the status a failed request reports (AiError::httpStatus),
+    // never on the sentence that tells it.
     void contentRefusal_onlyForTheRequestsContent() {
-        QVERIFY(isContentRefusal(QStringLiteral("API error (HTTP 400): invalid image")));
-        QVERIFY(isContentRefusal(QStringLiteral("Streaming error (HTTP 413): too large")));
-        QVERIFY(isContentRefusal(QStringLiteral("Gemini streaming error (HTTP 422): x\ny")));
-        QVERIFY(!isContentRefusal(QStringLiteral("API error (HTTP 401): bad key")));
-        QVERIFY(!isContentRefusal(QStringLiteral("API error (HTTP 429): rate limit")));
-        QVERIFY(!isContentRefusal(QStringLiteral("Streaming error (HTTP 503): overloaded")));
-        QVERIFY(!isContentRefusal(QStringLiteral("Request timed out.")));
+        QVERIFY(isContentRefusal(400)); // an invalid image
+        QVERIFY(isContentRefusal(413)); // too large
+        QVERIFY(isContentRefusal(415));
+        QVERIFY(isContentRefusal(422));
+        QVERIFY(!isContentRefusal(401)); // a bad key
+        QVERIFY(!isContentRefusal(429)); // a rate limit
+        QVERIFY(!isContentRefusal(503)); // overloaded
+        QVERIFY(!isContentRefusal(0));   // no status: a timeout, a quota, a plan error
     }
 
     void tokenEstimate_countsAttachments() {

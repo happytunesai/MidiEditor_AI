@@ -26,6 +26,7 @@
  */
 
 #include "MuScriptorTokens.h"
+#include "../UiText.h"
 
 #include <QJsonObject>
 #include <QList>
@@ -66,9 +67,17 @@ double markedOffset(MidiFile *file, bool *found = nullptr);
 bool markedSnap(MidiFile *file, int *subdivision, double *strength);
 
 /** The check, and the edits when asked for. \a actor names who did it in the
- *  undo history. The numbers describe the document before the edits. */
+ *  undo history. The numbers describe the document before the edits. The
+ *  answer is written for the AI (English, tool parameter names); \a shown,
+ *  when given, gets the text for a person (Phase 54): the error, or why
+ *  nothing was changed - empty when there is neither. */
 QJsonObject run(MidiFile *file, const QList<QList<MuScriptorTokens::Note>> &readings, const Options &options,
-                const QString &actor);
+                const UiText &actor, UiText *shown = nullptr);
+/** run() for a caller named by a name ("MidiPilot", an MCP client's). */
+inline QJsonObject run(MidiFile *file, const QList<QList<MuScriptorTokens::Note>> &readings, const Options &options,
+                       const QString &actor, UiText *shown = nullptr) {
+    return run(file, readings, options, UiText::verbatim(actor), shown);
+}
 
 /** "C4" for 60, "F#2" for 42. */
 QString noteName(int pitch);

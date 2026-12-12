@@ -57,6 +57,8 @@
 
 #include <algorithm>
 
+#include "support/ScramblingTranslator.h"
+
 #include "../src/AppPaths.h"
 #include "../src/ai/AiClient.h"
 #include "../src/ai/ProviderProfileStore.h"
@@ -104,8 +106,8 @@ void EventWidget::reload() {}
 QList<MidiEvent *> EventWidget::events() { return {}; }
 
 #include "../src/gui/MainWindow.h"
-MidiFile *MainWindow::openGeneratedDocument(const QByteArray &, const QString &, QString *error, const QString &) {
-    if (error) *error = QStringLiteral("stub");
+MidiFile *MainWindow::openGeneratedDocument(const QByteArray &, const QString &, UiText *error, const QString &) {
+    if (error) *error = UiText::verbatim(QStringLiteral("stub"));
     return nullptr;
 }
 int MainWindow::documentListIndexOf(MidiFile *) const { return -1; }
@@ -232,6 +234,51 @@ private slots:
         QVERIFY(GeneratorAccount::token().isEmpty());
         GeneratorAccount::setSharedProfile(QString());
         QVERIFY(GeneratorAccount::sharedProfile().isEmpty());
+        s->clear();
+    }
+
+    // The token of MidiPilot's "Hugging Face" provider is one more choice for
+    // the runs - and only a choice: entering it hands it to nobody.
+    void account_providerTokenOnlyWhenChosen() {
+        auto s = AppPaths::settings();
+        s->clear();
+        QVERIFY(!GeneratorAccount::hasProviderToken());
+        s->setValue(QStringLiteral("AI/provider"), QStringLiteral("huggingface"));
+        s->setValue(QStringLiteral("AI/api_key"), QStringLiteral("hf_pilot"));
+        s->setValue(QStringLiteral("AI/api_key/huggingface"), QStringLiteral("hf_pilot"));
+        QVERIFY(GeneratorAccount::hasProviderToken());
+        QVERIFY(!GeneratorAccount::providerShared());
+        QString source = QStringLiteral("x");
+        QVERIFY(GeneratorAccount::token(&source).isEmpty());
+        QCOMPARE(source, QStringLiteral("x"));
+
+        GeneratorAccount::shareProvider();
+        QVERIFY(GeneratorAccount::providerShared());
+        QCOMPARE(GeneratorAccount::token(&source), QStringLiteral("hf_pilot"));
+        QCOMPARE(source, QStringLiteral("Hugging Face"));
+        // not a Hugging Face token: nothing is sent, the choice stays
+        s->setValue(QStringLiteral("AI/api_key/huggingface"), QStringLiteral("sk-other"));
+        QVERIFY(!GeneratorAccount::hasProviderToken());
+        QVERIFY(GeneratorAccount::token().isEmpty());
+        QVERIFY(GeneratorAccount::providerShared());
+        s->setValue(QStringLiteral("AI/api_key/huggingface"), QStringLiteral("hf_pilot"));
+
+        // one choice at a time: a profile replaces the provider and back
+        ProviderProfileStore::Profile p;
+        p.name = QStringLiteral("hf a");
+        p.provider = QStringLiteral("custom");
+        p.baseUrl = QStringLiteral("https://router.huggingface.co/v1");
+        QVERIFY(ProviderProfileStore::save(p, QStringLiteral("hf_aaa")));
+        GeneratorAccount::setSharedProfile(QStringLiteral("hf a"));
+        QVERIFY(!GeneratorAccount::providerShared());
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_aaa"));
+        GeneratorAccount::shareProvider();
+        QVERIFY(GeneratorAccount::sharedProfile().isEmpty());
+        QCOMPARE(GeneratorAccount::token(), QStringLiteral("hf_pilot"));
+        // "Nobody" ends either choice
+        GeneratorAccount::setSharedProfile(QString());
+        QVERIFY(!GeneratorAccount::providerShared());
+        QVERIFY(GeneratorAccount::token().isEmpty());
         s->clear();
     }
 
@@ -480,12 +527,13 @@ private slots:
         SongBuilder *builder = SongBuilder::instance();
         QSignalSpy failed(builder, &SongBuilder::planFailed);
         QSignalSpy requested(builder, &SongBuilder::planRequested);
-        QString error;
+        UiText error;
         QCOMPARE(builder->requestPlan(SongPlan::Brief(), QStringLiteral("a test client"), &error), 0);
-        QVERIFY2(error.contains(QStringLiteral("Describe the style or the song first")), qPrintable(error));
-        error.clear();
+        QVERIFY2(error.english().contains(QStringLiteral("Describe the style or the song first")),
+                 qPrintable(error.english()));
+        error = UiText();
         QCOMPARE(builder->refinePlan(QStringLiteral("{}"), QString(), QStringLiteral("a test client"), &error), 0);
-        QVERIFY2(error.contains(QStringLiteral("Say what should change")), qPrintable(error));
+        QVERIFY2(error.english().contains(QStringLiteral("Say what should change")), qPrintable(error.english()));
         QVERIFY(!builder->isPlanning());
         QCOMPARE(builder->planRequestId(), 0);
         QVERIFY(!builder->cancelPlan());   // nothing runs: nothing to cancel, no signal
@@ -623,16 +671,16 @@ private slots:
         r.drumKit = "Jazz";
         r.timeSignature = "3/4";
         r.keySignature = flat("B");
-        QCOMPARE(MidiComposerBackend::resolveRequest(r, s), QString());
+        QVERIFY(MidiComposerBackend::resolveRequest(r, s).isEmpty());
         QCOMPARE(r.instruments, QStringList({"I0", "I5"}));
         QVERIFY(r.instrumentPrograms.isEmpty());
 
         MidiComposerBackend::Request kit = r;
         kit.drumKit = "Rock";
-        QVERIFY(MidiComposerBackend::resolveRequest(kit, s).contains("Jazz"));
+        QVERIFY(MidiComposerBackend::resolveRequest(kit, s).english().contains("Jazz"));
         MidiComposerBackend::Request model = r;
         model.model = "nope";
-        QVERIFY(MidiComposerBackend::resolveRequest(model, s).contains("m1"));
+        QVERIFY(MidiComposerBackend::resolveRequest(model, s).english().contains("m1"));
         MidiComposerBackend::Request key = r;
         key.keySignature = "Q";
         QVERIFY(!MidiComposerBackend::resolveRequest(key, s).isEmpty());
@@ -640,7 +688,7 @@ private slots:
         MidiComposerBackend::Request cont;
         cont.mode = Mode::Continue;
         cont.drumKit = "whatever";
-        QCOMPARE(MidiComposerBackend::resolveRequest(cont, s), QString());
+        QVERIFY(MidiComposerBackend::resolveRequest(cont, s).isEmpty());
     }
 
     // ---- which model a run uses, and the compose frame ----
@@ -696,8 +744,8 @@ private slots:
 
         ModelChoice::Companion c = ModelChoice::companionFor(orpheus.name, {orpheus, transcriber});
         QVERIFY(!c.ok());
-        QVERIFY2(c.refusal.contains(QStringLiteral("Models...")), qPrintable(c.refusal));
-        QVERIFY2(c.refusal.contains(QStringLiteral("Space model")), qPrintable(c.refusal));
+        QVERIFY2(c.refusal.english().contains(QStringLiteral("Models...")), qPrintable(c.refusal.english()));
+        QVERIFY2(c.refusal.english().contains(QStringLiteral("Space model")), qPrintable(c.refusal.english()));
         QVERIFY(c.model.isEmpty());
 
         c = ModelChoice::companionFor(orpheus.name, {orpheus, transcriber, composer});
@@ -757,8 +805,11 @@ private slots:
     void composeFrame_isBuiltInAndMapsByGeneralMidi() {
         const QStringList names = ComposeFrame::instruments();
         QCOMPARE(names.size(), 128);
-        QCOMPARE(names.at(0), MidiFile::gmInstrumentName(0));
-        QCOMPARE(names.at(127), MidiFile::gmInstrumentName(127));
+        // English (matching, stored names, the AI); the shown list is the translated one
+        QCOMPARE(names.at(0), MidiFile::gmInstrumentNameEnglish(0));
+        QCOMPARE(names.at(127), MidiFile::gmInstrumentNameEnglish(127));
+        QCOMPARE(ComposeFrame::instrumentsDisplay().size(), 128);
+        QCOMPARE(ComposeFrame::instrumentsDisplay().at(40), MidiFile::gmInstrumentName(40));
         const QStringList kits = ComposeFrame::drumKits();
         QCOMPARE(kits.first(), QStringLiteral("None"));
         QVERIFY(kits.size() > 1);
@@ -778,8 +829,8 @@ private slots:
         QVERIFY(keys.contains(sharp("F", "m")));
 
         // names to programs without a server
-        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentName(33)), 33);
-        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentName(0).toUpper()), 0);
+        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentNameEnglish(33)), 33);
+        QCOMPARE(ComposeFrame::programOf(MidiFile::gmInstrumentNameEnglish(0).toUpper()), 0);
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("Acoustic Grand")), 0); // a shorter spelling of one
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("Acoustic")), -1);      // of several: not told apart
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("nothing like it")), -1);
@@ -789,8 +840,8 @@ private slots:
         for (int i = 0; i < 128; ++i) server << QStringLiteral("I%1").arg(i);
         QCOMPARE(ComposeFrame::programOf(QStringLiteral("I40"), server), 40);
         QStringList unknown;
-        QCOMPARE(ComposeFrame::programsOf({MidiFile::gmInstrumentName(0), QStringLiteral("bogus"),
-                                           MidiFile::gmInstrumentName(0), MidiFile::gmInstrumentName(40)},
+        QCOMPARE(ComposeFrame::programsOf({MidiFile::gmInstrumentNameEnglish(0), QStringLiteral("bogus"),
+                                           MidiFile::gmInstrumentNameEnglish(0), MidiFile::gmInstrumentNameEnglish(40)},
                                           QStringList(), &unknown),
                  QList<int>({0, 40}));
         QCOMPARE(unknown, QStringList({QStringLiteral("bogus")}));
@@ -807,10 +858,10 @@ private slots:
         MidiComposerBackend::Request request;
         request.mode = Mode::Compose;
         request.model = QStringLiteral("Orpheus Medium Base Model");
-        request.instruments = {MidiFile::gmInstrumentName(0), QStringLiteral("No Such Instrument")};
-        QString error;
+        request.instruments = {MidiFile::gmInstrumentNameEnglish(0), QStringLiteral("No Such Instrument")};
+        UiText error;
         QCOMPARE(service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"), nullptr, &error), 0);
-        QVERIFY2(error.contains(QStringLiteral("No Such Instrument")), qPrintable(error));
+        QVERIFY2(error.english().contains(QStringLiteral("No Such Instrument")), qPrintable(error.english()));
         QVERIFY(!service->isBusy());
         s->remove(QStringLiteral("Generator/orpheus_url"));
         service->reloadSettings();
@@ -830,7 +881,7 @@ private slots:
         MidiComposerBackend *backend = service->backend();
         // the backend's first status line comes from inside its start(): it
         // refuses right there, as its own fail() does
-        const QString refusal = QStringLiteral("refused inside start");
+        const UiText refusal = UiText::verbatim(QStringLiteral("refused inside start"));
         QMetaObject::Connection refuse =
             connect(backend, &MidiComposerBackend::statusChanged, this, [backend, refusal]() {
                 backend->cancel();
@@ -842,7 +893,7 @@ private slots:
         bool calledInside = false;
         int calls = 0;
         GeneratorService::Job got;
-        QString error;
+        UiText error;
         const int id = service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"),
                                       [&](const GeneratorService::Job &job) {
                                           if (insideStart) calledInside = true;
@@ -852,12 +903,13 @@ private slots:
                                       &error);
         insideStart = false;
         disconnect(refuse);
-        QVERIFY2(id != 0, qPrintable(error));
+        QVERIFY2(id != 0, qPrintable(error.english()));
         QVERIFY(!calledInside);
         QCOMPARE(calls, 0);
         QTRY_COMPARE(calls, 1);
         QCOMPARE(got.id, id);
-        QCOMPARE(got.error, refusal);
+        QCOMPARE(got.error.english(), refusal.english());
+        QCOMPARE(got.error.kind(), UiErrorKind::Other);  // a backend that names no kind failed for a reason of its own
         QVERIFY(!got.running);
         QVERIFY(!service->isBusy());
         // told once: nothing arrives for it later
@@ -962,7 +1014,7 @@ private slots:
         before.atTick = 4 * 768;
         before.bars = 2;
         const MidiSnippet::Result a = GeneratorService::buildPrompt(f, before);
-        QVERIFY2(a.ok, qPrintable(a.error));
+        QVERIFY2(a.ok, qPrintable(a.error.english()));
         QCOMPARE(a.startTick, 2 * 768);
         QCOMPARE(a.notes.size(), 8 + 2);
 
@@ -972,7 +1024,7 @@ private slots:
         range.endTick = 768;
         range.trackIndexes = {1};
         const MidiSnippet::Result b = GeneratorService::buildPrompt(f, range);
-        QVERIFY2(b.ok, qPrintable(b.error));
+        QVERIFY2(b.ok, qPrintable(b.error.english()));
         QCOMPARE(b.channels, QList<int>({0}));
         QCOMPARE(b.notes.size(), 4);
 
@@ -1012,7 +1064,7 @@ private slots:
         QCOMPARE(v.value("lastBar").toInt(), 2); // tick 1440 = bar 2 of 3/4 at 480 tpq
         const QJsonArray channels = v.value("channels").toArray();
         QCOMPARE(channels.size(), 2);
-        QCOMPARE(channels.at(0).toObject().value("instrument").toString(), MidiFile::gmInstrumentName(73));
+        QCOMPARE(channels.at(0).toObject().value("instrument").toString(), MidiFile::gmInstrumentNameEnglish(73));
         QCOMPARE(channels.at(0).toObject().value("lowest").toString(), QStringLiteral("C5"));
         QCOMPARE(channels.at(0).toObject().value("highest").toString(), QStringLiteral("D5"));
         QCOMPARE(channels.at(0).toObject().value("maxPolyphony").toInt(), 1);
@@ -1154,7 +1206,7 @@ private slots:
         QCOMPARE(notes.at(4)->offEvent()->midiTime(), 768 + 180);  // only the pitch changed
         QCOMPARE(origin->protocol()->stepsBack(), stepsBefore + 1);
         QCOMPARE(origin->protocol()->undoStep(origin->protocol()->stepsBack() - 1)->description(),
-                 QStringLiteral("MidiPilot: MidiCreator re-pitch v1 (1 notes)"));
+                 QStringLiteral("MidiPilot: MidiCreator re-pitch v1 (1 note)"));
         origin->protocol()->undo(false);
         QCOMPARE(notesOn(origin, 0).at(4)->note(), 64);
 
@@ -1287,6 +1339,73 @@ private slots:
         delete origin;
     }
 
+    // Phase 54, the display bridge: under a translator that alters every
+    // sentence, what goes to the AI (a tool result's "error" and "backend",
+    // the job summary) stays English, the out-parameter a widget shows is the
+    // translated text, and every decision is the one made without it.
+    void displayBridge_toolTextsStayEnglishUnderATranslator() {
+        MidiFile *origin = makeSong();
+        MidiSnippet::Result prompt;
+        prompt.ok = true;
+        prompt.ticksPerQuarter = 192;
+        prompt.startTick = 768;
+        GeneratorService::Job job;
+        job.mode = Mode::Inpaint;
+        job.origin = origin;
+        job.prompt = prompt;
+        job.request.mode = Mode::Inpaint;
+        job.request.model = QStringLiteral("orpheus-medium (native, own)");
+        job.request.repitch = {{0, 0, 64}};
+        job.pitches = {{70}};
+        QList<QList<RawEvent>> tracks;
+        tracks.append({{0, 2, note(0, 70, true)}, {180, 1, note(0, 70, false)}});
+        job.variants = {MidiSnippet::writeSmf(192, tracks)};
+        job.backend = GeneratorService::instance()->backendName(job.request.model);
+        GeneratorService *service = GeneratorService::instance();
+        const int id = service->addJobForTests(job);
+        const int steps = origin->protocol()->stepsBack();
+
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        service->setLiveSessionCheck([]() { return true; });
+        UiText shown;
+        const QJsonObject live = service->insertVariant(id, 0, QStringLiteral("MidiPilot"), false, &shown);
+        const UiText refusal = service->liveSessionRefusal();
+        service->setLiveSessionCheck(nullptr);
+        QVERIFY(!live.value("success").toBool());  // the same decision as without the translator
+        QCOMPARE(origin->protocol()->stepsBack(), steps);
+        const QString english = live.value("error").toString();
+        QVERIFY2(english.contains(QStringLiteral("live collaboration session")), qPrintable(english));
+        QCOMPARE(shown.english(), english);
+        QCOMPARE(refusal.english(), english);
+        QCOMPARE(shown.display(), ScramblingTranslator::scramble(english));  // the widget's text is translated
+        QVERIFY(!shown.display().contains(QStringLiteral("live collaboration")));
+
+        // I18N-039: the "backend" the AI reads is English, the tab's text is not
+        const QJsonObject summary = GeneratorService::jobSummary(*service->job(id));
+        QCOMPARE(summary.value("backend").toString(), QStringLiteral("this PC"));
+        QCOMPARE(service->backendName(job.request.model).display(), ScramblingTranslator::scramble(QStringLiteral("this PC")));
+
+        // a refusal of start(): English for the tool, translated for the tab, no run either way
+        MidiComposerBackend::Request request;
+        request.mode = Mode::Compose;
+        request.model = QStringLiteral("Orpheus Medium Base Model");
+        request.instruments = {QStringLiteral("No Such Instrument")};
+        AppPaths::settings()->setValue(QStringLiteral("Generator/orpheus_url"), QStringLiteral("http://127.0.0.1:9"));
+        UiText error;
+        QCOMPARE(service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"), nullptr, &error), 0);
+        AppPaths::settings()->remove(QStringLiteral("Generator/orpheus_url"));
+        service->reloadSettings();
+        QVERIFY2(error.english().contains(QStringLiteral("No Such Instrument")), qPrintable(error.english()));
+        QVERIFY2(error.display().contains(QStringLiteral("No Such Instrument")), qPrintable(error.display()));  // a name stays
+        QVERIFY(error.display() != error.english());
+        QVERIFY(!service->isBusy());
+
+        // after the session the same insert works
+        QVERIFY(service->insertVariant(id, 0, QStringLiteral("MidiPilot")).value("success").toBool());
+        delete origin;
+    }
+
     // A continuation goes into the track that plays its channel in the
     // prompt's bars - growing a piece step by step adds no track per step -
     // or, asked for, into a new one; never two notes on one key at one onset.
@@ -1343,17 +1462,17 @@ private slots:
     void reservation_onlyTheHolderStarts() {
         GeneratorService *service = GeneratorService::instance();
         QObject builder, other;
-        const QString held = QStringLiteral("A song is being built.");
+        const UiText held = UiText::verbatim(QStringLiteral("A song is being built."));
         QVERIFY(service->refusalFor(QString(), &other).isEmpty());
         QVERIFY(service->reserve(&builder, held, false));
-        QVERIFY(!service->reserve(&other, QStringLiteral("mine"), false));  // nobody takes it over
+        QVERIFY(!service->reserve(&other, UiText::verbatim(QStringLiteral("mine")), false));  // nobody takes it over
         QCOMPARE(service->refusalFor(QString(), &other), held);
         QCOMPARE(service->refusalFor(QStringLiteral("Some Model (native)")), held);
         QCOMPARE(service->blockedReason(), held);
         QVERIFY(service->refusalFor(QString(), &builder).isEmpty());
         MidiComposerBackend::Request request;
         request.mode = Mode::Compose;
-        QString error;
+        UiText error;
         QCOMPARE(service->start(request, MidiSnippet::Result(), nullptr, QStringLiteral("test"), nullptr, &error, &other), 0);
         QCOMPARE(error, held);
         // a build on a Space keeps no transcription out; one on this PC does,
@@ -1371,10 +1490,10 @@ private slots:
         QVERIFY(service->localWorkRefusal().isEmpty());
 
         // the other work on this PC (a transcription) refuses runs on this PC only
-        service->setBlocker([]() { return QStringLiteral("A transcription is running."); });
-        QCOMPARE(service->refusalFor(QStringLiteral("Some Model (native)")),
+        service->setBlocker([]() { return UiText::verbatim(QStringLiteral("A transcription is running.")); });
+        QCOMPARE(service->refusalFor(QStringLiteral("Some Model (native)")).english(),
                  QStringLiteral("A transcription is running."));
-        QCOMPARE(service->deviceRefusal(QStringLiteral("orpheus-medium (native, own)")),
+        QCOMPARE(service->deviceRefusal(QStringLiteral("orpheus-medium (native, own)")).english(),
                  QStringLiteral("A transcription is running."));
         QVERIFY(service->refusalFor(QString()).isEmpty());                                       // the Space's default
         QVERIFY(service->refusalFor(QStringLiteral("Orpheus Medium Base Model")).isEmpty());   // the Orpheus Space
@@ -1388,9 +1507,10 @@ private slots:
         GeneratorService *service = GeneratorService::instance();
         GeneratorService::Job agent;
         agent.source = QStringLiteral("MidiPilot (kept per caller)");
-        agent.modelNote = QStringLiteral("The model cannot be given 7/8 - it chooses that itself.");
+        agent.modelNote = UiText::verbatim(QStringLiteral("The model cannot be given 7/8 - it chooses that itself."));
         const int agentJob = service->addJobForTests(agent);
-        QCOMPARE(GeneratorService::jobSummary(*service->job(agentJob)).value("modelNote").toString(), agent.modelNote);
+        QCOMPARE(GeneratorService::jobSummary(*service->job(agentJob)).value("modelNote").toString(),
+                 agent.modelNote.english());
         QObject build;
         GeneratorService::Job section;
         section.source = QStringLiteral("the Song Builder");
@@ -1417,9 +1537,9 @@ private slots:
         MidiSnippet::Result prompt;
         prompt.ok = true;
         prompt.smf = QByteArray("MThd");
-        QString error;
+        UiText error;
         QCOMPARE(service->start(request, prompt, nullptr, QStringLiteral("test"), nullptr, &error), 0);
-        QVERIFY(error.contains("native Orpheus"));
+        QVERIFY(error.english().contains("native Orpheus"));
     }
 
     // What one run reads and writes, and what a summary says when the request
@@ -1607,7 +1727,7 @@ private slots:
         selection->setSelection(picked);
         QList<MidiComposerBackend::NoteRef> notes;
         const MidiSnippet::Result r = GeneratorService::buildRepitchPrompt(song, 2, 6, &notes);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         QCOMPARE(notes.size(), 8);
         QCOMPARE(r.barsDropped, 1);
         QCOMPARE(r.startTick, 768);
@@ -1918,7 +2038,7 @@ private slots:
 
         // a fixed tempo: no bars to report, and no piano hint when instruments were named
         result.tempoDetected = false;
-        result.tempoNote = QStringLiteral("No beat was found. Written at 120.0 BPM in the recording's own time.");
+        result.tempoNote = UiText::verbatim(QStringLiteral("No beat was found. Written at 120.0 BPM in the recording's own time."));
         result.request.instruments = QStringList{QStringLiteral("acoustic_piano")};
         result.unfinishedChunks = 0;
         r = TranscribeTools::resultJson(result);
@@ -2524,6 +2644,26 @@ private slots:
         QCOMPARE(r.value(QStringLiteral("removed")).toInt(), 0);
         QVERIFY(r.value(QStringLiteral("notEdited")).toString().contains(QStringLiteral("no marker of its shift")));
         QCOMPARE(song->protocol()->stepsBack(), steps);
+
+        // Phase 54 (I18N-106): the answer names the tool's parameter for the AI,
+        // in English under any translator; the check dialog's person gets the
+        // reason without it, translated - and nothing is edited either way
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        UiText shown;
+        const QJsonObject again = TranscribeCheck::run(song, threeReadings(heard), options, QStringLiteral("MidiPilot"), &shown);
+        QCOMPARE(again.value(QStringLiteral("notEdited")).toString(), r.value(QStringLiteral("notEdited")).toString());
+        QVERIFY(again.value(QStringLiteral("notEdited")).toString().contains(QStringLiteral("documentLaterBySeconds")));
+        QVERIFY(!shown.english().contains(QStringLiteral("documentLaterBySeconds")));
+        QVERIFY2(shown.english().contains(QStringLiteral("no marker of its shift")), qPrintable(shown.english()));
+        QVERIFY(!shown.display().contains(QStringLiteral("no marker of its shift")));
+        QCOMPARE(again.value(QStringLiteral("removed")).toInt(), 0);
+        QCOMPARE(song->protocol()->stepsBack(), steps);
+        // a refusal: English in the answer, translated for the person
+        UiText refusal;
+        const QJsonObject none = TranscribeCheck::run(song, {}, TranscribeCheck::Options(), QString(), &refusal);
+        QCOMPARE(none.value(QStringLiteral("error")).toString(), refusal.english());
+        QCOMPARE(refusal.display(), ScramblingTranslator::scramble(refusal.english()));
         delete song;
     }
 
@@ -2682,9 +2822,9 @@ private slots:
                                                      : TranscribeService::Request::Tempo::Detect;
         request.readings = 3;
         request.findInstruments = false;   // three free readings, all of them merged
-        QString error;
+        UiText error;
         QSignalSpy failed(service, &TranscribeService::failed);
-        QVERIFY2(service->start(request, &error), qPrintable(error));
+        QVERIFY2(service->start(request, &error), qPrintable(error.english()));
         {
             QEventLoop loop;
             connect(service, &TranscribeService::finished, &loop, &QEventLoop::quit);
@@ -2692,7 +2832,8 @@ private slots:
             QTimer::singleShot(1800000, &loop, &QEventLoop::quit);
             loop.exec();
         }
-        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().first().toString()));
+        QVERIFY2(failed.isEmpty(),
+                 failed.isEmpty() ? "" : qPrintable(failed.first().first().value<UiText>().english()));
         const TranscribeService::Result &result = service->lastResult();
         QCOMPARE(result.readings, 3);
         QCOMPARE(int(service->evidence().readings.size()), 3);

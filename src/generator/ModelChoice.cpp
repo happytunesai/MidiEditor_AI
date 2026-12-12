@@ -7,10 +7,6 @@
 
 namespace {
 
-QString tr(const char *text) {
-    return QCoreApplication::translate("ModelChoice", text);
-}
-
 QString settingsKey(ModelChoice::Purpose purpose) {
     return purpose == ModelChoice::Purpose::Build ? QStringLiteral("Generator/song_midi_model")
                                                   : QStringLiteral("Generator/model");
@@ -83,7 +79,7 @@ ModelChoice::Companion ModelChoice::companionFor(const QString &model,
             return c;
         }
     }
-    c.refusal = tr("\"%1\" runs on this PC, but new material and bars with drums only are written by a "
+    c.refusal = UiText::translate("ModelChoice", "\"%1\" runs on this PC, but new material and bars with drums only are written by a "
                    "midi-composer model, and none is installed here. Install a midi-composer model for this PC "
                    "in Models..., or choose a Space model.").arg(model);
     return c;

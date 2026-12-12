@@ -18,6 +18,8 @@
 #include <QString>
 #include <QVector>
 
+#include "../UiText.h"
+
 #include <functional>
 
 class MidiEvent;
@@ -66,7 +68,8 @@ struct Options {
  * \param dst        Target document.
  * \param tracks     Tracks to create, in order (an entry without events still
  *                   creates its track).
- * \param label      Protocol action label.
+ * \param label      Protocol action label (the undo step's name; a plain
+ *                   string is taken as it is, UiText::verbatim).
  * \param tickMap    Source tick -> target tick; results below 0 are clamped
  *                   to 0. Applied to note-offs too.
  * \param channelMap Source event -> target channel 0-15. Empty keeps every
@@ -80,11 +83,18 @@ struct Options {
  *         went into an existing track), or -1 when \a dst is null or
  *         \a tracks is empty (nothing done, no action recorded).
  */
-int apply(MidiFile *dst, const QVector<Track> &tracks, const QString &label,
+int apply(MidiFile *dst, const QVector<Track> &tracks, const UiText &label,
           const std::function<int(int)> &tickMap,
           const std::function<int(MidiEvent *)> &channelMap = {},
           const std::function<void(MidiEvent *)> &adjust = {},
           const Options &options = Options());
+inline int apply(MidiFile *dst, const QVector<Track> &tracks, const QString &label,
+                 const std::function<int(int)> &tickMap,
+                 const std::function<int(MidiEvent *)> &channelMap = {},
+                 const std::function<void(MidiEvent *)> &adjust = {},
+                 const Options &options = Options()) {
+    return apply(dst, tracks, UiText::verbatim(label), tickMap, channelMap, adjust, options);
+}
 
 } // namespace TrackImport
 

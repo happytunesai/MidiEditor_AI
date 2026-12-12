@@ -1,5 +1,6 @@
 #include "MeasureTool.h"
 
+#include <QCoreApplication>
 #include <QInputDialog>
 
 #include "EventTool.h"
@@ -11,7 +12,7 @@
 MeasureTool::MeasureTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/measure.png");
-    setToolTipText("Insert or delete measures");
+    setToolId(QStringLiteral("measure")); // name: ToolNames
     _firstSelectedMeasure = -1;
     _secondSelectedMeasure = -1;
     _selectionFile = nullptr;
@@ -110,10 +111,11 @@ bool MeasureTool::release() {
         // Tool::file(), so the insert is bound to the document the measure
         // index was computed on and abandoned if that is no longer the target.
         MidiFile *targetFile = file();
-        int num = QInputDialog::getInt(matrixWidget, "Insert Measures",
-                                       "Number of measures:", 1, 1, 100000, 1, &ok);
+        int num = QInputDialog::getInt(matrixWidget, QCoreApplication::translate("MeasureTool", "Insert Measures"),
+                                       QCoreApplication::translate("MeasureTool", "Number of measures:"),
+                                       1, 1, 100000, 1, &ok);
         if (ok && targetFile && targetFile == file()) {
-            targetFile->protocol()->startNewAction("Insert measures", image());
+            targetFile->protocol()->startNewAction(UiText::translate("MeasureTool", "Insert measures"), image());
             targetFile->insertMeasures(measure - 1, num);
             _firstSelectedMeasure = -1;
             _secondSelectedMeasure = -1;
@@ -146,7 +148,7 @@ bool MeasureTool::releaseOnly() {
 bool MeasureTool::releaseKey(int key) {
     dropMeasureSelectionOfOtherFile();
     if (key == Qt::Key_Delete && _firstSelectedMeasure > -1) {
-        file()->protocol()->startNewAction("Remove measures", image());
+        file()->protocol()->startNewAction(UiText::translate("MeasureTool", "Remove measures"), image());
         if (_secondSelectedMeasure == -1) {
             _secondSelectedMeasure = _firstSelectedMeasure;
         }

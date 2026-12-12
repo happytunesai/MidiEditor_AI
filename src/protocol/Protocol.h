@@ -21,6 +21,9 @@
 
 #include <QObject>
 
+#include "../UiText.h"
+#include "ProtocolOrigin.h"
+
 // Forward declarations
 class ProtocolItem;
 class ProtocolStep;
@@ -78,12 +81,30 @@ public:
 		 * saving all items added with enterUndoStep() until calling
 		 * endAction().
 		 *
-		 * the description and the Image are for the ProtocolList and should
+		 * the name and the Image are for the ProtocolList and should
 		 * show the user which Tool created the Action and what it did.
 		 *
 		 * Clears the redo stack.
+		 *
+		 * Phase 54 (the display bridge): \a name has two renderings - the
+		 * Protocol list shows display(), everything else (collaboration
+		 * peers, the shared history file, comparisons) uses english(). Make
+		 * it with UiText::translate(...) where the name is translatable.
+		 * \a origin marks the steps the collaboration engine records itself;
+		 * every other caller leaves it at Local.
 		 */
-    void startNewAction(QString description, QImage *img = 0);
+    void startNewAction(const UiText &name, QImage *img = nullptr,
+                        ProtocolOrigin origin = ProtocolOrigin::Local);
+
+    /**
+     * \brief start a new Action named by a finished text.
+     *
+     * The text is taken as it is for both renderings (UiText::verbatim) - for
+     * the names that are plain English literals. A tr() text passed here
+     * reaches peers and the shared history file in the interface language:
+     * pass UiText::translate(...) instead.
+     */
+    void startNewAction(const QString &description, QImage *img = nullptr);
 
     /**
 		 * \brief closes the current ProtocolStep.
@@ -130,19 +151,24 @@ public:
 		 *
 		 * This is useful to generate Actions like "File opened"
 		 */
-    void addEmptyAction(QString name);
+    void addEmptyAction(const UiText &name);
+    /** \brief The same with a finished text (taken as it is, see above). */
+    void addEmptyAction(const QString &name);
 
     /**
      * \brief Joins the last \a count steps of the undo stack into one step.
      *
      * For an action that had to be recorded as several steps (helpers that
      * each open their own action) but is one action for the user: the joined
-     * step is undone and redone as a whole. It is named \a description and
-     * keeps the last step's icon. With \a count == 1 the last step is returned
+     * step is undone and redone as a whole. It is named \a name and keeps the
+     * last step's icon and origin; it is a new step with an id of its own
+     * (ProtocolStep::id()). With \a count == 1 the last step is returned
      * as it is; nullptr when the stack holds fewer than \a count steps (or
      * \a count < 1) - nothing is changed then. Not while an action is open.
      */
-    ProtocolStep *joinLastUndoSteps(int count, QString description);
+    ProtocolStep *joinLastUndoSteps(int count, const UiText &name);
+    /** \brief The same with a finished text (taken as it is, see above). */
+    ProtocolStep *joinLastUndoSteps(int count, const QString &description);
 
     /**
      * \brief Forgets every step of the redo stack.

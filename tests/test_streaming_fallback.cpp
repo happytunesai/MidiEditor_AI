@@ -29,12 +29,19 @@
 #include "../src/AppPaths.h"
 #include "../src/ai/AiClient.h"
 #include "../src/ai/ChatGptCredentials.h"
+#include "../src/ai/HuggingFace.h"
+#include "../src/ai/ModelListCache.h"
 #include "../src/ai/SecretRedactor.h"
 
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
 
 namespace {
 
@@ -572,17 +579,17 @@ private slots:
     }
 
     // ------------------------------------------------------------------
-    // v2.5.4 Claude: the error texts steer the two retry mechanisms.
-    //  - A tool call with broken JSON must be recognised by the SAME predicate
-    //    AgentRunner and MidiPilot use (corrective retry in Agent mode, no
-    //    blind replay in Simple mode).
-    //  - A Simple-mode answer that hit the token limit must NOT read as
-    //    retriable to MidiPilotWidget::onErrorOccurred (its word list is
-    //    mirrored here): the identical request would hit the limit again, at
-    //    the price of a full generation each time. Agent mode keeps
-    //    "truncated", which AgentRunner answers with a hint.
+    // v2.5.4 Claude: the error kinds steer the two retry mechanisms.
+    //  - A tool call with broken JSON must land in the SAME class AgentRunner
+    //    and MidiPilot decide on (corrective retry in Agent mode, no blind
+    //    replay in Simple mode).
+    //  - A Simple-mode answer that hit the token limit must NOT be replayable
+    //    for MidiPilotWidget::onErrorOccurred: the identical request would hit
+    //    the limit again, at the price of a full generation each time. Agent
+    //    mode keeps the token-limit class, which AgentRunner answers with a
+    //    hint.
     // ------------------------------------------------------------------
-    void claude_errorTextsSteerTheRetries()
+    void claude_errorKindsSteerTheRetries()
     {
         AnthropicMessages::StreamAccumulator acc;
         auto feed = [&acc](const char *json) {
@@ -596,20 +603,23 @@ private slots:
         feed("{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"}}");
         const AnthropicMessages::Result broken = acc.finish();
         QCOMPARE(broken.errorType, QStringLiteral("invalid_tool_json"));
-        QVERIFY(AiClient::errorIndicatesUnparsableToolCall(broken.errorMessage));
+        QCOMPARE(broken.errorMessage.kind(), UiErrorKind::ToolCallCutOff);
+        const AiError brokenError = AiError::make(broken.errorMessage, broken.errorMessage.kind());
+        QCOMPARE(AiErrors::retryKind(brokenError), AiRetryKind::ToolCallCutOff);
+        QVERIFY(!AiErrors::replayable(brokenError));
 
-        const QString simple = AiClient::anthropicTokenLimitMessage(true).toLower();
-        for (const char *word : {"malformed", "max_tokens", "max tokens", "cut off", "truncated",
-                                 "empty response", "ended without output",
-                                 "no text and no tool call", "timeout", "timed out",
-                                 "connection", "network", "http 5", "500", "502", "503",
-                                 "504", "429"}) {
-            QVERIFY2(!simple.contains(QLatin1String(word)),
-                     qPrintable(QStringLiteral("Simple-mode token-limit text is retriable again: ")
-                                + QLatin1String(word)));
-        }
-        QVERIFY(simple.contains(QStringLiteral("token limit")));
-        QVERIFY(AiClient::anthropicTokenLimitMessage(false).contains(QStringLiteral("truncated")));
+        const AiError simple = AiClient::anthropicTokenLimitMessage(true);
+        QCOMPARE(simple.kind(), UiErrorKind::Truncated);
+        QVERIFY(simple.isTerminal());
+        QCOMPARE(AiErrors::retryKind(simple), AiRetryKind::None);
+        QVERIFY(!AiErrors::replayable(simple));
+        QVERIFY(simple.message.english().contains(QStringLiteral("token limit")));
+
+        const AiError agent = AiClient::anthropicTokenLimitMessage(false);
+        QCOMPARE(agent.kind(), UiErrorKind::Truncated);
+        QVERIFY(!agent.isTerminal());
+        QCOMPARE(AiErrors::retryKind(agent), AiRetryKind::MaxTokens);
+        QVERIFY(agent.message.english().contains(QStringLiteral("truncated")));
     }
 
     // ------------------------------------------------------------------
@@ -624,7 +634,7 @@ private slots:
         QCOMPARE(AiClient::outputLimitField(QStringLiteral("openai")),
                  QStringLiteral("max_completion_tokens"));
         QCOMPARE(AiClient::outputLimitField(QString()), QStringLiteral("max_completion_tokens"));
-        for (const char *p : {"openrouter", "gemini", "ollama", "custom"})
+        for (const char *p : {"openrouter", "gemini", "huggingface", "ollama", "custom"})
             QCOMPARE(AiClient::outputLimitField(QLatin1String(p)), QStringLiteral("max_tokens"));
 
         // Automatic sends nothing; a step is capped by a known ceiling only.
@@ -815,6 +825,11 @@ private slots:
         QVERIFY(client.tryStreamingFallback(QStringLiteral("HTTP 500")));
         QCOMPARE(retrying.count(), 0);
         QCOMPARE(errors.count(), 1);
+        // Reported as a network failure that keeps the status of the stream.
+        const AiError refused = errors.last().at(0).value<AiError>();
+        QCOMPARE(refused.kind(), UiErrorKind::Network);
+        QCOMPARE(refused.httpStatus, 500);
+        QCOMPARE(AiErrors::retryKind(refused), AiRetryKind::Network);
         QVERIFY(!client._streamRetryArmed);
         QVERIFY(!client.isBusy());
     }
@@ -903,7 +918,7 @@ private slots:
 
         client.sendMessages(oneUserMessage());
         QCOMPARE(errors.count(), 1);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
         QVERIFY(!client.isBusy());
 
         StubCredentials stub;
@@ -911,13 +926,13 @@ private slots:
         stub.signedIn = true;
         client.sendStreamingMessages(oneUserMessage(), QJsonArray());
         QCOMPARE(errors.count(), 2); // no plan scope
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
 
         stub.planScope = true;
         stub.paused = true;
         client.sendStreamingRequest(QStringLiteral("sys"), QJsonArray(), QStringLiteral("hi"));
         QCOMPARE(errors.count(), 3);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
         QCOMPARE(plan.count(), 1);
         QCOMPARE(plan.last().at(0).toInt(), static_cast<int>(ChatGpt::PlanEvent::LimitReached));
         QCOMPARE(stub.tokenRequests, 0);
@@ -933,7 +948,7 @@ private slots:
         stub.signedIn = true;
         stub.planScope = true;
         stub.answer.reauthRequired = true;
-        stub.answer.error = QStringLiteral("sign in again");
+        stub.answer.error = UiText::verbatim(QStringLiteral("sign in again")).withKind(UiErrorKind::PlanError);
         ChatGpt::setCredentials(&stub);
 
         AiClient client;
@@ -943,7 +958,7 @@ private slots:
         QSignalSpy plan(&client, &AiClient::planEvent);
         QStringList order;
         connect(&client, &AiClient::planEvent, &client, [&order](int, const QString &) { order << QStringLiteral("plan"); });
-        connect(&client, &AiClient::errorOccurred, &client, [&order](const QString &) { order << QStringLiteral("error"); });
+        connect(&client, &AiClient::errorOccurred, &client, [&order](const AiError &) { order << QStringLiteral("error"); });
 
         client.sendStreamingMessages(oneUserMessage(), QJsonArray());
         QCOMPARE(stub.tokenRequests, 1);
@@ -955,7 +970,7 @@ private slots:
         QCOMPARE(stub.tokenRequests, 1);
 
         QTRY_COMPARE(errors.count(), 2);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errors.last().at(0).value<AiError>()));
         QCOMPARE(plan.count(), 1);
         QCOMPARE(plan.last().at(0).toInt(), static_cast<int>(ChatGpt::PlanEvent::ReauthRequired));
         QCOMPARE(order.mid(1), (QStringList{QStringLiteral("plan"), QStringLiteral("error")}));
@@ -989,7 +1004,8 @@ private slots:
         QCOMPARE(result.last().at(0).toBool(), false);
 
         stub.planScope = true;
-        stub.answer.error = QStringLiteral("Couldn't reach ChatGPT sign-in service");
+        stub.answer.error = UiText::verbatim(QStringLiteral("Couldn't reach ChatGPT sign-in service"))
+                                .withKind(UiErrorKind::Network);
         client.testConnection();
         QTRY_COMPARE(result.count(), 3);
         QCOMPARE(result.last().at(0).toBool(), false);
@@ -1037,8 +1053,8 @@ private slots:
         QVERIFY(!a.isBusy() && !b.isBusy() && !probe.isBusy());
         QCOMPARE(errA.count(), 1);
         QCOMPARE(errB.count(), 1);
-        QVERIFY(AiClient::errorIsTerminalPlanError(errA.last().at(0).toString()));
-        QVERIFY(AiClient::errorIsTerminalPlanError(errB.last().at(0).toString()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errA.last().at(0).value<AiError>()));
+        QVERIFY(AiClient::errorIsTerminalPlanError(errB.last().at(0).value<AiError>()));
         QCOMPARE(test.count(), 1);
         QCOMPARE(test.last().at(0).toBool(), false);
         QCOMPARE(errOther.count(), 0);
@@ -1095,6 +1111,193 @@ private slots:
         const QJsonArray last = contents[2].toObject()[QStringLiteral("parts")].toArray();
         QCOMPARE(last.size(), 1);
         QCOMPARE(last[0].toObject()[QStringLiteral("text")].toString(), QStringLiteral("plain"));
+    }
+
+    // ------------------------------------------------------------------
+    // Hugging Face: what a model takes comes from the model list, and the
+    // router's 402 and 403 are told apart from a broken stream.
+    // ------------------------------------------------------------------
+    void huggingFace_effortFromTheListedLevels()
+    {
+        const QStringList levels{QStringLiteral("max"), QStringLiteral("high"),
+                                 QStringLiteral("low"), QStringLiteral("none")};
+        auto on = [&](const char *effort) {
+            return HuggingFace::effortToSend(true, QLatin1String(effort), levels);
+        };
+        QCOMPARE(on("high"), QStringLiteral("high"));
+        QCOMPARE(on("medium"), QStringLiteral("low"));
+        QCOMPARE(on("xhigh"), QStringLiteral("high"));
+        QCOMPARE(on("minimal"), QStringLiteral("low")); // never down to "none"
+        QCOMPARE(on("none"), QStringLiteral("none"));   // unless chosen
+        QCOMPARE(HuggingFace::effortToSend(false, QStringLiteral("high"), levels),
+                 QStringLiteral("low"));
+        QCOMPARE(HuggingFace::effortToSend(false, QString(),
+                                           {QStringLiteral("high"), QStringLiteral("none")}),
+                 QStringLiteral("none"));
+        QCOMPARE(HuggingFace::effortToSend(false, QString(), {QStringLiteral("high")}),
+                 QStringLiteral("high"));
+        // No levels named: the field is left out.
+        QVERIFY(HuggingFace::effortToSend(true, QStringLiteral("high"), {}).isEmpty());
+
+        QCOMPARE(HuggingFace::baseModelId(QStringLiteral("Qwen/Qwen4-35B-A3B:fastest")),
+                 QStringLiteral("Qwen/Qwen4-35B-A3B"));
+        QCOMPARE(HuggingFace::baseModelId(QStringLiteral("openai/gpt-oss-120b")),
+                 QStringLiteral("openai/gpt-oss-120b"));
+    }
+
+    void huggingFace_modelFactsFromTheList()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        const QString hf = HuggingFace::providerId();
+        const QString model = QStringLiteral("openai/gpt-oss-test");
+        const QString noTools = QStringLiteral("org/talks-only");
+        ModelListCache::store(hf, QJsonArray{
+            QJsonObject{{"id", model}, {"contextWindow", 131072}, {"maxOutputTokens", 65536},
+                        {"supportsTools", true}, {"supportsReasoning", true},
+                        {"reasoningEfforts", QJsonArray{"high", "low"}}},
+            QJsonObject{{"id", noTools}, {"contextWindow", 32000}, {"supportsTools", false}}});
+
+        AiClient client;
+        client.setProvider(hf);
+        client.setModel(model + QStringLiteral(":fastest"));
+        QCOMPARE(client.contextWindowForModel(), 131072);
+        QCOMPARE(AiClient::outputTokenCeilingForModel(model, hf), 65536);
+        QVERIFY(client.takesReasoningEffort());
+        QVERIFY(!client.isReasoningModel()); // role "system", temperature allowed
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        // The same id at another provider has its own limits.
+        QCOMPARE(ModelListCache::contextWindowFor(model), 0);
+
+        client.setModel(noTools);
+        QVERIFY(!client.takesReasoningEffort());
+        QVERIFY2(client.toolsIncapableForCurrentModel(), "the list says: no tools");
+        client.clearToolsIncapableFlag(hf, noTools);
+        QVERIFY2(!client.toolsIncapableForCurrentModel(), "the user may try it anyway");
+
+        ModelListCache::forget(hf);
+        client.clearToolsIncapableFlag(hf, noTools);
+        QStandardPaths::setTestModeEnabled(false);
+    }
+
+    // The Agent-mode refusal says where it comes from: a refusal from the
+    // Hugging Face model list has no expiry and follows the list, an observed
+    // refusal expires. toolsRefusalFromModelList() tells the two apart; a
+    // stored value of any kind outranks the list.
+    void huggingFace_toolsRefusalFromTheListOrObserved()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        const QString hf = HuggingFace::providerId();
+        const QString withTools = QStringLiteral("org/calls-tools");
+        const QString noTools = QStringLiteral("org/talks-only");
+        ModelListCache::store(hf, QJsonArray{
+            QJsonObject{{"id", withTools}, {"contextWindow", 32000}, {"supportsTools", true}},
+            QJsonObject{{"id", noTools}, {"contextWindow", 32000}, {"supportsTools", false}}});
+
+        AiClient client;
+        client.setProvider(hf);
+
+        // listed with tools: no refusal of either kind
+        client.setModel(withTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+
+        // listed without tools: refused, and the refusal is the list's
+        client.setModel(noTools);
+        QVERIFY(client.toolsIncapableForCurrentModel());
+        QVERIFY(client.toolsRefusalFromModelList());
+
+        // "Retry tool support for this model" overrides the list
+        client.clearToolsIncapableFlag(hf, noTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+
+        // an observed refusal (it expires) is not the list's, even for a model
+        // the list has without tools
+        client.markToolsIncapableForCurrentModel(QStringLiteral("test"));
+        QVERIFY(client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+        client.setModel(withTools);
+        client.markToolsIncapableForCurrentModel(QStringLiteral("test"));
+        QVERIFY(client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+        client.clearToolsIncapableFlag(hf, withTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+
+        // a refreshed list decides again: without the entry there is no refusal
+        client.setModel(noTools);
+        ModelListCache::forget(hf);
+        client.clearToolsIncapableFlag(hf, noTools);
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+        ModelListCache::store(hf, QJsonArray{
+            QJsonObject{{"id", noTools}, {"contextWindow", 32000}, {"supportsTools", true}}});
+        QVERIFY(!client.toolsIncapableForCurrentModel());
+        QVERIFY(!client.toolsRefusalFromModelList());
+
+        ModelListCache::forget(hf);
+        client.clearToolsIncapableFlag(hf, noTools);
+        client.clearToolsIncapableFlag(hf, withTools);
+        QStandardPaths::setTestModeEnabled(false);
+    }
+
+    void huggingFace_creditsAndPermissionErrors()
+    {
+        const QString hf = HuggingFace::providerId();
+        const AiError credits = AiClient::huggingFaceHttpError(hf, 402);
+        QVERIFY(credits.message.english().contains(QStringLiteral("credits are used up")));
+        const AiError permission = AiClient::huggingFaceHttpError(hf, 403);
+        QVERIFY(permission.message.english().contains(HuggingFace::tokenPageUrl()));
+        QVERIFY(permission.message.english().contains(QStringLiteral("Inference Providers")));
+        for (const AiError &e : {credits, permission}) {
+            QVERIFY(e.isTerminal());
+            QCOMPARE(AiErrors::retryKind(e), AiRetryKind::None);
+        }
+        QVERIFY(AiClient::huggingFaceHttpError(hf, 400).isEmpty());
+        QVERIFY(AiClient::huggingFaceHttpError(QStringLiteral("custom"), 402).isEmpty());
+    }
+
+    // A streamed request that meets a 402 ends there: one request, one clear
+    // error, and streaming stays on for the next one.
+    void huggingFace_usedUpCreditsDoNotBlockStreaming()
+    {
+        QTcpServer server;
+        int requests = 0;
+        connect(&server, &QTcpServer::newConnection, &server, [&]() {
+            QTcpSocket *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [socket, &requests]() {
+                const QByteArray seen = socket->property("seen").toByteArray() + socket->readAll();
+                socket->setProperty("seen", seen);
+                const int end = int(seen.indexOf("\r\n\r\n"));
+                static const QRegularExpression length(
+                    QStringLiteral("content-length: (\\d+)"), QRegularExpression::CaseInsensitiveOption);
+                const int size = length.match(QString::fromLatin1(seen.left(end))).captured(1).toInt();
+                if (end < 0 || seen.size() < end + 4 + size)
+                    return;
+                ++requests;
+                const QByteArray body("{\"error\":\"used up\"}");
+                socket->write("HTTP/1.1 402 Payment Required\r\nContent-Type: application/json\r\n"
+                              "Connection: close\r\nContent-Length: "
+                              + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+
+        AiClient client;
+        client.setProvider(HuggingFace::providerId());
+        client.setApiBaseUrl(QStringLiteral("http://127.0.0.1:%1/v1").arg(server.serverPort()));
+        client.setApiKey(QStringLiteral("hf_test"));
+        client.setModel(QStringLiteral("org/credits__test"));
+        QList<AiError> errors;
+        connect(&client, &AiClient::errorOccurred, &client, [&](const AiError &e) { errors << e; });
+        client.sendStreamingMessages(oneUserMessage(), QJsonArray());
+        QTRY_COMPARE(errors.size(), 1);
+        QCOMPARE(errors.first().httpStatus, 402);
+        QTest::qWait(50); // a fallback request would start at once
+        QCOMPARE(requests, 1);
+        QVERIFY(!client.isBusy());
+        QVERIFY(!client.streamingDisabledForCurrentModel());
+        client.setApiKey(QString());
     }
 };
 

@@ -1,0 +1,321 @@
+{
+  "language": "fr",
+  "page": "logging.html",
+  "segments": [
+    {
+      "source": "Logging | MidiEditor AI Manual",
+      "translation": "Journalisation | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor AI's logging system: 5 severity levels, file rotation, sample previews, performance trade-offs.",
+      "translation": "Le système de journalisation de MidiEditor AI : 5 niveaux de gravité, rotation des fichiers, aperçus d'exemples, compromis de performances.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4DD; Logging",
+      "translation": "&#x1F4DD; Journalisation",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI writes a runtime log so you can attach it to a bug report, post-mortem a session that didn't behave, or just see what the app is doing internally. The log is one plain text file (<code>midieditor_ai.log</code>) with sane defaults: most users never have to think about it.",
+      "translation": "MidiEditor AI écrit un journal d'exécution que vous pouvez joindre à un rapport de bug, utiliser pour analyser après coup une session qui ne s'est pas comportée comme prévu, ou simplement consulter pour voir ce que fait l'application en interne. Le journal est un simple fichier texte (<code>midieditor_ai.log</code>) avec des réglages par défaut raisonnables&nbsp;: la plupart des utilisateurs n'ont jamais à s'en soucier.",
+      "context": "p"
+    },
+    {
+      "source": "Settings → Logging tab: five level radio buttons with colour-coded severity bars, sample-line preview pane, size-estimate warning callout, Open log file button, and the advanced per-category rules editor",
+      "translation": "Paramètres → onglet Journalisation : cinq boutons radio de niveau avec des barres de gravité codées par couleur, un volet d'aperçu de lignes d'exemple, un avertissement d'estimation de la taille, le bouton Ouvrir le fichier journal et l'éditeur avancé de règles par catégorie",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; Logging: pick a level on the left, see exactly what gets written and how much disk it'll cost on the right.",
+      "translation": "Paramètres &rarr; Journalisation&nbsp;: choisissez un niveau à gauche, et voyez à droite exactement ce qui est écrit et ce que cela coûtera en espace disque.",
+      "context": "div"
+    },
+    {
+      "source": "This page covers what the log records, where to find it, how to turn it up while debugging, and how to keep it from filling your disk if you forget to turn it back down.",
+      "translation": "Cette page explique ce que le journal enregistre, où le trouver, comment augmenter le niveau de détail pour déboguer, et comment éviter qu'il ne remplisse votre disque si vous oubliez de le rebaisser.",
+      "context": "p"
+    },
+    {
+      "source": "The four severities",
+      "translation": "Les quatre gravités",
+      "context": "h2"
+    },
+    {
+      "source": "<b>CRI</b> Critical / fatal",
+      "translation": "<b>CRI</b> Critique / fatal",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>WRN</b> Warnings",
+      "translation": "<b>WRN</b> Avertissements",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>INF</b> Info",
+      "translation": "<b>INF</b> Info",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>DBG</b> Debug",
+      "translation": "<b>DBG</b> Debug",
+      "context": "div>span"
+    },
+    {
+      "source": "Each line in the log is tagged with one of the four severities above, plus a category (e.g. <code>midieditor.collab.lan</code>) and a timestamp. The level you choose in <em>Settings &rarr; Logging</em> tells the app which severities to write to the file - the rest are silently dropped.",
+      "translation": "Chaque ligne du journal porte l'une des quatre gravités ci-dessus, ainsi qu'une catégorie (par ex. <code>midieditor.collab.lan</code>) et un horodatage. Le niveau que vous choisissez dans <em>Paramètres &rarr; Journalisation</em> indique à l'application quelles gravités écrire dans le fichier - les autres sont ignorées sans bruit.",
+      "context": "p"
+    },
+    {
+      "source": "The five levels",
+      "translation": "Les cinq niveaux",
+      "context": "h2"
+    },
+    {
+      "source": "Levels are <b>cumulative</b>: each higher level includes the lower ones. <i>Info</i> writes everything <i>Warnings</i> writes plus the info lines. The colored bar next to each radio in the settings dialog mirrors this on screen.",
+      "translation": "Les niveaux sont <b>cumulatifs</b>&nbsp;: chaque niveau supérieur inclut les niveaux inférieurs. <i>Info</i> écrit tout ce qu'écrit <i>Avertissements</i>, plus les lignes d'information. La barre colorée à côté de chaque bouton radio dans la boîte de dialogue des paramètres reflète cela à l'écran.",
+      "context": "p"
+    },
+    {
+      "source": "Off",
+      "translation": "Désactivé",
+      "context": "div"
+    },
+    {
+      "source": "No logging. The file stops growing entirely.",
+      "translation": "Aucune journalisation. Le fichier cesse complètement de grossir.",
+      "context": "div"
+    },
+    {
+      "source": "Errors only",
+      "translation": "Erreurs uniquement",
+      "context": "div"
+    },
+    {
+      "source": "Critical / fatal entries. Catches crashes, misses everything else.",
+      "translation": "Entrées critiques / fatales. Détecte les plantages, rate tout le reste.",
+      "context": "div"
+    },
+    {
+      "source": "Warnings <span class=\"tag\">default</span>",
+      "translation": "Avertissements <span class=\"tag\">par défaut</span>",
+      "context": "div"
+    },
+    {
+      "source": "+ recoverable issues, suspect state, network warnings.",
+      "translation": "+ problèmes récupérables, état suspect, avertissements réseau.",
+      "context": "div"
+    },
+    {
+      "source": "Info (verbose)",
+      "translation": "Info (détaillé)",
+      "context": "div"
+    },
+    {
+      "source": "+ lifecycle events: session start/stop, file load, sync ticks, traffic.",
+      "translation": "+ événements de cycle de vie&nbsp;: début/fin de session, chargement de fichier, ticks de synchronisation, trafic.",
+      "context": "div"
+    },
+    {
+      "source": "Debug (very verbose)",
+      "translation": "Debug (très détaillé)",
+      "context": "div"
+    },
+    {
+      "source": "+ per-frame trace, every tool call, ICE candidates, raw frames.",
+      "translation": "+ trace par image, chaque appel d'outil, candidats ICE, trames brutes.",
+      "context": "div"
+    },
+    {
+      "source": "What each level looks like",
+      "translation": "À quoi ressemble chaque niveau",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Errors only</b> - only crash-class entries, nothing routine:",
+      "translation": "<b>Erreurs uniquement</b> - uniquement des entrées de type plantage, rien de courant&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Errors only": [
+          "Erreurs uniquement"
+        ]
+      }
+    },
+    {
+      "source": "2026-05-09T13:42:18.331 CRI [midieditor.collab.rtc] DTLS handshake failed: cert expired",
+      "translation": "2026-05-09T13:42:18.331 CRI [midieditor.collab.rtc] DTLS handshake failed: cert expired",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:19.011 CRI [midieditor.audio] FluidSynth load failed: insufficient memory",
+      "translation": "2026-05-09T13:42:19.011 CRI [midieditor.audio] FluidSynth load failed: insufficient memory",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Warnings (default)</b> - adds recoverable issues:",
+      "translation": "<b>Avertissements (par défaut)</b> - ajoute les problèmes récupérables&nbsp;:",
+      "context": "p",
+      "hints": {
+        "Warnings (default)": [
+          "Avertissements (par défaut)"
+        ]
+      }
+    },
+    {
+      "source": "2026-05-09T13:42:21.108 WRN [midieditor.collab.lan] session: peer disconnected, remaining=2",
+      "translation": "2026-05-09T13:42:21.108 WRN [midieditor.collab.lan] session: peer disconnected, remaining=2",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:23.940 WRN [midieditor.midi] track 5 has overlapping NoteOn - clamped",
+      "translation": "2026-05-09T13:42:23.940 WRN [midieditor.midi] track 5 has overlapping NoteOn - clamped",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Info</b> - adds lifecycle events that show what the app is doing:",
+      "translation": "<b>Info</b> - ajoute les événements de cycle de vie qui montrent ce que fait l'application&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "2026-05-09T13:42:24.112 INF [midieditor.collab.lan] session: traffic peers=3 out=842 B/s in=18 B/s",
+      "translation": "2026-05-09T13:42:24.112 INF [midieditor.collab.lan] session: traffic peers=3 out=842 B/s in=18 B/s",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2 endTickChanged=false",
+      "translation": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2 endTickChanged=false",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Debug</b> - adds per-frame / per-iteration trace lines:",
+      "translation": "<b>Debug</b> - ajoute des lignes de trace par image / par itération&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2",
+      "translation": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.240 DBG [midieditor.collab.diff] stacked events: 187 collisions across 12 keys",
+      "translation": "2026-05-09T13:42:24.240 DBG [midieditor.collab.diff] stacked events: 187 collisions across 12 keys",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.241 DBG [midieditor.collab.rtc] local candidate: 192.168.0.164:51234 typ host",
+      "translation": "2026-05-09T13:42:24.241 DBG [midieditor.collab.rtc] local candidate: 192.168.0.164:51234 typ host",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.242 DBG [midieditor.collab.rdv] pollJoinerOffers GET /code/AB12/joiner-offers",
+      "translation": "2026-05-09T13:42:24.242 DBG [midieditor.collab.rdv] pollJoinerOffers GET /code/AB12/joiner-offers",
+      "context": "div>span"
+    },
+    {
+      "source": "File size &amp; performance trade-offs",
+      "translation": "Taille de fichier et compromis de performances",
+      "context": "h2"
+    },
+    {
+      "source": "Each level produces a different rate of writes per second. The list below is what to expect from a typical 30-minute session; your mileage varies with how busy your file is.",
+      "translation": "Chaque niveau produit un nombre différent d'écritures par seconde. La liste ci-dessous indique ce qu'il faut attendre d'une session type de 30 minutes&nbsp;; les résultats varient selon l'activité de votre fichier.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Off / Errors / Warnings - fine for everyday use.</b> A few hundred lines at most per session, sub-megabyte files. The default <i>Warnings</i> setting is what you want unless you're actively debugging something.",
+      "translation": "<b>Désactivé / Erreurs / Avertissements - sans souci pour un usage quotidien.</b> Quelques centaines de lignes au plus par session, des fichiers de moins d'un mégaoctet. Le réglage par défaut <i>Avertissements</i> est celui qu'il vous faut, sauf si vous êtes en train de déboguer quelque chose.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Info - moderate growth, fine while reproducing an issue.</b> Sync-tick summaries, session lifecycle, traffic counters. Roughly a few MB per hour of active editing. Switch back to <i>Warnings</i> when the bug report's filed.",
+      "translation": "<b>Info - croissance modérée, convient pour reproduire un problème.</b> Résumés de ticks de synchronisation, cycle de vie des sessions, compteurs de trafic. Environ quelques MB par heure d'édition active. Repassez à <i>Avertissements</i> une fois le rapport de bug déposé.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Debug - large files, slight performance hit, use sparingly.</b> Tens to hundreds of MB per hour. The app spends measurable time writing to disk; a busy collab session at Debug can shave a few ms off each sync tick. Only useful when you're chasing a specific deep-stack bug. Files rotate at 10 MB so total disk usage caps at ~40 MB (current + 3 backups), but each open of the log will be slower while at this level.",
+      "translation": "<b>Debug - gros fichiers, léger impact sur les performances, à utiliser avec parcimonie.</b> De dizaines à centaines de MB par heure. L'application passe un temps mesurable à écrire sur le disque&nbsp;; une session de collaboration chargée en Debug peut faire perdre quelques ms à chaque tick de synchronisation. Utile uniquement quand vous traquez un bug profond précis. Les fichiers sont renouvelés à 10 MB, si bien que l'espace disque total plafonne à environ 40 MB (fichier actuel + 3 sauvegardes), mais chaque ouverture du journal sera plus lente à ce niveau.",
+      "context": "div"
+    },
+    {
+      "source": "Where the file lives, and how rotation works",
+      "translation": "Où se trouve le fichier, et comment fonctionne la rotation",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor writes <code>midieditor_ai.log</code> next to the <code>MidiEditorAI.exe</code> - same folder as the binary, easy to grab and attach to an issue. The <i>Open log file</i> button in <em>Settings &rarr; Logging</em> opens it directly.",
+      "translation": "MidiEditor écrit <code>midieditor_ai.log</code> à côté de <code>MidiEditorAI.exe</code> - dans le même dossier que le programme, facile à récupérer et à joindre à un ticket. Le bouton <i>Ouvrir le fichier journal</i> dans <em>Paramètres &rarr; Journalisation</em> l'ouvre directement.",
+      "context": "p"
+    },
+    {
+      "source": "Rotation is in-flight, not just at startup: as soon as the active log hits 10&nbsp;MB, the file is renamed and a fresh one starts. Up to three numbered backups are kept - <code>.log.1</code>, <code>.log.2</code>, <code>.log.3</code> - oldest first to go. So total disk usage caps at four files &times; 10&nbsp;MB = 40&nbsp;MB regardless of how long the app runs.",
+      "translation": "La rotation a lieu en cours d'exécution, pas seulement au démarrage&nbsp;: dès que le journal actif atteint 10&nbsp;MB, le fichier est renommé et un nouveau commence. Jusqu'à trois sauvegardes numérotées sont conservées - <code>.log.1</code>, <code>.log.2</code>, <code>.log.3</code> - la plus ancienne disparaît en premier. L'espace disque total plafonne donc à quatre fichiers &times; 10&nbsp;MB = 40&nbsp;MB, quelle que soit la durée d'exécution de l'application.",
+      "context": "p"
+    },
+    {
+      "source": "Per-category overrides (advanced)",
+      "translation": "Remplacements par catégorie (avancé)",
+      "context": "h2"
+    },
+    {
+      "source": "Underneath the level radios is a small text area for Qt's standard filter-rule syntax. One rule per line, applied <i>after</i> the level above (so per-category rules win). Example use cases:",
+      "translation": "Sous les boutons radio de niveau se trouve une petite zone de texte pour la syntaxe standard des règles de filtrage de Qt. Une règle par ligne, appliquée <i>après</i> le niveau ci-dessus (les règles par catégorie l'emportent donc). Exemples d'usage&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "midieditor.collab.diff=true <span style=\"color:#9aa0a6\"># turn one category up to Debug…</span> midieditor.collab.rtc.*.debug=false <span style=\"color:#9aa0a6\"># …while silencing rtc-only debug</span> qt.network.ssl.*=false <span style=\"color:#9aa0a6\"># silence all of Qt's SSL chatter</span>",
+      "translation": "midieditor.collab.diff=true <span style=\"color:#9aa0a6\"># passer une catégorie au niveau Debug…</span> midieditor.collab.rtc.*.debug=false <span style=\"color:#9aa0a6\"># …tout en coupant le debug de rtc seul</span> qt.network.ssl.*=false <span style=\"color:#9aa0a6\"># couper tout le bavardage SSL de Qt</span>",
+      "context": "div"
+    },
+    {
+      "source": "You'll rarely need this. The two common situations:",
+      "translation": "Vous en aurez rarement besoin. Les deux situations courantes&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "You only care about <b>collab logs</b> at debug detail. Use <em>Settings &rarr; Collaboration &rarr; Enable verbose collaboration logging</em> instead - it sets the right rule for you and stays out of this page.",
+      "translation": "Seuls vous intéressent les <b>journaux de collaboration</b> au niveau de détail debug. Utilisez plutôt <em>Paramètres &rarr; Collaboration &rarr; Activer la journalisation détaillée de la collaboration</em> - il définit la bonne règle pour vous et vous évite de passer par cette page.",
+      "context": "li"
+    },
+    {
+      "source": "You want to <b>silence one chatty subsystem</b> while investigating something else (e.g. <code>qt.network.ssl.*=false</code> when SSL is fine but something else is broken).",
+      "translation": "Vous voulez <b>faire taire un sous-système bavard</b> pendant que vous enquêtez sur autre chose (par ex. <code>qt.network.ssl.*=false</code> quand SSL fonctionne bien mais que quelque chose d'autre est cassé).",
+      "context": "li"
+    },
+    {
+      "source": "When to attach the log to an issue",
+      "translation": "Quand joindre le journal à un ticket",
+      "context": "h2"
+    },
+    {
+      "source": "Open <em>Settings &rarr; Logging</em>, raise the level to <i>Info</i> (or <i>Debug</i> for a really specific bug), close.",
+      "translation": "Ouvrez <em>Paramètres &rarr; Journalisation</em>, montez le niveau à <i>Info</i> (ou <i>Debug</i> pour un bug très précis), puis fermez.",
+      "context": "li"
+    },
+    {
+      "source": "Reproduce the issue.",
+      "translation": "Reproduisez le problème.",
+      "context": "li"
+    },
+    {
+      "source": "Hit <em>Open log file</em>; the file opens in your default text editor / file viewer.",
+      "translation": "Cliquez sur <em>Ouvrir le fichier journal</em>&nbsp;; le fichier s'ouvre dans votre éditeur de texte / visionneuse de fichiers par défaut.",
+      "context": "li"
+    },
+    {
+      "source": "Attach (or paste) the relevant section to the GitHub issue. The bigger the file, the more context, but also the bigger the upload - trim around the timestamps that match what you reproduced.",
+      "translation": "Joignez (ou collez) la section pertinente au ticket GitHub. Plus le fichier est gros, plus il y a de contexte, mais plus l'envoi est lourd aussi - découpez autour des horodatages qui correspondent à ce que vous avez reproduit.",
+      "context": "li"
+    },
+    {
+      "source": "Switch the level back to <i>Warnings</i> so the file doesn't keep growing.",
+      "translation": "Repassez le niveau à <i>Avertissements</i> pour que le fichier ne continue pas de grossir.",
+      "context": "li"
+    },
+    {
+      "source": "Logs never leave your machine on their own - the app doesn't phone home. Only sharing them via a GitHub issue (or a paste-bin link) sends them anywhere.",
+      "translation": "Les journaux ne quittent jamais votre machine d'eux-mêmes - l'application n'envoie rien en douce. Seul leur partage via un ticket GitHub (ou un lien de pastebin) les envoie quelque part.",
+      "context": "p"
+    }
+  ]
+}

@@ -25,6 +25,7 @@
  */
 
 #include "MuScriptorTokens.h"
+#include "../UiText.h"
 
 #include <QList>
 #include <QString>
@@ -59,11 +60,11 @@ public:
      *  on the same device. \a gpu: the transformer on the graphics card through
      *  CUDA - when that fails, or the card has no room left for the cache, it
      *  runs on the processor and deviceNote() says why. */
-    bool load(const QString &dir, QString *error, bool gpu = false);
+    bool load(const QString &dir, UiText *error, bool gpu = false);
     void unload();
     QString loadedFolder() const;
     bool usesGpu() const;
-    QString deviceNote() const;
+    UiText deviceNote() const;
     /** "small", "medium", "large" - as the export recorded it. */
     QString modelSize() const;
 
@@ -101,7 +102,7 @@ public:
      *  instead of with a longer copy of \a samples: a reading of an hour of
      *  audio would copy 230 MB for it.) */
     Result transcribe(const std::vector<float> &samples, const QStringList &instruments,
-                      const std::function<bool(const Progress &)> &progress, QString *error, size_t leadSilence = 0);
+                      const std::function<bool(const Progress &)> &progress, UiText *error, size_t leadSilence = 0);
 
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** The rows of the class table for a chunk: the data-set row, then one per
@@ -124,7 +125,7 @@ public:
      *  what is wrong: \a chunkSamples of audio per chunk, \a frames rows of
      *  mel frames the front end makes of them, \a maxTokens per chunk and
      *  \a maxLen positions of context. */
-    static QString configError(int chunkSamples, int frames, int maxTokens, int maxLen);
+    static UiText configError(int chunkSamples, int frames, int maxTokens, int maxLen);
 
 private:
     struct Private;

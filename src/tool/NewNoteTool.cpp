@@ -47,7 +47,7 @@ NewNoteTool::NewNoteTool()
     line = 0;
     xPos = 0;
     setImage(":/run_environment/graphics/tool/newnote.png");
-    setToolTipText(QObject::tr("Create new Events"));
+    setToolId(QStringLiteral("new_note")); // name: ToolNames
 }
 
 NewNoteTool::NewNoteTool(NewNoteTool &other)
@@ -158,7 +158,7 @@ bool NewNoteTool::release() {
     if (currentX - xPos > 2 || line > 127) {
         // note
         if (line >= 0 && line <= 127) {
-            currentProtocol()->startNewAction(QObject::tr("Create note"), image());
+            currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create note"), image());
 
             NoteOnEvent *on = file()->channel(_channel)->insertNote(127 - line,
                                                                     startTick, endTick, 100, track);
@@ -178,7 +178,7 @@ bool NewNoteTool::release() {
             MidiEvent *event;
             // prog
             if (line == MidiEvent::PROG_CHANGE_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Program Change Event"),
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Program Change Event"),
                                                   image());
 
                 event = new ProgChangeEvent(_channel, 0, track);
@@ -188,7 +188,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::TIME_SIGNATURE_EVENT_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Time Signature Event"),
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Time Signature Event"),
                                                   image());
 
                 // 4/4
@@ -199,7 +199,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::TEMPO_CHANGE_EVENT_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Tempo Change Event"),
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Tempo Change Event"),
                                                   image());
                 // quarter = 120
                 event = new TempoChangeEvent(17, 500000, generalTrack);
@@ -209,7 +209,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::KEY_SIGNATURE_EVENT_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Key Signature Event"),
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Key Signature Event"),
                                                   image());
                 event = new KeySignatureEvent(16, 0, false, generalTrack);
 
@@ -219,7 +219,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::CONTROLLER_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Control Change Event"),
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Control Change Event"),
                                                   image());
                 event = new ControlChangeEvent(_channel, 0, 0, track);
                 int startMs = matrixWidget->msOfXPos(xPos);
@@ -228,7 +228,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::KEY_PRESSURE_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Key Pressure Event"),
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Key Pressure Event"),
                                                   image());
                 event = new KeyPressureEvent(_channel, 127, 100, track);
                 int startMs = matrixWidget->msOfXPos(xPos);
@@ -237,7 +237,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::CHANNEL_PRESSURE_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Channel Pressure Event"), image());
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Channel Pressure Event"), image());
                 event = new ChannelPressureEvent(_channel, 100, track);
                 int startMs = matrixWidget->msOfXPos(xPos);
                 int startTick = file()->tick(startMs);
@@ -246,7 +246,7 @@ bool NewNoteTool::release() {
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::PITCH_BEND_LINE) {
                 currentProtocol()->startNewAction(
-                    "Create Pitch Bend Event", image());
+                    UiText::translate("NewNoteTool", "Create Pitch Bend Event"), image());
                 event = new PitchBendEvent(_channel, 8192, track);
                 int startMs = matrixWidget->msOfXPos(xPos);
                 int startTick = file()->tick(startMs);
@@ -254,7 +254,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::TEXT_EVENT_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Text Event"), image());
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Text Event"), image());
                 event = new TextEvent(16, track);
                 TextEvent *textEvent = (TextEvent *) event;
                 textEvent->setText("New Text Event");
@@ -265,7 +265,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::UNKNOWN_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create Unknown Event"), image());
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create Unknown Event"), image());
                 event = new UnknownEvent(16, 0x52, QByteArray(), track);
                 int startMs = matrixWidget->msOfXPos(xPos);
                 int startTick = file()->tick(startMs);
@@ -273,7 +273,7 @@ bool NewNoteTool::release() {
                 selectEvent(event, true, true);
                 currentProtocol()->endAction();
             } else if (line == MidiEvent::SYSEX_LINE) {
-                currentProtocol()->startNewAction(QObject::tr("Create SysEx Event"), image());
+                currentProtocol()->startNewAction(UiText::translate("NewNoteTool", "Create SysEx Event"), image());
                 event = new SysExEvent(16, QByteArray(), track);
                 int startMs = matrixWidget->msOfXPos(xPos);
                 int startTick = file()->tick(startMs);

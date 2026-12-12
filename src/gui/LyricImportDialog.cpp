@@ -174,7 +174,7 @@ double LyricImportDialog::startOffsetSec() const {
 void LyricImportDialog::updatePreview() {
     QStringList phrases = parsedPhrases();
     int count = phrases.size();
-    _previewLabel->setText(tr("Preview: %1 phrase(s) detected").arg(count));
+    _previewLabel->setText(tr("Preview: %n phrase(s) detected", nullptr, count));
 
     bool hasContent = count > 0;
     _syncLaterBtn->setEnabled(hasContent);

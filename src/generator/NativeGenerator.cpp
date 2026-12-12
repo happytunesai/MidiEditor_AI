@@ -126,7 +126,7 @@ struct NativeGenerator::Private {
     std::unique_ptr<Ort::Session> token;
     Io baseIo, tokenIo;
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     bool wantedGpu = false;
     bool cuda = false;      // the sessions run on the graphics card
     int deviceCheck = 0;    // the device check the sessions were made after
@@ -180,7 +180,7 @@ struct NativeGenerator::Private {
 
 struct NativeGenerator::Private {
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
@@ -285,24 +285,24 @@ bool NativeGenerator::usesGpu() const {
 #endif
 }
 
-QString NativeGenerator::deviceNote() const {
+UiText NativeGenerator::deviceNote() const {
     return d->deviceNote;
 }
 
-bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int deviceCheck) {
+bool NativeGenerator::load(const QString &dir, UiText *error, bool gpu, int deviceCheck) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
     if (d->base && d->folder == folder && OrtShared::keepLoaded(d->wantedGpu, d->cuda, d->deviceCheck, gpu, deviceCheck))
         return true;
     if (!isModelFolder(folder)) {
-        *error = QStringLiteral("No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
+        *error = UiText::translate("NativeGenerator", "No model in \"%1\" (it needs model_base.onnx and model_token.onnx).").arg(dir);
         return false;
     }
     // Making a session cannot be stopped, and the first use of the runtime checks
     // its files before: a cancel is asked for before each of them.
     const auto cancelled = [this, error]() {
         if (!d->stop->requested()) return false;
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     if (cancelled()) return false;
@@ -322,7 +322,7 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
     d->tokenIo = Io();
     d->folder.clear();
     d->cuda = false;
-    d->deviceNote.clear();
+    d->deviceNote = UiText();
     bool cuda = false;
     // A session's making fails on the processor only (one that fails on the card falls back):
     // the memory that ran out is the card's only once both sessions stand there.
@@ -331,7 +331,7 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
         const QString basePath = QDir(folder).filePath(QStringLiteral("model_base.onnx"));
         const QString tokenPath = QDir(folder).filePath(QStringLiteral("model_token.onnx"));
         const auto stopped = [this]() { return d->stop->requested(); };
-        QString note;
+        UiText note;
         std::unique_ptr<Ort::Session> base = OrtShared::makeSession(*env, basePath, gpu, &cuda, &note, stopped);
         if (!base || cancelled()) return false;
         std::unique_ptr<Ort::Session> token = OrtShared::makeSession(*env, tokenPath, cuda, &tokenOnCard, &note, stopped);
@@ -346,14 +346,14 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
         Io baseIo = ioOf(*base), tokenIo = ioOf(*token);
         if (baseIo.input("x") < 0 || baseIo.output("hidden") < 0 || tokenIo.input("x") < 0
             || tokenIo.input("hidden") < 0 || tokenIo.output("y") < 0) {
-            *error = QStringLiteral("The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
+            *error = UiText::translate("NativeGenerator", "The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
             return false;
         }
         // a cache input is [batch, heads, length, head size]: the empty cache of a run's start sets the length
         for (const Io *io : {&baseIo, &tokenIo}) {
             for (size_t i = 0; i < io->in.size(); ++i) {
                 if (io->pastFrom[i] >= 0 && io->inShape[i].size() < 3) {
-                    *error = QStringLiteral("The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
+                    *error = UiText::translate("NativeGenerator", "The model in \"%1\" is not a midi-composer (v2) export.").arg(dir);
                     return false;
                 }
             }
@@ -369,7 +369,7 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
         d->wantedGpu = gpu;
         d->deviceCheck = deviceCheck;
         d->deviceNote = note;
-        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "native: device fallback -" << note;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "native: device fallback -" << note.english();
         qCInfo(generatorLog).noquote() << "native: model" << QFileInfo(folder).fileName() << "loaded on the"
                                        << (cuda ? "graphics card" : "processor");
         return true;
@@ -381,26 +381,26 @@ bool NativeGenerator::load(const QString &dir, QString *error, bool gpu, int dev
     Q_UNUSED(dir);
     Q_UNUSED(gpu);
     Q_UNUSED(deviceCheck);
-    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    *error = UiText::translate("NativeGenerator", "This build has no ONNX Runtime - the native generator is not available.");
     return false;
 #endif
 }
 
 QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
-                                        const std::function<bool(int)> &progress, QString *error) {
+                                        const std::function<bool(int)> &progress, UiText *error) {
     QVector<Rows> generated(qMax(1, s.batch));
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->base) {
-        *error = QStringLiteral("No model loaded.");
+        *error = UiText::translate("NativeGenerator", "No model loaded.");
         return {};
     }
     if (prompt.isEmpty()) {
-        *error = QStringLiteral("The prompt is empty.");
+        *error = UiText::translate("NativeGenerator", "The prompt is empty.");
         return {};
     }
     const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
     if (stop->requested()) {  // cancelled while the model was loading
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return {};
     }
     // However the run ends: once its caches are gone (they live in the block
@@ -497,8 +497,8 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
             std::vector<Ort::Value> out = runModel(*d->base, bio, in, cpu, shared ? nullptr : card, runOptions);
             // the hidden states are read as [variants, rows, width]: a model of another make is refused, not read past
             if (!floatsOf(out[size_t(bHidden)], size_t(xB) * rows * size_t(E))) {
-                *error = QStringLiteral("The model in \"%1\" gives hidden states of another size than a midi-composer "
-                                        "(v2) export.").arg(d->folder);
+                *error = UiText::translate("NativeGenerator", "The model in \"%1\" gives hidden states of another size than a "
+                                                              "midi-composer (v2) export.").arg(d->folder);
                 return {};
             }
             const float *hid = out[size_t(bHidden)].GetTensorData<float>();
@@ -522,7 +522,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
             std::vector<int64_t> last(size_t(B), 0);
             for (int i = 0; i < S; ++i) {
                 if (stop->requested()) {
-                    *error = QStringLiteral("Cancelled.");
+                    *error = OrtShared::cancelledError();
                     return {};
                 }
                 const int64_t hShape[3] = {B, i == 0 ? 1 : 0, E};
@@ -544,8 +544,8 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                 for (size_t k = 0; k < tio.in.size(); ++k)
                     if (tio.pastFrom[k] >= 0) tpast[k] = std::move(tout[size_t(tio.pastFrom[k])]);
                 if (!floatsOf(tout[size_t(ty)], size_t(B) * size_t(V))) {
-                    *error = QStringLiteral("The model in \"%1\" gives logits of another size than a midi-composer "
-                                            "(v2) export.").arg(d->folder);
+                    *error = UiText::translate("NativeGenerator", "The model in \"%1\" gives logits of another size than a "
+                                                                  "midi-composer (v2) export.").arg(d->folder);
                     return {};
                 }
                 const float *logits = tout[size_t(ty)].GetTensorData<float>();
@@ -625,7 +625,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
                 done = std::max(done, int(std::lround(least * double(s.events))));
             }
             if (progress && !progress(done)) {
-                *error = QStringLiteral("Cancelled.");
+                *error = OrtShared::cancelledError();
                 return {};
             }
             if (std::all_of(end.begin(), end.end(), [](bool e) { return e; })) break;
@@ -641,8 +641,8 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
         }
     } catch (const std::exception &e) {
         // a run that was ended by the stop request fails with the runtime's own words for it
-        *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Generation"), OrtShared::errorText(e),
+        *error = stop->requested() ? OrtShared::cancelledError()
+                                   : NativeRuntime::runError(NativeRuntime::Run::Generation, OrtShared::errorText(e),
                                                              d->cuda);
         return {};
     }
@@ -651,7 +651,7 @@ QVector<Rows> NativeGenerator::generate(const Rows &prompt, const Settings &s,
     Q_UNUSED(prompt);
     Q_UNUSED(s);
     Q_UNUSED(progress);
-    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    *error = UiText::translate("NativeGenerator", "This build has no ONNX Runtime - the native generator is not available.");
     return {};
 #endif
 }

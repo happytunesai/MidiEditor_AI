@@ -1,0 +1,554 @@
+{
+  "language": "zh_CN",
+  "page": "ffxiv-playability.html",
+  "segments": [
+    {
+      "source": "Check FFXIV Playability | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "A file can look perfect in the editor and still lose notes in game. <b>Check FFXIV Playability</b> reads it by the rules of a bard performance, lists everything that would go wrong, and offers the repair that matches each kind of finding - without leaving the window.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Check FFXIV Playability": [
+          "检查 FFXIV 可演奏性"
+        ]
+      }
+    },
+    {
+      "source": "What it is, and how to open it",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "It is a workbench rather than a report: every finding is clickable, the repairs that match what was found sit in the same window, and the list re-checks itself after every change you make. Like the channel fixer it is deterministic and works offline - the AI is optional.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/ffxiv_check.png\" alt=\"Check FFXIV Playability\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; Check FFXIV Playability&hellip;</b>. The button sits next to <b>Fix X|V Channels</b> and the drum split. The window is modeless, so the editor stays fully usable while it is open, and it belongs to one tab - switching documents closes it.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "工具"
+        ],
+        "Check FFXIV Playability": [
+          "检查 FFXIV 可演奏性"
+        ],
+        "Fix X|V Channels": [
+          "修复 X|V 通道"
+        ]
+      }
+    },
+    {
+      "source": "The Check FFXIV Playability window over the piano roll: the row of checks, the summary line, and the findings tree grouped by type",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The workbench on a real arrangement - checks across the top, findings grouped below, the matching repairs offered underneath.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The in-game rules the checks encode",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The checks are not generic MIDI hygiene. They follow how a bard performance actually behaves:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>A performer plays one note at a time.</b> One track is one performer, so anything that asks a track to sound two notes at once is something the game has to resolve on its own.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Only notes starting on the same tick collide.</b> A held note that later notes overlap is not a clash you can hear at playing speed, so overlaps of that kind are deliberately left alone.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Guitars work per channel.</b> The five electric guitar variants share a track and switch by channel, so two guitar notes on <i>different</i> channels are a variant switch, not a chord.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>The track name selects the instrument.</b> Program changes only make the editor's SoundFont playback faithful; in game the name decides. That is why track names are validated and program changes are not - a name/program mismatch is the <a href=\"ffxiv-channel-fixer.html\">channel fixer</a>'s business.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The checks",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Every check is a checkbox in the row at the top of the window, and all of them start ticked. <b>Run checks</b> re-runs with the current selection, so a single aspect can be looked at in isolation. The headline case: untick <b>Chords</b> so that hundreds of deliberate chords stop burying the handful of stacked duplicates - the two are separate boxes precisely because they mean opposite things.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Run checks": [
+          "运行检查"
+        ],
+        "Chords": [
+          "和弦"
+        ]
+      }
+    },
+    {
+      "source": "Checkbox",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Group in the list",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "What it finds, and why it matters",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Chords",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Chords": [
+          "和弦"
+        ]
+      }
+    },
+    {
+      "source": "Simultaneous notes",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Two or more <i>different</i> pitches starting on the same tick on one performer. The game rolls them as a fast arpeggio instead of a chord. Often a deliberate arranging decision, which is why it has its own switch. On guitar tracks only same-channel groups count.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Stacked notes",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Stacked notes": [
+          "堆叠音符"
+        ]
+      }
+    },
+    {
+      "source": "Stacked duplicates",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The <i>same</i> pitch starting twice on the same tick - the classic hand-arranging slip. The copies sit exactly on top of each other in the editor, so they are easy to overlook; the game plays the note once and the duplicate is wasted.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Notes outside C3-C6",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Notes below C3 or above C6 (MIDI 48-84), outside the bard's playable range.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Track names",
+      "translation": "",
+      "context": "td>b, td",
+      "hints": {
+        "Track names": [
+          "轨道名称"
+        ]
+      }
+    },
+    {
+      "source": "Names matching no FFXIV instrument. Since the name is what selects the instrument in game, this is the naming check that matters. Octave suffixes such as <code>+1</code> are ignored, and only tracks that actually contain notes are checked - a silent track occupies no performer, so its name is irrelevant.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Channel spread - editor playback only",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "An instrument-named track (guitars excepted) whose notes sit on several channels. In game the track name still decides; in the editor's SoundFont preview those notes play as different instruments. The <a href=\"ffxiv-channel-fixer.html\">channel fixer</a> is the repair.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Empty tracks",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Empty tracks": [
+          "空轨道"
+        ]
+      }
+    },
+    {
+      "source": "Empty instrument tracks",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Tracks named like an instrument but holding no notes. Informational - usually a leftover from experimenting that still occupies one of the eight performer slots.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Tempo map",
+      "translation": "",
+      "context": "td>b, td",
+      "hints": {
+        "Tempo map": [
+          "速度映射"
+        ]
+      }
+    },
+    {
+      "source": "A tempo map dense enough that its size is a property of the export rather than of the music - a tempo ramp drawn in a DAW arrives as one tempo event every few ticks. The check speaks up when the file carries more than 500 tempo events whatever its length, or at least 64 of them averaging more than four per bar, so a hand-written accelerando of a handful of events stays quiet. The finding names the event count, the shape behind it - either one tempo repeated over and over, or a continuous ramp up or down or dense automation together with the number of distinct tempo values in the map - and how many events there are per bar. Both the editor and the game read every one of them, so a heavy map costs time on every playback start and every edit. It is a finding about the whole file rather than about one track, so clicking it moves the cursor and selects nothing. <a href=\"tempo-conversion.html#thin-tempo-map\">Thin Tempo Map</a> is the repair.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Editor-only events",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Editor-only events": [
+          "仅编辑器事件"
+        ]
+      }
+    },
+    {
+      "source": "Events FFXIV ignores - editor playback only &middot; Mid-song program changes - editor playback only",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Two kinds of findings that change how the song sounds in the editor but not in game, and only in files with at least one track that is named after an FFXIV instrument and has notes. <b>Events FFXIV ignores</b> lists, per track, its controllers (bank selects named), pitch bends, aftertouch and SysEx messages. The editor plays them, the game does not, so the preview drifts away from what the bards play. A GM, GS or XG reset among the SysEx messages is the worst of them: played from the start of the song it switches every channel to piano, while playback started further in sounds right. <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> removes all of them. <b>Mid-song program changes</b> lists program changes after the first note of a channel that is no guitar channel and not the drum channel, when they change the instrument: the editor plays the new sound from there, in game the track name stays the instrument. The fixer keeps them, because they may be there on purpose - the finding says where they are.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Voice limit",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Voice limit": [
+          "声部上限"
+        ]
+      }
+    },
+    {
+      "source": "Voice limit &middot; Note-rate hotspots",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The raw voice peak against the 16-voice ceiling together with the number of overflow ranges, plus per-channel passages above 14 notes per second. See the <a href=\"ffxiv-voice-limiter.html\">FFXIV Voice Limiter</a> for what those ceilings mean and <a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a> for the repair.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Reading the list",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The line above the tree counts what was found - findings, notes checked, tracks checked - or reports that the file is playable when the selected checks turn up nothing. Below it the findings are grouped by type, worst first, each group with its own count. Groups of more than twenty findings start collapsed so a broken file does not open as a wall of text; <b>Expand all</b> and <b>Collapse all</b> in the right-click menu switch that at any time.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Expand all": [
+          "全部展开"
+        ],
+        "Collapse all": [
+          "全部折叠"
+        ]
+      }
+    },
+    {
+      "source": "<b>Click a finding</b> to select its notes in the editor and move the cursor to its tick. Findings that have no notes of their own - a rejected track name, an empty track - only move the cursor.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Click a group row</b> to select the union of everything under it, so one click on <b>Stacked duplicates</b> shows every duplicate in the file at once.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Double-click a finding</b> to jump to it: the piano roll scrolls to the spot - sideways to the bar and, for a note finding, up or down to the note itself - and only the affected track stays visible, so the finding is not buried under seven other tracks' notes. The previous track visibility comes back when the window closes, and while only one track is shown the eye in the <b>Tracks</b> panel brings any track back with one click - <b>Show all tracks</b> brings back the whole set - without leaving anything in the undo history. Clicking a finding on another track moves the single-track view along with it, so the notes you just selected are always the ones you can see.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Tracks": [
+          "轨道"
+        ],
+        "Show all tracks": [
+          "显示所有轨道"
+        ]
+      }
+    },
+    {
+      "source": "<b>Ctrl</b> and <b>Shift</b> pick several findings at once, group rows included. That selection is what the delete button and the right-click menu act on.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Select all offending notes</b> hands the complete set over to the editor as a normal selection, ready for any editor operation.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Select all offending notes": [
+          "选择所有问题音符"
+        ]
+      }
+    },
+    {
+      "source": "A full playability pass: running the checks, clicking findings to select their notes, double-clicking to focus the affected track, and deleting the stacked duplicates",
+      "translation": "",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/ffxiv-playability_workflow.webm\">Download the clip</a>.",
+      "translation": "",
+      "context": "video"
+    },
+    {
+      "source": "A complete pass: run the checks, click a finding to select its notes and move the cursor, double-click to show only that track, then select the stacked duplicates and delete them in one step.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Repairing from the window",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The buttons at the bottom offer only the repairs that match what was actually found, so the row stays a set of tools rather than a console of dead buttons:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Appears when",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Delete colliding notes",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Delete colliding notes": [
+          "删除冲突音符"
+        ]
+      }
+    },
+    {
+      "source": "Simultaneous notes or stacked duplicates were found",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Removes the surplus notes of every collision in one undo step. A chord keeps its highest note, a duplicate keeps one copy - the louder one, and of two equally loud copies the longer one.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Channel Fixer",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Channel Fixer": [
+          "通道修复器"
+        ]
+      }
+    },
+    {
+      "source": "Channel-spread findings or events FFXIV ignores exist",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Runs <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> to re-sync the channels and programs of the tracks it recognises as FFXIV instruments. A rejected <b>track name</b> is not repaired for you - the fixer works from the names it recognises and cannot invent one, so rename the track to an FFXIV instrument name yourself; the finding then disappears on the next check.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Auto-Fit&hellip;",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Auto-Fit": [
+          "自动适配"
+        ]
+      }
+    },
+    {
+      "source": "Voice-limit or note-rate findings exist",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Opens <a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a> to thin the overloaded passages.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Thin Tempo Map&hellip;",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Thin Tempo Map": [
+          "精简速度映射"
+        ]
+      }
+    },
+    {
+      "source": "A tempo-map finding exists",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Opens <a href=\"tempo-conversion.html#thin-tempo-map\">Thin Tempo Map</a>, where you pick how far the timing may move and see how many tempo events would survive before anything is changed. The button opens that dialog rather than thinning straight away, because the millisecond setting is a real decision; once you thin, the checks re-run by themselves and the finding goes.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The FFXIV Playability Check with the Tempo map check in the top row and its finding naming 12,871 events, dense automation, 26 distinct tempos and about 81 events per bar, with the Thin Tempo Map button below",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Tempo map check names the event count, the shape and the per-bar figure - and Thin Tempo Map... waits right below as its repair.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The delete button follows your selection in the tree. With nothing selected it reads <b>Delete colliding notes</b> and treats every collision in the file. Select findings - individually, as a Ctrl or Shift range, or by clicking a group row - and it becomes <b>Delete selected (N notes)</b> and removes exactly those surplus notes. That is how the stacked duplicates get cleaned out while the chords stay untouched. A selection that contains no collisions at all, say a handful of out-of-range notes, leaves the button disabled and reading <b>Delete selected (nothing to delete)</b> instead of quietly doing nothing.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Delete colliding notes": [
+          "删除冲突音符"
+        ],
+        "Delete selected (nothing to delete)": [
+          "删除所选（无可删除项）"
+        ]
+      }
+    },
+    {
+      "source": "The same two actions - <b>Select these notes in editor</b> and <b>Delete surplus notes of selected</b>, with its own count - also sit in the tree's right-click menu, next to expand and collapse.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Select these notes in editor": [
+          "在编辑器中选择这些音符"
+        ]
+      }
+    },
+    {
+      "source": "The findings tree with the Stacked duplicates group selected and the button reading Delete selected with the note count",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Select a whole group - here the stacked duplicates - and the delete button scopes itself to exactly those notes.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Whatever you do, the window stays open and re-checks after every change - your own edits included - so a repair's effect shows up immediately as findings disappearing from the list. Each delete is a single undo step, so <b>Ctrl+Z</b> brings the notes back and the list follows.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Analyze with MidiPilot",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "When MidiPilot has an AI provider set up, <b>Analyze with MidiPilot</b> sends the findings to the AI and shows its answer in a pane inside the window: a short, prioritized verdict on what must be fixed before playing in game, what is cosmetic, and in which order to work through it, with the matching tools named. The request goes through the normal chat, so the panel opens alongside and keeps the conversation. Without a configured provider the button is simply not there.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Analyze with MidiPilot": [
+          "用 MidiPilot 分析"
+        ]
+      }
+    },
+    {
+      "source": "The workbench after Analyze with MidiPilot: the AI assessment shown in the pane between the findings tree and the button row",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "After Analyze with MidiPilot the assessment appears right in the window, prioritised and tied to the findings above it.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The same check as an AI tool",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "With FFXIV mode enabled, MidiPilot and any connected <a href=\"mcp-server.html\">MCP</a> client can run the same engine through the <b>validate_ffxiv</b> tool, so an arrangement built by the AI is held to the same standard as one built by hand. The tool reports the four in-game rules - notes starting on the same tick, stacked duplicates, range and track names, all four or only the ones asked for - and it tells stacked duplicates from chords rather than lumping them together. The <b>delete_ffxiv_collisions</b> tool is the <b>Delete colliding notes</b> button for the AI: the same findings and the same rule for which note stays, stacked duplicates by default and chords only on request, optionally for one track or a stretch of the song, in one undo step. Every finding comes with its tick, so the agent can navigate to a problem instead of describing it vaguely, and when a track name is rejected the answer quotes the legal instrument spellings, which is what turns \"that name is wrong\" into a fix.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Delete colliding notes": [
+          "删除冲突音符"
+        ]
+      }
+    },
+    {
+      "source": "The editor-only checks stay in the window: channel spread, empty tracks, the editor-only events and the voice-limit figures are about the editor and about arranging comfort, not about whether the game can play the file, so they never flip the tool's verdict. When the file holds events FFXIV ignores, the answer counts them in <code>eventsFfxivIgnores</code> - SysEx included, which the AI cannot see otherwise - so it knows to run the channel fixer. The AI reaches the voice figures through <code>analyze_voice_load</code> instead - see the <a href=\"ffxiv-voice-limiter.html#ai-tool\">Voice Limiter's AI tools</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Fix X|V Channels - the channel, program and naming setup this check assumes",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "Auto-Fit Voice Load - thins the passages the voice-limit findings point at",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "FFXIV Voice Limiter - the live gauge and lane behind the voice ceilings",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "FFXIV Drum Split - turns a GM kit into the named percussion tracks the name check expects",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot - FFXIV mode and the <code>validate_ffxiv</code> tool",
+      "translation": "",
+      "context": "li>a"
+    }
+  ]
+}

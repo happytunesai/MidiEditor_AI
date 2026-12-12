@@ -1,6 +1,8 @@
 #include "FfxivPlayabilityValidator.h"
 
 #include "FFXIVChannelFixer.h"
+#include "../UiTextJoin.h"
+#include "../midi/GmNames.h"
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
 #include "../midi/MidiChannel.h"
@@ -46,7 +48,7 @@ QString groupedNumber(int n) {
  *  how many DISTINCT tempos there actually are - a ramp exported as thousands
  *  of events usually holds a few dozen values, and seeing "1,201 events, 30
  *  distinct tempos" is what makes the redundancy obvious. */
-QString tempoMapShape(const QList<int> &bpmInOrder) {
+UiText tempoMapShape(const QList<int> &bpmInOrder) {
     int ups = 0;
     int downs = 0;
     QSet<int> distinct;
@@ -59,18 +61,19 @@ QString tempoMapShape(const QList<int> &bpmInOrder) {
     }
     const int moves = ups + downs;
     if (moves == 0) {
-        return QStringLiteral("one tempo, repeated over and over");
+        return UiText::translate("FfxivPlayabilityValidator", "one tempo, repeated over and over");
     }
-    QString direction;
+    UiText direction;
     const int dominant = qMax(ups, downs);
     if (dominant * 5 >= moves * 4) {
-        direction = ups >= downs ? QStringLiteral("continuous ramp up")
-                                 : QStringLiteral("continuous ramp down");
+        direction = ups >= downs
+            ? UiText::translate("FfxivPlayabilityValidator", "continuous ramp up")
+            : UiText::translate("FfxivPlayabilityValidator", "continuous ramp down");
     } else {
-        direction = QStringLiteral("dense automation");
+        direction = UiText::translate("FfxivPlayabilityValidator", "dense automation");
     }
-    return QStringLiteral("%1, %2 distinct tempos")
-        .arg(direction).arg(distinct.size());
+    return UiText::translate("FfxivPlayabilityValidator", "%1, %2 distinct tempos")
+        .arg(direction).arg(int(distinct.size()));
 }
 
 } // namespace
@@ -164,7 +167,7 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
     MidiFile *file, const FfxivPlayabilityChecks &checks) {
     FfxivPlayabilityReport report;
     if (!file) {
-        report.error = QStringLiteral("No file loaded.");
+        report.error = UiText::translate("FfxivPlayabilityValidator", "No file loaded.");
         return report;
     }
     report.ok = true;
@@ -220,7 +223,7 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
             FfxivPlayabilityIssue issue;
             issue.type = FfxivPlayabilityIssue::Type::TrackName;
             issue.track = t;
-            issue.details = QStringLiteral(
+            issue.details = UiText::translate("FfxivPlayabilityValidator",
                 "Track name '%1' doesn't match any FFXIV instrument").arg(name);
             report.issues.append(issue);
         }
@@ -232,7 +235,7 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
             FfxivPlayabilityIssue issue;
             issue.type = FfxivPlayabilityIssue::Type::EmptyTrack;
             issue.track = t;
-            issue.details = QStringLiteral(
+            issue.details = UiText::translate("FfxivPlayabilityValidator",
                 "Track '%1' is named like an instrument but has no notes").arg(name);
             report.issues.append(issue);
         }
@@ -253,11 +256,11 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 issue.track = t;
                 issue.tick = notes.first().tick;
                 for (const NoteInfo &n : notes) issue.events.append(n.ev);
-                issue.details = QStringLiteral(
-                    "Track '%1' has notes on %2 channels - editor playback "
+                issue.details = UiText::translate("FfxivPlayabilityValidator",
+                    "Track '%1' has notes on %n channel(s) - editor playback "
                     "will use different sounds for them (in game the track "
-                    "name decides; run the channel fixer to tidy up)")
-                        .arg(name).arg(usedChannels.size());
+                    "name decides; run the channel fixer to tidy up)", nullptr, int(usedChannels.size()))
+                        .arg(name);
                 report.issues.append(issue);
             }
         }
@@ -270,7 +273,7 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                     issue.type = FfxivPlayabilityIssue::Type::OutOfRange;
                     issue.track = t;
                     issue.tick = n.tick;
-                    issue.details = QStringLiteral(
+                    issue.details = UiText::translate("FfxivPlayabilityValidator",
                         "Note %1 (%2) outside C3-C6 (MIDI 48-84) at tick %3")
                             .arg(noteName(n.note)).arg(n.note).arg(n.tick);
                     issue.events.append(n.ev);
@@ -322,10 +325,10 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                     issue.tick = tick;
                     for (int i : p.value()) issue.events.append(notes[i].ev);
                     issue.details = p.value().size() == 2
-                        ? QStringLiteral("Duplicate %1 stacked on tick %2")
+                        ? UiText::translate("FfxivPlayabilityValidator", "Duplicate %1 stacked on tick %2")
                               .arg(noteName(p.key())).arg(tick)
-                        : QStringLiteral("%1 x%2 stacked on tick %3")
-                              .arg(noteName(p.key())).arg(p.value().size()).arg(tick);
+                        : UiText::translate("FfxivPlayabilityValidator", "%1 x%2 stacked on tick %3")
+                              .arg(noteName(p.key())).arg(int(p.value().size())).arg(tick);
                     report.issues.append(issue);
                 }
             }
@@ -340,9 +343,9 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 for (auto p = byPitch.constBegin(); p != byPitch.constEnd(); ++p)
                     pitchNames.append(noteName(p.key()));
                 for (int i : idx) issue.events.append(notes[i].ev);
-                issue.details = QStringLiteral(
-                    "%1 simultaneous notes at tick %2 (%3)")
-                        .arg(idx.size()).arg(tick)
+                issue.details = UiText::translate("FfxivPlayabilityValidator",
+                    "%n simultaneous note(s) at tick %1 (%2)", nullptr, int(idx.size()))
+                        .arg(tick)
                         .arg(pitchNames.join(QStringLiteral(", ")));
                 report.issues.append(issue);
             }
@@ -383,13 +386,13 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
             issue.type = FfxivPlayabilityIssue::Type::TempoMap;
             issue.track = -1;
             issue.tick = 0;
-            issue.details = QStringLiteral(
-                "Tempo map: %1 events (%2), about %3 per bar - every one of "
+            issue.details = UiText::translate("FfxivPlayabilityValidator",
+                "Tempo map: %1 event(s) (%2), about %3 per bar - every one of "
                 "them costs time in the editor and in game; Thin Tempo Map "
-                "reduces the map while keeping the timing")
+                "reduces the map while keeping the timing", nullptr, count)
                     .arg(groupedNumber(count))
                     .arg(tempoMapShape(bpmInOrder))
-                    .arg(perBar, 0, 'f', perBar < 10 ? 1 : 0);
+                    .arg(perBar, 'f', perBar < 10 ? 1 : 0);
             report.issues.append(issue);
         }
     }
@@ -440,36 +443,37 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 c.firstTick = qMin(c.firstTick, it.key());
             }
         }
-        auto counted = [](int n, const char *one, const char *many) {
-            return QStringLiteral("%1 %2").arg(n).arg(QLatin1String(n == 1 ? one : many));
-        };
+        // The counted parts of an editor-only finding, each a text with a count
+        // of its own ("3 controllers (1 bank select)"), listed with UiTextJoin.
         for (auto it = perTrack.constBegin(); it != perTrack.constEnd(); ++it) {
             const Counts &c = it.value();
-            QStringList parts;
+            UiText parts;
             if (c.sysEx > 0) {
-                parts << (c.resets > 0
-                    ? QStringLiteral("%1 SysEx (%2 - played from the start, every "
-                                     "channel becomes a piano)")
-                          .arg(c.sysEx)
-                          .arg(counted(c.resets, "GM/GS/XG reset", "GM/GS/XG resets"))
-                    : QStringLiteral("%1 SysEx").arg(c.sysEx));
+                parts = UiTextJoin::listed(parts, c.resets > 0
+                    ? UiText::translate("FfxivPlayabilityValidator",
+                          "%n SysEx (%1 - played from the start, every channel becomes a piano)", "editor-only events of a track", c.sysEx)
+                          .arg(UiText::translate("FfxivPlayabilityValidator", "%n GM/GS/XG reset(s)", "editor-only events of a track", c.resets))
+                    : UiText::translate("FfxivPlayabilityValidator", "%n SysEx", "editor-only events of a track", c.sysEx));
             }
             if (c.controllers > 0) {
-                const QString controllers = counted(c.controllers, "controller", "controllers");
-                parts << (c.bankSelects > 0
-                    ? QStringLiteral("%1 (%2)").arg(controllers,
-                          counted(c.bankSelects, "bank select", "bank selects"))
-                    : controllers);
+                parts = UiTextJoin::listed(parts, c.bankSelects > 0
+                    ? UiText::translate("FfxivPlayabilityValidator", "%n controller(s) (%1)", "editor-only events of a track", c.controllers)
+                          .arg(UiText::translate("FfxivPlayabilityValidator", "%n bank select(s)", "editor-only events of a track", c.bankSelects))
+                    : UiText::translate("FfxivPlayabilityValidator", "%n controller(s)", "editor-only events of a track", c.controllers));
             }
-            if (c.pitchBends > 0) parts << counted(c.pitchBends, "pitch bend", "pitch bends");
-            if (c.other > 0) parts << counted(c.other, "aftertouch event", "aftertouch events");
+            if (c.pitchBends > 0)
+                parts = UiTextJoin::listed(parts,
+                    UiText::translate("FfxivPlayabilityValidator", "%n pitch bend(s)", "editor-only events of a track", c.pitchBends));
+            if (c.other > 0)
+                parts = UiTextJoin::listed(parts,
+                    UiText::translate("FfxivPlayabilityValidator", "%n aftertouch event(s)", "editor-only events of a track", c.other));
             FfxivPlayabilityIssue issue;
             issue.type = FfxivPlayabilityIssue::Type::EditorOnlyEvents;
             issue.track = it.key();
             issue.tick = c.firstTick == INT_MAX ? 0 : c.firstTick;
-            issue.details = QStringLiteral(
+            issue.details = UiText::translate("FfxivPlayabilityValidator",
                 "%1 - FFXIV ignores them, the editor plays them; Fix X|V Channels "
-                "removes them").arg(parts.join(QStringLiteral(", ")));
+                "removes them").arg(parts);
             report.issues.append(issue);
         }
 
@@ -534,10 +538,16 @@ FfxivPlayabilityReport FfxivPlayabilityValidator::validate(
                 issue.type = FfxivPlayabilityIssue::Type::MidSongProgram;
                 issue.track = t;
                 issue.tick = tick;
-                issue.details = QStringLiteral(
+                // the GM name: English for the AI, translated in the dialog
+                // (an instrument definition's own name stays as written)
+                const QString englishName = MidiFile::gmInstrumentNameEnglish(after);
+                const UiText programName = englishName == GmNames::instrumentEnglish(after)
+                    ? UiText::translate(GmNames::context(), GmNames::instrumentSource(after))
+                    : UiText::verbatim(englishName);
+                issue.details = UiText::translate("FfxivPlayabilityValidator",
                     "Program change to %1 (%2) at tick %3 on CH%4 - the editor plays "
                     "it from here, in game the track name stays the instrument")
-                        .arg(MidiFile::gmInstrumentName(after)).arg(after)
+                        .arg(programName).arg(after)
                         .arg(tick).arg(ch);
                 report.issues.append(issue);
             }

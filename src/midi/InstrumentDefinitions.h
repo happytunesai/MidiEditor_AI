@@ -48,9 +48,18 @@ public:
     /**
      * @brief Gets the name for a program number (0-127)
      * @param program Program number
-     * @return The instrument name, or empty string if not defined
+     * @return The user's override or the loaded definition's name, else the
+     *         GM name in the interface language
      */
     QString instrumentName(int program) const;
+
+    /**
+     * @brief The user's override or the loaded definition's name only (not
+     *        translated - user data), or an empty string - no GM fallback.
+     *        MidiFile::instrumentNameEnglish() falls back to the English GM
+     *        name with it (Phase 54).
+     */
+    QString customInstrumentName(int program) const;
 
     /**
      * @brief Sets a custom name for a program number

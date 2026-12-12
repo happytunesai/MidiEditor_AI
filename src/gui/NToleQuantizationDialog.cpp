@@ -47,7 +47,7 @@ NToleQuantizationDialog::NToleQuantizationDialog(QWidget *parent)
         } else if (i == 2) {
             text = tr("Quarter note");
         } else {
-            text = QString::number((int) qPow(2, i)) + tr("th note");
+            text = tr("%1th note").arg((int) qPow(2, i));
         }
 
         ntoleBeat->addItem(text);

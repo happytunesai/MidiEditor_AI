@@ -1,0 +1,554 @@
+{
+  "language": "fr",
+  "page": "ffxiv-playability.html",
+  "segments": [
+    {
+      "source": "Check FFXIV Playability | MidiEditor AI Manual",
+      "translation": "Vérifier la jouabilité FFXIV | Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "A file can look perfect in the editor and still lose notes in game. <b>Check FFXIV Playability</b> reads it by the rules of a bard performance, lists everything that would go wrong, and offers the repair that matches each kind of finding - without leaving the window.",
+      "translation": "Un fichier peut sembler parfait dans l'éditeur et pourtant perdre des notes dans le jeu. <b>Vérifier la jouabilité FFXIV</b> le lit selon les règles d'une performance de barde, liste tout ce qui irait de travers et propose la réparation adaptée à chaque type de constat - sans quitter la fenêtre.",
+      "context": "p",
+      "hints": {
+        "Check FFXIV Playability": [
+          "Vérifier la jouabilité FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "What it is, and how to open it",
+      "translation": "Ce que c'est et comment l'ouvrir",
+      "context": "h2"
+    },
+    {
+      "source": "It is a workbench rather than a report: every finding is clickable, the repairs that match what was found sit in the same window, and the list re-checks itself after every change you make. Like the channel fixer it is deterministic and works offline - the AI is optional.",
+      "translation": "C'est un atelier plutôt qu'un rapport&nbsp;: chaque constat est cliquable, les réparations adaptées à ce qui a été trouvé se trouvent dans la même fenêtre, et la liste se revérifie d'elle-même après chaque modification. Comme le correcteur de canaux, il est déterministe et fonctionne hors ligne - l'IA est facultative.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/ffxiv_check.png\" alt=\"Check FFXIV Playability\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; Check FFXIV Playability&hellip;</b>. The button sits next to <b>Fix X|V Channels</b> and the drum split. The window is modeless, so the editor stays fully usable while it is open, and it belongs to one tab - switching documents closes it.",
+      "translation": "&#x1F4A1; <b>Où le trouver&nbsp;:</b> bouton de la barre d'outils <img src=\"tools/ffxiv_check.png\" alt=\"Check FFXIV Playability\" style=\"height:1.1em;vertical-align:middle;\"> ou menu <b>Outils &rarr; Vérifier la jouabilité FFXIV&hellip;</b>. Le bouton se trouve à côté de <b>Corriger les canaux X|V</b> et de la séparation de batterie. La fenêtre est non modale&nbsp;: l'éditeur reste entièrement utilisable tant qu'elle est ouverte, et elle appartient à un seul onglet - changer de document la ferme.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Outils"
+        ],
+        "Check FFXIV Playability": [
+          "Vérifier la jouabilité FFXIV"
+        ],
+        "Fix X|V Channels": [
+          "Corriger les canaux X|V"
+        ]
+      }
+    },
+    {
+      "source": "The Check FFXIV Playability window over the piano roll: the row of checks, the summary line, and the findings tree grouped by type",
+      "translation": "La fenêtre Vérifier la jouabilité FFXIV au-dessus du piano roll&nbsp;: la rangée de vérifications, la ligne de synthèse et l'arbre des constats groupés par type",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The workbench on a real arrangement - checks across the top, findings grouped below, the matching repairs offered underneath.",
+      "translation": "L'atelier sur un vrai arrangement - vérifications en haut, constats groupés en dessous, réparations adaptées proposées plus bas.",
+      "context": "p"
+    },
+    {
+      "source": "The in-game rules the checks encode",
+      "translation": "Les règles du jeu que les vérifications traduisent",
+      "context": "h2"
+    },
+    {
+      "source": "The checks are not generic MIDI hygiene. They follow how a bard performance actually behaves:",
+      "translation": "Les vérifications ne sont pas de l'hygiène MIDI générique. Elles suivent le comportement réel d'une performance de barde&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>A performer plays one note at a time.</b> One track is one performer, so anything that asks a track to sound two notes at once is something the game has to resolve on its own.",
+      "translation": "<b>Un interprète joue une note à la fois.</b> Une piste correspond à un interprète&nbsp;: tout ce qui demande à une piste de faire sonner deux notes à la fois, c'est le jeu qui doit le résoudre lui-même.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Only notes starting on the same tick collide.</b> A held note that later notes overlap is not a clash you can hear at playing speed, so overlaps of that kind are deliberately left alone.",
+      "translation": "<b>Seules les notes qui démarrent sur le même tick entrent en collision.</b> Une note tenue que des notes ultérieures chevauchent n'est pas un conflit audible à la vitesse de jeu&nbsp;; les chevauchements de ce type sont donc volontairement laissés de côté.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Guitars work per channel.</b> The five electric guitar variants share a track and switch by channel, so two guitar notes on <i>different</i> channels are a variant switch, not a chord.",
+      "translation": "<b>Les guitares fonctionnent par canal.</b> Les cinq variantes de guitare électrique partagent une piste et changent par canal&nbsp;: deux notes de guitare sur des canaux <i>différents</i> sont donc un changement de variante, pas un accord.",
+      "context": "li"
+    },
+    {
+      "source": "<b>The track name selects the instrument.</b> Program changes only make the editor's SoundFont playback faithful; in game the name decides. That is why track names are validated and program changes are not - a name/program mismatch is the <a href=\"ffxiv-channel-fixer.html\">channel fixer</a>'s business.",
+      "translation": "<b>Le nom de la piste choisit l'instrument.</b> Les changements de programme ne servent qu'à rendre fidèle la lecture SoundFont de l'éditeur&nbsp;; dans le jeu, c'est le nom qui décide. C'est pourquoi les noms de piste sont validés et les changements de programme ne le sont pas - un désaccord entre nom et programme relève du <a href=\"ffxiv-channel-fixer.html\">correcteur de canaux</a>.",
+      "context": "li"
+    },
+    {
+      "source": "The checks",
+      "translation": "Les vérifications",
+      "context": "h2"
+    },
+    {
+      "source": "Every check is a checkbox in the row at the top of the window, and all of them start ticked. <b>Run checks</b> re-runs with the current selection, so a single aspect can be looked at in isolation. The headline case: untick <b>Chords</b> so that hundreds of deliberate chords stop burying the handful of stacked duplicates - the two are separate boxes precisely because they mean opposite things.",
+      "translation": "Chaque vérification est une case à cocher dans la rangée en haut de la fenêtre, et toutes commencent cochées. <b>Lancer les vérifications</b> relance avec la sélection actuelle, ce qui permet d'examiner un seul aspect isolément. Le cas typique&nbsp;: décochez <b>Accords</b> pour que des centaines d'accords voulus cessent d'enterrer les quelques doublons superposés - ce sont deux cases séparées précisément parce qu'elles signifient des choses opposées.",
+      "context": "p",
+      "hints": {
+        "Run checks": [
+          "Lancer les vérifications"
+        ],
+        "Chords": [
+          "Accords"
+        ]
+      }
+    },
+    {
+      "source": "Checkbox",
+      "translation": "Case à cocher",
+      "context": "th"
+    },
+    {
+      "source": "Group in the list",
+      "translation": "Groupe dans la liste",
+      "context": "th"
+    },
+    {
+      "source": "What it finds, and why it matters",
+      "translation": "Ce qu'elle trouve, et pourquoi c'est important",
+      "context": "th"
+    },
+    {
+      "source": "Chords",
+      "translation": "Accords",
+      "context": "td>b",
+      "hints": {
+        "Chords": [
+          "Accords"
+        ]
+      }
+    },
+    {
+      "source": "Simultaneous notes",
+      "translation": "Notes simultanées",
+      "context": "td"
+    },
+    {
+      "source": "Two or more <i>different</i> pitches starting on the same tick on one performer. The game rolls them as a fast arpeggio instead of a chord. Often a deliberate arranging decision, which is why it has its own switch. On guitar tracks only same-channel groups count.",
+      "translation": "Deux hauteurs <i>différentes</i> ou plus qui démarrent sur le même tick chez un même interprète. Le jeu les joue comme un arpège rapide au lieu d'un accord. C'est souvent une décision d'arrangement voulue, d'où son propre interrupteur. Sur les pistes de guitare, seuls les groupes d'un même canal comptent.",
+      "context": "td"
+    },
+    {
+      "source": "Stacked notes",
+      "translation": "Notes superposées",
+      "context": "td>b",
+      "hints": {
+        "Stacked notes": [
+          "Notes superposées"
+        ]
+      }
+    },
+    {
+      "source": "Stacked duplicates",
+      "translation": "Doublons superposés",
+      "context": "td"
+    },
+    {
+      "source": "The <i>same</i> pitch starting twice on the same tick - the classic hand-arranging slip. The copies sit exactly on top of each other in the editor, so they are easy to overlook; the game plays the note once and the duplicate is wasted.",
+      "translation": "La <i>même</i> hauteur qui démarre deux fois sur le même tick - le faux pas classique de l'arrangement à la main. Les copies sont exactement l'une sur l'autre dans l'éditeur, on les oublie donc facilement&nbsp;; le jeu joue la note une seule fois et le doublon est perdu.",
+      "context": "td"
+    },
+    {
+      "source": "Notes outside C3-C6",
+      "translation": "Notes hors C3-C6",
+      "context": "td"
+    },
+    {
+      "source": "Notes below C3 or above C6 (MIDI 48-84), outside the bard's playable range.",
+      "translation": "Notes en dessous de C3 ou au-dessus de C6 (MIDI 48-84), hors de la plage jouable par le barde.",
+      "context": "td"
+    },
+    {
+      "source": "Track names",
+      "translation": "Noms de piste",
+      "context": "td>b, td",
+      "hints": {
+        "Track names": [
+          "Noms de piste"
+        ]
+      }
+    },
+    {
+      "source": "Names matching no FFXIV instrument. Since the name is what selects the instrument in game, this is the naming check that matters. Octave suffixes such as <code>+1</code> are ignored, and only tracks that actually contain notes are checked - a silent track occupies no performer, so its name is irrelevant.",
+      "translation": "Noms qui ne correspondent à aucun instrument FFXIV. Comme le nom est ce qui choisit l'instrument dans le jeu, c'est la vérification de nommage qui compte. Les suffixes d'octave comme <code>+1</code> sont ignorés, et seules les pistes qui contiennent réellement des notes sont vérifiées - une piste silencieuse n'occupe aucun interprète, son nom n'a donc pas d'importance.",
+      "context": "td"
+    },
+    {
+      "source": "Channel spread - editor playback only",
+      "translation": "Répartition des canaux - lecture dans l'éditeur uniquement",
+      "context": "td"
+    },
+    {
+      "source": "An instrument-named track (guitars excepted) whose notes sit on several channels. In game the track name still decides; in the editor's SoundFont preview those notes play as different instruments. The <a href=\"ffxiv-channel-fixer.html\">channel fixer</a> is the repair.",
+      "translation": "Une piste nommée d'après un instrument (guitares exceptées) dont les notes se trouvent sur plusieurs canaux. Dans le jeu, le nom de la piste décide toujours&nbsp;; dans l'aperçu SoundFont de l'éditeur, ces notes sont jouées par des instruments différents. Le <a href=\"ffxiv-channel-fixer.html\">correcteur de canaux</a> est la réparation.",
+      "context": "td"
+    },
+    {
+      "source": "Empty tracks",
+      "translation": "Pistes vides",
+      "context": "td>b",
+      "hints": {
+        "Empty tracks": [
+          "Pistes vides"
+        ]
+      }
+    },
+    {
+      "source": "Empty instrument tracks",
+      "translation": "Pistes d'instrument vides",
+      "context": "td"
+    },
+    {
+      "source": "Tracks named like an instrument but holding no notes. Informational - usually a leftover from experimenting that still occupies one of the eight performer slots.",
+      "translation": "Pistes nommées comme un instrument mais sans aucune note. À titre d'information - généralement un reste d'expérimentation qui occupe quand même l'un des huit emplacements d'interprète.",
+      "context": "td"
+    },
+    {
+      "source": "Tempo map",
+      "translation": "Carte des tempos",
+      "context": "td>b, td",
+      "hints": {
+        "Tempo map": [
+          "Carte des tempos"
+        ]
+      }
+    },
+    {
+      "source": "A tempo map dense enough that its size is a property of the export rather than of the music - a tempo ramp drawn in a DAW arrives as one tempo event every few ticks. The check speaks up when the file carries more than 500 tempo events whatever its length, or at least 64 of them averaging more than four per bar, so a hand-written accelerando of a handful of events stays quiet. The finding names the event count, the shape behind it - either one tempo repeated over and over, or a continuous ramp up or down or dense automation together with the number of distinct tempo values in the map - and how many events there are per bar. Both the editor and the game read every one of them, so a heavy map costs time on every playback start and every edit. It is a finding about the whole file rather than about one track, so clicking it moves the cursor and selects nothing. <a href=\"tempo-conversion.html#thin-tempo-map\">Thin Tempo Map</a> is the repair.",
+      "translation": "Une carte des tempos assez dense pour que sa taille tienne à l'export plutôt qu'à la musique - une rampe de tempo dessinée dans une DAW arrive sous la forme d'un événement de tempo tous les quelques ticks. La vérification se manifeste quand le fichier contient plus de 500 événements de tempo quelle que soit sa longueur, ou au moins 64 d'entre eux avec une moyenne de plus de quatre par mesure&nbsp;; un accelerando écrit à la main avec une poignée d'événements reste donc silencieux. Le constat indique le nombre d'événements, la forme qui se cache derrière - soit un même tempo répété à l'infini, soit une rampe continue montante ou descendante, soit une automation dense - avec le nombre de valeurs de tempo distinctes dans la carte, et le nombre d'événements par mesure. L'éditeur comme le jeu lisent chacun d'eux, si bien qu'une carte lourde coûte du temps à chaque démarrage de lecture et à chaque modification. C'est un constat sur le fichier entier et non sur une piste&nbsp;; un clic dessus déplace le curseur et ne sélectionne rien. <a href=\"tempo-conversion.html#thin-tempo-map\">Alléger la carte des tempos</a> est la réparation.",
+      "context": "td"
+    },
+    {
+      "source": "Editor-only events",
+      "translation": "Événements propres à l'éditeur",
+      "context": "td>b",
+      "hints": {
+        "Editor-only events": [
+          "Événements propres à l'éditeur"
+        ]
+      }
+    },
+    {
+      "source": "Events FFXIV ignores - editor playback only &middot; Mid-song program changes - editor playback only",
+      "translation": "Événements ignorés par FFXIV - lecture dans l'éditeur uniquement &middot; Changements de programme en cours de morceau - lecture dans l'éditeur uniquement",
+      "context": "td"
+    },
+    {
+      "source": "Two kinds of findings that change how the song sounds in the editor but not in game, and only in files with at least one track that is named after an FFXIV instrument and has notes. <b>Events FFXIV ignores</b> lists, per track, its controllers (bank selects named), pitch bends, aftertouch and SysEx messages. The editor plays them, the game does not, so the preview drifts away from what the bards play. A GM, GS or XG reset among the SysEx messages is the worst of them: played from the start of the song it switches every channel to piano, while playback started further in sounds right. <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> removes all of them. <b>Mid-song program changes</b> lists program changes after the first note of a channel that is no guitar channel and not the drum channel, when they change the instrument: the editor plays the new sound from there, in game the track name stays the instrument. The fixer keeps them, because they may be there on purpose - the finding says where they are.",
+      "translation": "Deux types de constats qui changent la sonorité du morceau dans l'éditeur mais pas dans le jeu, et seulement dans les fichiers qui ont au moins une piste nommée d'après un instrument FFXIV et contenant des notes. <b>Événements ignorés par FFXIV</b> liste, par piste, ses contrôleurs (bank selects nommés), pitch bends, aftertouch et messages SysEx. L'éditeur les joue, le jeu non&nbsp;: l'aperçu s'éloigne donc de ce que jouent les bardes. Une réinitialisation GM, GS ou XG parmi les messages SysEx est le pire cas&nbsp;: jouée depuis le début du morceau, elle fait passer tous les canaux en piano, alors qu'une lecture démarrée plus loin sonne juste. <a href=\"ffxiv-channel-fixer.html\">Corriger les canaux X|V</a> les supprime tous. <b>Changements de programme en cours de morceau</b> liste les changements de programme situés après la première note d'un canal qui n'est ni un canal de guitare ni le canal de batterie, quand ils changent l'instrument&nbsp;: l'éditeur joue le nouveau son à partir de là, alors que dans le jeu le nom de la piste reste l'instrument. Le correcteur les conserve, car ils peuvent être là volontairement - le constat indique où ils se trouvent.",
+      "context": "td"
+    },
+    {
+      "source": "Voice limit",
+      "translation": "Limite de voix",
+      "context": "td>b",
+      "hints": {
+        "Voice limit": [
+          "Limite de voix"
+        ]
+      }
+    },
+    {
+      "source": "Voice limit &middot; Note-rate hotspots",
+      "translation": "Limite de voix &middot; Points chauds de débit de notes",
+      "context": "td"
+    },
+    {
+      "source": "The raw voice peak against the 16-voice ceiling together with the number of overflow ranges, plus per-channel passages above 14 notes per second. See the <a href=\"ffxiv-voice-limiter.html\">FFXIV Voice Limiter</a> for what those ceilings mean and <a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a> for the repair.",
+      "translation": "Le pic brut de voix par rapport au plafond de 16 voix, avec le nombre de plages de dépassement, ainsi que les passages par canal au-dessus de 14 notes par seconde. Voir le <a href=\"ffxiv-voice-limiter.html\">Limiteur de voix FFXIV</a> pour ce que signifient ces plafonds et <a href=\"auto-fit-voice-load.html\">Auto-Fit de la charge de voix</a> pour la réparation.",
+      "context": "td"
+    },
+    {
+      "source": "Reading the list",
+      "translation": "Lire la liste",
+      "context": "h2"
+    },
+    {
+      "source": "The line above the tree counts what was found - findings, notes checked, tracks checked - or reports that the file is playable when the selected checks turn up nothing. Below it the findings are grouped by type, worst first, each group with its own count. Groups of more than twenty findings start collapsed so a broken file does not open as a wall of text; <b>Expand all</b> and <b>Collapse all</b> in the right-click menu switch that at any time.",
+      "translation": "La ligne au-dessus de l'arbre compte ce qui a été trouvé - constats, notes vérifiées, pistes vérifiées - ou indique que le fichier est jouable quand les vérifications choisies ne donnent rien. En dessous, les constats sont groupés par type, les pires en premier, chaque groupe avec son propre nombre. Les groupes de plus de vingt constats démarrent repliés pour qu'un fichier défectueux ne s'ouvre pas comme un mur de texte&nbsp;; <b>Tout développer</b> et <b>Tout réduire</b> dans le menu contextuel permettent de changer cela à tout moment.",
+      "context": "p",
+      "hints": {
+        "Expand all": [
+          "Tout développer"
+        ],
+        "Collapse all": [
+          "Tout réduire"
+        ]
+      }
+    },
+    {
+      "source": "<b>Click a finding</b> to select its notes in the editor and move the cursor to its tick. Findings that have no notes of their own - a rejected track name, an empty track - only move the cursor.",
+      "translation": "<b>Cliquez sur un constat</b> pour sélectionner ses notes dans l'éditeur et déplacer le curseur à son tick. Les constats qui n'ont pas de notes propres - un nom de piste rejeté, une piste vide - ne font que déplacer le curseur.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Click a group row</b> to select the union of everything under it, so one click on <b>Stacked duplicates</b> shows every duplicate in the file at once.",
+      "translation": "<b>Cliquez sur une ligne de groupe</b> pour sélectionner l'union de tout ce qu'elle contient&nbsp;: un clic sur <b>Doublons superposés</b> montre d'un coup tous les doublons du fichier.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Double-click a finding</b> to jump to it: the piano roll scrolls to the spot - sideways to the bar and, for a note finding, up or down to the note itself - and only the affected track stays visible, so the finding is not buried under seven other tracks' notes. The previous track visibility comes back when the window closes, and while only one track is shown the eye in the <b>Tracks</b> panel brings any track back with one click - <b>Show all tracks</b> brings back the whole set - without leaving anything in the undo history. Clicking a finding on another track moves the single-track view along with it, so the notes you just selected are always the ones you can see.",
+      "translation": "<b>Double-cliquez sur un constat</b> pour y aller&nbsp;: le piano roll défile jusqu'à l'endroit - latéralement jusqu'à la mesure et, pour un constat de note, vers le haut ou le bas jusqu'à la note elle-même - et seule la piste concernée reste visible, afin que le constat ne soit pas noyé sous les notes de sept autres pistes. La visibilité précédente des pistes revient à la fermeture de la fenêtre, et tant qu'une seule piste est affichée, l'œil du panneau <b>Pistes</b> ramène n'importe quelle piste d'un clic - <b>Afficher toutes les pistes</b> ramène l'ensemble - sans rien laisser dans l'historique d'annulation. Cliquer sur un constat d'une autre piste déplace la vue d'une seule piste avec lui, de sorte que les notes que vous venez de sélectionner sont toujours celles que vous voyez.",
+      "context": "li",
+      "hints": {
+        "Tracks": [
+          "Pistes"
+        ],
+        "Show all tracks": [
+          "Afficher toutes les pistes"
+        ]
+      }
+    },
+    {
+      "source": "<b>Ctrl</b> and <b>Shift</b> pick several findings at once, group rows included. That selection is what the delete button and the right-click menu act on.",
+      "translation": "<b>Ctrl</b> et <b>Maj</b> permettent de choisir plusieurs constats à la fois, lignes de groupe comprises. Cette sélection est celle sur laquelle agissent le bouton de suppression et le menu contextuel.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Select all offending notes</b> hands the complete set over to the editor as a normal selection, ready for any editor operation.",
+      "translation": "<b>Sélectionner toutes les notes fautives</b> remet l'ensemble complet à l'éditeur comme une sélection normale, prête pour n'importe quelle opération de l'éditeur.",
+      "context": "li",
+      "hints": {
+        "Select all offending notes": [
+          "Sélectionner toutes les notes fautives"
+        ]
+      }
+    },
+    {
+      "source": "A full playability pass: running the checks, clicking findings to select their notes, double-clicking to focus the affected track, and deleting the stacked duplicates",
+      "translation": "Une passe complète de jouabilité&nbsp;: lancement des vérifications, clic sur des constats pour sélectionner leurs notes, double-clic pour cibler la piste concernée, et suppression des doublons superposés",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/ffxiv-playability_workflow.webm\">Download the clip</a>.",
+      "translation": "Désolé, votre navigateur ne prend pas en charge la vidéo intégrée. <a href=\"screenshots/ffxiv-playability_workflow.webm\">Télécharger le clip</a>.",
+      "context": "video"
+    },
+    {
+      "source": "A complete pass: run the checks, click a finding to select its notes and move the cursor, double-click to show only that track, then select the stacked duplicates and delete them in one step.",
+      "translation": "Une passe complète&nbsp;: lancez les vérifications, cliquez sur un constat pour sélectionner ses notes et déplacer le curseur, double-cliquez pour n'afficher que cette piste, puis sélectionnez les doublons superposés et supprimez-les en une seule étape.",
+      "context": "p"
+    },
+    {
+      "source": "Repairing from the window",
+      "translation": "Réparer depuis la fenêtre",
+      "context": "h2"
+    },
+    {
+      "source": "The buttons at the bottom offer only the repairs that match what was actually found, so the row stays a set of tools rather than a console of dead buttons:",
+      "translation": "Les boutons en bas ne proposent que les réparations adaptées à ce qui a réellement été trouvé&nbsp;: la rangée reste un jeu d'outils plutôt qu'une console de boutons inutiles&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Appears when",
+      "translation": "Apparaît quand",
+      "context": "th"
+    },
+    {
+      "source": "Delete colliding notes",
+      "translation": "Supprimer les notes en collision",
+      "context": "td>b",
+      "hints": {
+        "Delete colliding notes": [
+          "Supprimer les notes en collision"
+        ]
+      }
+    },
+    {
+      "source": "Simultaneous notes or stacked duplicates were found",
+      "translation": "Des notes simultanées ou des doublons superposés ont été trouvés",
+      "context": "td"
+    },
+    {
+      "source": "Removes the surplus notes of every collision in one undo step. A chord keeps its highest note, a duplicate keeps one copy - the louder one, and of two equally loud copies the longer one.",
+      "translation": "Supprime les notes en trop de chaque collision en une seule étape d'annulation. Un accord garde sa note la plus haute, un doublon garde une copie - la plus forte, et entre deux copies de même force, la plus longue.",
+      "context": "td"
+    },
+    {
+      "source": "Channel Fixer",
+      "translation": "Correcteur de canaux",
+      "context": "td>b",
+      "hints": {
+        "Channel Fixer": [
+          "Correcteur de canaux"
+        ]
+      }
+    },
+    {
+      "source": "Channel-spread findings or events FFXIV ignores exist",
+      "translation": "Il existe des constats de répartition des canaux ou des événements ignorés par FFXIV",
+      "context": "td"
+    },
+    {
+      "source": "Runs <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> to re-sync the channels and programs of the tracks it recognises as FFXIV instruments. A rejected <b>track name</b> is not repaired for you - the fixer works from the names it recognises and cannot invent one, so rename the track to an FFXIV instrument name yourself; the finding then disappears on the next check.",
+      "translation": "Lance <a href=\"ffxiv-channel-fixer.html\">Corriger les canaux X|V</a> pour resynchroniser les canaux et les programmes des pistes qu'il reconnaît comme des instruments FFXIV. Un <b>nom de piste</b> rejeté n'est pas réparé à votre place - le correcteur travaille à partir des noms qu'il reconnaît et ne peut pas en inventer un&nbsp;: renommez vous-même la piste avec un nom d'instrument FFXIV&nbsp;; le constat disparaît alors à la vérification suivante.",
+      "context": "td"
+    },
+    {
+      "source": "Auto-Fit&hellip;",
+      "translation": "Auto-Fit&hellip;",
+      "context": "td>b",
+      "hints": {
+        "Auto-Fit": [
+          "Auto-Fit"
+        ]
+      }
+    },
+    {
+      "source": "Voice-limit or note-rate findings exist",
+      "translation": "Il existe des constats de limite de voix ou de débit de notes",
+      "context": "td"
+    },
+    {
+      "source": "Opens <a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a> to thin the overloaded passages.",
+      "translation": "Ouvre <a href=\"auto-fit-voice-load.html\">Auto-Fit de la charge de voix</a> pour alléger les passages surchargés.",
+      "context": "td"
+    },
+    {
+      "source": "Thin Tempo Map&hellip;",
+      "translation": "Alléger la carte des tempos&hellip;",
+      "context": "td>b",
+      "hints": {
+        "Thin Tempo Map": [
+          "Alléger la carte des tempos"
+        ]
+      }
+    },
+    {
+      "source": "A tempo-map finding exists",
+      "translation": "Il existe un constat de carte des tempos",
+      "context": "td"
+    },
+    {
+      "source": "Opens <a href=\"tempo-conversion.html#thin-tempo-map\">Thin Tempo Map</a>, where you pick how far the timing may move and see how many tempo events would survive before anything is changed. The button opens that dialog rather than thinning straight away, because the millisecond setting is a real decision; once you thin, the checks re-run by themselves and the finding goes.",
+      "translation": "Ouvre <a href=\"tempo-conversion.html#thin-tempo-map\">Alléger la carte des tempos</a>, où vous choisissez de combien le timing peut bouger et voyez combien d'événements de tempo survivraient avant que quoi que ce soit ne soit modifié. Le bouton ouvre cette boîte de dialogue au lieu d'alléger directement, car le réglage en millisecondes est une vraie décision&nbsp;; une fois l'allègement fait, les vérifications se relancent d'elles-mêmes et le constat disparaît.",
+      "context": "td"
+    },
+    {
+      "source": "The FFXIV Playability Check with the Tempo map check in the top row and its finding naming 12,871 events, dense automation, 26 distinct tempos and about 81 events per bar, with the Thin Tempo Map button below",
+      "translation": "La vérification de jouabilité FFXIV avec la vérification Carte des tempos dans la rangée du haut et son constat indiquant 12 871 événements, une automation dense, 26 tempos distincts et environ 81 événements par mesure, avec le bouton Alléger la carte des tempos en dessous",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Tempo map check names the event count, the shape and the per-bar figure - and Thin Tempo Map... waits right below as its repair.",
+      "translation": "La vérification Carte des tempos indique le nombre d'événements, la forme et le chiffre par mesure - et Alléger la carte des tempos... attend juste en dessous comme réparation.",
+      "context": "p"
+    },
+    {
+      "source": "The delete button follows your selection in the tree. With nothing selected it reads <b>Delete colliding notes</b> and treats every collision in the file. Select findings - individually, as a Ctrl or Shift range, or by clicking a group row - and it becomes <b>Delete selected (N notes)</b> and removes exactly those surplus notes. That is how the stacked duplicates get cleaned out while the chords stay untouched. A selection that contains no collisions at all, say a handful of out-of-range notes, leaves the button disabled and reading <b>Delete selected (nothing to delete)</b> instead of quietly doing nothing.",
+      "translation": "Le bouton de suppression suit votre sélection dans l'arbre. Sans sélection, il affiche <b>Supprimer les notes en collision</b> et traite toutes les collisions du fichier. Sélectionnez des constats - un par un, en plage avec Ctrl ou Maj, ou en cliquant sur une ligne de groupe - et il devient <b>Supprimer la sélection (N notes)</b> et supprime exactement ces notes en trop. C'est ainsi qu'on nettoie les doublons superposés tout en laissant les accords intacts. Une sélection qui ne contient aucune collision, par exemple une poignée de notes hors plage, laisse le bouton désactivé avec l'inscription <b>Supprimer la sélection (rien à supprimer)</b> au lieu de ne rien faire discrètement.",
+      "context": "p",
+      "hints": {
+        "Delete colliding notes": [
+          "Supprimer les notes en collision"
+        ],
+        "Delete selected (nothing to delete)": [
+          "Supprimer la sélection (rien à supprimer)"
+        ]
+      }
+    },
+    {
+      "source": "The same two actions - <b>Select these notes in editor</b> and <b>Delete surplus notes of selected</b>, with its own count - also sit in the tree's right-click menu, next to expand and collapse.",
+      "translation": "Les deux mêmes actions - <b>Sélectionner ces notes dans l'éditeur</b> et <b>Supprimer les notes en trop de la sélection</b>, avec son propre nombre - figurent aussi dans le menu contextuel de l'arbre, à côté de développer et réduire.",
+      "context": "p",
+      "hints": {
+        "Select these notes in editor": [
+          "Sélectionner ces notes dans l'éditeur"
+        ]
+      }
+    },
+    {
+      "source": "The findings tree with the Stacked duplicates group selected and the button reading Delete selected with the note count",
+      "translation": "L'arbre des constats avec le groupe Doublons superposés sélectionné et le bouton affichant Supprimer la sélection avec le nombre de notes",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Select a whole group - here the stacked duplicates - and the delete button scopes itself to exactly those notes.",
+      "translation": "Sélectionnez un groupe entier - ici les doublons superposés - et le bouton de suppression se limite exactement à ces notes.",
+      "context": "p"
+    },
+    {
+      "source": "Whatever you do, the window stays open and re-checks after every change - your own edits included - so a repair's effect shows up immediately as findings disappearing from the list. Each delete is a single undo step, so <b>Ctrl+Z</b> brings the notes back and the list follows.",
+      "translation": "Quoi que vous fassiez, la fenêtre reste ouverte et revérifie après chaque modification - les vôtres comprises - si bien que l'effet d'une réparation se voit tout de suite dans les constats qui disparaissent de la liste. Chaque suppression est une seule étape d'annulation&nbsp;: <b>Ctrl+Z</b> ramène les notes et la liste suit.",
+      "context": "p"
+    },
+    {
+      "source": "Analyze with MidiPilot",
+      "translation": "Analyser avec MidiPilot",
+      "context": "h2"
+    },
+    {
+      "source": "When MidiPilot has an AI provider set up, <b>Analyze with MidiPilot</b> sends the findings to the AI and shows its answer in a pane inside the window: a short, prioritized verdict on what must be fixed before playing in game, what is cosmetic, and in which order to work through it, with the matching tools named. The request goes through the normal chat, so the panel opens alongside and keeps the conversation. Without a configured provider the button is simply not there.",
+      "translation": "Quand MidiPilot a un fournisseur d'IA configuré, <b>Analyser avec MidiPilot</b> envoie les constats à l'IA et affiche sa réponse dans un volet de la fenêtre&nbsp;: un verdict court et hiérarchisé sur ce qui doit être corrigé avant de jouer dans le jeu, ce qui est cosmétique, et dans quel ordre s'y prendre, avec les outils adaptés nommés. La requête passe par le chat normal, si bien que le panneau s'ouvre à côté et garde la conversation. Sans fournisseur configuré, le bouton n'existe tout simplement pas.",
+      "context": "p",
+      "hints": {
+        "Analyze with MidiPilot": [
+          "Analyser avec MidiPilot"
+        ]
+      }
+    },
+    {
+      "source": "The workbench after Analyze with MidiPilot: the AI assessment shown in the pane between the findings tree and the button row",
+      "translation": "L'atelier après Analyser avec MidiPilot&nbsp;: l'évaluation de l'IA affichée dans le volet entre l'arbre des constats et la rangée de boutons",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "After Analyze with MidiPilot the assessment appears right in the window, prioritised and tied to the findings above it.",
+      "translation": "Après Analyser avec MidiPilot, l'évaluation apparaît directement dans la fenêtre, hiérarchisée et liée aux constats qui se trouvent au-dessus.",
+      "context": "p"
+    },
+    {
+      "source": "The same check as an AI tool",
+      "translation": "La même vérification comme outil d'IA",
+      "context": "h2"
+    },
+    {
+      "source": "With FFXIV mode enabled, MidiPilot and any connected <a href=\"mcp-server.html\">MCP</a> client can run the same engine through the <b>validate_ffxiv</b> tool, so an arrangement built by the AI is held to the same standard as one built by hand. The tool reports the four in-game rules - notes starting on the same tick, stacked duplicates, range and track names, all four or only the ones asked for - and it tells stacked duplicates from chords rather than lumping them together. The <b>delete_ffxiv_collisions</b> tool is the <b>Delete colliding notes</b> button for the AI: the same findings and the same rule for which note stays, stacked duplicates by default and chords only on request, optionally for one track or a stretch of the song, in one undo step. Every finding comes with its tick, so the agent can navigate to a problem instead of describing it vaguely, and when a track name is rejected the answer quotes the legal instrument spellings, which is what turns \"that name is wrong\" into a fix.",
+      "translation": "Avec le mode FFXIV activé, MidiPilot et tout client <a href=\"mcp-server.html\">MCP</a> connecté peuvent exécuter le même moteur via l'outil <b>validate_ffxiv</b>, de sorte qu'un arrangement construit par l'IA est soumis au même niveau d'exigence qu'un arrangement fait à la main. L'outil rapporte les quatre règles du jeu - notes démarrant sur le même tick, doublons superposés, plage et noms de piste, les quatre ou seulement celles demandées - et il distingue les doublons superposés des accords au lieu de les confondre. L'outil <b>delete_ffxiv_collisions</b> est le bouton <b>Supprimer les notes en collision</b> pour l'IA&nbsp;: les mêmes constats et la même règle pour savoir quelle note reste, doublons superposés par défaut et accords seulement sur demande, éventuellement pour une piste ou un passage du morceau, en une seule étape d'annulation. Chaque constat est accompagné de son tick, de sorte que l'agent peut naviguer jusqu'à un problème au lieu de le décrire vaguement, et quand un nom de piste est rejeté, la réponse cite les graphies légales des instruments, ce qui transforme &laquo;&nbsp;ce nom est faux&nbsp;&raquo; en une correction.",
+      "context": "p",
+      "hints": {
+        "Delete colliding notes": [
+          "Supprimer les notes en collision"
+        ]
+      }
+    },
+    {
+      "source": "The editor-only checks stay in the window: channel spread, empty tracks, the editor-only events and the voice-limit figures are about the editor and about arranging comfort, not about whether the game can play the file, so they never flip the tool's verdict. When the file holds events FFXIV ignores, the answer counts them in <code>eventsFfxivIgnores</code> - SysEx included, which the AI cannot see otherwise - so it knows to run the channel fixer. The AI reaches the voice figures through <code>analyze_voice_load</code> instead - see the <a href=\"ffxiv-voice-limiter.html#ai-tool\">Voice Limiter's AI tools</a>.",
+      "translation": "Les vérifications propres à l'éditeur restent dans la fenêtre&nbsp;: répartition des canaux, pistes vides, événements propres à l'éditeur et chiffres de limite de voix concernent l'éditeur et le confort d'arrangement, pas la capacité du jeu à jouer le fichier, et ne font donc jamais basculer le verdict de l'outil. Quand le fichier contient des événements ignorés par FFXIV, la réponse les compte dans <code>eventsFfxivIgnores</code> - SysEx compris, que l'IA ne peut voir autrement - pour qu'elle sache lancer le correcteur de canaux. L'IA atteint les chiffres de voix par <code>analyze_voice_load</code> à la place - voir les <a href=\"ffxiv-voice-limiter.html#ai-tool\">outils IA du Limiteur de voix</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Fix X|V Channels - the channel, program and naming setup this check assumes",
+      "translation": "Corriger les canaux X|V - la configuration des canaux, des programmes et des noms que cette vérification suppose",
+      "context": "li>a"
+    },
+    {
+      "source": "Auto-Fit Voice Load - thins the passages the voice-limit findings point at",
+      "translation": "Auto-Fit de la charge de voix - allège les passages que désignent les constats de limite de voix",
+      "context": "li>a"
+    },
+    {
+      "source": "FFXIV Voice Limiter - the live gauge and lane behind the voice ceilings",
+      "translation": "Limiteur de voix FFXIV - l'indicateur en direct et la bande derrière les plafonds de voix",
+      "context": "li>a"
+    },
+    {
+      "source": "FFXIV Drum Split - turns a GM kit into the named percussion tracks the name check expects",
+      "translation": "Séparation de batterie FFXIV - transforme un kit GM en pistes de percussions nommées que la vérification des noms attend",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot - FFXIV mode and the <code>validate_ffxiv</code> tool",
+      "translation": "MidiPilot - le mode FFXIV et l'outil <code>validate_ffxiv</code>",
+      "context": "li>a"
+    }
+  ]
+}

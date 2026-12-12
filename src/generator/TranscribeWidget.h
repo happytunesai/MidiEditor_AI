@@ -46,6 +46,8 @@ public:
     QString selectUnsure();
 
 protected:
+    /** The file field's tool tip is filled the first time it is asked for. */
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragLeaveEvent(QDragLeaveEvent *event) override;

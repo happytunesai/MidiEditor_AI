@@ -22,6 +22,7 @@
 #include "../MidiEvent/TextEvent.h"
 #include "MidiChannel.h"
 #include "MidiFile.h"
+#include "TrackNames.h"
 
 MidiTrack::MidiTrack(MidiFile *file)
     : ProtocolEntry() {
@@ -55,7 +56,9 @@ QString MidiTrack::name() {
     if (_nameEvent) {
         return _nameEvent->text();
     }
-    return tr("Untitled track");
+    // English: the name is copied into other documents (copyToFile()), compared
+    // and sent to the AI. Widgets show TrackNames::shown() instead.
+    return TrackNames::untitled();
 }
 
 void MidiTrack::setName(QString name) {

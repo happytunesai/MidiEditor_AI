@@ -400,9 +400,12 @@ int countNotes(ScopedFile &f) {
     return n;
 }
 
-QPushButton *findButton(AutoFitVoiceLoadDialog *dlg, const QString &text) {
+// By the dialog's own translated text, so the lookup also works with a
+// language installed (Phase 54, the pseudo-language run).
+QPushButton *findButton(AutoFitVoiceLoadDialog *dlg, const char *sourceText) {
+    const QString shown = AutoFitVoiceLoadDialog::tr(sourceText);
     for (QPushButton *b : dlg->findChildren<QPushButton *>()) {
-        if (b->text() == text) return b;
+        if (b->text() == shown) return b;
     }
     return nullptr;
 }
@@ -458,7 +461,7 @@ void TestAutoFitDialog::trackFilter_threeWayMapping() {
     QCOMPARE(dlg.currentOptions(true).trackFilter, QSet<int>({2}));
 
     // --- NONE, via the real "None" quick button --------------------------
-    QPushButton *none = findButton(&dlg, QStringLiteral("None"));
+    QPushButton *none = findButton(&dlg, "None");
     QVERIFY(none);
     none->click();
     QCOMPARE(dlg.currentOptions(true).trackFilter, QSet<int>({-1}));
@@ -468,7 +471,7 @@ void TestAutoFitDialog::trackFilter_threeWayMapping() {
     QVERIFY(!dlg._previewButton->isEnabled());
 
     // --- back to ALL, via the real "All" quick button ---------------------
-    QPushButton *all = findButton(&dlg, QStringLiteral("All"));
+    QPushButton *all = findButton(&dlg, "All");
     QVERIFY(all);
     all->click();
     for (QCheckBox *cb : dlg._trackChecks) QVERIFY(cb->isChecked());

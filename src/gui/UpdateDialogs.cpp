@@ -27,6 +27,12 @@
 #include <QHBoxLayout>
 #include <QStyle>
 
+namespace {
+// the addresses stay out of the translatable texts (a translation cannot break a link)
+const char kChangelogUrl[] = "https://happytunesai.github.io/MidiEditor_AI/changelog.html";
+const char kWebsiteUrl[] = "https://happytunesai.github.io/MidiEditor_AI/";
+}
+
 // ============================================================================
 //  UpdateAvailableDialog
 // ============================================================================
@@ -68,9 +74,8 @@ UpdateAvailableDialog::UpdateAvailableDialog(const QString &newVersion,
     _linksLabel = new QLabel(this);
     _linksLabel->setOpenExternalLinks(true);
     _linksLabel->setText(
-        tr("<a href='https://happytunesai.github.io/MidiEditor_AI/changelog.html'>Full Changelog</a>"
-           " &nbsp; | &nbsp; "
-           "<a href='https://happytunesai.github.io/MidiEditor_AI/'>Website</a>"));
+        tr("<a href='%1'>Full Changelog</a> &nbsp; | &nbsp; <a href='%2'>Website</a>")
+            .arg(QLatin1String(kChangelogUrl), QLatin1String(kWebsiteUrl)));
     layout->addWidget(_linksLabel);
 
     // Info text
@@ -147,9 +152,8 @@ void UpdateAvailableDialog::setChangelogLoading()
 
 void UpdateAvailableDialog::setChangelogUnavailable()
 {
-    _changelogBrowser->setHtml(tr("<i>Could not load changelog. Check the "
-        "<a href='https://happytunesai.github.io/MidiEditor_AI/changelog.html'>website</a> "
-        "for details.</i>"));
+    _changelogBrowser->setHtml(tr("<i>Could not load changelog. Check the <a href='%1'>website</a> for details.</i>")
+                                   .arg(QLatin1String(kChangelogUrl)));
 }
 
 // ============================================================================
@@ -192,9 +196,8 @@ PostUpdateDialog::PostUpdateDialog(const QString &currentVersion, QWidget *paren
     _linksLabel = new QLabel(this);
     _linksLabel->setOpenExternalLinks(true);
     _linksLabel->setText(
-        tr("<a href='https://happytunesai.github.io/MidiEditor_AI/changelog.html'>Full Changelog</a>"
-           " &nbsp; | &nbsp; "
-           "<a href='https://happytunesai.github.io/MidiEditor_AI/'>Website</a>"));
+        tr("<a href='%1'>Full Changelog</a> &nbsp; | &nbsp; <a href='%2'>Website</a>")
+            .arg(QLatin1String(kChangelogUrl), QLatin1String(kWebsiteUrl)));
     layout->addWidget(_linksLabel);
 
     // OK button
@@ -239,7 +242,6 @@ void PostUpdateDialog::setChangelogLoading()
 
 void PostUpdateDialog::setChangelogUnavailable()
 {
-    _changelogBrowser->setHtml(tr("<i>Could not load patch notes. Check the "
-        "<a href='https://happytunesai.github.io/MidiEditor_AI/changelog.html'>website</a> "
-        "for details.</i>"));
+    _changelogBrowser->setHtml(tr("<i>Could not load patch notes. Check the <a href='%1'>website</a> for details.</i>")
+                                   .arg(QLatin1String(kChangelogUrl)));
 }

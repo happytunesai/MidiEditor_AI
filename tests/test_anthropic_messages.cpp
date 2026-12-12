@@ -518,7 +518,11 @@ private slots:
         QCOMPARE(refused.response.value(QStringLiteral("choices")).toArray().first().toObject()
                      .value(QStringLiteral("finish_reason")).toString(),
                  QStringLiteral("content_filter"));
-        QVERIFY(refusalMessage(refused).contains(QStringLiteral("cyber")));
+        const AiError refusal = refusalMessage(refused);
+        QVERIFY(refusal.message.english().contains(QStringLiteral("cyber")));
+        QCOMPARE(refusal.kind(), UiErrorKind::Other);
+        QCOMPARE(refusal.providerText, QStringLiteral("cyber"));
+        QCOMPARE(AiErrors::retryKind(refusal), AiRetryKind::None);
 
         const Result cut = fromMessage(sse(QStringLiteral("{'stop_reason':'max_tokens','content':[{'type':'text','text':'Half'}]}")));
         QCOMPARE(cut.response.value(QStringLiteral("choices")).toArray().first().toObject()
@@ -597,12 +601,11 @@ private slots:
             acc.consume(e);
         const Result r = acc.finish();
         QCOMPARE(r.errorType, QStringLiteral("invalid_tool_json"));
-        // Worded for AiClient::errorIndicatesUnparsableToolCall(): a tool
-        // call, and JSON that did not parse.
-        const QString lower = r.errorMessage.toLower();
-        QVERIFY(lower.contains(QStringLiteral("tool call")));
-        QVERIFY(lower.contains(QStringLiteral("invalid json")));
-        QVERIFY(r.errorMessage.contains(QStringLiteral("insert_events")));
+        // Classed as a tool call that did not parse by its kind, whatever the
+        // language of the sentence; the sentence names the call.
+        QCOMPARE(r.errorMessage.kind(), UiErrorKind::ToolCallCutOff);
+        QVERIFY(r.errorMessage.english().contains(QStringLiteral("insert_events")));
+        QVERIFY(r.errorMessage.display().contains(QStringLiteral("insert_events")));
     }
 
     void stream_errorEvent_isKept()
@@ -614,7 +617,10 @@ private slots:
         acc.consume(sse(QStringLiteral("{'type':'error','error':{'type':'overloaded_error','message':'Overloaded'}}")));
         const Result r = acc.finish();
         QCOMPARE(r.errorType, QStringLiteral("overloaded_error"));
-        QCOMPARE(r.errorMessage, QStringLiteral("Overloaded"));
+        // The API's own words, unchanged in every language and without a kind.
+        QCOMPARE(r.errorMessage.english(), QStringLiteral("Overloaded"));
+        QCOMPARE(r.errorMessage.display(), QStringLiteral("Overloaded"));
+        QCOMPARE(r.errorMessage.kind(), UiErrorKind::None);
         QCOMPARE(r.text, QStringLiteral("Hi"));
     }
 
@@ -628,8 +634,9 @@ private slots:
         acc.consume(sse(QStringLiteral("{'type':'content_block_delta','index':0,'delta':{'type':'text_delta','text':'Half an ans'}}")));
         const Result r = acc.finish();
         QCOMPARE(r.errorType, QStringLiteral("incomplete_stream"));
-        // AgentRunner and MidiPilot retry on "connection".
-        QVERIFY(r.errorMessage.contains(QStringLiteral("connection"), Qt::CaseInsensitive));
+        // A dropped connection: AgentRunner and MidiPilot retry it by its kind.
+        QCOMPARE(r.errorMessage.kind(), UiErrorKind::Network);
+        QVERIFY(r.errorMessage.english().contains(QStringLiteral("connection"), Qt::CaseInsensitive));
     }
 
     void stream_fallbackMidAnswer_dropsTheDeclinedToolCall()
@@ -698,17 +705,29 @@ private slots:
     {
         // A credit-balance message must NOT look like a content refusal
         // ("HTTP 400" makes MidiPilot strip attachments and retry).
-        const QString credit = httpErrorMessage(
+        const AiError credit = httpErrorMessage(
             400, QStringLiteral("invalid_request_error"),
             QStringLiteral("Your credit balance is too low to access the Anthropic API."));
-        QVERIFY(!credit.contains(QStringLiteral("HTTP 400")));
-        QVERIFY(credit.contains(QStringLiteral("credit balance")));
+        QCOMPARE(credit.httpStatus, 0);
+        QCOMPARE(credit.kind(), UiErrorKind::Quota);
+        QVERIFY(!credit.message.english().contains(QStringLiteral("HTTP 400")));
+        QVERIFY(credit.message.english().contains(QStringLiteral("credit balance")));
 
-        const QString image = httpErrorMessage(400, QStringLiteral("invalid_request_error"),
+        const AiError image = httpErrorMessage(400, QStringLiteral("invalid_request_error"),
                                                QStringLiteral("Could not process image"));
-        QVERIFY(image.contains(QStringLiteral("HTTP 400")));
-        QVERIFY(httpErrorMessage(404, QStringLiteral("not_found_error"), QStringLiteral("model: x"))
-                    .contains(QStringLiteral("model name")));
+        QCOMPARE(image.httpStatus, 400);
+        QCOMPARE(image.kind(), UiErrorKind::HttpStatus);
+        QCOMPARE(image.message.httpStatus(), 400);
+        QCOMPARE(image.providerText, QStringLiteral("Could not process image"));
+        QVERIFY(image.message.english().contains(QStringLiteral("HTTP 400")));
+        const AiError missing = httpErrorMessage(404, QStringLiteral("not_found_error"),
+                                                 QStringLiteral("model: x"));
+        QCOMPARE(missing.httpStatus, 404);
+        QVERIFY(missing.message.english().contains(QStringLiteral("model name")));
+        // An overloaded API answered with 529 keeps the silent network retry.
+        QCOMPARE(AiErrors::retryKind(httpErrorMessage(529, QStringLiteral("overloaded_error"),
+                                                      QStringLiteral("Overloaded"))),
+                 AiRetryKind::Network);
     }
 };
 

@@ -1,5 +1,7 @@
 #include "ComposeFrame.h"
 
+#include <QCoreApplication>
+
 #include "MidiComposerBackend.h"
 
 #include "../midi/MidiFile.h"
@@ -23,6 +25,15 @@ QStringList ComposeFrame::instruments() {
     QStringList names;
     names.reserve(128);
     for (int program = 0; program < 128; ++program) {
+        names << MidiFile::gmInstrumentNameEnglish(program);
+    }
+    return names;
+}
+
+QStringList ComposeFrame::instrumentsDisplay() {
+    QStringList names;
+    names.reserve(128);
+    for (int program = 0; program < 128; ++program) {
         names << MidiFile::gmInstrumentName(program);
     }
     return names;
@@ -33,6 +44,38 @@ QStringList ComposeFrame::drumKits() {
     return {QStringLiteral("None"),     QStringLiteral("Standard"), QStringLiteral("Room"),
             QStringLiteral("Power"),    QStringLiteral("Electric"), QStringLiteral("TR-808"),
             QStringLiteral("Jazz"),     QStringLiteral("Blush"),    QStringLiteral("Orchestra")};
+}
+
+QString ComposeFrame::drumKitDisplay(const QString &id) {
+    // "TR-808" is a name; the others are words
+    const QString k = id.trimmed().toLower();
+    if (k == QLatin1String("none"))
+        return QCoreApplication::translate("ComposeFrame", "None", "drum kit");
+    if (k == QLatin1String("standard"))
+        return QCoreApplication::translate("ComposeFrame", "Standard", "drum kit");
+    if (k == QLatin1String("room"))
+        return QCoreApplication::translate("ComposeFrame", "Room", "drum kit");
+    if (k == QLatin1String("power"))
+        return QCoreApplication::translate("ComposeFrame", "Power", "drum kit");
+    if (k == QLatin1String("electric"))
+        return QCoreApplication::translate("ComposeFrame", "Electric", "drum kit");
+    if (k == QLatin1String("jazz"))
+        return QCoreApplication::translate("ComposeFrame", "Jazz", "drum kit");
+    if (k == QLatin1String("blush")) {
+        // the id is the model's own spelling and stays "Blush" as a value; the kit is GM's brush kit
+        //: the drum kit played with brushes (General MIDI's "Brush" kit)
+        return QCoreApplication::translate("ComposeFrame", "Brush", "drum kit");
+    }
+    if (k == QLatin1String("orchestra"))
+        return QCoreApplication::translate("ComposeFrame", "Orchestra", "drum kit");
+    return id;
+}
+
+QString ComposeFrame::valueDisplay(const QString &value) {
+    if (value == QLatin1String("auto")) {
+        return QCoreApplication::translate("ComposeFrame", "auto", "meter or key: the model chooses");
+    }
+    return value;
 }
 
 QStringList ComposeFrame::meters() {

@@ -1,0 +1,870 @@
+{
+  "language": "fr",
+  "page": "shortcuts.html",
+  "segments": [
+    {
+      "source": "Keyboard Shortcuts - MidiEditor AI Manual",
+      "translation": "Raccourcis clavier - Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "This page lists every keyboard shortcut shipped with MidiEditor AI. Each row also shows the internal <em>action ID</em> - you can use that ID in <b>Settings &rarr; Keybinds</b> to rebind a shortcut, clear it, or restore the default.",
+      "translation": "Cette page liste tous les raccourcis clavier fournis avec MidiEditor AI. Chaque ligne indique aussi l'<em>ID d'action</em> interne - vous pouvez utiliser cet ID dans <b>Paramètres &rarr; Raccourcis clavier</b> pour réaffecter un raccourci, le supprimer ou rétablir sa valeur par défaut.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "Keybinds": [
+          "Raccourcis clavier"
+        ]
+      }
+    },
+    {
+      "source": "<b>Tip - rebinding shortcuts.</b> Open <b>Edit &rarr; Settings &rarr; Keybinds</b>, find the action by its name (or scroll to its ID), click the field next to it and press the new key combination. The dialog warns about duplicate bindings and offers a <b>Reset</b> button per row plus a global <b>Reset All to Defaults</b>. Custom bindings are stored under <code>QSettings(\"MidiEditor\", \"NONE\")</code> in the <code>shortcuts/</code> group.",
+      "translation": "<b>Astuce - réaffecter des raccourcis.</b> Ouvrez <b>Édition &rarr; Paramètres &rarr; Raccourcis clavier</b>, trouvez l'action par son nom (ou faites défiler jusqu'à son ID), cliquez dans le champ à côté et appuyez sur la nouvelle combinaison de touches. La boîte de dialogue signale les doublons et propose un bouton <b>Réinitialiser</b> par ligne ainsi qu'un bouton global <b>Tout rétablir par défaut</b>. Les raccourcis personnalisés sont enregistrés sous <code>QSettings(\"MidiEditor\", \"NONE\")</code> dans le groupe <code>shortcuts/</code>.",
+      "context": "div",
+      "hints": {
+        "Edit": [
+          "Édition"
+        ],
+        "Settings": [
+          "Paramètres"
+        ],
+        "Keybinds": [
+          "Raccourcis clavier"
+        ],
+        "Reset": [
+          "Réinitialiser"
+        ],
+        "Reset All to Defaults": [
+          "Tout rétablir par défaut"
+        ]
+      }
+    },
+    {
+      "source": "<b>Notation.</b> <kbd>Ctrl</kbd> is shown for Windows / Linux. On macOS, replace it with <kbd>Cmd</kbd> (Qt maps <code>QKeySequence::*</code> portably). Where the source uses <code>QKeySequence::Save</code> / <code>::New</code> / etc., the platform native binding applies.",
+      "translation": "<b>Notation.</b> <kbd>Ctrl</kbd> est indiqué pour Windows / Linux. Sur macOS, remplacez-le par <kbd>Cmd</kbd> (Qt associe <code>QKeySequence::*</code> de façon portable). Là où le code source utilise <code>QKeySequence::Save</code> / <code>::New</code> / etc., c'est l'affectation native de la plateforme qui s'applique.",
+      "context": "div"
+    },
+    {
+      "source": "On this page:",
+      "translation": "Sur cette page&nbsp;:",
+      "context": "div>b"
+    },
+    {
+      "source": "File",
+      "translation": "Fichier",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "Edit &amp; Selection",
+      "translation": "Édition et sélection",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "Navigation",
+      "translation": "Navigation",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "Tools",
+      "translation": "Outils",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Editing operations",
+      "translation": "Opérations d'édition",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "Tweak (nudge)",
+      "translation": "Ajustement fin (décalage)",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Note durations",
+      "translation": "Durées de notes",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Transpose &amp; align",
+      "translation": "Transposition et alignement",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Quantize",
+      "translation": "Quantification",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "MIDI / FFXIV / AI",
+      "translation": "MIDI / FFXIV / IA",
+      "context": "li>a>span"
+    },
+    {
+      "source": "View &amp; zoom",
+      "translation": "Affichage et zoom",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "Tabs &amp; groups",
+      "translation": "Onglets et groupes",
+      "context": "li>a>span"
+    },
+    {
+      "source": "MIDI panic / thru",
+      "translation": "Panique MIDI / thru",
+      "context": "li>a>span, h3"
+    },
+    {
+      "source": "Move to track",
+      "translation": "Déplacer vers la piste",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Action ID",
+      "translation": "ID d'action",
+      "context": "th"
+    },
+    {
+      "source": "Ctrl",
+      "translation": "Ctrl",
+      "context": "td>kbd"
+    },
+    {
+      "source": "New file",
+      "translation": "Nouveau fichier",
+      "context": "td"
+    },
+    {
+      "source": "Open&hellip;",
+      "translation": "Ouvrir&hellip;",
+      "context": "td"
+    },
+    {
+      "source": "Save",
+      "translation": "Enregistrer",
+      "context": "td"
+    },
+    {
+      "source": "Shift",
+      "translation": "Maj",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Save as&hellip;",
+      "translation": "Enregistrer sous&hellip;",
+      "context": "td"
+    },
+    {
+      "source": "Export Audio&hellip; (WAV / FLAC / OGG / MP3)",
+      "translation": "Exporter l'audio&hellip; (WAV / FLAC / OGG / MP3)",
+      "context": "td"
+    },
+    {
+      "source": "Quit",
+      "translation": "Quitter",
+      "context": "td"
+    },
+    {
+      "source": "Redo",
+      "translation": "Rétablir",
+      "context": "td"
+    },
+    {
+      "source": "Select all visible events",
+      "translation": "Sélectionner tous les événements visibles",
+      "context": "td"
+    },
+    {
+      "source": "Copy events",
+      "translation": "Copier les événements",
+      "context": "td"
+    },
+    {
+      "source": "Paste events (opens <a href=\"editing-midi-files.html#paste-special\">Paste Special</a> dialog for cross-instance clipboard)",
+      "translation": "Coller les événements (ouvre la boîte de dialogue <a href=\"editing-midi-files.html#paste-special\">Collage spécial</a> pour le presse-papiers entre instances)",
+      "context": "td"
+    },
+    {
+      "source": "Del",
+      "translation": "Suppr",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Remove selected events",
+      "translation": "Retirer les événements sélectionnés",
+      "context": "td"
+    },
+    {
+      "source": "Step through the current selection one event at a time:",
+      "translation": "Parcourez la sélection actuelle un événement à la fois&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Navigate selection up",
+      "translation": "Naviguer dans la sélection vers le haut",
+      "context": "td"
+    },
+    {
+      "source": "Navigate selection down",
+      "translation": "Naviguer dans la sélection vers le bas",
+      "context": "td"
+    },
+    {
+      "source": "Navigate selection left",
+      "translation": "Naviguer vers la gauche dans la sélection",
+      "context": "td"
+    },
+    {
+      "source": "Navigate selection right",
+      "translation": "Naviguer vers la droite dans la sélection",
+      "context": "td"
+    },
+    {
+      "source": "Tools (Pencil, Eraser, Select, Move&hellip;)",
+      "translation": "Outils (Nouvelle note, Gomme, Sélection, Déplacement&hellip;)",
+      "context": "h3"
+    },
+    {
+      "source": "Standard tool (move / select smart)",
+      "translation": "Outil standard (déplacement / sélection intelligente)",
+      "context": "td"
+    },
+    {
+      "source": "Pencil - create new notes",
+      "translation": "Nouvelle note - créer de nouvelles notes",
+      "context": "td"
+    },
+    {
+      "source": "Eraser - remove notes",
+      "translation": "Gomme - supprimer des notes",
+      "context": "td"
+    },
+    {
+      "source": "Single selection",
+      "translation": "Sélectionner seul",
+      "context": "td"
+    },
+    {
+      "source": "Box selection",
+      "translation": "Sélection par zone",
+      "context": "td"
+    },
+    {
+      "source": "Select left of cursor",
+      "translation": "Sélectionner à gauche du curseur",
+      "context": "td"
+    },
+    {
+      "source": "Select right of cursor",
+      "translation": "Sélectionner à droite du curseur",
+      "context": "td"
+    },
+    {
+      "source": "Move tool (free)",
+      "translation": "Déplacer dans toutes les directions",
+      "context": "td"
+    },
+    {
+      "source": "Move tool (left/right only)",
+      "translation": "Déplacer horizontalement",
+      "context": "td"
+    },
+    {
+      "source": "Move tool (up/down only)",
+      "translation": "Déplacer verticalement",
+      "context": "td"
+    },
+    {
+      "source": "Resize tool (change note length)",
+      "translation": "Changement de taille (modifier la durée des notes)",
+      "context": "td"
+    },
+    {
+      "source": "Measure tool",
+      "translation": "Mesures",
+      "context": "td"
+    },
+    {
+      "source": "Time signature tool",
+      "translation": "Signature rythmique",
+      "context": "td"
+    },
+    {
+      "source": "Tempo tool",
+      "translation": "Tempo",
+      "context": "td"
+    },
+    {
+      "source": "Glue notes (same channel)",
+      "translation": "Lier les notes (même canal)",
+      "context": "td"
+    },
+    {
+      "source": "Glue notes (all channels)",
+      "translation": "Lier les notes (tous les canaux)",
+      "context": "td"
+    },
+    {
+      "source": "Scissors - cut note at cursor",
+      "translation": "Ciseaux - couper la note au curseur",
+      "context": "td"
+    },
+    {
+      "source": "Delete overlaps",
+      "translation": "Supprimer les chevauchements",
+      "context": "td"
+    },
+    {
+      "source": "Convert pitch bends to notes",
+      "translation": "Convertir les pitch bends en notes",
+      "context": "td"
+    },
+    {
+      "source": "Explode chords to tracks",
+      "translation": "Séparer les accords en pistes",
+      "context": "td"
+    },
+    {
+      "source": "Split channels to tracks",
+      "translation": "Répartir les canaux en pistes",
+      "context": "td"
+    },
+    {
+      "source": "Alt",
+      "translation": "Alt",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Strum selection",
+      "translation": "Strummer la sélection",
+      "context": "td"
+    },
+    {
+      "source": "Toggle Magnet (snap to grid)",
+      "translation": "Activer/désactiver le Magnétisme (aimanter à la grille)",
+      "context": "td"
+    },
+    {
+      "source": "Tweak - precision nudge of selected events",
+      "translation": "Ajustement fin - décalage précis des événements sélectionnés",
+      "context": "h3"
+    },
+    {
+      "source": "The <b>Tweak</b> family of shortcuts adjusts a single property (time / start / end / note / value) of the current selection by a small, medium, or large step. First pick a target with <kbd>Ctrl</kbd>+<kbd>1</kbd>&hellip;<kbd>5</kbd>, then nudge with the increase / decrease shortcuts below.",
+      "translation": "La famille de raccourcis <b>Ajuster finement</b> modifie une seule propriété (temps / début / fin / note / valeur) de la sélection actuelle par un pas petit, moyen ou grand. Choisissez d'abord une cible avec <kbd>Ctrl</kbd>+<kbd>1</kbd>&hellip;<kbd>5</kbd>, puis décalez avec les raccourcis d'augmentation / de diminution ci-dessous.",
+      "context": "p",
+      "hints": {
+        "Tweak": [
+          "Ajustement fin",
+          "Ajuster finement"
+        ]
+      }
+    },
+    {
+      "source": "Tweak target = Time",
+      "translation": "Cible de l'ajustement = temps",
+      "context": "td"
+    },
+    {
+      "source": "Tweak target = Start time",
+      "translation": "Cible de l'ajustement = heure de début",
+      "context": "td"
+    },
+    {
+      "source": "Tweak target = End time",
+      "translation": "Cible de l'ajustement = heure de fin",
+      "context": "td"
+    },
+    {
+      "source": "Tweak target = Note (pitch)",
+      "translation": "Cible de l'ajustement = note (hauteur)",
+      "context": "td"
+    },
+    {
+      "source": "Tweak target = Value (velocity / CC)",
+      "translation": "Cible de l'ajustement = valeur (vélocité / CC)",
+      "context": "td"
+    },
+    {
+      "source": "Small decrease",
+      "translation": "Petite diminution",
+      "context": "td"
+    },
+    {
+      "source": "Small increase",
+      "translation": "Petite augmentation",
+      "context": "td"
+    },
+    {
+      "source": "Medium decrease",
+      "translation": "Diminution moyenne",
+      "context": "td"
+    },
+    {
+      "source": "Medium increase",
+      "translation": "Augmentation moyenne",
+      "context": "td"
+    },
+    {
+      "source": "Large decrease",
+      "translation": "Grande diminution",
+      "context": "td"
+    },
+    {
+      "source": "Large increase",
+      "translation": "Grande augmentation",
+      "context": "td"
+    },
+    {
+      "source": "Note duration presets",
+      "translation": "Préréglages de durée des notes",
+      "context": "h3"
+    },
+    {
+      "source": "When the <b>Pencil</b> tool is active, these shortcuts pick the next note's length. <kbd>Alt</kbd>+<kbd>`</kbd> falls back to free drag-to-size mode.",
+      "translation": "Quand l'outil <b>Nouvelle note</b> est actif, ces raccourcis choisissent la durée de la note suivante. <kbd>Alt</kbd>+<kbd>`</kbd> revient au mode libre où l'on étire la note en la faisant glisser.",
+      "context": "p"
+    },
+    {
+      "source": "Drag mode (no fixed duration)",
+      "translation": "Mode glissement (pas de durée fixe)",
+      "context": "td"
+    },
+    {
+      "source": "Whole note (1/1)",
+      "translation": "Ronde (1/1)",
+      "context": "td"
+    },
+    {
+      "source": "Half note (1/2)",
+      "translation": "Blanche (1/2)",
+      "context": "td"
+    },
+    {
+      "source": "Quarter note (1/4)",
+      "translation": "Noire (1/4)",
+      "context": "td"
+    },
+    {
+      "source": "8th note (1/8)",
+      "translation": "Croche (1/8)",
+      "context": "td"
+    },
+    {
+      "source": "16th note (1/16)",
+      "translation": "Double croche (1/16)",
+      "context": "td"
+    },
+    {
+      "source": "32nd note (1/32)",
+      "translation": "Triple croche (1/32)",
+      "context": "td"
+    },
+    {
+      "source": "64th note (1/64)",
+      "translation": "Quadruple croche (1/64)",
+      "context": "td"
+    },
+    {
+      "source": "Triplet (1/3)",
+      "translation": "Triolet (1/3)",
+      "context": "td"
+    },
+    {
+      "source": "Quintuplet (1/5)",
+      "translation": "Quintolet (1/5)",
+      "context": "td"
+    },
+    {
+      "source": "Sextuplet (1/6)",
+      "translation": "Sextolet (1/6)",
+      "context": "td"
+    },
+    {
+      "source": "Septuplet (1/7)",
+      "translation": "Septolet (1/7)",
+      "context": "td"
+    },
+    {
+      "source": "Nonuplet (1/9)",
+      "translation": "Nonolet (1/9)",
+      "context": "td"
+    },
+    {
+      "source": "8th triplet (1/12)",
+      "translation": "Triolet de croches (1/12)",
+      "context": "td"
+    },
+    {
+      "source": "16th triplet (1/24)",
+      "translation": "Triolet de doubles croches (1/24)",
+      "context": "td"
+    },
+    {
+      "source": "32nd triplet (1/48)",
+      "translation": "Triolet de triples croches (1/48)",
+      "context": "td"
+    },
+    {
+      "source": "Transpose &amp; alignment",
+      "translation": "Transposition et alignement",
+      "context": "h3"
+    },
+    {
+      "source": "Transpose selection (semitones dialog)",
+      "translation": "Transposer la sélection (boîte de dialogue des demi-tons)",
+      "context": "td"
+    },
+    {
+      "source": "Transpose octave up",
+      "translation": "Transposer d'une octave vers le haut",
+      "context": "td"
+    },
+    {
+      "source": "Transpose octave down",
+      "translation": "Transposer d'une octave vers le bas",
+      "context": "td"
+    },
+    {
+      "source": "Align left",
+      "translation": "Aligner à gauche",
+      "context": "td"
+    },
+    {
+      "source": "Align right",
+      "translation": "Aligner à droite",
+      "context": "td"
+    },
+    {
+      "source": "Equalize selection",
+      "translation": "Égaliser la sélection",
+      "context": "td"
+    },
+    {
+      "source": "Quantize selection (uses current grid)",
+      "translation": "Quantifier la sélection (utilise la grille actuelle)",
+      "context": "td"
+    },
+    {
+      "source": "Quantize tuplet&hellip; (dialog)",
+      "translation": "Quantification en nolets&hellip; (boîte de dialogue)",
+      "context": "td"
+    },
+    {
+      "source": "Repeat last tuplet quantization",
+      "translation": "Répéter la dernière quantification en nolets",
+      "context": "td"
+    },
+    {
+      "source": "MIDI / FFXIV / AI tools",
+      "translation": "Outils MIDI / FFXIV / IA",
+      "context": "h3"
+    },
+    {
+      "source": "Toggle the MidiPilot dock - it opens on the chat, ready to type",
+      "translation": "Afficher/masquer le volet MidiPilot - il s'ouvre sur le chat, prêt à taper",
+      "context": "td"
+    },
+    {
+      "source": "Toggle Lyric Timeline",
+      "translation": "Afficher/masquer la chronologie des paroles",
+      "context": "td"
+    },
+    {
+      "source": "Import lyrics (SRT)&hellip;",
+      "translation": "Importer les paroles (SRT)&hellip;",
+      "context": "td"
+    },
+    {
+      "source": "The dock's other tabs have no default shortcut: <b>View &rarr; Song Plan</b>, <b>MidiCreator</b>, <b>Transcribe</b> and <b>Monitor</b> (action IDs <code>show_song_plan</code>, <code>show_midicreator</code>, <code>show_transcribe</code>, <code>show_monitor</code>), and <b>File &rarr; Transcribe Audio&hellip;</b> (<code>transcribe_audio</code>).",
+      "translation": "Les autres onglets du volet n'ont pas de raccourci par défaut&nbsp;: <b>Affichage &rarr; Song Plan</b>, <b>MidiCreator</b>, <b>Transcribe</b> et <b>Monitor</b> (IDs d'action <code>show_song_plan</code>, <code>show_midicreator</code>, <code>show_transcribe</code>, <code>show_monitor</code>), et <b>Fichier &rarr; Transcrire un enregistrement&hellip;</b> (<code>transcribe_audio</code>).",
+      "context": "p",
+      "hints": {
+        "View": [
+          "Affichage"
+        ],
+        "Song Plan": [
+          "Song Plan"
+        ],
+        "MidiCreator": [
+          "MidiCreator"
+        ],
+        "Transcribe": [
+          "Transcribe"
+        ],
+        "Monitor": [
+          "Monitor"
+        ],
+        "File": [
+          "Fichier"
+        ],
+        "Transcribe Audio": [
+          "Transcrire un enregistrement"
+        ]
+      }
+    },
+    {
+      "source": "See <a href=\"midipilot.html\">MidiPilot AI</a> for in-panel chat keys (<kbd>Enter</kbd> = send, <kbd>Shift</kbd>+<kbd>Enter</kbd> = newline) and <a href=\"ffxiv-channel-fixer.html\">FFXIV Channel Fixer</a> / <a href=\"ffxiv-voice-limiter.html\">Voice Limiter</a> for those tools' modal dialogs.",
+      "translation": "Voir <a href=\"midipilot.html\">MidiPilot AI</a> pour les touches du chat dans le panneau (<kbd>Entrée</kbd> = envoyer, <kbd>Maj</kbd>+<kbd>Entrée</kbd> = saut de ligne) et <a href=\"ffxiv-channel-fixer.html\">Correcteur de canaux FFXIV</a> / <a href=\"ffxiv-voice-limiter.html\">Limiteur de voix</a> pour les boîtes de dialogue modales de ces outils.",
+      "context": "p"
+    },
+    {
+      "source": "Zoom horizontal in",
+      "translation": "Zoom horizontal avant",
+      "context": "td"
+    },
+    {
+      "source": "Zoom horizontal out",
+      "translation": "Zoom horizontal arrière",
+      "context": "td"
+    },
+    {
+      "source": "Zoom vertical in",
+      "translation": "Zoom vertical avant",
+      "context": "td"
+    },
+    {
+      "source": "Zoom vertical out",
+      "translation": "Zoom vertical arrière",
+      "context": "td"
+    },
+    {
+      "source": "Backspace",
+      "translation": "Retour arrière",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Restore default zoom",
+      "translation": "Restaurer le zoom par défaut",
+      "context": "td"
+    },
+    {
+      "source": "Zoom to fit: the whole song, and the range of its notes",
+      "translation": "Ajuster à la fenêtre&nbsp;: le morceau entier et la plage de ses notes",
+      "context": "td"
+    },
+    {
+      "source": "Reset view (zoom + scroll)",
+      "translation": "Réinitialiser la vue (zoom + défilement)",
+      "context": "td"
+    },
+    {
+      "source": "Each open document is shown as a tab. The <b>New Tab</b>, <b>Split</b>, and <b>Clone</b> buttons on the tab-tools row, together with <b>View &rarr; Compare View (side by side)</b>, manage tabs and the two-editor-group layout. These are toolbar and menu actions rather than default key bindings. See <a href=\"editor-groups.html\">Tabs &amp; Editor Groups</a> for details.",
+      "translation": "Chaque document ouvert s'affiche sous forme d'onglet. Les boutons <b>Nouvel onglet</b>, <b>Séparer</b> et <b>Cloner</b> de la rangée d'outils d'onglets, avec <b>Affichage &rarr; Vue comparative (côte à côte)</b>, gèrent les onglets et la disposition en deux groupes d'éditeurs. Ce sont des actions de barre d'outils et de menu, pas des raccourcis clavier par défaut. Voir <a href=\"editor-groups.html\">Onglets et groupes d'éditeurs</a> pour les détails.",
+      "context": "p",
+      "hints": {
+        "New Tab": [
+          "Nouvel onglet"
+        ],
+        "Split": [
+          "Séparer"
+        ],
+        "Clone": [
+          "Cloner"
+        ],
+        "View": [
+          "Affichage"
+        ],
+        "Compare View (side by side)": [
+          "Vue comparative (côte à côte)"
+        ]
+      }
+    },
+    {
+      "source": "<kbd>Space</kbd> or <kbd>Ctrl</kbd>+",
+      "translation": "<kbd>Espace</kbd> ou <kbd>Ctrl</kbd>+",
+      "context": "td"
+    },
+    {
+      "source": "Play / Stop toggle",
+      "translation": "Lecture / Stop (bascule)",
+      "context": "td"
+    },
+    {
+      "source": "Space",
+      "translation": "Espace",
+      "context": "td>kbd"
+    },
+    {
+      "source": "(macOS:",
+      "translation": "(macOS&nbsp;:",
+      "context": "td>span"
+    },
+    {
+      "source": "Cmd",
+      "translation": "Cmd",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Pause",
+      "translation": "Pause",
+      "context": "td"
+    },
+    {
+      "source": "Record",
+      "translation": "Enregistrement",
+      "context": "td"
+    },
+    {
+      "source": "Home",
+      "translation": "Origine",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Back to begin",
+      "translation": "Retour au début",
+      "context": "td"
+    },
+    {
+      "source": "Previous measure",
+      "translation": "Mesure précédente",
+      "context": "td"
+    },
+    {
+      "source": "Next measure",
+      "translation": "Mesure suivante",
+      "context": "td"
+    },
+    {
+      "source": "Previous marker",
+      "translation": "Marqueur précédent",
+      "context": "td"
+    },
+    {
+      "source": "Next marker",
+      "translation": "Marqueur suivant",
+      "context": "td"
+    },
+    {
+      "source": "Esc",
+      "translation": "Échap",
+      "context": "td>kbd"
+    },
+    {
+      "source": "MIDI panic - All Notes Off on every channel",
+      "translation": "Panique MIDI - Toutes les notes coupées sur chaque canal",
+      "context": "td"
+    },
+    {
+      "source": "Move selection to track",
+      "translation": "Déplacer la sélection vers une piste",
+      "context": "h3"
+    },
+    {
+      "source": "When tracks <code>0&hellip;9</code> exist, <kbd>Shift</kbd>+<kbd>0</kbd>&hellip;<kbd>9</kbd> moves the current selection to that track index. The shortcut is regenerated each time the track menu is rebuilt, so it always matches the current track count.",
+      "translation": "Quand les pistes <code>0&hellip;9</code> existent, <kbd>Maj</kbd>+<kbd>0</kbd>&hellip;<kbd>9</kbd> déplace la sélection actuelle vers la piste de cet indice. Le raccourci est régénéré à chaque reconstruction du menu des pistes, si bien qu'il correspond toujours au nombre actuel de pistes.",
+      "context": "p"
+    },
+    {
+      "source": "Move selected events to track 0&hellip;9",
+      "translation": "Déplacer les événements sélectionnés vers la piste 0&hellip;9",
+      "context": "td"
+    },
+    {
+      "source": "<b>Note - tool shortcuts use function keys.</b> The tool shortcuts <kbd>F1</kbd>&hellip;<kbd>F11</kbd> and <kbd>Ctrl</kbd>+<kbd>F1</kbd>/<kbd>F2</kbd>/<kbd>F3</kbd> may be intercepted by the OS, screen reader, or window manager (especially on Linux). If a tool shortcut does nothing, rebind it under <b>Settings &rarr; Keybinds</b>.",
+      "translation": "<b>Remarque - les raccourcis des outils utilisent les touches de fonction.</b> Les raccourcis d'outils <kbd>F1</kbd>&hellip;<kbd>F11</kbd> et <kbd>Ctrl</kbd>+<kbd>F1</kbd>/<kbd>F2</kbd>/<kbd>F3</kbd> peuvent être interceptés par le système, un lecteur d'écran ou le gestionnaire de fenêtres (surtout sous Linux). Si un raccourci d'outil ne fait rien, réaffectez-le dans <b>Paramètres &rarr; Raccourcis clavier</b>.",
+      "context": "div",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "Keybinds": [
+          "Raccourcis clavier"
+        ]
+      }
+    },
+    {
+      "source": "Mouse modifiers",
+      "translation": "Modificateurs de souris",
+      "context": "h3"
+    },
+    {
+      "source": "These are not configurable via Settings &rarr; Keybinds because they are mouse interactions, not keyboard actions, but they're worth knowing:",
+      "translation": "Ils ne sont pas configurables dans Paramètres &rarr; Raccourcis clavier, car ce sont des interactions de souris et non des actions de clavier, mais il est utile de les connaître&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Gesture",
+      "translation": "Geste",
+      "context": "th"
+    },
+    {
+      "source": "Right-click on note",
+      "translation": "Clic droit sur une note",
+      "context": "td"
+    },
+    {
+      "source": "Context menu (Quantize, Copy, Delete, Transpose, Move to Track/Channel, Scale, Legato, Export selection&hellip;)",
+      "translation": "Menu contextuel (Quantifier, Copier, Supprimer, Transposer, Déplacer vers la piste/le canal, Mettre à l'échelle, Legato, Exporter la sélection&hellip;)",
+      "context": "td"
+    },
+    {
+      "source": "<kbd>Ctrl</kbd>+Right-click",
+      "translation": "<kbd>Ctrl</kbd>+clic droit",
+      "context": "td"
+    },
+    {
+      "source": "Create note at click position",
+      "translation": "Crée une note à la position du clic",
+      "context": "td"
+    },
+    {
+      "source": "<kbd>Ctrl</kbd>+drag (Box select)",
+      "translation": "<kbd>Ctrl</kbd>+glisser (sélection par zone)",
+      "context": "td"
+    },
+    {
+      "source": "Toggle - <em>removes</em> events inside box from current selection",
+      "translation": "Bascule - <em>retire</em> de la sélection actuelle les événements situés dans la zone",
+      "context": "td"
+    },
+    {
+      "source": "<kbd>Shift</kbd>+drag (Box select)",
+      "translation": "<kbd>Maj</kbd>+glisser (sélection par zone)",
+      "context": "td"
+    },
+    {
+      "source": "Add events inside box to current selection",
+      "translation": "Ajoute à la sélection actuelle les événements situés dans la zone",
+      "context": "td"
+    },
+    {
+      "source": "Mouse wheel",
+      "translation": "Molette de la souris",
+      "context": "td"
+    },
+    {
+      "source": "Vertical scroll",
+      "translation": "Défilement vertical",
+      "context": "td"
+    },
+    {
+      "source": "<kbd>Shift</kbd>+wheel",
+      "translation": "<kbd>Maj</kbd>+molette",
+      "context": "td"
+    },
+    {
+      "source": "Horizontal scroll",
+      "translation": "Défilement horizontal",
+      "context": "td"
+    },
+    {
+      "source": "<kbd>Ctrl</kbd>+wheel",
+      "translation": "<kbd>Ctrl</kbd>+molette",
+      "context": "td"
+    },
+    {
+      "source": "Zoom horizontal",
+      "translation": "Zoom horizontal",
+      "context": "td"
+    },
+    {
+      "source": "This page is hand-curated against the action registry in <code>src/gui/MainWindow.cpp</code> (the <code>_defaultShortcuts</code> map). If you add a new action with <code>setShortcut()</code> in the source, please update this page as well.",
+      "translation": "Cette page est tenue à jour à la main d'après le registre d'actions de <code>src/gui/MainWindow.cpp</code> (la table <code>_defaultShortcuts</code>). Si vous ajoutez une nouvelle action avec <code>setShortcut()</code> dans le code source, mettez aussi cette page à jour.",
+      "context": "p"
+    }
+  ]
+}

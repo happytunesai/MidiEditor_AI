@@ -1,5 +1,7 @@
 #include "TranscribeService.h"
 
+#include "../UiTextJoin.h"
+
 #include "AudioResample.h"
 #include "BeatGrid.h"
 #include "BeatTracker.h"
@@ -119,13 +121,15 @@ bool TranscribeService::isReadableAudioFile(const QString &path) {
     return readableEndings().contains(QFileInfo(path).suffix().toLower());
 }
 
-QString TranscribeService::unreadableReason(const QString &path) {
-    if (isReadableAudioFile(path)) return QString();
+UiText TranscribeService::unreadableReason(const QString &path) {
+    if (isReadableAudioFile(path)) return UiText();
     const QString ending = QFileInfo(path).suffix().toLower();
     const QString formats = readableEndings().join(QStringLiteral(", "));
-    return ending.isEmpty() ? tr("The file's name does not say which audio format it is - this installation reads %1.")
+    return ending.isEmpty() ? UiText::translate("TranscribeService", "The file's name does not say which audio format it is - this installation reads %1.")
                                   .arg(formats)
-                            : tr(".%1 is not an audio format this installation reads - it reads %2.").arg(ending, formats);
+                            : UiText::translate("TranscribeService", ".%1 is not an audio format this installation reads - it reads %2.")
+                                  .arg(ending)
+                                  .arg(formats);
 }
 
 QString TranscribeService::toolPathError(const QString &path) {
@@ -217,35 +221,35 @@ void TranscribeService::appendMono(const void *data, qsizetype frames, int chann
     }
 }
 
-bool TranscribeService::start(const Request &request, QString *error) {
+bool TranscribeService::start(const Request &request, UiText *error) {
     if (_busy) {
-        *error = tr("A transcription is already running.");
+        *error = UiText::translate("TranscribeService", "A transcription is already running.");
         return false;
     }
-    const QString blocked = _blocker ? _blocker() : QString();
+    const UiText blocked = _blocker ? _blocker() : UiText();
     if (!blocked.isEmpty()) {
         *error = blocked;
         return false;
     }
     if (!MuScriptorGenerator::available()) {
-        *error = tr("This build has no ONNX Runtime - transcription is not available.");
+        *error = UiText::translate("TranscribeService", "This build has no ONNX Runtime - transcription is not available.");
         return false;
     }
     const QString modelFolder = !request.modelFolder.isEmpty()                  ? request.modelFolder
                                 : NativeModels::isTranscriberName(request.model) ? NativeModels::folderFor(request.model)
                                                                                  : QString();
     if (!MuScriptorGenerator::isModelFolder(modelFolder)) {
-        *error = tr("No transcription model is installed - add a folder with a MuScriptor export with \"Models...\".");
+        *error = UiText::translate("TranscribeService", "No transcription model is installed - add a folder with a MuScriptor export with \"Models...\".");
         return false;
     }
     const QFileInfo file(request.audioPath);
     if (!file.isFile()) {
-        *error = tr("The file \"%1\" does not exist.").arg(request.audioPath);
+        *error = UiText::translate("TranscribeService", "The file \"%1\" does not exist.").arg(request.audioPath);
         return false;
     }
     if (isWindingDown()) {
         // no waiting on this (the window's) thread: loading a model cannot be interrupted
-        *error = tr("The cancelled transcription is still finishing its last step - try again in a moment.");
+        *error = UiText::translate("TranscribeService", "The cancelled transcription is still finishing its last step - try again in a moment.");
         return false;
     }
     if (_beforeStart) {
@@ -272,7 +276,7 @@ bool TranscribeService::start(const Request &request, QString *error) {
         releaseDecoder();
         _busy = false;
         _decoding = false;
-        *error = tr("Qt Multimedia has no audio decoder in this installation.");
+        *error = UiText::translate("TranscribeService", "Qt Multimedia has no audio decoder in this installation.");
         return false;
     }
     connect(_decoder, &QAudioDecoder::bufferReady, this, &TranscribeService::onBufferReady);
@@ -282,17 +286,15 @@ bool TranscribeService::start(const Request &request, QString *error) {
             [this](QAudioDecoder::Error) {
                 if (!_decoding) return;
                 const QString why = _decoder->errorString();
-                QString text = tr("The audio file could not be read: %1").arg(why);
+                UiText text = UiText::translate("TranscribeService", "The audio file could not be read: %1").arg(why);
                 // Qt's FFmpeg decoder gives up on a file with a cover picture it has no
                 // decoder for (an MP3 or FLAC with album art)
                 if (why.contains(QLatin1String("create codec"), Qt::CaseInsensitive)) {
-                    text += QLatin1Char('\n')
-                            + tr("A cover picture inside the file can be the reason: save the recording without "
-                                 "it, or convert it to WAV.");
+                    text = UiTextJoin::lines(text, UiText::translate("TranscribeService", "A cover picture inside the file can be the reason: save the recording without "
+                                 "it, or convert it to WAV."));
                 }
                 // a format this installation has no decoder for: say which ones it has
-                const QString reason = unreadableReason(_request.audioPath);
-                if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
+                text = UiTextJoin::lines(text, unreadableReason(_request.audioPath));
                 fail(text);
             });
     // the format and the size, not the name: the log may be attached to a report
@@ -303,7 +305,7 @@ bool TranscribeService::start(const Request &request, QString *error) {
                                                                      : QStringLiteral("limited to %1 instrument(s)")
                                                                            .arg(request.instruments.size()));
     emit started();
-    emit statusChanged(tr("Reading %1...").arg(file.fileName()));
+    emit statusChanged(UiText::translate("TranscribeService", "Reading %1...").arg(file.fileName()));
     emit progressChanged(0);
     // The decoder opens the file from the event loop: an unreadable file reports
     // its error at once, and callers answer "started" before they hear how a job
@@ -347,7 +349,7 @@ void TranscribeService::onDurationKnown(qint64 milliseconds) {
     _durationMs = milliseconds;
     // a recording that is clearly too long is refused now - not after an hour of it was decoded
     if (isTooLong(milliseconds)) {
-        fail(tr("The recording is longer than %1 minutes.").arg(kMaxMinutes));
+        fail(UiText::translate("TranscribeService", "The recording is longer than %n minute(s).", nullptr, kMaxMinutes));
         return;
     }
     // Room up front (up to ten minutes): a buffer that grows as the samples come is copied
@@ -372,7 +374,7 @@ void TranscribeService::onBufferReady() {
             if (_sampleRate == 0) {
                 _sampleRate = format.sampleRate();
                 if (_sampleRate > 0 && !isUsableSampleRate(_sampleRate)) {
-                    fail(tr("The recording's sample rate of %1 Hz is not one a recording has (%2 to %3 Hz) - the "
+                    fail(UiText::translate("TranscribeService", "The recording's sample rate of %1 Hz is not one a recording has (%2 to %3 Hz) - the "
                             "file may be damaged.")
                              .arg(_sampleRate)
                              .arg(kMinSampleRate)
@@ -389,11 +391,11 @@ void TranscribeService::onBufferReady() {
                        int(format.sampleFormat()), &_mono);
         }
     } catch (const std::bad_alloc &) {
-        fail(tr("Not enough memory for this recording."));
+        fail(UiText::translate("TranscribeService", "Not enough memory for this recording."));
         return;
     }
     if (_sampleRate > 0 && _mono.size() / size_t(_sampleRate) > size_t(kMaxMinutes) * 60) {
-        fail(tr("The recording is longer than %1 minutes.").arg(kMaxMinutes));
+        fail(UiText::translate("TranscribeService", "The recording is longer than %n minute(s).", nullptr, kMaxMinutes));
         return;
     }
     // how far the reading is, in steps that do not flood the status line
@@ -404,8 +406,9 @@ void TranscribeService::onBufferReady() {
             _readShown = percent;
             if (percent > 0) {
                 // (both at once: a file name may hold a "%2" of its own)
-                emit statusChanged(tr("Reading %1... %2 %")
-                                       .arg(QFileInfo(_request.audioPath).fileName(), QString::number(percent)));
+                emit statusChanged(UiText::translate("TranscribeService", "Reading %1... %2 %")
+                                       .arg(QFileInfo(_request.audioPath).fileName())
+                                       .arg(percent));
             }
         }
     }
@@ -504,7 +507,7 @@ QString TranscribeService::barShiftSummary(const std::vector<BeatGrid::BarShift>
     }
     QString list = bars.join(QStringLiteral(", "));
     const int more = int(shifts.size()) - int(bars.size());
-    if (more > 0) list += QLatin1Char(' ') + tr("and %n more", nullptr, more);
+    if (more > 0) list = tr("%1 and %n more", "bars in a list: the listed ones, how many are not listed", more).arg(list);
     return tr("%n bar(s) got another length, because the downbeats moved to another beat of the bar there and the "
               "bar lines follow them: %1.", nullptr, int(shifts.size())).arg(list);
 }
@@ -551,7 +554,7 @@ QList<int> TranscribeService::readingsToCompare(const Evidence &evidence, int wa
     return picked;
 }
 
-void TranscribeService::fail(const QString &error) {
+void TranscribeService::fail(const UiText &error) {
     if (!_busy) return;
     _busy = false;
     _decoding = false;
@@ -561,7 +564,7 @@ void TranscribeService::fail(const QString &error) {
     releaseDecoder();
     _mono.clear();
     _mono.shrink_to_fit();
-    qCWarning(generatorLog).noquote() << "transcribe: failed -" << error;
+    qCWarning(generatorLog).noquote() << "transcribe: failed -" << error.english();
     emit failed(error);
 }
 
@@ -586,10 +589,10 @@ void TranscribeService::onDecoded() {
     releaseDecoder();
     if (_mono.empty() || _sampleRate <= 0) {
         _busy = false;
-        QString text = tr("The file holds no audio that could be read.");
-        const QString reason = unreadableReason(_request.audioPath);
-        if (!reason.isEmpty()) text += QLatin1Char('\n') + reason;
-        qCWarning(generatorLog).noquote() << "transcribe: no audio decoded -" << text;
+        const UiText text = UiTextJoin::lines(
+            UiText::translate("TranscribeService", "The file holds no audio that could be read."),
+            unreadableReason(_request.audioPath));
+        qCWarning(generatorLog).noquote() << "transcribe: no audio decoded -" << text.english();
         emit failed(text);
         return;
     }
@@ -621,9 +624,10 @@ void TranscribeService::onDecoded() {
         }
     }
     const double audioSeconds = double(audio->size()) / sampleRate;
-    const QString audioLength =
-        tr("%1:%2 min").arg(int(audioSeconds) / 60).arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0'));
-    emit statusChanged(tr("Preparing %1 of audio...").arg(audioLength));
+    const UiText audioLength = UiText::translate("TranscribeService", "%1:%2 min")
+                                   .arg(int(audioSeconds) / 60)
+                                   .arg(QStringLiteral("%1").arg(int(audioSeconds) % 60, 2, 10, QLatin1Char('0')));
+    emit statusChanged(UiText::translate("TranscribeService", "Preparing %1 of audio...").arg(audioLength));
 
     // The worker may outlive this service (the destructor waits only briefly), so it
     // touches nothing of it: results come back to this thread through queued calls on
@@ -642,7 +646,8 @@ void TranscribeService::onDecoded() {
                 if (owner && generation == owner->_generation) f();
             }, Qt::QueuedConnection);
         };
-        QString error;
+        UiText error;    // what the model reports
+        UiText failure;  // a sentence of this service
         Result result;
         Evidence evidence;
         evidence.audioPath = request.audioPath;
@@ -667,7 +672,7 @@ void TranscribeService::onDecoded() {
                       const int percent = qBound(0, int(done * 100.0), 99) / 10 * 10;
                       if (percent != shown) {
                           shown = percent;
-                          const QString text = tr("Preparing %1 of audio... %2 %").arg(audioLength).arg(percent);
+                          const UiText text = UiText::translate("TranscribeService", "Preparing %1 of audio... %2 %").arg(audioLength).arg(percent);
                           post([this, text]() { emit statusChanged(text); });
                       }
                       return !cancelFlag->load();
@@ -682,14 +687,14 @@ void TranscribeService::onDecoded() {
         const bool detect = request.tempo == Request::Tempo::Detect && !request.listenOnly;
         if (ok && detect) {
             if (!BeatTracker::isModelFolder(request.beatFolder)) {
-                result.tempoNote = tr("No beat tracker is installed (download it with \"Models...\") - written at "
-                                      "%1 BPM in the recording's own time.").arg(request.bpm, 0, 'f', 1);
+                result.tempoNote = UiText::translate("TranscribeService", "No beat tracker is installed (download it with \"Models...\") - written at "
+                                      "%1 BPM in the recording's own time.").arg(request.bpm, 'f', 1);
             } else {
                 post([this]() {
-                    emit statusChanged(tr("Finding the beat..."));
+                    emit statusChanged(UiText::translate("TranscribeService", "Finding the beat..."));
                     emit progressChanged(1);
                 });
-                QString why;
+                UiText why;
                 BeatTracker tracker;
                 tracker.setInterrupt(stop);   // a cancel ends the chunk the model is reading
                 std::vector<double> beats, downbeats;
@@ -716,14 +721,15 @@ void TranscribeService::onDecoded() {
                 ok = !cancelFlag->load();
                 haveGrid = ok && found;
                 if (ok && !found) {
-                    result.tempoNote = tr("%1 Written at %2 BPM in the recording's own time.")
-                                           .arg(why.isEmpty() ? tr("No beat was found.") : why,
-                                                QString::number(request.bpm, 'f', 1));
+                    result.tempoNote = UiText::translate("TranscribeService", "%1 Written at %2 BPM in the recording's own time.")
+                                           .arg(why.isEmpty() ? UiText::translate("TranscribeService", "No beat was found.")
+                                                              : why)
+                                           .arg(QString::number(request.bpm, 'f', 1));
                 }
             }
         }
         const int base = detect ? 10 : 0;   // the share of the progress bar the beat tracker had
-        if (!result.tempoNote.isEmpty()) qCInfo(generatorLog).noquote() << "transcribe: no beat grid -" << result.tempoNote;
+        if (!result.tempoNote.isEmpty()) qCInfo(generatorLog).noquote() << "transcribe: no beat grid -" << result.tempoNote.english();
 
         // once, or several times with the chunks cut elsewhere (silence in front)
         const int readings = qBound(1, request.readings, kMaxReadings);
@@ -734,7 +740,7 @@ void TranscribeService::onDecoded() {
             qCInfo(generatorLog) << "transcribe: reusing" << (reuse.size() - reuse.count(-1)) << "of" << readings
                                  << "readings of the same recording";
         if (ok && needsModel) {
-            post([this]() { emit statusChanged(tr("Loading the model...")); });
+            post([this]() { emit statusChanged(UiText::translate("TranscribeService", "Loading the model...")); });
             // the job's stop request: asked between the steps of loading, and it ends a
             // run of the model that is in flight
             generator->setInterrupt(stop);
@@ -742,14 +748,14 @@ void TranscribeService::onDecoded() {
         }
         if (ok) {
             result.gpu = needsModel && generator->usesGpu();
-            result.deviceNote = needsModel ? generator->deviceNote() : QString();
+            result.deviceNote = needsModel ? generator->deviceNote() : UiText();
             if (needsModel) {
                 qCInfo(generatorLog).noquote() << "transcribe: model" << QFileInfo(folder).fileName() << "runs on the"
                                                << (result.gpu ? "graphics card" : "processor");
                 if (!result.deviceNote.isEmpty())
-                    qCInfo(generatorLog).noquote() << "transcribe: device fallback -" << result.deviceNote;
+                    qCInfo(generatorLog).noquote() << "transcribe: device fallback -" << result.deviceNote.english();
             }
-            const QString where = result.gpu ? tr("on the graphics card") : tr("on the processor");
+            const UiText where = result.gpu ? UiText::translate("TranscribeService", "on the graphics card") : UiText::translate("TranscribeService", "on the processor");
             // with two readings or more and no list given, the first one finds the instruments
             // and the others are limited to them
             bool scouting = readings >= 2 && request.findInstruments && request.instruments.isEmpty()
@@ -777,12 +783,19 @@ void TranscribeService::onDecoded() {
                     [&](const MuScriptorGenerator::Progress &p) {
                         const double done = (k + (p.chunks > 0 ? double(p.chunk) / p.chunks : 0.0)) / readings;
                         const int percent = base + int(done * (100 - base));
-                        const QString text = (readings > 1 ? tr("Reading %1 of %2 - ").arg(k + 1).arg(readings) : QString())
-                                             + tr("Transcribing %1: %2 of %3 s, %4 notes")
-                                                   .arg(where)
-                                                   .arg(qBound(0, int(p.chunk * 5 - shift), int(audioSeconds)))
-                                                   .arg(int(audioSeconds))
-                                                   .arg(p.notes);
+                        const int secondsDone = qBound(0, int(p.chunk * 5 - shift), int(audioSeconds));
+                        const UiText text = readings > 1
+                            ? UiText::translate("TranscribeService", "Reading %1 of %2 - transcribing %3: %4 of %5 s, %n note(s)",
+                                                nullptr, int(p.notes))
+                                  .arg(k + 1)
+                                  .arg(readings)
+                                  .arg(where)
+                                  .arg(secondsDone)
+                                  .arg(int(audioSeconds))
+                            : UiText::translate("TranscribeService", "Transcribing %1: %2 of %3 s, %n note(s)", nullptr, int(p.notes))
+                                  .arg(where)
+                                  .arg(secondsDone)
+                                  .arg(int(audioSeconds));
                         post([this, percent, text]() {
                             emit progressChanged(percent);
                             emit statusChanged(text);
@@ -847,7 +860,7 @@ void TranscribeService::onDecoded() {
                 for (const QList<MuScriptorTokens::Note> &one : evidence.readings) any = any || !one.isEmpty();
                 if (!any) {
                     ok = false;
-                    error = tr("The model found no notes in this recording.");
+                    failure = UiText::translate("TranscribeService", "The model found no notes in this recording.");
                 }
             } else if (ok) {
                 TranscribeMidi::Options options;
@@ -908,27 +921,29 @@ void TranscribeService::onDecoded() {
                 result.invalidChunks = r.invalidChunks;
                 if (r.notes.isEmpty()) {
                     ok = false;
-                    error = tr("The model found no notes in this recording.");
+                    failure = UiText::translate("TranscribeService", "The model found no notes in this recording.");
                 }
             }
         }
         } catch (const std::bad_alloc &) {
             ok = false;
-            error = tr("Not enough memory for this recording.");
+            failure = UiText::translate("TranscribeService", "Not enough memory for this recording.");
         } catch (const std::exception &e) {
             ok = false;
-            error = tr("The transcription failed: %1").arg(QString::fromLocal8Bit(e.what()));
+            failure = UiText::translate("TranscribeService", "The transcription failed: %1").arg(QString::fromLocal8Bit(e.what()));
         }
         // The model does not stay in memory (or on the graphics card) between jobs:
         // the composing models want the same room, and loading takes a few seconds.
         generator->unload();
         generator->setInterrupt(nullptr);   // the next job brings its own
-        post([this, ok, error, result, evidence]() {
+        post([this, ok, error, failure, result, evidence]() {
             _busy = false;
             _workerReported = true;
             if (!ok) {
-                const QString why = error.isEmpty() ? tr("The transcription failed.") : error;
-                qCWarning(generatorLog).noquote() << "transcribe: failed -" << why;
+                const UiText why = !failure.isEmpty() ? failure
+                                   : !error.isEmpty() ? error
+                                                      : UiText::translate("TranscribeService", "The transcription failed.");
+                qCWarning(generatorLog).noquote() << "transcribe: failed -" << why.english();
                 emit failed(why);
                 return;
             }

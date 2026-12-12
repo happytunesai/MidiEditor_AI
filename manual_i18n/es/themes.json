@@ -1,0 +1,880 @@
+{
+  "language": "es",
+  "page": "themes.html",
+  "segments": [
+    {
+      "source": "Themes &amp; Appearance | MidiEditor AI Manual",
+      "translation": "Temas y apariencia | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "&#127912; Themes &amp; Appearance",
+      "translation": "&#127912; Temas y apariencia",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor&nbsp;AI ships with <b>seven built-in themes</b> plus a <b>Follow-OS auto-switch</b> that restyle the entire application - toolbars, lists, scroll&shy;bars, dialogs, the piano roll, velocity editor, and every custom-painted widget. Pick the look that suits your workflow and time of day.",
+      "translation": "MidiEditor&nbsp;AI incluye <b>siete temas integrados</b> y un <b>cambio automático según el sistema</b> que cambian el estilo de toda la aplicación: barras de herramientas, listas, barras de despla&shy;zamiento, cuadros de diálogo, el piano roll, el editor de velocity y todos los widgets de dibujo propio. Elige el aspecto que mejor se adapte a tu forma de trabajar y a la hora del día.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI theme overview showing Dark, AMOLED, Sakura, Light and Material Dark themes side by side",
+      "translation": "Vista general de los temas de MidiEditor AI con los temas Oscuro, AMOLED, Sakura, Claro y Material Dark uno junto a otro",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "All themes applied to the same MIDI file - pick your vibe.",
+      "translation": "Todos los temas aplicados al mismo archivo MIDI: elige tu ambiente.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Appearance Settings",
+      "translation": "&#x2699;&#xFE0F; Configuración de la apariencia",
+      "context": "h2"
+    },
+    {
+      "source": "Open <b>Edit &rarr; Settings&hellip;</b> (or press <kbd>Ctrl</kbd>+<kbd>,</kbd>) and switch to the <b>Appearance</b> tab. The panel is wrapped in a <b>scroll area</b> so all settings are reachable at any window size. From top to bottom you can:",
+      "translation": "Abre <b>Editar &rarr; Configuración&hellip;</b> (o pulsa <kbd>Ctrl</kbd>+<kbd>,</kbd>) y cambia a la pestaña <b>Apariencia</b>. El panel está dentro de un <b>área con desplazamiento</b>, de modo que todos los ajustes son accesibles con cualquier tamaño de ventana. De arriba abajo puedes:",
+      "context": "p",
+      "hints": {
+        "Edit": [
+          "Editar"
+        ],
+        "Settings": [
+          "Configuración"
+        ],
+        "Appearance": [
+          "Apariencia"
+        ]
+      }
+    },
+    {
+      "source": "<b>Language</b> - the language of menus, dialogs and messages; <b>Languages&hellip;</b> downloads more (see <a href=\"#language\">Interface Language</a>)",
+      "translation": "<b>Idioma</b>: el idioma de los menús, los cuadros de diálogo y los mensajes; <b>Idiomas&hellip;</b> descarga más (consulta <a href=\"#language\">Idioma de la interfaz</a>)",
+      "context": "li",
+      "hints": {
+        "Language": [
+          "Idioma"
+        ],
+        "Languages": [
+          "Idiomas"
+        ]
+      }
+    },
+    {
+      "source": "<b>Theme</b> - pick one of the seven built-in themes or the Follow-OS auto-switch (requires restart)",
+      "translation": "<b>Tema</b>: elige uno de los siete temas integrados o el cambio automático según el sistema (requiere reiniciar)",
+      "context": "li",
+      "hints": {
+        "Theme": [
+          "Tema"
+        ]
+      }
+    },
+    {
+      "source": "<b>Color Preset</b> - choose from 10 one-click channel color schemes",
+      "translation": "<b>Esquema de color</b>: elige entre 10 esquemas de colores de canal que se aplican con un clic",
+      "context": "li",
+      "hints": {
+        "Color Preset": [
+          "Esquema de color"
+        ]
+      }
+    },
+    {
+      "source": "<b>Smooth Playback Scrolling</b> - toggle smooth viewport following during playback",
+      "translation": "<b>Desplazamiento suave durante la reproducción</b>: activa o desactiva que la vista siga suavemente la reproducción",
+      "context": "li",
+      "hints": {
+        "Smooth Playback Scrolling": [
+          "Desplazamiento suave durante la reproducción"
+        ]
+      }
+    },
+    {
+      "source": "<b>Timeline Markers</b> - toggle visibility of Program&nbsp;Change, Control&nbsp;Change, and Text/Marker event indicators on the timeline",
+      "translation": "<b>Marcadores de la línea de tiempo</b>: activa o desactiva la visibilidad de los indicadores de eventos de cambio&nbsp;de&nbsp;programa, Control&nbsp;Change y texto/marcador en la línea de tiempo",
+      "context": "li"
+    },
+    {
+      "source": "<b>Color by Track / Channel</b> - choose how marker colors are derived",
+      "translation": "<b>Color por pista / canal</b>: elige de dónde se toman los colores de los marcadores",
+      "context": "li"
+    },
+    {
+      "source": "<b>Channel Colors</b> / <b>Track Colors</b> - collapsible sections (click the <b>&#x25B6;/&#x25BC;</b> arrow) to individually tweak each channel or track color",
+      "translation": "<b>Colores de canal</b> / <b>Colores de pista</b>: secciones plegables (haz clic en la flecha <b>&#x25B6;/&#x25BC;</b>) para ajustar por separado el color de cada canal o pista",
+      "context": "li",
+      "hints": {
+        "Channel Colors": [
+          "Colores de canal"
+        ],
+        "Track Colors": [
+          "Colores de pista"
+        ]
+      }
+    },
+    {
+      "source": "<b>Reset Colors</b> - revert to the current preset&rsquo;s defaults",
+      "translation": "<b>Restablecer colores</b>: vuelve a los valores predeterminados del esquema actual",
+      "context": "li",
+      "hints": {
+        "Reset Colors": [
+          "Restablecer colores"
+        ]
+      }
+    },
+    {
+      "source": "Appearance settings panel showing the language list with the Languages button, theme selector, color preset, marker toggles, and collapsible channel/track color sections",
+      "translation": "Panel de configuración de la apariencia con la lista de idiomas y el botón Idiomas, el selector de tema, el esquema de color, los interruptores de marcadores y las secciones plegables de colores de canal y de pista",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; Appearance - Language, theme, color preset, timeline marker toggles, and collapsible color pickers.",
+      "translation": "Configuración &rarr; Apariencia: idioma, tema, esquema de color, interruptores de los marcadores de la línea de tiempo y selectores de color plegables.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F504; <b>Theme changes require a restart.</b> When you select a new theme from the dropdown, a confirmation dialog appears. Click <b>Restart</b> to apply immediately - the app saves your work, restarts, and re-opens the Appearance settings so you&rsquo;re right back where you left off.",
+      "translation": "&#x1F504; <b>Los cambios de tema requieren reiniciar.</b> Al elegir un tema nuevo en la lista desplegable, aparece un cuadro de diálogo de confirmación. Haz clic en <b>Reiniciar</b> para aplicarlo de inmediato: la aplicación guarda tu trabajo, se reinicia y vuelve a abrir la configuración de apariencia, de modo que continúas justo donde lo dejaste.",
+      "context": "p",
+      "hints": {
+        "Restart": [
+          "Reiniciar"
+        ]
+      }
+    },
+    {
+      "source": "Theme change restart confirmation dialog",
+      "translation": "Cuadro de diálogo de confirmación de reinicio al cambiar de tema",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The restart confirmation popup - Cancel keeps your current theme.",
+      "translation": "La ventana emergente de confirmación del reinicio: Cancelar conserva tu tema actual.",
+      "context": "p"
+    },
+    {
+      "source": "Interface Language",
+      "translation": "Idioma de la interfaz",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Language</b>, at the top of the Appearance tab, sets the language of the editor&rsquo;s menus, dialogs and messages. English is built in. The list holds <b>English</b> and every language installed on this computer, each shown by its own name (for example <i>Deutsch</i>). After a change the editor offers <b>Restart now</b> or <b>Later</b>: <b>Restart now</b> asks about unsaved documents first and opens your tabs again; with <b>Later</b> the language is used the next time the editor starts. While no other language is installed, the list shows English only and cannot be changed. A language whose file is damaged, so that it could not be loaded when the editor started, is marked <i>(cannot be loaded)</i>; choosing it tells you to download it again with <b>Languages&hellip;</b>, and after that download the mark is gone.",
+      "translation": "<b>Idioma</b>, en la parte superior de la pestaña Apariencia, define el idioma de los menús, los cuadros de diálogo y los mensajes del editor. El inglés viene integrado. La lista contiene <b>English</b> y todos los idiomas instalados en este equipo, cada uno con su propio nombre (por ejemplo, <i>Deutsch</i>). Tras un cambio, el editor ofrece <b>Reiniciar ahora</b> o <b>Más tarde</b>: <b>Reiniciar ahora</b> pregunta primero por los documentos sin guardar y vuelve a abrir tus pestañas; con <b>Más tarde</b>, el idioma se usa la próxima vez que se inicie el editor. Mientras no haya otro idioma instalado, la lista muestra solo inglés y no se puede cambiar. Un idioma cuyo archivo está dañado, de modo que no se pudo cargar al iniciar el editor, se marca con <i>(no se puede cargar)</i>; si lo eliges, se te indica que lo descargues de nuevo con <b>Idiomas&hellip;</b>, y tras esa descarga la marca desaparece.",
+      "context": "p",
+      "hints": {
+        "Language": [
+          "Idioma"
+        ],
+        "Restart now": [
+          "Reiniciar ahora"
+        ],
+        "Later": [
+          "Más tarde"
+        ],
+        "Languages": [
+          "Idiomas"
+        ]
+      }
+    },
+    {
+      "source": "Downloading a language",
+      "translation": "Descargar un idioma",
+      "context": "h4"
+    },
+    {
+      "source": "<b>Languages&hellip;</b>, next to the list, opens a window with the languages offered for this version of the editor. Each line shows the language by its own name, how complete it is (for example <i>3,515 of 3,739 texts</i>), its download size and its status:",
+      "translation": "<b>Idiomas&hellip;</b>, junto a la lista, abre una ventana con los idiomas que se ofrecen para esta versión del editor. Cada línea muestra el idioma con su propio nombre, lo completo que está (por ejemplo, <i>3.515 de 3.739 textos</i>), el tamaño de la descarga y su estado:",
+      "context": "p",
+      "hints": {
+        "Languages": [
+          "Idiomas"
+        ]
+      }
+    },
+    {
+      "source": "<b>available</b> - offered, not installed",
+      "translation": "<b>disponible</b>: se ofrece, pero no está instalado",
+      "context": "li",
+      "hints": {
+        "available": [
+          "disponible"
+        ]
+      }
+    },
+    {
+      "source": "<b>installed</b> - on this computer, the same files as offered",
+      "translation": "<b>instalado</b>: está en este equipo, con los mismos archivos que se ofrecen",
+      "context": "li",
+      "hints": {
+        "installed": [
+          "instalado"
+        ]
+      }
+    },
+    {
+      "source": "<b>update available</b> - installed, but the files differ from the offered ones",
+      "translation": "<b>actualización disponible</b>: está instalado, pero los archivos difieren de los que se ofrecen",
+      "context": "li",
+      "hints": {
+        "update available": [
+          "actualización disponible"
+        ]
+      }
+    },
+    {
+      "source": "<b>installed by hand</b> - a language file someone put into the languages folder that is not offered for this version",
+      "translation": "<b>instalado a mano</b>: un archivo de idioma que alguien puso en la carpeta de idiomas y que no se ofrece para esta versión",
+      "context": "li",
+      "hints": {
+        "installed by hand": [
+          "instalado a mano"
+        ]
+      }
+    },
+    {
+      "source": "<b>Download</b> (or <b>Update</b>) fetches the selected language, checks each file against the size and checksum the list names, and only then puts it into place - a download that fails or is cancelled leaves nothing behind. A downloaded language becomes the interface language, and the editor offers the restart. <b>Remove</b> deletes the selected language from the languages folder; when it is the language in use, the editor returns to English at the next start. <b>Open folder</b> shows the languages folder.",
+      "translation": "<b>Descargar</b> (o <b>Actualizar</b>) obtiene el idioma seleccionado, comprueba cada archivo con el tamaño y la suma de comprobación que indica la lista y solo entonces lo coloca en su sitio: una descarga que falla o se cancela no deja nada atrás. Un idioma descargado pasa a ser el idioma de la interfaz y el editor ofrece reiniciar. <b>Quitar</b> elimina el idioma seleccionado de la carpeta de idiomas; si es el idioma en uso, el editor vuelve al inglés en el siguiente inicio. <b>Abrir carpeta</b> muestra la carpeta de idiomas.",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "Descargar"
+        ],
+        "Update": [
+          "Actualizar"
+        ],
+        "Remove": [
+          "Quitar"
+        ],
+        "Open folder": [
+          "Abrir carpeta"
+        ]
+      }
+    },
+    {
+      "source": "The editor asks for the list when the window opens and downloads a language only when you click <b>Download</b>. Without a connection, or for a version no languages are offered for, the window says so and still lists the languages that are installed.",
+      "translation": "El editor pide la lista al abrirse la ventana y descarga un idioma solo cuando haces clic en <b>Descargar</b>. Sin conexión, o con una versión para la que no se ofrece ningún idioma, la ventana lo indica y aun así muestra los idiomas instalados.",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "Descargar"
+        ]
+      }
+    },
+    {
+      "source": "The languages folder",
+      "translation": "La carpeta de idiomas",
+      "context": "h4"
+    },
+    {
+      "source": "Languages live in the <code>languages</code> folder next to <code>MidiEditorAI.exe</code> (in portable mode as well); on macOS and Linux it is in the editor&rsquo;s application data folder. A language file is called <code>midieditor_&lt;language&gt;.qm</code>, for example <code>midieditor_de.qm</code> or <code>midieditor_pt_BR.qm</code>; next to it, <code>qtbase_&lt;language&gt;.qm</code> translates Qt&rsquo;s own standard buttons and file dialogs. Files with other names are ignored. A file put there by hand appears in the Language list once the Languages window is closed or the Settings window is opened again.",
+      "translation": "Los idiomas están en la carpeta <code>languages</code>, junto a <code>MidiEditorAI.exe</code> (también en modo portátil); en macOS y Linux está en la carpeta de datos de aplicación del editor. Un archivo de idioma se llama <code>midieditor_&lt;language&gt;.qm</code>, por ejemplo <code>midieditor_de.qm</code> o <code>midieditor_pt_BR.qm</code>; junto a él, <code>qtbase_&lt;language&gt;.qm</code> traduce los botones estándar y los cuadros de diálogo de archivos propios de Qt. Los archivos con otros nombres se ignoran. Un archivo colocado a mano aparece en la lista de idiomas cuando se cierra la ventana Idiomas o se vuelve a abrir la ventana de configuración.",
+      "context": "p"
+    },
+    {
+      "source": "A text that has no translation yet is shown in English. The log and the instructions MidiPilot sends to the AI stay in English. This website and manual have their own languages - the language list in the navigation at the top switches them.",
+      "translation": "Un texto que aún no tiene traducción se muestra en inglés. El registro y las instrucciones que MidiPilot envía a la IA permanecen en inglés. Este sitio web y el manual tienen sus propios idiomas: la lista de idiomas de la navegación, en la parte superior, los cambia.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F310; <b>Translating the editor.</b> A language is one <code>.ts</code> file, sent as a pull request to the project. How to start one, the rules every translation must keep, how to check a file against the texts of a release and how to try it locally are described in <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/translations/README.md\">translations/README.md</a>. Each release page offers <code>midieditor_en.ts</code> (that release&rsquo;s texts) and <code>check_translations.py</code> to check a file with Python.",
+      "translation": "&#x1F310; <b>Traducir el editor.</b> Un idioma es un archivo <code>.ts</code> que se envía al proyecto como pull request. Cómo empezar uno, las reglas que debe cumplir toda traducción, cómo comprobar un archivo con los textos de una versión y cómo probarlo en local se describe en <a href=\"https://github.com/happytunesai/MidiEditor_AI/blob/main/translations/README.md\">translations/README.md</a>. Cada página de versión ofrece <code>midieditor_en.ts</code> (los textos de esa versión) y <code>check_translations.py</code> para comprobar un archivo con Python.",
+      "context": "p"
+    },
+    {
+      "source": "&#127912; Theme Gallery",
+      "translation": "&#127912; Galería de temas",
+      "context": "h2"
+    },
+    {
+      "source": "Each theme defines a complete colour palette - backgrounds, accents, borders, text, and all custom-painted editor areas. Hover over the swatches below to see the hex values.",
+      "translation": "Cada tema define una paleta de colores completa: fondos, acentos, bordes, texto y todas las áreas del editor de dibujo propio. Pasa el cursor sobre las muestras de abajo para ver los valores hexadecimales.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F319; Dark <span class=\"palette-type dark\">dark</span>",
+      "translation": "&#x1F319; Oscuro <span class=\"palette-type dark\">oscuro</span>",
+      "context": "h4"
+    },
+    {
+      "source": "Deep blue-black inspired by GitHub&rsquo;s dark mode. Easy on the eyes for late-night editing sessions.",
+      "translation": "Azul casi negro profundo, inspirado en el modo oscuro de GitHub. Descansa la vista en sesiones de edición a altas horas de la noche.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2600;&#xFE0F; Light <span class=\"palette-type light\">light</span>",
+      "translation": "&#x2600;&#xFE0F; Claro <span class=\"palette-type light\">claro</span>",
+      "context": "h4"
+    },
+    {
+      "source": "Clean white palette for well-lit environments. High contrast, classic look.",
+      "translation": "Paleta blanca y limpia para entornos bien iluminados. Alto contraste, aspecto clásico.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F338; Sakura <span class=\"palette-type light\">light</span>",
+      "translation": "&#x1F338; Sakura <span class=\"palette-type light\">claro</span>",
+      "context": "h4"
+    },
+    {
+      "source": "Light cherry blossom aesthetic with soft pink accents. Piano keys are tinted lavender blush.",
+      "translation": "Estética clara de flor de cerezo con suaves acentos rosas. Las teclas del piano tienen un tono rosa lavanda.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F311; AMOLED <span class=\"palette-type dark\">dark</span>",
+      "translation": "&#x1F311; AMOLED <span class=\"palette-type dark\">oscuro</span>",
+      "context": "h4"
+    },
+    {
+      "source": "Pure black backgrounds with warm orange accents. Maximum contrast, ideal for OLED screens.",
+      "translation": "Fondos de negro puro con cálidos acentos naranjas. Contraste máximo, ideal para pantallas OLED.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F48E; Material Dark <span class=\"palette-type dark\">dark</span>",
+      "translation": "&#x1F48E; Material Dark <span class=\"palette-type dark\">oscuro</span>",
+      "context": "h4"
+    },
+    {
+      "source": "Charcoal purple-gray base with teal accents. Inspired by Material Design dark themes.",
+      "translation": "Base gris púrpura carbón con acentos verde azulado. Inspirado en los temas oscuros de Material Design.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; MidiEditor AI <span class=\"palette-type dark\">dark</span>",
+      "translation": "&#x1F3B5; MidiEditor AI <span class=\"palette-type dark\">oscuro</span>",
+      "context": "h4"
+    },
+    {
+      "source": "Brand theme - deep navy base with brand cyan focus rings and a violet accent reserved for AI/MidiPilot surfaces. The default theme for new installs.",
+      "translation": "Tema de la marca: base azul marino profundo con anillos de foco cian de la marca y un acento violeta reservado para las superficies de IA/MidiPilot. Es el tema predeterminado en las instalaciones nuevas.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI brand theme preview",
+      "translation": "Vista previa del tema de marca de MidiEditor AI",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "&#x1F5A5;&#xFE0F; System (Auto)",
+      "translation": "&#x1F5A5;&#xFE0F; Sistema (automático)",
+      "context": "h4"
+    },
+    {
+      "source": "Dark",
+      "translation": "Oscuro",
+      "context": "div>span, td>b, td",
+      "hints": {
+        "Dark": [
+          "Oscuro"
+        ]
+      }
+    },
+    {
+      "source": "or",
+      "translation": "o",
+      "context": "div>span"
+    },
+    {
+      "source": "Light",
+      "translation": "Claro",
+      "context": "div>span, td>b, td",
+      "hints": {
+        "Light": [
+          "Claro"
+        ]
+      }
+    },
+    {
+      "source": "auto",
+      "translation": "automático",
+      "context": "div>span"
+    },
+    {
+      "source": "detect",
+      "translation": "detecta",
+      "context": "div>span"
+    },
+    {
+      "source": "OS",
+      "translation": "SO",
+      "context": "div>span"
+    },
+    {
+      "source": "Follows your Windows dark/light mode setting. Switches automatically between Dark and Light.",
+      "translation": "Sigue el ajuste de modo oscuro/claro de Windows. Cambia automáticamente entre Oscuro y Claro.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3DB;&#xFE0F; Classic",
+      "translation": "&#x1F3DB;&#xFE0F; Clásico",
+      "context": "h4"
+    },
+    {
+      "source": "native",
+      "translation": "nativo",
+      "context": "div>span"
+    },
+    {
+      "source": "system",
+      "translation": "sistema",
+      "context": "div>span"
+    },
+    {
+      "source": "widget",
+      "translation": "widget",
+      "context": "div>span"
+    },
+    {
+      "source": "accent",
+      "translation": "acento",
+      "context": "div>span"
+    },
+    {
+      "source": "window",
+      "translation": "ventana",
+      "context": "div>span"
+    },
+    {
+      "source": "border",
+      "translation": "borde",
+      "context": "div>span"
+    },
+    {
+      "source": "Original system-native MidiEditor look. No QSS applied - uses your OS window style.",
+      "translation": "El aspecto original de MidiEditor, nativo del sistema. No se aplica ningún QSS: usa el estilo de ventana de tu sistema operativo.",
+      "context": "p"
+    },
+    {
+      "source": "Theme Comparison",
+      "translation": "Comparación de temas",
+      "context": "h3"
+    },
+    {
+      "source": "Theme",
+      "translation": "Tema",
+      "context": "th"
+    },
+    {
+      "source": "Background",
+      "translation": "Fondo",
+      "context": "th"
+    },
+    {
+      "source": "Accent",
+      "translation": "Acento",
+      "context": "th"
+    },
+    {
+      "source": "Title Bar",
+      "translation": "Barra de título",
+      "context": "th"
+    },
+    {
+      "source": "blue",
+      "translation": "azul",
+      "context": "td"
+    },
+    {
+      "source": "Late-night editing",
+      "translation": "Edición a altas horas de la noche",
+      "context": "td"
+    },
+    {
+      "source": "Daytime / well-lit rooms",
+      "translation": "De día / habitaciones bien iluminadas",
+      "context": "td"
+    },
+    {
+      "source": "Sakura",
+      "translation": "Sakura",
+      "context": "td>b, div>span",
+      "hints": {
+        "Sakura": [
+          "Sakura"
+        ]
+      }
+    },
+    {
+      "source": "pink",
+      "translation": "rosa",
+      "context": "td"
+    },
+    {
+      "source": "Cherry blossom vibes",
+      "translation": "Ambiente de flor de cerezo",
+      "context": "td"
+    },
+    {
+      "source": "AMOLED",
+      "translation": "AMOLED",
+      "context": "td>b, div>span",
+      "hints": {
+        "AMOLED": [
+          "AMOLED"
+        ]
+      }
+    },
+    {
+      "source": "orange",
+      "translation": "naranja",
+      "context": "td"
+    },
+    {
+      "source": "OLED screens / max contrast",
+      "translation": "Pantallas OLED / contraste máximo",
+      "context": "td"
+    },
+    {
+      "source": "Material Dark",
+      "translation": "Material Dark",
+      "context": "td>b",
+      "hints": {
+        "Material Dark": [
+          "Material Dark"
+        ]
+      }
+    },
+    {
+      "source": "teal",
+      "translation": "verde azulado",
+      "context": "td"
+    },
+    {
+      "source": "Material Design fans",
+      "translation": "Aficionados a Material Design",
+      "context": "td"
+    },
+    {
+      "source": "cyan + <code>#7C5CFF</code> violet",
+      "translation": "cian + violeta <code>#7C5CFF</code>",
+      "context": "td"
+    },
+    {
+      "source": "Default brand theme - AI-focused workflow",
+      "translation": "Tema de marca predeterminado: flujo de trabajo centrado en la IA",
+      "context": "td"
+    },
+    {
+      "source": "System",
+      "translation": "Sistema",
+      "context": "td>b"
+    },
+    {
+      "source": "Follows OS setting",
+      "translation": "Sigue el ajuste del sistema operativo",
+      "context": "td>i"
+    },
+    {
+      "source": "Auto",
+      "translation": "Automático",
+      "context": "td"
+    },
+    {
+      "source": "Set it and forget it",
+      "translation": "Configúralo y olvídate",
+      "context": "td"
+    },
+    {
+      "source": "Classic",
+      "translation": "Clásico",
+      "context": "td>b",
+      "hints": {
+        "Classic": [
+          "Clásico"
+        ]
+      }
+    },
+    {
+      "source": "Native OS widgets",
+      "translation": "Widgets nativos del sistema operativo",
+      "context": "td>i"
+    },
+    {
+      "source": "Native",
+      "translation": "Nativo",
+      "context": "td"
+    },
+    {
+      "source": "Original MidiEditor look",
+      "translation": "El aspecto original de MidiEditor",
+      "context": "td"
+    },
+    {
+      "source": "&#127912; Note Bar Color Presets",
+      "translation": "&#127912; Esquemas de color de las barras de notas",
+      "context": "h2"
+    },
+    {
+      "source": "In the same Appearance panel you can choose from <b>10&nbsp;color presets</b> that instantly restyle the channel and track colors in the piano roll. The selected preset is remembered across sessions.",
+      "translation": "En el mismo panel de apariencia puedes elegir entre <b>10&nbsp;esquemas de color</b> que cambian al instante los colores de canal y de pista en el piano roll. El esquema elegido se recuerda entre sesiones.",
+      "context": "p"
+    },
+    {
+      "source": "Default",
+      "translation": "Predeterminado",
+      "context": "div>span"
+    },
+    {
+      "source": "Rainbow",
+      "translation": "Arcoíris",
+      "context": "div>span"
+    },
+    {
+      "source": "Neon",
+      "translation": "Neon",
+      "context": "div>span"
+    },
+    {
+      "source": "Fire",
+      "translation": "Fuego",
+      "context": "div>span"
+    },
+    {
+      "source": "Ocean",
+      "translation": "Océano",
+      "context": "div>span"
+    },
+    {
+      "source": "Pastel",
+      "translation": "Pastel",
+      "context": "div>span"
+    },
+    {
+      "source": "Emerald",
+      "translation": "Emerald",
+      "context": "div>span"
+    },
+    {
+      "source": "Punk",
+      "translation": "Punk",
+      "context": "div>span"
+    },
+    {
+      "source": "&#x1F4CD; Timeline Markers",
+      "translation": "&#x1F4CD; Marcadores de la línea de tiempo",
+      "context": "h2"
+    },
+    {
+      "source": "The <b>Timeline Markers</b> feature overlays visual indicators for <b>Program&nbsp;Change</b>, <b>Control&nbsp;Change</b>, and <b>Text/Marker</b> events directly on the piano roll. Each marker type can be toggled independently in <b>Settings&nbsp;&rarr; Appearance</b>.",
+      "translation": "La función <b>Marcadores de la línea de tiempo</b> superpone indicadores visuales de los eventos de <b>cambio&nbsp;de&nbsp;programa</b>, <b>Control&nbsp;Change</b> y <b>texto/marcador</b> directamente sobre el piano roll. Cada tipo de marcador se puede activar o desactivar por separado en <b>Configuración&nbsp;&rarr; Apariencia</b>.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "Appearance": [
+          "Apariencia"
+        ]
+      }
+    },
+    {
+      "source": "<b>Dashed vertical lines</b> extend through the note area, coloured by track or channel",
+      "translation": "Las <b>líneas verticales discontinuas</b> atraviesan el área de notas, con el color de la pista o del canal",
+      "context": "li"
+    },
+    {
+      "source": "A dedicated <b>16&thinsp;px marker row</b> below the ruler displays labelled badges (e.g.&nbsp;<code>PC0</code>, <code>CC7</code>, lyric text)",
+      "translation": "Una <b>fila de marcadores de 16&thinsp;px</b> propia, bajo la regla, muestra etiquetas con texto (p.&nbsp;ej.&nbsp;<code>PC0</code>, <code>CC7</code>, texto de letras)",
+      "context": "li"
+    },
+    {
+      "source": "Toggle each type on/off: <b>Show Program&nbsp;Change</b>, <b>Show Control&nbsp;Change</b>, <b>Show Text/Marker Events</b>",
+      "translation": "Activa o desactiva cada tipo: <b>Mostrar marcadores de cambio de programa</b>, <b>Mostrar marcadores de Control Change</b>, <b>Mostrar eventos de texto y marcadores</b>",
+      "context": "li",
+      "hints": {
+        "Show Text/Marker Events": [
+          "Mostrar eventos de texto y marcadores"
+        ]
+      }
+    },
+    {
+      "source": "Choose <b>Color by Track</b> or <b>Color by Channel</b> for the marker colours",
+      "translation": "Elige <b>Color por pista</b> o <b>Color por canal</b> para los colores de los marcadores",
+      "context": "li"
+    },
+    {
+      "source": "Piano roll with timeline markers showing Program Change and Control Change events as dashed lines and labelled badges",
+      "translation": "Piano roll con marcadores de la línea de tiempo que muestran eventos de cambio de programa y Control Change como líneas discontinuas y etiquetas",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Timeline markers in action - Program&nbsp;Change and Control&nbsp;Change events displayed as dashed lines and badges below the ruler.",
+      "translation": "Los marcadores de la línea de tiempo en acción: eventos de cambio&nbsp;de&nbsp;programa y Control&nbsp;Change mostrados como líneas discontinuas y etiquetas bajo la regla.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Tip:</b> Timeline markers make it easy to spot instrument switches and volume/pan automation at a glance. Combine with <b>Color by Track</b> to match the note colours.",
+      "translation": "&#x1F4A1; <b>Consejo:</b> los marcadores de la línea de tiempo permiten ver de un vistazo los cambios de instrumento y la automatización de volumen y panorama. Combínalos con <b>Color por pista</b> para que coincidan con los colores de las notas.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; MIDI Visualizer",
+      "translation": "&#x1F3B5; Visualizador MIDI",
+      "context": "h2"
+    },
+    {
+      "source": "The <b>MIDI Visualizer</b> is a real-time 16-channel equalizer bar display embedded in the toolbar. Each bar represents one MIDI channel and animates based on note velocity during playback - green-to-blue colour interpolation with smooth decay.",
+      "translation": "El <b>Visualizador MIDI</b> es una pantalla de barras de ecualizador de 16 canales en tiempo real, integrada en la barra de herramientas. Cada barra representa un canal MIDI y se anima según la velocity de las notas durante la reproducción, con una interpolación de color de verde a azul y un decaimiento suave.",
+      "context": "p",
+      "hints": {
+        "MIDI Visualizer": [
+          "Visualizador MIDI"
+        ]
+      }
+    },
+    {
+      "source": "MIDI Visualizer bars bouncing during playback",
+      "translation": "Las barras del Visualizador MIDI moviéndose durante la reproducción",
+      "context": "attr:aria-label video, attr:alt img"
+    },
+    {
+      "source": "The MIDI Visualizer in action - one bar per channel, animated at ~30&thinsp;fps.",
+      "translation": "El Visualizador MIDI en acción: una barra por canal, animada a ~30&thinsp;fps.",
+      "context": "p"
+    },
+    {
+      "source": "Details",
+      "translation": "Detalles",
+      "context": "th"
+    },
+    {
+      "source": "16 bars (one per MIDI channel), only active channels show activity",
+      "translation": "16 barras (una por canal MIDI); solo los canales activos muestran actividad",
+      "context": "td"
+    },
+    {
+      "source": "Colors",
+      "translation": "Colores",
+      "context": "td>b",
+      "hints": {
+        "Colors": [
+          "Colores"
+        ]
+      }
+    },
+    {
+      "source": "Green (low velocity) &rarr; Blue (high velocity) interpolation",
+      "translation": "Interpolación de verde (velocity baja) &rarr; azul (velocity alta)",
+      "context": "td"
+    },
+    {
+      "source": "Animation",
+      "translation": "Animación",
+      "context": "td>b"
+    },
+    {
+      "source": "Smooth decay at ~30&thinsp;fps, thread-safe atomic reads",
+      "translation": "Decaimiento suave a ~30&thinsp;fps, lecturas atómicas seguras para hilos",
+      "context": "td"
+    },
+    {
+      "source": "Toggle",
+      "translation": "Activación",
+      "context": "td>b"
+    },
+    {
+      "source": "Enable/disable in <b>Settings &rarr; Customize Toolbar</b>",
+      "translation": "Actívalo o desactívalo en <b>Configuración &rarr; Personalizar barra de herramientas</b>",
+      "context": "td",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ],
+        "Customize Toolbar": [
+          "Personalizar barra de herramientas"
+        ]
+      }
+    },
+    {
+      "source": "Dark mode",
+      "translation": "Modo oscuro",
+      "context": "td>b"
+    },
+    {
+      "source": "Icon auto-inverts for dark themes",
+      "translation": "El icono se invierte automáticamente en los temas oscuros",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F504; How Theme Switching Works",
+      "translation": "&#x1F504; Cómo funciona el cambio de tema",
+      "context": "h2"
+    },
+    {
+      "source": "When you change the theme:",
+      "translation": "Cuando cambias el tema:",
+      "context": "p"
+    },
+    {
+      "source": "A <b>confirmation dialog</b> asks if you want to restart now or cancel.",
+      "translation": "Un <b>cuadro de diálogo de confirmación</b> pregunta si quieres reiniciar ahora o cancelar.",
+      "context": "li"
+    },
+    {
+      "source": "If you confirm, the app <b>saves your current file</b> and records the new theme choice.",
+      "translation": "Si confirmas, la aplicación <b>guarda tu archivo actual</b> y registra la elección del nuevo tema.",
+      "context": "li"
+    },
+    {
+      "source": "A new MidiEditor&nbsp;AI process launches with the <code>--open-settings</code> flag.",
+      "translation": "Se inicia un nuevo proceso de MidiEditor&nbsp;AI con el parámetro <code>--open-settings</code>.",
+      "context": "li"
+    },
+    {
+      "source": "The old process exits cleanly.",
+      "translation": "El proceso anterior se cierra limpiamente.",
+      "context": "li"
+    },
+    {
+      "source": "The new instance starts with the updated theme and <b>re-opens the Appearance tab</b> so you can continue customizing.",
+      "translation": "La nueva instancia arranca con el tema actualizado y <b>vuelve a abrir la pestaña Apariencia</b> para que puedas seguir personalizando.",
+      "context": "li"
+    },
+    {
+      "source": "&#x1F4A1; <b>Why restart?</b> Qt caches icons and some widget metrics at startup. A full restart ensures every icon, toolbar, and custom-painted widget reflects the new theme perfectly - no stale colours or mismatched icons.",
+      "translation": "&#x1F4A1; <b>¿Por qué reiniciar?</b> Qt guarda en caché los iconos y algunas métricas de los widgets al arrancar. Un reinicio completo garantiza que todos los iconos, barras de herramientas y widgets de dibujo propio reflejen el nuevo tema a la perfección, sin colores obsoletos ni iconos que no coinciden.",
+      "context": "p"
+    },
+    {
+      "source": "<b>System theme</b> follows your Windows dark/light mode - flip the OS toggle and restart MidiEditor&nbsp;AI to match.",
+      "translation": "El <b>tema Sistema</b> sigue el modo oscuro/claro de Windows: cambia el ajuste del sistema operativo y reinicia MidiEditor&nbsp;AI para que coincida.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Color presets</b> are independent of themes - you can use the Punk preset on any theme, or match Sakura preset with Sakura theme for full cherry blossom immersion.",
+      "translation": "Los <b>esquemas de color</b> son independientes de los temas: puedes usar el esquema Punk con cualquier tema, o combinar el esquema Sakura con el tema Sakura para una inmersión total en la flor de cerezo.",
+      "context": "li"
+    },
+    {
+      "source": "The <b>Sakura theme</b> tints the piano keys slightly pink (lavender blush white keys, dark rose black keys) for extra aesthetic points.",
+      "translation": "El <b>tema Sakura</b> tiñe ligeramente de rosa las teclas del piano (teclas blancas de blanco rosa lavanda, teclas negras de rosa oscuro) para ganar puntos de estética.",
+      "context": "li"
+    },
+    {
+      "source": "The <b>AMOLED</b> and <b>Material Dark</b> themes were inspired by colour palettes from <a href=\"https://github.com/GTRONICK/QSS\" target=\"_blank\" rel=\"noopener noreferrer\">GTRONICK/QSS</a> (MIT&nbsp;License), adapted to our QSS structure.",
+      "translation": "Los temas <b>AMOLED</b> y <b>Material Dark</b> se inspiraron en paletas de colores de <a href=\"https://github.com/GTRONICK/QSS\" target=\"_blank\" rel=\"noopener noreferrer\">GTRONICK/QSS</a> (licencia&nbsp;MIT), adaptadas a nuestra estructura QSS.",
+      "context": "li",
+      "hints": {
+        "AMOLED": [
+          "AMOLED"
+        ],
+        "Material Dark": [
+          "Material Dark"
+        ]
+      }
+    },
+    {
+      "source": "All dark themes automatically get a <b>native Windows dark title bar</b> via the DWM&nbsp;API.",
+      "translation": "Todos los temas oscuros obtienen automáticamente una <b>barra de título oscura nativa de Windows</b> mediante la API&nbsp;DWM.",
+      "context": "li"
+    },
+    {
+      "source": "Toolbar icons automatically <b>recolour to light gray</b> in dark themes - coloured tool icons (FFXIV Fix, Explode Chords, MidiPilot) keep their original colours.",
+      "translation": "Los iconos de la barra de herramientas <b>se recolorean automáticamente en gris claro</b> en los temas oscuros; los iconos de herramientas en color (Corregir canales X|V, Separar acordes en pistas, MidiPilot) conservan sus colores originales.",
+      "context": "li"
+    }
+  ]
+}

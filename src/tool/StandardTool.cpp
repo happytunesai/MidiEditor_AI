@@ -45,7 +45,7 @@ StandardTool::StandardTool()
     newNoteTool = new NewNoteTool();
     newNoteTool->setStandardTool(this);
 
-    setToolTipText(QObject::tr("Standard Tool"));
+    setToolId(QStringLiteral("standard")); // name: ToolNames
 }
 
 StandardTool::StandardTool(StandardTool &other)
@@ -142,7 +142,7 @@ bool StandardTool::press(bool leftClick) {
 
                 case SIZE_CHANGE_ACTION: {
                     if (!onSelectedEvent) {
-                        file()->protocol()->startNewAction("Selection changed", image());
+                        file()->protocol()->startNewAction(UiText::translate("StandardTool", "Selection changed"), image());
                         ProtocolEntry *toCopy = copy();
                         EventTool::selectEvent(event, !Selection::instance()->selectedEvents().contains(event));
                         protocol(toCopy, this);
@@ -155,7 +155,7 @@ bool StandardTool::press(bool leftClick) {
                 }
                 case MOVE_ACTION: {
                     if (!onSelectedEvent) {
-                        file()->protocol()->startNewAction("Selection changed", image());
+                        file()->protocol()->startNewAction(UiText::translate("StandardTool", "Selection changed"), image());
                         ProtocolEntry *toCopy = copy();
                         EventTool::selectEvent(event, !Selection::instance()->selectedEvents().contains(event));
                         protocol(toCopy, this);

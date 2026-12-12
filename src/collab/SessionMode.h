@@ -168,10 +168,20 @@ inline void decodeHatTransferredJson(const QJsonObject &obj,
     }
 }
 
-inline QJsonObject encodeHatRejectedJson(const QString &reason) {
+/// \a reason is the English sentence (older peers show it as it is);
+/// \a reasonCode (LiveRejection) and \a targetName were added in 3.1.0 so
+/// a receiver words the message in its own language. Both are left out
+/// when empty.
+inline QJsonObject encodeHatRejectedJson(const QString &reason,
+                                         const QString &reasonCode = QString(),
+                                         const QString &targetName = QString()) {
     QJsonObject o;
     o.insert(QStringLiteral("type"), QStringLiteral("hatRejected"));
     o.insert(QStringLiteral("reason"), reason);
+    if (!reasonCode.isEmpty())
+        o.insert(QStringLiteral("reasonCode"), reasonCode);
+    if (!targetName.isEmpty())
+        o.insert(QStringLiteral("targetName"), targetName);
     return o;
 }
 
@@ -185,10 +195,40 @@ inline QJsonObject encodeYieldHatJson() {
     return o;
 }
 
+/// Missing fields (an older host) come back empty.
 inline void decodeHatRejectedJson(const QJsonObject &obj,
-                                  QString *outReason) {
+                                  QString *outReason,
+                                  QString *outReasonCode = nullptr,
+                                  QString *outTargetName = nullptr) {
     if (outReason)
         *outReason = obj.value(QStringLiteral("reason")).toString();
+    if (outReasonCode)
+        *outReasonCode = obj.value(QStringLiteral("reasonCode")).toString();
+    if (outTargetName)
+        *outTargetName = obj.value(QStringLiteral("targetName")).toString();
+}
+
+/// Host -> joiner: the join (or a returning peer's merge) is refused.
+/// \a reason is the English sentence or the text the host typed; older
+/// joiners show it as it is. \a reasonCode (LiveRejection, added in 3.1.0)
+/// is left out when empty - a typed reason has none.
+inline QJsonObject encodeJoinRejectedJson(const QString &reason,
+                                          const QString &reasonCode = QString()) {
+    QJsonObject o;
+    o.insert(QStringLiteral("type"), QStringLiteral("joinrejected"));
+    o.insert(QStringLiteral("reason"), reason);
+    if (!reasonCode.isEmpty())
+        o.insert(QStringLiteral("reasonCode"), reasonCode);
+    return o;
+}
+
+inline void decodeJoinRejectedJson(const QJsonObject &obj,
+                                   QString *outReason,
+                                   QString *outReasonCode = nullptr) {
+    if (outReason)
+        *outReason = obj.value(QStringLiteral("reason")).toString();
+    if (outReasonCode)
+        *outReasonCode = obj.value(QStringLiteral("reasonCode")).toString();
 }
 
 // -----------------------------------------------------------------------
@@ -226,12 +266,16 @@ struct ViewportState {
     int    maxLine    = 0;
     double scaleX     = 1.0;
     double scaleY     = 1.0;
-    /// Display name of the presenter's active editing tool — e.g.
-    /// "Select Events (Box)", "Place note (Pencil)", etc. Picked from
-    /// the tool's toolTip text so the wire never carries a brittle
-    /// class-name or numeric ID. Empty when no tool is selected (rare;
-    /// usually a Standard tool is bound at all times).
+    /// English name of the presenter's active editing tool — e.g.
+    /// "Select Events (Box)". Kept for viewers on older versions, which
+    /// show it as it is. Empty when no tool is selected (rare; usually a
+    /// Standard tool is bound at all times).
     QString activeToolName;
+    /// Identifier of that tool (ToolNames, added in 3.1.0, wire field
+    /// "activeToolId"): the viewer shows its own name for it and falls
+    /// back to activeToolName when it is empty (older presenter) or
+    /// unknown (newer tool).
+    QString activeToolId;
     /// Presenter's edit-cursor tick. -1 means "no cursor" (file
     /// hasn't loaded yet, or the cursor was never moved on the host).
     int    cursorTick  = -1;
@@ -288,6 +332,8 @@ inline QJsonObject encodeViewStateJson(const QString &senderMachineId,
     if (vp.focusEndLine >= 0) viewport.insert(QStringLiteral("focusEndLine"), vp.focusEndLine);
     if (!vp.activeToolName.isEmpty())
         viewport.insert(QStringLiteral("activeTool"), vp.activeToolName);
+    if (!vp.activeToolId.isEmpty())
+        viewport.insert(QStringLiteral("activeToolId"), vp.activeToolId);
     // selectedEvents: omitted entirely when empty (saves wire bytes
     // on every frame in the common case where nothing is selected).
     if (!vp.selectedEvents.isEmpty()) {
@@ -341,6 +387,8 @@ inline void decodeViewStateJson(const QJsonObject &obj,
         outViewport->cursorTick = ct.isUndefined() ? -1 : ct.toInt(-1);
         outViewport->activeToolName =
             vp.value(QStringLiteral("activeTool")).toString();
+        outViewport->activeToolId =
+            vp.value(QStringLiteral("activeToolId")).toString();
         // Fit-to-focus extents — -1 means "absent" (legacy initial
         // v1.7.2 frames). When set, viewer uses fit-to-focus instead
         // of 1:1 scroll mirroring.

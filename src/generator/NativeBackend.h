@@ -12,6 +12,7 @@
  */
 
 #include "MidiComposerBackend.h"
+#include "../UiText.h"
 
 #include <QElapsedTimer>
 #include <QObject>
@@ -65,12 +66,14 @@ public:
     void releaseModel();
     /** A model is loaded, or a run is using one. */
     bool holdsModel() const;
+    /** A model on this PC spends no quota: false (the backends answer alike). */
+    bool failureIsQuota() const { return false; }
 
 signals:
-    void statusChanged(const QString &text);
+    void statusChanged(const UiText &text);
     void progressChanged(int percent);
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
-    void failed(const QString &error);
+    void failed(const UiText &error);
     /** A cancelled run has left the worker thread and none followed it:
      *  isStopping() is false again. */
     void stoppingFinished();

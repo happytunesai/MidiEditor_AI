@@ -1,4 +1,5 @@
 #include "ModelListCache.h"
+#include "HuggingFace.h"
 
 #include <QDir>
 #include <QFile>
@@ -100,6 +101,19 @@ bool ModelListCache::forget(const QString &scope)
     return writeFile(root);
 }
 
+QJsonObject ModelListCache::entry(const QString &scope, const QString &modelId)
+{
+    if (modelId.isEmpty())
+        return QJsonObject();
+    const QJsonArray cached = models(scope);
+    for (const QJsonValue &v : cached) {
+        const QJsonObject m = v.toObject();
+        if (m.value(QStringLiteral("id")).toString() == modelId)
+            return m;
+    }
+    return QJsonObject();
+}
+
 int ModelListCache::contextWindowFor(const QString &modelId)
 {
     return intFieldFor(modelId, QStringLiteral("contextWindow"));
@@ -117,6 +131,10 @@ int ModelListCache::intFieldFor(const QString &modelId, const QString &field)
     QJsonObject root = readFile();
     QJsonObject providers = root.value(QStringLiteral("providers")).toObject();
     for (const QString &p : providers.keys()) {
+        // Other providers list the same ids with limits of their own; those of
+        // the Hugging Face router are read through entry() only.
+        if (HuggingFace::isProvider(p))
+            continue;
         QJsonArray arr = providers.value(p).toObject()
                               .value(QStringLiteral("models")).toArray();
         for (const QJsonValue &v : arr) {

@@ -1,0 +1,555 @@
+{
+  "language": "fr",
+  "page": "export-audio.html",
+  "segments": [
+    {
+      "source": "Audio Export - MidiEditor AI Manual",
+      "translation": "Export audio - Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor AI can render your MIDI files to audio using the built-in <a href=\"soundfont.html\">FluidSynth synthesizer</a> and your SoundFonts. Export to <b>WAV</b>, <b>FLAC</b>, <b>OGG Vorbis</b>, or <b>MP3</b> - no external tools required.",
+      "translation": "MidiEditor AI peut rendre vos fichiers MIDI en audio grâce au <a href=\"soundfont.html\">synthétiseur FluidSynth</a> intégré et à vos SoundFonts. Exportez en <b>WAV</b>, <b>FLAC</b>, <b>OGG Vorbis</b> ou <b>MP3</b> - sans aucun outil externe.",
+      "context": "p"
+    },
+    {
+      "source": "The MP3 encoder (<a href=\"https://lame.sourceforge.io/\" target=\"_blank\" rel=\"noopener noreferrer\">LAME 3.100</a>) is compiled directly into MidiEditor AI as a static library. There is no need to install or configure anything.",
+      "translation": "L'encodeur MP3 (<a href=\"https://lame.sourceforge.io/\" target=\"_blank\" rel=\"noopener noreferrer\">LAME 3.100</a>) est compilé directement dans MidiEditor AI sous forme de bibliothèque statique. Il n'y a rien à installer ni à configurer.",
+      "context": "p"
+    },
+    {
+      "source": "How to Export",
+      "translation": "Comment exporter",
+      "context": "h3"
+    },
+    {
+      "source": "There are three ways to start an audio export:",
+      "translation": "Il existe trois façons de lancer un export audio&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>File &rarr; Export Audio&hellip;</b> (or <kbd>Ctrl+Shift+X</kbd>) - exports the full MIDI file or a custom range.",
+      "translation": "<b>Fichier &rarr; Exporter l'audio&hellip;</b> (ou <kbd>Ctrl+Maj+X</kbd>) - exporte le fichier MIDI entier ou une plage personnalisée.",
+      "context": "li",
+      "hints": {
+        "File": [
+          "Fichier"
+        ],
+        "Export Audio": [
+          "Exporter l'audio"
+        ]
+      }
+    },
+    {
+      "source": "<b>Right-click selection &rarr; Export Selection as Audio&hellip;</b> - exports only the currently selected notes.",
+      "translation": "<b>Clic droit sur la sélection &rarr; Exporter la sélection en audio&hellip;</b> - exporte uniquement les notes actuellement sélectionnées.",
+      "context": "li",
+      "hints": {
+        "Export Selection as Audio": [
+          "Exporter la sélection en audio"
+        ]
+      }
+    },
+    {
+      "source": "<b>Export Audio button</b> in the FluidSynth settings panel.",
+      "translation": "Le <b>bouton Exporter l'audio</b> du panneau des paramètres FluidSynth.",
+      "context": "li"
+    },
+    {
+      "source": "Right-click context menu showing Export Selection as Audio option",
+      "translation": "Menu contextuel du clic droit avec l'option Exporter la sélection en audio",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right-click on selected notes to export just the selection.",
+      "translation": "Faites un clic droit sur des notes sélectionnées pour n'exporter que la sélection.",
+      "context": "p"
+    },
+    {
+      "source": "Export Dialog",
+      "translation": "Boîte de dialogue d'export",
+      "context": "h3"
+    },
+    {
+      "source": "The export dialog lets you configure exactly how your audio should be rendered.",
+      "translation": "La boîte de dialogue d'export vous permet de configurer précisément le rendu de votre audio.",
+      "context": "p"
+    },
+    {
+      "source": "Export Audio dialog showing format, quality, range, and reverb tail options",
+      "translation": "Boîte de dialogue Exporter l'audio avec les options de format, de qualité, de plage et de queue de réverbération",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Choose the output format:",
+      "translation": "Choisissez le format de sortie&nbsp;:",
+      "context": "td"
+    },
+    {
+      "source": "<b>WAV</b> - Uncompressed PCM. Largest file, highest quality. Best for further processing.",
+      "translation": "<b>WAV</b> - PCM non compressé. Fichier le plus volumineux, qualité maximale. Idéal pour un traitement ultérieur.",
+      "context": "li"
+    },
+    {
+      "source": "<b>FLAC</b> - Lossless compression. Same quality as WAV, ~60% smaller.",
+      "translation": "<b>FLAC</b> - compression sans perte. Même qualité que le WAV, environ 60&nbsp;% plus petit.",
+      "context": "li"
+    },
+    {
+      "source": "<b>OGG Vorbis</b> - Lossy compression. Good quality at small file sizes.",
+      "translation": "<b>OGG Vorbis</b> - compression avec perte. Bonne qualité pour de petits fichiers.",
+      "context": "li"
+    },
+    {
+      "source": "<b>MP3</b> - Lossy compression via LAME 3.100. Universal compatibility.",
+      "translation": "<b>MP3</b> - compression avec perte via LAME 3.100. Compatibilité universelle.",
+      "context": "li"
+    },
+    {
+      "source": "Quality",
+      "translation": "Qualité",
+      "context": "td>b"
+    },
+    {
+      "source": "Preset quality tiers:",
+      "translation": "Niveaux de qualité prédéfinis&nbsp;:",
+      "context": "td"
+    },
+    {
+      "source": "<b>Draft</b> - 22050 Hz, 16-bit (fast rendering, small files)",
+      "translation": "<b>Brouillon</b> - 22050 Hz, 16 bits (rendu rapide, petits fichiers)",
+      "context": "li"
+    },
+    {
+      "source": "<b>CD</b> - 44100 Hz, 16-bit (standard quality)",
+      "translation": "<b>CD</b> - 44100 Hz, 16 bits (qualité standard)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Studio</b> - 48000 Hz, 24-bit (professional)",
+      "translation": "<b>Studio</b> - 48000 Hz, 24 bits (professionnel)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Hi-Res</b> - 96000 Hz, 24-bit (audiophile)",
+      "translation": "<b>Haute résolution</b> - 96000 Hz, 24 bits (audiophile)",
+      "context": "li"
+    },
+    {
+      "source": "What part of the file to export:",
+      "translation": "Quelle partie du fichier exporter&nbsp;:",
+      "context": "td"
+    },
+    {
+      "source": "<b>Full Song</b> - the entire MIDI file",
+      "translation": "<b>Morceau entier</b> - tout le fichier MIDI",
+      "context": "li"
+    },
+    {
+      "source": "<b>Selection</b> - only the currently selected notes (when using the context menu)",
+      "translation": "<b>Sélection</b> - uniquement les notes actuellement sélectionnées (avec le menu contextuel)",
+      "context": "li",
+      "hints": {
+        "Selection": [
+          "Sélection"
+        ]
+      }
+    },
+    {
+      "source": "<b>Custom Measures</b> - specify start and end measure numbers",
+      "translation": "<b>Mesures personnalisées</b> - indiquez les numéros de mesure de début et de fin",
+      "context": "li"
+    },
+    {
+      "source": "Reverb Tail",
+      "translation": "Queue de réverbération",
+      "context": "td>b"
+    },
+    {
+      "source": "When enabled, the export runs 2 seconds past the last note, so reverb and the release of the last notes fade out naturally. Without it the file ends as soon as the last notes have faded.",
+      "translation": "Quand cette option est activée, l'export se poursuit 2 secondes après la dernière note, afin que la réverbération et le relâchement des dernières notes s'éteignent naturellement. Sans elle, le fichier s'arrête dès que les dernières notes se sont éteintes.",
+      "context": "td"
+    },
+    {
+      "source": "Estimated Size",
+      "translation": "Taille estimée",
+      "context": "td>b"
+    },
+    {
+      "source": "Shows the approximate output file size based on the current settings.",
+      "translation": "Affiche la taille approximative du fichier de sortie d'après les paramètres actuels.",
+      "context": "td"
+    },
+    {
+      "source": "Export Progress",
+      "translation": "Progression de l'export",
+      "context": "h3"
+    },
+    {
+      "source": "After clicking <b>Export</b> and choosing a save location, MidiEditor AI renders the audio in the background. A progress dialog shows the current phase and percentage.",
+      "translation": "Après un clic sur <b>Exporter</b> et le choix d'un emplacement d'enregistrement, MidiEditor AI rend l'audio en arrière-plan. Une boîte de dialogue de progression indique la phase en cours et le pourcentage.",
+      "context": "p",
+      "hints": {
+        "Export": [
+          "Exporter"
+        ]
+      }
+    },
+    {
+      "source": "Export progress dialog showing rendering phase and cancel button",
+      "translation": "Boîte de dialogue de progression de l'export avec la phase de rendu et le bouton Annuler",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "For MP3 exports, there are two phases:",
+      "translation": "Pour les exports MP3, il y a deux phases&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Rendering WAV</b> - FluidSynth synthesizes the MIDI to a temporary WAV file.",
+      "translation": "<b>Rendu WAV</b> - FluidSynth synthétise le MIDI dans un fichier WAV temporaire.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Encoding MP3</b> - LAME converts the WAV to MP3 at the selected quality.",
+      "translation": "<b>Encodage MP3</b> - LAME convertit le WAV en MP3 avec la qualité choisie.",
+      "context": "li",
+      "hints": {
+        "Encoding MP3": [
+          "Encodage MP3"
+        ]
+      }
+    },
+    {
+      "source": "You can click <b>Cancel</b> at any time during either phase. The temporary files are cleaned up automatically.",
+      "translation": "Vous pouvez cliquer sur <b>Annuler</b> à tout moment pendant l'une ou l'autre phase. Les fichiers temporaires sont supprimés automatiquement.",
+      "context": "p",
+      "hints": {
+        "Cancel": [
+          "Annuler"
+        ]
+      }
+    },
+    {
+      "source": "Export Completion",
+      "translation": "Fin de l'export",
+      "context": "h3"
+    },
+    {
+      "source": "When the export finishes, a dialog appears with three options:",
+      "translation": "Quand l'export est terminé, une boîte de dialogue s'affiche avec trois options&nbsp;:",
+      "context": "p"
+    },
+    {
+      "source": "Export completion dialog with Open File, Open Folder, and Close buttons",
+      "translation": "Boîte de dialogue de fin d'export avec les boutons Ouvrir le fichier, Ouvrir le dossier et Fermer",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Open File",
+      "translation": "Ouvrir le fichier",
+      "context": "td>b"
+    },
+    {
+      "source": "Opens the exported audio file in your default media player.",
+      "translation": "Ouvre le fichier audio exporté dans votre lecteur multimédia par défaut.",
+      "context": "td"
+    },
+    {
+      "source": "Open Folder",
+      "translation": "Ouvrir le dossier",
+      "context": "td>b",
+      "hints": {
+        "Open Folder": [
+          "Ouvrir le dossier"
+        ]
+      }
+    },
+    {
+      "source": "Opens the containing folder in Windows Explorer.",
+      "translation": "Ouvre le dossier contenant le fichier dans l'Explorateur Windows.",
+      "context": "td"
+    },
+    {
+      "source": "Dismisses the dialog.",
+      "translation": "Ferme la boîte de dialogue.",
+      "context": "td"
+    },
+    {
+      "source": "Exporting Guitar Pro Files",
+      "translation": "Exporter des fichiers Guitar Pro",
+      "context": "h3"
+    },
+    {
+      "source": "Guitar Pro files (<code>.gp3</code>, <code>.gp4</code>, <code>.gp5</code>, <code>.gpx</code>, <code>.gp</code>) can be exported to audio just like regular MIDI files. MidiEditor AI automatically saves the imported data to a temporary MIDI file for FluidSynth to render. This happens transparently - no extra steps needed.",
+      "translation": "Les fichiers Guitar Pro (<code>.gp3</code>, <code>.gp4</code>, <code>.gp5</code>, <code>.gpx</code>, <code>.gp</code>) peuvent être exportés en audio comme de simples fichiers MIDI. MidiEditor AI enregistre automatiquement les données importées dans un fichier MIDI temporaire que FluidSynth rend en audio. Cela se fait de façon transparente - aucune étape supplémentaire.",
+      "context": "p"
+    },
+    {
+      "source": "Exporting the Original SID (Commodore 64)",
+      "translation": "Exporter le SID d'origine (Commodore 64)",
+      "context": "h3"
+    },
+    {
+      "source": "When a <code>.sid</code> tune is open and the <a href=\"commodore-64.html\">Commodore 64</a> engine is set to <b>Emulation (EMU)</b>, audio export renders the <b>original SID</b> through the cycle-accurate <a href=\"https://github.com/libsidplayfp/libsidplayfp\" target=\"_blank\" rel=\"noopener noreferrer\">libsidplayfp</a> engine - the real chip sound - instead of the converted MIDI. It mirrors exactly what you hear on playback in EMU mode.",
+      "translation": "Quand un morceau <code>.sid</code> est ouvert et que le moteur <a href=\"commodore-64.html\">Commodore 64</a> est réglé sur <b>Émulation (EMU)</b>, l'export audio rend le <b>SID d'origine</b> via le moteur <a href=\"https://github.com/libsidplayfp/libsidplayfp\" target=\"_blank\" rel=\"noopener noreferrer\">libsidplayfp</a>, précis au cycle près - le vrai son de la puce - au lieu du MIDI converti. Il reproduit exactement ce que vous entendez à la lecture en mode EMU.",
+      "context": "p"
+    },
+    {
+      "source": "There is nothing extra to pick: if Emulation is the active C64 engine, the export <i>is</i> the authentic SID, just like every other format. In <b>SoundFont</b> mode (or for any non-SID file) export works as usual and renders the converted MIDI through your SoundFonts.",
+      "translation": "Il n'y a rien de plus à choisir&nbsp;: si l'émulation est le moteur C64 actif, l'export <i>est</i> le SID authentique, comme pour tous les autres formats. En mode <b>SoundFont</b> (ou pour tout fichier non SID), l'export fonctionne comme d'habitude et rend le MIDI converti avec vos SoundFonts.",
+      "context": "p"
+    },
+    {
+      "source": "<b>No SoundFont needed</b> - the SID render is self-contained, so the Export button is available even with no SoundFont loaded.",
+      "translation": "<b>Aucune SoundFont nécessaire</b> - le rendu SID est autonome, si bien que le bouton Exporter est disponible même sans SoundFont chargée.",
+      "context": "li"
+    },
+    {
+      "source": "<b>All formats</b> - WAV, FLAC, OGG Vorbis and MP3 are supported (MP3 via the same LAME stage).",
+      "translation": "<b>Tous les formats</b> - WAV, FLAC, OGG Vorbis et MP3 sont pris en charge (MP3 via la même étape LAME).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Whole tune only</b> - a SID program has no random access, so <b>Selection</b> and <b>Custom range</b> are disabled for this export; it always renders the full tune.",
+      "translation": "<b>Morceau entier uniquement</b> - un programme SID n'offre pas d'accès aléatoire, donc <b>Sélection</b> et <b>Plage personnalisée</b> sont désactivées pour cet export&nbsp;; il rend toujours le morceau en entier.",
+      "context": "li",
+      "hints": {
+        "Selection": [
+          "Sélection"
+        ]
+      }
+    },
+    {
+      "source": "SoundFont Requirement",
+      "translation": "Exigence de SoundFont",
+      "context": "h3"
+    },
+    {
+      "source": "Audio export renders with the built-in FluidSynth synthesizer and the <a href=\"soundfont.html\">SoundFonts</a> set in <b>Settings &rarr; Midi I/O</b>. Without an enabled SoundFont the <b>Export</b> button stays disabled and its tooltip says where to add one. <i>(The one exception is the <a href=\"#sid\">authentic SID export</a> above, which renders through libsidplayfp and needs no SoundFont.)</i>",
+      "translation": "L'export audio utilise le synthétiseur FluidSynth intégré et les <a href=\"soundfont.html\">SoundFonts</a> définies dans <b>Paramètres &rarr; Entrées/sorties MIDI</b>. Sans SoundFont activée, le bouton <b>Exporter</b> reste désactivé et son info-bulle indique où en ajouter une. <i>(La seule exception est l'<a href=\"#sid\">export SID authentique</a> ci-dessus, qui passe par libsidplayfp et n'a pas besoin de SoundFont.)</i>",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Paramètres"
+        ],
+        "Midi I/O": [
+          "Entrées/sorties MIDI"
+        ],
+        "Export": [
+          "Exporter"
+        ]
+      }
+    },
+    {
+      "source": "The export does not depend on the MIDI output used for playback. With another output selected - for example Microsoft GS Wavetable Synth, VirtualMIDISynth or a hardware synthesizer - the export still renders with FluidSynth and your SoundFonts, and the dialog says so under the SoundFont line; the selected output only plays live. To get the sound of a SoundFont-based synthesizer such as VirtualMIDISynth, add the same <code>.sf2</code> / <code>.sf3</code> files it uses to the SoundFont list.",
+      "translation": "L'export ne dépend pas de la sortie MIDI utilisée pour la lecture. Avec une autre sortie sélectionnée - par exemple Microsoft GS Wavetable Synth, VirtualMIDISynth ou un synthétiseur matériel - l'export rend tout de même l'audio avec FluidSynth et vos SoundFonts, et la boîte de dialogue l'indique sous la ligne SoundFont&nbsp;; la sortie sélectionnée ne sert qu'à la lecture en direct. Pour obtenir le son d'un synthétiseur à base de SoundFont comme VirtualMIDISynth, ajoutez à la liste des SoundFonts les mêmes fichiers <code>.sf2</code> / <code>.sf3</code> que lui.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Tip:</b> The exported audio will sound exactly like what you hear during playback with FluidSynth. If you want different instruments, reorder or swap SoundFonts before exporting. SoundFonts that are <a href=\"soundfont.html#enable-disable\">disabled</a> (unchecked) are not used during export.",
+      "translation": "<b>Astuce&nbsp;:</b> l'audio exporté sonne exactement comme ce que vous entendez à la lecture avec FluidSynth. Si vous voulez d'autres instruments, réordonnez ou remplacez les SoundFonts avant d'exporter. Les SoundFonts <a href=\"soundfont.html#enable-disable\">désactivées</a> (décochées) ne sont pas utilisées pendant l'export.",
+      "context": "p"
+    },
+    {
+      "source": "Format Details",
+      "translation": "Détails des formats",
+      "context": "h3"
+    },
+    {
+      "source": "File Size",
+      "translation": "Taille de fichier",
+      "context": "th"
+    },
+    {
+      "source": "WAV",
+      "translation": "WAV",
+      "context": "td>b"
+    },
+    {
+      "source": "Uncompressed PCM",
+      "translation": "PCM non compressé",
+      "context": "td"
+    },
+    {
+      "source": "Large (~10 MB/min at CD)",
+      "translation": "Grande (~10 MB/min en qualité CD)",
+      "context": "td"
+    },
+    {
+      "source": "Further editing in a DAW, maximum quality",
+      "translation": "Édition ultérieure dans une station audio, qualité maximale",
+      "context": "td"
+    },
+    {
+      "source": "FLAC",
+      "translation": "FLAC",
+      "context": "td>b"
+    },
+    {
+      "source": "Lossless",
+      "translation": "Sans perte",
+      "context": "td"
+    },
+    {
+      "source": "Medium (~6 MB/min at CD)",
+      "translation": "Moyenne (~6 MB/min en qualité CD)",
+      "context": "td"
+    },
+    {
+      "source": "Archival, quality-conscious distribution",
+      "translation": "Archivage, diffusion soucieuse de la qualité",
+      "context": "td"
+    },
+    {
+      "source": "OGG",
+      "translation": "OGG",
+      "context": "td>b"
+    },
+    {
+      "source": "Lossy",
+      "translation": "Avec perte",
+      "context": "td"
+    },
+    {
+      "source": "Small (~1.5 MB/min)",
+      "translation": "Petite (~1,5 MB/min)",
+      "context": "td"
+    },
+    {
+      "source": "Web, games, Linux ecosystem",
+      "translation": "Web, jeux, écosystème Linux",
+      "context": "td"
+    },
+    {
+      "source": "MP3",
+      "translation": "MP3",
+      "context": "td>b"
+    },
+    {
+      "source": "Lossy (LAME CBR)",
+      "translation": "Avec perte (LAME CBR)",
+      "context": "td"
+    },
+    {
+      "source": "Universal sharing, broad player support",
+      "translation": "Partage universel, large prise en charge par les lecteurs",
+      "context": "td"
+    },
+    {
+      "source": "Keyboard Shortcut",
+      "translation": "Raccourci clavier",
+      "context": "h3"
+    },
+    {
+      "source": "Ctrl+Shift+X",
+      "translation": "Ctrl+Maj+X",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Open the Export Audio dialog (full file)",
+      "translation": "Ouvre la boîte de dialogue Exporter l'audio (fichier entier)",
+      "context": "td"
+    },
+    {
+      "source": "<b>No sound in export?</b> Make sure at least one SoundFont is enabled in Settings &rarr; Midi I/O. The export uses the same SoundFont stack as playback through FluidSynth.",
+      "translation": "<b>Pas de son dans l'export&nbsp;?</b> Vérifiez qu'au moins une SoundFont est activée dans Paramètres &rarr; Entrées/sorties MIDI. L'export utilise la même pile de SoundFonts que la lecture via FluidSynth.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Wrong instruments?</b> Check your <a href=\"soundfont.html#priority\">SoundFont priority order</a>. The export renders exactly what you hear during playback.",
+      "translation": "<b>Mauvais instruments&nbsp;?</b> Vérifiez l'<a href=\"soundfont.html#priority\">ordre de priorité de vos SoundFonts</a>. L'export rend exactement ce que vous entendez à la lecture.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Export is slow?</b> Hi-Res quality (96 kHz) takes longer to render. Try CD quality (44.1 kHz) for faster exports.",
+      "translation": "<b>L'export est lent&nbsp;?</b> La qualité Haute résolution (96 kHz) demande plus de temps de rendu. Essayez la qualité CD (44,1 kHz) pour des exports plus rapides.",
+      "context": "li"
+    },
+    {
+      "source": "<b>MP3 for sharing:</b> MP3 at CD quality is the best choice for sharing online or via messaging apps.",
+      "translation": "<b>MP3 pour le partage&nbsp;:</b> le MP3 en qualité CD est le meilleur choix pour partager en ligne ou par messagerie.",
+      "context": "li"
+    },
+    {
+      "source": "<b>FLAC for archival:</b> FLAC preserves full quality while being significantly smaller than WAV.",
+      "translation": "<b>FLAC pour l'archivage&nbsp;:</b> le FLAC conserve toute la qualité tout en étant nettement plus petit que le WAV.",
+      "context": "li"
+    },
+    {
+      "source": "<b>FFXIV SoundFont Mode:</b> If you have <a href=\"soundfont.html#ffxiv-mode\">FFXIV SoundFont Mode</a> enabled, the export respects it - your bard arrangements will sound correct.",
+      "translation": "<b>Mode SoundFont FFXIV&nbsp;:</b> si le <a href=\"soundfont.html#ffxiv-mode\">Mode SoundFont FFXIV</a> est activé, l'export en tient compte - vos arrangements de barde sonneront correctement.",
+      "context": "li"
+    },
+    {
+      "source": "Exporting Stems - Mute &amp; Solo",
+      "translation": "Exporter des stems - Muet et Solo",
+      "context": "h3"
+    },
+    {
+      "source": "Audio export honours the same <b>mute</b> and <b>solo</b> state as live playback, on both the channel list and the track list. This lets you bounce stems - one instrument at a time - without re-arranging the file. The behaviour is <b>format-agnostic</b>: it works for WAV, FLAC, OGG and MP3 alike, because the mute / solo filtering happens before FluidSynth's encoder stage.",
+      "translation": "L'export audio respecte le même état <b>muet</b> et <b>solo</b> que la lecture en direct, aussi bien dans la liste des canaux que dans celle des pistes. Cela vous permet d'exporter des stems - un instrument à la fois - sans réarranger le fichier. Le comportement est <b>indépendant du format</b>&nbsp;: il fonctionne aussi bien pour WAV, FLAC, OGG et MP3, car le filtrage muet / solo a lieu avant l'étape d'encodage de FluidSynth.",
+      "context": "p"
+    },
+    {
+      "source": "Goal",
+      "translation": "Objectif",
+      "context": "th"
+    },
+    {
+      "source": "Export only one channel",
+      "translation": "Exporter un seul canal",
+      "context": "td>b"
+    },
+    {
+      "source": "In the <b>Channels</b> panel (right side), <kbd>Solo</kbd> the channel you want, then <kbd>Ctrl+Shift+X</kbd>. The MP3/WAV will contain only the soloed channel.",
+      "translation": "Dans le panneau <b>Canaux</b> (à droite), mettez en <kbd>Solo</kbd> le canal voulu, puis appuyez sur <kbd>Ctrl+Maj+X</kbd>. Le MP3/WAV ne contiendra que le canal en solo.",
+      "context": "td",
+      "hints": {
+        "Channels": [
+          "Canaux"
+        ]
+      }
+    },
+    {
+      "source": "Export everything except a channel",
+      "translation": "Tout exporter sauf un canal",
+      "context": "td>b"
+    },
+    {
+      "source": "Mute the channels you don&rsquo;t want, then export. Muted channels are dropped from the render.",
+      "translation": "Coupez le son des canaux que vous ne voulez pas, puis exportez. Les canaux en sourdine sont écartés du rendu.",
+      "context": "td"
+    },
+    {
+      "source": "Export only one track",
+      "translation": "Exporter une seule piste",
+      "context": "td>b"
+    },
+    {
+      "source": "In the <b>Tracks</b> panel, mute every other track (or just mute the ones you want gone). Per-track mute state is now respected by the renderer, even when several tracks share a MIDI channel.",
+      "translation": "Dans le panneau <b>Pistes</b>, coupez toutes les autres pistes (ou seulement celles dont vous ne voulez pas). L'état muet de chaque piste est désormais respecté par le moteur de rendu, même lorsque plusieurs pistes partagent un canal MIDI.",
+      "context": "td",
+      "hints": {
+        "Tracks": [
+          "Pistes"
+        ]
+      }
+    },
+    {
+      "source": "Export a quick drum stem",
+      "translation": "Exporter rapidement un stem de batterie",
+      "context": "td>b"
+    },
+    {
+      "source": "Mute everything except your drum tracks. In FFXIV SoundFont Mode each named percussion track (Bass Drum, Snare Drum, Timpani, Bongo, Cymbal - with optional <code>+N</code>/<code>-N</code> octave suffix) is routed to the matching FFXIV bard percussion preset automatically, so the stem matches what you hear during playback.",
+      "translation": "Coupez tout sauf vos pistes de batterie. En Mode SoundFont FFXIV, chaque piste de percussions nommée (Bass Drum, Snare Drum, Timpani, Bongo, Cymbal - avec un suffixe d'octave facultatif <code>+N</code>/<code>-N</code>) est automatiquement dirigée vers le préréglage de percussions de barde FFXIV correspondant, de sorte que le stem correspond à ce que vous entendez à la lecture.",
+      "context": "td"
+    },
+    {
+      "source": "Behind the scenes the export writes a temporary MIDI file with muted tracks stripped to empty <code>MTrk</code> chunks and forwards the channel mute / solo bitmask to the FluidSynth render callback, which drops every channel-bound message for masked channels. Same behaviour applies to <kbd>Export Selection&hellip;</kbd>.",
+      "translation": "En coulisses, l'export écrit un fichier MIDI temporaire dans lequel les pistes coupées sont réduites à des blocs <code>MTrk</code> vides, et transmet le masque de bits muet / solo des canaux au rappel de rendu de FluidSynth, qui supprime tous les messages liés aux canaux masqués. Le même comportement s'applique à <kbd>Exporter la sélection&hellip;</kbd>.",
+      "context": "p"
+    }
+  ]
+}

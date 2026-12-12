@@ -1,0 +1,13 @@
+# Test executables that run WITHOUT the pseudo language in the pseudo run
+# (Phase 54, the display bridge; see tests/support/PseudoLanguage.h).
+#
+# Each entry is a real dependency of logic on a shown text that a later stage
+# of Phase 54 removes. Every entry names the reason and the finding of the
+# REV-I18N map (Planning/03_bugs.md) or the file:line; the stage that fixes the
+# finding deletes the entry. The list must be empty before a language ships.
+# A test that merely asserted on a display text is fixed instead of listed.
+#
+# Format: <test executable> | <reason> (<I18N id or file:line>)
+#
+# Run the suite in the pseudo mode (Visual Studio developer prompt, cmd):
+#   set MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1&& ctest --test-dir build -j4 --output-on-failure

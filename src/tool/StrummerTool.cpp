@@ -21,7 +21,7 @@
 
 StrummerTool::StrummerTool()
     : EventTool() {
-    setToolTipText("Strummer");
+    setToolId(QStringLiteral("strummer")); // name: ToolNames
 }
 
 StrummerTool::StrummerTool(StrummerTool &other)
@@ -70,7 +70,7 @@ void StrummerTool::performStrum(int startStrengthMs, double startTension, int en
     }
 
     // Start protocol action
-    currentProtocol()->startNewAction(QObject::tr("Strum notes"), image());
+    currentProtocol()->startNewAction(UiText::translate("StrummerTool", "Strum notes"), image());
 
     // Process each track independently
     for (auto it = notesByTrack.begin(); it != notesByTrack.end(); ++it) {

@@ -45,6 +45,8 @@
 #include "NativeBackend.h"
 #include "OrpheusBackend.h"
 
+#include "../UiText.h"
+
 #include <QByteArray>
 #include <QHash>
 #include <QJsonObject>
@@ -95,8 +97,9 @@ public:
         /** The model that runs, for the result: request.model, and for the
          *  midi-composer server's default its name once the server told it. */
         QString modelName;
-        /** Where it runs (backendName()): "this PC", "the midi-composer Space", ... */
-        QString backend;
+        /** Where it runs (backendName()): "this PC", "the midi-composer Space", ...
+         *  english() for summaries and tool results, display() for the tab. */
+        UiText backend;
         QPointer<MidiFile> origin;  ///< continue: the document the prompt came from
         MidiSnippet::Result prompt; ///< continue only
         QList<QByteArray> variants;
@@ -110,11 +113,14 @@ public:
         qint64 seed = -1;
         qint64 elapsedMs = 0;
         bool running = false;
-        QString error;
+        /** Why the job failed or that it was cancelled (empty: it did not).
+         *  Its kind is what a decision reads (the account hint after a quota,
+         *  UiErrorKind::Cancelled) - never the wording (Phase 54). */
+        UiText error;
         /** A model on this PC: its last status line of the run - what it could
          *  not be told (a key, a meter it chooses itself), where its variants
          *  stopped. Empty when it had nothing to say. */
-        QString modelNote;
+        UiText modelNote;
         /** analysis() keeps its results here; copies of a job share them. */
         std::shared_ptr<VariantAnalyses> analyses = std::make_shared<VariantAnalyses>();
     };
@@ -202,9 +208,14 @@ public:
      *  midi-composer Space", "the Orpheus Space", or "the midi-composer
      *  server <host>" for a server of the user's own. An empty name is the
      *  midi-composer server's default model. */
-    QString backendName(const QString &model) const;
+    UiText backendName(const QString &model) const;
     /** "<model> on this PC", "the default model of the midi-composer Space". */
-    QString describeModel(const QString &model) const;
+    UiText describeModel(const QString &model) const;
+    /** A job's source (Job::source, an English key: "the MidiCreator tab",
+     *  "MidiPilot (Creator)", "the Song Builder", or a tool caller's name) as
+     *  a text: the known keys are translated for the user, a caller's own
+     *  name is kept as it is. */
+    static UiText sourceText(const QString &source);
     /** Server URL and HF token from Generator/* (the panel calls it after edits).
      *  No-op while a job runs: it keeps its server; start() reads them again. */
     void reloadSettings();
@@ -242,7 +253,7 @@ public:
      *  returned. \a owner: a caller that places the variants itself (Job::
      *  owner) - and the token of a reservation it holds. */
     int start(const MidiComposerBackend::Request &request, const MidiSnippet::Result &prompt,
-              MidiFile *origin, const QString &source, Done done, QString *error,
+              MidiFile *origin, const QString &source, Done done, UiText *error,
               const QObject *owner = nullptr);
     /** Stops waiting for the running job (the Space finishes it anyway). */
     void cancel();
@@ -252,22 +263,22 @@ public:
     static bool runsOnThisPc(const QString &model);
     /** The other work on this PC (a transcription), asked only before a run
      *  that runs on this PC: a non-empty answer is the reason not to. */
-    void setBlocker(std::function<QString()> blocker) { _blocker = std::move(blocker); }
+    void setBlocker(std::function<UiText()> blocker) { _blocker = std::move(blocker); }
     /** Why a run of \a model started by \a owner may not start now (empty =
      *  it may): a live session, a reservation someone else holds, else - for
      *  a model on this PC - the other work on this PC. */
-    QString refusalFor(const QString &model, const QObject *owner = nullptr) const;
+    UiText refusalFor(const QString &model, const QObject *owner = nullptr) const;
     /** refusalFor()'s last part alone: why a run of \a model cannot have this
      *  PC's processor or graphics card now (empty for a model on a server). */
-    QString deviceRefusal(const QString &model) const;
+    UiText deviceRefusal(const QString &model) const;
     /** refusalFor() of a model on this PC without an owner - the most a run
      *  can be refused for. */
-    QString blockedReason() const;
+    UiText blockedReason() const;
     /** \a owner (a song build) holds the generator until release(): other
      *  callers' starts are refused with \a refusal. \a onThisPc: its runs use
      *  this PC's processor or graphics card. A second reserve() by the
      *  holder updates it; another holder replaces nobody - false. */
-    bool reserve(const QObject *owner, const QString &refusal, bool onThisPc);
+    bool reserve(const QObject *owner, const UiText &refusal, bool onThisPc);
     /** The holder waits for the user (a pick window): nothing of it runs on
      *  this PC meanwhile, so local work may start. */
     void setReservationWaiting(const QObject *owner, bool waiting);
@@ -276,7 +287,7 @@ public:
      *  not start now: a live session, a generation running on this PC (or
      *  still stopping), or a reserved build whose runs are on this PC and
      *  which is not waiting for the user. Empty = it may. */
-    QString localWorkRefusal() const;
+    UiText localWorkRefusal() const;
     /** The rule both ways between the generator and the transcriber: installs
      *  the transcriber's blocker (localWorkRefusal()) and this service's
      *  (a running or stopping transcription), and lets an idle generator give
@@ -291,7 +302,7 @@ public:
     /** Empty, or the sentence why the generator features are refused during a
      *  live session. start(), the Song Plan's build and MidiPilot's Creator
      *  mode answer with it. */
-    QString liveSessionRefusal() const;
+    UiText liveSessionRefusal() const;
 
     /** Every variant that is placed into \a file for listening (nullptr = into
      *  any document) is taken back out; the offer stays open, the user can
@@ -341,32 +352,37 @@ public:
      *  prefixes the Protocol entry ("MidiPilot", "MidiPilotMCP (...)"; empty =
      *  the MidiCreator tab). Refused for a job whose caller places its
      *  variants itself (Job::owner) and during a live session (so is
-     *  applyRepitch(); openVariant() during a live session only). */
-    QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks = false);
+     *  applyRepitch(); openVariant() during a live session only). The
+     *  result is for a language model (English); a refusal for the user
+     *  comes in \a error as well, when given (so for the other two). */
+    QJsonObject insertVariant(int jobId, int variantIndex, const QString &actor, bool asNewTracks = false,
+                              UiText *error = nullptr);
     /** Re-pitch jobs: the variant's new pitches on the selected notes of the
      *  origin document, one undo step (notes changed since are left alone).
      *  A new pitch another note of the channel has at that onset is left out;
      *  a note of the new pitch still sounding there ends at it, and the
      *  re-pitched note ends at the next onset of its pitch. */
-    QJsonObject applyRepitch(int jobId, int variantIndex, const QString &actor);
+    QJsonObject applyRepitch(int jobId, int variantIndex, const QString &actor, UiText *error = nullptr);
     /** Any job: the variant as a new untitled tab. */
-    QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow);
+    QJsonObject openVariant(int jobId, int variantIndex, MainWindow *mainWindow, UiText *error = nullptr);
 
     static QString pitchName(int pitch);
     /** Loads generated SMF bytes as a MidiFile to read from (from memory: no
      *  file on disk). nullptr with \a error when they cannot be read. The file
      *  is the caller's and goes back through freeVariant(). */
-    static MidiFile *loadVariant(const QByteArray &bytes, QString *error);
+    static MidiFile *loadVariant(const QByteArray &bytes, UiText *error);
     /** Deletes a file from loadVariant() with its events (a plain delete
      *  leaves every one of them behind). Playback of it must have ended. */
     static void freeVariant(MidiFile *file);
 
 signals:
+    /** Status lines and errors are UiText (Phase 54): english() for MCP job
+     *  progress and the AI tools, display() for the tab. */
     void jobStarted(int id);
-    void jobStatus(int id, const QString &text);
+    void jobStatus(int id, const UiText &text);
     void jobProgress(int id, int percent);
     void jobFinished(int id);
-    void jobFailed(int id, const QString &error);
+    void jobFailed(int id, const UiText &error);
     void jobCancelled(int id);
     void aiToolsChanged(bool enabled);
     /** A variant was placed into \a file for listening or taken back out: its
@@ -376,14 +392,14 @@ signals:
 private:
     explicit GeneratorService(QObject *parent = nullptr);
     void onBackendFinished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
-    void onBackendFailed(const QString &error);
+    void onBackendFailed(const UiText &error);
     Job *mutableJob(int id);
     /** The newest jobs of each caller stay (the running one always). */
     void trimJobs();
 
     struct Reservation {
         const QObject *owner = nullptr;
-        QString refusal;
+        UiText refusal;
         bool onThisPc = false;
         bool waiting = false;   ///< for the user's pick: nothing runs on this PC
     };
@@ -399,10 +415,10 @@ private:
     /** start() is calling a backend: what it reports as the run's end is
      *  delivered after start() returned (never inside the call). */
     bool _starting = false;
-    QString _lastStatus;               ///< the running job's last status line
+    UiText _lastStatus;                ///< the running job's last status line
     bool _statusAfterProgress = false; ///< ... and no progress came after it
     Done _done;
-    std::function<QString()> _blocker;
+    std::function<UiText()> _blocker;
     std::function<bool()> _liveSession;
     /** Tests only (setRunOverrideForTests): takes the runs instead of the backends. */
     std::function<void(const MidiComposerBackend::Request &)> _runOverride;

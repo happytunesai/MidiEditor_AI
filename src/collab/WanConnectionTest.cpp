@@ -54,9 +54,11 @@ void WanConnectionTest::run(int gatheringTimeoutMs, int overallTimeoutMs) {
     _safety = new QTimer(this);
     _safety->setSingleShot(true);
     connect(_safety, &QTimer::timeout, this, [this]() {
-        emitFailure(QStringLiteral("timeout"),
-                    tr("Test exceeded the overall %1 s budget.")
-                        .arg(_safety->interval() / 1000));
+        emitFailure(WanTestFailure::Stage::OverallTimeout,
+                    UiText::translate("WanConnectionTest",
+                                      "Test exceeded the overall %1 s budget.")
+                        .arg(_safety->interval() / 1000)
+                        .withKind(UiErrorKind::Timeout));
     });
     _safety->start(overallTimeoutMs);
 
@@ -72,11 +74,16 @@ void WanConnectionTest::run(int gatheringTimeoutMs, int overallTimeoutMs) {
     _rdvStartMs = _totalTimer.elapsed();
     setPhase(Phase::PostingOffer, tr("Probing rendezvous /health…"));
     connect(_hostRdv, &RtcRendezvousClient::pingResult,
-            this, [this](bool ok, qint64 latencyMs, const QString &reason) {
+            this, [this](bool ok, qint64 latencyMs, const UiText &reason) {
                 if (_finished) return;
                 if (!ok) {
-                    emitFailure(QStringLiteral("rendezvous (health)"),
-                                tr("Rendezvous /health failed: %1").arg(reason));
+                    // The wrapper keeps the probe's kind: Timeout = no
+                    // response at all (the silent-block signature).
+                    emitFailure(WanTestFailure::Stage::RendezvousHealth,
+                                UiText::translate("WanConnectionTest",
+                                                  "Rendezvous /health failed: %1")
+                                    .arg(reason)
+                                    .withKind(reason.kind(), reason.httpStatus()));
                     return;
                 }
                 qCInfo(wanTestLog) << "rendezvous /health OK in" << latencyMs << "ms";
@@ -224,21 +231,28 @@ void WanConnectionTest::run(int gatheringTimeoutMs, int overallTimeoutMs) {
 
     // ---- Failure paths --------------------------------------------------
 
+    // RtcRendezvousClient::error and WebRtcTransport::transportFailed still
+    // deliver finished sentences (a later stage of Phase 54 gives them codes);
+    // they are only shown, so they travel as verbatim texts.
     connect(_hostRdv, &RtcRendezvousClient::error,
             this, [this](const QString &stage, const QString &reason) {
-                emitFailure(QStringLiteral("rendezvous (host %1)").arg(stage), reason);
+                emitFailure(WanTestFailure::Stage::RendezvousHost,
+                            UiText::verbatim(reason).withKind(UiErrorKind::Other), stage);
             });
     connect(_peerRdv, &RtcRendezvousClient::error,
             this, [this](const QString &stage, const QString &reason) {
-                emitFailure(QStringLiteral("rendezvous (peer %1)").arg(stage), reason);
+                emitFailure(WanTestFailure::Stage::RendezvousPeer,
+                            UiText::verbatim(reason).withKind(UiErrorKind::Other), stage);
             });
     connect(_hostTransport, &WebRtcTransport::transportFailed,
             this, [this](const QString &reason) {
-                emitFailure(QStringLiteral("transport (host)"), reason);
+                emitFailure(WanTestFailure::Stage::TransportHost,
+                            UiText::verbatim(reason).withKind(UiErrorKind::Network));
             });
     connect(_peerTransport, &WebRtcTransport::transportFailed,
             this, [this](const QString &reason) {
-                emitFailure(QStringLiteral("transport (peer)"), reason);
+                emitFailure(WanTestFailure::Stage::TransportPeer,
+                            UiText::verbatim(reason).withKind(UiErrorKind::Network));
             });
 
     // ---- Kick everything off --------------------------------------------
@@ -258,10 +272,13 @@ void WanConnectionTest::run(int gatheringTimeoutMs, int overallTimeoutMs) {
                            /*useDefaultIceServersIfEmpty=*/false);
 }
 
-void WanConnectionTest::abort(const QString &reason) {
+void WanConnectionTest::abort(const UiText &reason) {
     if (_finished) return;
-    emitFailure(QStringLiteral("aborted"),
-                reason.isEmpty() ? tr("Test cancelled.") : reason);
+    emitFailure(WanTestFailure::Stage::Aborted,
+                reason.isEmpty()
+                    ? UiText::translate("WanConnectionTest", "Test cancelled.")
+                          .withKind(UiErrorKind::Cancelled)
+                    : reason);
 }
 
 void WanConnectionTest::setPhase(Phase phase, const QString &humanText) {
@@ -270,7 +287,8 @@ void WanConnectionTest::setPhase(Phase phase, const QString &humanText) {
     emit phaseChanged(phase, humanText);
 }
 
-void WanConnectionTest::emitFailure(const QString &stage, const QString &reason) {
+void WanConnectionTest::emitFailure(WanTestFailure::Stage stage, const UiText &reason,
+                                    const QString &rendezvousCall) {
     if (_finished) return;
     _finished = true;
     _phase = Phase::DoneFail;
@@ -278,21 +296,20 @@ void WanConnectionTest::emitFailure(const QString &stage, const QString &reason)
     Result r;
     r.ok = false;
     r.failureStage = stage;
+    r.failureCall = rendezvousCall;
     r.failureReason = reason;
     r.rendezvousCode = _code;
     r.totalMs = _totalTimer.isValid() ? _totalTimer.elapsed() : -1;
 
-    bool rendezvousReached = !_code.isEmpty();
-    bool transportStage = stage.startsWith(QStringLiteral("transport"))
-                       || stage == QStringLiteral("timeout");
-    if (rendezvousReached && transportStage) {
-        r.quality = Quality::Inconclusive;
-    } else {
-        r.quality = Quality::Failed;
-    }
+    const bool rendezvousReached = !_code.isEmpty();
+    r.quality = WanTestFailure::isInconclusive(stage, rendezvousReached)
+        ? Quality::Inconclusive : Quality::Failed;
 
-    qCWarning(wanTestLog) << "test FAIL —" << stage << ":" << reason
-                          << "(quality=" << (r.quality == Quality::Inconclusive
+    // Log lines stay English.
+    qCWarning(wanTestLog).noquote() << "test FAIL —" << r.stageText().english()
+                          << ":" << reason.english()
+                          << "(kind=" << uiErrorKindName(reason.kind())
+                          << "quality=" << (r.quality == Quality::Inconclusive
                                               ? "Inconclusive" : "Failed") << ")";
     emit finished(r);
     cleanup();

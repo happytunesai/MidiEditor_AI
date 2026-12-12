@@ -331,7 +331,7 @@
 <div class="hero">
 <pre id="ascii-logo" aria-label="MidiEditor AI"></pre>
 <p class="tagline" id="hero-tagline" style="opacity:0">Your complete guide to the AI-powered MIDI editor</p>
-    <span class="version-badge" id="hero-badge" style="opacity:0">v3.0.0 &middot; Manual</span>
+    <span class="version-badge" id="hero-badge" style="opacity:0">v3.1.0 &middot; Manual</span>
 
 <!-- Fake Chat Demo -->
 <div class="chat-demo" id="chat-demo">
@@ -426,6 +426,7 @@
 <li><a href="midipilot-settings.html#ollama">&#x1F3E0; Local AI with Ollama</a></li>
 <li><a href="midipilot-settings.html#midi-models">&#x1F3B9; MIDI Models Settings</a></li>
 <li><a href="midipilot-settings.html#prompt-profiles">&#x1F4DD; Prompt Profiles</a></li>
+<li><a href="midipilot-settings.html#tasks">&#x1F4CB; Tasks (Standing Instructions)</a></li>
 <li><a href="midipilot-settings.html#system-prompts">&#x270F;&#xFE0F; Custom System Prompts</a></li>
 <li><a href="midipilot-settings.html#presets">&#x1F4BE; Per-File AI Presets</a></li>
 <li><a href="midipilot-settings.html#auto-save">&#x23F1;&#xFE0F; Auto-Save</a></li>
@@ -438,7 +439,7 @@
 <h3><span class="icon">&#x1F527;</span> MidiPilot AI Tools Reference</h3>
 <p class="card-desc">Every tool the model can call in Agent mode, with what each one does - and the MCP server that offers the same set to external AI clients.</p>
 <ul>
-<li><a href="midipilot-tools.html#tools">&#x1F527; AI Tools Reference (32 core + switch_document + 6 FFXIV)</a></li>
+<li><a href="midipilot-tools.html#tools">&#x1F527; AI Tools Reference (33 core + switch_document + 6 FFXIV)</a></li>
 <li><a href="midipilot-tools.html#files">&#x1F4BE; Saving and opening documents (AI)</a></li>
 <li><a href="midipilot-tools.html#mcp-server">&#x1F517; MCP Server - External AI Clients</a></li>
 </ul>
@@ -655,7 +656,7 @@
 <h3><span class="icon"><img src="tools/ffxiv_fix.png" alt="Fix X|V" style="height:1.1em;vertical-align:middle;"></span> Fix X|V Channels</h3>
 <p class="card-desc">One-click deterministic FFXIV channel fixer - no AI needed. Sets up MidiBard2 channel mapping, program changes, and guitar variant switching.</p>
 <ul>
-<li><a href="ffxiv-channel-fixer.html#overview">&#x2699;&#xFE0F; How It Works (6-Step Algorithm)</a></li>
+<li><a href="ffxiv-channel-fixer.html#overview">&#x2699;&#xFE0F; How It Works (5-Step Algorithm)</a></li>
 <li><a href="ffxiv-channel-fixer.html#modes">&#x1F504; Rebuild vs Preserve Modes</a></li>
 <li><a href="ffxiv-channel-fixer.html#result">&#x2705; Result Summary</a></li>
 <li><a href="ffxiv-channel-fixer.html#before-after">&#x1F4F7; Before &amp; After</a></li>
@@ -802,7 +803,7 @@
 <li><a href="mcp-server.html#what-is-mcp">&#x1F4A1; What is MCP?</a></li>
 <li><a href="mcp-server.html#quick-start">&#x1F680; Quick Start</a></li>
 <li><a href="mcp-server.html#client-setup">&#x1F50C; Client Setup (5 clients)</a></li>
-<li><a href="mcp-server.html#tools">&#x1F527; Available Tools (32 core + switch_document, 6 more with FFXIV mode)</a></li>
+<li><a href="mcp-server.html#tools">&#x1F527; Available Tools (33 core + switch_document, 6 more with FFXIV mode)</a></li>
 <li><a href="mcp-server.html#resources">&#x1F4C4; MCP Resources</a></li>
 <li><a href="mcp-server.html#protocol-panel">&#x1F4CB; Protocol Panel &amp; Client ID</a></li>
 <li><a href="mcp-server.html#security">&#x1F512; Security</a></li>
@@ -1134,6 +1135,9 @@
     var statusBar = document.getElementById('chat-status');
     var statusDots = document.getElementById('status-dots');
     var statusText = document.getElementById('status-text');
+    // The texts the page starts with (translated on a language page).
+    var READY_TEXT = statusText.textContent;
+    var PLACEHOLDER_TEXT = chatInput.textContent;
     var modeSelect = document.getElementById('mode-select');
     var tokenDisplay = document.getElementById('token-display');
     var ffxivCheckbox = document.querySelector('.ffxiv-box input');
@@ -1182,7 +1186,7 @@
         if (msgTimer) clearInterval(msgTimer);
         statusBar.className = 'chat-status-bar ready';
         statusDots.textContent = '\u25CF';
-        statusText.textContent = 'Ready';
+        statusText.textContent = READY_TEXT;
     }
     function setProcessing() {
         statusBar.className = 'chat-status-bar processing';
@@ -1215,7 +1219,7 @@
 
     function addMsg(cls, text, cb) {
         if (cls === 'user') {
-            chatInput.textContent='Ask MidiPilot... (Enter to send, Shift+Enter for newline)';
+            chatInput.textContent=PLACEHOLDER_TEXT;
             chatInput.classList.add('placeholder');
             sendBtn.style.opacity = '0.4';
         }

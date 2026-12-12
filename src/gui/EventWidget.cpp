@@ -31,6 +31,7 @@
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
 #include "../protocol/Protocol.h"
+#include "../protocol/UndoNames.h"
 
 #include "../MidiEvent/ChannelPressureEvent.h"
 #include "../MidiEvent/ControlChangeEvent.h"
@@ -47,6 +48,16 @@
 #include "../MidiEvent/UnknownEvent.h"
 
 #include "DataEditor.h"
+#include "TrackChoice.h"
+#include "../midi/TrackNames.h"
+
+namespace {
+// The shown name of a track in the track field and in its list (one function
+// for both, so they always look alike; the list selects by number).
+QString trackLabel(MidiTrack *track) {
+    return EventWidget::tr("Track %1: %2").arg(QString::number(track->number()), TrackNames::shown(track));
+}
+} // namespace
 
 QSize EventWidgetDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const {
     EventWidget::EditorField field = static_cast<EventWidget::EditorField>(index.data(Qt::UserRole).toInt());
@@ -135,16 +146,18 @@ void EventWidgetDelegate::setEditorData(QWidget *editor, const QModelIndex &inde
             break;
         }
         case EventWidget::MidiEventTrack: {
+            // Select by track number (item data), never by comparing the
+            // shown texts (Phase 54, REV-I18N I18N-013).
             QComboBox *box = dynamic_cast<QComboBox *>(editor);
-            int i = 0;
+            QList<QPair<int, QString>> tracks;
             foreach(MidiTrack* track, *(eventWidget->file()->tracks())) {
-                QString text = "Track " + QString::number(track->number()) + ": " + track->name();
-                box->addItem(text);
-                if (!text.compare(index.data().toString())) {
-                    i = track->number();
-                }
+                tracks.append(qMakePair(track->number(), trackLabel(track)));
             }
-            box->setCurrentIndex(i);
+            QList<int> selectedTracks;
+            foreach(MidiEvent* event, eventWidget->events()) {
+                selectedTracks.append(event->track() ? event->track()->number() : -1);
+            }
+            TrackChoice::fill(box, tracks, TrackChoice::commonTrack(selectedTracks));
             break;
         }
         case EventWidget::MidiEventNote: {
@@ -222,7 +235,8 @@ void EventWidgetDelegate::setEditorData(QWidget *editor, const QModelIndex &inde
             for (int i = 0; i < 128; i++) {
                 QString name = MidiFile::controlChangeName(i);
                 QString text;
-                if (name == MidiFile::tr("undefined")) {
+                // decided on the English name, shown in the interface language
+                if (MidiFile::controlChangeNameEnglish(i) == QLatin1String("undefined")) {
                     text = QString::number(i) + ": ";
                 } else {
                     text = QString::number(i) + ": " + name;
@@ -324,7 +338,9 @@ void EventWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mode
     EventWidget::EditorField field = static_cast<EventWidget::EditorField>(index.data(Qt::UserRole).toInt());
 
     // set values
-    eventWidget->file()->protocol()->startNewAction(tr("Edited ") + index.data(Qt::UserRole + 1).toString().toLower());
+    // UserRole + 1 holds the field's English label: every field has a whole
+    // undo name of its own, English for peers and the shared history file.
+    eventWidget->file()->protocol()->startNewAction(UndoNames::editedField(index.data(Qt::UserRole + 1).toString()));
     switch (field) {
         case EventWidget::MidiEventTick: {
             QSpinBox *spin = dynamic_cast<QSpinBox *>(editor);
@@ -529,7 +545,9 @@ void EventWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mode
             QMap<int, QString> registeredTypes = MidiEvent::knownMetaTypes();
 
             if (registeredTypes.keys().contains(type)) {
-                QMessageBox::warning(eventWidget, "Error", QString(tr("The entered type refers to known Meta Event (") + registeredTypes.value(type) + ")"));
+                QMessageBox::warning(eventWidget, tr("Error"),
+                                     //: %1 is the event type's name as the MIDI file names it (English, e.g. "Text Event")
+                                     tr("The entered type refers to known Meta Event (%1)").arg(registeredTypes.value(type)));
                 eventWidget->file()->protocol()->endAction();
                 return;
             }
@@ -547,7 +565,7 @@ void EventWidgetDelegate::setModelData(QWidget *editor, QAbstractItemModel *mode
             QByteArray data = edit->data();
             if (eventWidget->type() == EventWidget::SystemExclusiveEventType) {
                 if (data.contains((unsigned char) 0xF7)) {
-                    QMessageBox::warning(eventWidget, "Error", QString(tr("The data must not contain byte 0xF7 (End of SysEx)")));
+                    QMessageBox::warning(eventWidget, tr("Error"), QString(tr("The data must not contain byte 0xF7 (End of SysEx)")));
                     eventWidget->file()->protocol()->endAction();
                     return;
                 }
@@ -642,6 +660,8 @@ void EventWidget::reload() {
 
     // compute type to display
     _currentType = computeType();
+    // English labels (getFields()): shown translated, kept in English for the
+    // undo step name.
     QList<QPair<QString, EditorField> > fields = getFields();
     setRowCount(fields.size() + 1);
 
@@ -657,7 +677,7 @@ void EventWidget::reload() {
 
     typedef QPair<QString, EditorField> FieldPair;
     foreach(FieldPair pair, fields) {
-        QTableWidgetItem *label = new QTableWidgetItem(pair.first);
+        QTableWidgetItem *label = new QTableWidgetItem(tr(pair.first.toLatin1().constData()));
         label->setFlags(Qt::ItemIsEnabled);
         //label->setTextAlignment(Qt::Align);
         setItem(row, 0, label);
@@ -788,7 +808,7 @@ QString EventWidget::eventType() {
             return tr("Sysex Event");
         }
         case TempoChangeEventType: {
-            return tr("Temo Change Event");
+            return tr("Tempo Change Event");
         }
         case TextEventType: {
             return tr("Text Event");
@@ -806,74 +826,74 @@ QString EventWidget::eventType() {
 
 QList<QPair<QString, EventWidget::EditorField> > EventWidget::getFields() {
     QList<QPair<QString, EditorField> > fields;
-    fields.append(QPair<QString, EditorField>(tr("On Tick"), MidiEventTick));
+    fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("On Tick")), MidiEventTick));
 
     switch (_currentType) {
         case ChannelPressureEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Value"), MidiEventValue));
-            fields.append(QPair<QString, EditorField>(tr("Channel"), MidiEventChannel));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Value")), MidiEventValue));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Channel")), MidiEventChannel));
             break;
         }
         case ControlChangeEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Control"), ControlChangeControl));
-            fields.append(QPair<QString, EditorField>(tr("Value"), MidiEventValue));
-            fields.append(QPair<QString, EditorField>(tr("Channel"), MidiEventChannel));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Control")), ControlChangeControl));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Value")), MidiEventValue));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Channel")), MidiEventChannel));
             break;
         }
         case KeyPressureEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Note"), MidiEventNote));
-            fields.append(QPair<QString, EditorField>(tr("Value"), MidiEventValue));
-            fields.append(QPair<QString, EditorField>(tr("Channel"), MidiEventChannel));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Note")), MidiEventNote));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Value")), MidiEventValue));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Channel")), MidiEventChannel));
             break;
         }
         case KeySignatureEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Key"), KeySignatureKey));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Key")), KeySignatureKey));
             break;
         }
         case NoteEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Off Tick"), NoteEventOffTick));
-            fields.append(QPair<QString, EditorField>(tr("Duration"), NoteEventDuration));
-            fields.append(QPair<QString, EditorField>(tr("Note"), MidiEventNote));
-            fields.append(QPair<QString, EditorField>(tr("Velocity"), NoteEventVelocity));
-            fields.append(QPair<QString, EditorField>(tr("Channel"), MidiEventChannel));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Off Tick")), NoteEventOffTick));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Duration")), NoteEventDuration));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Note")), MidiEventNote));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Velocity")), NoteEventVelocity));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Channel")), MidiEventChannel));
             break;
         }
 
         case PitchBendEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Value"), MidiEventValue));
-            fields.append(QPair<QString, EditorField>(tr("Channel"), MidiEventChannel));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Value")), MidiEventValue));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Channel")), MidiEventChannel));
             break;
         }
         case ProgramChangeEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Program"), ProgramChangeProgram));
-            fields.append(QPair<QString, EditorField>(tr("Channel"), MidiEventChannel));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Program")), ProgramChangeProgram));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Channel")), MidiEventChannel));
             break;
         }
         case SystemExclusiveEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Data"), MidiEventData));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Data")), MidiEventData));
             break;
         }
         case TempoChangeEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Tempo"), MidiEventValue));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Tempo")), MidiEventValue));
             break;
         }
         case TextEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Type"), TextType));
-            fields.append(QPair<QString, EditorField>(tr("Text"), TextText));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Type")), TextType));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Text")), TextText));
             break;
         }
         case TimeSignatureEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Numerator"), TimeSignatureNum));
-            fields.append(QPair<QString, EditorField>(tr("Denominator"), TimeSignatureDenom));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Numerator")), TimeSignatureNum));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Denominator")), TimeSignatureDenom));
             break;
         }
         case UnknownEventType: {
-            fields.append(QPair<QString, EditorField>(tr("Type"), UnknownType));
-            fields.append(QPair<QString, EditorField>(tr("Data"), MidiEventData));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Type")), UnknownType));
+            fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Data")), MidiEventData));
             break;
         }
     }
-    fields.append(QPair<QString, EditorField>(tr("Track"), MidiEventTrack));
+    fields.append(QPair<QString, EditorField>(QString::fromLatin1(QT_TR_NOOP("Track")), MidiEventTrack));
     return fields;
 }
 
@@ -902,7 +922,7 @@ QVariant EventWidget::fieldContent(EditorField field) {
             if (!track) {
                 return QVariant("");
             }
-            return QVariant(tr("Track ") + QString::number(track->number()) + ": " + track->name());
+            return QVariant(trackLabel(track));
         }
         case MidiEventNote: {
             int note = -1;
@@ -1073,7 +1093,7 @@ QVariant EventWidget::fieldContent(EditorField field) {
                 return QVariant("");
             }
             QString name = MidiFile::controlChangeName(control);
-            if (name == MidiFile::tr("undefined")) {
+            if (MidiFile::controlChangeNameEnglish(control) == QLatin1String("undefined")) {
                 return QVariant(QString::number(control) + ": ");
             }
             return QVariant(QString::number(control) + ": " + name);
@@ -1238,17 +1258,17 @@ QVariant EventWidget::fieldContent(EditorField field) {
     return QVariant("");
 }
 
-// SMF allows sf = -7..+7, but KeySignatureEvent::toString() only names -6..+6 and
+// SMF allows sf = -7..+7, but KeySignatureEvent::displayName() only names -6..+6 and
 // would return a rootless " major"/" minor" for the outer two - name them here so
 // every entry of the key list stays unique and selectable.
 static QString keySignatureName(int tonality, bool minor) {
     if (tonality == 7) {
-        return minor ? QStringLiteral("a sharp minor") : QStringLiteral("C sharp major");
+        return KeySignatureEvent::shownKeyName(minor ? QStringLiteral("a sharp minor") : QStringLiteral("C sharp major"));
     }
     if (tonality == -7) {
-        return minor ? QStringLiteral("a flat minor") : QStringLiteral("C flat major");
+        return KeySignatureEvent::shownKeyName(minor ? QStringLiteral("a flat minor") : QStringLiteral("C flat major"));
     }
-    return KeySignatureEvent::toString(tonality, minor);
+    return KeySignatureEvent::displayName(tonality, minor);
 }
 
 QStringList EventWidget::keyStrings() {

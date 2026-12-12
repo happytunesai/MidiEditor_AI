@@ -9,7 +9,7 @@ cmake_minimum_required(VERSION 3.20 FATAL_ERROR)
 # IPO request and silences the warnings.
 set(CMAKE_POLICY_DEFAULT_CMP0069 NEW)
 
-set(MIDIEDITOR_RELEASE_VERSION_STRING "3.0.0")
+set(MIDIEDITOR_RELEASE_VERSION_STRING "3.1.0")
 project(MidiEditorAI VERSION ${MIDIEDITOR_RELEASE_VERSION_STRING} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -1021,6 +1021,161 @@ if(WIN32)
             COMMENT "Copying updater.bat"
         )
     endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Interface languages (Phase 54)
+# ---------------------------------------------------------------------------
+# English is built in; every other language is optional for a user: the
+# release package carries no language file, the editor downloads one from the
+# release's assets (scripts/build_language_assets.py makes them in CI) or a
+# user puts it into <data dir>/languages by hand.
+#
+# For developers, translations/midieditor_<locale>.ts are compiled with
+# lrelease into build/bin/languages/midieditor_<locale>.qm - the folder the
+# editor reads on Windows (AppPaths::dataDir() is the exe folder there) - next
+# to Qt's own texts for that language, always under the locale's name as the
+# release assets have them: qtbase_<locale>.qm, taken from Qt's qtbase_<locale>
+# or, when Qt has none, qtbase_<language>. On macOS and Linux the editor reads
+# the languages folder in its application data folder: copy the files there.
+# The source catalog midieditor_en.ts is the reference of what exists and is
+# never compiled. With no language file present nothing happens here - the
+# build does not even need Qt's Linguist tools then. build/bin/translations
+# (the folder of an earlier layout) is no longer written or read.
+# The locale pattern is the same as in src/AppLanguage.cpp and in
+# scripts/check_translations.py.
+#
+# English plural forms: a source text with a count ("%n note(s)") needs its
+# English singular and plural ("1 note", "2 notes"). They live in
+# translations/english_plurals.ts (only the texts with %n, kept in step with
+# the source catalog by scripts/update_translations.py and checked by
+# scripts/check_translations.py). It is always compiled and embedded into the
+# executable as the Qt resource :/i18n/english_plurals.qm (the object library
+# MidiEditorEnglishPlurals, which the tests link as well): installed below a
+# chosen language, so a text a language does not have falls back to correct
+# English, and read directly by UiText::english() whatever language is in use.
+set(MIDIEDITOR_ENGLISH_PLURALS_TS "${CMAKE_SOURCE_DIR}/translations/english_plurals.ts")
+set(MIDIEDITOR_ENGLISH_PLURALS_DIR "${CMAKE_BINARY_DIR}/i18n")
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(TARGET Qt6::lrelease AND TARGET Qt6::rcc AND EXISTS "${MIDIEDITOR_ENGLISH_PLURALS_TS}")
+    set(_plurals_qm "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals.qm")
+    set(_plurals_qrc "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals.qrc")
+    set(_plurals_cpp "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/qrc_english_plurals.cpp")
+    file(MAKE_DIRECTORY "${MIDIEDITOR_ENGLISH_PLURALS_DIR}")
+    file(WRITE "${_plurals_qrc}.in"
+        "<!DOCTYPE RCC><RCC version=\"1.0\">\n<qresource prefix=\"/i18n\">\n"
+        "<file>english_plurals.qm</file>\n</qresource>\n</RCC>\n")
+    configure_file("${_plurals_qrc}.in" "${_plurals_qrc}" COPYONLY)
+    add_custom_command(OUTPUT "${_plurals_qm}"
+        COMMAND Qt6::lrelease -silent "${MIDIEDITOR_ENGLISH_PLURALS_TS}" -qm "${_plurals_qm}"
+        DEPENDS "${MIDIEDITOR_ENGLISH_PLURALS_TS}"
+        COMMENT "Compiling translations/english_plurals.ts"
+        VERBATIM)
+    add_custom_command(OUTPUT "${_plurals_cpp}"
+        COMMAND Qt6::rcc --name english_plurals --output "${_plurals_cpp}" "${_plurals_qrc}"
+        DEPENDS "${_plurals_qm}" "${_plurals_qrc}"
+        WORKING_DIRECTORY "${MIDIEDITOR_ENGLISH_PLURALS_DIR}"
+        COMMENT "Embedding the English plural forms"
+        VERBATIM)
+    add_library(MidiEditorEnglishPlurals OBJECT "${_plurals_cpp}")
+else()
+    # Without Qt's Linguist tools the texts with %n read as their source
+    # ("2 note(s)") in English - the build still works.
+    message(WARNING "Qt's lrelease/rcc not found - English plural forms are not built in "
+                    "(texts with a count show their source form, e.g. \"2 note(s)\")")
+    file(MAKE_DIRECTORY "${MIDIEDITOR_ENGLISH_PLURALS_DIR}")
+    file(WRITE "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals_missing.cpp"
+        "// The English plural forms are not built in (no lrelease/rcc).\n")
+    add_library(MidiEditorEnglishPlurals OBJECT
+        "${MIDIEDITOR_ENGLISH_PLURALS_DIR}/english_plurals_missing.cpp")
+endif()
+set_target_properties(MidiEditorEnglishPlurals PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
+target_link_libraries(MidiEditorEnglishPlurals PUBLIC Qt6::Core)
+target_link_libraries(MidiEditorAI PRIVATE MidiEditorEnglishPlurals)
+
+file(GLOB MIDIEDITOR_TS_FILES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/translations/midieditor_*.ts")
+list(FILTER MIDIEDITOR_TS_FILES EXCLUDE REGEX "/midieditor_en\\.ts$")
+if(MIDIEDITOR_TS_FILES)
+    find_package(Qt6 QUIET COMPONENTS LinguistTools)
+    if(TARGET Qt6::lrelease)
+        set(MIDIEDITOR_QM_DIR "${CMAKE_BINARY_DIR}/bin/languages")
+
+        # Where Qt keeps its own .qm files
+        get_target_property(_lrelease_loc Qt6::lrelease LOCATION)
+        get_filename_component(_qt_tool_bin "${_lrelease_loc}" DIRECTORY)
+        set(_qt_tr_candidates
+            "${MIDIEDITOR_QT_TRANSLATIONS_DIR}"
+            "${_qt_tool_bin}/../translations"
+            "${_qt_tool_bin}/../share/qt/translations"
+            "${_qt_tool_bin}/../share/qt6/translations")
+        if(QT6_INSTALL_PREFIX AND QT6_INSTALL_TRANSLATIONS)
+            list(PREPEND _qt_tr_candidates "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}")
+        endif()
+        set(_qt_tr_dir "")
+        foreach(_cand IN LISTS _qt_tr_candidates)
+            if(_cand AND EXISTS "${_cand}/qtbase_de.qm")
+                get_filename_component(_qt_tr_dir "${_cand}" ABSOLUTE)
+                break()
+            endif()
+        endforeach()
+        if(NOT _qt_tr_dir)
+            message(WARNING "Qt's own translations (qtbase_*.qm) not found - Qt's dialogs stay in English. "
+                            "Set MIDIEDITOR_QT_TRANSLATIONS_DIR to the folder that holds them.")
+        endif()
+
+        set(_qm_outputs "")
+        foreach(_ts IN LISTS MIDIEDITOR_TS_FILES)
+            get_filename_component(_name "${_ts}" NAME_WE)
+            string(REGEX REPLACE "^midieditor_" "" _loc "${_name}")
+            if(NOT _loc MATCHES "^[a-z][a-z][a-z]?(_[A-Z][a-z][a-z][a-z])?(_([A-Z][A-Z]|[0-9][0-9][0-9]))?$")
+                message(WARNING "translations/${_name}.ts skipped: the name is not midieditor_<locale>.ts")
+                continue()
+            endif()
+            set(_qm "${MIDIEDITOR_QM_DIR}/${_name}.qm")
+            add_custom_command(OUTPUT "${_qm}"
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${MIDIEDITOR_QM_DIR}"
+                COMMAND Qt6::lrelease -silent "${_ts}" -qm "${_qm}"
+                DEPENDS "${_ts}"
+                COMMENT "Compiling translations/${_name}.ts"
+                VERBATIM)
+            list(APPEND _qm_outputs "${_qm}")
+
+            # Qt's own texts, as qtbase_<locale>.qm: Qt's file for the exact
+            # locale first, then the one for the language alone (the same rule
+            # as scripts/build_language_assets.py)
+            if(_qt_tr_dir)
+                string(REGEX MATCH "^[a-z]+" _lang "${_loc}")
+                set(_qt_qm "")
+                if(EXISTS "${_qt_tr_dir}/qtbase_${_loc}.qm")
+                    set(_qt_qm "qtbase_${_loc}.qm")
+                elseif(EXISTS "${_qt_tr_dir}/qtbase_${_lang}.qm")
+                    set(_qt_qm "qtbase_${_lang}.qm")
+                endif()
+                if(_qt_qm)
+                    add_custom_command(OUTPUT "${MIDIEDITOR_QM_DIR}/qtbase_${_loc}.qm"
+                        COMMAND ${CMAKE_COMMAND} -E make_directory "${MIDIEDITOR_QM_DIR}"
+                        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            "${_qt_tr_dir}/${_qt_qm}" "${MIDIEDITOR_QM_DIR}/qtbase_${_loc}.qm"
+                        DEPENDS "${_qt_tr_dir}/${_qt_qm}"
+                        COMMENT "Copying Qt's ${_qt_qm} as qtbase_${_loc}.qm"
+                        VERBATIM)
+                    list(APPEND _qm_outputs "${MIDIEDITOR_QM_DIR}/qtbase_${_loc}.qm")
+                else()
+                    message(STATUS "No Qt translation for ${_loc} - Qt's own dialogs stay in English there")
+                endif()
+            endif()
+        endforeach()
+        if(_qm_outputs)
+            add_custom_target(MidiEditorAI_translations ALL DEPENDS ${_qm_outputs})
+            add_dependencies(MidiEditorAI MidiEditorAI_translations)
+            list(LENGTH _qm_outputs _qm_count)
+            message(STATUS "Interface languages: ${_qm_count} .qm file(s) into ${MIDIEDITOR_QM_DIR}")
+        endif()
+    else()
+        message(WARNING "Qt's Linguist tools (lrelease) not found - the interface languages are not built")
+    endif()
+else()
+    message(STATUS "Interface languages: no translations/midieditor_<locale>.ts - English only")
 endif()
 
 # ---------------------------------------------------------------------------

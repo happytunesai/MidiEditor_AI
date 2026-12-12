@@ -129,7 +129,7 @@ private:
     MainWindow *_mainWindow = nullptr;
     SongPlan::Plan _plan;
     QString _correctedJson;             ///< the planner's last answer as it was put on screen
-    QStringList _corrections;           ///< what was corrected in that answer
+    QList<UiText> _corrections;         ///< what was corrected in that answer
 
     QScrollArea *_scroll = nullptr;
     QComboBox *_llm = nullptr;

@@ -7,6 +7,7 @@
 #include "PasteSpecialDialog.h"
 
 #include <QButtonGroup>
+#include <QCoreApplication>
 #include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -34,22 +35,22 @@ QString summaryText(const PasteClipboardSummary &s) {
     trackNames.reserve(s.sourceTracks.size());
     for (const auto &p : s.sourceTracks) {
         trackNames << (p.second.isEmpty()
-                           ? QObject::tr("Track %1").arg(p.first)
+                           ? QCoreApplication::translate("PasteSpecialDialog", "Track %1").arg(p.first)
                            : p.second);
     }
     QStringList chanStrings;
     chanStrings.reserve(s.distinctChannels.size());
     for (int c : s.distinctChannels) chanStrings << QString::number(c);
 
-    return QObject::tr(
-               "Clipboard: %1 event(s), %2 source track(s) (%3), "
-               "%4 channel(s) (%5), %6 of music.")
-        .arg(s.totalEvents)
-        .arg(s.sourceTrackCount)
-        .arg(trackNames.join(QStringLiteral(", ")))
-        .arg(s.distinctChannels.size())
-        .arg(chanStrings.join(QStringLiteral(", ")))
-        .arg(formatDuration(s.approxDurationMs));
+    return QCoreApplication::translate("PasteSpecialDialog",
+               "Clipboard: %n event(s), %1 (%2), %3 (%4), %5 of music.", nullptr, int(s.totalEvents))
+        .arg(QCoreApplication::translate("PasteSpecialDialog", "%n source track(s)", "Clipboard: %n event(s), %1 (%2), %3 (%4), %5 of music.",
+                                         int(s.sourceTrackCount)),
+             trackNames.join(QStringLiteral(", ")),
+             QCoreApplication::translate("PasteSpecialDialog", "%n channel(s)", "Clipboard: %n event(s), %1 (%2), %3 (%4), %5 of music.",
+                                         int(s.distinctChannels.size())),
+             chanStrings.join(QStringLiteral(", ")),
+             formatDuration(s.approxDurationMs));
 }
 
 } // namespace
@@ -84,9 +85,9 @@ PasteSpecialDialog::PasteSpecialDialog(const PasteClipboardSummary &summary,
     // ask again" was set for the session.
     const bool hasDuplicates = summary.duplicateNoteCount > 0;
     _warningLabel = new QLabel(
-        tr("⚠  %1 of these notes are already present here "
-           "(they were pasted to this spot before). Paste again anyway?")
-            .arg(summary.duplicateNoteCount),
+        tr("⚠  %n of these notes are already present here "
+           "(they were pasted to this spot before). Paste again anyway?", nullptr,
+           int(summary.duplicateNoteCount)),
         this);
     _warningLabel->setWordWrap(true);
     _warningLabel->setStyleSheet(

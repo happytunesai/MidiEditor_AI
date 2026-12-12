@@ -1,0 +1,222 @@
+{
+  "language": "zh_CN",
+  "page": "playback.html",
+  "segments": [
+    {
+      "source": "Playback - MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor allows you to play the song when you have selected an <a href=\"setup.html#io\">output device</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "You can find buttons for the playback in the toolbar: start playback (<img src=\"tools/play.png\" width=\"12\" height=\"12\">), pause (<img src=\"tools/pause.png\" width=\"12\" height=\"12\">), stop (<img src=\"tools/stop.png\" width=\"12\" height=\"12\">), and record (<img src=\"tools/record.png\" width=\"12\" height=\"12\">). Individual tracks and channels can be <a href=\"#muting-tracks-channels\">muted</a>, the <a href=\"#metronome\">metronome</a> toggled, and MIDI data <a href=\"#recording\">recorded</a> from an input device.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Muting Tracks and Channels",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Sometimes it makes sense to play only specific channels or tracks in order to listen to one or more instruments at a time. Hence, specific tracks and channels can be muted. If either the track or the channels assigned to a Midi event is muted, the event will be ignored during the playback. Hence, notes of muted tracks and channels will not be audible during the playback.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "In order to mute a specific track or a channel, please press <img src=\"tools/loud.png\" width=\"12px\" height=\"12px\"/> in the according list in the <a href=\"editor-and-components.html#track_editor\">track editor</a> or the <a href=\"editor-and-components.html#channel_editor\">channel editor</a>. Click again in order to make the channel or track audible again.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Moreover, there are actions which allow you to mute or make audible all tracks or channels at once. These buttons (<img src=\"tools/all_audible.png\" width=\"12\" height=\"12\"> / <img src=\"tools/all_mute.png\" width=\"12\" height=\"12\">) can be found in the toolbar as well as in the <a href=\"editor-and-components.html#track_editor\">track editor</a> or the <a href=\"editor-and-components.html#channel_editor\">channel editor</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "If you want to play one channel alone, the channel can be marked to be the &quot;solo channel&quot;. This will automatically mute all other channels without having to mute them manually. The solo mode can be entered by clicking <img src=\"tools/solo.png\" width=\"12px\" height=\"12px\"/> for the according channel in the <a href=\"editor-and-components.html#channel_editor\">channel editor</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Setting the Cursor",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "You can specify the position in the song where the playback starts when pressing the play button. This can be done by double clicking into the time line above the <a href=\"editor-and-components.html#event-view\">event view</a>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The toolbar also provides actions to move the cursor to the next or previous measure (<img src=\"tools/back.png\" width=\"12px\" height=\"12px\"/> and <img src=\"tools/forward.png\" width=\"12px\" height=\"12px\"/>), the next or previous marker (<img src=\"tools/back_marker.png\" width=\"12px\" height=\"12px\"/> and <img src=\"tools/forward_marker.png\" width=\"12px\" height=\"12px\"/>), or reset the cursor to start the playback at the beginning of the file (<img src=\"tools/back_to_begin.png\" width=\"12px\" height=\"12px\"/>).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Speed",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Sometimes it will be useful to slow down the playback speed (or to speed it up). This can be done by setting the playback speed in the toolbar. Setting the playback speed to 1 (default) will play at normal speed, while setting it to 2 will result in a two times faster playback speed. Playback speeds lower than 1 will slow down the playback.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Smooth Playback Scrolling",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "By default the event view jumps by a full screen width when the playback cursor reaches the edge. With <b>Smooth Playback Scrolling</b> enabled, the viewport <i>follows</i> the cursor in real time, keeping it roughly centred so you never lose sight of what&rsquo;s playing.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Smooth Playback Scrolling": [
+          "平滑播放滚动"
+        ]
+      }
+    },
+    {
+      "source": "Smooth playback scrolling",
+      "translation": "",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Animated GIF showing the viewport smoothly following the playback cursor",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Smooth scrolling keeps the playback cursor in view at all times.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Toggle the feature in <b>Settings &rarr; Appearance</b> or in <b>Settings &rarr; Additional Midi Settings</b>. When disabled, the classic page-jump behaviour is used.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "设置"
+        ],
+        "Appearance": [
+          "外观"
+        ],
+        "Additional Midi Settings": [
+          "附加 MIDI 设置"
+        ]
+      }
+    },
+    {
+      "source": "Live Side Panels During Playback",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The <b>Tracks</b>, <b>Channels</b>, <b>Event</b> and <b>Protocol</b> side panels stay <b>fully interactive</b> by default during playback and recording - you can toggle channel or track visibility, browse the protocol log, and inspect events in the Event tab while the song is playing.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Tracks": [
+          "轨道"
+        ],
+        "Channels": [
+          "通道"
+        ],
+        "Event": [
+          "事件"
+        ],
+        "Protocol": [
+          "事件记录"
+        ]
+      }
+    },
+    {
+      "source": "System &amp; Performance settings showing the new Lock side panels during playback toggle",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; System &amp; Performance &rarr; Playback - opt back into the legacy lock-during-playback behaviour.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "If you preferred the old behaviour (e.g. to avoid accidental edits while listening), open <b>Settings &rarr; System &amp; Performance &rarr; Playback</b> and tick <b>&ldquo;Lock side panels during playback&rdquo;</b>. The setting is stored under <code>playback/lock_panels</code> and applies immediately to the next play/record session.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "设置"
+        ],
+        "System & Performance": [
+          "系统与性能"
+        ],
+        "Playback": [
+          "播放"
+        ]
+      }
+    },
+    {
+      "source": "Metronome",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "The metronome can be enabled or disabled in the toolbar. Enabling the metronome will result in a metronome sound at each beat during the playback.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Locking the Screen",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "When you play a song and there must not be any delays while playing you may have to lock the screen by enabling <img src=\"tools/screen_locked.png\" width=\"12px\" height=\"12px\"/> in the toolbar. This means that the <a href=\"editor-and-components.html#event-view\"> event view</a> does not follow the cursor while playing, because the repainting of the window can cause a short delay on slower machines.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Recording MIDI Data",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "MidiEditor can record MIDI data from an <a href=\"setup.html#io\">input device</a>, e.g. a digital piano.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "To start a recording, press the record button (<img src=\"tools/record.png\" width=\"12\" height=\"12\">) in the toolbar. MidiEditor will start a playback (which will allow you to hear any previously entered events) and listen to the <a href=\"setup.html#io\">input device</a> at the same time. Notes and other events played via the input device are added to the currently loaded MIDI file at the time they were played.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "After a recording has been finished, click the stop button (<img src=\"tools/stop.png\" width=\"12\" height=\"12\">) in the toolbar. If any events have been recorded, a dialog will pop up which allows you to specify how to handle the recorded events.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Add recorded Events dialog: track + channel selectors plus per-event-type checkboxes",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "You can ignore some event types. All events with that type will not be added to the file, while all other events will be added at the time they have been played. You can also specify the track and the channel of the recorded events in the dialog. Press &quot;Ok&quot; to add the events to the file.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "After the events have been added, you may want to edit them - correcting wrong notes or adjusting the timing. The <a href=\"editing-midi-files.html#quantization\">quantization function</a> is especially useful in this context.",
+      "translation": "",
+      "context": "p"
+    }
+  ]
+}

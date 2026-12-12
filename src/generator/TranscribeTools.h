@@ -66,12 +66,15 @@ QString comparisonFromArgs(const QJsonObject &args, Comparison *comparison);
  *  dialog's: at once when readings of the recording exist (TranscribeService::
  *  evidence(), the free ones first), else after a listenOnly job that makes
  *  the missing ones. \a done gets TranscribeCheck::run()'s answer or an error,
- *  never inside this call. The edits go to \a file alone, whichever tab is in
+ *  never inside this call - the answer in English for a tool, and with it the
+ *  text for a person (Phase 54): the error, or why nothing was changed (empty
+ *  when there is neither). The edits go to \a file alone, whichever tab is in
  *  front by then; a file closed meanwhile gets an error. Refused during a live
- *  collaboration session. \a actor names it in the undo history (and as the
- *  job's source). Returns what cancels it - without waiting, a no-op once done. */
-std::function<void()> startComparison(const Comparison &comparison, MidiFile *file, const QString &actor,
-                                      std::function<void(const QJsonObject &)> done);
+ *  collaboration session. \a actor names it in the undo history (english() is
+ *  the job's source). Returns what cancels it - without waiting, a no-op once
+ *  done. */
+std::function<void()> startComparison(const Comparison &comparison, MidiFile *file, const UiText &actor,
+                                      std::function<void(const QJsonObject &result, const UiText &shown)> done);
 
 } // namespace TranscribeTools
 

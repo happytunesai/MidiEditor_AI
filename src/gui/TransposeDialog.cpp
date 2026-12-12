@@ -65,7 +65,7 @@ TransposeDialog::TransposeDialog(QList<NoteOnEvent *> toTranspose, MidiFile *fil
 }
 
 void TransposeDialog::accept() {
-    _file->protocol()->startNewAction(tr("Transpose selection"));
+    _file->protocol()->startNewAction(UiText::translate("TransposeDialog", "Transpose selection"));
 
     int num = _valueBox->value();
     if (_down->isChecked()) {

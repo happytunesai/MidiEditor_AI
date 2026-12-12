@@ -91,7 +91,8 @@ void ProtocolWidget::update() {
             }
 
             // construct item
-            QListWidgetItem *item = new QListWidgetItem(step->description());
+            // the name in the interface language: the only place it is shown
+            QListWidgetItem *item = new QListWidgetItem(step->name().display());
             item->setSizeHint(QSize(0, 30));
             item->setFont(f);
             if (step->image()) {

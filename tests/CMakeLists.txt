@@ -437,6 +437,7 @@ add_executable(test_protocol
     test_protocol.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -662,6 +663,7 @@ add_executable(test_midi_track
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
 )
 target_include_directories(test_midi_track PRIVATE
     ../src/midi
@@ -692,6 +694,8 @@ add_executable(test_tool_definitions
     ../src/ai/HelpDatabase.cpp
     # Phase 45: ... and AppPaths for the central settings scope.
     ../src/AppPaths.cpp
+    # Phase 54: the tools' undo step names are UiText.
+    ../src/UiText.cpp
 )
 target_include_directories(test_tool_definitions PRIVATE
     ../src/ai
@@ -753,6 +757,7 @@ add_test(NAME ModelFavorites COMMAND test_model_favorites)
 add_executable(test_model_list_fetcher
     test_model_list_fetcher.cpp
     ../src/ai/ModelListFetcher.cpp
+    ../src/UiText.cpp # the sign-in's TokenResult::error
 )
 target_include_directories(test_model_list_fetcher PRIVATE ../src/ai)
 target_link_libraries(test_model_list_fetcher PRIVATE
@@ -827,6 +832,7 @@ endif()
 add_executable(test_prompt_profiles
     test_prompt_profiles.cpp
     ../src/ai/PromptProfileStore.cpp
+    ../src/ai/TaskInstructions.cpp # Phase 56: prompt composition + what MCP clients get
     ../src/AppPaths.cpp # v2.2 review: PromptProfileStore routes through the seam
 )
 target_include_directories(test_prompt_profiles PRIVATE ../src/ai)
@@ -859,6 +865,7 @@ add_executable(test_agent_runner_state
     ../src/ai/AgentRunner.cpp
     ../src/ai/AgentToolPolicy.cpp
     ../src/AppPaths.cpp # Phase 45: AgentRunner's API-log path
+    ../src/UiText.cpp # errors carry their kind (AiError)
 )
 target_include_directories(test_agent_runner_state PRIVATE ../src/ai)
 target_link_libraries(test_agent_runner_state PRIVATE
@@ -890,6 +897,7 @@ add_executable(test_provider_matrix
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
     ../src/AppPaths.cpp # Phase 45: AiClient's API-log path
+    ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
 )
 target_include_directories(test_provider_matrix PRIVATE ../src/ai)
 target_link_libraries(test_provider_matrix PRIVATE
@@ -922,6 +930,7 @@ add_executable(test_streaming_fallback
     ../src/ai/ChatAttachments.cpp # Phase 52: attachment parts per transport
     ../src/ai/ModelListCache.cpp
     ../src/AppPaths.cpp # Phase 45: AiClient's API-log path
+    ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
 )
 target_include_directories(test_streaming_fallback PRIVATE ../src/ai)
 target_link_libraries(test_streaming_fallback PRIVATE
@@ -1001,6 +1010,7 @@ add_executable(test_midi_channel
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1037,6 +1047,7 @@ add_executable(test_event_perf
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1111,6 +1122,7 @@ add_executable(test_tempo_conversion_service
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1153,6 +1165,7 @@ add_executable(test_auto_fit_voice_load
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1202,6 +1215,7 @@ add_executable(test_auto_fit_dialog
     ../src/MidiEvent/ProgChangeEvent.cpp
     ../src/protocol/Protocol.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolEntry.cpp
 )
@@ -1554,6 +1568,7 @@ add_executable(test_collab_history_file
     ../src/ai/MidiEventSerializer.cpp
     ../src/AppPaths.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1563,6 +1578,7 @@ add_executable(test_collab_history_file
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1628,6 +1644,7 @@ add_executable(test_live_sync
     ../src/ai/MidiEventSerializer.cpp
     ../src/AppPaths.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1637,6 +1654,7 @@ add_executable(test_live_sync
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1739,6 +1757,7 @@ add_executable(test_ffxiv_fixer_resync
     ../src/converter/Score/MidiToScore.cpp
     ../src/gui/InstrumentChooser.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1748,6 +1767,7 @@ add_executable(test_ffxiv_fixer_resync
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1793,6 +1813,7 @@ add_test(NAME FfxivFixerResync COMMAND test_ffxiv_fixer_resync)
 add_executable(test_track_order
     test_track_order.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1802,6 +1823,7 @@ add_executable(test_track_order
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1845,6 +1867,7 @@ add_test(NAME TrackOrder COMMAND test_track_order)
 add_executable(test_midi_measure
     test_midi_measure.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1854,6 +1877,7 @@ add_executable(test_midi_measure
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -1899,6 +1923,7 @@ add_executable(test_ffxiv_playability
     ../src/ai/FfxivPlayabilityValidator.cpp
     ../src/ai/FFXIVChannelFixer.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -1908,6 +1933,7 @@ add_executable(test_ffxiv_playability
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2127,6 +2153,7 @@ add_executable(test_anthropic_messages
     test_anthropic_messages.cpp
     ../src/ai/AnthropicMessages.cpp
     ../src/ai/ChatAttachments.cpp
+    ../src/UiText.cpp
 )
 target_link_libraries(test_anthropic_messages PRIVATE
     Qt6::Core
@@ -2148,6 +2175,7 @@ add_executable(test_chatgpt_responses
     test_chatgpt_responses.cpp
     ../src/ai/ChatGptResponses.cpp
     ../src/ai/ChatAttachments.cpp
+    ../src/UiText.cpp
 )
 target_include_directories(test_chatgpt_responses PRIVATE ../src/ai)
 target_link_libraries(test_chatgpt_responses PRIVATE
@@ -2169,6 +2197,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/chatgpt_auth_tests.cmake OPTIONAL)
 # The pure rules of the MidiPilot panel for the OpenAI auth switch (header-only helpers).
 add_executable(test_midipilot_auth_helpers
     test_midipilot_auth_helpers.cpp
+    ../src/UiText.cpp # the indicator and banner texts are UiText
 )
 target_include_directories(test_midipilot_auth_helpers PRIVATE ../src ../src/gui ../src/ai)
 target_link_libraries(test_midipilot_auth_helpers PRIVATE
@@ -2285,6 +2314,7 @@ add_executable(test_tempo_map_thinner
     test_tempo_map_thinner.cpp
     ../src/midi/TempoMapThinner.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2294,6 +2324,7 @@ add_executable(test_tempo_map_thinner
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2340,6 +2371,7 @@ add_executable(test_document_timing
     test_document_timing.cpp
     ../src/midi/TempoMapThinner.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2349,6 +2381,7 @@ add_executable(test_document_timing
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2424,6 +2457,7 @@ add_executable(test_shared_clipboard_lock
     test_shared_clipboard_lock.cpp
     ../src/tool/SharedClipboard.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2433,6 +2467,7 @@ add_executable(test_shared_clipboard_lock
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2485,6 +2520,7 @@ add_executable(test_track_import
     test_track_import.cpp
     ../src/midi/TrackImport.cpp
     ../src/midi/MidiFile.cpp
+    ../src/midi/GmNames.cpp # Phase 54: the GM name tables
     ../src/midi/MidiChannel.cpp
     ../src/midi/MidiTrack.cpp
     ../src/midi/LyricManager.cpp
@@ -2494,6 +2530,7 @@ add_executable(test_track_import
     ../src/protocol/ProtocolEntry.cpp
     ../src/protocol/ProtocolItem.cpp
     ../src/protocol/ProtocolStep.cpp
+    ../src/UiText.cpp # Phase 54: undo step names are UiText
     ../src/gui/ChannelVisibilityManager.cpp
     ../src/gui/GraphicObject.cpp
     ../src/MidiEvent/MidiEvent.cpp
@@ -2543,6 +2580,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_gradio_client.cpp
         ../src/generator/GradioClient.cpp
         ../src/generator/MidiComposerBackend.cpp
+        ../src/UiText.cpp # Phase 54: the client's errors are UiText
     )
     target_include_directories(test_gradio_client PRIVATE ../src/generator)
     target_link_libraries(test_gradio_client PRIVATE
@@ -2558,6 +2596,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_gradio_server.cpp
         ../src/generator/GradioClient.cpp
         ../src/generator/MidiComposerBackend.cpp
+        ../src/UiText.cpp # Phase 54: the client's errors are UiText
     )
     target_include_directories(test_gradio_server PRIVATE ../src/generator)
     target_link_libraries(test_gradio_server PRIVATE
@@ -2575,6 +2614,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -2584,6 +2624,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -2617,6 +2658,67 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         Qt6::Test
     )
     add_test(NAME MidiSnippet COMMAND test_midi_snippet)
+
+    # Phase 54, the display bridge: document content and mechanics stay English
+    # with a translation installed - new documents, the untitled fallback,
+    # copied/split/pasted/generated track names (src/midi/TrackNames.h,
+    # GeneratedSplice), GM names for matching (ComposeFrame), key names, the
+    # text event's type key and the Space's quota flag (GradioClient). Real
+    # MidiFile stack, the GUI periphery ODR-shimmed as in test_midi_snippet.
+    add_executable(test_document_names
+        test_document_names.cpp
+        ../src/generator/ComposeFrame.cpp
+        ../src/generator/MidiComposerBackend.cpp
+        ../src/generator/GradioClient.cpp
+        ../src/generator/MidiSnippet.cpp
+        ../src/generator/GeneratedSplice.cpp
+        ../src/midi/TrackImport.cpp
+        ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
+        ../src/midi/MidiChannel.cpp
+        ../src/midi/MidiTrack.cpp
+        ../src/midi/LyricManager.cpp
+        ../src/midi/InstrumentDefinitions.cpp
+        ../src/converter/SrtParser.cpp
+        ../src/protocol/Protocol.cpp
+        ../src/protocol/ProtocolEntry.cpp
+        ../src/protocol/ProtocolItem.cpp
+        ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
+        ../src/gui/ChannelVisibilityManager.cpp
+        ../src/gui/GraphicObject.cpp
+        ../src/MidiEvent/MidiEvent.cpp
+        ../src/MidiEvent/NoteOnEvent.cpp
+        ../src/MidiEvent/OffEvent.cpp
+        ../src/MidiEvent/OnEvent.cpp
+        ../src/MidiEvent/ControlChangeEvent.cpp
+        ../src/MidiEvent/ProgChangeEvent.cpp
+        ../src/MidiEvent/PitchBendEvent.cpp
+        ../src/MidiEvent/ChannelPressureEvent.cpp
+        ../src/MidiEvent/KeyPressureEvent.cpp
+        ../src/MidiEvent/TempoChangeEvent.cpp
+        ../src/MidiEvent/TimeSignatureEvent.cpp
+        ../src/MidiEvent/KeySignatureEvent.cpp
+        ../src/MidiEvent/TextEvent.cpp
+        ../src/MidiEvent/SysExEvent.cpp
+        ../src/MidiEvent/UnknownEvent.cpp
+    )
+    target_include_directories(test_document_names PRIVATE
+        ../src/generator
+        ../src/MidiEvent
+        ../src/midi
+        ../src/protocol
+        ../src/gui
+        ../src/converter
+    )
+    target_link_libraries(test_document_names PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Widgets
+        Qt6::Network
+        Qt6::Test
+    )
+    add_test(NAME DocumentNames COMMAND test_document_names)
 
     # The tool layer for MidiPilot / MCP (argument mapping, strict schemas,
     # summaries, insert as one undo step) on the real MidiFile stack. Two
@@ -2656,6 +2758,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
         ../src/ai/ChatAttachments.cpp
+        ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
         ../src/ai/ModelListCache.cpp
         ../src/ai/ModelFavorites.cpp
         ../src/ai/ProviderProfileStore.cpp
@@ -2667,6 +2770,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool/Selection.cpp
         ../src/AppPaths.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -2761,6 +2865,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/ai/ChatGptResponses.cpp # ChatGPT plan wire format (AiClient routes "chatgpt" through it)
         ../src/ai/AnthropicMessages.cpp # v2.5.4: Claude's Messages API
         ../src/ai/ChatAttachments.cpp
+        ../src/UiText.cpp # the AI client's errors carry their kind (AiError)
         ../src/ai/ModelListCache.cpp
         ../src/ai/ModelFavorites.cpp
         ../src/ai/ProviderProfileStore.cpp
@@ -2772,6 +2877,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/tool/Selection.cpp
         ../src/AppPaths.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -2840,6 +2946,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GradioClient.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -2849,6 +2956,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -2905,6 +3013,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -2914,6 +3023,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -2969,6 +3079,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -2978,6 +3089,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -3061,6 +3173,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_orpheus_tokenizer.cpp
         ../src/generator/OrpheusTokenizer.cpp
         ../src/generator/OrpheusGenerator.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_orpheus_tokenizer PRIVATE ../src/generator)
     target_compile_definitions(test_orpheus_tokenizer PRIVATE
@@ -3077,6 +3190,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
         ../src/generator/OrpheusTokenizer.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_orpheus_native PRIVATE ../src/generator)
     target_link_libraries(test_orpheus_native PRIVATE Qt6::Core Qt6::Test)
@@ -3100,6 +3214,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
         ../src/generator/MidiTokenizer.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_generator PRIVATE ../src/generator)
     target_link_libraries(test_native_generator PRIVATE Qt6::Core Qt6::Test)
@@ -3121,6 +3236,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeDevice.cpp
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_models PRIVATE ../src/generator ../src)
     # the runtime's version as the editor is built with it (NativeRuntime's download list)
@@ -3147,6 +3263,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         test_native_runtime.cpp
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_runtime PRIVATE ../src/generator ../src)
     target_compile_definitions(test_native_runtime PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
@@ -3172,6 +3289,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/NativeDevice.cpp
         ../src/generator/NativeRuntime.cpp
         ../src/AppPaths.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_native_device PRIVATE ../src/generator ../src)
     target_compile_definitions(test_native_device PRIVATE MIDIEDITOR_ORT_VERSION="${ONNXRUNTIME_VERSION}")
@@ -3183,6 +3301,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     # state, the bounded wait at the end - and a job's stop request. No ONNX Runtime.
     add_executable(test_ort_shared
         test_ort_shared.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_ort_shared PRIVATE ../src/generator)
     target_link_libraries(test_ort_shared PRIVATE Qt6::Core Qt6::Test)
@@ -3200,6 +3319,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
         ../src/generator/AudioResample.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_muscriptor_tokens PRIVATE ../src/generator)
     target_compile_definitions(test_muscriptor_tokens PRIVATE
@@ -3217,6 +3337,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/BeatTracker.cpp
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/MuScriptorTokens.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_beat_grid PRIVATE ../src/generator)
     target_compile_definitions(test_beat_grid PRIVATE
@@ -3237,6 +3358,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/MuScriptorGenerator.cpp
         ../src/generator/TranscribeMidi.cpp
         ../src/generator/BeatGrid.cpp
+        ../src/UiText.cpp # Phase 54: the native models' errors and notes are UiText
     )
     target_include_directories(test_muscriptor_native PRIVATE ../src/generator)
     target_compile_definitions(test_muscriptor_native PRIVATE
@@ -3270,6 +3392,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
             ../src/generator/NativeModels.cpp
             ../src/generator/NativeDevice.cpp
             ../src/AppPaths.cpp
+            ../src/UiText.cpp # Phase 54: the transcriber's status and errors are UiText
         )
         target_include_directories(test_transcribe_service PRIVATE ../src/generator ../src)
         target_link_libraries(test_transcribe_service PRIVATE Qt6::Core Qt6::Gui Qt6::Multimedia Qt6::Test)
@@ -3323,6 +3446,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/generator/GeneratedSplice.cpp
         ../src/midi/TrackImport.cpp
         ../src/midi/MidiFile.cpp
+        ../src/midi/GmNames.cpp # Phase 54: the GM name tables
         ../src/midi/MidiChannel.cpp
         ../src/midi/MidiTrack.cpp
         ../src/midi/LyricManager.cpp
@@ -3332,6 +3456,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         ../src/protocol/ProtocolEntry.cpp
         ../src/protocol/ProtocolItem.cpp
         ../src/protocol/ProtocolStep.cpp
+        ../src/UiText.cpp # Phase 54: undo step names are UiText
         ../src/gui/ChannelVisibilityManager.cpp
         ../src/gui/GraphicObject.cpp
         ../src/MidiEvent/MidiEvent.cpp
@@ -3371,7 +3496,7 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
     if(WIN32)
         get_target_property(_qt_core_loc Qt6::Core LOCATION)
         get_filename_component(_qt_bin_dir "${_qt_core_loc}" DIRECTORY)
-        set_tests_properties(GradioClient GradioServer GeneratorFlows MidiSnippet MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeGenerator NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
+        set_tests_properties(GradioClient GradioServer GeneratorFlows MidiSnippet DocumentNames MidiCreatorLive GeneratorTools SongBuilder Orpheus OrpheusLive ResourceStats MidiTokenizer OrpheusTokenizer OrpheusNative NativeGenerator NativeModels NativeRuntime NativeDevice OrtShared MuScriptorTokens MuScriptorNative BeatGrid PROPERTIES
             ENVIRONMENT "PATH=${_qt_bin_dir};$ENV{PATH}")
         # The tests on a real model may use the graphics card: they need the
         # WHOLE PATH (the CUDA folders). ENVIRONMENT is a ;-list, so the line
@@ -3379,6 +3504,82 @@ if(MIDIEDITOR_EXPERIMENTAL_GENERATOR)
         string(REPLACE ";" "\\;" _path_escaped "${_qt_bin_dir};$ENV{PATH}")
         set_tests_properties(OrpheusNative NativeGenerator OrpheusLive MuScriptorNative PROPERTIES ENVIRONMENT "PATH=${_path_escaped}")
     endif()
+endif()
+
+# -----------------------------------------------------------------------------
+# test_app_language
+# -----------------------------------------------------------------------------
+# The interface language loader (src/AppLanguage, Phase 54): which files are
+# listed, what install() loads, the fallback to English and the refusal of
+# names outside midieditor_<locale>.qm. The .qm files are compiled at test time
+# with Qt's lrelease, so the test needs the Linguist tools.
+find_package(Qt6 QUIET COMPONENTS LinguistTools)
+if(TARGET Qt6::lrelease)
+    add_executable(test_app_language
+        test_app_language.cpp
+        ../src/AppLanguage.cpp
+        ../src/AppPaths.cpp
+        ../src/UiText.cpp # the English plural forms are installed with a language
+    )
+    target_compile_definitions(test_app_language PRIVATE
+        MIDIEDITOR_LRELEASE_PATH="$<TARGET_FILE:Qt6::lrelease>")
+    target_link_libraries(test_app_language PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME AppLanguage COMMAND test_app_language)
+    if(WIN32)
+        get_target_property(_qt_core_loc_lang Qt6::Core LOCATION)
+        get_filename_component(_qt_bin_dir_lang "${_qt_core_loc_lang}" DIRECTORY)
+        set_tests_properties(AppLanguage PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_lang};$ENV{PATH}")
+    endif()
+else()
+    message(STATUS "test_app_language skipped: Qt's Linguist tools (lrelease) not found")
+endif()
+
+# -----------------------------------------------------------------------------
+# test_language_manifest
+# -----------------------------------------------------------------------------
+# The languages a release offers for download (src/LanguageManifest, Phase 54):
+# URLs and redirects, the strict file names, every way a manifest can be wrong,
+# the SHA-256 check, the state of a language (installed, update available,
+# installed by hand) and what Remove deletes. No network, no GUI.
+add_executable(test_language_manifest
+    test_language_manifest.cpp
+    ../src/LanguageManifest.cpp
+    ../src/AppLanguage.cpp
+    ../src/AppPaths.cpp
+    ../src/UiText.cpp # the English plural forms are installed with a language
+)
+target_link_libraries(test_language_manifest PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME LanguageManifest COMMAND test_language_manifest)
+if(WIN32)
+    get_target_property(_qt_core_loc_manifest Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir_manifest "${_qt_core_loc_manifest}" DIRECTORY)
+    set_tests_properties(LanguageManifest PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_manifest};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# The language file check (scripts/check_translations.py, Phase 54)
+# -----------------------------------------------------------------------------
+# CheckTranslations: the checker's own unit tests (a good file, one bad file
+# per rule). CheckTranslationFiles: the checker over the repository's
+# translations/ - the same run CI does before the build. Plain Python 3, no
+# Qt: the checker must run where no Qt is installed.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME CheckTranslations
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_check_translations.py")
+    add_test(NAME CheckTranslationFiles
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/scripts/check_translations.py")
+    # The release's language assets (scripts/build_language_assets.py): the
+    # manifest, Qt's file per locale, and a whole run with Qt's lrelease.
+    add_test(NAME BuildLanguageAssets
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test_build_language_assets.py")
+    if(TARGET Qt6::lrelease)
+        get_target_property(_lrelease_for_assets Qt6::lrelease LOCATION)
+        set_tests_properties(BuildLanguageAssets PROPERTIES
+            ENVIRONMENT "MIDIEDITOR_LRELEASE=${_lrelease_for_assets}")
+    endif()
+else()
+    message(STATUS "CheckTranslations skipped: no Python 3 interpreter found")
 endif()
 
 # The rotary knob (src/gui/KnobWidget): value grid, drag, wheel, keys, typing.
@@ -3394,3 +3595,129 @@ if(WIN32)
     get_filename_component(_qt_bin_dir_knob "${_qt_core_loc_knob}" DIRECTORY)
     set_tests_properties(KnobWidget PROPERTIES ENVIRONMENT "PATH=${_qt_bin_dir_knob};$ENV{PATH}")
 endif()
+
+# -----------------------------------------------------------------------------
+# test_ui_text
+# -----------------------------------------------------------------------------
+# The message type of the display bridge (src/UiText, Phase 54): english() vs
+# display() under a translator of the test, values inserted in one pass,
+# nested messages, plural forms, verbatim texts, kinds and equality, the
+# metatype in a queued signal, display() on a worker thread. Qt Core only.
+add_executable(test_ui_text
+    test_ui_text.cpp
+    ../src/UiText.cpp
+)
+target_link_libraries(test_ui_text PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME UiText COMMAND test_ui_text)
+
+# -----------------------------------------------------------------------------
+# test_display_bridge
+# -----------------------------------------------------------------------------
+# The first users of the display bridge (Phase 54): the WAN connection test's
+# failure stage and kinds (src/collab/WanTestFailure), the GM name tables
+# (src/midi/GmNames), the export format setting and the track list that keep
+# their identity in item data (header-only helpers in src/gui). A QComboBox is
+# created but never shown: offscreen platform.
+add_executable(test_display_bridge
+    test_display_bridge.cpp
+    ../src/UiText.cpp
+    ../src/collab/WanTestFailure.cpp
+    ../src/midi/GmNames.cpp
+)
+target_link_libraries(test_display_bridge PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
+add_test(NAME DisplayBridge COMMAND test_display_bridge)
+if(WIN32)
+    get_target_property(_qt_core_loc_bridge Qt6::Core LOCATION)
+    get_filename_component(_qt_bin_dir_bridge "${_qt_core_loc_bridge}" DIRECTORY)
+    set_tests_properties(UiText DisplayBridge PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# test_ai_error_kinds
+# -----------------------------------------------------------------------------
+# Decision D2 of the display bridge (Phase 54, src/ai/AiError.h): the AI
+# client's failures are classed by their kind, not by their wording. Every
+# failure family, built as its producer builds it, gets the retry, replay,
+# content-refusal and plan-error decisions the old word matching made on the
+# English sentence - also while a translator changes every word. Pure Qt Core.
+add_executable(test_ai_error_kinds
+    test_ai_error_kinds.cpp
+    ../src/UiText.cpp
+    ../src/ai/ChatGptResponses.cpp
+    ../src/ai/AnthropicMessages.cpp
+    ../src/ai/ChatAttachments.cpp
+)
+target_include_directories(test_ai_error_kinds PRIVATE ../src/ai)
+target_link_libraries(test_ai_error_kinds PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME AiErrorKinds COMMAND test_ai_error_kinds)
+if(WIN32)
+    set_tests_properties(AiErrorKinds PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# test_collab_texts
+# -----------------------------------------------------------------------------
+# Decision D7 of the display bridge (Phase 54): texts that cross the live-
+# session wire. Reject reasons travel as a code plus the English sentence
+# (src/collab/LiveRejection, "reasonCode" in SessionMode.h), the presenter's
+# tool as its identifier plus the English name (src/tool/ToolNames,
+# "activeToolId"); the receiver words both in its own language and falls back
+# to the received text for an older or newer peer. Pure Qt Core.
+add_executable(test_collab_texts
+    test_collab_texts.cpp
+    ../src/UiText.cpp
+    ../src/collab/LiveRejection.cpp
+    ../src/tool/ToolNames.cpp
+)
+target_include_directories(test_collab_texts PRIVATE ../src/collab)
+target_link_libraries(test_collab_texts PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME CollabTexts COMMAND test_collab_texts)
+if(WIN32)
+    set_tests_properties(CollabTexts PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PATH=${_qt_bin_dir_bridge};$ENV{PATH}")
+endif()
+
+# -----------------------------------------------------------------------------
+# The pseudo-language guard (Phase 54, the display bridge) - KEEP THIS LAST
+# -----------------------------------------------------------------------------
+# Every test_* executable above gets tests/support/PseudoLanguage.cpp and the
+# English plural forms (MidiEditorEnglishPlurals, installed always). With
+# MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1 in the environment it installs a translator
+# that alters every translatable text, so logic that depends on a shown text
+# fails a test (tests/support/PseudoLanguage.h). Without the variable it does
+# nothing. Executables that never make an application object get
+# MIDIEDITOR_TEST_NO_APP: the helper then makes a QCoreApplication in that mode,
+# because Qt translates nothing without one. Exemptions with their reasons:
+# tests/pseudo_language_exclusions.txt. Run the suite in that mode:
+#   set MIDIEDITOR_TEST_PSEUDO_LANGUAGE=1&& ctest --test-dir build -j4 --output-on-failure
+get_property(_pseudo_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(_pseudo_target IN LISTS _pseudo_targets)
+    get_target_property(_pseudo_type ${_pseudo_target} TYPE)
+    if(NOT _pseudo_type STREQUAL "EXECUTABLE" OR NOT _pseudo_target MATCHES "^test_")
+        continue()
+    endif()
+    target_sources(${_pseudo_target} PRIVATE support/PseudoLanguage.cpp)
+    target_include_directories(${_pseudo_target} PRIVATE support)
+    # The English plural forms (translations/english_plurals.ts) as in the
+    # editor: UiText::english() reads them, and PseudoLanguage.cpp installs
+    # them into every test application below any other translator.
+    target_link_libraries(${_pseudo_target} PRIVATE MidiEditorEnglishPlurals)
+    target_compile_definitions(${_pseudo_target} PRIVATE
+        MIDIEDITOR_PSEUDO_EXCLUSIONS="${CMAKE_CURRENT_SOURCE_DIR}/pseudo_language_exclusions.txt")
+    get_target_property(_pseudo_sources ${_pseudo_target} SOURCES)
+    set(_pseudo_has_app FALSE)
+    foreach(_pseudo_source IN LISTS _pseudo_sources)
+        if(_pseudo_source MATCHES "^test_[A-Za-z0-9_]+\\.cpp$"
+           AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_pseudo_source}")
+            file(READ "${CMAKE_CURRENT_SOURCE_DIR}/${_pseudo_source}" _pseudo_text)
+            if(_pseudo_text MATCHES "QTEST_MAIN|QTEST_GUILESS_MAIN|Application app")
+                set(_pseudo_has_app TRUE)
+            endif()
+        endif()
+    endforeach()
+    if(NOT _pseudo_has_app)
+        target_compile_definitions(${_pseudo_target} PRIVATE MIDIEDITOR_TEST_NO_APP)
+    endif()
+endforeach()

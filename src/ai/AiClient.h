@@ -12,6 +12,7 @@
 #include <QHash>
 #include <QSet>
 
+#include "AiError.h"
 #include "AiProviderIds.h"
 #include "AnthropicMessages.h"
 #include "ChatGptResponses.h"
@@ -188,6 +189,12 @@ public:
     bool isGeminiThinkingModel() const;
 
     /**
+     * \brief True when the effort picker has an effect: a reasoning model, or
+     *        a Hugging Face model whose list entry names reasoning levels.
+     */
+    bool takesReasoningEffort() const;
+
+    /**
      * \brief Tests the API connection with a simple request.
      */
     void testConnection();
@@ -351,27 +358,35 @@ public:
         }
 
         /**
-        * \brief True for an error text after which repeating the same request
-        *        cannot help: the ChatGPT plan's usage limit, an account that
+        * \brief True for a ChatGPT plan error after which repeating the same
+        *        request cannot help: the plan's usage limit, an account that
         *        is not eligible, an unsupported capability, a sign-in that has
-        *        to be renewed. These texts all start with
-        *        ChatGptResponses::planErrorPrefix(). AgentRunner's and
-        *        MidiPilot's retry classifiers check this FIRST - their word
-        *        lists ("429", "connection", ...) would otherwise retry a plan
-        *        limit silently. Inline so the AgentRunner test links nothing new.
+        *        to be renewed or a sign-out. Decided on the kind
+        *        (UiErrorKind::PlanError, set where the error is detected), never
+        *        on the "ChatGPT plan - " the sentence starts with: a translation
+        *        may move or drop it. AiErrors::retryKind() checks it FIRST.
         */
-        static bool errorIsTerminalPlanError(const QString &message)
+        static bool errorIsTerminalPlanError(const AiError &error)
         {
-            return message.startsWith(ChatGptResponses::planErrorPrefix());
+            return error.kind() == UiErrorKind::PlanError;
         }
 
         /**
         * \brief The most output tokens \a model can write in one answer, or 0
         *        when unknown: the refreshed model list when it states one
-        *        (Anthropic, Gemini, OpenRouter), else \ref
-        *        outputTokenCeilingFromId.
+        *        (Anthropic, Gemini, OpenRouter, and Hugging Face when it is the
+        *        given \a provider), else \ref outputTokenCeilingFromId.
         */
-        static int outputTokenCeilingForModel(const QString &model);
+        static int outputTokenCeilingForModel(const QString &model,
+                                              const QString &provider = QString());
+
+        /**
+        * \brief The error for an HTTP status that means something specific at
+        *        Hugging Face: 402 (the credits are used up) and 403 (the token
+        *        lacks the "Inference Providers" permission). Both are terminal.
+        *        Empty for every other status and every other provider.
+        */
+        static AiError huggingFaceHttpError(const QString &provider, int status);
 
         /**
         * \brief The same limit from the model id alone (Claude by family and
@@ -397,12 +412,13 @@ public:
         static QString outputLimitField(const QString &provider);
 
         /**
-        * \brief The error text for a Claude answer that hit the output token
-        *        limit. Simple mode gets a text MidiPilot does not replay
-        *        (the same request would hit the limit again); Agent mode
-        *        the "truncated" text AgentRunner answers with a hint.
+        * \brief The error for an answer that hit the output token limit
+        *        (Claude, and the ChatGPT plan's max_output_tokens), kind
+        *        Truncated. In Simple mode it is terminal - MidiPilot does not
+        *        replay it, the same request would hit the limit again; in Agent
+        *        mode AgentRunner answers it with a hint to write smaller steps.
         */
-        static QString anthropicTokenLimitMessage(bool simpleMode);
+        static AiError anthropicTokenLimitMessage(bool simpleMode);
 
         /**
         * \brief True for the OpenAI model families that reject sampling
@@ -509,6 +525,15 @@ public:
     bool toolsIncapableForCurrentModel() const;
 
     /**
+     * \brief True when toolsIncapableForCurrentModel() refuses the model
+     *        because the Hugging Face model list reports no provider with
+     *        tool calling for it, not because of an observation. Such a
+     *        refusal has no expiry: it follows the list and is lifted by a
+     *        refreshed list or by clearToolsIncapableFlag().
+     */
+    bool toolsRefusalFromModelList() const;
+
+    /**
      * \brief Mark the current provider/model as not supporting tool calling,
      *        stamped with the current UTC time so the flag can expire.
      */
@@ -562,8 +587,9 @@ private:
 public:
 
     /**
-     * \brief TOOLJSON-500: returns true if `message` is a server complaining
-     *        that it could not parse the tool call the model produced.
+     * \brief TOOLJSON-500: returns true if \a providerWords - a server's own
+     *        message, never a sentence of ours - complain that the tool call
+     *        the model produced could not be parsed.
      *
      * Local servers (llama.cpp, Ollama) answer HTTP 500 for this, which reads
      * exactly like a transient outage but is NOT one: the same prompt
@@ -576,33 +602,15 @@ public:
      * failures then arrived inside 34 s with no further generation. The cost
      * is a wrong diagnosis and a wasted run, not hours of waiting.)
      *
-     * Matches on the two ideas rather than one server's phrasing: it is about
-     * a TOOL CALL, and the payload did not parse.
-     *
-     * Defined INLINE on purpose: AgentRunner's retry classifier needs it, and
-     * the AgentRunner unit test shims AiClient's out-of-line members in its own
-     * TU. A header definition keeps the one real implementation reachable from
-     * both without dragging AiClient.cpp into that link.
+     * The client reads the server's words with this where the failure is
+     * detected and reports UiErrorKind::ToolCallCutOff; the retry classifiers
+     * decide on that kind (AiErrors::retryKind()). The words themselves live in
+     * AiErrors::wordsSayUnparsableToolCall() - inline, so the AgentRunner unit
+     * test, which shims AiClient's out-of-line members, links nothing new.
      */
-    static bool errorIndicatesUnparsableToolCall(const QString &message)
+    static bool errorIndicatesUnparsableToolCall(const QString &providerWords)
     {
-        if (message.isEmpty())
-            return false;
-        const QString l = message.toLower();
-
-        // llama.cpp says: "Failed to parse tool call arguments as JSON:
-        // [json.exception.parse_error.101] parse error at line 1, column 59246:
-        // syntax error while parsing value - unexpected end of input".
-        // Ollama and others word it differently, so match on the SUBSTANCE:
-        // the complaint is about a tool/function call, and about it not parsing.
-        const bool aboutAToolCall = l.contains(QStringLiteral("tool call"))
-                                    || l.contains(QStringLiteral("tool_call"))
-                                    || l.contains(QStringLiteral("function call"))
-                                    || l.contains(QStringLiteral("function_call"));
-        const bool aboutParsing = l.contains(QStringLiteral("parse"))
-                                  || l.contains(QStringLiteral("unexpected end of input"))
-                                  || l.contains(QStringLiteral("invalid json"));
-        return aboutAToolCall && aboutParsing;
+        return AiErrors::wordsSayUnparsableToolCall(providerWords);
     }
 
 private:
@@ -666,10 +674,14 @@ signals:
     void responseReceived(const QString &content, const QJsonObject &fullResponse);
 
     /**
-     * \brief Emitted when an error occurs.
-     * \param errorMessage Human-readable error description
+     * \brief Emitted when a request failed.
+     * \param error The sentence for the chat with its kind (set where the
+     *        failure was detected), the HTTP status it reports and the
+     *        provider's own words it quotes. Decisions read the codes
+     *        (AiErrors::retryKind(), errorIsTerminalPlanError()), never the
+     *        sentence; logs take english(), the chat display().
      */
-    void errorOccurred(const QString &errorMessage);
+    void errorOccurred(const AiError &error);
 
     /**
      * \brief Emitted when a connection test completes.
@@ -731,7 +743,7 @@ signals:
      * \brief Emitted when a request is being retried after a transient error.
      * \param message Description (e.g. "Retrying... (1/1)")
      */
-    void retrying(const QString &message);
+    void retrying(const UiText &message);
 
     /**
      * \brief Something happened to the ChatGPT plan: the usage limit was
@@ -983,8 +995,11 @@ private:
     /// Retry with backoff when the budget allows; false when it is exhausted.
     bool scheduleChatGptRetry(int baseDelayMs, int retryAfterMs, const QString &why);
     /// Ends the request with an error (plan event first, when given).
-    void failChatGpt(const QString &message, int planEventKind = -1,
+    void failChatGpt(const AiError &error, int planEventKind = -1,
                      const QString &detail = QString());
+    /// \a errorBody (an HTTP body or a bare error object) with its texts
+    /// redacted (redactForOutput) - ChatGptResponses::classify() quotes them.
+    QJsonObject redactedErrorObject(const QJsonObject &errorBody) const;
     void chatGptTestConnection();
     void chatGptProbeModels(const QString &accessToken, bool after401);
     /// The ChatGPT session ended (sign-out): stop a plan request in flight and report it.

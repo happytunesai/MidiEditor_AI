@@ -60,13 +60,13 @@ private slots:
         _dir = qEnvironmentVariable("ORPHEUS_MODEL_DIR");
         if (_dir.isEmpty()) QSKIP("set ORPHEUS_MODEL_DIR to an Orpheus model folder to run");
         if (!OrpheusGenerator::available()) QSKIP("built without ONNX Runtime");
-        QString error;
+        UiText error;
         QElapsedTimer t;
         t.start();
         const bool gpu = qEnvironmentVariable("ORPHEUS_DEVICE") == QLatin1String("cuda");
-        QVERIFY2(_gen.load(_dir, &error, gpu), qPrintable(error));
+        QVERIFY2(_gen.load(_dir, &error, gpu), qPrintable(error.english()));
         qInfo("model loaded in %lld ms on the %s", t.elapsed(), _gen.usesGpu() ? "graphics card" : "processor");
-        if (gpu) QVERIFY2(_gen.usesGpu(), qPrintable(_gen.deviceNote()));
+        if (gpu) QVERIFY2(_gen.usesGpu(), qPrintable(_gen.deviceNote().english()));
     }
 
     void greedy_matchesPython() {
@@ -77,9 +77,9 @@ private slots:
         s.tokens = int(want.size());
         s.batch = 1;
         s.temperature = 0.0f;
-        QString error;
+        UiText error;
         const QVector<QVector<int>> got = _gen.generate(prompt, s, {}, &error);
-        QVERIFY2(got.size() == 1, qPrintable(error));
+        QVERIFY2(got.size() == 1, qPrintable(error.english()));
         if (_gen.usesGpu()) {
             int same = 0;
             while (same < want.size() && same < got[0].size() && got[0][same] == want[same]) ++same;
@@ -106,14 +106,14 @@ private slots:
         OrpheusGenerator::Settings s;
         s.batch = 1;  // the reference ran one row (4-bit kernels may round a batch differently)
         s.temperature = 0.0f;
-        QString error;
+        UiText error;
         int lastDone = 0, total = 0;
         const QVector<QVector<int>> got = _gen.infill(prompt, masked, s, [&](int done, int all) {
             lastDone = done;
             total = all;
             return true;
         }, &error);
-        QVERIFY2(got.size() == 1, qPrintable(error));
+        QVERIFY2(got.size() == 1, qPrintable(error.english()));
         QCOMPARE(lastDone, total);
         const int end = masked.last().index + 1;
         QCOMPARE(got[0].size(), prompt.size());
@@ -151,7 +151,7 @@ private slots:
         // round a single last row of a block of 128 on its own.)
         const QVector<int> prompt = readRows(QDir(_dir).filePath(QStringLiteral("prompt.txt"))).value(0);
         QVERIFY(!prompt.isEmpty());
-        QString error;
+        UiText error;
         QElapsedTimer t;
         OrpheusGenerator::Settings fast;
         fast.tokens = 32;
@@ -162,10 +162,10 @@ private slots:
         t.start();
         const QVector<QVector<int>> greedyFast = _gen.generate(prompt, fast, {}, &error);
         const qint64 fastMs = t.restart();
-        QVERIFY2(greedyFast.size() == 3, qPrintable(error));
+        QVERIFY2(greedyFast.size() == 3, qPrintable(error.english()));
         const QVector<QVector<int>> greedyPlain = _gen.generate(prompt, plain, {}, &error);
         const qint64 plainMs = t.elapsed();
-        QVERIFY2(greedyPlain.size() == 3, qPrintable(error));
+        QVERIFY2(greedyPlain.size() == 3, qPrintable(error.english()));
         qInfo("3 variants x 32 tokens after %d prompt tokens: %lld ms, every row reading the prompt %lld ms",
               int(prompt.size()), fastMs, plainMs);
         QCOMPARE(greedyFast, greedyPlain);
@@ -174,7 +174,7 @@ private slots:
         fast.topP = plain.topP = 0.96f;
         fast.seed = plain.seed = 11;
         const QVector<QVector<int>> sampledFast = _gen.generate(prompt, fast, {}, &error);
-        QVERIFY2(sampledFast.size() == 3, qPrintable(error));
+        QVERIFY2(sampledFast.size() == 3, qPrintable(error.english()));
         QCOMPARE(sampledFast, _gen.generate(prompt, plain, {}, &error));
 
         // inpainting starts from the same shared reading
@@ -188,13 +188,13 @@ private slots:
         OrpheusGenerator::Settings p = s;
         p.reference = true;
         const QVector<QVector<int>> pitches = _gen.infill(ref[0], masked, s, {}, &error);
-        QVERIFY2(pitches.size() == 3, qPrintable(error));
+        QVERIFY2(pitches.size() == 3, qPrintable(error.english()));
         QCOMPARE(pitches, _gen.infill(ref[0], masked, p, {}, &error));
         s.temperature = p.temperature = 1.0f;
         s.topP = p.topP = 0.96f;
         s.seed = p.seed = 5;
         const QVector<QVector<int>> drawn = _gen.infill(ref[0], masked, s, {}, &error);
-        QVERIFY2(drawn.size() == 3, qPrintable(error));
+        QVERIFY2(drawn.size() == 3, qPrintable(error.english()));
         QCOMPARE(drawn, _gen.infill(ref[0], masked, p, {}, &error));
     }
 
@@ -206,12 +206,12 @@ private slots:
         s.temperature = 0.9f;
         s.topP = 0.96f;
         s.seed = 7;
-        QString error;
+        UiText error;
         QElapsedTimer t;
         t.start();
         const QVector<QVector<int>> got = _gen.generate(prompt, s, {}, &error);
         qInfo("10 variants x 256 tokens after %d prompt tokens: %lld ms", int(prompt.size()), t.elapsed());
-        QVERIFY2(got.size() == 10, qPrintable(error));
+        QVERIFY2(got.size() == 10, qPrintable(error.english()));
         int notes = 0;
         for (const QVector<int> &v : got) {
             QVERIFY(!v.isEmpty());
@@ -237,9 +237,9 @@ private slots:
             s.temperature = temperature;
             s.topP = 0.96f;
             s.seed = 7;
-            QString error;
+            UiText error;
             const QVector<QVector<int>> full = _gen.generate(prompt, s, {}, &error);
-            QVERIFY2(full.size() == 4, qPrintable(error));
+            QVERIFY2(full.size() == 4, qPrintable(error.english()));
             // a stop the variants reach: half the time the first one writes
             qint64 written = 0;
             for (int tok : full[0]) written += isTime(tok) ? tok : 0;
@@ -248,7 +248,7 @@ private slots:
             QElapsedTimer t;
             t.start();
             const QVector<QVector<int>> cut = _gen.generate(prompt, s, {}, &error);
-            QVERIFY2(cut.size() == 4, qPrintable(error));
+            QVERIFY2(cut.size() == 4, qPrintable(error.english()));
             int stopped = 0, longest = 0;
             for (int v = 0; v < cut.size(); ++v) {
                 longest = qMax(longest, int(cut[v].size()));

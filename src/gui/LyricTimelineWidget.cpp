@@ -40,6 +40,13 @@
 #include <QInputDialog>
 #include <QContextMenuEvent>
 
+namespace {
+// The text of a new lyric block. It is written into the file as a lyric
+// event, so it is English like every text the editor writes - never the
+// interface language of the day.
+QString newLyricText() { return QStringLiteral("New lyric"); }
+} // namespace
+
 LyricTimelineWidget::LyricTimelineWidget(MatrixWidget *matrixWidget, QWidget *parent)
     : PaintWidget(parent)
     , _matrixWidget(matrixWidget)
@@ -197,7 +204,7 @@ void LyricTimelineWidget::paintEvent(QPaintEvent * /*event*/)
         f = Appearance::improveFont(f);
         painter.setFont(f);
         painter.setPen(Appearance::grayColor());
-        painter.drawText(rect(), Qt::AlignCenter, "No lyrics — add Text or Lyric events to see them here");
+        painter.drawText(rect(), Qt::AlignCenter, tr("No lyrics — add Text or Lyric events to see them here"));
         return;
     }
 
@@ -232,7 +239,7 @@ void LyricTimelineWidget::paintEvent(QPaintEvent * /*event*/)
             painter.setPen(Qt::white);
             QRect textRect = metaRect.adjusted(2, 0, -2, 0);
             painter.drawText(textRect, Qt::AlignVCenter | Qt::AlignHCenter,
-                             QString::fromUtf8("\u2699 Settings"));
+                             QString::fromUtf8("\u2699 ") + tr("Settings"));
         }
     }
 
@@ -540,7 +547,7 @@ void LyricTimelineWidget::mouseMoveEvent(QMouseEvent *event)
         }
         _dragActionOpen = touchesEvent && _file->protocol();
         if (_dragActionOpen) {
-            _file->protocol()->startNewAction("Edit Lyric Block");
+            _file->protocol()->startNewAction(UiText::translate("LyricTimelineWidget", "Edit Lyric Block"));
         }
     }
 
@@ -709,7 +716,7 @@ void LyricTimelineWidget::mouseDoubleClickEvent(QMouseEvent *event)
         LyricBlock newBlock;
         newBlock.startTick = tick;
         newBlock.endTick = tick + 480;
-        newBlock.text = tr("New lyric");
+        newBlock.text = newLyricText();
 
         // Clamp endTick to avoid overlapping the next block (P2-007)
         const auto &allBlocks = _file->lyricManager()->allBlocks();
@@ -760,7 +767,7 @@ void LyricTimelineWidget::keyPressEvent(QKeyEvent *event)
             std::sort(sorted.begin(), sorted.end(), std::greater<int>());
 
             if (_file->protocol())
-                _file->protocol()->startNewAction("Delete Lyric Blocks");
+                _file->protocol()->startNewAction(UiText::translate("LyricTimelineWidget", "Delete Lyric Blocks"));
 
             for (int idx : sorted) {
                 if (idx >= 0 && idx < mgr->count())
@@ -844,7 +851,7 @@ void LyricTimelineWidget::contextMenuEvent(QContextMenuEvent *event)
             if (splitTick > block.startTick && splitTick < block.endTick) {
                 // Wrap split in single Protocol action (P2-005)
                 if (_file->protocol())
-                    _file->protocol()->startNewAction("Split Lyric Block");
+                    _file->protocol()->startNewAction(UiText::translate("LyricTimelineWidget", "Split Lyric Block"));
 
                 // Resize original to end at split point
                 mgr->resizeBlockDirect(idx, splitTick);
@@ -876,7 +883,7 @@ void LyricTimelineWidget::contextMenuEvent(QContextMenuEvent *event)
             QString mergedText = block.text + " " + nextBlock.text;
 
             if (_file->protocol())
-                _file->protocol()->startNewAction("Merge Lyric Blocks");
+                _file->protocol()->startNewAction(UiText::translate("LyricTimelineWidget", "Merge Lyric Blocks"));
             mgr->resizeBlockDirect(idx, nextBlock.endTick);
             mgr->editBlockTextDirect(idx, mergedText);
             mgr->removeBlockDirect(idx + 1);
@@ -886,7 +893,7 @@ void LyricTimelineWidget::contextMenuEvent(QContextMenuEvent *event)
             LyricBlock newBlock;
             newBlock.endTick = block.startTick;
             newBlock.startTick = qMax(0, block.startTick - 480);
-            newBlock.text = tr("New lyric");
+            newBlock.text = newLyricText();
             // Clamp startTick to avoid overlapping the previous block (P2-007)
             if (idx > 0) {
                 int prevEnd = mgr->blockAt(idx - 1).endTick;
@@ -900,7 +907,7 @@ void LyricTimelineWidget::contextMenuEvent(QContextMenuEvent *event)
             LyricBlock newBlock;
             newBlock.startTick = block.endTick;
             newBlock.endTick = block.endTick + 480;
-            newBlock.text = tr("New lyric");
+            newBlock.text = newLyricText();
             // Clamp endTick to avoid overlapping the next block (P2-007)
             if (idx + 1 < mgr->count()) {
                 int nextStart = mgr->blockAt(idx + 1).startTick;
@@ -925,7 +932,7 @@ void LyricTimelineWidget::contextMenuEvent(QContextMenuEvent *event)
             LyricBlock newBlock;
             newBlock.startTick = tick;
             newBlock.endTick = tick + 480;
-            newBlock.text = tr("New lyric");
+            newBlock.text = newLyricText();
             mgr->addBlock(newBlock);
             update();
         } else if (chosen == settingsAction) {

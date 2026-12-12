@@ -255,7 +255,7 @@ private slots:
         beyond.first = kVocab - 2;
         beyond.last = kVocab;
         OrpheusGenerator gen;
-        QString error;
+        UiText error;
         const QVector<QVector<int>> rows = gen.infill(tokens, {negative, beyond}, settings, {}, &error);
         QCOMPARE(rows, QVector<QVector<int>>(2, tokens));
         QVERIFY(error.isEmpty());

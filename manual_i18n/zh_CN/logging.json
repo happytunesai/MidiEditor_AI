@@ -1,0 +1,321 @@
+{
+  "language": "zh_CN",
+  "page": "logging.html",
+  "segments": [
+    {
+      "source": "Logging | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor AI's logging system: 5 severity levels, file rotation, sample previews, performance trade-offs.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4DD; Logging",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI writes a runtime log so you can attach it to a bug report, post-mortem a session that didn't behave, or just see what the app is doing internally. The log is one plain text file (<code>midieditor_ai.log</code>) with sane defaults: most users never have to think about it.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Settings → Logging tab: five level radio buttons with colour-coded severity bars, sample-line preview pane, size-estimate warning callout, Open log file button, and the advanced per-category rules editor",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; Logging: pick a level on the left, see exactly what gets written and how much disk it'll cost on the right.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "This page covers what the log records, where to find it, how to turn it up while debugging, and how to keep it from filling your disk if you forget to turn it back down.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The four severities",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>CRI</b> Critical / fatal",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>WRN</b> Warnings",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>INF</b> Info",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>DBG</b> Debug",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "Each line in the log is tagged with one of the four severities above, plus a category (e.g. <code>midieditor.collab.lan</code>) and a timestamp. The level you choose in <em>Settings &rarr; Logging</em> tells the app which severities to write to the file - the rest are silently dropped.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The five levels",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Levels are <b>cumulative</b>: each higher level includes the lower ones. <i>Info</i> writes everything <i>Warnings</i> writes plus the info lines. The colored bar next to each radio in the settings dialog mirrors this on screen.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Off",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "No logging. The file stops growing entirely.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Errors only",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Critical / fatal entries. Catches crashes, misses everything else.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Warnings <span class=\"tag\">default</span>",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "+ recoverable issues, suspect state, network warnings.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Info (verbose)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "+ lifecycle events: session start/stop, file load, sync ticks, traffic.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Debug (very verbose)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "+ per-frame trace, every tool call, ICE candidates, raw frames.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "What each level looks like",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Errors only</b> - only crash-class entries, nothing routine:",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Errors only": [
+          "仅错误"
+        ]
+      }
+    },
+    {
+      "source": "2026-05-09T13:42:18.331 CRI [midieditor.collab.rtc] DTLS handshake failed: cert expired",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:19.011 CRI [midieditor.audio] FluidSynth load failed: insufficient memory",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Warnings (default)</b> - adds recoverable issues:",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Warnings (default)": [
+          "警告（默认）"
+        ]
+      }
+    },
+    {
+      "source": "2026-05-09T13:42:21.108 WRN [midieditor.collab.lan] session: peer disconnected, remaining=2",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:23.940 WRN [midieditor.midi] track 5 has overlapping NoteOn - clamped",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Info</b> - adds lifecycle events that show what the app is doing:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "2026-05-09T13:42:24.112 INF [midieditor.collab.lan] session: traffic peers=3 out=842 B/s in=18 B/s",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2 endTickChanged=false",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Debug</b> - adds per-frame / per-iteration trace lines:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.240 DBG [midieditor.collab.diff] stacked events: 187 collisions across 12 keys",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.241 DBG [midieditor.collab.rtc] local candidate: 192.168.0.164:51234 typ host",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.242 DBG [midieditor.collab.rdv] pollJoinerOffers GET /code/AB12/joiner-offers",
+      "translation": "",
+      "context": "div>span"
+    },
+    {
+      "source": "File size &amp; performance trade-offs",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Each level produces a different rate of writes per second. The list below is what to expect from a typical 30-minute session; your mileage varies with how busy your file is.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Off / Errors / Warnings - fine for everyday use.</b> A few hundred lines at most per session, sub-megabyte files. The default <i>Warnings</i> setting is what you want unless you're actively debugging something.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "<b>Info - moderate growth, fine while reproducing an issue.</b> Sync-tick summaries, session lifecycle, traffic counters. Roughly a few MB per hour of active editing. Switch back to <i>Warnings</i> when the bug report's filed.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "<b>Debug - large files, slight performance hit, use sparingly.</b> Tens to hundreds of MB per hour. The app spends measurable time writing to disk; a busy collab session at Debug can shave a few ms off each sync tick. Only useful when you're chasing a specific deep-stack bug. Files rotate at 10 MB so total disk usage caps at ~40 MB (current + 3 backups), but each open of the log will be slower while at this level.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Where the file lives, and how rotation works",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor writes <code>midieditor_ai.log</code> next to the <code>MidiEditorAI.exe</code> - same folder as the binary, easy to grab and attach to an issue. The <i>Open log file</i> button in <em>Settings &rarr; Logging</em> opens it directly.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Rotation is in-flight, not just at startup: as soon as the active log hits 10&nbsp;MB, the file is renamed and a fresh one starts. Up to three numbered backups are kept - <code>.log.1</code>, <code>.log.2</code>, <code>.log.3</code> - oldest first to go. So total disk usage caps at four files &times; 10&nbsp;MB = 40&nbsp;MB regardless of how long the app runs.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Per-category overrides (advanced)",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Underneath the level radios is a small text area for Qt's standard filter-rule syntax. One rule per line, applied <i>after</i> the level above (so per-category rules win). Example use cases:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "midieditor.collab.diff=true <span style=\"color:#9aa0a6\"># turn one category up to Debug…</span> midieditor.collab.rtc.*.debug=false <span style=\"color:#9aa0a6\"># …while silencing rtc-only debug</span> qt.network.ssl.*=false <span style=\"color:#9aa0a6\"># silence all of Qt's SSL chatter</span>",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "You'll rarely need this. The two common situations:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "You only care about <b>collab logs</b> at debug detail. Use <em>Settings &rarr; Collaboration &rarr; Enable verbose collaboration logging</em> instead - it sets the right rule for you and stays out of this page.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "You want to <b>silence one chatty subsystem</b> while investigating something else (e.g. <code>qt.network.ssl.*=false</code> when SSL is fine but something else is broken).",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "When to attach the log to an issue",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Open <em>Settings &rarr; Logging</em>, raise the level to <i>Info</i> (or <i>Debug</i> for a really specific bug), close.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Reproduce the issue.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Hit <em>Open log file</em>; the file opens in your default text editor / file viewer.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Attach (or paste) the relevant section to the GitHub issue. The bigger the file, the more context, but also the bigger the upload - trim around the timestamps that match what you reproduced.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Switch the level back to <i>Warnings</i> so the file doesn't keep growing.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Logs never leave your machine on their own - the app doesn't phone home. Only sharing them via a GitHub issue (or a paste-bin link) sends them anywhere.",
+      "translation": "",
+      "context": "p"
+    }
+  ]
+}

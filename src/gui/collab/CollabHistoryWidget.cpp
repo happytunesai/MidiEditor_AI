@@ -10,6 +10,7 @@
 #include <QClipboard>
 #include <QColor>
 #include <QDateTime>
+#include <QLocale>
 #include <QFont>
 #include <QHeaderView>
 #include <QJsonArray>
@@ -35,17 +36,18 @@ QString formatRelative(qint64 epochSeconds) {
     qint64 delta = now - epochSeconds;
     if (delta < 0) delta = 0;
     if (delta < 60) return CollabHistoryWidget::tr("just now");
-    if (delta < 3600) return CollabHistoryWidget::tr("%1 min ago").arg(delta / 60);
-    if (delta < 86400) return CollabHistoryWidget::tr("%1 h ago").arg(delta / 3600);
-    if (delta < 7 * 86400) return CollabHistoryWidget::tr("%1 d ago").arg(delta / 86400);
-    return QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime()
-        .toString(QStringLiteral("yyyy-MM-dd"));
+    if (delta < 3600) return CollabHistoryWidget::tr("%n min ago", "", int(delta / 60));
+    if (delta < 86400) return CollabHistoryWidget::tr("%n h ago", "", int(delta / 3600));
+    if (delta < 7 * 86400) return CollabHistoryWidget::tr("%n d ago", "", int(delta / 86400));
+    return QLocale().toString(QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime().date(),
+                              QLocale::ShortFormat);
 }
 
 QString formatAbsolute(qint64 epochSeconds) {
     if (epochSeconds <= 0) return QString();
-    return QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime()
-        .toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    const QDateTime when = QDateTime::fromSecsSinceEpoch(epochSeconds).toLocalTime();
+    return QLocale().toString(when.date(), QLocale::ShortFormat) + QLatin1Char(' ')
+           + QLocale().toString(when.time(), QLocale::LongFormat);
 }
 
 }
@@ -77,7 +79,9 @@ CollabHistoryWidget::CollabHistoryWidget(QWidget *parent)
     _tree->setAlternatingRowColors(true);
     _tree->setSelectionBehavior(QAbstractItemView::SelectRows);
     _tree->setSelectionMode(QAbstractItemView::SingleSelection);
-    _tree->setHeaderLabels({tr("Author"), tr("When"), tr("Message"), tr("Hash")});
+    _tree->setHeaderLabels({tr("Author"),
+                            //: column header: when the entry was made (date and time)
+                            tr("When"), tr("Message"), tr("Hash")});
     _tree->header()->setStretchLastSection(false);
     _tree->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     _tree->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
@@ -196,7 +200,8 @@ void CollabHistoryWidget::refresh() {
                 : tr("m. %1–%2").arg(mStart + 1).arg(mEnd + 1);
 
             // Use figure-space for column-like alignment of counts.
-            QString summary = QStringLiteral("ch %1  trk %2  %3   +%4  ⋅%5  ~%6")
+            QString summary = tr("ch %1  trk %2  %3   +%4  ⋅%5  ~%6",
+                                     "a change in a list: channel, track, bars, notes added / removed / changed")
                                   .arg(ch).arg(trk).arg(measureLabel)
                                   .arg(addedN).arg(removedN).arg(modifiedN);
 

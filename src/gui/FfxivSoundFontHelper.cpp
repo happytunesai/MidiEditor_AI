@@ -165,8 +165,8 @@ bool requestEnable(QWidget *parent) {
     if (ffxivPath.isEmpty()) {
         QMessageBox::StandardButton choice = QMessageBox::question(
             parent,
-            QObject::tr("Download FFXIV SoundFont"),
-            QObject::tr("FFXIV SoundFont Mode needs the FFXIV bard SoundFont "
+            QCoreApplication::translate("FfxivSoundFontHelper", "Download FFXIV SoundFont"),
+            QCoreApplication::translate("FfxivSoundFontHelper", "FFXIV SoundFont Mode needs the FFXIV bard SoundFont "
                         "(FF14-c3c6-fixed.sf2), which is not installed yet.\n\n"
                         "Open the SoundFont download dialog now?"),
             QMessageBox::Yes | QMessageBox::No,
@@ -230,8 +230,8 @@ bool requestEnable(QWidget *parent) {
     if (outputSwitched && parent) {
         QMessageBox::information(
             parent,
-            QObject::tr("FFXIV SoundFont Mode"),
-            QObject::tr("Switched MIDI output to \"%1\" so the FFXIV bard "
+            QCoreApplication::translate("FfxivSoundFontHelper", "FFXIV SoundFont Mode"),
+            QCoreApplication::translate("FfxivSoundFontHelper", "Switched MIDI output to \"%1\" so the FFXIV bard "
                         "SoundFont can be used.")
                 .arg(MidiOutput::FLUIDSYNTH_PORT_NAME));
     }
@@ -321,15 +321,15 @@ void requestDisable(QWidget *parent) {
                 if (parent) {
                     QMessageBox::information(
                         parent,
-                        QObject::tr("FFXIV SoundFont Mode"),
-                        QObject::tr("No SoundFonts are loaded. Switched MIDI output "
+                        QCoreApplication::translate("FfxivSoundFontHelper", "FFXIV SoundFont Mode"),
+                        QCoreApplication::translate("FfxivSoundFontHelper", "No SoundFonts are loaded. Switched MIDI output "
                                     "to \"%1\" so playback keeps working.").arg(msPort));
                 }
             } else if (parent) {
                 QMessageBox::warning(
                     parent,
-                    QObject::tr("FFXIV SoundFont Mode"),
-                    QObject::tr("No SoundFonts are loaded and the MIDI output "
+                    QCoreApplication::translate("FfxivSoundFontHelper", "FFXIV SoundFont Mode"),
+                    QCoreApplication::translate("FfxivSoundFontHelper", "No SoundFonts are loaded and the MIDI output "
                                 "could not be switched to \"%1\". Playback will "
                                 "be silent until you pick another MIDI output "
                                 "or enable a SoundFont in the settings.").arg(msPort));

@@ -231,11 +231,11 @@ QWidget *ChatGptAccountCard::primaryActionWidget() const
 
 QString ChatGptAccountCard::usageText(qint64 requests, qint64 tokens)
 {
-    const QLocale en(QLocale::English);
-    const QString req = requests == 1 ? tr("1 request")
-                                      : tr("%1 requests").arg(en.toString(requests));
-    const QString tok = tokens == 1 ? tr("1 token")
-                                    : tr("%1 tokens").arg(en.toString(tokens));
+    // the plural form is chosen by an int; the figure itself is shown whole
+    const auto formOf = [](qint64 n) { return int(qBound(qint64(0), n, qint64(INT_MAX))); };
+    const QLocale shown;
+    const QString req = tr("%1 request(s)", nullptr, formOf(requests)).arg(shown.toString(requests));
+    const QString tok = tr("%1 token(s)", nullptr, formOf(tokens)).arg(shown.toString(tokens));
     return tr("%1, %2").arg(req, tok);
 }
 
@@ -390,7 +390,7 @@ void ChatGptAccountCard::refresh()
             const qint64 days = ts.daysTo(QDateTime::currentDateTimeUtc());
             const QString rel = days <= 0 ? tr("today")
                                 : days == 1 ? tr("yesterday")
-                                            : tr("%1 days ago").arg(days);
+                                            : tr("%n day(s) ago", nullptr, int(days));
             text = tr("Models: %1 from your ChatGPT plan, updated %2 - "
                       "<a href=\"refresh\">Refresh</a>")
                        .arg(count)
@@ -422,27 +422,27 @@ bool ChatGptAccountCard::showWelcomeIfFirstTime(QWidget *parent, QSettings *sett
     settings->setValue(QLatin1String(kWelcomeShownKey), true);
 
     QDialog dlg(parent);
-    dlg.setWindowTitle(QObject::tr("ChatGPT plan"));
+    dlg.setWindowTitle(tr("ChatGPT plan"));
     auto *lay = new QVBoxLayout(&dlg);
     // OpenAI's own wording from its sign-in guidelines, kept verbatim.
     auto *heading = new QLabel(
-        QStringLiteral("<b>%1</b>").arg(QObject::tr("You're using your ChatGPT plan")), &dlg);
+        QStringLiteral("<b>%1</b>").arg(tr("You're using your ChatGPT plan")), &dlg);
     heading->setTextFormat(Qt::RichText);
     lay->addWidget(heading);
-    auto *body = new QLabel(QObject::tr("Eligible usage in this app uses your ChatGPT plan. "
+    auto *body = new QLabel(tr("Eligible usage in this app uses your ChatGPT plan. "
                                         "Manage usage in your ChatGPT settings."),
                             &dlg);
     body->setWordWrap(true);
     lay->addWidget(body);
     auto *link = new QLabel(QStringLiteral("<a href=\"%1\">%2</a>")
-                                .arg(ChatGpt::manageUsageUrl(), QObject::tr("Manage usage")),
+                                .arg(ChatGpt::manageUsageUrl(), tr("Manage usage")),
                             &dlg);
     link->setTextFormat(Qt::RichText);
     link->setOpenExternalLinks(true);
     lay->addWidget(link);
     auto *row = new QHBoxLayout();
     row->addStretch(1);
-    auto *ok = new QPushButton(QObject::tr("Got it"), &dlg);
+    auto *ok = new QPushButton(tr("Got it"), &dlg);
     ok->setDefault(true);
     QObject::connect(ok, &QPushButton::clicked, &dlg, &QDialog::accept);
     row->addWidget(ok);

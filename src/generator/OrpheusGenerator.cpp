@@ -213,7 +213,7 @@ struct OrpheusGenerator::Private {
     // never null: a generator nobody gave one to has its own, which is never asked to stop
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
     QString folder;
-    QString deviceNote;     // why the graphics card is not used although asked for
+    UiText deviceNote;      // why the graphics card is not used although asked for
     bool wantedGpu = false; // what load() was asked for (a fallback keeps it)
     int deviceCheck = 0;    // the device check the session was made after
     int layers = 0;
@@ -252,7 +252,7 @@ struct OrpheusGenerator::Private {
         cache.clear();
     }
 
-    bool allocate(int b, int len, QString *error, bool checkRoom = true) {
+    bool allocate(int b, int len, UiText *error, bool checkRoom = true) {
         releaseCache();
         batch = b;
         maxLen = len;
@@ -266,19 +266,20 @@ struct OrpheusGenerator::Private {
             freeBytes += cache.idleBytes();
             if (freeBytes >= kRunReserveBytes) return true;
             releaseCache();
-            *error = QStringLiteral("Not enough graphics card memory: the cache of %1 variants takes %2 MB, and the "
-                                    "run needs about %3 MB beside it, but only %4 MB are left. A shorter prompt "
-                                    "would fit. %5")
+            //: %1 the variants, %2-%4 sizes in MB, %5 what to do (a whole sentence)
+            *error = UiText::translate("OrpheusGenerator", "Not enough graphics card memory: the cache of %1 variants "
+                                                           "takes %2 MB, and the run needs about %3 MB beside it, but "
+                                                           "only %4 MB are left. A shorter prompt would fit. %5")
                          .arg(b)
-                         .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 0, 'f', 0)
-                         .arg(double(kRunReserveBytes) / 1048576.0, 0, 'f', 0)
-                         .arg(double(freeBytes) / 1048576.0, 0, 'f', 0)
+                         .arg(double(rowBytes()) * b * double(past.size()) / 1048576.0, 'f', 0)
+                         .arg(double(kRunReserveBytes) / 1048576.0, 'f', 0)
+                         .arg(double(freeBytes) / 1048576.0, 'f', 0)
                          .arg(NativeRuntime::memoryHint(true));
             return false;
         }
         // (the variants are always ten: only the prompt's length can make it smaller)
         *error = OrtShared::cacheMemoryError(cuda, double(rowBytes()) * b * double(past.size()) / 1048576.0,
-                                             QStringLiteral("a shorter prompt would fit."));
+                                             true);
         return false;
     }
 
@@ -327,7 +328,7 @@ struct OrpheusGenerator::Private {
         releaseCache();
         if (!session) return;
         try {
-            QString ignored;
+            UiText ignored;
             // (no room check: this run is what gives the pool's memory back)
             if (!allocate(1, 16, &ignored, false)) return;
             const Ort::RunOptions options = OrtShared::shrinkingRunOptions(cuda);
@@ -404,7 +405,7 @@ struct OrpheusGenerator::Private {
 
 struct OrpheusGenerator::Private {
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
@@ -442,17 +443,17 @@ bool OrpheusGenerator::usesGpu() const {
 #endif
 }
 
-QString OrpheusGenerator::deviceNote() const {
+UiText OrpheusGenerator::deviceNote() const {
     return d->deviceNote;
 }
 
-bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int deviceCheck) {
+bool OrpheusGenerator::load(const QString &dir, UiText *error, bool gpu, int deviceCheck) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
     if (d->session && d->folder == folder && OrtShared::keepLoaded(d->wantedGpu, d->cuda, d->deviceCheck, gpu, deviceCheck))
         return true;
     if (!isModelFolder(folder)) {
-        *error = QStringLiteral("No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
+        *error = UiText::translate("OrpheusGenerator", "No Orpheus model in \"%1\" (it needs orpheus.onnx).").arg(dir);
         return false;
     }
     // Making a session cannot be stopped, and the first use of the runtime checks
@@ -460,7 +461,7 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int de
     // that is loaded stays as it is then).
     const auto cancelled = [this, error]() {
         if (!d->stop->requested()) return false;
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     if (cancelled()) return false;
@@ -468,7 +469,7 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int de
     Ort::Env *env = OrtShared::env(error);
     if (!env) return false;
     if (cancelled()) return false;
-    d->deviceNote.clear();
+    d->deviceNote = UiText();
     d->releaseCache();
     d->cache.reset();
     d->session.reset();
@@ -478,7 +479,7 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int de
     try {
         // on the card when asked; when that fails (a CUDA DLL that does not load,
         // a model that does not fit) the processor instead
-        QString note;
+        UiText note;
         std::unique_ptr<Ort::Session> session = OrtShared::makeSession(
             *env, modelPath(folder), gpu, &cuda, &note, [this]() { return d->stop->requested(); });
         if (!session || cancelled()) return false;
@@ -505,8 +506,8 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int de
             }
         }
         if (!ids || !seqlens || !total || past.empty() || heads <= 0) {
-            *error = QStringLiteral("The model in \"%1\" is not an Orpheus export for the editor "
-                                    "(GroupQueryAttention with a cache buffer).").arg(dir);
+            *error = UiText::translate("OrpheusGenerator", "The model in \"%1\" is not an Orpheus export for the "
+                                                           "editor (GroupQueryAttention with a cache buffer).").arg(dir);
             return false;
         }
         d->session = std::move(session);
@@ -522,7 +523,7 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int de
         d->headSize = headSize;
         d->half = half;
         d->folder = folder;
-        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "orpheus: device fallback -" << note;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "orpheus: device fallback -" << note.english();
         qCInfo(generatorLog).noquote() << "orpheus: model" << QFileInfo(folder).fileName() << "loaded on the"
                                        << (cuda ? "graphics card" : "processor");
         return true;
@@ -537,16 +538,16 @@ bool OrpheusGenerator::load(const QString &dir, QString *error, bool gpu, int de
     Q_UNUSED(dir);
     Q_UNUSED(gpu);
     Q_UNUSED(deviceCheck);
-    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    *error = UiText::translate("OrpheusGenerator", "This build has no ONNX Runtime - the native generator is not available.");
     return false;
 #endif
 }
 
 QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, const Settings &s,
-                                                 const std::function<bool(int, int)> &progress, QString *error) {
+                                                 const std::function<bool(int, int)> &progress, UiText *error) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->session) {
-        *error = QStringLiteral("No model loaded.");
+        *error = UiText::translate("OrpheusGenerator", "No model loaded.");
         return {};
     }
     // The graphics card's window is for the card: a model that runs on the
@@ -565,7 +566,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     const auto cancelled = [this, &stop, error]() {
         if (!stop->requested()) return false;
         d->releaseCache();
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     // however the run ends, the memory it took goes back (see giveBackMemory)
@@ -585,7 +586,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
         while (!allocated && stopping && T > kFewestTokens) {
             if (cancelled()) return {};
             T = qMax(kFewestTokens, T * 3 / 4);
-            error->clear();
+            *error = UiText();
             allocated = d->allocate(B, int(prime.size()) + T + 1, error);
         }
         if (!allocated) return {};
@@ -625,7 +626,7 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
                 doneTokens = std::max(doneTokens, int(std::lround(least * double(T))));
             }
             if (stop->requested() || (progress && !progress(doneTokens, T))) {
-                *error = QStringLiteral("Cancelled.");
+                *error = OrtShared::cancelledError();
                 d->releaseCache();
                 return {};
             }
@@ -635,8 +636,8 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     } catch (const std::exception &e) {
         d->releaseCache();
         // a run that was ended by the stop request fails with the runtime's own words for it
-        *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Generation"), OrtShared::errorText(e),
+        *error = stop->requested() ? OrtShared::cancelledError()
+                                   : NativeRuntime::runError(NativeRuntime::Run::Generation, OrtShared::errorText(e),
                                                              d->cuda);
         return {};
     }
@@ -645,14 +646,14 @@ QVector<QVector<int>> OrpheusGenerator::generate(const QVector<int> &primeIn, co
     Q_UNUSED(primeIn);
     Q_UNUSED(s);
     Q_UNUSED(progress);
-    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    *error = UiText::translate("OrpheusGenerator", "This build has no ONNX Runtime - the native generator is not available.");
     return {};
 #endif
 }
 
 QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const QVector<Masked> &maskedIn,
                                                const Settings &s, const std::function<bool(int, int)> &progress,
-                                               QString *error) {
+                                               UiText *error) {
     const int B = qMax(1, s.batch);
     QVector<Masked> masked;
     for (const Masked &m : maskedIn)
@@ -665,13 +666,15 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
     if (masked.isEmpty()) return QVector<QVector<int>>(B, tokens);
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->session) {
-        *error = QStringLiteral("No model loaded.");
+        *error = UiText::translate("OrpheusGenerator", "No model loaded.");
         return {};
     }
     const int V = d->vocab;
     const int first = masked.first().index, end = masked.last().index + 1;
     if (end + 1 > kMaxLen) {
-        *error = QStringLiteral("The passage is too long for the model (%1 tokens, at most %2).").arg(end).arg(kMaxLen - 1);
+        *error = UiText::translate("OrpheusGenerator", "The passage is too long for the model (%1 tokens, at most %2).")
+                     .arg(end)
+                     .arg(kMaxLen - 1);
         return {};
     }
     QVector<QVector<int>> seqs(B, tokens);
@@ -683,7 +686,7 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
     const auto cancelled = [this, &stop, error]() {
         if (!stop->requested()) return false;
         d->releaseCache();
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     // however the run ends, the memory it took goes back (see giveBackMemory)
@@ -714,7 +717,7 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
                 }
             }
             if (stop->requested() || (progress && !progress(pos - first + 1, end - first))) {
-                *error = QStringLiteral("Cancelled.");
+                *error = OrtShared::cancelledError();
                 d->releaseCache();
                 return {};
             }
@@ -731,15 +734,15 @@ QVector<QVector<int>> OrpheusGenerator::infill(const QVector<int> &tokens, const
         }
     } catch (const std::exception &e) {
         d->releaseCache();
-        *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Re-pitching"), OrtShared::errorText(e),
+        *error = stop->requested() ? OrtShared::cancelledError()
+                                   : NativeRuntime::runError(NativeRuntime::Run::Repitching, OrtShared::errorText(e),
                                                              d->cuda);
         return {};
     }
     return seqs;
 #else
     Q_UNUSED(progress);
-    *error = QStringLiteral("This build has no ONNX Runtime - the native generator is not available.");
+    *error = UiText::translate("OrpheusGenerator", "This build has no ONNX Runtime - the native generator is not available.");
     return {};
 #endif
 }

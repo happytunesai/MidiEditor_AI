@@ -1,0 +1,251 @@
+{
+  "language": "zh_CN",
+  "page": "download.html",
+  "segments": [
+    {
+      "source": "Download | MidiEditor AI",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "Download MidiEditor AI - the AI-powered MIDI editor with MidiPilot copilot, Guitar Pro / MusicXML / MuseScore import, FFXIV bard mode, and FluidSynth playback. Free for Windows.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "Download MidiEditor AI",
+      "translation": "",
+      "context": "meta:og:title"
+    },
+    {
+      "source": "Download the AI-powered MIDI editor. Free &amp; open source for Windows 10/11.",
+      "translation": "",
+      "context": "meta:og:description"
+    },
+    {
+      "source": "&#x2B07; Download MidiEditor AI",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "Current Release: <strong id=\"dl-date\">December 12, 2026</strong>",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Portable ZIP",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": ".zip &middot; <span id=\"dl-size\">~60 MB</span> &middot; Windows 10/11 &middot; No install needed",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Extract anywhere &amp; run <code style=\"background: var(--code-bg); padding: 1px 5px; border-radius: 4px;\">MidiEditorAI.exe</code>",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Source Code",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "C++ / Qt 6 &middot; CMake &middot; GPL-3.0",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4BB; GitHub Repository",
+      "translation": "",
+      "context": "div>a"
+    },
+    {
+      "source": "Clone, fork, or download source from GitHub",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&#x2705; What's Included",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI with MidiPilot copilot",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Live Agent streaming and model refresh",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "FluidSynth audio engine",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Default SoundFont (GeneralUser GS)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Guitar Pro / MusicXML / MuseScore / SID import",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Commodore 64 / SID playback (SoundFont + libsidplayfp)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "MusicXML export",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "FFXIV Bard Channel Fixer",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "7 themes (Dark, Light, Classic, Sakura, &hellip;)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "WAV / MP3 audio export (LAME encoder)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Real-time collaboration (LAN / WAN / PR)",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Cursor time display + lyric editor",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F4BB; System Requirements",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Operating System",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Windows 10 / 11 (64-bit)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Processor",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Any x64 CPU (Intel / AMD)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "RAM",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "4 GB minimum, 8 GB recommended",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Disk Space",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "~160 MB (with SoundFont)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Display",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "1280&times;720 minimum",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Audio",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Any sound output device",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Internet",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Required for MidiPilot AI providers and model-list refresh",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "API Key",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "OpenAI, OpenRouter, Google Gemini, Anthropic Claude, Hugging Face, or compatible provider key for MidiPilot features",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F512; Verify Your Download (SHA-256)",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Compare the hash of your downloaded file with the values below to verify integrity. On Windows: <code style=\"background: var(--code-bg); padding: 2px 6px; border-radius: 4px;\">certutil -hashfile FILENAME SHA256</code>",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<strong id=\"dl-asset-name\">MidiEditorAI-v3.1.0-win64.zip</strong> Available on the <a id=\"dl-release-link\" href=\"https://github.com/happytunesai/MidiEditor_AI/releases/tag/v3.1.0\" style=\"color: var(--accent);\">GitHub release page</a>",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "Previous Releases",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Looking for an older version?",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "View All Releases on GitHub &#x2197;",
+      "translation": "",
+      "context": "p>a"
+    }
+  ]
+}

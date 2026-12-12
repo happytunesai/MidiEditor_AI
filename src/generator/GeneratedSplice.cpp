@@ -3,6 +3,7 @@
 #include "../midi/MidiChannel.h"
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../MidiEvent/NoteOnEvent.h"
 #include "../MidiEvent/OffEvent.h"
 #include "../MidiEvent/ProgChangeEvent.h"
@@ -35,10 +36,6 @@ struct MatchStats {
     int found = 0;
     int missing = 0;
 };
-
-QString tr(const char *text) {
-    return QCoreApplication::translate("GeneratedSplice", text);
-}
 
 // The splice decision shared by plan() and analyze(): prompt notes found in
 // the output (same pitch, start within 1/16 beat - the model's grid, nearest
@@ -347,7 +344,7 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
                                             const QString &variantLabel) {
     Plan p;
     if (!generated) {
-        p.error = tr("The variant could not be read.");
+        p.error = UiText::translate("GeneratedSplice", "The variant could not be read.");
         return p;
     }
     p.generatedTpq = generated->ticksPerQuarter();
@@ -414,7 +411,7 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
         // growing "Flute - gen v3 - gen v5 - gen v2".
         QString base = baseTrackName(prompt.trackNames.value(it.key()));
         if (base.isEmpty()) {
-            base = tr("Channel %1").arg(it.key());
+            base = TrackNames::channel(it.key()); // document content: English (Phase 54)
         }
         t.name = base + QStringLiteral(" - gen ") + variantLabel;
         t.assignedChannel = it.key();
@@ -423,8 +420,8 @@ GeneratedSplice::Plan GeneratedSplice::plan(MidiFile *generated, const MidiSnipp
     }
     if (p.tracks.isEmpty()) {
         p.error = p.droppedNotes > 0
-            ? tr("The variant only added notes on instruments the prompt does not have.")
-            : tr("The variant contains no new notes.");
+            ? UiText::translate("GeneratedSplice", "The variant only added notes on instruments the prompt does not have.")
+            : UiText::translate("GeneratedSplice", "The variant contains no new notes.");
         return p;
     }
     p.ok = true;

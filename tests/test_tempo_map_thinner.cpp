@@ -159,7 +159,7 @@ private slots:
         const int endMsBefore = f->msOfTick(endTick);
 
         TempoMapThinner::Result r = TempoMapThinner::thin(f, tol);
-        QVERIFY2(r.ok, qPrintable(r.error));
+        QVERIFY2(r.ok, qPrintable(r.error.english()));
         QCOMPARE(r.before, 12000);
         QCOMPARE(r.kept, tempoCount(f));
         QCOMPARE(r.removed, 12000 - r.kept);
@@ -318,7 +318,7 @@ private slots:
             const int endMsBefore = f->msOfTick(f->endTick());
 
             TempoMapThinner::Result r = TempoMapThinner::thin(f, 0.0);
-            QVERIFY2(r.ok, qPrintable(r.error));
+            QVERIFY2(r.ok, qPrintable(r.error.english()));
             QVERIFY2(r.kept == 1,
                      qPrintable(QStringLiteral("%1 BPM: kept %2 of 800 events")
                                     .arg(bpm).arg(r.kept)));
@@ -377,12 +377,12 @@ private slots:
         const QList<int> asLoaded = sampleTimes(f, endTick, 300);
 
         const TempoMapThinner::Result first = TempoMapThinner::thin(f, tol);
-        QVERIFY2(first.ok, qPrintable(first.error));
+        QVERIFY2(first.ok, qPrintable(first.error.english()));
         QVERIFY(first.removed > 0);
 
         for (int run = 0; run < 3; ++run) {
             const TempoMapThinner::Result again = TempoMapThinner::thin(f, tol);
-            QVERIFY2(again.ok, qPrintable(again.error));
+            QVERIFY2(again.ok, qPrintable(again.error.english()));
             QCOMPARE(again.removed, 0);
             QCOMPARE(again.kept, first.kept);
             // Nothing moved, so what the map already carries IS the report -
@@ -409,7 +409,7 @@ private slots:
         const int endMsAsLoaded = f->msOfTick(endTick);
 
         const TempoMapThinner::Result first = TempoMapThinner::thin(f, firstTol);
-        QVERIFY2(first.ok, qPrintable(first.error));
+        QVERIFY2(first.ok, qPrintable(first.error.english()));
         QVERIFY(first.removed > 0);
         QCOMPARE(first.alreadyDriftedMs, 0.0);
         QVERIFY(first.maxDriftMs <= firstTol + 1e-6);
@@ -418,7 +418,7 @@ private slots:
         // a looser setting. "8 ms" is what the music may move from the file as
         // it was LOADED - not a fresh 8 ms on top of the 2 ms already spent.
         const TempoMapThinner::Result second = TempoMapThinner::thin(f, secondTol);
-        QVERIFY2(second.ok, qPrintable(second.error));
+        QVERIFY2(second.ok, qPrintable(second.error.english()));
         QVERIFY(second.removed > 0);
         QVERIFY2(second.alreadyDriftedMs > 0.0,
                  "the second run must know what the first one spent");
@@ -442,7 +442,7 @@ private slots:
     void aTighterSecondRunReportsWhatIsAlreadySpent() {
         MidiFile *f = makeRamp(6000, 10, 100, 170);
         const TempoMapThinner::Result loose = TempoMapThinner::thin(f, 10.0);
-        QVERIFY2(loose.ok, qPrintable(loose.error));
+        QVERIFY2(loose.ok, qPrintable(loose.error.english()));
         QVERIFY(loose.removed > 0);
         QVERIFY(loose.maxDriftMs > 1.0); // the loose run really did spend some
 
@@ -451,7 +451,7 @@ private slots:
         // shift the document actually carries, so the dialog can say that the
         // request cannot be met instead of printing a reassuring "1.00 ms".
         const TempoMapThinner::Result tight = TempoMapThinner::thin(f, 1.0);
-        QVERIFY2(tight.ok, qPrintable(tight.error));
+        QVERIFY2(tight.ok, qPrintable(tight.error.english()));
         QCOMPARE(tight.removed, 0);
         QVERIFY2(tight.maxDriftMs > 1.0,
                  qPrintable(QStringLiteral("maxDrift %1").arg(tight.maxDriftMs)));
@@ -462,7 +462,7 @@ private slots:
     void editingTheTempoMapResetsTheReference() {
         MidiFile *f = makeRamp(3000, 12, 100, 150);
         const TempoMapThinner::Result first = TempoMapThinner::thin(f, 2.0);
-        QVERIFY2(first.ok, qPrintable(first.error));
+        QVERIFY2(first.ok, qPrintable(first.error.english()));
         QVERIFY(first.removed > 0);
 
         // The user adds a tempo event by hand. The remembered map no longer
@@ -473,7 +473,7 @@ private slots:
         f->calcMaxTime();
 
         const TempoMapThinner::Result after = TempoMapThinner::thin(f, 2.0);
-        QVERIFY2(after.ok, qPrintable(after.error));
+        QVERIFY2(after.ok, qPrintable(after.error.english()));
         QCOMPARE(after.alreadyDriftedMs, 0.0);
         QVERIFY(after.maxDriftMs <= 2.0 + 1e-6);
         destroy(f);
@@ -491,7 +491,7 @@ private slots:
         // The restored map IS the remembered original again, so a run after an
         // undo is a first run in every respect - same result, nothing spent.
         const TempoMapThinner::Result again = TempoMapThinner::thin(f, 2.0);
-        QVERIFY2(again.ok, qPrintable(again.error));
+        QVERIFY2(again.ok, qPrintable(again.error.english()));
         QCOMPARE(again.alreadyDriftedMs, 0.0);
         QCOMPARE(again.kept, first.kept);
         QCOMPARE(again.removed, first.removed);

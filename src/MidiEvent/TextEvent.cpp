@@ -18,6 +18,8 @@
 
 #include "TextEvent.h"
 
+#include <QCoreApplication>
+
 #include "../midi/MidiFile.h"
 #include "../midi/MidiTrack.h"
 
@@ -69,7 +71,9 @@ QByteArray TextEvent::save() {
 }
 
 QString TextEvent::typeString() {
-    return QObject::tr("Text Event");
+    // An identity key like every typeString(): sent over the collaboration
+    // wire and compared by the viewer (MainWindow), so never translated.
+    return QStringLiteral("Text Event");
 }
 
 ProtocolEntry *TextEvent::copy() {
@@ -89,19 +93,19 @@ void TextEvent::reloadState(ProtocolEntry *entry) {
 QString TextEvent::textTypeString(int type) {
     switch (type) {
         case TEXT:
-            return QObject::tr("General text");
+            return QCoreApplication::translate("TextEvent", "General text");
         case COPYRIGHT:
-            return QObject::tr("Copyright");
+            return QCoreApplication::translate("TextEvent", "Copyright");
         case TRACKNAME:
-            return QObject::tr("Trackname");
+            return QCoreApplication::translate("TextEvent", "Trackname");
         case INSTRUMENT_NAME:
-            return QObject::tr("Instrument name");
+            return QCoreApplication::translate("TextEvent", "Instrument name");
         case LYRIK:
-            return QObject::tr("Lyric");
+            return QCoreApplication::translate("TextEvent", "Lyric");
         case MARKER:
-            return QObject::tr("Marker");
+            return QCoreApplication::translate("TextEvent", "Marker");
         case COMMENT:
-            return QObject::tr("Comment");
+            return QCoreApplication::translate("TextEvent", "Comment");
     }
     return QString();
 }

@@ -83,7 +83,7 @@ private:
         QSignalSpy failed(&backend, &OrpheusBackend::failed);
         QStringList statuses;
         QObject::connect(&backend, &OrpheusBackend::statusChanged, &backend,
-                         [&statuses](const QString &text) { statuses << text; });
+                         [&statuses](const UiText &text) { statuses << text.english(); });
         QElapsedTimer t;
         t.start();
         backend.start(request);
@@ -92,7 +92,7 @@ private:
                                   : request.mode == Mode::Compose ? "compose" : "continue", t.elapsed(),
               qPrintable(statuses.value(statuses.size() - 1)));
         if (!failed.isEmpty()) {
-            *error = failed.first().first().toString();
+            *error = failed.first().first().value<UiText>().english();
             return {};
         }
         if (done.isEmpty()) {

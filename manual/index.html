@@ -224,7 +224,7 @@
     "description": "AI-powered MIDI editor with intelligent copilot, Guitar Pro import, FFXIV bard mode, and FluidSynth playback.",
     "url": "https://midieditor-ai.de",
     "downloadUrl": "https://github.com/happytunesai/MidiEditor_AI/releases/latest",
-    "softwareVersion": "3.0.0",
+    "softwareVersion": "3.1.0",
     "license": "https://github.com/happytunesai/MidiEditor_AI/blob/main/LICENSE",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
@@ -288,7 +288,7 @@
              onerror="this.parentElement.style.display='none';">
     </div>
 
-    <span class="hero-badge">v3.0.0 &middot; Open Source &middot; Windows</span>
+    <span class="hero-badge">v3.1.0 &middot; Open Source &middot; Windows</span>
 
     <h1 class="hero-title">
         The <span class="text-gradient">AI-Powered</span> MIDI Editor
@@ -300,7 +300,7 @@
 
     <div class="hero-actions">
         <a href="download.html" class="btn btn-primary">
-            &#x2B07; Download v3.0.0
+            &#x2B07; Download v3.1.0
         </a>
         <a href="docs-index.html" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
             &#x1F4D6; Documentation
@@ -425,7 +425,7 @@
             <a class="feature-card" href="midipilot-settings.html">
                 <span class="card-icon">&#x1F50C;</span>
                 <h3>Any Provider</h3>
-                <p>OpenAI, Anthropic Claude, Google Gemini, OpenRouter, any OpenAI-compatible endpoint or a local
+                <p>OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Hugging Face, any OpenAI-compatible endpoint or a local
                    Ollama model - with provider profiles, model favourites and per-model prompt profiles.</p>
             </a>
             <a class="feature-card" href="mcp-server.html">
@@ -794,7 +794,7 @@
             <span class="stat-label">Themes</span>
         </div>
         <div class="stat-item">
-            <span id="stat-bugfixes" class="stat-number text-gradient" data-target="335" data-suffix="+">0</span>
+            <span id="stat-bugfixes" class="stat-number text-gradient" data-target="345" data-suffix="+">0</span>
             <span class="stat-label">Bugfixes</span>
         </div>
         <div class="stat-item">
@@ -814,16 +814,16 @@
     <!-- version-refs: off - hand-written for one release, build_changelog.py leaves it alone -->
     <div class="whats-new reveal">
         <span class="latest-badge">Latest</span>
-        <h3>v3.0.0</h3>
-        <p class="whats-new-subtitle">MidiCreator, Song Plan &amp; Transcribe</p>
+        <h3>v3.1.0</h3>
+        <p class="whats-new-subtitle">Interface Languages, Hugging Face &amp; Tasks</p>
         <ul>
-            <li><strong>MidiCreator</strong> - MIDI-generation models write the notes: midi-composer and the Orpheus Music Transformer continue a passage, compose inside a frame of instruments, tempo and key, or give a selection new pitches. Every run returns several variants to play and compare.</li>
-            <li><strong>Song Plan</strong> - describe a song in words; a language model plans it live and the MIDI model builds it section by section into a new tab. Pick each variant yourself after listening, alone or in context.</li>
-            <li><strong>Transcribe</strong> - recordings become MIDI with the MuScriptor model: tempo and bars, several readings that must agree, the instruments found for you, and a check against the recording.</li>
-            <li><strong>MidiPilot Creator mode</strong> - describe bars ("again, with more drive", "a string part for the intro") and keep the variant you like; right-click selected notes or the timeline to start.</li>
-            <li><strong>Models on this PC</strong> - download the models from Hugging Face and run them inside the editor on the processor or the graphics card; checked downloads that resume, and a Monitor tab.</li>
-            <li><strong>For MCP clients</strong> - the MIDI models, the song planner and transcription as tools, with progress reports for jobs that take minutes.</li>
-            <li><strong>Your ChatGPT plan in MidiPilot</strong> - <em>Continue with ChatGPT</em> signs in with your ChatGPT account, so MidiPilot runs on your plan instead of an API key; one switch chooses plan or key, and the panel shows which one is in use.</li>
+            <li><strong>Interface languages</strong> - menus, dialogs and messages in German, Spanish, French or Simplified Chinese: <em>Settings &rarr; Appearance &rarr; Languages...</em> downloads the language you choose. English stays built in, and a text without a translation is shown in English.</li>
+            <li><strong>This website in German, Spanish and French</strong> - the language list in the navigation shows the website and the manual in one of the three languages. They are machine translations; the English page stays the reference.</li>
+            <li><strong>Hugging Face in MidiPilot</strong> - one access token gives MidiPilot many open models, such as Qwen, DeepSeek, GLM and gpt-oss; the model list knows which ones can call tools for Agent mode.</li>
+            <li><strong>Tasks</strong> - write once how a recurring job is done, choose it as the task, and a short request is enough from then on. A task can ask you first, and connected MCP clients work by the same task.</li>
+            <li><strong>FFXIV Octet</strong> - a built-in task for a bard ensemble of up to eight players: it proposes players and instruments for the open piece, arranges in a copy tab after your OK, checks the result and saves it as its own file.</li>
+            <li><strong>Copy tabs for the AI</strong> - MidiPilot and MCP clients can duplicate a document into a new tab and work there, while the original stays open and unchanged.</li>
+            <li><strong>Fixes</strong> - Transcribe selects a model when none was saved, MidiPilot keeps chat messages that contain the word "Thinking", and stopping an Agent run is no longer shown as an error.</li>
         </ul>
         <a href="changelog.html" class="changelog-link">View Full Changelog &rarr;</a>
     </div>
@@ -887,7 +887,7 @@
     </div>
     <div class="hero-actions reveal" style="margin-bottom: 1.5rem;">
         <a href="download.html" class="btn btn-primary" style="font-size: 1.15rem; padding: 1rem 2.5rem;">
-            &#x2B07; Download MidiEditor AI v3.0.0
+            &#x2B07; Download MidiEditor AI v3.1.0
         </a>
     </div>
     <p class="reveal" style="color: var(--text-muted); font-size: .9rem;">
@@ -1023,6 +1023,9 @@
     var statusBar = document.getElementById('chat-status');
     var statusDots = document.getElementById('status-dots');
     var statusText = document.getElementById('status-text');
+    // The texts the page starts with (translated on a language page).
+    var READY_TEXT = statusText.textContent;
+    var PLACEHOLDER_TEXT = chatInput.textContent;
     var tokenDisplay = document.getElementById('token-display');
     var tokenCount = 0;
     var ffxivCheckbox = document.querySelector('.ffxiv-box input');
@@ -1047,7 +1050,7 @@
         if (msgTimer) clearInterval(msgTimer);
         statusBar.className = 'chat-status-bar ready';
         statusDots.textContent = '\u25CF';
-        statusText.textContent = 'Ready';
+        statusText.textContent = READY_TEXT;
     }
     function setProcessing() {
         statusBar.className = 'chat-status-bar processing';
@@ -1080,7 +1083,7 @@
 
     function addMsg(cls, text, cb) {
         if (cls === 'user') {
-            chatInput.textContent='Ask MidiPilot... (Enter to send, Shift+Enter for newline)';
+            chatInput.textContent=PLACEHOLDER_TEXT;
             chatInput.classList.add('placeholder');
             sendBtn.style.opacity = '0.4';
         }

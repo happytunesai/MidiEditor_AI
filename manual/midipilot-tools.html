@@ -88,7 +88,7 @@ at the MCP server that hands the same set to external AI clients.
 <h2 id="tools">AI Tools Reference</h2>
 
 <p>
-In Agent mode, the AI has access to <b>39 tools</b> (32 core + <code>switch_document</code> + 6 FFXIV-specific) for inspecting and modifying MIDI files and for creating, opening, saving and closing documents. The 32 core tools are the same ones exposed over the <a href="mcp-server.html">MCP server</a>; <code>switch_document</code> is the one tool each side defines for itself, because it behaves differently there (see its row below):
+In Agent mode, the AI has access to <b>40 tools</b> (33 core + <code>switch_document</code> + 6 FFXIV-specific) for inspecting and modifying MIDI files and for creating, cloning, opening, saving and closing documents. The 33 core tools are the same ones exposed over the <a href="mcp-server.html">MCP server</a>; <code>switch_document</code> is the one tool each side defines for itself, because it behaves differently there (see its row below):
 </p>
 
 <p>
@@ -123,6 +123,7 @@ tools it has.
 <tr><td><code>save_document</code></td><td>Save the document being edited, without a dialog: into the file you opened when you say so, otherwise as a marked copy next to it - see <a href="#files">Saving and opening documents</a></td></tr>
 <tr><td><code>save_document_as</code></td><td>Save the document as a new marked file under another name - also how the AI "renames" a document; the previous file stays where it is</td></tr>
 <tr><td><code>new_document</code></td><td>Create an empty, untitled document in a new tab, optionally with a chosen resolution (ticks per quarter note)</td></tr>
+<tr><td><code>clone_document</code></td><td>Duplicate the document being edited into a new tab, like the <b>Clone</b> button: an untitled copy with unsaved changes, titled like the original plus "(copy)". The original tab stays open and is not changed - the way to keep it untouched while the AI works on the copy, which it can save later with <code>save_document_as</code></td></tr>
 <tr><td><code>open_document</code></td><td>Open a MIDI file or an importable file (Guitar Pro, MusicXML, MuseScore, MML) in a new tab; a file that is already open is reported instead of opened twice</td></tr>
 <tr><td><code>close_document</code></td><td>Close a tab that has no unsaved changes</td></tr>
 <tr><td><code>search_help</code></td><td>Search the built-in manual - for questions about the editor itself ("how do I split drums?"), the AI looks the answer up instead of guessing</td></tr>
@@ -243,6 +244,9 @@ there is nothing to go on. A plain name is saved in the folder you last opened a
 path you give is used as given, with mark and extension added.</li>
 <li><b>Keeping the original.</b> When you ask the AI to keep the original while it changes a lot, it
 saves the copy first and edits afterwards, so a later <b>Ctrl+S</b> lands in the copy.</li>
+<li><b>Working in a copy tab</b> (<code>clone_document</code>) keeps the original tab open and
+unchanged: the copy opens in a new tab without a file, and the AI moves there before it edits. The
+copy is saved like an untitled document, under a name.</li>
 <li><b>Saving under another name</b> (<code>save_document_as</code>) writes a new marked file and the
 tab continues on it; the previous file stays where it is.</li>
 <li><b>Closing</b> works only for a tab without unsaved changes; the AI never discards work. The
@@ -258,7 +262,7 @@ their import asks for a song length.</li>
 <div class="caption">Saving a file you opened - MidiPilot asks first and saves nothing until you answer (left); after your answer it saves the copy and says where (right)</div>
 
 <p>
-Saving, opening and closing are not undo steps. You see them in the tab title, as a status-bar
+Saving, opening, cloning and closing are not undo steps. You see them in the tab title, as a status-bar
 message, and - for MidiPilot - as a chat line with the saved path. <b>File &rarr; Save</b> and
 <b>Save As</b> keep their dialogs; the rules above apply to the AI tools only.
 </p>
@@ -269,8 +273,9 @@ message, and - for MidiPilot - as a chat line with the saved path. <b>File &rarr
 
 <p>
 MidiEditor AI includes a built-in <b>MCP (Model Context Protocol)</b> server that exposes the same
-<b>32 core tools</b> MidiPilot uses, plus its own variant of <code>switch_document</code> - one that
-also brings the chosen tab to the front - and the six FFXIV tools
+<b>33 core tools</b> MidiPilot uses, plus its own variant of <code>switch_document</code> - one that
+also brings the chosen tab to the front -, <code>get_task_instructions</code> for the chosen
+<a href="midipilot-settings.html#tasks">task</a>, and the six FFXIV tools
 whenever FFXIV mode is on. Instead of using the built-in chat panel, you can connect <b>Claude Desktop</b>,
 <b>VS Code Copilot</b>, <b>Cursor</b>, <b>Windsurf</b>, or any other MCP-compatible client and let it edit
 your MIDI files directly.

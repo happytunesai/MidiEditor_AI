@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QLocale>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QPushButton>
 #include <QStyle>
 #include <QCheckBox>
@@ -39,6 +40,7 @@
 #include "../ai/ChatGptAuth.h"
 #include "../ai/ChatGptCredentials.h"
 #include "../ai/EditorContext.h"
+#include "../ai/HuggingFace.h"
 #include "../ai/McpServer.h"
 #include "../ai/ModelFavorites.h"
 #include "../ai/ModelListCache.h"
@@ -52,10 +54,35 @@ constexpr int kProviderProfileRole = Qt::UserRole + 1;
 // The LAST fixed entry of the provider combo; everything after it is the
 // separator plus the stored profiles.
 constexpr const char *kCustomProvider = "custom";
+
+// The English name of a fixed provider entry, empty for another id. The combo
+// shows it today; it is also the suggested name of a new provider profile,
+// which is stored - so the suggestion never comes from the shown text.
+QString fixedProviderName(const QString &id) {
+    if (id == QLatin1String("openai")) return QStringLiteral("OpenAI");
+    if (id == QLatin1String("openrouter")) return QStringLiteral("OpenRouter");
+    if (id == QLatin1String("gemini")) return QStringLiteral("Google Gemini");
+    if (id == QLatin1String("anthropic")) return QStringLiteral("Anthropic Claude");
+    if (HuggingFace::isProvider(id)) return HuggingFace::displayName();
+    if (id == QLatin1String("ollama")) return QStringLiteral("Ollama (local)");
+    if (id == QLatin1String(kCustomProvider)) return QStringLiteral("Custom");
+    return QString();
+}
+
+// The shown label of a fixed provider entry: the brand names stay as they
+// are, the two descriptive entries are translated. Display only - the item
+// data carries the id, and a stored name comes from fixedProviderName().
+QString fixedProviderLabel(const QString &id) {
+    if (id == QLatin1String("ollama"))
+        return QCoreApplication::translate("AiSettingsWidget", "Ollama (local)");
+    if (id == QLatin1String(kCustomProvider))
+        return QCoreApplication::translate("AiSettingsWidget", "Custom");
+    return fixedProviderName(id);
+}
 } // namespace
 
 AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
-    : SettingsWidget("MidiPilot AI", parent), _settings(settings), _keyVisible(false), _lastProvider() {
+    : SettingsWidget(tr("MidiPilot AI"), parent), _settings(settings), _keyVisible(false), _lastProvider() {
 
     QGridLayout *layout = new QGridLayout(this);
     setLayout(layout);
@@ -64,8 +91,8 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     int row = 0;
 
     // Info box
-    layout->addWidget(createInfoBox("Configure the AI API connection for MidiPilot. "
-                                    "Select your provider, enter an API key (if required), and choose a model."),
+    layout->addWidget(createInfoBox(tr("Configure the AI API connection for MidiPilot. "
+                                       "Select your provider, enter an API key (if required), and choose a model.")),
                       row++, 0, 1, 3);
 
     layout->addWidget(separator(), row++, 0, 1, 3);
@@ -74,7 +101,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // key + model. Lives directly above the fields it fills so the relation
     // is obvious. Deliberately NOT "Prompt Profiles" (further down): those
     // bind system prompts to models and never touch the connection.
-    layout->addWidget(new QLabel("Provider profile:"), row, 0);
+    layout->addWidget(new QLabel(tr("Provider profile:")), row, 0);
     {
         QHBoxLayout *profileRow = new QHBoxLayout();
         profileRow->setContentsMargins(0, 0, 0, 0);
@@ -138,14 +165,11 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
 #endif
 
     // Provider selection
-    layout->addWidget(new QLabel("Provider:"), row, 0);
+    layout->addWidget(new QLabel(tr("Provider:")), row, 0);
     _providerCombo = new QComboBox(this);
-    _providerCombo->addItem("OpenAI", "openai");
-    _providerCombo->addItem("OpenRouter", "openrouter");
-    _providerCombo->addItem("Google Gemini", "gemini");
-    _providerCombo->addItem("Anthropic Claude", "anthropic");
-    _providerCombo->addItem("Ollama (local)", "ollama");
-    _providerCombo->addItem("Custom", "custom");
+    for (const char *id : {"openai", "openrouter", "gemini", "anthropic", "huggingface", "ollama", "custom"}) {
+        _providerCombo->addItem(fixedProviderLabel(QLatin1String(id)), QLatin1String(id));
+    }
     _providerCombo->setToolTip(
         tr("Where requests go. Below the separator, every saved provider profile\n"
            "appears as its own entry - picking one fills base URL, API key and\n"
@@ -169,6 +193,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // AI/api_key/openai while the plan is in use); the choice is staged like
     // every other field and only accept() writes AI/provider.
     {
+        //: label before the choice how OpenAI is paid for: "ChatGPT plan" or "API key"
         _authLabel = new QLabel(tr("Use:"), this);
         layout->addWidget(_authLabel, row, 0);
         _authRow = new QWidget(this);
@@ -222,7 +247,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     }
 
     // Base URL
-    _baseUrlLabel = new QLabel("Base URL:", this);
+    _baseUrlLabel = new QLabel(tr("Base URL:"), this);
     layout->addWidget(_baseUrlLabel, row, 0);
     _baseUrlEdit = new QLineEdit(this);
     _baseUrlEdit->setPlaceholderText("https://api.openai.com/v1");
@@ -231,7 +256,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // API Key
-    _apiKeyLabel = new QLabel("API Key:", this);
+    _apiKeyLabel = new QLabel(tr("API Key:"), this);
     layout->addWidget(_apiKeyLabel, row, 0);
     _apiKeyEdit = new QLineEdit(this);
     _apiKeyEdit->setEchoMode(QLineEdit::Password);
@@ -255,14 +280,31 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     });
     layout->addWidget(_apiKeyEdit, row, 1);
 
-    _toggleKeyButton = new QPushButton("Show", this);
+    //: button: show the API key in plain text
+    _toggleKeyButton = new QPushButton(tr("Show"), this);
     _toggleKeyButton->setMinimumWidth(60);
     connect(_toggleKeyButton, &QPushButton::clicked, this, &AiSettingsWidget::onToggleKeyVisibility);
     layout->addWidget(_toggleKeyButton, row, 2);
     row++;
 
+    // Where the Hugging Face token comes from; shown for that provider only
+    // (updateKeyFieldHint).
+    _huggingFaceHint = new QLabel(this);
+    _huggingFaceHint->setWordWrap(true);
+    _huggingFaceHint->setTextFormat(Qt::RichText);
+    _huggingFaceHint->setOpenExternalLinks(true);
+    _huggingFaceHint->setStyleSheet("color: gray; font-size: 11px;");
+    _huggingFaceHint->setText(
+        tr("Enter a Hugging Face access token. Create one at %1 and give it the permission "
+           "\"Make calls to Inference Providers\".")
+            .arg(QStringLiteral("<a href=\"%1\">huggingface.co/settings/tokens</a>")
+                     .arg(HuggingFace::tokenPageUrl())));
+    _huggingFaceHint->setVisible(HuggingFace::isProvider(currentProvider));
+    layout->addWidget(_huggingFaceHint, row, 1, 1, 2);
+    row++;
+
     // Model selection
-    layout->addWidget(new QLabel("Model:"), row, 0);
+    layout->addWidget(new QLabel(tr("Model:")), row, 0);
     _modelCombo = new QComboBox(this);
     _modelCombo->setEditable(true); // Allow custom model names
 
@@ -327,8 +369,30 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         PromptProfileStore store;
         PromptProfilesDialog dlg(&store, this);
         dlg.exec();
+        refillTaskCombo(_taskCombo->currentData().toString());
     });
     layout->addWidget(promptBtn, row, 1, 1, 2);
+    row++;
+
+    // Phase 56: the same choice as in the MidiPilot panel.
+    layout->addWidget(new QLabel(tr("Task:")), row, 0);
+    _taskCombo = new QComboBox(this);
+    _taskCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _taskCombo->setMinimumContentsLength(12);
+    _taskCombo->setToolTip(tr("Instructions you write once for a recurring job. Choose a task, and from then on a\n"
+                              "short request is enough - MidiPilot and connected MCP clients know the rest.\n"
+                              "Tasks are written in the prompt profiles."));
+    refillTaskCombo(PromptProfileStore().chosenTask().id);
+    connect(_taskCombo, QOverload<int>::of(&QComboBox::activated), this, [this]() {
+        // Shown at once, because OK writes this page's FFXIV box as well
+        const QString id = _taskCombo->currentData().toString();
+        const QList<PromptProfile> tasks = PromptProfileStore().tasks();
+        for (const PromptProfile &task : tasks) {
+            if (task.id == id && task.taskFfxivMode)
+                _ffxivCheck->setChecked(true);
+        }
+    });
+    layout->addWidget(_taskCombo, row, 1, 1, 2);
     row++;
 
     // Models status label (e.g. "updated 2 days ago" / "never refreshed")
@@ -341,18 +405,17 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     // Output token limit: Automatic or a step. Stored as before in
     // AI/max_token_enabled + AI/max_token_limit, so a limit set with the old
     // free number field is kept and shown as its own entry.
-    layout->addWidget(new QLabel("Token Limit:"), row, 0);
+    layout->addWidget(new QLabel(tr("Token Limit:")), row, 0);
     _tokenLimitCombo = new QComboBox(this);
     _tokenLimitCombo->addItem(tr("Automatic (the model's maximum)"), 0);
-    const QLocale grouped(QLocale::English);
     for (int step : {8000, 16000, 32000, 64000, 128000})
-        _tokenLimitCombo->addItem(tr("%1 tokens").arg(grouped.toString(step)), step);
+        _tokenLimitCombo->addItem(tr("%Ln token(s)", nullptr, step), step);
     {
         const int stored = _settings->value("AI/max_token_limit", 16384).toInt();
         if (_settings->value("AI/max_token_enabled", false).toBool() && stored > 0) {
             int idx = _tokenLimitCombo->findData(stored);
             if (idx < 0) {
-                _tokenLimitCombo->addItem(tr("%1 tokens").arg(grouped.toString(stored)), stored);
+                _tokenLimitCombo->addItem(tr("%Ln token(s)", nullptr, stored), stored);
                 idx = _tokenLimitCombo->count() - 1;
             }
             _tokenLimitCombo->setCurrentIndex(idx);
@@ -473,26 +536,26 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     populateProviderProfiles();
 
     // Thinking / Reasoning toggle
-    layout->addWidget(new QLabel("Thinking:"), row, 0);
-    _thinkingCheck = new QCheckBox("Enable reasoning (for o-series and GPT-5.x models)", this);
+    layout->addWidget(new QLabel(tr("Thinking:")), row, 0);
+    _thinkingCheck = new QCheckBox(tr("Enable reasoning (for o-series and GPT-5.x models)"), this);
     _thinkingCheck->setChecked(_settings->value("AI/thinking_enabled", true).toBool());
     layout->addWidget(_thinkingCheck, row, 1, 1, 2);
     row++;
 
     // Reasoning effort
-    _effortLabel = new QLabel("Reasoning Effort:", this);
+    _effortLabel = new QLabel(tr("Reasoning Effort:"), this);
     layout->addWidget(_effortLabel, row, 0);
     _effortCombo = new QComboBox(this);
-    _effortCombo->addItem("None (no reasoning, fastest)", "none");
-    _effortCombo->addItem("Low (fast, less thorough)", "low");
-    _effortCombo->addItem("Medium (balanced)", "medium");
-    _effortCombo->addItem("High (thorough, slower)", "high");
-    _effortCombo->addItem("Extra High (most thorough)", "xhigh");
+    _effortCombo->addItem(tr("None (no reasoning, fastest)"), "none");
+    _effortCombo->addItem(tr("Low (fast, less thorough)"), "low");
+    _effortCombo->addItem(tr("Medium (balanced)"), "medium");
+    _effortCombo->addItem(tr("High (thorough, slower)"), "high");
+    _effortCombo->addItem(tr("Extra High (most thorough)"), "xhigh");
     // "max" is a gpt-6 (Astra) and Claude level; every other model is sent
     // Extra High instead (AiClient::reasoningEffortForModel,
     // AnthropicMessages::effortFor), so the choice is safe to keep when
     // switching models.
-    _effortCombo->addItem("Max (GPT-6 Astra, Claude; other models use Extra High)", "max");
+    _effortCombo->addItem(tr("Max (GPT-6 Astra, Claude; other models use Extra High)"), "max");
     QString currentEffort = _settings->value("AI/reasoning_effort", "medium").toString();
     int effortIdx = _effortCombo->findData(currentEffort);
     if (effortIdx >= 0) _effortCombo->setCurrentIndex(effortIdx);
@@ -509,16 +572,16 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     updateEffortVisibility();
 
     // Live streaming for the agent loop (Phase 25.1)
-    layout->addWidget(new QLabel("Live Streaming:"), row, 0);
+    layout->addWidget(new QLabel(tr("Live Streaming:")), row, 0);
     _streamingCheck = new QCheckBox(
-        "Stream agent responses live (text + tool-call arguments)", this);
+        tr("Stream agent responses live (text + tool-call arguments)"), this);
     _streamingCheck->setToolTip(
-        "When enabled, MidiPilot streams the AI's response token-by-token "
-        "instead of waiting for the full reply. Recommended; turn off only "
-        "if your network is flaky or your provider's SSE implementation is "
-        "buggy.\n"
-        "The ChatGPT plan always streams - OpenAI requires it for plan "
-        "requests - whatever this setting says.");
+        tr("When enabled, MidiPilot streams the AI's response token-by-token "
+           "instead of waiting for the full reply. Recommended; turn off only "
+           "if your network is flaky or your provider's SSE implementation is "
+           "buggy.\n"
+           "The ChatGPT plan always streams - OpenAI requires it for plan "
+           "requests - whatever this setting says."));
     QString streamMode = _settings->value("AI/streaming_mode", "on").toString();
     _streamingCheck->setChecked(streamMode != "off");
     layout->addWidget(_streamingCheck, row, 1, 1, 2);
@@ -527,15 +590,21 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // Context range (surrounding measures)
-    layout->addWidget(new QLabel("Context Range:"), row, 0);
+    layout->addWidget(new QLabel(tr("Context Range:")), row, 0);
     _contextMeasuresSpin = new QSpinBox(this);
     _contextMeasuresSpin->setRange(0, 50);
     _contextMeasuresSpin->setValue(_settings->value("AI/context_measures", 5).toInt());
-    _contextMeasuresSpin->setSuffix(" measures");
-    _contextMeasuresSpin->setSpecialValueText("Off (no surrounding context)");
-    _contextMeasuresSpin->setToolTip("Number of measures before and after the cursor to include as context.\n"
-                                     "Higher values give the AI more musical context but cost more tokens.\n"
-                                     "Set to 0 to disable surrounding context.");
+    // The unit after the number follows the number (1 measure, 2 measures).
+    auto updateMeasuresSuffix = [this](int measures) {
+        //: spin box suffix after the number of measures (with its leading space)
+        _contextMeasuresSpin->setSuffix(tr(" measure(s)", "spin box suffix", measures));
+    };
+    updateMeasuresSuffix(_contextMeasuresSpin->value());
+    connect(_contextMeasuresSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, updateMeasuresSuffix);
+    _contextMeasuresSpin->setSpecialValueText(tr("Off (no surrounding context)"));
+    _contextMeasuresSpin->setToolTip(tr("Number of measures before and after the cursor to include as context.\n"
+                                        "Higher values give the AI more musical context but cost more tokens.\n"
+                                        "Set to 0 to disable surrounding context."));
     layout->addWidget(_contextMeasuresSpin, row, 1);
 
     _contextEstimateLabel = new QLabel(this);
@@ -544,30 +613,30 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // FFXIV Bard Performance mode
-    layout->addWidget(new QLabel("FFXIV Mode:"), row, 0);
-    _ffxivCheck = new QCheckBox("Enable FFXIV Bard Performance mode", this);
+    layout->addWidget(new QLabel(tr("FFXIV Mode:")), row, 0);
+    _ffxivCheck = new QCheckBox(tr("Enable FFXIV Bard Performance mode"), this);
     _ffxivCheck->setChecked(_settings->value("AI/ffxiv_mode", false).toBool());
-    _ffxivCheck->setToolTip("When enabled, MidiPilot constrains output to FFXIV Bard Performance rules:\n"
-                            "- All notes in C3-C6 (MIDI 48-84), player auto-transposes\n"
-                            "- Monophonic per track (one note at a time)\n"
-                            "- Track names must match valid instrument names\n"
-                            "- Drums are separate tonal tracks (no GM drum kit)\n"
-                            "- Each track needs its own channel with program_change at tick 0");
+    _ffxivCheck->setToolTip(tr("When enabled, MidiPilot constrains output to FFXIV Bard Performance rules:\n"
+                               "- All notes in C3-C6 (MIDI 48-84), player auto-transposes\n"
+                               "- Monophonic per track (one note at a time)\n"
+                               "- Track names must match valid instrument names\n"
+                               "- Drums are separate tonal tracks (no GM drum kit)\n"
+                               "- Each track needs its own channel with program_change at tick 0"));
     layout->addWidget(_ffxivCheck, row, 1, 1, 2);
     row++;
 
     // System Prompts
-    layout->addWidget(new QLabel("System Prompts:"), row, 0);
-    _editPromptsButton = new QPushButton("Edit System Prompts...", this);
-    _editPromptsButton->setToolTip("Open the system prompt editor to customize AI behavior");
+    layout->addWidget(new QLabel(tr("System Prompts:")), row, 0);
+    _editPromptsButton = new QPushButton(tr("Edit System Prompts..."), this);
+    _editPromptsButton->setToolTip(tr("Open the system prompt editor to customize AI behavior"));
     connect(_editPromptsButton, &QPushButton::clicked, this, &AiSettingsWidget::onEditSystemPrompts);
     layout->addWidget(_editPromptsButton, row, 1);
     _promptsStatusLabel = new QLabel(this);
     if (EditorContext::hasCustomPrompts()) {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f Custom"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f ") + tr("Custom", "system prompts: customised"));
         _promptsStatusLabel->setStyleSheet("color: green;");
     } else {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b Default"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b ") + tr("Default", "system prompts: the built-in ones"));
         _promptsStatusLabel->setStyleSheet("color: gray;");
     }
     layout->addWidget(_promptsStatusLabel, row, 2);
@@ -576,21 +645,21 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // Agent step limit: off = the Agent works until it is done (or Stop)
-    layout->addWidget(new QLabel("Agent Max Steps:"), row, 0);
+    layout->addWidget(new QLabel(tr("Agent Max Steps:")), row, 0);
     {
         auto *box = new QWidget(this);
         auto *h = new QHBoxLayout(box);
         h->setContentsMargins(0, 0, 0, 0);
-        _agentLimitStepsCheck = new QCheckBox("Limit steps per request", box);
+        _agentLimitStepsCheck = new QCheckBox(tr("Limit steps per request"), box);
         _agentLimitStepsCheck->setChecked(AgentStepLimit::enabled(*_settings));
-        _agentLimitStepsCheck->setToolTip("Off: the Agent keeps working until the task is done - Stop in the panel\n"
-                                          "ends a run at any time. On: at the number set, the Agent asks whether\n"
-                                          "to continue.");
+        _agentLimitStepsCheck->setToolTip(tr("Off: the Agent keeps working until the task is done - Stop in the panel\n"
+                                             "ends a run at any time. On: at the number set, the Agent asks whether\n"
+                                             "to continue."));
         _agentMaxStepsSpin = new QSpinBox(box);
         _agentMaxStepsSpin->setRange(AgentStepLimit::kMinSteps, AgentStepLimit::kMaxSteps);
         _agentMaxStepsSpin->setValue(AgentStepLimit::steps(*_settings));
-        _agentMaxStepsSpin->setToolTip("Steps (rounds of tool calls) per request before the Agent asks whether\n"
-                                       "to continue (1-999).");
+        _agentMaxStepsSpin->setToolTip(tr("Steps (rounds of tool calls) per request before the Agent asks whether\n"
+                                          "to continue (1-999)."));
         _agentMaxStepsSpin->setEnabled(_agentLimitStepsCheck->isChecked());
         connect(_agentLimitStepsCheck, &QCheckBox::toggled, _agentMaxStepsSpin, &QWidget::setEnabled);
         h->addWidget(_agentLimitStepsCheck);
@@ -600,34 +669,35 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // What an AI save does with a MIDI file the user opened (MidiPilot and MCP)
-    layout->addWidget(new QLabel("AI saves your file:"), row, 0);
+    layout->addWidget(new QLabel(tr("AI saves your file:")), row, 0);
     _existingFileSaveCombo = new QComboBox(this);
-    _existingFileSaveCombo->addItem("Ask each time", QStringLiteral("ask"));
-    _existingFileSaveCombo->addItem("Always save a copy", QStringLiteral("copy"));
-    _existingFileSaveCombo->addItem("Always overwrite", QStringLiteral("overwrite"));
+    _existingFileSaveCombo->addItem(tr("Ask each time"), QStringLiteral("ask"));
+    _existingFileSaveCombo->addItem(tr("Always save a copy"), QStringLiteral("copy"));
+    _existingFileSaveCombo->addItem(tr("Always overwrite"), QStringLiteral("overwrite"));
     {
         const int idx = _existingFileSaveCombo->findData(
             _settings->value("AI/existing_file_save", QStringLiteral("ask")).toString());
         _existingFileSaveCombo->setCurrentIndex(idx >= 0 ? idx : 0);
     }
+    //: the three choices are the items of this list (Ask each time / Always save a copy / Always overwrite)
     _existingFileSaveCombo->setToolTip(
-        "When MidiPilot or an MCP client saves a document you opened from a MIDI file:\n"
-        "- Ask each time: the AI asks you whether to overwrite the file or save a copy\n"
-        "  (<name>.midipilot.mid / <name>.mcp.mid); your answer counts for that tab.\n"
-        "- Always save a copy: the file stays untouched, the tab continues on the copy.\n"
-        "- Always overwrite: the file itself is saved, like Ctrl+S.\n"
-        "Other files are never overwritten by the AI.");
+        tr("When MidiPilot or an MCP client saves a document you opened from a MIDI file:\n"
+           "- Ask each time: the AI asks you whether to overwrite the file or save a copy\n"
+           "  (<name>.midipilot.mid / <name>.mcp.mid); your answer counts for that tab.\n"
+           "- Always save a copy: the file stays untouched, the tab continues on the copy.\n"
+           "- Always overwrite: the file itself is saved, like Ctrl+S.\n"
+           "Other files are never overwritten by the AI."));
     layout->addWidget(_existingFileSaveCombo, row, 1);
     row++;
 
     auto updateEstimate = [this]() {
         int m = _contextMeasuresSpin->value();
         if (m == 0) {
-            _contextEstimateLabel->setText("No extra context");
+            _contextEstimateLabel->setText(tr("No extra context"));
         } else {
             // Rough estimate: ~10-30 tokens per event, ~4-16 events per measure per track
             // Conservative: ~15 tokens/event * 8 events/measure * N tracks * 2*M measures
-            _contextEstimateLabel->setText(QString::fromUtf8("\xc2\xb1%1 measures around cursor").arg(m));
+            _contextEstimateLabel->setText(tr("\xc2\xb1%n measure(s) around cursor", nullptr, m));
         }
     };
     connect(_contextMeasuresSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, updateEstimate);
@@ -636,15 +706,15 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // --- MCP Server section ---
-    layout->addWidget(new QLabel("<b>MCP Server</b>"), row++, 0, 1, 3);
+    layout->addWidget(new QLabel(tr("<b>MCP Server</b>")), row++, 0, 1, 3);
 
-    layout->addWidget(new QLabel("Enable:"), row, 0);
-    _mcpEnableCheck = new QCheckBox("Start MCP server on launch", this);
+    layout->addWidget(new QLabel(tr("Enable:")), row, 0);
+    _mcpEnableCheck = new QCheckBox(tr("Start MCP server on launch"), this);
     _mcpEnableCheck->setChecked(_settings->value("MCP/enabled", false).toBool());
-    _mcpEnableCheck->setToolTip("When enabled, MidiEditor exposes its MIDI editing tools via the\n"
-                                "Model Context Protocol (MCP). Any MCP-compatible AI client\n"
-                                "(Claude Desktop, VS Code Copilot, Cursor, etc.) can connect\n"
-                                "and use the tools to edit MIDI files.");
+    _mcpEnableCheck->setToolTip(tr("When enabled, MidiEditor exposes its MIDI editing tools via the\n"
+                                   "Model Context Protocol (MCP). Any MCP-compatible AI client\n"
+                                   "(Claude Desktop, VS Code Copilot, Cursor, etc.) can connect\n"
+                                   "and use the tools to edit MIDI files."));
     connect(_mcpEnableCheck, &QCheckBox::toggled, this, [this](bool checked) {
         // Live start/stop the MCP server when checkbox changes
         if (!_mcpServer) return;
@@ -664,29 +734,29 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(_mcpEnableCheck, row, 1, 1, 2);
     row++;
 
-    layout->addWidget(new QLabel("Port:"), row, 0);
+    layout->addWidget(new QLabel(tr("Port:")), row, 0);
     _mcpPortSpin = new QSpinBox(this);
     _mcpPortSpin->setRange(1024, 65535);
     _mcpPortSpin->setValue(_settings->value("MCP/port", 9420).toInt());
-    _mcpPortSpin->setToolTip("TCP port for the MCP server (localhost only).");
+    _mcpPortSpin->setToolTip(tr("TCP port for the MCP server (localhost only)."));
     layout->addWidget(_mcpPortSpin, row, 1);
 
     _mcpStatusLabel = new QLabel(this);
     _mcpStatusLabel->setStyleSheet("color: gray;");
-    _mcpStatusLabel->setText("Stopped");
+    _mcpStatusLabel->setText(tr("Stopped"));
     layout->addWidget(_mcpStatusLabel, row, 2);
     row++;
 
-    layout->addWidget(new QLabel("Auth Token:"), row, 0);
+    layout->addWidget(new QLabel(tr("Auth Token:")), row, 0);
     _mcpTokenEdit = new QLineEdit(this);
     _mcpTokenEdit->setEchoMode(QLineEdit::Password);
-    _mcpTokenEdit->setPlaceholderText("(optional - leave empty for no auth)");
+    _mcpTokenEdit->setPlaceholderText(tr("(optional - leave empty for no auth)"));
     _mcpTokenEdit->setText(_settings->value("MCP/auth_token").toString());
-    _mcpTokenEdit->setToolTip("Optional Bearer token for authentication.\n"
-                              "If set, MCP clients must include it in the Authorization header.");
+    _mcpTokenEdit->setToolTip(tr("Optional Bearer token for authentication.\n"
+                                 "If set, MCP clients must include it in the Authorization header."));
     layout->addWidget(_mcpTokenEdit, row, 1);
 
-    QPushButton *generateTokenBtn = new QPushButton("Generate", this);
+    QPushButton *generateTokenBtn = new QPushButton(tr("Generate"), this);
     generateTokenBtn->setMinimumWidth(80);
     connect(generateTokenBtn, &QPushButton::clicked, this, [this]() {
         _mcpTokenEdit->setText(McpServer::generateToken());
@@ -696,10 +766,10 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     row++;
 
     // Copy config button
-    layout->addWidget(new QLabel("Client Config:"), row, 0);
-    _mcpCopyConfigButton = new QPushButton("Copy MCP Config to Clipboard", this);
-    _mcpCopyConfigButton->setToolTip("Copies the JSON config snippet that MCP clients need.\n"
-                                     "Paste it into your client's MCP configuration file.");
+    layout->addWidget(new QLabel(tr("Client Config:")), row, 0);
+    _mcpCopyConfigButton = new QPushButton(tr("Copy MCP Config to Clipboard"), this);
+    _mcpCopyConfigButton->setToolTip(tr("Copies the JSON config snippet that MCP clients need.\n"
+                                        "Paste it into your client's MCP configuration file."));
     connect(_mcpCopyConfigButton, &QPushButton::clicked, this, [this]() {
         int port = _mcpPortSpin->value();
         QString token = _mcpTokenEdit->text().trimmed();
@@ -716,9 +786,9 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
         QString json = QJsonDocument(wrapper).toJson(QJsonDocument::Indented);
 
         QGuiApplication::clipboard()->setText(json);
-        _mcpCopyConfigButton->setText("Copied!");
+        _mcpCopyConfigButton->setText(tr("Copied!"));
         QTimer::singleShot(2000, this, [this]() {
-            _mcpCopyConfigButton->setText("Copy MCP Config to Clipboard");
+            _mcpCopyConfigButton->setText(tr("Copy MCP Config to Clipboard"));
         });
     });
     layout->addWidget(_mcpCopyConfigButton, row, 1, 1, 2);
@@ -727,7 +797,7 @@ AiSettingsWidget::AiSettingsWidget(QSettings *settings, QWidget *parent)
     layout->addWidget(separator(), row++, 0, 1, 3);
 
     // Test connection button and status
-    _testButton = new QPushButton("Test Connection", this);
+    _testButton = new QPushButton(tr("Test Connection"), this);
     connect(_testButton, &QPushButton::clicked, this, &AiSettingsWidget::onTestConnection);
     layout->addWidget(_testButton, row, 0, 1, 1);
 
@@ -768,12 +838,23 @@ void AiSettingsWidget::updateMcpStatus() {
     _mcpEnableCheck->blockSignals(false);
 
     if (running) {
-        _mcpStatusLabel->setText(QString("Running on port %1").arg(_mcpServer->port()));
+        _mcpStatusLabel->setText(tr("Running on port %1").arg(_mcpServer->port()));
         _mcpStatusLabel->setStyleSheet("color: green;");
     } else {
-        _mcpStatusLabel->setText("Stopped");
+        _mcpStatusLabel->setText(tr("Stopped"));
         _mcpStatusLabel->setStyleSheet("color: gray;");
     }
+}
+
+void AiSettingsWidget::refillTaskCombo(const QString &selectId) {
+    _taskCombo->clear();
+    //: no task chosen
+    _taskCombo->addItem(tr("None", "task"), QString());
+    const QList<PromptProfile> tasks = PromptProfileStore().tasks();
+    for (const PromptProfile &task : tasks)
+        _taskCombo->addItem(task.name.isEmpty() ? tr("(unnamed)") : task.name, task.id);
+    // A task that was deleted or disabled meanwhile: back to None
+    _taskCombo->setCurrentIndex(qMax(0, _taskCombo->findData(selectId)));
 }
 
 bool AiSettingsWidget::accept() {
@@ -841,6 +922,14 @@ bool AiSettingsWidget::accept() {
     _settings->setValue(AgentStepLimit::enabledKey(), _agentLimitStepsCheck->isChecked());
     _settings->setValue(AgentStepLimit::stepsKey(), _agentMaxStepsSpin->value());
     _settings->setValue("AI/existing_file_save", _existingFileSaveCombo->currentData().toString());
+    // Before the FFXIV box: choosing a task can turn the mode on, and the box on
+    // this page has the last word.
+    {
+        PromptProfileStore profiles;
+        const QString task = _taskCombo->currentData().toString();
+        if (task != profiles.chosenTask().id)
+            profiles.setChosenTask(task);
+    }
     _settings->setValue("AI/ffxiv_mode", _ffxivCheck->isChecked());
     // Automatic keeps the last chosen step in AI/max_token_limit.
     const int tokenLimit = _tokenLimitCombo->currentData().toInt();
@@ -874,13 +963,13 @@ void AiSettingsWidget::onTestConnection() {
         AiClient::providerRequiresKey(provider, _baseUrlEdit->text().trimmed());
     if (keyRequired && key.isEmpty()) {
         _statusLabel->setStyleSheet("color: red;");
-        _statusLabel->setText("Please enter an API key first.");
+        _statusLabel->setText(tr("Please enter an API key first."));
         return;
     }
 
     _testButton->setEnabled(false);
     _statusLabel->setStyleSheet("color: gray;");
-    _statusLabel->setText("Testing connection...");
+    _statusLabel->setText(tr("Testing connection..."));
 
     // Every AiClient setter below PERSISTS into the shared store, and the
     // running client re-reads AI/api_key per request - so a mere test used to
@@ -905,9 +994,9 @@ void AiSettingsWidget::onTestConnection() {
     client->setProvider(provider);
     client->setApiBaseUrl(_baseUrlEdit->text().trimmed());
     client->setApiKey(key);
-    client->setModel(_modelCombo->currentData().toString().isEmpty()
-                      ? _modelCombo->currentText().trimmed()
-                      : _modelCombo->currentData().toString());
+    // currentModelId(): the id, or what the user typed - never the text of
+    // a placeholder entry such as "(enter model name)" (Phase 54, D5).
+    client->setModel(currentModelId());
     connect(client, &AiClient::connectionTestResult, this, &AiSettingsWidget::onTestResult);
     connect(client, &AiClient::connectionTestResult, client, &QObject::deleteLater);
     client->testConnection();
@@ -934,10 +1023,12 @@ void AiSettingsWidget::onToggleKeyVisibility() {
     _keyVisible = !_keyVisible;
     if (_keyVisible) {
         _apiKeyEdit->setEchoMode(QLineEdit::Normal);
-        _toggleKeyButton->setText("Hide");
+        //: button: hide the API key again
+        _toggleKeyButton->setText(tr("Hide"));
     } else {
         _apiKeyEdit->setEchoMode(QLineEdit::Password);
-        _toggleKeyButton->setText("Show");
+        //: button: show the API key in plain text
+        _toggleKeyButton->setText(tr("Show"));
     }
 }
 
@@ -982,6 +1073,11 @@ void AiSettingsWidget::onProviderChanged(int /*index*/) {
     // directly (no signal follows it), so the settle has to happen here.
     updateProviderProfileSelection();
     updatePlanModeUi();
+    // The Hugging Face list is public, so the first visit can load it at once.
+    // Not from the constructor: the page is not shown yet.
+    if (HuggingFace::isProvider(provider) && isVisible()
+        && ModelListCache::models(provider).isEmpty())
+        onRefreshModels();
 }
 
 void AiSettingsWidget::onAuthModeChanged()
@@ -1151,7 +1247,7 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
             _chatGptFetchInFlight = false;
             if (_refreshModelsButton)
                 _refreshModelsButton->setEnabled(true);
-            QString why = result.error;
+            QString why = result.error.display();
             if (why.isEmpty())
                 why = result.reauthRequired
                           ? tr("Your ChatGPT sign-in has expired. Sign in again.")
@@ -1171,13 +1267,11 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
                         _accountCard->refresh();
                     if (!asConnectionTest)
                         return;
-                    QString msg = models.size() == 1
-                                      ? tr("Signed in - 1 model available on your plan.")
-                                      : tr("Signed in - %1 models available on your plan.")
-                                            .arg(models.size());
+                    QString msg = tr("Signed in - %n model(s) available on your plan.", nullptr, int(models.size()));
                     ChatGpt::CredentialProvider *c = ChatGpt::credentials();
                     if (c && !c->hasPlanScope())
-                        msg += tr(" Plan usage is not granted yet - use \"Grant access\" above.");
+                        msg = tr("%1 %2", "two sentences in a row")
+                                  .arg(msg, tr("Plan usage is not granted yet - use \"Grant access\" above."));
                     const QString model = currentModelId();
                     bool listed = model.isEmpty();
                     for (const QJsonValue &v : models) {
@@ -1187,8 +1281,8 @@ void AiSettingsWidget::fetchChatGptModels(bool asConnectionTest)
                         }
                     }
                     if (!listed)
-                        msg += tr(" The selected model \"%1\" is not on your plan's list.")
-                                   .arg(model);
+                        msg = tr("%1 %2", "two sentences in a row")
+                                  .arg(msg, tr("The selected model \"%1\" is not on your plan's list.").arg(model));
                     onTestResult(true, msg);
                 });
         connect(fetcher, &ModelListFetcher::failed, this,
@@ -1246,6 +1340,7 @@ void AiSettingsWidget::applyProviderSwitch(const QString &provider,
         {"openrouter", "https://openrouter.ai/api/v1"},
         {"gemini",     "https://generativelanguage.googleapis.com/v1beta/openai"},
         {"anthropic",  "https://api.anthropic.com/v1"},
+        {HuggingFace::providerId(), HuggingFace::apiBaseUrl()},
         {"ollama",     "http://localhost:11434/v1"},
         // Plan mode: fixed and read-only (the row is hidden). Plan requests
         // are pinned to ChatGpt::apiBaseUrl() in the client regardless.
@@ -1286,7 +1381,7 @@ void AiSettingsWidget::applyProviderSwitch(const QString &provider,
         const QString cur = _baseUrlEdit->text().trimmed();
         if (cur.isEmpty() || defaultUrls.value("openai") == cur ||
             defaultUrls.value("openrouter") == cur || defaultUrls.value("gemini") == cur ||
-            defaultUrls.value("anthropic") == cur)
+            defaultUrls.value("anthropic") == cur || HuggingFace::apiBaseUrl() == cur)
             _baseUrlEdit->setText(defaultUrls.value("ollama"));
         _baseUrlEdit->setReadOnly(false);
     } else {
@@ -1340,19 +1435,17 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
         const bool simpleBlocked = AiClient::streamingBlockedForSession(provider, id, false);
         const bool agentBlocked  = AiClient::streamingBlockedForSession(provider, id, true);
         if (simpleBlocked || agentBlocked) {
-            QString suffix;
             QString tip;
             if (simpleBlocked && agentBlocked) {
-                suffix = tr(" (Simple+Agent)");
+                itemLabel = tr("⚠ %1 (Simple+Agent)").arg(itemLabel);
                 tip = tr("Live streaming failed for this model in both Simple and Agent mode this session. Select it and click Force Streaming to try again.");
             } else if (simpleBlocked) {
-                suffix = tr(" (Simple)");
+                itemLabel = tr("⚠ %1 (Simple)").arg(itemLabel);
                 tip = tr("Live streaming failed in Simple Mode this session. Agent Mode still streams. Select it and click Force Streaming to retry Simple Mode.");
             } else {
-                suffix = tr(" (Agent)");
+                itemLabel = tr("⚠ %1 (Agent)").arg(itemLabel);
                 tip = tr("Live streaming failed in Agent Mode this session. Simple Mode still streams. Select it and click Force Streaming to retry Agent Mode.");
             }
-            itemLabel = tr("⚠ %1%2").arg(itemLabel, suffix);
             _modelCombo->addItem(itemLabel, id);
             _modelCombo->setItemData(_modelCombo->count() - 1, tip, Qt::ToolTipRole);
         } else {
@@ -1415,6 +1508,9 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
         addModel("Claude Sonnet 5.5", "claude-sonnet-5-5");
         addModel("Claude Haiku 5.5", "claude-haiku-5-5");
         addModel("Claude Fable 5.2", "claude-fable-5-2");
+    } else if (HuggingFace::isProvider(provider)) {
+        for (const QString &id : HuggingFace::builtInModels())
+            addModel(id, id);
     } else if (AiProviderIds::isChatGpt(provider)) {
         // Never a built-in list: which models a plan offers comes only from
         // the plan itself (GET /v1/models). An id-less placeholder is an
@@ -1426,7 +1522,7 @@ void AiSettingsWidget::populateModelsForProvider(const QString &provider) {
                  QString());
     } else {
         // Custom provider — no presets, user types the model
-        addModel("(enter model name)", "");
+        addModel(tr("(enter model name)"), "");
     }
     updateStreamingBlockStatus();
 }
@@ -1436,9 +1532,7 @@ void AiSettingsWidget::updateStreamingBlockStatus()
     if (!_forceStreamingButton || !_modelCombo || !_providerCombo)
         return;
     QString provider = currentProviderId();
-    QString model = _modelCombo->currentData().toString();
-    if (model.isEmpty())
-        model = _modelCombo->currentText().trimmed();
+    const QString model = currentModelId(); // never a placeholder's shown text
     const bool simpleBlocked = AiClient::streamingBlockedForSession(provider, model, false);
     const bool agentBlocked  = AiClient::streamingBlockedForSession(provider, model, true);
     const bool blocked = simpleBlocked || agentBlocked;
@@ -1468,12 +1562,12 @@ void AiSettingsWidget::updateTokenLimitHint()
         _tokenLimitHint->setText(tr("Not used with the ChatGPT plan"));
         return;
     }
-    const int ceiling = AiClient::outputTokenCeilingForModel(currentModelId());
+    const int ceiling = AiClient::outputTokenCeilingForModel(currentModelId(), currentProviderId());
     if (ceiling <= 0) {
         _tokenLimitHint->clear();
         return;
     }
-    const QString max = QLocale(QLocale::English).toString(ceiling);
+    const QString max = QLocale().toString(ceiling);
     _tokenLimitHint->setText(_tokenLimitCombo->currentData().toInt() > ceiling
                                  ? tr("This model: up to %1 - used instead").arg(max)
                                  : tr("This model: up to %1").arg(max));
@@ -1482,9 +1576,7 @@ void AiSettingsWidget::updateTokenLimitHint()
 void AiSettingsWidget::onForceStreamingForCurrentModel()
 {
     QString provider = currentProviderId();
-    QString model = _modelCombo->currentData().toString();
-    if (model.isEmpty())
-        model = _modelCombo->currentText().trimmed();
+    const QString model = currentModelId(); // never a placeholder's shown text
     if (model.isEmpty())
         return;
 
@@ -1524,10 +1616,12 @@ void AiSettingsWidget::updateModelsStatusLabel(const QString &provider)
     QString rel;
     if (days <= 0) rel = tr("today");
     else if (days == 1) rel = tr("yesterday");
-    else rel = tr("%1 days ago").arg(days);
-    QString staleHint = ModelListCache::isStale(scope) ? tr(" — refresh recommended") : QString();
-    _modelsStatusLabel->setText(plan ? tr("Models from your ChatGPT plan, updated %1%2").arg(rel, staleHint)
-                                     : tr("Models updated %1%2").arg(rel, staleHint));
+    else rel = tr("%n day(s) ago", nullptr, int(days));
+    const bool stale = ModelListCache::isStale(scope);
+    _modelsStatusLabel->setText(plan ? (stale ? tr("Models from your ChatGPT plan, updated %1 — refresh recommended")
+                                              : tr("Models from your ChatGPT plan, updated %1")).arg(rel)
+                                     : (stale ? tr("Models updated %1 — refresh recommended")
+                                              : tr("Models updated %1")).arg(rel));
 }
 
 void AiSettingsWidget::onRefreshModels()
@@ -1721,9 +1815,13 @@ void AiSettingsWidget::updateKeyFieldHint()
     QString provider = _providerCombo ? currentProviderId() : QString();
     if (provider.isEmpty())
         provider = _lastProvider;
+    if (_huggingFaceHint)
+        _huggingFaceHint->setVisible(HuggingFace::isProvider(provider));
     if (AiProviderIds::isChatGpt(provider)) {
         // Hidden in plan mode; the placeholder only matters if it ever shows.
         _apiKeyEdit->setPlaceholderText(tr("(not used with the ChatGPT plan)"));
+    } else if (HuggingFace::isProvider(provider)) {
+        _apiKeyEdit->setPlaceholderText(QStringLiteral("hf_..."));
     } else if (AiClient::providerRequiresKey(provider, _baseUrlEdit->text().trimmed())) {
         _apiKeyEdit->setPlaceholderText(QStringLiteral("sk-..."));
     } else if (provider == QStringLiteral("ollama")) {
@@ -1965,11 +2063,22 @@ void AiSettingsWidget::updateCreatorShare()
     bool ok = false;
     const ProviderProfileStore::Profile p =
         name.isEmpty() ? ProviderProfileStore::Profile() : ProviderProfileStore::load(name, &ok);
-    const bool eligible = ok && GeneratorAccount::canShare(p.baseUrl);
+    // The plain Hugging Face entry keeps a token of its own that can be shared.
+    const bool plainEntry = name.isEmpty() && HuggingFace::isProvider(currentProviderId());
+    const bool eligible = plainEntry || (ok && GeneratorAccount::canShare(p.baseUrl));
     _creatorShareHint->setVisible(eligible);
     if (!eligible)
         return;
     const QString page = QStringLiteral("<a href=\"midi-models\">%1</a>").arg(tr("MIDI Models"));
+    if (plainEntry) {
+        _creatorShareHint->setText(
+            GeneratorAccount::providerShared()
+                ? tr("The MIDI models (MidiCreator, Song Plan) run on the Spaces with the token entered "
+                     "below - chosen on the %1 page.").arg(page)
+                : tr("The MIDI models (MidiCreator, Song Plan) can run on the Spaces with the token "
+                     "entered below: choose it on the %1 page.").arg(page));
+        return;
+    }
     _creatorShareHint->setText(
         GeneratorAccount::sharedProfile() == name
             ? tr("The MIDI models (MidiCreator, Song Plan) run on the Spaces with this profile's "
@@ -2075,8 +2184,14 @@ void AiSettingsWidget::onSaveProviderProfile()
     QString suggestion = _selectedProviderProfile;
     // The profile this save is an EDIT of, as far as the page can tell.
     const QString editing = suggestion;
-    if (suggestion.isEmpty())
-        suggestion = _providerCombo->currentText();
+    if (suggestion.isEmpty()) {
+        // The suggested name becomes stored data (the profile's name, also
+        // written into .midipilot.json presets): the fixed entry's English
+        // name, not its shown label (Phase 54, D5).
+        suggestion = fixedProviderName(_providerCombo->currentData().toString());
+        if (suggestion.isEmpty())
+            suggestion = _providerCombo->currentText(); // a profile entry: its own name
+    }
 
     bool ok = false;
     QString name = QInputDialog::getText(
@@ -2288,10 +2403,10 @@ void AiSettingsWidget::onEditSystemPrompts()
 
     // Update status indicator after dialog closes
     if (EditorContext::hasCustomPrompts()) {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f Custom"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8f ") + tr("Custom", "system prompts: customised"));
         _promptsStatusLabel->setStyleSheet("color: green;");
     } else {
-        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b Default"));
+        _promptsStatusLabel->setText(QString::fromUtf8("\xe2\x97\x8b ") + tr("Default", "system prompts: the built-in ones"));
         _promptsStatusLabel->setStyleSheet("color: gray;");
     }
 }

@@ -147,32 +147,34 @@ QList<MidiEvent *> snapshotChannel(MidiChannel *channel) {
 
 } // namespace
 
-QString TempoConversionService::scopeModeConflict(
+UiText TempoConversionService::scopeModeConflict(
     const TempoConversionOptions &options) {
     if (options.scope == TempoConversionScope::WholeProject) {
-        return QString();
+        return UiText();
     }
     if (options.tempoMode == TempoConversionTempoMode::EventsOnly) {
-        return QString();
+        return UiText();
     }
     // ReplaceFixed inserts a fixed tempo at tick 0 (and drops the old map);
     // ScaleTempoMap rewrites the stored BPMs and moves the tempo events. Both
     // touch the ONE map that every channel and track is played back through,
     // so doing it from a partial scope silently retimes the rest of the file.
-    return QStringLiteral(
+    // the option by the dialog's own label, in the dialog's language (I18N-079)
+    return UiText::translate("TempoConversionService",
         "The tempo map is shared, so changing it from a partial scope would retime "
-        "everything outside the scope. Use \"Scale events only\" for partial scopes.");
+        "everything outside the scope. Use \"%1\" for partial scopes.")
+        .arg(UiText::translate("TempoConversionDialog", "Scale events only (leave tempo map untouched)"));
 }
 
 TempoConversionResult TempoConversionService::preview(
     MidiFile *file, const TempoConversionOptions &options) {
     TempoConversionResult result;
     if (!file) {
-        result.error = QStringLiteral("No file loaded.");
+        result.error = UiText::translate("TempoConversionService", "No file loaded.");
         return result;
     }
     if (options.sourceBpm <= kBpmEpsilon || options.targetBpm <= kBpmEpsilon) {
-        result.error = QStringLiteral("Source and target BPM must be > 0.");
+        result.error = UiText::translate("TempoConversionService", "Source and target BPM must be > 0.");
         return result;
     }
     // Refuse what the tempo map cannot express: the ticks would be scaled by the
@@ -181,10 +183,10 @@ TempoConversionResult TempoConversionService::preview(
     // enforces this range; callers without a UI (the AI/MCP tool) did not.
     if (options.sourceBpm < kBpmMin || options.sourceBpm > kBpmMax
         || options.targetBpm < kBpmMin || options.targetBpm > kBpmMax) {
-        result.error = QStringLiteral("Source and target BPM must be between 1 and 999.");
+        result.error = UiText::translate("TempoConversionService", "Source and target BPM must be between 1 and 999.");
         return result;
     }
-    const QString conflict = scopeModeConflict(options);
+    const UiText conflict = scopeModeConflict(options);
     if (!conflict.isEmpty()) {
         result.error = conflict;
         return result;
@@ -202,7 +204,7 @@ TempoConversionResult TempoConversionService::preview(
     result.oldDurationMs = file->msOfTick(file->endTick());
 
     if (qFuzzyCompare(scale, 1.0)) {
-        result.warning = QStringLiteral(
+        result.warning = UiText::translate("TempoConversionService",
             "Source and target BPM are identical — nothing to convert.");
         result.newDurationMs = result.oldDurationMs;
         result.ok = true;
@@ -264,7 +266,7 @@ TempoConversionResult TempoConversionService::preview(
     // down to one: past INT_MAX that wraps to a negative position instead of
     // simply being far away, so refuse the conversion rather than corrupt it.
     if (maxNewTick > static_cast<qint64>(std::numeric_limits<int>::max())) {
-        result.error = QStringLiteral(
+        result.error = UiText::translate("TempoConversionService",
             "The scaled tick positions would leave the representable range. "
             "Use a smaller target BPM.");
         return result;
@@ -296,16 +298,15 @@ TempoConversionResult TempoConversionService::preview(
     // Report the substitutions instead of quietly delivering something else than
     // the requested conversion.
     if (!qFuzzyCompare(effectiveTargetBpm, options.targetBpm)) {
-        result.warning = QStringLiteral(
+        result.warning = UiText::translate("TempoConversionService",
             "The tempo map stores whole BPM values: converting to %1 BPM "
             "instead of %2.")
                              .arg(storableBpm(options.targetBpm))
-                             .arg(options.targetBpm, 0, 'f', 2);
+                             .arg(options.targetBpm, 'f', 2);
     } else if (clampedTempoEvents > 0) {
-        result.warning = QStringLiteral(
-            "%1 tempo event(s) would scale beyond the 1-999 BPM range and are "
-            "clamped, so those passages do NOT keep their duration.")
-                             .arg(clampedTempoEvents);
+        result.warning = UiText::translate("TempoConversionService",
+            "%n tempo event(s) would scale beyond the 1-999 BPM range and are "
+            "clamped, so those passages do NOT keep their duration.", nullptr, int(clampedTempoEvents));
     }
     result.ok = true;
     return result;
@@ -328,11 +329,11 @@ TempoConversionResult TempoConversionService::convert(
     Protocol *protocol = file->protocol();
     // The caller may own the label (the AI/MCP tool does, so the action names
     // the actor); otherwise the service names itself.
-    const QString actionLabel =
+    const UiText actionLabel =
         options.actionLabel.isEmpty()
-            ? QStringLiteral("Convert tempo (preserve duration): %1 \xE2\x86\x92 %2 BPM")
-                  .arg(options.sourceBpm, 0, 'f', 2)
-                  .arg(options.targetBpm, 0, 'f', 2)
+            ? UiText::translate("TempoConversionService", "Convert tempo (preserve duration): %1 \xE2\x86\x92 %2 BPM")
+                  .arg(options.sourceBpm, 'f', 2)
+                  .arg(options.targetBpm, 'f', 2)
             : options.actionLabel;
     protocol->startNewAction(actionLabel);
 

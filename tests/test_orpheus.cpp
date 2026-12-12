@@ -36,6 +36,8 @@
 #include <cmath>
 #include <vector>
 
+#include "support/ScramblingTranslator.h"
+
 #include "../src/generator/GeneratedSplice.h"
 #include "../src/generator/MidiSnippet.h"
 #include "../src/generator/OrpheusBackend.h"
@@ -163,7 +165,7 @@ private slots:
 
     void read_msThroughTheTempoMap() {
         const OrpheusConvert::Song s = OrpheusConvert::read(prompt());
-        QVERIFY2(s.ok, qPrintable(s.error));
+        QVERIFY2(s.ok, qPrintable(s.error.english()));
         QCOMPARE(s.tpq, 480);
         QCOMPARE(s.channels, QList<int>({0, 2, 9}));
         QCOMPARE(s.silentChannels, QList<int>({2, 9}));
@@ -268,7 +270,7 @@ private slots:
                                               newNote(3400, OrpheusConvert::kDrums, 36, 100),
                                               newNote(3600, 73, 81, 200)});  // a flute the prompt lacks
         const OrpheusConvert::Converted c = OrpheusConvert::continuation(sent, orig, out);
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         QCOMPARE(c.newNotes, 4);
         QCOMPARE(c.droppedLeadIn, 1);
         const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
@@ -328,7 +330,7 @@ private slots:
         fresh << newNote(3200.0 + 50.0, 34, 45, 40); // a thirty-second after the downbeat
         const OrpheusConvert::Converted c =
             OrpheusConvert::continuation(sent, orig, orpheusOutput(sent, 3200.0, fresh));
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
         QList<qint64> acc;
         for (const Note &n : notesOfChannel(r, 0)) {
@@ -454,7 +456,7 @@ private slots:
         const QByteArray out = orpheusOutput(s, 0.0, {newNote(1700, 21, 69), newNote(1900, 34, 38, 300),
                                                       newNote(1900, OrpheusConvert::kDrums, 38, 50)});
         const OrpheusConvert::Converted c = OrpheusConvert::composition(seed, out);
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         QCOMPARE(c.newNotes, 3);
         QCOMPARE(c.droppedLeadIn, 1); // the stray note
         const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
@@ -474,7 +476,7 @@ private slots:
         const QByteArray out = orpheusOutput(s, 0.0, {newNote(1000, 21, 64), newNote(1800, 21, 67),
                                                       newNote(2000, 21, 72)});
         const OrpheusConvert::Converted c = OrpheusConvert::composition(seed, out);
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
         QCOMPARE(r.notes.size(), 2);
         QCOMPARE(r.notes.at(0).tick, qint64(240)); // 200 ms after the downbeat = an eighth
@@ -587,7 +589,7 @@ private slots:
                                              {newNote(3207, 21, 74, 100), newNote(3230, 21, 74, 100),
                                               newNote(3400, 21, 76, 600), newNote(3600, 21, 76, 100)});
         const OrpheusConvert::Converted c = OrpheusConvert::continuation(sent, orig, out);
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         QCOMPARE(c.newNotes, 3);
         QList<Note> fresh;
         for (const Note &n : notesOfChannel(OrpheusConvert::read(c.smf), 0))
@@ -635,7 +637,7 @@ private slots:
         const QByteArray out =
             orpheusOutput(heard, 2400.0, {newNote(6780, 21, 74, 150), newNote(7080, 34, 38, 300)});
         const OrpheusConvert::Converted c = OrpheusConvert::continuation(sent, orig, out);
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         QCOMPARE(c.newNotes, 2);  // the join notes are not among them
         const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
         const QList<Note> accordion = notesOfChannel(r, 0);
@@ -670,7 +672,7 @@ private slots:
         const QByteArray out =
             orpheusOutput(sent, 8000.0, {newNote(4500, 21, 74, 200), newNote(5000, 21, 76, 200)});
         const OrpheusConvert::Converted c = OrpheusConvert::continuation(sent, orig, out);
-        QVERIFY2(c.ok, qPrintable(c.error));
+        QVERIFY2(c.ok, qPrintable(c.error.english()));
         QCOMPARE(c.newNotes, 2);
         const OrpheusConvert::Song r = OrpheusConvert::read(c.smf);
         QCOMPARE(r.tempos.size(), 2);  // the prompt's tempo map, both tempos
@@ -731,7 +733,7 @@ private slots:
         };
         // three States, then per variant audio, plot and the MIDI file
         const OrpheusBackend::Schema s = OrpheusBackend::parseSchema(config(QJsonArray{2, 18, 19, 30, 31, 32, 33, 34, 35}));
-        QVERIFY2(s.valid, qPrintable(s.error));
+        QVERIFY2(s.valid, qPrintable(s.error.english()));
         QCOMPARE(s.fileOutputs, QList<int>({5, 8}));
         const QJsonArray answer{QJsonValue(), QJsonValue(), QJsonValue(),
                                 QJsonObject{{"path", "a.wav"}}, QJsonObject{{"path", "a.png"}}, QJsonObject{{"path", "a.mid"}},
@@ -744,7 +746,16 @@ private slots:
         // a Space that returns no MIDI file any more is refused with a reason
         const OrpheusBackend::Schema changed = OrpheusBackend::parseSchema(config(QJsonArray{2, 18, 19, 30, 31}));
         QVERIFY(!changed.valid);
-        QVERIFY(changed.error.contains(QStringLiteral("no MIDI files")));
+        QVERIFY(changed.error.english().contains(QStringLiteral("no MIDI files")));
+
+        // Phase 54: the reason is the AI's tool error (English) and the tab's
+        // status line (translated); the schema is refused either way
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        const OrpheusBackend::Schema again = OrpheusBackend::parseSchema(config(QJsonArray{2, 18, 19, 30, 31}));
+        QVERIFY(!again.valid);
+        QCOMPARE(again.error.english(), changed.error.english());
+        QVERIFY2(!again.error.display().contains(QStringLiteral("no MIDI files")), qPrintable(again.error.display()));
     }
 
     void repitch_planAndFile() {
@@ -837,7 +848,7 @@ private slots:
             return QJsonObject{{"api_prefix", "/gradio_api"}, {"components", components}, {"dependencies", deps}};
         };
         const OrpheusBackend::Schema huge = OrpheusBackend::parseSchema(config(1e30, 1e30));
-        QVERIFY2(huge.valid, qPrintable(huge.error));
+        QVERIFY2(huge.valid, qPrintable(huge.error.english()));
         QCOMPARE(huge.maxPromptTokens, 6656);
         QCOMPARE(huge.maxGenerateTokens, 1024);
         const OrpheusBackend::Schema tiny = OrpheusBackend::parseSchema(config(0, 4));
@@ -877,7 +888,7 @@ private slots:
                         {"inputs", QJsonArray{10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 2, 21}}}};
         const QJsonObject config{{"api_prefix", "/gradio_api"}, {"components", components}, {"dependencies", deps}};
         const OrpheusBackend::Schema s = OrpheusBackend::parseSchema(config);
-        QVERIFY2(s.valid, qPrintable(s.error));
+        QVERIFY2(s.valid, qPrintable(s.error.english()));
         QCOMPARE(s.fnSetModel, 3);
         QCOMPARE(s.fnGenerate, 4);
         QCOMPARE(s.models, QStringList({"Medium Base Model", "Large Base Model", "Large Fine-Tuned Model"}));
@@ -904,7 +915,7 @@ private slots:
         broken["dependencies"] = d2;
         const OrpheusBackend::Schema b = OrpheusBackend::parseSchema(broken);
         QVERIFY(!b.valid);
-        QVERIFY(b.error.contains("13"));
+        QVERIFY(b.error.english().contains("13"));
     }
 
     // What one run reads and writes. A run on this PC is limited by the
@@ -944,7 +955,7 @@ private slots:
         // more asked for than one run writes: said, with the number that fits
         QVERIFY(OrpheusBackend::shortRunNote(100, 1024).isEmpty());
         QVERIFY(OrpheusBackend::shortRunNote(465, 1024).isEmpty());
-        const QString note = OrpheusBackend::shortRunNote(1000, 1024);
+        const QString note = OrpheusBackend::shortRunNote(1000, 1024).english();
         QVERIFY2(note.contains("465") && note.contains("1000"), qPrintable(note));
     }
 
@@ -985,7 +996,7 @@ private slots:
         tracks.append(t);
         const QByteArray smf = MidiSnippet::writeSmf(480, tracks);
         const OrpheusConvert::Song song = OrpheusConvert::read(smf);
-        QVERIFY2(song.ok, qPrintable(song.error));
+        QVERIFY2(song.ok, qPrintable(song.error.english()));
         const OrpheusTokenizer::Tokenized tokens = OrpheusTokenizer::tokenize(smf);
         QVERIFY(tokens.ok);
         const int all = int(tokens.tokens.size());

@@ -1,6 +1,7 @@
 #include "Appearance.h"
 
 #include "../AppPaths.h"
+#include <QCoreApplication>
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QTimer>
@@ -677,18 +678,19 @@ void Appearance::forceResetAllColors() {
 }
 
 QString Appearance::colorPresetName(ColorPreset preset) {
+    // The shown name - display only: the combo box and the setting use the index.
     switch (preset) {
-    case PresetDefault:  return "Default";
-    case PresetRainbow:  return "Rainbow";
-    case PresetNeon:     return "Neon";
-    case PresetFire:     return "Fire";
-    case PresetOcean:    return "Ocean";
-    case PresetPastel:   return "Pastel";
-    case PresetSakura:   return "Sakura";
-    case PresetAmoled:   return "AMOLED";
-    case PresetMaterial: return "Emerald";
-    case PresetPunk:     return "Punk";
-    default:             return "Unknown";
+    case PresetDefault:  return QCoreApplication::translate("Appearance", "Default", "colour preset");
+    case PresetRainbow:  return QCoreApplication::translate("Appearance", "Rainbow", "colour preset");
+    case PresetNeon:     return QCoreApplication::translate("Appearance", "Neon", "colour preset");
+    case PresetFire:     return QCoreApplication::translate("Appearance", "Fire", "colour preset");
+    case PresetOcean:    return QCoreApplication::translate("Appearance", "Ocean", "colour preset");
+    case PresetPastel:   return QCoreApplication::translate("Appearance", "Pastel", "colour preset");
+    case PresetSakura:   return QCoreApplication::translate("Appearance", "Sakura", "colour preset");
+    case PresetAmoled:   return QCoreApplication::translate("Appearance", "AMOLED", "colour preset");
+    case PresetMaterial: return QCoreApplication::translate("Appearance", "Emerald", "colour preset");
+    case PresetPunk:     return QCoreApplication::translate("Appearance", "Punk", "colour preset");
+    default:             return QCoreApplication::translate("Appearance", "Unknown", "colour preset");
     }
 }
 

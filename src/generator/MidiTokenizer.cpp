@@ -892,13 +892,13 @@ int composeKey(const QString &keyIn) {
 }
 
 Rows composePrompt(const QVector<int> &programs, int drumKit, int bpm, const QString &meter,
-                   const QString &key, QVector<int> *channels, QStringList *unexpressed) {
+                   const QString &key, QVector<int> *channels, Unexpressed *unexpressed) {
     Rows rows;
     Row row;
     row.fill(kPad);
     row[0] = kBos;
     rows << row;
-    if (unexpressed) unexpressed->clear();
+    if (unexpressed) *unexpressed = Unexpressed();
     const QString m = meter.trimmed();
     if (!m.isEmpty()) {
         const int nn = m.section(QLatin1Char('/'), 0, 0).toInt();
@@ -907,13 +907,13 @@ Rows composePrompt(const QVector<int> &programs, int drumKit, int bpm, const QSt
         if (m.contains(QLatin1Char('/')) && dd > 0 && eventRow(Type::TimeSignature, {0, 0, 0, nn - 1, dd - 1}, &row))
             rows << row;
         else if (unexpressed)
-            *unexpressed << QStringLiteral("the meter \"%1\"").arg(m);
+            unexpressed->meter = m;
     }
     if (!key.trimmed().isEmpty()) {
         const int i = composeKey(key);
         if (i >= 0 && eventRow(Type::KeySignature, {0, 0, 0, i / 2 - 7 + 7, i % 2}, &row)) rows << row;
         else if (unexpressed)
-            *unexpressed << QStringLiteral("the key \"%1\"").arg(key.trimmed());
+            unexpressed->key = key.trimmed();
     }
     if (bpm != 0 && eventRow(Type::SetTempo, {0, 0, 0, bpm}, &row)) rows << row;
     QVector<QPair<int, int>> patches;  // channel, program (insertion order)

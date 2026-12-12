@@ -1,0 +1,322 @@
+{
+  "language": "zh_CN",
+  "page": "split-channels.html",
+  "segments": [
+    {
+      "source": "Split Channels to Tracks | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "The <b>Split Channels to Tracks</b> tool converts a single-track multi-channel MIDI file (Format&nbsp;0) into one track per channel (Format&nbsp;1 style). This is essential for working with GM MIDI files downloaded from the internet, where all instruments are crammed into a single track - making it impossible to hide, solo, recolor, or edit individual instrument parts.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Split Channels to Tracks": [
+          "将通道拆分为轨道",
+          "将通道拆分到轨道"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/channel_split_28.png\" alt=\"Split\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; Split Channels to Tracks</b> &nbsp;|&nbsp; Shortcut: <b>Ctrl+Shift+E</b>",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "工具"
+        ],
+        "Split Channels to Tracks": [
+          "将通道拆分为轨道",
+          "将通道拆分到轨道"
+        ]
+      }
+    },
+    {
+      "source": "Select the source track (the current edit track), then run the tool. It scans all 16 MIDI channels, identifies which channels have events on that track, and creates a separate track for each active channel. Track names are automatically derived from GM Program Change events.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Analyze",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Scans channels 0-15 for events on the source track. Counts notes and reads the first Program Change to identify the instrument.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Preview",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Shows a dialog with a table of all active channels, their program numbers, GM instrument names, and note counts.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Split",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Creates a new track for each channel and moves all events from the source track to their corresponding channel track.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "4&#xFE0F;&#x20E3; Clean up",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Optionally removes the now-empty source track. The entire operation is a single undo action (Ctrl+Z).",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The Split Dialog",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Split Channels to Tracks dialog",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Split Channels dialog showing a preview of all active channels with instrument names",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The dialog shows:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Channel</b> - MIDI channel number (0-15)",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Channel": [
+          "通道"
+        ]
+      }
+    },
+    {
+      "source": "<b>Program</b> - GM program number, or \"Drums\" for channel 9",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Program": [
+          "音色"
+        ]
+      }
+    },
+    {
+      "source": "<b>Track Name</b> - Auto-detected instrument name from the GM program table",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Track Name": [
+          "轨道名称"
+        ]
+      }
+    },
+    {
+      "source": "<b>Notes</b> - Number of note events on that channel",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Notes": [
+          "音符",
+          "音符数"
+        ]
+      }
+    },
+    {
+      "source": "Options",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "Default",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Keep Channel 9 (Drums) on original track",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Keep Channel 9 (Drums) on original track": [
+          "在原始轨道上保留通道 9（鼓）"
+        ]
+      }
+    },
+    {
+      "source": "Unchecked",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "When checked, drum events stay on the source track instead of getting their own track. Useful if you want to keep drums with meta events.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Remove empty source track after split",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Remove empty source track after split": [
+          "拆分后移除空的来源轨道"
+        ]
+      }
+    },
+    {
+      "source": "Checked",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Deletes the original track if no events remain on it after the split. Source tracks with meta events (tempo, time signature) are preserved automatically.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Insert after source track",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Insert after source track": [
+          "插入到来源轨道之后"
+        ]
+      }
+    },
+    {
+      "source": "Selected",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "New tracks are inserted immediately after the source track in the track list.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Insert at end of track list",
+      "translation": "",
+      "context": "td>b",
+      "hints": {
+        "Insert at end of track list": [
+          "插入到轨道列表末尾"
+        ]
+      }
+    },
+    {
+      "source": "New tracks are appended at the bottom of the track list.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Result",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Split Channels in action",
+      "translation": "",
+      "context": "attr:aria-label video, attr:alt img"
+    },
+    {
+      "source": "Splitting a single-track GM file into separate instrument tracks",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "After splitting, each instrument gets its own track with a descriptive name (e.g., \"Synth Bass 1\", \"Vibraphone\", \"Drums\"). You can now hide, solo, mute, recolor, and edit each instrument independently.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Automatic Track Naming",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Track names are determined automatically based on:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Channel",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Naming Strategy",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Channel 9",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Always named <b>\"Drums\"</b>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Channels with Program Change",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Named using the <b>GM instrument table</b> (e.g., program 38 &rarr; \"Synth Bass 1\")",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Channels without Program Change",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Named <b>\"Channel N\"</b> (fallback)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<b>Undo:</b> The entire split is a single undo action - press <b>Ctrl+Z</b> to revert everything.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Source track selection:</b> The tool operates on the <b>current edit track</b> (shown in the \"Add new events to...\" dropdown at the bottom of the editor).",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Multiple tracks:</b> If your file already has multiple tracks, run the tool on each one separately.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Meta events:</b> Tempo and time signature events live on the meta channel - the source track is preserved if it still contains meta events, even with \"Remove empty source track\" checked.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Works great with Fix X|V:</b> After splitting, you can use <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> to set up the FFXIV channel mapping for each track.",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

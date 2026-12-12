@@ -9,6 +9,7 @@
 #include <QDateTime>
 
 #include "../ai/ChatAttachments.h" // Phase 52: pending attachments (Qt Core only)
+#include "../ai/AiError.h"
 
 class QSplitter;
 class QMimeData;
@@ -263,14 +264,14 @@ signals:
 private slots:
     void onSendMessage();
     void onResponseReceived(const QString &content, const QJsonObject &fullResponse);
-    void onErrorOccurred(const QString &errorMessage);
+    void onErrorOccurred(const AiError &error);
     void onSettingsClicked();
     void onModeChanged(int index);
-    void onAgentStepStarted(int step, const QString &toolName);
+    void onAgentStepStarted(int step, const UiText &stepLabel);
     void onAgentStepCompleted(int step, const QString &toolName, const QJsonObject &result);
-    void onAgentStepsPlanned(int firstStep, const QStringList &toolNames);
-    void onAgentFinished(const QString &finalMessage);
-    void onAgentError(const QString &error);
+    void onAgentStepsPlanned(int firstStep, const QList<UiText> &labels);
+    void onAgentFinished(const UiText &finalMessage);
+    void onAgentError(const AiError &agentError);
     void onAgentStepLimitReached(int currentStep, int maxSteps);
     void onModelComboChanged(int index);
     void onProviderComboChanged(int index);
@@ -571,6 +572,11 @@ private:
     QPushButton *_sendButton;
     QPushButton *_stopButton;
     QComboBox *_modeCombo;
+    /// Phase 56: the task profile chosen for the whole editor. The item data
+    /// is the profile's id; "" is None.
+    QComboBox *_taskCombo = nullptr;
+    void refillTaskCombo();
+    void onTaskActivated(int index);
     QLabel *_tokenLabel;
 
     // Phase 52: attachments of the message being composed. The chip row sits
@@ -664,10 +670,14 @@ private:
     QString _turnProvider;
     QString _turnModel;
     void resetTurnState();
+    /** \brief Ends the thoughts of an answer or run: the spinner stops, the
+     *  text stays in the chat and the next one gets its own label. */
+    void endThought();
     void finalizeTurn(const QString &finalText, const QString &status);
     /// After a provider refused a message: takes the picture and file parts
     /// out of the last user message, so later messages are not refused too.
-    void dropRefusedAttachments(const QString &error);
+    /// Decided on the HTTP status the error reports, never on its sentence.
+    void dropRefusedAttachments(const AiError &error);
     void scheduleSave();
     void doSaveConversation();
     void showHistoryMenu();

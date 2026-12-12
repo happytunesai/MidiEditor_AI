@@ -1,0 +1,326 @@
+{
+  "language": "fr",
+  "page": "midi-overview.html",
+  "segments": [
+    {
+      "source": "MIDI Overview - MidiEditor AI Manual",
+      "translation": "Aperçu du MIDI - Manuel de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "🎼 Primer",
+      "translation": "🎼 Notions de base",
+      "context": "div>span"
+    },
+    {
+      "source": "MIDI - A Short Overview",
+      "translation": "Le MIDI en bref",
+      "context": "h2"
+    },
+    {
+      "source": "<b>MIDI</b> (Musical Instrument Digital Interface) is a digital protocol for describing <i>performances</i> - not audio. Instead of recorded sound, a MIDI file stores a timeline of compact <i>events</i> like &ldquo;press note&nbsp;60 with velocity&nbsp;100 on channel&nbsp;1&rdquo;. Any synthesizer that follows the spec - software or hardware - can then play the same file with a completely different sound.",
+      "translation": "Le <b>MIDI</b> (Musical Instrument Digital Interface) est un protocole numérique qui décrit des <i>interprétations</i> - pas de l'audio. Au lieu d'un son enregistré, un fichier MIDI stocke une chronologie d'<i>événements</i> compacts comme «&nbsp;appuyer sur la note&nbsp;60 avec une vélocité de&nbsp;100 sur le canal&nbsp;1&nbsp;». Tout synthétiseur qui respecte la spécification - logiciel ou matériel - peut alors jouer le même fichier avec un son complètement différent.",
+      "context": "p"
+    },
+    {
+      "source": "MIDI editors like this one let you <b>record, view, and reshape</b> those events directly. Below is the bare minimum vocabulary you need to feel comfortable in the editor; for the full normative spec head over to <a href=\"https://midi.org/\" target=\"_blank\" rel=\"noopener noreferrer\">midi.org</a>.",
+      "translation": "Les éditeurs MIDI comme celui-ci vous permettent d'<b>enregistrer, d'afficher et de remodeler</b> directement ces événements. Voici le vocabulaire minimal pour être à l'aise dans l'éditeur&nbsp;; pour la spécification normative complète, rendez-vous sur <a href=\"https://midi.org/\" target=\"_blank\" rel=\"noopener noreferrer\">midi.org</a>.",
+      "context": "p"
+    },
+    {
+      "source": "Notes (C-1…G9)",
+      "translation": "Notes (C-1…G9)",
+      "context": "div>span"
+    },
+    {
+      "source": "Velocities",
+      "translation": "Vélocités",
+      "context": "div>span"
+    },
+    {
+      "source": "GM Programs",
+      "translation": "Programmes GM",
+      "context": "div>span"
+    },
+    {
+      "source": "Drum channel",
+      "translation": "Canal de batterie",
+      "context": "div>span"
+    },
+    {
+      "source": "Tracks &amp; Channels",
+      "translation": "Pistes et canaux",
+      "context": "h3"
+    },
+    {
+      "source": "A MIDI file groups events into <b>tracks</b> - logical lanes that usually map to one instrument or section (lead, bass, strings, drums…). Tracks are an editing convenience; the playback engine only cares about <b>channels</b>.",
+      "translation": "Un fichier MIDI regroupe les événements en <b>pistes</b> - des bandes logiques qui correspondent en général à un instrument ou à une section (lead, basse, cordes, batterie…). Les pistes sont un confort d'édition&nbsp;; le moteur de lecture ne s'occupe que des <b>canaux</b>.",
+      "context": "p"
+    },
+    {
+      "source": "There are <b>16 MIDI channels</b> per port, each carrying its own sound (set by a <i>Program Change</i>). By long-standing General MIDI convention, <b>channel&nbsp;10</b> is reserved for percussion - every note number on that channel maps to a different drum hit instead of a pitch. A single track can route different events to different channels (handy for split string sections, layered pads, or splitting a guitar into palm-mute and clean voices).",
+      "translation": "Il y a <b>16 canaux MIDI</b> par port, chacun portant son propre son (défini par un <i>changement de programme</i>). Selon la convention General MIDI établie de longue date, le <b>canal&nbsp;10</b> est réservé aux percussions - chaque numéro de note de ce canal correspond à un coup de batterie différent et non à une hauteur. Une même piste peut envoyer des événements différents vers des canaux différents (pratique pour des sections de cordes séparées, des nappes superposées ou pour répartir une guitare en voix étouffées et claires).",
+      "context": "p"
+    },
+    {
+      "source": "🎚️ Track",
+      "translation": "🎚️ Piste",
+      "context": "h4"
+    },
+    {
+      "source": "Editor-side grouping. Used for color-coding, mute/solo, and visual layout. Has no effect on what the synth plays.",
+      "translation": "Regroupement côté éditeur. Sert au code couleur, à la sourdine et au solo, et à la disposition visuelle. N'a aucun effet sur ce que joue le synthétiseur.",
+      "context": "p"
+    },
+    {
+      "source": "📡 Channel",
+      "translation": "📡 Canal",
+      "context": "h4"
+    },
+    {
+      "source": "Playback-side address (1-16). Determines which voice / patch produces the sound and is what the synthesizer actually receives.",
+      "translation": "Adresse côté lecture (1-16). Détermine quelle voix ou quel son produit le son, et c'est ce que le synthétiseur reçoit réellement.",
+      "context": "p"
+    },
+    {
+      "source": "MIDI Events",
+      "translation": "Événements MIDI",
+      "context": "h3"
+    },
+    {
+      "source": "Everything in a MIDI file is an event with a tick-accurate timestamp. The editor surfaces these in the event list, the matrix, and the various tool dialogs. Below are the ones you'll meet most often.",
+      "translation": "Tout ce qui se trouve dans un fichier MIDI est un événement horodaté au tick près. L'éditeur les présente dans la liste des événements, la matrice et les différentes boîtes de dialogue d'outils. Voici ceux que vous rencontrerez le plus souvent.",
+      "context": "p"
+    },
+    {
+      "source": "Note On / Off",
+      "translation": "Note On / Off",
+      "context": "div"
+    },
+    {
+      "source": "key 0-127 · vel 0-127",
+      "translation": "touche 0-127 · vél. 0-127",
+      "context": "div"
+    },
+    {
+      "source": "The pair that defines a played note. <b>Note On</b> with velocity > 0 starts the sound; <b>Note Off</b> (or Note On with velocity 0) ends it.",
+      "translation": "La paire qui définit une note jouée. Un <b>Note On</b> avec une vélocité > 0 démarre le son&nbsp;; un <b>Note Off</b> (ou un Note On avec une vélocité de 0) l'arrête.",
+      "context": "p"
+    },
+    {
+      "source": "Drum notes (Ch 10)",
+      "translation": "Notes de batterie (Can. 10)",
+      "context": "div"
+    },
+    {
+      "source": "key = drum hit",
+      "translation": "touche = coup de batterie",
+      "context": "div"
+    },
+    {
+      "source": "On channel&nbsp;10 the note number selects a drum (kick, snare, hi-hat…) rather than a pitch. The General MIDI drum map is the de-facto standard.",
+      "translation": "Sur le canal&nbsp;10, le numéro de note choisit un élément de batterie (grosse caisse, caisse claire, charley…) et non une hauteur. La table de batterie General MIDI est le standard de fait.",
+      "context": "p"
+    },
+    {
+      "source": "Tempo Change",
+      "translation": "Changement de tempo",
+      "context": "div"
+    },
+    {
+      "source": "BPM (μs / quarter)",
+      "translation": "BPM (µs / noire)",
+      "context": "div"
+    },
+    {
+      "source": "Sets the playback tempo at a given tick. Multiple tempo events can be used to script accelerandos, ritardandos and fermatas.",
+      "translation": "Définit le tempo de lecture à un tick donné. Plusieurs événements de tempo permettent de scripter des accelerandos, des ritardandos et des points d'orgue.",
+      "context": "p"
+    },
+    {
+      "source": "Time Signature",
+      "translation": "Signature rythmique",
+      "context": "div"
+    },
+    {
+      "source": "numer / denom",
+      "translation": "numér. / dénom.",
+      "context": "div"
+    },
+    {
+      "source": "Defines the meter - e.g. 4/4, 3/4, 7/8. Drives the bar grid in the editor and any quantize / strum tools that need beat alignment.",
+      "translation": "Définit la mesure - par exemple 4/4, 3/4, 7/8. Pilote la grille de mesures de l'éditeur et tous les outils de quantification ou de strum qui ont besoin d'un alignement sur les temps.",
+      "context": "p"
+    },
+    {
+      "source": "Key Signature",
+      "translation": "Armure",
+      "context": "div"
+    },
+    {
+      "source": "sharps/flats · maj/min",
+      "translation": "dièses/bémols · maj/min",
+      "context": "div"
+    },
+    {
+      "source": "Marks the song's tonal centre. Used for transpose helpers and any AI prompt that needs to reason about scale-aware edits.",
+      "translation": "Marque le centre tonal du morceau. Utilisée par les aides de transposition et par tout prompt d'IA qui doit raisonner sur des modifications tenant compte de la gamme.",
+      "context": "p"
+    },
+    {
+      "source": "Program Change",
+      "translation": "Changement de programme",
+      "context": "div"
+    },
+    {
+      "source": "0-127 (GM patch)",
+      "translation": "0-127 (son GM)",
+      "context": "div"
+    },
+    {
+      "source": "Switches the instrument assigned to a channel - &ldquo;Acoustic Grand Piano&rdquo;, &ldquo;Church Organ&rdquo;, &ldquo;Distortion Guitar&rdquo;, etc.",
+      "translation": "Change l'instrument affecté à un canal - «&nbsp;Piano à queue acoustique&nbsp;», «&nbsp;Orgue d'église&nbsp;», «&nbsp;Guitare distordue&nbsp;», etc.",
+      "context": "p"
+    },
+    {
+      "source": "Control Change (CC)",
+      "translation": "Control Change (CC)",
+      "context": "div"
+    },
+    {
+      "source": "128 controllers · 0-127",
+      "translation": "128 contrôleurs · 0-127",
+      "context": "div"
+    },
+    {
+      "source": "Per-channel automation: volume (CC&nbsp;7), pan (CC&nbsp;10), modulation (CC&nbsp;1), sustain pedal (CC&nbsp;64) and many more.",
+      "translation": "Automation par canal&nbsp;: volume (CC&nbsp;7), panoramique (CC&nbsp;10), modulation (CC&nbsp;1), pédale de sustain (CC&nbsp;64) et bien d'autres.",
+      "context": "p"
+    },
+    {
+      "source": "Pitch Bend",
+      "translation": "Pitch Bend",
+      "context": "div"
+    },
+    {
+      "source": "14-bit · ±2 semitones default",
+      "translation": "14 bits · ±2 demi-tons par défaut",
+      "context": "div"
+    },
+    {
+      "source": "Smoothly bends every note on a channel. The default range is ±2 semitones and can be widened via RPN messages.",
+      "translation": "Fait glisser en douceur toutes les notes d'un canal. La plage par défaut est de ±2 demi-tons et peut être élargie par des messages RPN.",
+      "context": "p"
+    },
+    {
+      "source": "Aftertouch",
+      "translation": "Aftertouch",
+      "context": "div"
+    },
+    {
+      "source": "poly / channel pressure",
+      "translation": "pression de touche / de canal",
+      "context": "div"
+    },
+    {
+      "source": "How hard you keep pressing after the note starts. Comes in poly (per-key) and channel (whole channel) flavours.",
+      "translation": "La force avec laquelle vous continuez d'appuyer après le début de la note. Existe en version polyphonique (par touche) et en version de canal (pour tout le canal).",
+      "context": "p"
+    },
+    {
+      "source": "Text / Lyric Events",
+      "translation": "Événements texte / paroles",
+      "context": "div"
+    },
+    {
+      "source": "meta-event",
+      "translation": "méta-événement",
+      "context": "div"
+    },
+    {
+      "source": "Free-form text: track names, copyright, lyrics, and the karaoke metadata used by MidiEditor AI's lyric editor.",
+      "translation": "Texte libre&nbsp;: noms de pistes, copyright, paroles et métadonnées de karaoké utilisées par l'éditeur de paroles de MidiEditor AI.",
+      "context": "p"
+    },
+    {
+      "source": "System Exclusive (SysEx)",
+      "translation": "System Exclusive (SysEx)",
+      "context": "div"
+    },
+    {
+      "source": "manufacturer-specific",
+      "translation": "propre à chaque fabricant",
+      "context": "div"
+    },
+    {
+      "source": "Vendor escape hatch. Synth makers use SysEx to push patches, request firmware data, and send anything outside the core spec.",
+      "translation": "La porte de sortie des fabricants. Les constructeurs de synthétiseurs utilisent SysEx pour envoyer des sons, demander des données de firmware et transmettre tout ce qui sort de la spécification de base.",
+      "context": "p"
+    },
+    {
+      "source": "MIDI I/O",
+      "translation": "Entrées/sorties MIDI",
+      "context": "h3"
+    },
+    {
+      "source": "Whether your synthesizer is a DLL running inside the editor or a hardware keyboard connected over USB, MidiEditor talks to it the same way: through a <b>MIDI port</b>. Pick the input port to record, the output port to play back. On Windows the editor ships with the bundled <a href=\"soundfont.html\">FluidSynth</a> output so you always have something to listen to, even with no hardware attached.",
+      "translation": "Que votre synthétiseur soit une DLL qui tourne dans l'éditeur ou un clavier matériel connecté en USB, MidiEditor lui parle de la même façon&nbsp;: par un <b>port MIDI</b>. Choisissez le port d'entrée pour enregistrer et le port de sortie pour la lecture. Sous Windows, l'éditeur est livré avec la sortie <a href=\"soundfont.html\">FluidSynth</a> intégrée, si bien que vous avez toujours de quoi écouter, même sans matériel connecté.",
+      "context": "p"
+    },
+    {
+      "source": "Modern setups can also speak <b>RTP-MIDI</b> (MIDI over the network) and <b>USB-MIDI</b> class-compliant devices - both appear as ordinary ports here. For FFXIV bards specifically, the editor exposes the <a href=\"ffxiv-channel-fixer.html\">FFXIV Channel Fixer</a> and the <a href=\"ffxiv-voice-limiter.html\">Voice Limiter</a> to keep the in-game audio engine happy.",
+      "translation": "Les installations modernes peuvent aussi parler <b>RTP-MIDI</b> (MIDI sur le réseau) et utiliser des appareils <b>USB-MIDI</b> conformes à la classe - les deux apparaissent ici comme des ports ordinaires. Pour les bardes de FFXIV en particulier, l'éditeur propose le <a href=\"ffxiv-channel-fixer.html\">Correcteur de canaux FFXIV</a> et le <a href=\"ffxiv-voice-limiter.html\">Limiteur de voix</a> pour garder le moteur audio du jeu satisfait.",
+      "context": "p"
+    },
+    {
+      "source": "📚 Learn more",
+      "translation": "📚 En savoir plus",
+      "context": "h3"
+    },
+    {
+      "source": "Looking for the authoritative spec or a deeper dive? These are the references the editor and its docs were built against.",
+      "translation": "Vous cherchez la spécification de référence ou un approfondissement&nbsp;? Voici les références sur lesquelles l'éditeur et sa documentation ont été construits.",
+      "context": "p"
+    },
+    {
+      "source": "midi.org - The MIDI Association",
+      "translation": "midi.org - The MIDI Association",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Official MIDI specifications",
+      "translation": "Spécifications MIDI officielles",
+      "context": "li>a>span"
+    },
+    {
+      "source": "General MIDI (GM) sound set",
+      "translation": "Jeu de sons General MIDI (GM)",
+      "context": "li>a>span"
+    },
+    {
+      "source": "MIDI 2.0 overview",
+      "translation": "Aperçu de MIDI 2.0",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Wikipedia: MIDI",
+      "translation": "Wikipédia&nbsp;: MIDI",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Supported file formats",
+      "translation": "Formats de fichier pris en charge",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Editing MIDI in this editor",
+      "translation": "Modifier du MIDI dans cet éditeur",
+      "context": "li>a>span"
+    },
+    {
+      "source": "Keyboard shortcuts",
+      "translation": "Raccourcis clavier",
+      "context": "li>a>span"
+    }
+  ]
+}

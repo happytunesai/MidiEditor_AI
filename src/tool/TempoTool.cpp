@@ -10,7 +10,7 @@
 TempoTool::TempoTool()
     : EventTool() {
     setImage(":/run_environment/graphics/tool/tempo.png");
-    setToolTipText("Edit tempo");
+    setToolId(QStringLiteral("tempo")); // name: ToolNames
     _startX = -1;
 }
 

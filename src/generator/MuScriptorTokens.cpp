@@ -1,5 +1,6 @@
 #include "MuScriptorTokens.h"
 
+#include <QCoreApplication>
 #include <QHash>
 
 #include <algorithm>
@@ -101,6 +102,53 @@ QString instrumentLabel(const QString &id) {
     label.replace(QLatin1Char('_'), QLatin1Char(' '));
     if (!label.isEmpty()) label[0] = label[0].toUpper();
     return label;
+}
+
+QString instrumentDisplay(const QString &id) {
+    // the same words as instrumentLabel(), extracted for translation
+    static const char *const kLabels[][2] = {
+        {"acoustic_piano", QT_TRANSLATE_NOOP("MuScriptorTokens", "Acoustic piano")},
+        {"electric_piano", QT_TRANSLATE_NOOP("MuScriptorTokens", "Electric piano")},
+        {"chromatic_percussion", QT_TRANSLATE_NOOP("MuScriptorTokens", "Chromatic percussion")},
+        {"organ", QT_TRANSLATE_NOOP("MuScriptorTokens", "Organ")},
+        {"acoustic_guitar", QT_TRANSLATE_NOOP("MuScriptorTokens", "Acoustic guitar")},
+        {"clean_electric_guitar", QT_TRANSLATE_NOOP("MuScriptorTokens", "Clean electric guitar")},
+        {"distorted_electric_guitar", QT_TRANSLATE_NOOP("MuScriptorTokens", "Distorted electric guitar")},
+        {"acoustic_bass", QT_TRANSLATE_NOOP("MuScriptorTokens", "Acoustic bass")},
+        {"electric_bass", QT_TRANSLATE_NOOP("MuScriptorTokens", "Electric bass")},
+        {"violin", QT_TRANSLATE_NOOP("MuScriptorTokens", "Violin")},
+        {"viola", QT_TRANSLATE_NOOP("MuScriptorTokens", "Viola")},
+        {"cello", QT_TRANSLATE_NOOP("MuScriptorTokens", "Cello")},
+        {"contrabass", QT_TRANSLATE_NOOP("MuScriptorTokens", "Contrabass")},
+        {"orchestral_harp", QT_TRANSLATE_NOOP("MuScriptorTokens", "Orchestral harp")},
+        {"timpani", QT_TRANSLATE_NOOP("MuScriptorTokens", "Timpani")},
+        {"string_ensemble", QT_TRANSLATE_NOOP("MuScriptorTokens", "String ensemble")},
+        {"synth_strings", QT_TRANSLATE_NOOP("MuScriptorTokens", "Synth strings")},
+        {"voice", QT_TRANSLATE_NOOP("MuScriptorTokens", "Voice")},
+        {"orchestra_hit", QT_TRANSLATE_NOOP("MuScriptorTokens", "Orchestra hit")},
+        {"trumpet", QT_TRANSLATE_NOOP("MuScriptorTokens", "Trumpet")},
+        {"trombone", QT_TRANSLATE_NOOP("MuScriptorTokens", "Trombone")},
+        {"tuba", QT_TRANSLATE_NOOP("MuScriptorTokens", "Tuba")},
+        {"french_horn", QT_TRANSLATE_NOOP("MuScriptorTokens", "French horn")},
+        {"brass_section", QT_TRANSLATE_NOOP("MuScriptorTokens", "Brass section")},
+        {"soprano_and_alto_sax", QT_TRANSLATE_NOOP("MuScriptorTokens", "Soprano and alto sax")},
+        {"tenor_sax", QT_TRANSLATE_NOOP("MuScriptorTokens", "Tenor sax")},
+        {"baritone_sax", QT_TRANSLATE_NOOP("MuScriptorTokens", "Baritone sax")},
+        {"oboe", QT_TRANSLATE_NOOP("MuScriptorTokens", "Oboe")},
+        {"english_horn", QT_TRANSLATE_NOOP("MuScriptorTokens", "English horn")},
+        {"bassoon", QT_TRANSLATE_NOOP("MuScriptorTokens", "Bassoon")},
+        {"clarinet", QT_TRANSLATE_NOOP("MuScriptorTokens", "Clarinet")},
+        {"flutes", QT_TRANSLATE_NOOP("MuScriptorTokens", "Flutes")},
+        {"synth_lead", QT_TRANSLATE_NOOP("MuScriptorTokens", "Synth lead")},
+        {"synth_pad", QT_TRANSLATE_NOOP("MuScriptorTokens", "Synth pad")},
+        {"drums", QT_TRANSLATE_NOOP("MuScriptorTokens", "Drums")},
+    };
+    for (const auto &row : kLabels) {
+        if (id == QLatin1String(row[0])) {
+            return QCoreApplication::translate("MuScriptorTokens", row[1]);
+        }
+    }
+    return instrumentLabel(id);
 }
 
 QString instrumentIdForProgram(int program, bool drum) {

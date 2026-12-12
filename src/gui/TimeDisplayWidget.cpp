@@ -12,6 +12,7 @@
 #include "../protocol/Protocol.h"
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QFont>
 #include <QLinearGradient>
 #include <QMouseEvent>
@@ -385,7 +386,7 @@ void TimeDisplayWidget::paintEvent(QPaintEvent *) {
     p.setPen(tagCol);
     p.drawText(QRectF(MARGIN, 0, TAG_W - 2, height()),
                Qt::AlignVCenter | Qt::AlignLeft,
-               QString::fromLatin1(TimeDisplay::modeTag(_mode)));
+               QCoreApplication::translate("TimeDisplay", TimeDisplay::modeTag(_mode)));
 
     // Value - right-aligned within the fixed field so the digits don't
     // jitter horizontally as they change.

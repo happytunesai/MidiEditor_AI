@@ -1,0 +1,1666 @@
+{
+  "language": "de",
+  "page": "docs-index.html",
+  "segments": [
+    {
+      "source": "MidiEditor AI Manual",
+      "translation": "MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "Your complete guide to the AI-powered MIDI editor",
+      "translation": "Dein vollständiger Leitfaden zum KI-gestützten MIDI-Editor",
+      "context": "p"
+    },
+    {
+      "source": "v3.1.0 &middot; Manual",
+      "translation": "v3.1.0 &middot; Handbuch",
+      "context": "div>span"
+    },
+    {
+      "source": "&#x1F9E0; MidiPilot",
+      "translation": "&#x1F9E0; MidiPilot",
+      "context": "div>span"
+    },
+    {
+      "source": "Ask MidiPilot... (Enter to send, Shift+Enter for newline)",
+      "translation": "MidiPilot fragen... (Eingabe zum Senden, Umschalt+Eingabe für neue Zeile)",
+      "context": "div"
+    },
+    {
+      "source": "MidiPilot Mode",
+      "translation": "MidiPilot-Modus",
+      "context": "div>label"
+    },
+    {
+      "source": "Ready",
+      "translation": "Bereit",
+      "context": "div>span"
+    },
+    {
+      "source": "gpt-5.4",
+      "translation": "gpt-5.4",
+      "context": "div>span"
+    },
+    {
+      "source": "&#x1F4AD; med",
+      "translation": "&#x1F4AD; mittel",
+      "context": "div>span"
+    },
+    {
+      "source": "New to MidiEditor AI?",
+      "translation": "Neu bei MidiEditor AI?",
+      "context": "h3"
+    },
+    {
+      "source": "Start with the <a href=\"editor-and-components.html\">Editor Overview</a>, then jump to <a href=\"midipilot.html\">MidiPilot</a> to learn how the AI copilot works. Check out the <a href=\"prompt-examples.html\">Prompt Examples</a> for real-world use cases.",
+      "translation": "Fang mit der <a href=\"editor-and-components.html\">Editor-Übersicht</a> an und wechsle dann zu <a href=\"midipilot.html\">MidiPilot</a>, um zu lernen, wie der KI-Copilot arbeitet. Die <a href=\"prompt-examples.html\">Prompt-Beispiele</a> zeigen Anwendungsfälle aus der Praxis.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F916; AI Features",
+      "translation": "&#x1F916; KI-Funktionen",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot - AI Copilot",
+      "translation": "MidiPilot - KI-Copilot",
+      "context": "h3"
+    },
+    {
+      "source": "The integrated AI brain with live Agent streaming, provider model refresh, favourites, and natural-language MIDI editing. Start here, then follow the four pages below.",
+      "translation": "Das integrierte KI-Gehirn mit Live-Streaming des Agents, Aktualisierung der Modellliste, Favoriten und MIDI-Bearbeitung in natürlicher Sprache. Fang hier an und folge dann den vier Seiten unten.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2B50; Key Features",
+      "translation": "&#x2B50; Hauptfunktionen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F680; Getting Started",
+      "translation": "&#x1F680; Erste Schritte",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4AC; Chat Panel",
+      "translation": "&#x1F4AC; Chat-Bereich",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CE; Attachments",
+      "translation": "&#x1F4CE; Anhänge",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2696;&#xFE0F; Mode Comparison",
+      "translation": "&#x2696;&#xFE0F; Modusvergleich",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot Modes &amp; Conversations",
+      "translation": "MidiPilot-Modi &amp; Unterhaltungen",
+      "context": "h3"
+    },
+    {
+      "source": "The two answer modes in full, how responses stream in while they are written, the two ways to start a conversation from what is on screen, and where past chats are stored.",
+      "translation": "Die beiden Antwortmodi im Detail, wie Antworten schon während des Schreibens eintreffen, die zwei Wege, eine Unterhaltung aus dem Bildschirminhalt zu starten, und wo frühere Chats gespeichert sind.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4E8; Simple Mode (One-Shot)",
+      "translation": "&#x1F4E8; Einfach-Modus (Einzelschritt)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AF; Agent Mode (Multi-Step)",
+      "translation": "&#x1F3AF; Agent-Modus (mehrstufig)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; Creator Mode (the MIDI Model Writes)",
+      "translation": "&#x1F3BC; Creator-Modus (das MIDI-Modell schreibt)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x26A1; Live Agent Streaming",
+      "translation": "&#x26A1; Live-Streaming des Agents",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5B1;&#xFE0F; Ask MidiPilot About a Selection",
+      "translation": "&#x1F5B1;&#xFE0F; MidiPilot zu einer Auswahl fragen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4D6; Questions About the Editor Itself",
+      "translation": "&#x1F4D6; Fragen zum Editor selbst",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4DC; Conversation History",
+      "translation": "&#x1F4DC; Unterhaltungsverlauf",
+      "context": "li>a"
+    },
+    {
+      "source": "What the FFXIV checkbox enforces, the six FFXIV tools it adds, the arrangement guidance behind them, and the one-click channel fixer that needs no AI call.",
+      "translation": "Was das Kontrollkästchen FFXIV erzwingt, die sechs FFXIV-Tools, die es hinzufügt, die Arrangement-Hinweise dahinter und die Ein-Klick-Kanalkorrektur, die ohne KI-Aufruf auskommt.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Bard Mode",
+      "translation": "&#x1F3AE; FFXIV-Barden-Modus",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; Arrangement Guidance",
+      "translation": "&#x1F3BC; Arrangement-Hinweise",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6E0;&#xFE0F; Fix X|V Channels",
+      "translation": "&#x1F6E0;&#xFE0F; X|V-Kanäle korrigieren",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot Settings &amp; Providers",
+      "translation": "MidiPilot-Einstellungen &amp; Anbieter",
+      "context": "h3"
+    },
+    {
+      "source": "Provider and model setup including local Ollama, named endpoint profiles you can switch in one click, the settings the MIDI model tabs share, the prompts MidiPilot sends, per-file presets, auto-save, and the counters and logs that show what a request cost.",
+      "translation": "Einrichtung von Anbieter und Modell einschließlich lokalem Ollama, benannte Endpunktprofile, zwischen denen du mit einem Klick wechselst, die Einstellungen, die die MIDI-Modell-Tabs teilen, die Prompts, die MidiPilot sendet, Voreinstellungen pro Datei, Autospeicherung sowie die Zähler und Logs, die zeigen, was eine Anfrage gekostet hat.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; AI Settings",
+      "translation": "&#x2699;&#xFE0F; KI-Einstellungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; Model Refresh &amp; Favourites",
+      "translation": "&#x1F504; Modellaktualisierung &amp; Favoriten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F50C; Supported Providers",
+      "translation": "&#x1F50C; Unterstützte Anbieter",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5C2;&#xFE0F; Provider Profiles (Saved Endpoints)",
+      "translation": "&#x1F5C2;&#xFE0F; Anbieterprofile (gespeicherte Endpunkte)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3E0; Local AI with Ollama",
+      "translation": "&#x1F3E0; Lokale KI mit Ollama",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B9; MIDI Models Settings",
+      "translation": "&#x1F3B9; Einstellungen für MIDI-Modelle",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4DD; Prompt Profiles",
+      "translation": "&#x1F4DD; Prompt-Profile",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Tasks (Standing Instructions)",
+      "translation": "&#x1F4CB; Aufgaben (Daueranweisungen)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Custom System Prompts",
+      "translation": "&#x270F;&#xFE0F; Eigene Systemprompts",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4BE; Per-File AI Presets",
+      "translation": "&#x1F4BE; KI-Voreinstellungen pro Datei",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x23F1;&#xFE0F; Auto-Save",
+      "translation": "&#x23F1;&#xFE0F; Autospeicherung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F525; Token Tracking",
+      "translation": "&#x1F525; Token-Zählung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4C4; API Log",
+      "translation": "&#x1F4C4; API-Log",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot AI Tools Reference",
+      "translation": "MidiPilot: Referenz der KI-Tools",
+      "context": "h3"
+    },
+    {
+      "source": "Every tool the model can call in Agent mode, with what each one does - and the MCP server that offers the same set to external AI clients.",
+      "translation": "Jedes Tool, das das Modell im Agent-Modus aufrufen kann, und was es tut - dazu der MCP Server, der externen KI-Clients denselben Satz anbietet.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F527; AI Tools Reference (33 core + switch_document + 6 FFXIV)",
+      "translation": "&#x1F527; KI-Tools-Referenz (33 Kern-Tools + switch_document + 6 FFXIV)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4BE; Saving and opening documents (AI)",
+      "translation": "&#x1F4BE; Dokumente speichern und öffnen (KI)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F517; MCP Server - External AI Clients",
+      "translation": "&#x1F517; MCP Server - externe KI-Clients",
+      "context": "li>a"
+    },
+    {
+      "source": "Real-world examples showing how to use MidiPilot for composing, editing, harmonizing, converting, and more.",
+      "translation": "Beispiele aus der Praxis, wie du MidiPilot zum Komponieren, Bearbeiten, Harmonisieren, Konvertieren und mehr einsetzt.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; Composing &amp; Generating",
+      "translation": "&#x1F3B5; Komponieren &amp; Erzeugen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Editing &amp; Transforming",
+      "translation": "&#x270F;&#xFE0F; Bearbeiten &amp; Umformen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B6; Harmony &amp; Theory",
+      "translation": "&#x1F3B6; Harmonie &amp; Theorie",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BB; Arrangement &amp; Orchestration",
+      "translation": "&#x1F3BB; Arrangement &amp; Orchestrierung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; MIDI Conversion &amp; Cleanup",
+      "translation": "&#x1F504; MIDI-Konvertierung &amp; Bereinigung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Bard Performance",
+      "translation": "&#x1F3AE; FFXIV-Barden-Performance",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; Generate &amp; Transcribe",
+      "translation": "&#x1F3BC; Erzeugen &amp; Transkribieren",
+      "context": "h2"
+    },
+    {
+      "source": "MIDI-generation models that write the notes themselves: continue your music, compose inside a frame, or give selected notes new pitches - several variants per run.",
+      "translation": "MIDI-Generierungsmodelle, die die Noten selbst schreiben: deine Musik weiterführen, in einem Rahmen komponieren oder ausgewählten Noten neue Tonhöhen geben - mit mehreren Varianten pro Lauf.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F9E0; Choosing a Model",
+      "translation": "&#x1F9E0; Ein Modell wählen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x23E9; Continue",
+      "translation": "&#x23E9; Weiterführen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2728; Compose New",
+      "translation": "&#x2728; Neu komponieren",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B9; Re-pitch",
+      "translation": "&#x1F3B9; Neue Tonhöhen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Variants",
+      "translation": "&#x1F4CB; Varianten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F517; Connection &amp; Account",
+      "translation": "&#x1F517; Verbindung &amp; Konto",
+      "context": "li>a"
+    },
+    {
+      "source": "A whole song from a description: a language model plans the sections, the MIDI model composes them one by one into a new document.",
+      "translation": "Ein ganzer Song aus einer Beschreibung: Ein Sprachmodell plant die Abschnitte, das MIDI-Modell komponiert sie nacheinander in ein neues Dokument.",
+      "context": "p"
+    },
+    {
+      "source": "&#x270D;&#xFE0F; Describing the Song",
+      "translation": "&#x270D;&#xFE0F; Den Song beschreiben",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5C2;&#xFE0F; The Plan",
+      "translation": "&#x1F5C2;&#xFE0F; Der Plan",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F501; Changing the Plan",
+      "translation": "&#x1F501; Den Plan ändern",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3D7;&#xFE0F; Building the Song",
+      "translation": "&#x1F3D7;&#xFE0F; Den Song bauen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3A7; Picking the Variants Yourself",
+      "translation": "&#x1F3A7; Varianten selbst wählen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Comparing the MIDI Models",
+      "translation": "&#x1F3B5; Die MIDI-Modelle vergleichen",
+      "context": "li>a"
+    },
+    {
+      "source": "Turn a recording into MIDI on this PC - one track per instrument, with tempo, bars and time signature detected from the audio.",
+      "translation": "Mach aus einer Aufnahme MIDI auf diesem PC - eine Spur pro Instrument, mit Tempo, Takten und Taktart, die aus dem Audio erkannt werden.",
+      "context": "p"
+    },
+    {
+      "source": "&#x23F1;&#xFE0F; Tempo and Bars",
+      "translation": "&#x23F1;&#xFE0F; Tempo und Takte",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AF; Accuracy &amp; Readings",
+      "translation": "&#x1F3AF; Genauigkeit &amp; Durchgänge",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B8; Instruments",
+      "translation": "&#x1F3B8; Instrumente",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Example: a Whole Song, Two Ways",
+      "translation": "&#x1F3B5; Beispiel: ein ganzer Song auf zwei Wegen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F9F9; Cleaning Up with MidiPilot",
+      "translation": "&#x1F9F9; Aufräumen mit MidiPilot",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4C4; Rights and License",
+      "translation": "&#x1F4C4; Rechte und Lizenz",
+      "context": "li>a"
+    },
+    {
+      "source": "The model manager: download the models that run inside the editor, without Python, a server or an account.",
+      "translation": "Die Modellverwaltung: Lade die Modelle herunter, die im Editor laufen - ohne Python, Server oder Konto.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; The Runtime",
+      "translation": "&#x2699;&#xFE0F; Die Runtime",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; The Models",
+      "translation": "&#x1F4CB; Die Modelle",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2B07;&#xFE0F; Downloading and Removing",
+      "translation": "&#x2B07;&#xFE0F; Herunterladen und Entfernen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4DC; Conditions of Use",
+      "translation": "&#x1F4DC; Nutzungsbedingungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F517; Where the Models Come From",
+      "translation": "&#x1F517; Woher die Modelle kommen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x26A1; Processor or Graphics Card",
+      "translation": "&#x26A1; Prozessor oder Grafikkarte",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; MIDI Models Settings",
+      "translation": "&#x2699;&#xFE0F; Einstellungen für MIDI-Modelle",
+      "context": "li>a"
+    },
+    {
+      "source": "A task manager for local models: processor, memory and graphics card, the model servers, and video memory by process.",
+      "translation": "Ein Task-Manager für lokale Modelle: Prozessor, Arbeitsspeicher und Grafikkarte, die Modellserver und der Grafikspeicher nach Prozess.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CA; The Graphs",
+      "translation": "&#x1F4CA; Die Diagramme",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5A5;&#xFE0F; Model Servers",
+      "translation": "&#x1F5A5;&#xFE0F; Modellserver",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F9F9; Free Model Memory",
+      "translation": "&#x1F9F9; Modellspeicher freigeben",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4BE; Video Memory by Process",
+      "translation": "&#x1F4BE; Grafikspeicher nach Prozess",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F91D; Collaboration",
+      "translation": "&#x1F91D; Zusammenarbeit",
+      "context": "h2"
+    },
+    {
+      "source": "Collaboration Overview",
+      "translation": "Übersicht Zusammenarbeit",
+      "context": "h3"
+    },
+    {
+      "source": "Four modes - Async PR, Discord, LAN Live, WAN Live - one diff engine. Pick a mode based on realtime needs, audience, and how chatty you want the editor to be.",
+      "translation": "Vier Modi - Async PR, Discord, LAN Live, WAN Live - eine Diff-Engine. Wähle den Modus danach, wie viel Echtzeit du brauchst, wer zuschaut und wie gesprächig der Editor sein soll.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4DA; Pick your mode",
+      "translation": "&#x1F4DA; Modus wählen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2696;&#xFE0F; Mode comparison",
+      "translation": "&#x2696;&#xFE0F; Modusvergleich",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4D6; Common concepts",
+      "translation": "&#x1F4D6; Gemeinsame Konzepte",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F50E; Privacy &amp; data flow",
+      "translation": "&#x1F50E; Datenschutz &amp; Datenfluss",
+      "context": "li>a"
+    },
+    {
+      "source": "Smart-paste tokens, the Review dialog, and the Create-PR flow - ship a change-set as text, recipient pastes <code>Ctrl+V</code> to review.",
+      "translation": "Smart-Paste-Token, der Prüfdialog und der Ablauf „PR erstellen“ - verschicke einen Änderungssatz als Text, der Empfänger fügt ihn mit <code>Ctrl+V</code> ein und prüft ihn.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F680; Quick start",
+      "translation": "&#x1F680; Schnellstart",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Creating a PR",
+      "translation": "&#x270F;&#xFE0F; Einen PR erstellen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E5; Receiving a PR",
+      "translation": "&#x1F4E5; Einen PR empfangen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F517; Token formats",
+      "translation": "&#x1F517; Token-Formate",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4DC; History tab",
+      "translation": "&#x1F4DC; Tab „Verlauf“",
+      "context": "li>a"
+    },
+    {
+      "source": "Discord",
+      "translation": "Discord",
+      "context": "h3"
+    },
+    {
+      "source": "Post a PR's smart-paste token + summary embed to a Discord channel via a webhook - a deliberate click per share, not automatic. Same review flow as Async PR on the receiving end.",
+      "translation": "Poste das Smart-Paste-Token eines PR samt Zusammenfassung als Embed über einen Webhook in einen Discord-Kanal - ein bewusster Klick pro Freigabe, nichts passiert automatisch. Beim Empfänger läuft dieselbe Prüfung wie bei Async PR.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4E2; Discord mode overview",
+      "translation": "&#x1F4E2; Überblick zum Discord-Modus",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Webhook URL setting",
+      "translation": "&#x2699;&#xFE0F; Einstellung Webhook-URL",
+      "context": "li>a"
+    },
+    {
+      "source": "Real-time co-editing on the same network. UDP multicast discovery, TCP transport, file-transfer-on-join, bi-directional sync about once a second.",
+      "translation": "Gemeinsames Bearbeiten in Echtzeit im selben Netzwerk. UDP-Multicast-Erkennung, TCP-Transport, Dateiübertragung beim Beitritt, beidseitige Synchronisation etwa einmal pro Sekunde.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3AF; Hosting",
+      "translation": "&#x1F3AF; Hosten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F517; Joining",
+      "translation": "&#x1F517; Beitreten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F501; Sync rules",
+      "translation": "&#x1F501; Sync-Regeln",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F441;&#xFE0F; Review mode",
+      "translation": "&#x1F441;&#xFE0F; Prüfmodus",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2753; Troubleshooting",
+      "translation": "&#x2753; Fehlerbehebung",
+      "context": "li>a"
+    },
+    {
+      "source": "Real-time co-editing across the internet. WebRTC + DTLS, Cloudflare Worker rendezvous, 4-character codes, NAT traversal via STUN.",
+      "translation": "Gemeinsames Bearbeiten in Echtzeit über das Internet. WebRTC + DTLS, Rendezvous über einen Cloudflare Worker, Codes mit 4 Zeichen, NAT-Durchquerung über STUN.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4E1; Connection Test",
+      "translation": "&#x1F4E1; Verbindungstest",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F9CA; ICE / STUN / TURN",
+      "translation": "&#x1F9CA; ICE / STUN / TURN",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F501; Auto-reconnect",
+      "translation": "&#x1F501; Automatisch neu verbinden",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6A8; Recovery scenarios",
+      "translation": "&#x1F6A8; Wiederherstellungsszenarien",
+      "context": "li>a"
+    },
+    {
+      "source": "Hat-passing presentation sessions. One peer at a time holds editing rights, every viewer follows along: viewport, visibility, active tool, cursor, selection. Designed for tutorials, classroom teaching, and AI walkthroughs.",
+      "translation": "Präsentationssitzungen mit Weitergabe des Bearbeitungsrechts. Immer ein Teilnehmer hält das Bearbeitungsrecht, alle Zuschauer folgen mit: Ansichtsbereich, Sichtbarkeit, aktives Werkzeug, Cursor, Auswahl. Gedacht für Tutorials, Unterricht und KI-Rundgänge.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3AF; Picking the mode",
+      "translation": "&#x1F3AF; Den Modus wählen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F516; Status indicators",
+      "translation": "&#x1F516; Statusanzeigen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F512; What changes for a viewer",
+      "translation": "&#x1F512; Was sich für Zuschauer ändert",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F441; Follow-the-host",
+      "translation": "&#x1F441; Dem Host folgen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3A9; Passing the hat",
+      "translation": "&#x1F3A9; Das Bearbeitungsrecht weitergeben",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x26A0; Older-version peers",
+      "translation": "&#x26A0; Teilnehmer mit älterer Version",
+      "context": "li>a"
+    },
+    {
+      "source": "Lightweight text chat panel that lives next to the Collaboration tab. Works in LAN, WAN, Edit, and Show. No persistence, 4&nbsp;KB cap per message, unread badge + tab blink.",
+      "translation": "Ein schlankes Text-Chat-Fenster neben dem Tab „Zusammenarbeit“. Funktioniert in LAN, WAN, Bearbeitungs- und Präsentationsmodus. Nichts wird gespeichert, höchstens 4&nbsp;KB pro Nachricht, Ungelesen-Zähler + blinkender Tab.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CD; Where to find it",
+      "translation": "&#x1F4CD; Wo du es findest",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F; Sending a message",
+      "translation": "&#x270F; Eine Nachricht senden",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F514; Unread badge + tab blink",
+      "translation": "&#x1F514; Ungelesen-Zähler + blinkender Tab",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x26A0; Limits + safety nets",
+      "translation": "&#x26A0; Grenzen + Sicherungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F517; Composes with Show Mode",
+      "translation": "&#x1F517; Zusammenspiel mit dem Präsentationsmodus",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F510; Privacy",
+      "translation": "&#x1F510; Datenschutz",
+      "context": "li>a"
+    },
+    {
+      "source": "Deploy your own rendezvous Worker in five minutes. Free tier covers 100k requests/day. Privacy, custom domains, ratelimit ownership.",
+      "translation": "Richte deinen eigenen Rendezvous-Worker in fünf Minuten ein. Der kostenlose Tarif deckt 100.000 Anfragen pro Tag ab. Datenschutz, eigene Domains, Hoheit über das Ratelimit.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; Why self-host?",
+      "translation": "&#x1F4A1; Warum selbst hosten?",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5FA;&#xFE0F; How rendezvous works",
+      "translation": "&#x1F5FA;&#xFE0F; Wie Rendezvous funktioniert",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F680; Five-minute walkthrough",
+      "translation": "&#x1F680; Anleitung in fünf Minuten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4D1; Endpoint reference",
+      "translation": "&#x1F4D1; Endpunkt-Referenz",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F510; Security notes",
+      "translation": "&#x1F510; Sicherheitshinweise",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F501; Adding a TURN server",
+      "translation": "&#x1F501; Einen TURN-Server hinzufügen",
+      "context": "li>a"
+    },
+    {
+      "source": "Every toggle on the Collaboration tab - identity, hosting safety, WAN rendezvous, Discord webhook, logging.",
+      "translation": "Jeder Schalter im Tab „Zusammenarbeit“ - Identität, Host-Sicherheit, WAN-Rendezvous, Discord-Webhook, Logging.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F464; Identity",
+      "translation": "&#x1F464; Identität",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6E1;&#xFE0F; Hosting safety",
+      "translation": "&#x1F6E1;&#xFE0F; Host-Sicherheit",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F310; WAN Rendezvous",
+      "translation": "&#x1F310; WAN-Rendezvous",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E2; Discord webhook",
+      "translation": "&#x1F4E2; Discord-Webhook",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4DD; Logging",
+      "translation": "&#x1F4DD; Logging",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6E0;&#xFE0F; Tools",
+      "translation": "&#x1F6E0;&#xFE0F; Werkzeuge",
+      "context": "h2"
+    },
+    {
+      "source": "Fix X|V",
+      "translation": "X|V korrigieren",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "One-click deterministic FFXIV channel fixer - no AI needed. Sets up MidiBard2 channel mapping, program changes, and guitar variant switching.",
+      "translation": "Deterministische FFXIV-Kanalkorrektur mit einem Klick - ganz ohne KI. Richtet die MidiBard2-Kanalzuordnung, Programmwechsel und den Wechsel der Gitarrenvarianten ein.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; How It Works (5-Step Algorithm)",
+      "translation": "&#x2699;&#xFE0F; So funktioniert es (Algorithmus in 5 Schritten)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; Rebuild vs Preserve Modes",
+      "translation": "&#x1F504; Modi „Neu aufbauen“ und „Beibehalten“",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2705; Result Summary",
+      "translation": "&#x2705; Ergebniszusammenfassung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4F7; Before &amp; After",
+      "translation": "&#x1F4F7; Vorher &amp; Nachher",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Supported Instruments",
+      "translation": "&#x1F3B5; Unterstützte Instrumente",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B8; Guitar Variant Switching",
+      "translation": "&#x1F3B8; Gitarrenwechsel",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2705; Check FFXIV Playability",
+      "translation": "&#x2705; FFXIV-Spielbarkeit prüfen",
+      "context": "li>a"
+    },
+    {
+      "source": "One click from a GM drum track to FFXIV percussion tracks - with optional pitch-mapping kits (Mog Amp, Bard Forge, Bard Metal) for in-game-ready drums.",
+      "translation": "Mit einem Klick von einer GM-Schlagzeugspur zu FFXIV-Percussion-Spuren - optional mit Kits, die Tonhöhen zuordnen (Mog Amp, Bard Forge, Bard Metal), für Schlagzeug, das im Spiel direkt funktioniert.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; How It Works",
+      "translation": "&#x2699;&#xFE0F; So funktioniert es",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F941; The Percussion Groups",
+      "translation": "&#x1F941; Die Percussion-Gruppen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; Pitch Mapping Kits",
+      "translation": "&#x1F3BC; Kits mit Tonhöhenzuordnung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3A7; Your Own Kits &amp; Audio A/B",
+      "translation": "&#x1F3A7; Eigene Kits &amp; Audio-A/B",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Kit Note Tables",
+      "translation": "&#x1F4CB; Kit-Notentabellen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x25B6;&#xFE0F; Demo",
+      "translation": "&#x25B6;&#xFE0F; Demo",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F527; Options",
+      "translation": "&#x1F527; Optionen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x21A9;&#xFE0F; Undo &amp; Re-running",
+      "translation": "&#x21A9;&#xFE0F; Rückgängig &amp; erneut ausführen",
+      "context": "li>a"
+    },
+    {
+      "source": "Reads a file by the rules of a bard performance, lists what would go wrong, and offers the matching repair - clickable findings, selection-scoped delete, optional AI verdict.",
+      "translation": "Liest eine Datei nach den Regeln einer Barden-Performance, listet auf, was schiefgehen würde, und bietet die passende Reparatur an - anklickbare Befunde, Löschen innerhalb der Auswahl, optionales KI-Urteil.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F50E; What it is, and how to open it",
+      "translation": "&#x1F50E; Was es ist und wie du es öffnest",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AE; The in-game rules the checks encode",
+      "translation": "&#x1F3AE; Die Spielregeln, die die Prüfungen abbilden",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2705; The checks",
+      "translation": "&#x2705; Die Prüfungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Reading the list",
+      "translation": "&#x1F4CB; Die Liste lesen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F527; Repairing from the window",
+      "translation": "&#x1F527; Aus dem Fenster reparieren",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F916; Analyze with MidiPilot",
+      "translation": "&#x1F916; Mit MidiPilot analysieren",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F9E9; The same check as an AI tool",
+      "translation": "&#x1F9E9; Dieselbe Prüfung als KI-Tool",
+      "context": "li>a"
+    },
+    {
+      "source": "Live voice-load gauge + lane that surface the 16-voice ceiling and 14&nbsp;notes/s/channel rate cap before the game silently drops your notes.",
+      "translation": "Eine Live-Anzeige und -Leiste für die Stimmenauslastung zeigen die 16-Stimmen-Grenze und das Limit von 14&nbsp;Noten/s/Kanal, bevor das Spiel stillschweigend Noten verwirft.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4DD; The FFXIV constraints",
+      "translation": "&#x1F4DD; Die FFXIV-Beschränkungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CF; Thresholds (green / yellow / red)",
+      "translation": "&#x1F4CF; Schwellenwerte (grün / gelb / rot)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F50A; Toolbar gauge",
+      "translation": "&#x1F50A; Anzeige in der Symbolleiste",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CA; Voice-load lane",
+      "translation": "&#x1F4CA; Stimmenauslastungs-Leiste",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Analyser engine &amp; sample-tail simulation",
+      "translation": "&#x2699;&#xFE0F; Analyse-Engine &amp; Simulation des Sample-Auslaufs",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F527; Settings",
+      "translation": "&#x1F527; Einstellungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F916; <code>analyze_voice_load</code> AI tool",
+      "translation": "&#x1F916; <code>analyze_voice_load</code>-KI-Tool",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x25B6;&#xFE0F; Demo video",
+      "translation": "&#x25B6;&#xFE0F; Demovideo",
+      "context": "li>a"
+    },
+    {
+      "source": "Thins overloaded moments and over-dense passages - whole song, a range, or exactly the notes you selected. Dry run first, one undo step, works in any MIDI file.",
+      "translation": "Dünnt überlastete Stellen und zu dichte Passagen aus - für den ganzen Song, einen Bereich oder genau die Noten, die du ausgewählt hast. Zuerst ein Probelauf, ein Rückgängig-Schritt, funktioniert mit jeder MIDI-Datei.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CD; Three ways to open it",
+      "translation": "&#x1F4CD; Drei Wege, es zu öffnen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5A5;&#xFE0F; The dialog &amp; dry-run summary",
+      "translation": "&#x1F5A5;&#xFE0F; Der Dialog &amp; die Zusammenfassung des Probelaufs",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5D1;&#xFE0F; What it removes, in which order",
+      "translation": "&#x1F5D1;&#xFE0F; Was entfernt wird, in welcher Reihenfolge",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F39B;&#xFE0F; Density: the main slider",
+      "translation": "&#x1F39B;&#xFE0F; Dichte: der Hauptregler",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B9; Working track by track",
+      "translation": "&#x1F3B9; Spur für Spur arbeiten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2702;&#xFE0F; Thinning only what you selected",
+      "translation": "&#x2702;&#xFE0F; Nur das Ausgewählte ausdünnen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F441;&#xFE0F; Live preview &amp; the open editor",
+      "translation": "&#x1F441;&#xFE0F; Live-Vorschau &amp; der geöffnete Editor",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F527; Advanced options",
+      "translation": "&#x1F527; Erweiterte Optionen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x21A9;&#xFE0F; Applying, undo, repeatability",
+      "translation": "&#x21A9;&#xFE0F; Anwenden, Rückgängig, Wiederholbarkeit",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AE; With and without FFXIV mode",
+      "translation": "&#x1F3AE; Mit und ohne FFXIV-Modus",
+      "context": "li>a"
+    },
+    {
+      "source": "Re-target a MIDI from one BPM to another while keeping the real-time playback length identical - one atomic, undoable action.",
+      "translation": "Bring ein MIDI von einem BPM auf ein anderes und behalte dabei die Wiedergabelänge in Echtzeit bei - eine einzige, rückgängig zu machende Aktion.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4DD; Why this exists",
+      "translation": "&#x1F4DD; Wozu es das gibt",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2702;&#xFE0F; Thin Tempo Map",
+      "translation": "&#x2702;&#xFE0F; Tempokarte ausdünnen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4D0; Math &amp; worked example (90 &rarr; 180 BPM)",
+      "translation": "&#x1F4D0; Rechnung &amp; durchgerechnetes Beispiel (90 &rarr; 180 BPM)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5A5;&#xFE0F; Dialog - field by field",
+      "translation": "&#x1F5A5;&#xFE0F; Dialog - Feld für Feld",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; Replace / Scale / Events-only modes",
+      "translation": "&#x1F504; Modi „Ersetzen“, „Skalieren“ und „Nur Ereignisse“",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CD; Entry points (menu, panels, matrix)",
+      "translation": "&#x1F4CD; Einstiegspunkte (Menü, Bereiche, Matrix)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6E1;&#xFE0F; Safety guarantees",
+      "translation": "&#x1F6E1;&#xFE0F; Sicherheitsgarantien",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x26A0;&#xFE0F; Warnings the dialog raises",
+      "translation": "&#x26A0;&#xFE0F; Warnungen des Dialogs",
+      "context": "li>a"
+    },
+    {
+      "source": "A retro seven-segment toolbar clock for the edit cursor and playback. Left-click cycles the readout, right-click cycles the colour theme.",
+      "translation": "Eine Retro-Siebensegment-Uhr in der Symbolleiste für den Bearbeitungscursor und die Wiedergabe. Linksklick wechselt die Anzeige, Rechtsklick das Farbschema.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F50D; Where to find it (Customize Toolbar)",
+      "translation": "&#x1F50D; Wo du es findest (Symbolleiste anpassen)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; Readouts - POS / LEN / REM / BPM / BAR",
+      "translation": "&#x1F504; Anzeigen - POS / LÄNG / REST / BPM / TAKT",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3A8; Colour themes (right-click)",
+      "translation": "&#x1F3A8; Farbschemata (Rechtsklick)",
+      "context": "li>a"
+    },
+    {
+      "source": "Built-in FluidSynth synthesizer with SoundFont management, audio settings, and FFXIV SoundFont Mode for accurate bard playback.",
+      "translation": "Eingebauter FluidSynth-Synthesizer mit SoundFont-Verwaltung, Audio-Einstellungen und dem FFXIV-SoundFont-Modus für eine genaue Barden-Wiedergabe.",
+      "context": "p"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; FluidSynth Settings",
+      "translation": "&#x2699;&#xFE0F; FluidSynth-Einstellungen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E6; Managing SoundFonts",
+      "translation": "&#x1F4E6; SoundFonts verwalten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2611;&#xFE0F; Enable &amp; Disable SoundFonts",
+      "translation": "&#x2611;&#xFE0F; SoundFonts aktivieren &amp; deaktivieren",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2B07;&#xFE0F; Download Dialog",
+      "translation": "&#x2B07;&#xFE0F; Download-Dialog",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CA; SoundFont Priority",
+      "translation": "&#x1F4CA; SoundFont-Priorität",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV SoundFont Mode",
+      "translation": "&#x1F3AE; FFXIV-SoundFont-Modus",
+      "context": "li>a"
+    },
+    {
+      "source": "Lyric Editor &amp; Visualizer",
+      "translation": "Liedtext-Editor &amp; Visualizer",
+      "context": "h3"
+    },
+    {
+      "source": "Full lyric timeline with drag, resize, split &amp; merge. Tap-to-sync, SRT/LRC/text import, and a karaoke toolbar visualizer.",
+      "translation": "Vollständige Liedtext-Zeitleiste mit Ziehen, Größe ändern, Teilen &amp; Zusammenführen. Tap-to-Sync, Import von SRT/LRC/Text und ein Karaoke-Visualizer in der Symbolleiste.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; Lyric Timeline",
+      "translation": "&#x1F3B5; Liedtext-Zeitleiste",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Editing Blocks",
+      "translation": "&#x270F;&#xFE0F; Blöcke bearbeiten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3A4; Tap-to-Sync",
+      "translation": "&#x1F3A4; Tap-to-Sync",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E5; Import &amp; Export (SRT, LRC, Text)",
+      "translation": "&#x1F4E5; Import &amp; Export (SRT, LRC, Text)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3A4; Karaoke Visualizer",
+      "translation": "&#x1F3A4; Karaoke-Visualizer",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Appearance Settings",
+      "translation": "&#x2699;&#xFE0F; Darstellungseinstellungen",
+      "context": "li>a"
+    },
+    {
+      "source": "Render MIDI to WAV, FLAC, OGG Vorbis, or MP3 using loaded SoundFonts. Built-in LAME 3.100 MP3 encoder - no external tools needed.",
+      "translation": "Rendere MIDI als WAV, FLAC, OGG Vorbis oder MP3 über die geladenen SoundFonts. Eingebauter LAME-3.100-MP3-Encoder - keine externen Tools nötig.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3AC; How to Export",
+      "translation": "&#x1F3AC; So exportierst du",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Export Dialog",
+      "translation": "&#x2699;&#xFE0F; Export-Dialog",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x23F3; Export Progress",
+      "translation": "&#x23F3; Export-Fortschritt",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2705; Export Completion",
+      "translation": "&#x2705; Export abgeschlossen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Format Details",
+      "translation": "&#x1F4CB; Formatdetails",
+      "context": "li>a"
+    },
+    {
+      "source": "Built-in Model Context Protocol server. Connect Claude Desktop, VS Code Copilot, Cursor, or any MCP client to edit MIDI directly.",
+      "translation": "Eingebauter Model-Context-Protocol-Server. Verbinde Claude Desktop, VS Code Copilot, Cursor oder einen beliebigen MCP-Client, um MIDI direkt zu bearbeiten.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; What is MCP?",
+      "translation": "&#x1F4A1; Was ist MCP?",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F680; Quick Start",
+      "translation": "&#x1F680; Schnellstart",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F50C; Client Setup (5 clients)",
+      "translation": "&#x1F50C; Client-Einrichtung (5 Clients)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F527; Available Tools (33 core + switch_document, 6 more with FFXIV mode)",
+      "translation": "&#x1F527; Verfügbare Tools (33 Kern-Tools + switch_document, 6 weitere im FFXIV-Modus)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4C4; MCP Resources",
+      "translation": "&#x1F4C4; MCP-Ressourcen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Protocol Panel &amp; Client ID",
+      "translation": "&#x1F4CB; Protokollbereich &amp; Client-ID",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F512; Security",
+      "translation": "&#x1F512; Sicherheit",
+      "context": "li>a"
+    },
+    {
+      "source": "Split",
+      "translation": "Aufteilen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Convert single-track multi-channel GM MIDI files into one track per instrument. Auto-names tracks from GM Program Change events.",
+      "translation": "Wandle GM-MIDI-Dateien mit einer Spur und mehreren Kanälen in eine Spur pro Instrument um. Die Spuren werden automatisch aus den GM-Programmwechseln benannt.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CB; The Split Dialog",
+      "translation": "&#x1F4CB; Der Dialog „Kanäle aufteilen“",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2705; Result",
+      "translation": "&#x2705; Ergebnis",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Automatic Track Naming",
+      "translation": "&#x1F3B5; Automatische Spurbenennung",
+      "context": "li>a"
+    },
+    {
+      "source": "Seven built-in themes (Dark, Light, Sakura, AMOLED, Material Dark, System, Classic), 10 color presets, and a real-time MIDI Visualizer.",
+      "translation": "Sieben eingebaute Designs (Dunkel, Hell, Sakura, AMOLED, Material Dark, System, Klassisch), 10 Farbschemata und ein MIDI-Visualizer in Echtzeit.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3A8; Theme Gallery &amp; Palettes",
+      "translation": "&#x1F3A8; Designgalerie &amp; Paletten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F308; Note Bar Color Presets (10)",
+      "translation": "&#x1F308; Farbschemata für Notenbalken (10)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CD; Timeline Markers",
+      "translation": "&#x1F4CD; Zeitleistenmarker",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; MIDI Visualizer",
+      "translation": "&#x1F3B5; MIDI-Visualizer",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; How Theme Switching Works",
+      "translation": "&#x1F504; Wie der Designwechsel funktioniert",
+      "context": "li>a"
+    },
+    {
+      "source": "Open MIDI, Guitar Pro (GP1-GP8), MusicXML, and MuseScore files directly - one unified reference for every supported input format.",
+      "translation": "Öffne MIDI-, Guitar-Pro- (GP1-GP8), MusicXML- und MuseScore-Dateien direkt - eine einheitliche Referenz für jedes unterstützte Eingabeformat.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CB; Format Overview",
+      "translation": "&#x1F4CB; Formatübersicht",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E5; Opening a File by Dropping It",
+      "translation": "&#x1F4E5; Eine Datei per Drag &amp; Drop öffnen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; MIDI",
+      "translation": "&#x1F3B5; MIDI",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B8; Guitar Pro (GP1-GP8)",
+      "translation": "&#x1F3B8; Guitar Pro (GP1-GP8)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; MusicXML &amp; MXL",
+      "translation": "&#x1F3BC; MusicXML &amp; MXL",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BB; MuseScore (.mscz / .mscx)",
+      "translation": "&#x1F3BB; MuseScore (.mscz / .mscx)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AE; Score &rarr; FFXIV Workflow",
+      "translation": "&#x1F3AE; Ablauf Notenblatt &rarr; FFXIV",
+      "context": "li>a"
+    },
+    {
+      "source": "Open <code>.sid</code> tunes and edit them as MIDI, then play them back with authentic C64 sound - either the converted MIDI through a C64 SoundFont, or the original SID via the cycle-accurate libsidplayfp engine.",
+      "translation": "Öffne <code>.sid</code>-Stücke und bearbeite sie als MIDI, spiele sie dann mit authentischem C64-Klang ab - entweder das konvertierte MIDI über einen C64-SoundFont oder das originale SID über die taktgenaue libsidplayfp-Engine.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4E5; Opening a SID tune",
+      "translation": "&#x1F4E5; Ein SID-Stück öffnen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F579;&#xFE0F; The C64 button (SoundFont &amp; Emulation)",
+      "translation": "&#x1F579;&#xFE0F; Die Schaltfläche C64 (SoundFont &amp; Emulation)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F507; Muting voices live",
+      "translation": "&#x1F507; Stimmen live stummschalten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Choosing the engine",
+      "translation": "&#x2699;&#xFE0F; Die Engine wählen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2139;&#xFE0F; PSID vs. RSID",
+      "translation": "&#x2139;&#xFE0F; PSID vs. RSID",
+      "context": "li>a"
+    },
+    {
+      "source": "Full reference of every keyboard shortcut shipped with MidiEditor AI - 78 actions organised by category, each with its action ID for rebinding under <em>Settings &rarr; Keybinds</em>.",
+      "translation": "Vollständige Referenz aller Tastenkürzel von MidiEditor AI - 78 Aktionen nach Kategorien geordnet, jeweils mit ihrer Aktions-ID zum Neubelegen unter <em>Einstellungen &rarr; Tastenkürzel</em>.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4C1; File",
+      "translation": "&#x1F4C1; Datei",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Edit &amp; Selection",
+      "translation": "&#x270F;&#xFE0F; Bearbeiten &amp; Auswahl",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6E0;&#xFE0F; Tools (F1&hellip;F11)",
+      "translation": "&#x1F6E0;&#xFE0F; Werkzeuge (F1&hellip;F11)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F39B;&#xFE0F; Tweak (precision nudge)",
+      "translation": "&#x1F39B;&#xFE0F; Feinjustieren (präzises Verschieben)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; Note Duration Presets",
+      "translation": "&#x1F3BC; Voreinstellungen für Notendauern",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x25B6;&#xFE0F; Playback",
+      "translation": "&#x25B6;&#xFE0F; Wiedergabe",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5B1;&#xFE0F; Mouse Modifiers",
+      "translation": "&#x1F5B1;&#xFE0F; Maus-Modifikatoren",
+      "context": "li>a"
+    },
+    {
+      "source": "Five severity levels with live preview &amp; size estimates, in-flight rotation at 10&nbsp;MB, advanced per-category filter rules. The bridge between &ldquo;something feels off&rdquo; and a useful bug report.",
+      "translation": "Fünf Stufen mit Live-Vorschau &amp; Größenschätzung, laufende Rotation bei 10&nbsp;MB, erweiterte Filterregeln pro Kategorie. Die Brücke zwischen „irgendetwas fühlt sich falsch an“ und einem brauchbaren Fehlerbericht.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3F7;&#xFE0F; The four severities",
+      "translation": "&#x1F3F7;&#xFE0F; Die vier Schweregrade",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CA; The five levels",
+      "translation": "&#x1F4CA; Die fünf Stufen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F50D; Sample log lines per level",
+      "translation": "&#x1F50D; Beispiel-Logzeilen pro Stufe",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x26A0;&#xFE0F; File size &amp; performance trade-offs",
+      "translation": "&#x26A0;&#xFE0F; Dateigröße &amp; Leistungs-Kompromisse",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4C2; File location &amp; rotation",
+      "translation": "&#x1F4C2; Dateiort &amp; Rotation",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2699;&#xFE0F; Per-category overrides",
+      "translation": "&#x2699;&#xFE0F; Überschreibungen pro Kategorie",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E2; When to attach to an issue",
+      "translation": "&#x1F4E2; Wann du es an ein Issue anhängst",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Getting Started",
+      "translation": "&#x1F3B5; Erste Schritte",
+      "context": "h2"
+    },
+    {
+      "source": "Overview of MidiEditor AI&rsquo;s main window, toolbars, event view, track/channel editors, and menubar.",
+      "translation": "Überblick über das Hauptfenster von MidiEditor AI, die Symbolleisten, die Ereignisansicht, die Spur- und Kanaleditoren und die Menüleiste.",
+      "context": "p"
+    },
+    {
+      "source": "Read Overview &rarr;",
+      "translation": "Übersicht lesen &rarr;",
+      "context": "div>a"
+    },
+    {
+      "source": "Open several files as tabs, split into two side-by-side editor groups, drag tabs between them, and pick up your session after a restart.",
+      "translation": "Öffne mehrere Dateien als Tabs, teile in zwei nebeneinanderliegende Editorgruppen, ziehe Tabs zwischen ihnen und nimm deine Sitzung nach einem Neustart wieder auf.",
+      "context": "p"
+    },
+    {
+      "source": "Configure MIDI I/O, connect instruments, set up synthesizers, and configure auto-updates.",
+      "translation": "MIDI-Ein-/Ausgabe einrichten, Instrumente anschließen, Synthesizer einrichten und automatische Updates konfigurieren.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F50C; MIDI I/O",
+      "translation": "&#x1F50C; MIDI-Ein-/Ausgabe",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F50A; Making Input Device Audible",
+      "translation": "&#x1F50A; Das Eingabegerät hörbar machen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B9; Starting Synthesizers",
+      "translation": "&#x1F3B9; Synthesizer starten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F504; Auto-Updater (Update Now / After Exit)",
+      "translation": "&#x1F504; Auto-Updater (Jetzt aktualisieren / Nach dem Beenden)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5A5;&#xFE0F; GPU Acceleration",
+      "translation": "&#x1F5A5;&#xFE0F; GPU-Beschleunigung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B9; Older MIDI Devices",
+      "translation": "&#x1F3B9; Ältere MIDI-Geräte",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4BE; Portable Mode",
+      "translation": "&#x1F4BE; Portabler Modus",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4C1; Where MidiEditor AI Keeps Its Files",
+      "translation": "&#x1F4C1; Wo MidiEditor AI seine Dateien ablegt",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3BC; MIDI Fundamentals",
+      "translation": "&#x1F3BC; MIDI-Grundlagen",
+      "context": "h2"
+    },
+    {
+      "source": "A primer on the MIDI protocol: tracks, channels, events, and I/O.",
+      "translation": "Eine Einführung in das MIDI-Protokoll: Spuren, Kanäle, Ereignisse und Ein-/Ausgabe.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; Tracks and Channels",
+      "translation": "&#x1F3B5; Spuren und Kanäle",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4E8; MIDI Events",
+      "translation": "&#x1F4E8; MIDI-Ereignisse",
+      "context": "li>a"
+    },
+    {
+      "source": "The main window, menus, toolbar, event view, and side panels explained.",
+      "translation": "Das Hauptfenster, die Menüs, die Symbolleiste, die Ereignisansicht und die Seitenbereiche erklärt.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CB; Menubar &amp; Menus",
+      "translation": "&#x1F4CB; Menüleiste &amp; Menüs",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4C2; File Menu",
+      "translation": "&#x1F4C2; Datei-Menü",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Edit Menu",
+      "translation": "&#x270F;&#xFE0F; Bearbeiten-Menü",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F441;&#xFE0F; View Menu",
+      "translation": "&#x1F441;&#xFE0F; Ansicht-Menü",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B9; MIDI Menu",
+      "translation": "&#x1F3B9; MIDI-Menü",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F6E0;&#xFE0F; Tools Menu",
+      "translation": "&#x1F6E0;&#xFE0F; Werkzeugmenü",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CA; Event View",
+      "translation": "&#x1F4CA; Ereignisansicht",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Track Editor",
+      "translation": "&#x1F3B5; Spureditor",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F39B;&#xFE0F; Channel Editor",
+      "translation": "&#x1F39B;&#xFE0F; Kanaleditor",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Event Editor",
+      "translation": "&#x270F;&#xFE0F; Ereigniseditor",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B6; Status Bar &amp; Chord Detection",
+      "translation": "&#x1F3B6; Statusleiste &amp; Akkorderkennung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Editing &amp; Workflow",
+      "translation": "&#x270F;&#xFE0F; Bearbeiten &amp; Arbeitsablauf",
+      "context": "h2"
+    },
+    {
+      "source": "Select, move, create, delete, quantize, copy/paste events and manage tracks.",
+      "translation": "Ereignisse auswählen, verschieben, erstellen, löschen, quantisieren, kopieren/einfügen und Spuren verwalten.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4CC; Selecting Events",
+      "translation": "&#x1F4CC; Ereignisse auswählen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5B1;&#xFE0F; Right-Click Context Menu",
+      "translation": "&#x1F5B1;&#xFE0F; Rechtsklick-Kontextmenü",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2194;&#xFE0F; Moving Events",
+      "translation": "&#x2194;&#xFE0F; Ereignisse verschieben",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x23F1;&#xFE0F; Changing Duration",
+      "translation": "&#x23F1;&#xFE0F; Dauer ändern",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x2795; Creating &amp; Deleting",
+      "translation": "&#x2795; Erstellen &amp; Löschen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F5B1;&#xFE0F; Standard Tool",
+      "translation": "&#x1F5B1;&#xFE0F; Standardwerkzeug",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F9F2; Magnet &amp; Raster",
+      "translation": "&#x1F9F2; Magnet &amp; Raster",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3AF; Quantization",
+      "translation": "&#x1F3AF; Quantisierung",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x23F1;&#xFE0F; Tempo Curves (Smooth Transitions)",
+      "translation": "&#x23F1;&#xFE0F; Tempokurven (sanfte Übergänge)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CB; Copy/Paste",
+      "translation": "&#x1F4CB; Kopieren/Einfügen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CE; Paste Special (Cross-Instance)",
+      "translation": "&#x1F4CE; Inhalte einfügen (zwischen Instanzen)",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F39B;&#xFE0F; Controls &amp; Velocities",
+      "translation": "&#x1F39B;&#xFE0F; Controller &amp; Anschlagstärken",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B5; Tracks &amp; Channels",
+      "translation": "&#x1F3B5; Spuren &amp; Kanäle",
+      "context": "li>a"
+    },
+    {
+      "source": "Play, record, mute tracks/channels, set cursor, adjust speed, and use the metronome.",
+      "translation": "Abspielen, aufnehmen, Spuren/Kanäle stummschalten, den Cursor setzen, die Geschwindigkeit anpassen und das Metronom nutzen.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F507; Muting Tracks &amp; Channels",
+      "translation": "&#x1F507; Spuren &amp; Kanäle stummschalten",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4CD; Setting the Cursor",
+      "translation": "&#x1F4CD; Den Cursor setzen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x23E9; Playback Speed",
+      "translation": "&#x23E9; Wiedergabegeschwindigkeit",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F4F9; Smooth Playback Scrolling",
+      "translation": "&#x1F4F9; Sanftes Mitscrollen bei der Wiedergabe",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F941; Metronome",
+      "translation": "&#x1F941; Metronom",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F512; Locking the Screen",
+      "translation": "&#x1F512; Den Bildschirm sperren",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F534; Recording MIDI Data",
+      "translation": "&#x1F534; MIDI-Daten aufnehmen",
+      "context": "li>a"
+    },
+    {
+      "source": "&#x1F3B6; Audio Export (WAV/FLAC/OGG/MP3)",
+      "translation": "&#x1F3B6; Audio-Export (WAV/FLAC/OGG/MP3)",
+      "context": "li>a"
+    }
+  ]
+}

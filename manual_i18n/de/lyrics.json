@@ -1,0 +1,908 @@
+{
+  "language": "de",
+  "page": "lyrics.html",
+  "segments": [
+    {
+      "source": "Lyric Editor &amp; Visualizer - MidiEditor AI Manual",
+      "translation": "Liedtext-Editor &amp; Visualizer - MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F3A4; Lyric Editor &amp; Visualizer",
+      "translation": "&#x1F3A4; Liedtext-Editor &amp; Visualizer",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor AI includes a full <b>Lyric Editor</b> with a dedicated timeline lane below the piano roll and a <b>Lyric Visualizer</b> karaoke widget in the toolbar. Import lyrics from text, SRT subtitles, or LRC karaoke files, sync them to the music with the tap-to-sync dialog, and watch them scroll during playback with a karaoke-style color sweep.",
+      "translation": "MidiEditor AI enthält einen vollständigen <b>Liedtext-Editor</b> mit einer eigenen Zeitleistenspur unter der Pianorolle und ein Karaoke-Widget, den <b>Liedtext-Visualizer</b>, in der Symbolleiste. Importiere Liedtext aus Text, SRT-Untertiteln oder LRC-Karaokedateien, synchronisiere ihn mit dem Tap-to-Sync-Dialog zur Musik und sieh ihn bei der Wiedergabe mit einem Karaoke-Farbdurchlauf mitlaufen.",
+      "context": "p",
+      "hints": {
+        "Lyric Visualizer": [
+          "Liedtext-Visualizer"
+        ]
+      }
+    },
+    {
+      "source": "All lyric operations support <b>full undo/redo</b> via Ctrl+Z / Ctrl+Y - each drag, resize, split, merge, and import is a separate, undoable action.",
+      "translation": "Alle Liedtext-Vorgänge unterstützen <b>vollständiges Rückgängig/Wiederholen</b> mit Strg+Z / Strg+Y - jedes Ziehen, Größenändern, Teilen, Zusammenführen und jeder Import ist eine eigene, rückgängig zu machende Aktion.",
+      "context": "p"
+    },
+    {
+      "source": "Full MidiEditor AI window in Sakura theme showing four tracks, piano roll, and the lyric timeline lane with colored phrase blocks at the bottom",
+      "translation": "Das ganze MidiEditor-AI-Fenster im Sakura-Design mit vier Spuren, der Pianorolle und der Liedtext-Zeitleistenspur mit farbigen Phrasenblöcken unten",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Lyric Timeline",
+      "translation": "Liedtext-Zeitleiste",
+      "context": "h3"
+    },
+    {
+      "source": "The Lyric Timeline is a visual lane that sits below the piano roll and above the velocity area. It displays lyric phrases as colored blocks aligned to the MIDI timeline, synchronized with the piano roll&rsquo;s scroll position and zoom level.",
+      "translation": "Die Liedtext-Zeitleiste ist eine visuelle Spur unter der Pianorolle und über dem Anschlagstärke-Bereich. Sie zeigt Liedtextphrasen als farbige Blöcke, ausgerichtet an der MIDI-Zeitleiste und synchron mit der Scrollposition und der Zoomstufe der Pianorolle.",
+      "context": "p"
+    },
+    {
+      "source": "Close-up of lyric blocks showing syllable-level text in colored rounded rectangles along the timeline",
+      "translation": "Nahaufnahme von Liedtextblöcken mit Text auf Silbenebene in farbigen abgerundeten Rechtecken entlang der Zeitleiste",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Key Features",
+      "translation": "Hauptfunktionen",
+      "context": "h4"
+    },
+    {
+      "source": "<b>Colored blocks</b> - Each lyric phrase is rendered as a rounded rectangle with text. Color follows your chosen Lyric Color Mode (Fixed Color or Track Color).",
+      "translation": "<b>Farbige Blöcke</b> - Jede Liedtextphrase wird als abgerundetes Rechteck mit Text dargestellt. Die Farbe richtet sich nach dem gewählten Farbmodus für Liedtext (Feste Farbe oder Spurfarbe).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Playback highlighting</b> - The currently playing block is expanded vertically with a glow effect, lighter color, drop shadow, and bold text.",
+      "translation": "<b>Hervorhebung bei der Wiedergabe</b> - Der gerade gespielte Block wird senkrecht vergrößert, mit Leuchteffekt, hellerer Farbe, Schlagschatten und fettem Text.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Scroll &amp; zoom sync</b> - The timeline stays in sync with the piano roll via the shared horizontal scrollbar.",
+      "translation": "<b>Scroll- &amp; Zoom-Synchronisation</b> - Die Zeitleiste bleibt über die gemeinsame horizontale Bildlaufleiste mit der Pianorolle synchron.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Resizable</b> - Drag the splitter handle to resize between ~60px and ~200px height.",
+      "translation": "<b>Größe änderbar</b> - Ziehe am Teiler-Griff, um die Höhe zwischen etwa 60 px und etwa 200 px zu ändern.",
+      "context": "li"
+    },
+    {
+      "source": "Editing Lyric Blocks",
+      "translation": "Liedtextblöcke bearbeiten",
+      "context": "h4"
+    },
+    {
+      "source": "Move",
+      "translation": "Verschieben",
+      "context": "td>b"
+    },
+    {
+      "source": "Drag a block to reposition it along the timeline",
+      "translation": "Ziehe einen Block, um ihn auf der Zeitleiste neu zu positionieren",
+      "context": "td"
+    },
+    {
+      "source": "Resize",
+      "translation": "Größe ändern",
+      "context": "td>b"
+    },
+    {
+      "source": "Drag the left or right edge to adjust start/end times",
+      "translation": "Ziehe den linken oder rechten Rand, um Start- und Endzeit anzupassen",
+      "context": "td"
+    },
+    {
+      "source": "Edit text",
+      "translation": "Text bearbeiten",
+      "context": "td>b"
+    },
+    {
+      "source": "Double-click a block for inline text editing",
+      "translation": "Doppelklicke auf einen Block, um den Text direkt zu bearbeiten",
+      "context": "td"
+    },
+    {
+      "source": "Delete",
+      "translation": "Löschen",
+      "context": "td>b, td>kbd",
+      "hints": {
+        "Delete": [
+          "Löschen"
+        ]
+      }
+    },
+    {
+      "source": "Select a block and press <kbd>Delete</kbd> or <kbd>Backspace</kbd>",
+      "translation": "Wähle einen Block und drücke <kbd>Entf</kbd> oder <kbd>Rücktaste</kbd>",
+      "context": "td"
+    },
+    {
+      "source": "Multi-select",
+      "translation": "Mehrfachauswahl",
+      "context": "td>b"
+    },
+    {
+      "source": "Shift+Click to select a range of blocks",
+      "translation": "Umschalt+Klick wählt einen Bereich von Blöcken aus",
+      "context": "td"
+    },
+    {
+      "source": "Context Menu",
+      "translation": "Kontextmenü",
+      "context": "h4"
+    },
+    {
+      "source": "Right-click a lyric block to access:",
+      "translation": "Klicke mit der rechten Maustaste auf einen Liedtextblock, um Folgendes zu nutzen:",
+      "context": "p"
+    },
+    {
+      "source": "Right-click context menu on a lyric block showing Edit Text, Delete Block, Split at Cursor, Merge with Next, Insert Block Before, Insert Block After",
+      "translation": "Rechtsklick-Kontextmenü auf einem Liedtextblock mit Text bearbeiten, Textblock löschen, Am Cursor teilen, Mit nächstem zusammenführen, Block davor einfügen, Block danach einfügen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>Edit Text&hellip;</b> - Open inline editor for the block text",
+      "translation": "<b>Text bearbeiten&hellip;</b> - Öffnet den Direkteditor für den Text des Blocks",
+      "context": "li",
+      "hints": {
+        "Edit Text": [
+          "Text bearbeiten"
+        ]
+      }
+    },
+    {
+      "source": "<b>Delete Block</b> - Remove the selected block",
+      "translation": "<b>Textblock löschen</b> - Entfernt den ausgewählten Block",
+      "context": "li",
+      "hints": {
+        "Delete Block": [
+          "Textblock löschen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Split at Cursor</b> - Divide the block into two at the mouse position",
+      "translation": "<b>Am Cursor teilen</b> - Teilt den Block an der Mausposition in zwei",
+      "context": "li",
+      "hints": {
+        "Split at Cursor": [
+          "Am Cursor teilen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Merge with Next</b> - Combine the current block with the next one",
+      "translation": "<b>Mit nächstem zusammenführen</b> - Verbindet den aktuellen Block mit dem nächsten",
+      "context": "li",
+      "hints": {
+        "Merge with Next": [
+          "Mit nächstem zusammenführen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Insert Block Before / After</b> - Create a new empty block adjacent to the selection",
+      "translation": "<b>Block davor / danach einfügen</b> - Legt einen neuen leeren Block neben der Auswahl an",
+      "context": "li"
+    },
+    {
+      "source": "Right-clicking on empty space shows:",
+      "translation": "Ein Rechtsklick auf leere Fläche zeigt:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Insert Block Here</b> - Create a new block at the click position",
+      "translation": "<b>Block hier einfügen</b> - Legt einen neuen Block an der Klickposition an",
+      "context": "li",
+      "hints": {
+        "Insert Block Here": [
+          "Block hier einfügen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Lyric Settings&hellip;</b> - Open appearance settings for lyric blocks",
+      "translation": "<b>Liedtexteinstellungen&hellip;</b> - Öffnet die Darstellungseinstellungen für Liedtextblöcke",
+      "context": "li",
+      "hints": {
+        "Lyric Settings": [
+          "Liedtext-Einstellungen",
+          "Liedtexteinstellungen"
+        ]
+      }
+    },
+    {
+      "source": "Tap-to-Sync Dialog",
+      "translation": "Tap-to-Sync-Dialog",
+      "context": "h3"
+    },
+    {
+      "source": "The Sync Lyrics dialog lets you time lyric phrases to the music in real time. Play the song and <b>hold the Space bar</b> while each phrase is being sung - press for the start, release for the end.",
+      "translation": "Mit dem Dialog zum Synchronisieren des Liedtexts legst du das Timing der Liedtextphrasen in Echtzeit zur Musik fest. Spiele den Song ab und <b>halte die Leertaste gedrückt</b>, solange eine Phrase gesungen wird - Drücken markiert den Anfang, Loslassen das Ende.",
+      "context": "p"
+    },
+    {
+      "source": "Open via <b>Tools &rarr; Lyrics &rarr; Sync Lyrics (Tap-to-Sync)&hellip;</b>",
+      "translation": "Öffnen über <b>Werkzeuge &rarr; Liedtext &rarr; Liedtext synchronisieren (Tap-to-Sync)&hellip;</b>",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ],
+        "Sync Lyrics (Tap-to-Sync)": [
+          "Liedtext synchronisieren (Tap-to-Sync)"
+        ]
+      }
+    },
+    {
+      "source": "Sync Lyrics dialog with teleprompter showing upcoming phrases, colored timeline markers, playback controls, and sync progress counter",
+      "translation": "Dialog zum Synchronisieren des Liedtexts mit einem Teleprompter, der kommende Phrasen zeigt, farbigen Zeitleistenmarkern, Wiedergabesteuerung und dem Zähler für den Synchronisierungsfortschritt",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Import or create your lyric phrases first (via text import or manual entry).",
+      "translation": "Importiere oder erstelle zuerst deine Liedtextphrasen (per Textimport oder manuell).",
+      "context": "li"
+    },
+    {
+      "source": "Open the Sync dialog - your phrases appear in a <b>teleprompter view</b> (next 8 upcoming).",
+      "translation": "Öffne den Sync-Dialog - deine Phrasen erscheinen in einer <b>Teleprompter-Ansicht</b> (die nächsten 8).",
+      "context": "li"
+    },
+    {
+      "source": "Press <b>Play</b> to start playback.",
+      "translation": "Drücke auf <b>Abspielen</b>, um die Wiedergabe zu starten.",
+      "context": "li",
+      "hints": {
+        "Play": [
+          "Abspielen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Hold Space</b> while each phrase is being sung:",
+      "translation": "<b>Halte die Leertaste</b> gedrückt, solange eine Phrase gesungen wird:",
+      "context": "li"
+    },
+    {
+      "source": "Press &rarr; captures the phrase <b>start time</b>",
+      "translation": "Drücken &rarr; erfasst die <b>Startzeit</b> der Phrase",
+      "context": "li"
+    },
+    {
+      "source": "Release &rarr; captures the phrase <b>end time</b>",
+      "translation": "Loslassen &rarr; erfasst die <b>Endzeit</b> der Phrase",
+      "context": "li"
+    },
+    {
+      "source": "Colored markers appear on the timeline as you sync each phrase.",
+      "translation": "Farbige Marker erscheinen auf der Zeitleiste, während du jede Phrase synchronisierst.",
+      "context": "li"
+    },
+    {
+      "source": "Click <b>Done</b> when finished.",
+      "translation": "Klicke auf <b>Fertig</b>, wenn du fertig bist.",
+      "context": "li",
+      "hints": {
+        "Done": [
+          "Fertig"
+        ]
+      }
+    },
+    {
+      "source": "Controls",
+      "translation": "Steuerung",
+      "context": "h4"
+    },
+    {
+      "source": "Control",
+      "translation": "Bedienelement",
+      "context": "th"
+    },
+    {
+      "source": "<b>Space</b> (hold)",
+      "translation": "<b>Leertaste</b> (halten)",
+      "context": "td"
+    },
+    {
+      "source": "Mark current phrase timing (press = start, release = end)",
+      "translation": "Das Timing der aktuellen Phrase markieren (Drücken = Start, Loslassen = Ende)",
+      "context": "td"
+    },
+    {
+      "source": "Play / Stop",
+      "translation": "Abspielen / Stopp",
+      "context": "td>b",
+      "hints": {
+        "Play / Stop": [
+          "Abspielen / Stopp"
+        ]
+      }
+    },
+    {
+      "source": "Start or stop playback",
+      "translation": "Wiedergabe starten oder stoppen",
+      "context": "td"
+    },
+    {
+      "source": "Rewind 5s",
+      "translation": "5 s zurückspulen",
+      "context": "td>b",
+      "hints": {
+        "Rewind 5s": [
+          "5 s zurückspulen"
+        ]
+      }
+    },
+    {
+      "source": "Jump back 5 seconds",
+      "translation": "5 Sekunden zurückspringen",
+      "context": "td"
+    },
+    {
+      "source": "Undo Last",
+      "translation": "Letzte rückgängig",
+      "context": "td>b",
+      "hints": {
+        "Undo Last": [
+          "Letzte rückgängig"
+        ]
+      }
+    },
+    {
+      "source": "Remove the most recent sync marker",
+      "translation": "Entfernt den zuletzt gesetzten Sync-Marker",
+      "context": "td"
+    },
+    {
+      "source": "Scroll Editor",
+      "translation": "Editor mitscrollen",
+      "context": "td>b"
+    },
+    {
+      "source": "Auto-scroll the background editor during playback",
+      "translation": "Scrollt den Editor im Hintergrund bei der Wiedergabe automatisch mit",
+      "context": "td"
+    },
+    {
+      "source": "Import &amp; Export",
+      "translation": "Import &amp; Export",
+      "context": "h3"
+    },
+    {
+      "source": "MidiEditor AI supports multiple lyric formats for both import and export. All options are under <b>Tools &rarr; Lyrics</b>.",
+      "translation": "MidiEditor AI unterstützt mehrere Liedtextformate für Import und Export. Alle Optionen findest du unter <b>Werkzeuge &rarr; Liedtext</b>.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ]
+      }
+    },
+    {
+      "source": "Import",
+      "translation": "Import",
+      "context": "th"
+    },
+    {
+      "source": "Export",
+      "translation": "Export",
+      "context": "th"
+    },
+    {
+      "source": "Plain Text",
+      "translation": "Klartext",
+      "context": "td>b"
+    },
+    {
+      "source": "One phrase per line. Options to skip empty lines and section headers <code>[...]</code>. Configurable default duration and start offset.",
+      "translation": "Eine Phrase pro Zeile. Optionen, um leere Zeilen und Abschnittsüberschriften <code>[...]</code> zu überspringen. Konfigurierbare Standarddauer und konfigurierbarer Startversatz.",
+      "context": "td"
+    },
+    {
+      "source": "SRT Subtitles",
+      "translation": "SRT-Untertitel",
+      "context": "td>b"
+    },
+    {
+      "source": "Standard SRT format with HH:MM:SS,mmm timestamps. Auto-converted to MIDI ticks using the file&rsquo;s tempo.",
+      "translation": "Standard-SRT-Format mit Zeitstempeln im Format HH:MM:SS,mmm. Wird anhand des Tempos der Datei automatisch in MIDI-Ticks umgerechnet.",
+      "context": "td"
+    },
+    {
+      "source": "LRC Karaoke",
+      "translation": "LRC-Karaoke",
+      "context": "td>b"
+    },
+    {
+      "source": "[MM:SS.cc] format with metadata header (artist, title, album). Supports MidiBard2 extension: <code>[MM:SS.cc]BardName:Text</code>.",
+      "translation": "Format [MM:SS.cc] mit Metadatenkopf (Interpret, Titel, Album). Unterstützt die MidiBard2-Erweiterung: <code>[MM:SS.cc]BardName:Text</code>.",
+      "context": "td"
+    },
+    {
+      "source": "MIDI Text Events",
+      "translation": "MIDI-Textereignisse",
+      "context": "td>b"
+    },
+    {
+      "source": "Type 0x05 (Lyric) and Type 0x01 (Text) meta events. Automatically imported on file load.",
+      "translation": "Meta-Ereignisse vom Typ 0x05 (Lyric) und Typ 0x01 (Text). Werden beim Laden der Datei automatisch importiert.",
+      "context": "td"
+    },
+    {
+      "source": "Import Lyrics dialog with text area, skip-empty-lines and skip-headers options, duration and offset spinners, and three import mode buttons",
+      "translation": "Dialog „Liedtext importieren“ mit Textbereich, Optionen zum Überspringen leerer Zeilen und Überschriften, Drehfeldern für Dauer und Versatz und drei Schaltflächen für den Importmodus",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Importing Plain Text",
+      "translation": "Klartext importieren",
+      "context": "h4"
+    },
+    {
+      "source": "Open <b>Tools &rarr; Lyrics &rarr; Import Lyrics (Text)&hellip;</b> to paste or type lyrics line by line. The dialog offers a live preview and three import modes. Configure the default phrase duration and start tick, and choose whether to skip empty lines or section headers.",
+      "translation": "Öffne <b>Werkzeuge &rarr; Liedtext &rarr; Liedtext importieren (Text)&hellip;</b>, um Liedtext Zeile für Zeile einzufügen oder einzutippen. Der Dialog bietet eine Live-Vorschau und drei Importmodi. Lege die Standarddauer der Phrasen und den Start-Tick fest und wähle, ob leere Zeilen oder Abschnittsüberschriften übersprungen werden.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ],
+        "Import Lyrics (Text)": [
+          "Liedtext importieren (Text)"
+        ]
+      }
+    },
+    {
+      "source": "Importing SRT",
+      "translation": "SRT importieren",
+      "context": "h4"
+    },
+    {
+      "source": "Open <b>Tools &rarr; Lyrics &rarr; Import Lyrics (SRT)&hellip;</b> and select an SRT file. Timestamps are automatically converted to MIDI ticks using the file&rsquo;s tempo and tick resolution.",
+      "translation": "Öffne <b>Werkzeuge &rarr; Liedtext &rarr; Liedtext importieren (SRT)&hellip;</b> und wähle eine SRT-Datei. Zeitstempel werden anhand von Tempo und Tick-Auflösung der Datei automatisch in MIDI-Ticks umgerechnet.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ],
+        "Import Lyrics (SRT)": [
+          "Liedtext importieren (SRT)"
+        ]
+      }
+    },
+    {
+      "source": "Importing LRC",
+      "translation": "LRC importieren",
+      "context": "h4"
+    },
+    {
+      "source": "Open <b>Tools &rarr; Lyrics &rarr; Import Lyrics (LRC)&hellip;</b> and select an LRC file. Metadata tags (<code>[ar:]</code>, <code>[ti:]</code>, <code>[al:]</code>, <code>[by:]</code>, <code>[offset:]</code>) are imported and stored as lyric metadata.",
+      "translation": "Öffne <b>Werkzeuge &rarr; Liedtext &rarr; Liedtext importieren (LRC)&hellip;</b> und wähle eine LRC-Datei. Metadaten-Tags (<code>[ar:]</code>, <code>[ti:]</code>, <code>[al:]</code>, <code>[by:]</code>, <code>[offset:]</code>) werden importiert und als Liedtext-Metadaten gespeichert.",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ],
+        "Import Lyrics (LRC)": [
+          "Liedtext importieren (LRC)"
+        ]
+      }
+    },
+    {
+      "source": "Exporting",
+      "translation": "Exportieren",
+      "context": "h4"
+    },
+    {
+      "source": "Export via <b>Tools &rarr; Lyrics &rarr; Export Lyrics (SRT)&hellip;</b> or <b>Export Lyrics (LRC)&hellip;</b>. The LRC export includes metadata headers when available. You can also write lyrics back to the MIDI file as Type 0x05 Lyric meta events (this happens automatically on save if lyrics exist).",
+      "translation": "Exportiere über <b>Werkzeuge &rarr; Liedtext &rarr; Liedtext exportieren (SRT)&hellip;</b> oder <b>Liedtext exportieren (LRC)&hellip;</b>. Der LRC-Export enthält Metadatenköpfe, wenn welche vorhanden sind. Du kannst den Liedtext auch als Lyric-Meta-Ereignisse vom Typ 0x05 zurück in die MIDI-Datei schreiben (das geschieht beim Speichern automatisch, wenn Liedtext vorhanden ist).",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ],
+        "Export Lyrics (SRT)": [
+          "Liedtext exportieren (SRT)"
+        ],
+        "Export Lyrics (LRC)": [
+          "Liedtext exportieren (LRC)"
+        ]
+      }
+    },
+    {
+      "source": "Lyric Visualizer",
+      "translation": "Liedtext-Visualizer",
+      "context": "h3"
+    },
+    {
+      "source": "The Lyric Visualizer is a karaoke-style toolbar widget that displays lyrics during playback. It appears in the toolbar and auto-hides when no lyrics are loaded.",
+      "translation": "Der Liedtext-Visualizer ist ein Widget im Karaoke-Stil in der Symbolleiste, das den Liedtext bei der Wiedergabe anzeigt. Er erscheint in der Symbolleiste und blendet sich automatisch aus, wenn kein Liedtext geladen ist.",
+      "context": "p"
+    },
+    {
+      "source": "MidiEditor AI toolbar with the Lyric Visualizer widget showing the current phrase with karaoke color sweep and next phrase preview",
+      "translation": "MidiEditor-AI-Symbolleiste mit dem Widget Liedtext-Visualizer, das die aktuelle Phrase mit Karaoke-Farbdurchlauf und eine Vorschau der nächsten Phrase zeigt",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Display",
+      "translation": "Anzeige",
+      "context": "h4"
+    },
+    {
+      "source": "<b>Current phrase</b> - Large, bold text with a left-to-right color sweep that shows progress through the phrase.",
+      "translation": "<b>Aktuelle Phrase</b> - Großer, fetter Text mit einem Farbdurchlauf von links nach rechts, der den Fortschritt durch die Phrase zeigt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Next phrase</b> - Smaller, dimmed preview text below.",
+      "translation": "<b>Nächste Phrase</b> - Kleinerer, abgedunkelter Vorschautext darunter.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Progress bar</b> - Thin bar at the bottom showing phrase progress.",
+      "translation": "<b>Fortschrittsbalken</b> - Dünner Balken am unteren Rand, der den Fortschritt der Phrase zeigt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Dynamic sizing</b> - Width adapts (200-600px) based on phrase length.",
+      "translation": "<b>Dynamische Größe</b> - Die Breite passt sich (200-600 px) der Phrasenlänge an.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Idle state</b> - Shows &ldquo;&#x266A; &#x266A; &#x266A;&rdquo; when no lyrics are loaded.",
+      "translation": "<b>Ruhezustand</b> - Zeigt „&#x266A; &#x266A; &#x266A;“, wenn kein Liedtext geladen ist.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Stopped state</b> - Displays the song title from lyric metadata when playback is stopped.",
+      "translation": "<b>Gestoppt</b> - Zeigt den Songtitel aus den Liedtext-Metadaten, wenn die Wiedergabe gestoppt ist.",
+      "context": "li"
+    },
+    {
+      "source": "Close-up of the Lyric Visualizer karaoke color sweep",
+      "translation": "Nahaufnahme des Karaoke-Farbdurchlaufs im Liedtext-Visualizer",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Close-up of the Lyric Visualizer showing the karaoke color sweep animating through a phrase",
+      "translation": "Nahaufnahme des Liedtext-Visualizers, in dem der Karaoke-Farbdurchlauf durch eine Phrase läuft",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Visualizer in Action",
+      "translation": "Der Visualizer in Aktion",
+      "context": "h4"
+    },
+    {
+      "source": "Dark theme with SRT-imported lyrics (left) and Sakura theme with built-in MIDI lyrics (right):",
+      "translation": "Dunkles Design mit per SRT importiertem Liedtext (links) und Sakura-Design mit eingebautem MIDI-Liedtext (rechts):",
+      "context": "p"
+    },
+    {
+      "source": "Lyric Visualizer sweep - Dark theme",
+      "translation": "Durchlauf des Liedtext-Visualizers - Dunkles Design",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Your browser does not support the video tag.",
+      "translation": "Dein Browser unterstützt das Video-Tag nicht.",
+      "context": "video"
+    },
+    {
+      "source": "Dark theme - SRT lyrics",
+      "translation": "Dunkles Design - SRT-Liedtext",
+      "context": "figcaption"
+    },
+    {
+      "source": "Lyric Visualizer sweep - Sakura theme",
+      "translation": "Durchlauf des Liedtext-Visualizers - Sakura-Design",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sakura theme - built-in lyrics",
+      "translation": "Sakura-Design - eingebauter Liedtext",
+      "context": "figcaption"
+    },
+    {
+      "source": "Appearance Settings",
+      "translation": "Darstellungseinstellungen",
+      "context": "h3"
+    },
+    {
+      "source": "Lyric appearance can be configured in <b>Settings &rarr; Appearance</b>:",
+      "translation": "Das Aussehen des Liedtexts stellst du unter <b>Einstellungen &rarr; Darstellung</b> ein:",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Einstellungen"
+        ],
+        "Appearance": [
+          "Darstellung"
+        ]
+      }
+    },
+    {
+      "source": "Lyric Color Mode",
+      "translation": "Farbmodus für Liedtext",
+      "context": "td>b",
+      "hints": {
+        "Lyric Color Mode": [
+          "Farbmodus für Liedtext"
+        ]
+      }
+    },
+    {
+      "source": "Choose <i>Fixed Color</i> (default pinkish) or <i>Track Color</i> to match track colors automatically.",
+      "translation": "Wähle <i>Feste Farbe</i> (standardmäßig rosa getönt) oder <i>Spurfarbe</i>, damit die Farben automatisch zu den Spurfarben passen.",
+      "context": "td"
+    },
+    {
+      "source": "Lyric Block Color",
+      "translation": "Farbe des Textblocks",
+      "context": "td>b",
+      "hints": {
+        "Lyric Block Color": [
+          "Farbe des Textblocks"
+        ]
+      }
+    },
+    {
+      "source": "Custom color picker when using Fixed Color mode.",
+      "translation": "Benutzerdefinierter Farbwähler im Modus „Feste Farbe“.",
+      "context": "td"
+    },
+    {
+      "source": "Auto-show Lyric Timeline",
+      "translation": "Liedtext-Zeitleiste automatisch einblenden",
+      "context": "td>b",
+      "hints": {
+        "Auto-show Lyric Timeline": [
+          "Liedtext-Zeitleiste automatisch einblenden"
+        ]
+      }
+    },
+    {
+      "source": "Automatically show the timeline when opening a file with lyrics.",
+      "translation": "Blendet die Zeitleiste automatisch ein, wenn du eine Datei mit Liedtext öffnest.",
+      "context": "td"
+    },
+    {
+      "source": "Customize Toolbar",
+      "translation": "Symbolleiste anpassen",
+      "context": "h4"
+    },
+    {
+      "source": "The Lyric Visualizer can be toggled on or off in <b>Settings &rarr; Customize Toolbar</b>:",
+      "translation": "Den Liedtext-Visualizer kannst du unter <b>Einstellungen &rarr; Symbolleiste anpassen</b> ein- oder ausschalten:",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Einstellungen"
+        ],
+        "Customize Toolbar": [
+          "Symbolleiste anpassen"
+        ]
+      }
+    },
+    {
+      "source": "Customize Toolbar settings page showing the Lyric Visualizer checkbox at the bottom of the toolbar actions list",
+      "translation": "Einstellungsseite „Symbolleiste anpassen“ mit dem Kontrollkästchen für den Liedtext-Visualizer am Ende der Liste der Symbolleistenaktionen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Lyric Settings &amp; Metadata",
+      "translation": "Liedtexteinstellungen &amp; Metadaten",
+      "context": "h4"
+    },
+    {
+      "source": "For LRC export, you can edit metadata fields: <b>Artist</b>, <b>Title</b>, <b>Album</b>, <b>Lyrics By</b>, and <b>Offset (ms)</b>. Access via the context menu &rarr; Lyric Settings or the metadata dialog.",
+      "translation": "Für den LRC-Export kannst du Metadatenfelder bearbeiten: <b>Interpret</b>, <b>Titel</b>, <b>Album</b>, <b>Liedtext von</b> und <b>Versatz (ms)</b>. Du erreichst sie über das Kontextmenü &rarr; Liedtexteinstellungen oder den Metadatendialog.",
+      "context": "p"
+    },
+    {
+      "source": "Lyric Settings dialog showing metadata fields for Artist, Title, Album, Lyrics By, and Offset",
+      "translation": "Dialog „Liedtexteinstellungen“ mit Metadatenfeldern für Interpret, Titel, Album, Liedtext von und Versatz",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Ctrl+L",
+      "translation": "Strg+L",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Toggle Lyric Timeline visibility",
+      "translation": "Sichtbarkeit der Liedtext-Zeitleiste umschalten",
+      "context": "td"
+    },
+    {
+      "source": "Ctrl+Shift+L",
+      "translation": "Strg+Umschalt+L",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Import Lyrics (SRT) dialog",
+      "translation": "Dialog „Liedtext importieren (SRT)“",
+      "context": "td"
+    },
+    {
+      "source": "Backspace",
+      "translation": "Rücktaste",
+      "context": "td>kbd"
+    },
+    {
+      "source": "Delete selected lyric blocks",
+      "translation": "Ausgewählte Liedtextblöcke löschen",
+      "context": "td"
+    },
+    {
+      "source": "<kbd>Space</kbd> (in Sync Dialog)",
+      "translation": "<kbd>Leertaste</kbd> (im Sync-Dialog)",
+      "context": "td"
+    },
+    {
+      "source": "Hold to mark phrase timing",
+      "translation": "Gedrückt halten, um das Phrasen-Timing zu markieren",
+      "context": "td"
+    },
+    {
+      "source": "Import plain text lyrics first, then use <b>Tap-to-Sync</b> to time them to the music - this is usually faster than creating blocks manually.",
+      "translation": "Importiere zuerst Liedtext als Klartext und nutze dann <b>Tap-to-Sync</b>, um ihn zur Musik zu timen - das geht meist schneller, als Blöcke von Hand anzulegen.",
+      "context": "li"
+    },
+    {
+      "source": "Use <b>Split at Cursor</b> to break long phrases into syllable-level blocks for tighter karaoke timing.",
+      "translation": "Nutze <b>Am Cursor teilen</b>, um lange Phrasen für ein genaueres Karaoke-Timing in Blöcke auf Silbenebene zu zerlegen.",
+      "context": "li",
+      "hints": {
+        "Split at Cursor": [
+          "Am Cursor teilen"
+        ]
+      }
+    },
+    {
+      "source": "The Lyric Visualizer automatically appears in the toolbar when lyrics are loaded and hides when they&rsquo;re removed.",
+      "translation": "Der Liedtext-Visualizer erscheint automatisch in der Symbolleiste, wenn Liedtext geladen ist, und verschwindet, wenn er entfernt wird.",
+      "context": "li"
+    },
+    {
+      "source": "LRC export with the MidiBard2 extension format is useful for FFXIV bard performance scripts.",
+      "translation": "Der LRC-Export im MidiBard2-Erweiterungsformat ist nützlich für FFXIV-Barden-Performance-Skripte.",
+      "context": "li"
+    },
+    {
+      "source": "If lyrics were embedded in the MIDI file as text events, they are automatically imported when you open the file.",
+      "translation": "Wurde Liedtext als Textereignisse in die MIDI-Datei eingebettet, wird er beim Öffnen der Datei automatisch importiert.",
+      "context": "li"
+    },
+    {
+      "source": "Switch between <b>Fixed Color</b> and <b>Track Color</b> modes in Appearance settings to match your preferred visual style.",
+      "translation": "Wechsle in den Darstellungseinstellungen zwischen den Modi <b>Feste Farbe</b> und <b>Spurfarbe</b>, um den gewünschten Look zu bekommen.",
+      "context": "li",
+      "hints": {
+        "Fixed Color": [
+          "Feste Farbe"
+        ],
+        "Track Color": [
+          "Spurfarbe"
+        ]
+      }
+    },
+    {
+      "source": "Menu Reference",
+      "translation": "Menüübersicht",
+      "context": "h3"
+    },
+    {
+      "source": "All lyric features are accessible from <b>Tools &rarr; Lyrics</b>:",
+      "translation": "Alle Liedtext-Funktionen erreichst du über <b>Werkzeuge &rarr; Liedtext</b>:",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Lyrics": [
+          "Liedtext"
+        ]
+      }
+    },
+    {
+      "source": "Tools menu showing the Lyrics submenu with Import SRT, Import Text, Sync, Import LRC, Export SRT, Export LRC, Embed in MIDI, and Clear All options",
+      "translation": "Menü „Werkzeuge“ mit dem Untermenü „Liedtext“ und den Einträgen SRT importieren, Text importieren, Synchronisieren, LRC importieren, SRT exportieren, LRC exportieren, In MIDI einbetten und Alles löschen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Import Lyrics (Text)&hellip;",
+      "translation": "Liedtext importieren (Text)&hellip;",
+      "context": "li"
+    },
+    {
+      "source": "Import Lyrics (SRT)&hellip;",
+      "translation": "Liedtext importieren (SRT)&hellip;",
+      "context": "li"
+    },
+    {
+      "source": "Import Lyrics (LRC)&hellip;",
+      "translation": "Liedtext importieren (LRC)&hellip;",
+      "context": "li"
+    },
+    {
+      "source": "Sync Lyrics (Tap-to-Sync)&hellip;",
+      "translation": "Liedtext synchronisieren (Tap-to-Sync)&hellip;",
+      "context": "li"
+    },
+    {
+      "source": "Export Lyrics (SRT)&hellip;",
+      "translation": "Liedtext exportieren (SRT)&hellip;",
+      "context": "li"
+    },
+    {
+      "source": "Export Lyrics (LRC)&hellip;",
+      "translation": "Liedtext exportieren (LRC)&hellip;",
+      "context": "li"
+    },
+    {
+      "source": "<b>Embed Lyrics in MIDI</b> - writes the current lyric blocks into the MIDI file as lyric text meta events",
+      "translation": "<b>Liedtext in MIDI einbetten</b> - schreibt die aktuellen Liedtextblöcke als Lyric-Text-Meta-Ereignisse in die MIDI-Datei",
+      "context": "li",
+      "hints": {
+        "Embed Lyrics in MIDI": [
+          "Liedtext in MIDI einbetten"
+        ]
+      }
+    },
+    {
+      "source": "<b>Clear All Lyrics</b> - removes every lyric block from the song (undoable with Ctrl+Z)",
+      "translation": "<b>Gesamten Liedtext löschen</b> - entfernt jeden Liedtextblock aus dem Song (rückgängig mit Strg+Z)",
+      "context": "li",
+      "hints": {
+        "Clear All Lyrics": [
+          "Gesamten Liedtext löschen"
+        ]
+      }
+    },
+    {
+      "source": "The Lyric Timeline toggle is in <b>View &rarr; Lyric Timeline</b> (Ctrl+L).",
+      "translation": "Den Schalter für die Liedtext-Zeitleiste findest du unter <b>Ansicht &rarr; Liedtext-Zeitleiste</b> (Strg+L).",
+      "context": "p",
+      "hints": {
+        "View": [
+          "Ansicht"
+        ],
+        "Lyric Timeline": [
+          "Liedtext-Zeitleiste"
+        ]
+      }
+    },
+    {
+      "source": "&copy; 2026 MidiEditor AI - <a href=\"https://github.com/happytunesai/MidiEditor_AI\">GitHub</a>",
+      "translation": "&copy; 2026 MidiEditor AI - <a href=\"https://github.com/happytunesai/MidiEditor_AI\">GitHub</a>",
+      "context": "p"
+    }
+  ]
+}

@@ -1,0 +1,694 @@
+{
+  "language": "de",
+  "page": "midicreator.html",
+  "segments": [
+    {
+      "source": "MidiCreator | MidiEditor AI Manual",
+      "translation": "MidiCreator | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F3BC; MidiCreator",
+      "translation": "&#x1F3BC; MidiCreator",
+      "context": "h1"
+    },
+    {
+      "source": "<b>MidiCreator</b> writes music with MIDI-generation models. It continues the music you already have, composes something new inside a frame you set, or gives selected notes new pitches. Every run returns several variants, so you listen, compare and keep the one you like.",
+      "translation": "<b>MidiCreator</b> schreibt Musik mit MIDI-Generierungsmodellen. Es führt die Musik weiter, die du schon hast, komponiert etwas Neues innerhalb eines Rahmens, den du festlegst, oder gibt ausgewählten Noten neue Tonhöhen. Jeder Lauf liefert mehrere Varianten: Du hörst sie an, vergleichst sie und behältst die, die dir gefällt.",
+      "context": "p",
+      "hints": {
+        "MidiCreator": [
+          "MidiCreator"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot is a language model that edits your file with tools. The models behind MidiCreator are of a different kind: they are trained on MIDI files and write the notes themselves. They read no text - you steer them with the music you give them and with the settings on the panel.",
+      "translation": "MidiPilot ist ein Sprachmodell, das deine Datei mit Tools bearbeitet. Die Modelle hinter MidiCreator sind anderer Art: Sie sind auf MIDI-Dateien trainiert und schreiben die Noten selbst. Sie lesen keinen Text - du steuerst sie mit der Musik, die du ihnen gibst, und mit den Einstellungen im Bereich.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the tab <b>MidiCreator</b> of the MidiPilot dock, next to <b>MidiPilot</b>, <b>Song Plan</b>, <b>Transcribe</b> and <b>Monitor</b>. Three right-click entries lead there with the position already set: <b>Continue from Here with MidiCreator&hellip;</b> on the ruler, and <b>Continue Selection with MidiCreator&hellip;</b> and <b>Re-pitch Selection with Orpheus&hellip;</b> on selected notes.",
+      "translation": "&#x1F4A1; <b>So findest du es:</b> im Tab <b>MidiCreator</b> des MidiPilot-Docks, neben <b>MidiPilot</b>, <b>Song Plan</b>, <b>Transcribe</b> und <b>Monitor</b>. Drei Rechtsklick-Einträge führen mit bereits gesetzter Position dorthin: <b>Mit MidiCreator von hier weiterführen&hellip;</b> am Lineal sowie <b>Auswahl mit MidiCreator weiterführen&hellip;</b> und <b>Neue Tonhöhen für die Auswahl mit Orpheus&hellip;</b> bei ausgewählten Noten.",
+      "context": "p",
+      "hints": {
+        "MidiCreator": [
+          "MidiCreator"
+        ],
+        "MidiPilot": [
+          "MidiPilot"
+        ],
+        "Song Plan": [
+          "Song Plan"
+        ],
+        "Transcribe": [
+          "Transcribe",
+          "Transkribieren"
+        ],
+        "Monitor": [
+          "Monitor"
+        ],
+        "Continue from Here with MidiCreator": [
+          "Mit MidiCreator von hier weiterführen"
+        ],
+        "Continue Selection with MidiCreator": [
+          "Auswahl mit MidiCreator weiterführen"
+        ],
+        "Re-pitch Selection with Orpheus": [
+          "Neue Tonhöhen für die Auswahl mit Orpheus"
+        ]
+      }
+    },
+    {
+      "source": "The MidiCreator tab after a Continue run: a native Orpheus model chosen, Continue from the 8 bars before the cursor in bar 13, the generation knobs, and the variant list with v5 selected",
+      "translation": "Der MidiCreator-Tab nach einem Lauf im Modus Weiterführen: ein natives Orpheus-Modell gewählt, Weiterführen ab den 8 Takten vor dem Cursor in Takt 13, die Generierungsregler und die Variantenliste mit ausgewählter Variante v5",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "After a Continue run: one line per variant with its new notes and bars, one selected for listening.",
+      "translation": "Nach einem Lauf im Modus Weiterführen: eine Zeile pro Variante mit ihren neuen Noten und Takten, eine zum Anhören ausgewählt.",
+      "context": "p"
+    },
+    {
+      "source": "The panel has three modes:",
+      "translation": "Der Bereich hat drei Modi:",
+      "context": "p"
+    },
+    {
+      "source": "What the model gets",
+      "translation": "Was das Modell bekommt",
+      "context": "th"
+    },
+    {
+      "source": "What you get",
+      "translation": "Was du bekommst",
+      "context": "th"
+    },
+    {
+      "source": "Continue",
+      "translation": "Weiterführen",
+      "context": "td>b, h2",
+      "hints": {
+        "Continue": [
+          "Weiter",
+          "Weiterführen"
+        ]
+      }
+    },
+    {
+      "source": "A stretch of your music - the selected notes or the bars before the cursor",
+      "translation": "Einen Abschnitt deiner Musik - die ausgewählten Noten oder die Takte vor dem Cursor",
+      "context": "td"
+    },
+    {
+      "source": "Variants that carry on after it, in its key, meter, tempo and instruments",
+      "translation": "Varianten, die danach weitergehen, in derselben Tonart, Taktart, demselben Tempo und mit denselben Instrumenten",
+      "context": "td"
+    },
+    {
+      "source": "Compose new",
+      "translation": "Neu komponieren",
+      "context": "td>b, h2",
+      "hints": {
+        "Compose new": [
+          "Neu komponieren"
+        ]
+      }
+    },
+    {
+      "source": "A frame: instruments, drum kit, tempo, meter and key",
+      "translation": "Einen Rahmen: Instrumente, Drumkit, Tempo, Taktart und Tonart",
+      "context": "td"
+    },
+    {
+      "source": "Variants of a new piece inside that frame",
+      "translation": "Varianten eines neuen Stücks innerhalb dieses Rahmens",
+      "context": "td"
+    },
+    {
+      "source": "Re-pitch",
+      "translation": "Neue Tonhöhen",
+      "context": "td>b, h2",
+      "hints": {
+        "Re-pitch": [
+          "Neue Tonhöhen"
+        ]
+      }
+    },
+    {
+      "source": "The selected notes and the music around them",
+      "translation": "Die ausgewählten Noten und die Musik um sie herum",
+      "context": "td"
+    },
+    {
+      "source": "The same notes with new pitches - rhythm, lengths, velocities and instruments stay",
+      "translation": "Dieselben Noten mit neuen Tonhöhen - Rhythmus, Längen, Anschlagstärken und Instrumente bleiben",
+      "context": "td"
+    },
+    {
+      "source": "Choosing a model",
+      "translation": "Ein Modell wählen",
+      "context": "h2"
+    },
+    {
+      "source": "The <b>Model</b> list holds everything MidiCreator can run:",
+      "translation": "Die Liste <b>Modell</b> enthält alles, was MidiCreator ausführen kann:",
+      "context": "p",
+      "hints": {
+        "Model": [
+          "Modell"
+        ]
+      }
+    },
+    {
+      "source": "<b>midi-composer</b> (skytnt) on its Hugging Face Space - 8 variants per run. It takes tempo, meter, key, instruments and a drum kit directly, and a seed makes a run repeatable. Fine-tuned variants for J-pop and Touhou game music are in the same list.",
+      "translation": "<b>midi-composer</b> (skytnt) auf seinem Hugging-Face-Space - 8 Varianten pro Lauf. Es nimmt Tempo, Taktart, Tonart, Instrumente und ein Drumkit direkt entgegen, und mit einem Seed lässt sich ein Lauf wiederholen. Feinabgestimmte Varianten für J-Pop und Touhou-Spielemusik stehen in derselben Liste.",
+      "context": "li",
+      "hints": {
+        "midi-composer": [
+          "midi-composer"
+        ]
+      }
+    },
+    {
+      "source": "<b>Orpheus Music Transformer</b> (Project Los Angeles) on its Space - 10 variants per run. It reads a longer stretch of the song and is the strongest choice for continuing one. It works in milliseconds, not beats; its notes are put on the song's own grid - sixteenths when the song keeps to sixteenths.",
+      "translation": "<b>Orpheus Music Transformer</b> (Project Los Angeles) auf seinem Space - 10 Varianten pro Lauf. Er liest einen längeren Abschnitt des Songs und ist die stärkste Wahl, um einen Song weiterzuführen. Er arbeitet in Millisekunden, nicht in Schlägen; seine Noten werden auf das eigene Raster des Songs gelegt - auf Sechzehntel, wenn der Song bei Sechzehnteln bleibt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Models on this PC</b> - every entry ending in <b>(native)</b> runs inside the editor. Nothing is sent anywhere and no quota is spent. <b>Models&hellip;</b> next to the list downloads them; see <a href=\"native-models.html\">Models on This PC</a>.",
+      "translation": "<b>Modelle auf diesem PC</b> - jeder Eintrag mit der Endung <b>(nativ)</b> läuft im Editor. Es wird nichts irgendwohin gesendet, und es wird kein Kontingent verbraucht. <b>Modelle&hellip;</b> neben der Liste lädt sie herunter; siehe <a href=\"native-models.html\">Modelle auf diesem PC</a>.",
+      "context": "li",
+      "hints": {
+        "Models on this PC": [
+          "Modelle auf diesem PC"
+        ],
+        "Models": [
+          "Modelle"
+        ]
+      }
+    },
+    {
+      "source": "<b>Check</b> asks the Space whether it is running and reads its current models. Whether the models on this PC run on the processor or the graphics card is set in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a>; the line at the bottom of the tab names it. With a model on this PC chosen, the tab does not contact the Space on its own - only <b>Check</b> does.",
+      "translation": "<b>Prüfen</b> fragt den Space, ob er läuft, und liest seine aktuellen Modelle. Ob die Modelle auf diesem PC auf dem Prozessor oder auf der Grafikkarte laufen, legst du unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &rarr; MIDI-Modelle</a> fest; die Zeile am unteren Rand des Tabs nennt es. Ist ein Modell auf diesem PC gewählt, nimmt der Tab von selbst keinen Kontakt zum Space auf - nur <b>Prüfen</b> tut das.",
+      "context": "p",
+      "hints": {
+        "Check": [
+          "Prüfen"
+        ]
+      }
+    },
+    {
+      "source": "The model chosen here counts the moment it is chosen: MidiPilot's Creator mode and the generator tools of MidiPilot and MCP clients run it whenever they name no model of their own. While a run works, the status line names the model and where it runs - <i>this PC</i>, or the Space or server it goes to - and the result says the same.",
+      "translation": "Das hier gewählte Modell gilt, sobald es gewählt ist: Der Creator-Modus von MidiPilot und die Generator-Tools von MidiPilot und MCP-Clients führen es aus, wenn sie kein eigenes Modell nennen. Während ein Lauf arbeitet, nennt die Statuszeile das Modell und wo es läuft - <i>auf diesem PC</i> oder den Space bzw. Server, an den der Lauf geht - und das Ergebnis sagt dasselbe.",
+      "context": "p"
+    },
+    {
+      "source": "In <b>Continue</b> the music itself is the prompt. The model hears it and goes on, keeping key, meter, tempo, instruments, rhythm and density.",
+      "translation": "In <b>Weiterführen</b> ist die Musik selbst der Prompt. Das Modell hört sie und macht weiter, wobei es Tonart, Taktart, Tempo, Instrumente, Rhythmus und Dichte beibehält.",
+      "context": "p",
+      "hints": {
+        "Continue": [
+          "Weiter",
+          "Weiterführen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Selection</b> - the selected notes are the prompt; the model continues after the last of them. The selection is read when you click <b>Generate</b>.",
+      "translation": "<b>Auswahl</b> - die ausgewählten Noten sind der Prompt; das Modell macht nach der letzten von ihnen weiter. Die Auswahl wird gelesen, wenn du auf <b>Erzeugen</b> klickst.",
+      "context": "li",
+      "hints": {
+        "Selection": [
+          "Auswahl"
+        ],
+        "Generate": [
+          "Erzeugen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Bars before the cursor</b> - the given number of bars before the cursor are the prompt. Move the cursor, or right-click the ruler and choose <b>Continue from Here with MidiCreator&hellip;</b>.",
+      "translation": "<b>Takte vor dem Cursor</b> - die angegebene Anzahl Takte vor dem Cursor ist der Prompt. Verschiebe den Cursor, oder klicke mit rechts auf das Lineal und wähle <b>Mit MidiCreator von hier weiterführen&hellip;</b>.",
+      "context": "li",
+      "hints": {
+        "Continue from Here with MidiCreator": [
+          "Mit MidiCreator von hier weiterführen"
+        ]
+      }
+    },
+    {
+      "source": "The line under the options says what will be sent, for example <i>Cursor in bar 17: the 8 bars before it are the prompt</i>. A prompt that is longer than the model can read is shortened from the front by whole bars, and the status line says by how many. On the processor the Orpheus models read about a third of what they read on a graphics card, so more bars are left out there.",
+      "translation": "Die Zeile unter den Optionen sagt, was gesendet wird, zum Beispiel <i>Cursor in Takt 17: die 8 Takte davor sind der Prompt</i>. Ein Prompt, der länger ist, als das Modell lesen kann, wird von vorn um ganze Takte gekürzt, und die Statuszeile nennt, um wie viele. Auf dem Prozessor lesen die Orpheus-Modelle etwa ein Drittel dessen, was sie auf einer Grafikkarte lesen, deshalb bleiben dort mehr Takte unberücksichtigt.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Compose new</b> starts from nothing but a frame:",
+      "translation": "<b>Neu komponieren</b> beginnt mit nichts als einem Rahmen:",
+      "context": "p",
+      "hints": {
+        "Compose new": [
+          "Neu komponieren"
+        ]
+      }
+    },
+    {
+      "source": "What it sets",
+      "translation": "Was sie festlegt",
+      "context": "th"
+    },
+    {
+      "source": "Instruments",
+      "translation": "Instrumente",
+      "context": "td>b",
+      "hints": {
+        "Instruments": [
+          "Instrumente"
+        ]
+      }
+    },
+    {
+      "source": "The instruments of the piece, up to 15. Their number is the number of voices. <b>Filter instruments&hellip;</b> narrows the list, <b>From document</b> checks the instruments the open document uses, <b>Clear</b> unchecks all. With none checked the model chooses.",
+      "translation": "Die Instrumente des Stücks, bis zu 15. Ihre Anzahl ist die Anzahl der Stimmen. <b>Instrumente filtern&hellip;</b> grenzt die Liste ein, <b>Aus Dokument</b> hakt die Instrumente an, die das geöffnete Dokument verwendet, <b>Leeren</b> entfernt alle Haken. Ist keins angehakt, wählt das Modell.",
+      "context": "td",
+      "hints": {
+        "Filter instruments": [
+          "Instrumente filtern"
+        ],
+        "From document": [
+          "Aus Dokument"
+        ],
+        "Clear": [
+          "Leeren"
+        ]
+      }
+    },
+    {
+      "source": "Drums",
+      "translation": "Schlagzeug",
+      "context": "td>b",
+      "hints": {
+        "Drums": [
+          "Schlagzeug"
+        ]
+      }
+    },
+    {
+      "source": "The drum kit, or <b>None</b>",
+      "translation": "Das Drumkit oder <b>Keine</b>",
+      "context": "td",
+      "hints": {
+        "None": [
+          "Keine",
+          "Keins"
+        ]
+      }
+    },
+    {
+      "source": "The tempo the model is asked for. All the way down is <b>auto</b>: the model chooses.",
+      "translation": "Das Tempo, nach dem das Modell gefragt wird. Ganz unten steht <b>auto</b>: Das Modell wählt.",
+      "context": "td",
+      "hints": {
+        "auto": [
+          "auto"
+        ]
+      }
+    },
+    {
+      "source": "Meter",
+      "translation": "Taktart",
+      "context": "td>b"
+    },
+    {
+      "source": "The time signature, or <b>auto</b>",
+      "translation": "Die Taktart oder <b>auto</b>",
+      "context": "td",
+      "hints": {
+        "auto": [
+          "auto"
+        ]
+      }
+    },
+    {
+      "source": "Key",
+      "translation": "Tonart",
+      "context": "td>b",
+      "hints": {
+        "Key": [
+          "Tonart"
+        ]
+      }
+    },
+    {
+      "source": "The key, or <b>auto</b>",
+      "translation": "Die Tonart oder <b>auto</b>",
+      "context": "td",
+      "hints": {
+        "auto": [
+          "auto"
+        ]
+      }
+    },
+    {
+      "source": "The lists are part of the editor: the 128 General MIDI instruments, and the drum kits, meters and keys the models were trained with. They are there offline and with a model on this PC, and each instrument reaches the model as its General MIDI program. A run on a Space checks the frame against that Space's own lists and says what it does not accept.",
+      "translation": "Die Listen sind Teil des Editors: die 128 General-MIDI-Instrumente sowie die Drumkits, Taktarten und Tonarten, mit denen die Modelle trainiert wurden. Sie sind offline und mit einem Modell auf diesem PC vorhanden, und jedes Instrument erreicht das Modell als sein General-MIDI-Programm. Ein Lauf auf einem Space prüft den Rahmen gegen die eigenen Listen dieses Space und sagt, was er nicht akzeptiert.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Re-pitch</b> keeps a passage and changes only its notes' pitches. Select the notes, choose a native Orpheus model, and click <b>Generate</b>: Orpheus hears the bars before the selection and everything that plays along with it, and proposes new pitches for exactly the selected notes. Rhythm, lengths, velocities and instruments stay as they are. The right-click entry <b>Re-pitch Selection with Orpheus&hellip;</b> on selected notes opens the tab with Re-pitch and the selection already set.",
+      "translation": "<b>Neue Tonhöhen</b> behält eine Passage bei und ändert nur die Tonhöhen ihrer Noten. Wähle die Noten aus, wähle ein natives Orpheus-Modell und klicke auf <b>Erzeugen</b>: Orpheus hört die Takte vor der Auswahl und alles, was dazu spielt, und schlägt neue Tonhöhen für genau die ausgewählten Noten vor. Rhythmus, Längen, Anschlagstärken und Instrumente bleiben, wie sie sind. Der Rechtsklick-Eintrag <b>Neue Tonhöhen für die Auswahl mit Orpheus&hellip;</b> bei ausgewählten Noten öffnet den Tab mit dem Modus Neue Tonhöhen und bereits gesetzter Auswahl.",
+      "context": "p",
+      "hints": {
+        "Re-pitch": [
+          "Neue Tonhöhen"
+        ],
+        "Generate": [
+          "Erzeugen"
+        ],
+        "Re-pitch Selection with Orpheus": [
+          "Neue Tonhöhen für die Auswahl mit Orpheus"
+        ]
+      }
+    },
+    {
+      "source": "<b>Bars before the selection the model hears</b> sets how much of the music leading up to the passage Orpheus listens to. Each variant in the list says how many of the pitches it changed.",
+      "translation": "<b>Takte vor der Auswahl, die das Modell hört</b> legt fest, wie viel von der Musik vor der Passage Orpheus anhört. Jede Variante in der Liste sagt, wie viele der Tonhöhen sie geändert hat.",
+      "context": "p"
+    },
+    {
+      "source": "When another model was chosen, Re-pitch switches to the first native Orpheus model and the status line says which one is the chosen model now. When the selection is longer than one run can read, the bars at its front are left out: the status line says how many of the selected notes reach the model, and the others keep their pitches.",
+      "translation": "Wurde ein anderes Modell gewählt, wechselt Neue Tonhöhen zum ersten nativen Orpheus-Modell, und die Statuszeile nennt, welches Modell jetzt gewählt ist. Ist die Auswahl länger, als ein Lauf lesen kann, bleiben die Takte an ihrem Anfang unberücksichtigt: Die Statuszeile nennt, wie viele der ausgewählten Noten das Modell erreichen, und die übrigen behalten ihre Tonhöhen.",
+      "context": "p"
+    },
+    {
+      "source": "Generation settings",
+      "translation": "Generierungseinstellungen",
+      "context": "h2"
+    },
+    {
+      "source": "Knob",
+      "translation": "Regler",
+      "context": "th"
+    },
+    {
+      "source": "Length",
+      "translation": "Länge",
+      "context": "td>b",
+      "hints": {
+        "Length": [
+          "Länge"
+        ]
+      }
+    },
+    {
+      "source": "The number of MIDI events to generate. More events give a longer result and take longer.",
+      "translation": "Die Anzahl der MIDI-Ereignisse, die erzeugt werden. Mehr Ereignisse ergeben ein längeres Ergebnis und dauern länger.",
+      "context": "td"
+    },
+    {
+      "source": "Temperature",
+      "translation": "Temperatur",
+      "context": "td>b",
+      "hints": {
+        "Temperature": [
+          "Temperatur"
+        ]
+      }
+    },
+    {
+      "source": "How freely the model chooses: lower stays closer to the prompt and the style, higher takes more chances.",
+      "translation": "Wie frei das Modell wählt: Niedriger bleibt näher am Prompt und am Stil, höher geht mehr Wagnisse ein.",
+      "context": "td"
+    },
+    {
+      "source": "Top-p",
+      "translation": "Top-p",
+      "context": "td>b",
+      "hints": {
+        "Top-p": [
+          "Top-p"
+        ]
+      }
+    },
+    {
+      "source": "Only the most likely next events that together reach this share are considered.",
+      "translation": "Es werden nur die wahrscheinlichsten nächsten Ereignisse berücksichtigt, die zusammen diesen Anteil erreichen.",
+      "context": "td"
+    },
+    {
+      "source": "Top-k",
+      "translation": "Top-k",
+      "context": "td>b",
+      "hints": {
+        "Top-k": [
+          "Top-k"
+        ]
+      }
+    },
+    {
+      "source": "Only this many of the most likely next events are considered.",
+      "translation": "Es werden nur so viele der wahrscheinlichsten nächsten Ereignisse berücksichtigt.",
+      "context": "td"
+    },
+    {
+      "source": "Seed",
+      "translation": "Seed",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>random</b> gives new variants every time. With a fixed seed the same settings and the same prompt give the same variants again - change one knob and compare.",
+      "translation": "<b>zufällig</b> liefert jedes Mal neue Varianten. Mit festem Seed liefern dieselben Einstellungen und derselbe Prompt wieder dieselben Varianten - ändere einen Regler und vergleiche.",
+      "context": "td",
+      "hints": {
+        "random": [
+          "zufällig"
+        ]
+      }
+    },
+    {
+      "source": "<b>Generate</b> starts the run, <b>Cancel</b> stops waiting for it. The status line reports the job, the number of variants, the time it took and the seed that was used. When a Space or server answers with an error, the status line says what it means and what to do - for example that the address is not found, that the token was refused, or that a Space is busy or still starting and the run can be tried again shortly.",
+      "translation": "<b>Erzeugen</b> startet den Lauf, <b>Abbrechen</b> wartet nicht mehr auf ihn. Die Statuszeile meldet den Auftrag, die Anzahl der Varianten, die benötigte Zeit und den verwendeten Seed. Antwortet ein Space oder Server mit einem Fehler, sagt die Statuszeile, was das bedeutet und was zu tun ist - zum Beispiel dass die Adresse nicht gefunden wird, dass das Token abgelehnt wurde oder dass ein Space ausgelastet ist oder noch startet und der Lauf in Kürze erneut versucht werden kann.",
+      "context": "p",
+      "hints": {
+        "Generate": [
+          "Erzeugen"
+        ],
+        "Cancel": [
+          "Abbrechen"
+        ]
+      }
+    },
+    {
+      "source": "Variants",
+      "translation": "Varianten",
+      "context": "h2"
+    },
+    {
+      "source": "A finished run of this tab fills the <b>Variants</b> list - one line per variant with its number of new notes and the bars it covers. The list keeps its variants while other runs come and go: a run that fails or is cancelled leaves them, and so does a run MidiPilot, an MCP client or the Song Plan starts. The box above the list names every run that is kept - this tab's, MidiPilot's, each MCP client's, the Song Plan's and MidiPilot Creator's - with the one the list shows selected; choose another one to see its variants. A run of MidiPilot or an MCP client fills the list by itself only when it is empty.",
+      "translation": "Ein fertiger Lauf dieses Tabs füllt die Liste <b>Varianten</b> - eine Zeile pro Variante mit der Anzahl ihrer neuen Noten und den Takten, die sie abdeckt. Die Liste behält ihre Varianten, während andere Läufe kommen und gehen: Ein Lauf, der fehlschlägt oder abgebrochen wird, lässt sie unberührt, ebenso ein Lauf, den MidiPilot, ein MCP-Client oder der Song Plan startet. Das Feld über der Liste nennt jeden Lauf, der aufbewahrt wird - den dieses Tabs, den von MidiPilot, den jedes MCP-Clients, den des Song Plans und den des MidiPilot-Creators - und zeigt den Lauf, dessen Varianten die Liste enthält, als ausgewählt; wähle einen anderen, um seine Varianten zu sehen. Ein Lauf von MidiPilot oder einem MCP-Client füllt die Liste nur dann von selbst, wenn sie leer ist.",
+      "context": "p",
+      "hints": {
+        "Variants": [
+          "Varianten"
+        ]
+      }
+    },
+    {
+      "source": "<b>Play</b> plays the selected variant on its own, with the instruments the model gave it. A Continue variant starts with the bars it continued from, so you hear how it carries on. <b>Play New Part</b> plays only what is new - from where the source ended, or from the first new note when the model began a little earlier. <b>Stop</b> ends it. Nothing is added to a document for this.",
+      "translation": "<b>Abspielen</b> spielt die ausgewählte Variante für sich allein ab, mit den Instrumenten, die das Modell ihr gegeben hat. Eine Variante im Modus Weiterführen beginnt mit den Takten, von denen aus sie weitergeführt wurde, sodass du hörst, wie es weitergeht. <b>Neuen Teil abspielen</b> spielt nur das Neue ab - ab dem Ende der Quelle oder ab der ersten neuen Note, wenn das Modell etwas früher begonnen hat. <b>Stopp</b> beendet die Wiedergabe. Dafür wird nichts zu einem Dokument hinzugefügt.",
+      "context": "li",
+      "hints": {
+        "Play": [
+          "Abspielen"
+        ],
+        "Play New Part": [
+          "Neuen Teil abspielen"
+        ],
+        "Stop": [
+          "Stopp"
+        ]
+      }
+    },
+    {
+      "source": "<b>Open as tab</b> (or a double-click) opens the variant as a new untitled document to listen to. The tab is named with the model that wrote it, for example <i>MidiCreator #7 v1.orpheus-medium-4bit.mid</i>, and <b>Save</b> suggests that name.",
+      "translation": "<b>Als Tab öffnen</b> (oder ein Doppelklick) öffnet die Variante als neues unbenanntes Dokument zum Anhören. Der Tab trägt den Namen des Modells, das sie geschrieben hat, zum Beispiel <i>MidiCreator #7 v1.orpheus-medium-4bit.mid</i>, und <b>Speichern</b> schlägt diesen Namen vor.",
+      "context": "li",
+      "hints": {
+        "Open as tab": [
+          "Als Tab öffnen"
+        ],
+        "Save": [
+          "Speichern"
+        ]
+      }
+    },
+    {
+      "source": "<b>Insert into source</b> adds the new notes of a Continue variant to the document the prompt came from, into the tracks that play those channels in the prompt's bars - the same way the Song Plan and MidiPilot's Creator mode write. With <b>As new tracks</b> ticked, each channel's new notes go into a new track instead, named after the track they continue. A new note is left out where a note of the same key already starts, and a note still sounding where a new one of its pitch starts ends there. The status line says when the new part begins before the bar where the prompt ended. It is one undo step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> removes the variant again.",
+      "translation": "<b>In Quelle einfügen</b> fügt die neuen Noten einer Variante im Modus Weiterführen in das Dokument ein, aus dem der Prompt stammt, und zwar in die Spuren, die diese Kanäle in den Takten des Prompts spielen - genauso, wie der Song Plan und der Creator-Modus von MidiPilot schreiben. Ist <b>Als neue Spuren</b> angehakt, kommen die neuen Noten jedes Kanals stattdessen in eine neue Spur, die nach der Spur benannt ist, die sie weiterführen. Eine neue Note entfällt, wo bereits eine Note derselben Taste beginnt, und eine Note, die noch klingt, wenn eine neue ihrer Tonhöhe beginnt, endet dort. Die Statuszeile sagt, wenn der neue Teil vor dem Takt beginnt, in dem der Prompt endete. Es ist ein einziger Rückgängig-Schritt: <kbd>Strg</kbd>+<kbd>Z</kbd> entfernt die Variante wieder.",
+      "context": "li",
+      "hints": {
+        "Insert into source": [
+          "In Quelle einfügen"
+        ],
+        "As new tracks": [
+          "Als neue Spuren"
+        ]
+      }
+    },
+    {
+      "source": "<b>Apply to source</b> gives the notes the Re-pitch run was made for - the ones selected when it started, whatever is selected now - the pitches of a Re-pitch variant. A new pitch that another note of the chord already has stays out. It is one undo step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> restores the old pitches.",
+      "translation": "<b>Auf Quelle anwenden</b> gibt den Noten, für die der Lauf Neue Tonhöhen erzeugt wurde - denen, die beim Start ausgewählt waren, egal was jetzt ausgewählt ist - die Tonhöhen einer Variante von Neue Tonhöhen. Eine neue Tonhöhe, die eine andere Note des Akkords schon hat, bleibt außen vor. Es ist ein einziger Rückgängig-Schritt: <kbd>Strg</kbd>+<kbd>Z</kbd> stellt die alten Tonhöhen wieder her.",
+      "context": "li",
+      "hints": {
+        "Apply to source": [
+          "Auf Quelle anwenden"
+        ]
+      }
+    },
+    {
+      "source": "Insert and Apply are off for the runs of the Song Plan and of MidiPilot's Creator mode: those placed their variant themselves, and inserting it again would put it in twice. Open such a variant as a tab to look at it.",
+      "translation": "Einfügen und Anwenden sind für die Läufe des Song Plans und des Creator-Modus von MidiPilot ausgeschaltet: Diese haben ihre Variante selbst platziert, und ein erneutes Einfügen würde sie doppelt einsetzen. Öffne eine solche Variante als Tab, um sie anzusehen.",
+      "context": "p"
+    },
+    {
+      "source": "To grow a piece, insert a variant and continue again from its end: each step goes into the same tracks.",
+      "translation": "Um ein Stück wachsen zu lassen, füge eine Variante ein und führe von ihrem Ende aus erneut weiter: Jeder Schritt landet in denselben Spuren.",
+      "context": "p"
+    },
+    {
+      "source": "While the Song Plan builds a song, the generator belongs to the build until it is done or stopped - also while it waits for you to pick a variant - so <b>Generate</b> answers that a song is being built. Runs on a Space and a transcription can run side by side; only a model on this PC and a transcription wait for each other, because both use this PC's processor or graphics card.",
+      "translation": "Während der Song Plan einen Song erstellt, gehört der Generator zum Erstellen, bis es fertig oder gestoppt ist - auch während es darauf wartet, dass du eine Variante wählst -, deshalb antwortet <b>Erzeugen</b>, dass gerade ein Song erstellt wird. Läufe auf einem Space und eine Transkription können nebeneinander laufen; nur ein Modell auf diesem PC und eine Transkription warten aufeinander, weil beide den Prozessor oder die Grafikkarte dieses PCs nutzen.",
+      "context": "p",
+      "hints": {
+        "Generate": [
+          "Erzeugen"
+        ]
+      }
+    },
+    {
+      "source": "To describe bars in words instead of setting the knobs, use MidiPilot's <a href=\"midipilot-modes.html#creator-mode\">Creator mode</a>: it uses the model chosen here, places every variant in the document for listening, and lets you keep one.",
+      "translation": "Wenn du Takte lieber in Worten beschreiben willst, statt die Regler einzustellen, nutze den <a href=\"midipilot-modes.html#creator-mode\">Creator-Modus</a> von MidiPilot: Er verwendet das hier gewählte Modell, platziert jede Variante im Dokument zum Anhören und lässt dich eine behalten.",
+      "context": "p"
+    },
+    {
+      "source": "Continue from Here with MidiCreator on the ruler, Generate, listening to two variants with Play New Part, then Insert into source and the new notes in the piano roll",
+      "translation": "Mit MidiCreator von hier weiterführen am Lineal, Erzeugen, zwei Varianten mit Neuen Teil abspielen anhören, dann In Quelle einfügen und die neuen Noten in der Klaviatur-Ansicht",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/midicreator-continue.webm\">Download the clip</a>.",
+      "translation": "Dein Browser unterstützt eingebettetes Video leider nicht. <a href=\"screenshots/midicreator-continue.webm\">Lade den Clip herunter</a>.",
+      "context": "video"
+    },
+    {
+      "source": "Right-click the ruler at the end of the music, generate, listen to the new part of two variants and insert one - the piece carries on.",
+      "translation": "Klicke mit rechts auf das Lineal am Ende der Musik, erzeuge, höre den neuen Teil von zwei Varianten an und füge eine ein - das Stück geht weiter.",
+      "context": "p"
+    },
+    {
+      "source": "Connection and account",
+      "translation": "Verbindung und Konto",
+      "context": "h2"
+    },
+    {
+      "source": "What you set once lives in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a>, so the tab keeps only what you choose for a run. One line at the bottom of the tab shows it:",
+      "translation": "Was du einmal festlegst, steht unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &rarr; MIDI-Modelle</a>, deshalb behält der Tab nur, was du für einen Lauf wählst. Eine Zeile am unteren Rand des Tabs zeigt es:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Servers</b> - where the Space models run: the public Hugging Face Spaces, or the server of a local copy you entered. The address of a Space's page on Hugging Face (huggingface.co/spaces/...) can be entered as well; it is turned into the Space's own address. A local copy of an older Gradio version, which serves its functions without the <code>/gradio_api</code> part of the address, works too.",
+      "translation": "<b>Server</b> - wo die Space-Modelle laufen: die öffentlichen Hugging-Face-Spaces oder der Server einer lokalen Kopie, die du eingegeben hast. Auch die Adresse der Seite eines Space auf Hugging Face (huggingface.co/spaces/...) kann eingegeben werden; sie wird in die eigene Adresse des Space umgewandelt. Eine lokale Kopie einer älteren Gradio-Version, die ihre Funktionen ohne den Adressteil <code>/gradio_api</code> bereitstellt, funktioniert ebenfalls.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Account</b> - whose Hugging Face token the runs on a Space carry: the one of the Hugging Face provider or of the provider profile chosen in the settings, or <i>anonymous</i>. Without a token the runs count against the small anonymous GPU quota; with one they count against your own account.",
+      "translation": "<b>Konto</b> - wessen Hugging-Face-Token die Läufe auf einem Space mitschicken: das des Hugging-Face-Anbieters oder des in den Einstellungen gewählten Anbieterprofils, oder <i>anonym</i>. Ohne Token werden die Läufe auf das kleine anonyme GPU-Kontingent angerechnet; mit einem Token auf dein eigenes Konto.",
+      "context": "li"
+    },
+    {
+      "source": "<b>AI tools</b> - whether MidiPilot and MCP clients may use the generator and the transcriber.",
+      "translation": "<b>KI-Tools</b> - ob MidiPilot und MCP-Clients den Generator und die Transkription verwenden dürfen.",
+      "context": "li",
+      "hints": {
+        "AI tools": [
+          "KI-Tools"
+        ]
+      }
+    },
+    {
+      "source": "<b>Models on this PC</b> - whether they run on the processor or the graphics card.",
+      "translation": "<b>Modelle auf diesem PC</b> - ob sie auf dem Prozessor oder auf der Grafikkarte laufen.",
+      "context": "li",
+      "hints": {
+        "Models on this PC": [
+          "Modelle auf diesem PC"
+        ]
+      }
+    },
+    {
+      "source": "<b>Settings&hellip;</b> at the end of the line opens that settings page. A change there shows in the line at once; a generation that is already running keeps its server and its token, the next one uses the new ones.",
+      "translation": "<b>Einstellungen&hellip;</b> am Ende der Zeile öffnet diese Einstellungsseite. Eine Änderung dort erscheint sofort in der Zeile; eine Generierung, die bereits läuft, behält ihren Server und ihr Token, die nächste verwendet die neuen.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Einstellungen"
+        ]
+      }
+    },
+    {
+      "source": "With a Space model, the prompt material - the selection or the bars - is sent to that server. With a model on this PC nothing leaves the machine.",
+      "translation": "Bei einem Space-Modell wird das Prompt-Material - die Auswahl oder die Takte - an diesen Server gesendet. Bei einem Modell auf diesem PC verlässt nichts den Rechner.",
+      "context": "p"
+    },
+    {
+      "source": "Letting MidiPilot and MCP clients generate",
+      "translation": "MidiPilot und MCP-Clients erzeugen lassen",
+      "context": "h2"
+    },
+    {
+      "source": "The box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a> hands the generator to the AI: MidiPilot's Agent mode and connected MCP clients get tools to start a generation, look at the variants, apply one, build a whole song from a plan, and transcribe a recording - together with a guide on how to steer the models. See <a href=\"midipilot-tools.html#generator-tools\">Generator and transcription tools</a>.",
+      "translation": "Das Kästchen <b>MidiPilot und MCP-Clients dürfen den Generator und die Transkription verwenden</b> unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &rarr; MIDI-Modelle</a> übergibt den Generator an die KI: Der Agent-Modus von MidiPilot und verbundene MCP-Clients bekommen Tools, um eine Generierung zu starten, die Varianten anzusehen, eine anzuwenden, aus einem Plan einen ganzen Song zu erstellen und eine Aufnahme zu transkribieren - zusammen mit einer Anleitung, wie die Modelle zu steuern sind. Siehe <a href=\"midipilot-tools.html#generator-tools\">Generator- und Transkriptions-Tools</a>.",
+      "context": "p",
+      "hints": {
+        "Let MidiPilot and MCP clients use the generator and the transcriber": [
+          "MidiPilot und MCP-Clients dürfen den Generator und die Transkription verwenden"
+        ]
+      }
+    },
+    {
+      "source": "A request like <i>\"continue the song by eight bars and pick the variant that keeps the bass line\"</i> then runs in the chat: the AI generates, reads the variants, and inserts the one that fits.",
+      "translation": "Eine Anfrage wie <i>„Führe den Song um acht Takte weiter und wähle die Variante, die die Basslinie behält“</i> läuft dann im Chat ab: Die KI erzeugt, liest die Varianten und fügt die passende ein.",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"song-plan.html\">Song Plan</a> - a whole song from a description, built section by section with these models.",
+      "translation": "<a href=\"song-plan.html\">Song Plan</a> - ein ganzer Song aus einer Beschreibung, Abschnitt für Abschnitt mit diesen Modellen erstellt.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"native-models.html\">Models on This PC</a> - downloading the models that run inside the editor.",
+      "translation": "<a href=\"native-models.html\">Modelle auf diesem PC</a> - die Modelle herunterladen, die im Editor laufen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"transcribe.html\">Transcribe</a> - turning a recording into MIDI.",
+      "translation": "<a href=\"transcribe.html\">Transcribe</a> - eine Aufnahme in MIDI umwandeln.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"resource-monitor.html\">Monitor</a> - what the local models use of the processor, memory and graphics card.",
+      "translation": "<a href=\"resource-monitor.html\">Monitor</a> - was die lokalen Modelle von Prozessor, Arbeitsspeicher und Grafikkarte verbrauchen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html#midi-models\">MIDI Models settings</a> - servers, Hugging Face account, AI tools and device.",
+      "translation": "<a href=\"midipilot-settings.html#midi-models\">Einstellungen für MIDI-Modelle</a> - Server, Hugging-Face-Konto, KI-Tools und Gerät.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - where the Hugging Face profile and its token live.",
+      "translation": "<a href=\"midipilot-settings.html\">MidiPilot: Einstellungen und Anbieter</a> - wo das Hugging-Face-Profil und sein Token liegen.",
+      "context": "li"
+    }
+  ]
+}

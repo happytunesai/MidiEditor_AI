@@ -25,6 +25,8 @@
 #include <QList>
 #include <QString>
 
+#include "../UiText.h"
+
 namespace ModelChoice {
 
 enum class Purpose {
@@ -48,7 +50,7 @@ bool runsOnThisPc(const QString &model);
 
 struct Companion {
     QString model;    ///< the model that runs; empty = the midi-composer Space's default
-    QString refusal;  ///< non-empty: nothing may run - the sentence for the user
+    UiText refusal;   ///< non-empty: nothing may run - the sentence (english() for a tool result)
     bool ok() const { return refusal.isEmpty(); }
 };
 /**

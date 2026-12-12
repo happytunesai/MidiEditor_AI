@@ -77,14 +77,14 @@ AutoFitVoiceLoadDialog::AutoFitVoiceLoadDialog(MidiFile *file, int startTick,
     QString infoText;
     if (!_selectionScope.isEmpty()) {
         infoText = (ffxiv
-                        ? tr("Thin ONLY the %1 selected note(s) so they fit the "
+                        ? tr("Thin ONLY the %n selected note(s) so they fit the "
                              "FFXIV mixer limits - everything outside the "
                              "selection stays untouched. Voices count notes "
-                             "that really sound at the same time.")
-                        : tr("Thin ONLY the %1 selected note(s) - everything "
+                             "that really sound at the same time.", nullptr, int(_selectionScope.size()))
+                        : tr("Thin ONLY the %n selected note(s) - everything "
                              "outside the selection stays untouched. Voices "
-                             "count notes that really sound at the same time."))
-                       .arg(_selectionScope.size());
+                             "count notes that really sound at the same time.", nullptr,
+                             int(_selectionScope.size())));
     } else if (_startTick >= 0 || _endTick >= 0) {
         infoText = ffxiv
             ? tr("Thin the selected range so it fits the FFXIV mixer limits. "
@@ -315,7 +315,8 @@ AutoFitVoiceLoadDialog::AutoFitVoiceLoadDialog(MidiFile *file, int startTick,
             });
             connect(eye, &QToolButton::toggled, this, [this, t](bool visible) {
                 _file->protocol()->startNewAction(
-                    visible ? tr("Show track") : tr("Hide track"));
+                    visible ? UiText::translate("AutoFitVoiceLoadDialog", "Show track")
+                            : UiText::translate("AutoFitVoiceLoadDialog", "Hide track"));
                 t->setHidden(!visible);
                 _file->protocol()->endAction();
             });
@@ -483,7 +484,7 @@ void AutoFitVoiceLoadDialog::refreshPreview() {
 
     _lastDry = AutoFitVoiceLoadService::apply(_file, currentOptions(true));
     if (!_lastDry.ok) {
-        _summaryLabel->setText(tr("Analysis failed: %1").arg(_lastDry.error));
+        _summaryLabel->setText(tr("Analysis failed: %1").arg(_lastDry.error.display()));
         _previewButton->setEnabled(false);
         _selectButton->setEnabled(false);
         _applyButton->setEnabled(false);
@@ -500,27 +501,25 @@ void AutoFitVoiceLoadDialog::refreshPreview() {
     {
         const int keepN = _rateKeepSlider->value() + 1;
         _rateKeepLabel->setText(
-            tr("Skips %1 of every %2 notes in a dense run (about %3% of the run)")
+            tr("Skips %1 of every %n note(s) in a dense run (about %2% of the run)", nullptr, keepN)
                 .arg(keepN - 1)
-                .arg(keepN)
                 .arg(100 * (keepN - 1) / keepN));
     }
 
     QString text;
-    text += tr("Peak %1/%2 sounding voices, %3 overflow range(s).")
+    text += tr("Peak %1/%2 sounding voices, %n overflow range(s).", nullptr, _lastDry.overflowRangeCount)
                 .arg(_lastDry.peakBefore)
-                .arg(_ceilingSpin->value())
-                .arg(_lastDry.overflowRangeCount);
+                .arg(_ceilingSpin->value());
     text += QStringLiteral("\n");
     if (_lastDry.removedCount == 0) {
         text += tr("Nothing to remove - the range already fits.");
     } else {
-        text += tr("Will remove %1 of %2 notes (%3%): %4 duplicates, %5 chord limit, "
-                   "%6 voice ceiling, %7 note rate.")
+        text += tr("Will remove %1 of %n note(s) (%2%): %3, %4 chord limit, "
+                   "%5 voice ceiling, %6 note rate.", nullptr, _lastDry.totalNotesInScope)
                     .arg(_lastDry.removedCount)
-                    .arg(_lastDry.totalNotesInScope)
                     .arg(QString::number(pct, 'f', 1))
-                    .arg(_lastDry.duplicateRemoved)
+                    //: inserted as %3 into "Will remove %1 of %n note(s) (%2%): %3, %4 chord limit, %5 voice ceiling, %6 note rate."
+                    .arg(tr("%n duplicate(s)", "Will remove %1 of %n note(s) ...", _lastDry.duplicateRemoved))
                     .arg(_lastDry.chordRemoved)
                     .arg(_lastDry.ceilingRemoved)
                     .arg(_lastDry.rateRemoved);
@@ -538,21 +537,20 @@ void AutoFitVoiceLoadDialog::refreshPreview() {
         QLabel *stat = _trackStatLabels[i];
         const AutoFitTrackSummary *s = byTrack.value(_trackNumbers[i], nullptr);
         if (!_trackChecks[i]->isChecked()) {
-            stat->setText(s ? tr("not applied (%1 notes)").arg(s->notes)
+            stat->setText(s ? tr("not applied (%n note(s))", nullptr, s->notes)
                             : tr("not applied"));
             stat->setStyleSheet("QLabel { color: gray; font-size: 10px; margin-left: 20px; }");
         } else if (!s || s->notes == 0) {
             stat->setText(tr("no notes in range"));
             stat->setStyleSheet("QLabel { color: gray; font-size: 10px; margin-left: 20px; }");
         } else if (s->removed == 0) {
-            stat->setText(tr("no removals (%1 notes)").arg(s->notes));
+            stat->setText(tr("no removals (%n note(s))", nullptr, s->notes));
             stat->setStyleSheet("QLabel { color: gray; font-size: 10px; margin-left: 20px; }");
         } else {
             const double tp = 100.0 * s->removed / s->notes;
-            stat->setText(tr("target %1% - -%2 of %3 notes (%4%)")
+            stat->setText(tr("target %1% - -%2 of %n note(s) (%3%)", nullptr, s->notes)
                               .arg(_trackPercents.value(_trackNumbers[i]))
                               .arg(s->removed)
-                              .arg(s->notes)
                               .arg(QString::number(tp, 'f', 1)));
             stat->setStyleSheet("QLabel { color: #f0883e; font-size: 10px; margin-left: 20px; }");
         }
@@ -588,19 +586,19 @@ void AutoFitVoiceLoadDialog::onSelectClicked() {
     // for the Apply case, where the victim pointers are freed).
     emit previewSelectionRequested(_lastDry.victims);
     _keepSelection = true;
-    _resultSummary = tr("Auto-fit voice load: %1 note(s) selected - unchanged")
-                         .arg(_lastDry.victims.size());
+    _resultSummary = tr("Auto-fit voice load: %n note(s) selected - unchanged", nullptr,
+                        int(_lastDry.victims.size()));
     accept();
 }
 
 void AutoFitVoiceLoadDialog::onApplyClicked() {
     const AutoFitResult r = AutoFitVoiceLoadService::apply(_file, currentOptions(false));
     if (!r.ok) {
-        _summaryLabel->setText(tr("Apply failed: %1").arg(r.error));
+        _summaryLabel->setText(tr("Apply failed: %1").arg(r.error.display()));
         return;
     }
-    _resultSummary = tr("Auto-fit voice load: removed %1 note(s), peak %2 -> %3 voices")
-                         .arg(r.removedCount)
+    _resultSummary = tr("Auto-fit voice load: removed %n note(s), peak %1 -> %2 voices", nullptr,
+                        r.removedCount)
                          .arg(r.peakBefore)
                          .arg(r.remainingPeak);
     accept();

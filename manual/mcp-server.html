@@ -101,8 +101,9 @@ can plug into MidiEditor AI and control it.
 </p>
 
 <p>
-MidiEditor AI&rsquo;s MCP server exposes the <b>32 core tools</b> that the built-in MidiPilot AI uses, plus a
-<code>switch_document</code> tool of its own - and the six FFXIV tools whenever FFXIV mode is enabled.
+MidiEditor AI&rsquo;s MCP server exposes the <b>33 core tools</b> that the built-in MidiPilot AI uses, plus two
+tools of its own (<code>switch_document</code> and <code>get_task_instructions</code>) - and the six FFXIV tools
+whenever FFXIV mode is enabled.
 The difference is that with MCP, <i>you choose</i> which AI client and model to use.
 </p>
 
@@ -197,7 +198,7 @@ The MCP Server button shows the server status at a glance:
 
 <p>
 Click the button to toggle the server on or off. The toolbar button stays in sync with the checkbox in Settings.
-You can reposition or hide it via <b>Edit &rarr; Settings &rarr; Layout &rarr; Customize Toolbar</b>.
+You can reposition or hide it via <b>Edit &rarr; Settings &rarr; Customize Toolbar</b>.
 </p>
 
 <hr>
@@ -312,11 +313,11 @@ everywhere. Without a token the <code>headers</code> block is simply absent.
 <h2 id="tools">Available Tools</h2>
 
 <p>
-All 32 core tools from MidiEditor AI&rsquo;s built-in MidiPilot are exposed via MCP - including the
+All 33 core tools from MidiEditor AI&rsquo;s built-in MidiPilot are exposed via MCP - including the
 document tools <code>list_documents</code>, <code>get_document_overview</code> and
-<code>import_tracks_from_document</code> and the file tools that create, open, save and close
-documents - plus MCP&rsquo;s own <code>switch_document</code>, and the six FFXIV tools below when
-FFXIV mode is on. The AI client discovers them automatically via <code>tools/list</code>. A client
+<code>import_tracks_from_document</code> and the file tools that create, clone, open, save and close
+documents - plus MCP&rsquo;s own <code>switch_document</code> and <code>get_task_instructions</code>, and
+the six FFXIV tools below when FFXIV mode is on. The AI client discovers them automatically via <code>tools/list</code>. A client
 that keeps its own copy of the tool list refreshes it by calling <code>tools/list</code> again after
 FFXIV mode was switched.
 </p>
@@ -341,7 +342,8 @@ session at whichever document is currently active, or use <code>list_documents</
 
 <table>
     <tr><th>Tool</th><th>Description</th></tr>
-    <tr><td><code>get_editor_state</code></td><td>Get file info, tracks, cursor position, tempo, time signature, and the selected-event count</td></tr>
+    <tr><td><code>get_editor_state</code></td><td>Get file info, tracks, cursor position, tempo, time signature, and the selected-event count; names the chosen <a href="#tasks">task</a></td></tr>
+    <tr><td><code>get_task_instructions</code></td><td>Read the name and the full text of the <a href="#tasks">task</a> chosen in the editor, or that none is chosen</td></tr>
     <tr><td><code>get_track_info</code></td><td>Get details about a specific track: name, assigned channel, total event count, and how many of those are notes</td></tr>
     <tr><td><code>query_events</code></td><td>Query MIDI events in a tick range on a track; opt. <code>types</code> reads only some kinds (<code>note</code>, <code>cc</code>, <code>pitch_bend</code>, <code>program_change</code>)</td></tr>
     <tr><td><code>get_timing_map</code></td><td>The complete timing data with exact values: <code>ticksPerQuarter</code>, every tempo change as <code>microsecondsPerQuarter</code> (plus the derived BPM and its time in ms), every time signature and key signature, and marker/text/cue events with their ticks; lyrics are counted</td></tr>
@@ -360,6 +362,7 @@ session at whichever document is currently active, or use <code>list_documents</
     <tr><td><code>save_document</code></td><td>opt. <code>name</code>, <code>mode</code></td><td>Save the bound document. For a document opened from a MIDI file the user decides: the result first says <code>decisionNeeded</code> with a question for the user (nothing is saved), and the client calls again with <code>mode</code> <code>"overwrite"</code> (the file itself) or <code>"copy"</code> (a marked copy next to it, <code>mozart.mid</code> &rarr; <code>mozart.mcp.mid</code>, the tab continues on the copy). The answer counts for the tab until it is closed; the setting <b>AI saves your file</b> can make it for good. <code>name</code> is only used for an untitled document. Returns the written <code>path</code></td></tr>
     <tr><td><code>save_document_as</code></td><td>opt. <code>name</code></td><td>Save the bound document as a new marked file under another name; the tab continues on it and the previous file stays where it is</td></tr>
     <tr><td><code>new_document</code></td><td>opt. <code>ppq</code></td><td>Create an empty untitled document in a new tab (optionally with a chosen resolution) and return its index</td></tr>
+    <tr><td><code>clone_document</code></td><td>opt. <code>documentIndex</code></td><td>Duplicate the bound document (or the tab with that index) into a new tab, like the <b>Clone</b> button: an untitled copy with unsaved changes, titled like the original plus "(copy)". Returns the copy's index and title. The original stays open and is not changed - the way to keep it untouched while working on a copy, which can be saved later with <code>save_document_as</code></td></tr>
     <tr><td><code>open_document</code></td><td><code>path</code></td><td>Open a MIDI or importable file (Guitar Pro, MusicXML, MuseScore, MML) in a new tab and return its index; a file that is already open is reported with its index</td></tr>
     <tr><td><code>close_document</code></td><td><code>documentIndex</code></td><td>Close a tab without unsaved changes; a tab with changes stays open and the call returns an error</td></tr>
 </table>
@@ -371,9 +374,10 @@ in the editor window.
 </p>
 
 <p>
-<code>new_document</code> and <code>open_document</code> bring the new tab to the front but leave the
-session bound to its document; call <code>get_editor_state</code> to work on the new one. They and
-<code>close_document</code> also work after the session&rsquo;s own document was closed.
+<code>new_document</code>, <code>clone_document</code> and <code>open_document</code> bring the new tab to
+the front but leave the session bound to its document; call <code>get_editor_state</code> to work on the
+new one. <code>new_document</code>, <code>open_document</code> and <code>close_document</code> also work
+after the session&rsquo;s own document was closed.
 </p>
 
 <p>
@@ -460,6 +464,28 @@ Some of these jobs take minutes. A tool that is not finished after 45 seconds an
 own time limit ended a call can pick the job up again the same way, in the same session: a job is
 reported only to the MCP session that started it, and the jobs of a session the client ends are
 stopped.
+</p>
+
+<hr>
+
+<h2 id="tasks">Tasks: Standing Instructions</h2>
+
+<p>
+A <a href="midipilot-settings.html#tasks">task</a> is a prompt you write once for a recurring job and then
+choose in the editor. It counts for connected MCP clients as well, so a short request is enough there too:
+</p>
+
+<ul>
+    <li>When a client connects, the server's answer to <code>initialize</code> names the chosen task and
+        asks the client to call <code>get_task_instructions</code> before it starts.</li>
+    <li><code>get_task_instructions</code> returns the text as you wrote it.</li>
+    <li><code>get_editor_state</code> and the resource <code>midi://state</code> name the task too, so a
+        client that was connected before you chose it finds out.</li>
+</ul>
+
+<p>
+Choose the task in the MidiPilot panel or under <b>Settings &rarr; MidiPilot AI &rarr; Task</b>. This works
+without an AI provider set up in the editor.
 </p>
 
 <hr>

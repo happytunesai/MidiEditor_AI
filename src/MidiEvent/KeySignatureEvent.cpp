@@ -18,6 +18,47 @@
 
 #include "KeySignatureEvent.h"
 
+#include <QCoreApplication>
+
+namespace {
+// Every key name, so that each is one whole text of the catalog (the case
+// of the root says major or minor, as in englishName()). C sharp / C flat
+// major and a sharp / a flat minor are the outer keys the event list names.
+//: a key: the root, then major or minor (a lower-case root is a minor key)
+const char *const kKeyNames[] = {
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "C major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "G major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "D major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "A major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "E major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "B major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "F sharp major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "F major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "B flat major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "E flat major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "A flat major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "D flat major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "G flat major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "C sharp major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "C flat major"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "a minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "e minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "b minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "f sharp minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "c sharp minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "g sharp minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "d sharp minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "d minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "g minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "c minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "f minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "b flat minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "e flat minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "a sharp minor"),
+    QT_TRANSLATE_NOOP("KeySignatureEvent", "a flat minor"),
+};
+} // namespace
+
 KeySignatureEvent::KeySignatureEvent(int channel, int tonality, bool minor, MidiTrack *track)
     : MidiEvent(channel, track) {
     _tonality = tonality;
@@ -90,7 +131,20 @@ void KeySignatureEvent::setMinor(bool minor) {
     protocol(toCopy, this);
 }
 
-QString KeySignatureEvent::toString(int tonality, bool minor) {
+QString KeySignatureEvent::displayName(int tonality, bool minor) {
+    return shownKeyName(englishName(tonality, minor));
+}
+
+QString KeySignatureEvent::shownKeyName(const QString &englishKeyName) {
+    for (const char *name : kKeyNames) {
+        if (englishKeyName == QLatin1String(name)) {
+            return QCoreApplication::translate("KeySignatureEvent", name);
+        }
+    }
+    return englishKeyName; // (a tonality outside the table)
+}
+
+QString KeySignatureEvent::englishName(int tonality, bool minor) {
     QString text = "";
 
     if (!minor) {

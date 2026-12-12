@@ -138,8 +138,8 @@ bool requestEnable(QWidget *parent) {
     if (c64Path.isEmpty()) {
         const QMessageBox::StandardButton choice = QMessageBox::question(
             parent,
-            QObject::tr("Download C64 SoundFont"),
-            QObject::tr("C64 SoundFont Mode needs a Commodore 64 SoundFont "
+            QCoreApplication::translate("C64SoundFontHelper", "Download C64 SoundFont"),
+            QCoreApplication::translate("C64SoundFontHelper", "C64 SoundFont Mode needs a Commodore 64 SoundFont "
                         "(Commodore_64.sf2), which is not installed yet.\n\n"
                         "Open the SoundFont download dialog now?"),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes);
@@ -204,8 +204,8 @@ bool requestEnable(QWidget *parent) {
 
     if (outputSwitched && parent) {
         QMessageBox::information(
-            parent, QObject::tr("C64 SoundFont Mode"),
-            QObject::tr("Switched MIDI output to \"%1\" so the C64 SoundFont can be used.")
+            parent, QCoreApplication::translate("C64SoundFontHelper", "C64 SoundFont Mode"),
+            QCoreApplication::translate("C64SoundFontHelper", "Switched MIDI output to \"%1\" so the C64 SoundFont can be used.")
                 .arg(MidiOutput::FLUIDSYNTH_PORT_NAME));
     }
     return true;
@@ -266,8 +266,8 @@ void requestDisable(QWidget *parent) {
             MidiOutput::setOutputPort(msPort);
             if (parent) {
                 QMessageBox::information(
-                    parent, QObject::tr("C64 SoundFont Mode"),
-                    QObject::tr("No SoundFonts are loaded. Switched MIDI output to \"%1\".")
+                    parent, QCoreApplication::translate("C64SoundFontHelper", "C64 SoundFont Mode"),
+                    QCoreApplication::translate("C64SoundFontHelper", "No SoundFonts are loaded. Switched MIDI output to \"%1\".")
                         .arg(msPort));
             }
         }

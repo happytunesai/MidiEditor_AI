@@ -9,6 +9,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QGroupBox>
 #include <QDialogButtonBox>
@@ -22,6 +23,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QLockFile>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -44,10 +46,10 @@
 
 namespace {
 
+// shown text: units and number format of the interface language
 QString sizeText(qint64 megabytes) {
     if (megabytes <= 0) return QStringLiteral("?");
-    return megabytes >= 1024 ? QStringLiteral("%1 GB").arg(double(megabytes) / 1024.0, 0, 'f', 1)
-                             : QStringLiteral("%1 MB").arg(megabytes);
+    return QLocale().formattedDataSize(megabytes << 20, megabytes >= 1024 ? 1 : 0, QLocale::DataSizeTraditionalFormat);
 }
 
 qint64 onnxMegabytes(const QString &folder) {
@@ -83,7 +85,7 @@ struct NativeModelsDialog::CheckState {
     std::atomic_bool cancel{false};          ///< set by the dialog: stop at the next piece
     std::atomic_bool removeParts{false};     ///< with cancel: the thread removes the parts it was given
     QList<NativeModels::DownloadFile> bad;   ///< the files that are not what they should be
-    QStringList reasons;                     ///< why, one per bad file
+    QList<UiText> reasons;                   ///< why, one per bad file (shown on the window's thread)
 };
 
 namespace {
@@ -954,7 +956,7 @@ void NativeModelsDialog::updateRuntimeRow() {
     const bool damagedGpu = s.damagedKind == NativeRuntime::Kind::Gpu && gpu.isValid();
     if (s.built && s.damagedKind != NativeRuntime::Kind::None) {
         text += QLatin1Char(' ') + tr("The runtime in %1 did not pass its check (%2) - download it again.")
-                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy);
+                                       .arg(QDir::toNativeSeparators(s.damagedFolder), s.damagedWhy.display());
         if (damagedCpu && s.installed == NativeRuntime::Kind::None) offerCpu = true;
         if (damagedGpu && s.installed != NativeRuntime::Kind::Gpu) offerGpu = true;
     }
@@ -1127,7 +1129,13 @@ void NativeModelsDialog::updateButtons() {
     if (!row->entry.terms.isEmpty()) {
         text += QLatin1Char(' ') + tr("Its authors' conditions of use are shown before the download.");
     }
-    if (info.ok && !info.lastModified.isEmpty()) text += QLatin1Char(' ') + tr("Updated %1.").arg(info.lastModified.left(10));
+    if (info.ok && !info.lastModified.isEmpty()) {
+        // the hub's ISO time, shown as a date of the interface language
+        const QDateTime updated = QDateTime::fromString(info.lastModified, Qt::ISODateWithMs);
+        text += QLatin1Char(' ') + tr("Updated %1.").arg(updated.isValid()
+                                                         ? QLocale().toString(updated.toLocalTime().date(), QLocale::ShortFormat)
+                                                         : info.lastModified.left(10));
+    }
     if (installed) text += QLatin1Char(' ') + tr("Folder: %1").arg(QDir::toNativeSeparators(row->folder));
     if (!runnable)
         text += QLatin1Char(' ') + tr("This build of the editor cannot run models on this PC, so it downloads none.");
@@ -1318,7 +1326,9 @@ void NativeModelsDialog::downloadNext() {
         _progress->setValue(int(qMin<qint64>(1000, now * 1000 / qMax<qint64>(1, _bytesTotal))));
         // sizeText() says "?" for an unknown size: less than a megabyte is known, just small
         const auto amount = [](qint64 bytes, bool known) {
-            return known && bytes < (qint64(1) << 20) ? QStringLiteral("< 1 MB") : sizeText(bytes >> 20);
+            return known && bytes < (qint64(1) << 20)
+                       ? tr("< %1", "less than a size").arg(sizeText(1))
+                       : sizeText(bytes >> 20);
         };
         _status->setText(tr("Downloading %1: %2 of %3")
                              .arg(_downloading.name, amount(now, true), amount(_bytesTotal, _bytesTotal > 0)));
@@ -1437,9 +1447,9 @@ void NativeModelsDialog::checkDownload() {
         } release{lock};
         // every file, not only up to the first bad one: the good ones are to be kept
         for (const NativeModels::DownloadFile &f : files) {
-            const QString why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
+            const UiText why = NativeModels::checkDownloaded(f.target + QStringLiteral(".part"), f, &state->cancel);
             if (!state->cancel.load()) {
-                if (!why.isEmpty()) qCWarning(generatorLog).noquote() << "download: check failed -" << why;
+                if (!why.isEmpty()) qCWarning(generatorLog).noquote() << "download: check failed -" << why.english();
                 else qCInfo(generatorLog).noquote() << "download: verified" << QFileInfo(f.target).fileName();
             }
             if (state->cancel.load()) {
@@ -1473,7 +1483,7 @@ void NativeModelsDialog::checkDownload() {
             const NativeModels::DownloadFile &f = state->bad[i];
             if (!f.optional) {
                 required = true;
-                reasons << state->reasons.value(i);
+                reasons << state->reasons.value(i).display();
                 continue;
             }
             QFile::remove(f.target + QStringLiteral(".part"));

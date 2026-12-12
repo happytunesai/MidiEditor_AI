@@ -31,6 +31,8 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <functional>
+#include "../src/UiText.h"
+#include "../src/protocol/ProtocolOrigin.h"
 
 // ---- ODR shims ------------------------------------------------------------
 // ToolDefinitions.cpp drags in a wide surface (MidiFile/Track/Channel/Event,
@@ -122,10 +124,13 @@ int NoteOnEvent::note() { return 0; }
 
 class Protocol {
 public:
-    void startNewAction(QString, QImage * = nullptr);
+    void startNewAction(const QString &, QImage * = nullptr); // the plain-text overload
+    void startNewAction(const UiText &, QImage * = nullptr,
+                        ProtocolOrigin = ProtocolOrigin::Local); // the step names of the tools
     void endAction();
 };
-void Protocol::startNewAction(QString, QImage *) {}
+void Protocol::startNewAction(const QString &, QImage *) {}
+void Protocol::startNewAction(const UiText &, QImage *, ProtocolOrigin) {}
 void Protocol::endAction() {}
 
 class MidiPilotWidget {
@@ -209,13 +214,16 @@ const QStringList kCoreToolNames = {
     QStringLiteral("open_document"),
     QStringLiteral("close_document"),
     QStringLiteral("get_timing_map"),
+    // The toolbar's Clone for the AI: keep the original tab, work in a copy.
+    QStringLiteral("clone_document"),
 };
 
-// The Phase 51 document tools, for the contract slots below.
+// The Phase 51 document tools (and clone_document), for the contract slots below.
 const QStringList kDocumentFileToolNames = {
     QStringLiteral("save_document"),
     QStringLiteral("save_document_as"),
     QStringLiteral("new_document"),
+    QStringLiteral("clone_document"),
     QStringLiteral("open_document"),
     QStringLiteral("close_document"),
 };
@@ -985,8 +993,9 @@ private slots:
         QVERIFY2(save.contains(QStringLiteral("decisionNeeded")), qPrintable(save));
         QVERIFY2(save.contains(QStringLiteral("NOTHING was saved")), qPrintable(save));
         QVERIFY2(save.contains(QStringLiteral("mode \"overwrite\" or \"copy\"")), qPrintable(save));
-        // Neither caller is re-bound silently by new/open.
+        // Neither caller is re-bound silently by new/clone/open.
         for (const QString &name : {QStringLiteral("new_document"),
+                                    QStringLiteral("clone_document"),
                                     QStringLiteral("open_document")}) {
             const QString desc = findTool(name).value(QStringLiteral("description")).toString();
             QVERIFY2(desc.contains(QStringLiteral("switch_document")), qPrintable(desc));
@@ -995,6 +1004,14 @@ private slots:
         const QString close = findTool(QStringLiteral("close_document"))
                                   .value(QStringLiteral("description")).toString();
         QVERIFY2(close.contains(QStringLiteral("unsaved changes")), qPrintable(close));
+        // clone_document says when to use it (the original stays open and
+        // untouched) and how the copy is saved later.
+        const QString clone = findTool(QStringLiteral("clone_document"))
+                                  .value(QStringLiteral("description")).toString();
+        QVERIFY2(clone.contains(QStringLiteral("untouched")), qPrintable(clone));
+        QVERIFY2(clone.contains(QStringLiteral("not modified")), qPrintable(clone));
+        QVERIFY2(clone.contains(QStringLiteral("save_document_as")), qPrintable(clone));
+        QVERIFY2(clone.contains(QStringLiteral("list_documents index")), qPrintable(clone));
     }
 
     void documentTools_argumentContract() {
@@ -1033,6 +1050,19 @@ private slots:
         QCOMPARE(propsOf(QStringLiteral("new_document")).size(), 1);
         QVERIFY(nullable(propsOf(QStringLiteral("new_document"))
                              .value(QStringLiteral("ppq")).toObject()));
+        // clone_document: optional source index, null = the document being edited.
+        {
+            const QJsonObject props = propsOf(QStringLiteral("clone_document"));
+            QCOMPARE(props.size(), 1);
+            const QJsonObject index = props.value(QStringLiteral("documentIndex")).toObject();
+            QVERIFY(nullable(index));
+            bool integer = false;
+            for (const QJsonValue &b : index.value(QStringLiteral("anyOf")).toArray()) {
+                if (b.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("integer"))
+                    integer = true;
+            }
+            QVERIFY(integer);
+        }
         // open_document / close_document: one mandatory argument each.
         QCOMPARE(propsOf(QStringLiteral("open_document")).value(QStringLiteral("path"))
                      .toObject().value(QStringLiteral("type")).toString(),
@@ -1048,7 +1078,8 @@ private slots:
     void executeTool_documentTools_gateAndDispatch() {
         for (const QString &name : {QStringLiteral("save_document"),
                                     QStringLiteral("save_document_as"),
-                                    QStringLiteral("new_document")}) {
+                                    QStringLiteral("new_document"),
+                                    QStringLiteral("clone_document")}) {
             const QJsonObject r = ToolDefinitions::executeTool(name, QJsonObject{},
                                                                nullptr, nullptr);
             const QString err = r.value(QStringLiteral("error")).toString();
@@ -1426,6 +1457,11 @@ private slots:
                            QStringLiteral("write_passage")).isEmpty());
         QVERIFY(findToolIn(ToolDefinitions::toolSchemasFor(ToolCaller::Agent),
                            QStringLiteral("write_passage")).isEmpty());
+        // clone_document reaches both the MidiPilot agent and MCP clients.
+        QVERIFY(!findToolIn(ToolDefinitions::toolSchemasFor(ToolCaller::Mcp),
+                            QStringLiteral("clone_document")).isEmpty());
+        QVERIFY(!findToolIn(ToolDefinitions::toolSchemasFor(ToolCaller::Agent),
+                            QStringLiteral("clone_document")).isEmpty());
 
         setFfxivMode(true); // the widest list: the Creator's must not grow with it
         QStringList creator;
@@ -1441,7 +1477,8 @@ private slots:
         for (const QString &writer : {QStringLiteral("insert_events"), QStringLiteral("replace_events"),
                                       QStringLiteral("delete_events"), QStringLiteral("create_track"),
                                       QStringLiteral("set_tempo"), QStringLiteral("switch_document"),
-                                      QStringLiteral("new_document"), QStringLiteral("set_ffxiv_mode")}) {
+                                      QStringLiteral("new_document"), QStringLiteral("clone_document"),
+                                      QStringLiteral("set_ffxiv_mode")}) {
             QVERIFY2(!creator.contains(writer), qPrintable(writer));
         }
     }

@@ -15,6 +15,7 @@
 #ifndef TEMPO_CONVERSION_SERVICE_H_
 #define TEMPO_CONVERSION_SERVICE_H_
 
+#include "../UiText.h"
 #include <QSet>
 #include <QString>
 
@@ -82,7 +83,7 @@ struct TempoConversionOptions {
     /// so the action carries the same actor attribution
     /// ("MidiPilot" / "MidiPilotMCP (<client>)") every other agent action has -
     /// see ToolDefinitions::protocolActorPrefix.
-    QString actionLabel;
+    UiText actionLabel;  ///< english() for the AI's history, display() for the panel
 };
 
 /**
@@ -90,8 +91,8 @@ struct TempoConversionOptions {
  */
 struct TempoConversionResult {
     bool ok = false;
-    QString warning;        ///< Non-fatal note (e.g. "scale factor near 1.0")
-    QString error;          ///< Fatal error if !ok
+    UiText warning;         ///< Non-fatal note (e.g. "scale factor near 1.0"); english() for a tool
+    UiText error;           ///< Fatal error if !ok; english() for a tool, display() for the dialog
     int affectedEvents = 0; ///< Events whose tick was changed
     int tempoEventsRemoved = 0;
     int tempoEventsInserted = 0;
@@ -116,7 +117,7 @@ public:
      *         impossible combination out of reach in the first place;
      *         preview() / convert() enforce it regardless.
      */
-    static QString scopeModeConflict(const TempoConversionOptions &options);
+    static UiText scopeModeConflict(const TempoConversionOptions &options);
 
     /**
      * \brief Compute what `convert()` would do without mutating the file.

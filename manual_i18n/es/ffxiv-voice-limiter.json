@@ -1,0 +1,558 @@
+{
+  "language": "es",
+  "page": "ffxiv-voice-limiter.html",
+  "segments": [
+    {
+      "source": "FFXIV Voice Limiter | MidiEditor AI Manual",
+      "translation": "Limitador de voces de FFXIV | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Voice Limiter",
+      "translation": "&#x1F3AE; Limitador de voces de FFXIV",
+      "context": "h1"
+    },
+    {
+      "source": "The <b>FFXIV Voice Limiter</b> is a passive analyser plus two visualisers that surface voice-count and note-rate hot-spots in real time so you can see where your arrangement would be silently degraded by the FFXIV Bard Performance audio engine <i>before</i> you ever upload it to the game.",
+      "translation": "El <b>Limitador de voces de FFXIV</b> es un analizador pasivo más dos visualizadores que muestran en tiempo real los puntos críticos de número de voces y de ritmo de notas, para que veas dónde el motor de audio de la interpretación de bardo de FFXIV degradaría en silencio tu arreglo <i>antes</i> de subirlo al juego.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the toolbar gauge <img src=\"screenshots/VoiceLimiter-Gadget.png\" alt=\"Voice Gauge\" style=\"height:1.4em;vertical-align:middle;border:1px solid var(--border);border-radius:4px;\">, the optional voice-load lane under the velocity strip, and the <a href=\"midipilot-tools.html#tools\">MidiPilot</a> <code>analyze_voice_load</code> agent tool. The widgets are hidden when FFXIV SoundFont Mode is off so non-FFXIV users pay zero perf cost.",
+      "translation": "&#x1F4A1; <b>Dónde encontrarlo:</b> el indicador de la barra de herramientas <img src=\"screenshots/VoiceLimiter-Gadget.png\" alt=\"Voice Gauge\" style=\"height:1.4em;vertical-align:middle;border:1px solid var(--border);border-radius:4px;\">, el carril opcional de carga de voces bajo la tira de velocity y la herramienta de agente <code>analyze_voice_load</code> de <a href=\"midipilot-tools.html#tools\">MidiPilot</a>. Los widgets se ocultan cuando el modo SoundFont de FFXIV está desactivado, de modo que quien no usa FFXIV no paga ningún coste de rendimiento.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Voices panel and voice-load lane in the editor",
+      "translation": "Panel de voces de FFXIV y carril de carga de voces en el editor",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "FFXIV Voices panel + voice-load lane: live load against the 16-voice ceiling.",
+      "translation": "Panel de voces de FFXIV + carril de carga de voces: carga en directo frente al techo de 16 voces.",
+      "context": "p"
+    },
+    {
+      "source": "Why this exists - the constraints",
+      "translation": "Por qué existe: las restricciones",
+      "context": "h2"
+    },
+    {
+      "source": "In FFXIV's <i>Performance Mode</i> the in-game audio engine has hard, observable ceilings that silently truncate or drop notes from the player's arrangement. The MIDI looks fine; what comes out of the game does not. Three constraints matter for arranging:",
+      "translation": "En el <i>modo de interpretación</i> de FFXIV, el motor de audio del juego tiene techos rígidos y observables que truncan o descartan en silencio notas del arreglo del jugador. El MIDI se ve bien; lo que sale del juego no. Tres restricciones importan al arreglar:",
+      "context": "p"
+    },
+    {
+      "source": "Constraint",
+      "translation": "Restricción",
+      "context": "th"
+    },
+    {
+      "source": "Symptom in-game",
+      "translation": "Síntoma en el juego",
+      "context": "th"
+    },
+    {
+      "source": "Polyphony / voice ceiling",
+      "translation": "Polifonía / techo de voces",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>16 active voices total</b>, across the whole ensemble (not per player)",
+      "translation": "<b>16 voces activas en total</b>, en todo el conjunto (no por jugador)",
+      "context": "td"
+    },
+    {
+      "source": "Older notes get cut off; wind / brass becomes inaudible during dense passages.",
+      "translation": "Las notas más antiguas se cortan; los vientos y los metales se vuelven inaudibles en los pasajes densos.",
+      "context": "td"
+    },
+    {
+      "source": "Note rate",
+      "translation": "Ritmo de notas",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>&le; 14 notes / second per channel</b>, ~50&nbsp;ms minimum interval (locked-60&nbsp;fps assumption)",
+      "translation": "<b>&le; 14 notas / segundo por canal</b>, intervalo mínimo de ~50&nbsp;ms (suponiendo 60&nbsp;fps fijos)",
+      "context": "td"
+    },
+    {
+      "source": "Notes beyond the rate are dropped or merged.",
+      "translation": "Las notas que superan ese ritmo se descartan o se fusionan.",
+      "context": "td"
+    },
+    {
+      "source": "(MIDI 48..84)",
+      "translation": "(MIDI 48..84)",
+      "context": "td"
+    },
+    {
+      "source": "Out-of-range notes are auto-transposed by the client.",
+      "translation": "El cliente transpone automáticamente las notas fuera de rango.",
+      "context": "td"
+    },
+    {
+      "source": "No native chords",
+      "translation": "Sin acordes nativos",
+      "context": "td>b"
+    },
+    {
+      "source": "One key press = one note; arpeggiate or use Power Chord instruments",
+      "translation": "Una pulsación de tecla = una nota; haz arpegios o usa instrumentos de Power Chord",
+      "context": "td"
+    },
+    {
+      "source": "Different pitches starting on the same tick are rolled as a fast arpeggio; the same pitch stacked twice sounds once and the copy is wasted.",
+      "translation": "Las alturas distintas que empiezan en el mismo tick se tocan como un arpegio rápido; la misma altura apilada dos veces suena una sola vez y la copia se desperdicia.",
+      "context": "td"
+    },
+    {
+      "source": "The <a href=\"ffxiv-channel-fixer.html\">FFXIV Channel Fixer</a> sets up channels, programs and velocities, and the <i>Bard accuracy</i> path reproduces the in-game playback behaviour. <a href=\"ffxiv-playability.html\">Check FFXIV Playability</a> is where <b>range</b> and the chord and stacked-note rules get reported, with the offending notes clickable. The Voice Limiter adds <b>predictive feedback</b> on the polyphony ceiling and the note-rate ceiling <i>while you are editing</i>.",
+      "translation": "El <a href=\"ffxiv-channel-fixer.html\">Corrector de canales de FFXIV</a> prepara canales, programas y velocities, y la vía de <i>precisión de bardo</i> reproduce el comportamiento de la reproducción del juego. <a href=\"ffxiv-playability.html\">Comprobar interpretación en FFXIV</a> es donde se informa del <b>rango</b> y de las reglas de acordes y notas apiladas, con las notas problemáticas en las que se puede hacer clic. El Limitador de voces añade <b>información predictiva</b> sobre el techo de polifonía y el techo de ritmo de notas <i>mientras editas</i>.",
+      "context": "p"
+    },
+    {
+      "source": "Thresholds - relaxed from the documented hard ceiling",
+      "translation": "Umbrales: más relajados que el techo rígido documentado",
+      "context": "h2"
+    },
+    {
+      "source": "The visualiser uses three colour bands. They are intentionally relaxed compared to the documented 16-voice hard ceiling because empirical in-game testing (and MogNotate observations) shows the engine tolerates short bursts above 16 thanks to release-tail truncation. The analyser still reports the raw count and overflow against the documented&nbsp;16 for the AI tool.",
+      "translation": "El visualizador usa tres bandas de color. Son más relajadas a propósito que el techo rígido documentado de 16 voces, porque las pruebas empíricas en el juego (y las observaciones de MogNotate) muestran que el motor tolera ráfagas cortas por encima de 16 gracias al truncamiento de la cola de liberación. El analizador sigue informando del recuento bruto y del desbordamiento respecto a las&nbsp;16 documentadas para la herramienta de IA.",
+      "context": "p"
+    },
+    {
+      "source": "&le; 18 voices - Green",
+      "translation": "&le; 18 voces - verde",
+      "context": "h4"
+    },
+    {
+      "source": "Comfortable headroom. The game will reliably play every note.",
+      "translation": "Margen cómodo. El juego tocará todas las notas sin fallos.",
+      "context": "p"
+    },
+    {
+      "source": "19 - 23 voices - Yellow",
+      "translation": "19 - 23 voces - amarillo",
+      "context": "h4"
+    },
+    {
+      "source": "Borderline. Short bursts usually survive; sustained passages may drop tail notes.",
+      "translation": "Al límite. Las ráfagas cortas suelen sobrevivir; los pasajes sostenidos pueden perder notas de cola.",
+      "context": "p"
+    },
+    {
+      "source": "&ge; 24 voices - Red",
+      "translation": "&ge; 24 voces - rojo",
+      "context": "h4"
+    },
+    {
+      "source": "Game will drop notes audibly. Thin out the chord, arpeggiate, or move a voice to a different player.",
+      "translation": "El juego descartará notas de forma audible. Aligera el acorde, haz un arpegio o pasa una voz a otro jugador.",
+      "context": "p"
+    },
+    {
+      "source": "Measurement",
+      "translation": "Medida",
+      "context": "th"
+    },
+    {
+      "source": "Documented voice ceiling",
+      "translation": "Techo de voces documentado",
+      "context": "td"
+    },
+    {
+      "source": "16 voices total (used as the dashed red line + AI overflow reference)",
+      "translation": "16 voces en total (se usa como línea roja discontinua y como referencia de desbordamiento de la IA)",
+      "context": "td"
+    },
+    {
+      "source": "Note-rate ceiling",
+      "translation": "Techo de ritmo de notas",
+      "context": "td"
+    },
+    {
+      "source": "14 notes / second / channel",
+      "translation": "14 notas / segundo / canal",
+      "context": "td"
+    },
+    {
+      "source": "Note-rate sliding window",
+      "translation": "Ventana deslizante de ritmo de notas",
+      "context": "td"
+    },
+    {
+      "source": "250&nbsp;ms (configurable 100&nbsp;ms - 1000&nbsp;ms)",
+      "translation": "250&nbsp;ms (configurable entre 100&nbsp;ms y 1000&nbsp;ms)",
+      "context": "td"
+    },
+    {
+      "source": "Yellow-warn threshold",
+      "translation": "Umbral de aviso amarillo",
+      "context": "td"
+    },
+    {
+      "source": "13 voices (configurable 1 - 15)",
+      "translation": "13 voces (configurable entre 1 y 15)",
+      "context": "td"
+    },
+    {
+      "source": "Re-analyse debounce",
+      "translation": "Antirrebote de reanálisis",
+      "context": "td"
+    },
+    {
+      "source": "100&nbsp;ms after <code>Protocol::actionFinished</code>",
+      "translation": "100&nbsp;ms después de <code>Protocol::actionFinished</code>",
+      "context": "td"
+    },
+    {
+      "source": "Live-update cadence (during playback)",
+      "translation": "Cadencia de actualización en directo (durante la reproducción)",
+      "context": "td"
+    },
+    {
+      "source": "~30&nbsp;Hz, piggybacking on the playback timer",
+      "translation": "~30&nbsp;Hz, aprovechando el temporizador de reproducción",
+      "context": "td"
+    },
+    {
+      "source": "The toolbar gauge",
+      "translation": "El indicador de la barra de herramientas",
+      "context": "h2"
+    },
+    {
+      "source": "A compact ~120&times;25&nbsp;px LED-style widget that sits next to the <a href=\"lyrics.html\">Lyric Visualizer</a> and <a href=\"midi-overview.html\">MIDI Visualizer</a>:",
+      "translation": "Un widget compacto de ~120&times;25&nbsp;px con estilo de LED que se coloca junto al <a href=\"lyrics.html\">Visualizador de letras</a> y al <a href=\"midi-overview.html\">Visualizador MIDI</a>:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Left readout</b> - <code>N&nbsp;/&nbsp;16</code>, the live voice count at the playhead.",
+      "translation": "<b>Lectura izquierda</b> - <code>N&nbsp;/&nbsp;16</code>, el número de voces en directo en la posición de reproducción.",
+      "context": "li"
+    },
+    {
+      "source": "<b>24-segment LED meter</b> - stereo-style bar that fills green &rarr; yellow &rarr; red as voice count rises. A dedicated tick mark sits at the documented 16-voice ceiling.",
+      "translation": "<b>Medidor de 24 segmentos LED</b> - barra de estilo estéreo que se llena de verde &rarr; amarillo &rarr; rojo a medida que sube el número de voces. Una marca específica señala el techo documentado de 16 voces.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Right overflow slot</b> - <code>+0</code> (green) or e.g. <code>+3</code> (red), the count of voices over the documented ceiling at the playhead.",
+      "translation": "<b>Casilla de desbordamiento a la derecha</b> - <code>+0</code> (verde) o, por ejemplo, <code>+3</code> (rojo): el número de voces por encima del techo documentado en la posición de reproducción.",
+      "context": "li"
+    },
+    {
+      "source": "Tooltip",
+      "translation": "Descripción emergente",
+      "context": "li>b"
+    },
+    {
+      "source": "<b>Click</b> - toggles the piano-roll voice-load lane.",
+      "translation": "<b>Clic</b> - activa o desactiva el carril de carga de voces del piano roll.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Auto-bind</b> - visible only when FFXIV SoundFont Mode is on. Same idiom as the existing <i>X|V</i> toolbar widget.",
+      "translation": "<b>Vinculación automática</b> - visible solo cuando el modo SoundFont de FFXIV está activado. Mismo recurso que el widget <i>X|V</i> de la barra de herramientas ya existente.",
+      "context": "li"
+    },
+    {
+      "source": "FFXIV Voice Limiter toolbar gauge",
+      "translation": "Indicador del Limitador de voces de FFXIV en la barra de herramientas",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The toolbar gauge: <code>N/16</code> readout, 24-LED meter, ceiling tick, overflow slot.",
+      "translation": "El indicador de la barra de herramientas: lectura <code>N/16</code>, medidor de 24 LED, marca del techo y casilla de desbordamiento.",
+      "context": "p"
+    },
+    {
+      "source": "The voice-load lane",
+      "translation": "El carril de carga de voces",
+      "context": "h2"
+    },
+    {
+      "source": "A companion lane to the existing velocity strip, toggled from <b>View &rarr; Show FFXIV Voice Lane</b> (or by clicking the toolbar gauge):",
+      "translation": "Un carril complementario de la tira de velocity ya existente, que se activa desde <b>Ver &rarr; Mostrar carril de voces de FFXIV</b> (o haciendo clic en el indicador de la barra de herramientas):",
+      "context": "p",
+      "hints": {
+        "View": [
+          "Ver"
+        ],
+        "Show FFXIV Voice Lane": [
+          "Mostrar carril de voces de FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "View menu &rarr; Show FFXIV Voice Lane toggle",
+      "translation": "Menú Ver &rarr; interruptor Mostrar carril de voces de FFXIV",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>View &rarr; Show FFXIV Voice Lane</b> - the same toggle is fired by clicking the toolbar gauge.",
+      "translation": "<b>Ver &rarr; Mostrar carril de voces de FFXIV</b> - el mismo interruptor se acciona al hacer clic en el indicador de la barra de herramientas.",
+      "context": "p",
+      "hints": {
+        "View": [
+          "Ver"
+        ],
+        "Show FFXIV Voice Lane": [
+          "Mostrar carril de voces de FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "<b>Auto-scaled Y axis</b> - bars rise as voice count rises, sampled per pixel column (or per beat, whichever is finer at the current zoom).",
+      "translation": "<b>Eje Y de escala automática</b> - las barras suben a medida que sube el número de voces, muestreadas por columna de píxeles (o por pulso, lo que sea más fino con el zoom actual).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Soft / red threshold colouring</b> - bars are green &le;&nbsp;18, yellow 19-23, red &ge;&nbsp;24, matching the gauge.",
+      "translation": "<b>Color con umbral suave / rojo</b> - las barras son verdes &le;&nbsp;18, amarillas 19-23 y rojas &ge;&nbsp;24, igual que el indicador.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Per-channel rate hot-spot strip</b> - thin red verticals mark any 250&nbsp;ms window that exceeds 14 notes/s on a single channel.",
+      "translation": "<b>Tira de puntos críticos de ritmo por canal</b> - finas verticales rojas marcan cualquier ventana de 250&nbsp;ms que supere las 14 notas/s en un solo canal.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Dashed red ceiling line</b> - drawn on top with a subtle halo and a <b>16</b> label so the documented hard ceiling is always visible no matter what zoom you're at.",
+      "translation": "<b>Línea roja discontinua del techo</b> - dibujada encima con un halo sutil y una etiqueta <b>16</b>, para que el techo rígido documentado se vea siempre, sea cual sea el zoom.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Click a column</b> - scrolls / cursors the matrix to that tick, same idiom as the protocol panel's <i>Jump to event</i> entries.",
+      "translation": "<b>Clic en una columna</b> - desplaza la matriz y mueve el cursor a ese tick, con el mismo recurso que las entradas <i>Ir al evento</i> del panel de protocolo.",
+      "context": "li"
+    },
+    {
+      "source": "The analyser engine",
+      "translation": "El motor de análisis",
+      "context": "h2"
+    },
+    {
+      "source": "A headless <code>FfxivVoiceAnalyzer</code> backs all three surfaces (gauge, lane, AI tool). It runs once per file (cached, debounced) and again on every <code>Protocol::actionFinished</code> - so a multi-event paste or agent tool call only triggers one rebuild.",
+      "translation": "Un <code>FfxivVoiceAnalyzer</code> sin interfaz respalda las tres superficies (indicador, carril y herramienta de IA). Se ejecuta una vez por archivo (con caché y antirrebote) y de nuevo en cada <code>Protocol::actionFinished</code>, de modo que un pegado de varios eventos o una llamada a una herramienta del agente solo provoca una reconstrucción.",
+      "context": "p"
+    },
+    {
+      "source": "Output",
+      "translation": "Salida",
+      "context": "th"
+    },
+    {
+      "source": "What it is",
+      "translation": "Qué es",
+      "context": "th"
+    },
+    {
+      "source": "Sparse <code>(tick, count)</code> snapshots taken at every NoteOn/NoteOff transition across the 16 standard MIDI channels (skips meta channels 16/17/18). Built in a single pass.",
+      "translation": "Instantáneas dispersas <code>(tick, count)</code> tomadas en cada transición de NoteOn/NoteOff en los 16 canales MIDI estándar (omite los canales meta 16/17/18). Se genera en una sola pasada.",
+      "context": "td"
+    },
+    {
+      "source": "Convenience derived from the snapshots, used by the bar-level overlays.",
+      "translation": "Un derivado de comodidad calculado a partir de las instantáneas, que usan las superposiciones a nivel de compás.",
+      "context": "td"
+    },
+    {
+      "source": "<code>{ channel, startTick, endTick, notesPerSecond }</code> entries for any 250&nbsp;ms sliding window exceeding 14 notes/s on a single channel.",
+      "translation": "Entradas <code>{ channel, startTick, endTick, notesPerSecond }</code> para cualquier ventana deslizante de 250&nbsp;ms que supere las 14 notas/s en un solo canal.",
+      "context": "td"
+    },
+    {
+      "source": "The overall maximum simultaneous voice count anywhere in the file.",
+      "translation": "El número máximo global de voces simultáneas en cualquier punto del archivo.",
+      "context": "td"
+    },
+    {
+      "source": "Sample-tail simulation",
+      "translation": "Simulación de la cola del sample",
+      "context": "h3"
+    },
+    {
+      "source": "A naive NoteOn..NoteOff window <i>under-reports</i> voice load on plucked instruments (harp, lute, archlute, all guitar variants) because the audible release tail still occupies an engine voice after the OffEvent has already fired. <code>FfxivVoiceLoadCore::sampleTailMs()</code> extends each note's audible window by an estimated release per General-MIDI family and per drum pitch so the visualiser matches what you actually hear in-game (and what MogNotate measures). This is why the gauge can read higher than a quick mental sum of overlapping NoteOns - it's the right answer.",
+      "translation": "Una ventana ingenua NoteOn..NoteOff <i>subestima</i> la carga de voces en los instrumentos de cuerda pulsada (harp, lute, archlute, todas las variantes de guitarra), porque la cola de liberación audible sigue ocupando una voz del motor después de que el OffEvent ya se haya disparado. <code>FfxivVoiceLoadCore::sampleTailMs()</code> amplía la ventana audible de cada nota con una liberación estimada por familia General MIDI y por altura de batería, de modo que el visualizador coincide con lo que oyes de verdad en el juego (y con lo que mide MogNotate). Por eso el indicador puede marcar más que una suma mental rápida de los NoteOn solapados: es la respuesta correcta.",
+      "context": "p"
+    },
+    {
+      "source": "Drum-channel handling",
+      "translation": "Tratamiento del canal de batería",
+      "context": "h3"
+    },
+    {
+      "source": "A kick + snare hit on CH9 <i>is</i> two simultaneous voices in the in-game engine, not one. CH9 is counted exactly like every other channel; no special-casing.",
+      "translation": "Un golpe de bombo + caja en el CH9 <i>son</i> dos voces simultáneas en el motor del juego, no una. El CH9 se cuenta exactamente igual que cualquier otro canal; no hay ningún caso especial.",
+      "context": "p"
+    },
+    {
+      "source": "Settings",
+      "translation": "Configuración",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; FFXIV Voice Limiter</b>:",
+      "translation": "<b>Configuración &rarr; Entrada/salida MIDI &rarr; FluidSynth &rarr; Limitador de voces de FFXIV</b>:",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Configuración"
+        ]
+      }
+    },
+    {
+      "source": "The FFXIV Voice Limiter list in the FluidSynth settings, set to Auto (follow FFXIV Mode)",
+      "translation": "La lista Limitador de voces de FFXIV en la configuración de FluidSynth, ajustada en Auto (según el modo FFXIV)",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The <i>FFXIV Voice Limiter</i> list sits in the FluidSynth settings, below FFXIV SoundFont Mode. On <i>Auto</i> it follows that mode - turn FFXIV SoundFont Mode on and the analyser plus both visualisers come along; turn it off and they go away again.",
+      "translation": "La lista <i>Limitador de voces de FFXIV</i> está en la configuración de FluidSynth, debajo de Modo SoundFont de FFXIV. En <i>Auto</i> sigue ese modo: activa el Modo SoundFont de FFXIV y el analizador y los dos visualizadores se activan con él; desactívalo y vuelven a desaparecer.",
+      "context": "p"
+    },
+    {
+      "source": "Choice",
+      "translation": "Opción",
+      "context": "th"
+    },
+    {
+      "source": "Auto (follow FFXIV Mode)",
+      "translation": "Auto (según el modo FFXIV)",
+      "context": "td"
+    },
+    {
+      "source": "The default. The voice load is analysed while FFXIV SoundFont Mode is on.",
+      "translation": "El valor por defecto. La carga de voces se analiza mientras el Modo SoundFont de FFXIV está activado.",
+      "context": "td"
+    },
+    {
+      "source": "Always On",
+      "translation": "Siempre activado",
+      "context": "td"
+    },
+    {
+      "source": "The voice load is always analysed, with any SoundFont.",
+      "translation": "La carga de voces se analiza siempre, con cualquier SoundFont.",
+      "context": "td"
+    },
+    {
+      "source": "Always Off",
+      "translation": "Siempre desactivado",
+      "context": "td"
+    },
+    {
+      "source": "The voice load is not analysed.",
+      "translation": "La carga de voces no se analiza.",
+      "context": "td"
+    },
+    {
+      "source": "The choice is remembered.",
+      "translation": "La opción elegida se guarda.",
+      "context": "p"
+    },
+    {
+      "source": "Fixing what the analysis finds",
+      "translation": "Corregir lo que encuentra el análisis",
+      "context": "h2"
+    },
+    {
+      "source": "The limiter is read-only: it shows you <i>where</i> a file is too heavy. The tool that acts on that is <b><a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a></b> - it thins overloaded moments and over-dense passages, always with a dry run and your confirmation first, in a single undo step. It has <a href=\"auto-fit-voice-load.html\">its own page</a>, because it works on any MIDI file and not only in FFXIV mode.",
+      "translation": "El limitador es de solo lectura: te muestra <i>dónde</i> un archivo es demasiado pesado. La herramienta que actúa sobre eso es <b><a href=\"auto-fit-voice-load.html\">Carga de voces de Auto-Fit</a></b>: simplifica los momentos sobrecargados y los pasajes demasiado densos, siempre con un simulacro y tu confirmación previos, en un solo paso de deshacer. Tiene <a href=\"auto-fit-voice-load.html\">su propia página</a>, porque funciona con cualquier archivo MIDI y no solo en el modo FFXIV.",
+      "context": "p",
+      "hints": {
+        "Auto-Fit Voice Load": [
+          "Auto-Fit de carga de voces",
+          "Carga de voces de Auto-Fit"
+        ]
+      }
+    },
+    {
+      "source": "Two things tie it to the limiter. First, the <b>voice-load lane is one of its entry points</b>: right-click an overflow range or a rate-hotspot marker to open the tool scoped to exactly that range. Second, while its dialog is open, the lane becomes a <b>before/after picture</b> - the full load in grey with the predicted result drawn on top in colour, updating as the settings change.",
+      "translation": "Dos cosas la unen al limitador. Primero, <b>el carril de carga de voces es uno de sus puntos de acceso</b>: haz clic derecho en un rango de desbordamiento o en un marcador de punto crítico de ritmo para abrir la herramienta limitada exactamente a ese rango. Segundo, mientras su diálogo está abierto, el carril se convierte en una <b>imagen de antes y después</b>: la carga completa en gris con el resultado previsto dibujado encima en color, que se actualiza al cambiar los ajustes.",
+      "context": "p"
+    },
+    {
+      "source": "One counting difference is worth knowing when you compare the two. The gauge and the lane count <i>ringing</i> voices - notes plus their sample tails - which is the honest model for a display. For editing that is far too strict, because removing a note whose tail merely overlaps changes nothing you can hear. Auto-Fit therefore counts notes that really sound at the same time, so a file whose gauge peak looks dramatic may well be left alone as fine.",
+      "translation": "Conviene conocer una diferencia de recuento cuando comparas ambos. El indicador y el carril cuentan las voces <i>que suenan</i> - notas más sus colas de sample -, que es el modelo honesto para una pantalla. Para editar es demasiado estricto, porque quitar una nota cuya cola solo se solapa no cambia nada de lo que oyes. Por eso Auto-Fit cuenta las notas que de verdad suenan a la vez, de modo que un archivo cuyo pico en el indicador parece dramático puede quedar tal cual por estar bien.",
+      "context": "p"
+    },
+    {
+      "source": "The lane doubles as a track-share display on its own, too: while any track is hidden in the Tracks panel, the full curve turns grey and the visible tracks' share is drawn in colour on top - toggle tracks on and off to see exactly how much each one contributes to the load.",
+      "translation": "El carril también sirve por sí solo como pantalla de reparto por pistas: mientras alguna pista está oculta en el panel Pistas, la curva completa se vuelve gris y el reparto de las pistas visibles se dibuja encima en color; activa y desactiva pistas para ver exactamente cuánto aporta cada una a la carga.",
+      "context": "p"
+    },
+    {
+      "source": "AI tools - <code>analyze_voice_load</code> and <code>auto_fit_voice_load</code>",
+      "translation": "Herramientas de IA: <code>analyze_voice_load</code> y <code>auto_fit_voice_load</code>",
+      "context": "h2"
+    },
+    {
+      "source": "The agent gets a read-only <code>analyze_voice_load(start_tick, end_tick)</code> tool that returns:",
+      "translation": "El agente dispone de una herramienta de solo lectura <code>analyze_voice_load(start_tick, end_tick)</code> que devuelve:",
+      "context": "p"
+    },
+    {
+      "source": "<code>globalPeak</code> - the highest simultaneous voice count in the range.",
+      "translation": "<code>globalPeak</code> - el mayor número de voces simultáneas del rango.",
+      "context": "li"
+    },
+    {
+      "source": "<code>overflowRanges[]</code> - tick ranges where simultaneous voices exceed&nbsp;16.",
+      "translation": "<code>overflowRanges[]</code> - rangos de ticks en los que las voces simultáneas superan&nbsp;16.",
+      "context": "li"
+    },
+    {
+      "source": "<code>rateHotspots[]</code> - per-channel <code>{channel, startTick, endTick, notesPerSecond}</code> entries that breach the 14&nbsp;notes/s/channel ceiling.",
+      "translation": "<code>rateHotspots[]</code> - entradas <code>{channel, startTick, endTick, notesPerSecond}</code> por canal que superan el techo de 14&nbsp;notas/s/canal.",
+      "context": "li"
+    },
+    {
+      "source": "When FFXIV Mode is on, the agent's <code>activeConstraints</code> banner pins the reminder <i>\"FFXIV: &le;16 voices, &le;14&nbsp;notes/s/channel, C3..C6\"</i> so the model self-checks its output against the engine ceilings every turn and rewrites dense passages without needing to be asked.",
+      "translation": "Cuando el modo FFXIV está activado, el aviso <code>activeConstraints</code> del agente fija el recordatorio <i>“FFXIV: &le;16 voces, &le;14&nbsp;notas/s/canal, C3..C6”</i>, de modo que el modelo comprueba por sí mismo su salida frente a los techos del motor en cada turno y reescribe los pasajes densos sin que se lo pidas.",
+      "context": "p"
+    },
+    {
+      "source": "The matching action tool <code>auto_fit_voice_load</code> lets the agent apply the same thinning the <a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a> dialog does. It defaults to a dry run: the agent first reports what would be removed and must ask for your confirmation before running the real pass, which is one undo step - the same always-ask rule the dialog enforces.",
+      "translation": "La herramienta de acción correspondiente, <code>auto_fit_voice_load</code>, permite al agente aplicar la misma simplificación que hace el diálogo de <a href=\"auto-fit-voice-load.html\">Carga de voces de Auto-Fit</a>. Por defecto hace un simulacro: el agente informa primero de lo que se quitaría y debe pedir tu confirmación antes de ejecutar la pasada real, que es un solo paso de deshacer - la misma regla de preguntar siempre que impone el diálogo.",
+      "context": "p"
+    },
+    {
+      "source": "Demo",
+      "translation": "Demostración",
+      "context": "h2"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/voice_limiter_ffxiv.webm\">Download the demo</a>.",
+      "translation": "Tu navegador no admite vídeo integrado. <a href=\"screenshots/voice_limiter_ffxiv.webm\">Descarga la demostración</a>.",
+      "context": "video"
+    },
+    {
+      "source": "Live voice load updates as the playhead moves through a dense ensemble piece.",
+      "translation": "La carga de voces en directo se actualiza a medida que la posición de reproducción recorre una pieza de conjunto densa.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Channel Fixer - one-click range and channel setup",
+      "translation": "Corrector de canales de FFXIV - rango y configuración de canales con un clic",
+      "context": "li>a"
+    },
+    {
+      "source": "SoundFonts &amp; FluidSynth - FFXIV SoundFont Mode",
+      "translation": "SoundFonts y FluidSynth - modo SoundFont de FFXIV",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot - <code>analyze_voice_load</code> tool",
+      "translation": "MidiPilot - herramienta <code>analyze_voice_load</code>",
+      "context": "li>a"
+    },
+    {
+      "source": "FFXIV Performance Actions wiki &#x2197;",
+      "translation": "Wiki de acciones de interpretación de FFXIV &#x2197;",
+      "context": "li>a"
+    }
+  ]
+}

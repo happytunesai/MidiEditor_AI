@@ -50,12 +50,12 @@ private:
 
     QVector<Rows> generate(const Rows &prompt, NativeGenerator::Settings s, bool reference, qint64 *ms = nullptr) {
         s.reference = reference;
-        QString error;
+        UiText error;
         QElapsedTimer t;
         t.start();
         const QVector<Rows> got = _gen.generate(prompt, s, {}, &error);
         if (ms) *ms = t.elapsed();
-        if (!error.isEmpty()) qWarning("generate: %s", qPrintable(error));
+        if (!error.isEmpty()) qWarning("generate: %s", qPrintable(error.english()));
         return got;
     }
 
@@ -115,13 +115,13 @@ private slots:
             _skipReason = QStringLiteral("built without ONNX Runtime");
             return;
         }
-        QString error;
+        UiText error;
         QElapsedTimer t;
         t.start();
         const bool gpu = qEnvironmentVariable("MIDICOMPOSER_DEVICE") == QLatin1String("cuda");
-        QVERIFY2(_gen.load(dir, &error, gpu), qPrintable(error));
+        QVERIFY2(_gen.load(dir, &error, gpu), qPrintable(error.english()));
         qInfo("model loaded in %lld ms on the %s", t.elapsed(), _gen.usesGpu() ? "graphics card" : "processor");
-        if (gpu) QVERIFY2(_gen.usesGpu(), qPrintable(_gen.deviceNote()));
+        if (gpu) QVERIFY2(_gen.usesGpu(), qPrintable(_gen.deviceNote().english()));
 
         _short = composePrompt({0, 32, 48, 73}, 0, 120, QStringLiteral("4/4"), QStringLiteral("C"));
         QVERIFY(_short.size() > 4);

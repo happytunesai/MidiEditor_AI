@@ -230,7 +230,7 @@ private slots:
     void onAudioDriverChanged(int index);
     void onGainChanged(int value);
     void onGainReset();
-    void onSampleRateChanged(const QString &rate);
+    void onSampleRateChanged(int index);
     void onReverbEngineChanged(int index);
     void onReverbToggled(bool enabled);
     void onChorusToggled(bool enabled);

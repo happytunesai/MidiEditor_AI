@@ -20,6 +20,8 @@
  * with ONNX Runtime (MIDIEDITOR_NATIVE_GENERATOR); otherwise load() says so.
  */
 
+#include "../UiText.h"
+
 #include <QString>
 #include <QVector>
 
@@ -54,10 +56,10 @@ public:
      *  back to the processor is loaded again - the card tried once more - when
      *  \a deviceCheck (NativeDevice::checkSerial()) differs from the one it was
      *  loaded with. */
-    bool load(const QString &dir, QString *error, bool gpu = false, int deviceCheck = 0);
+    bool load(const QString &dir, UiText *error, bool gpu = false, int deviceCheck = 0);
     QString loadedFolder() const;
     bool usesGpu() const;
-    QString deviceNote() const;
+    UiText deviceNote() const;
 
     /** The prompt window on the processor: longer prompts keep the start
      *  token and their last kWindow - 1 tokens (the cache of ten variants grows
@@ -95,7 +97,7 @@ public:
      *  a stop, a cache that does not fit for all of \a settings' tokens is
      *  reserved for fewer instead of failing the run. */
     QVector<QVector<int>> generate(const QVector<int> &prime, const Settings &settings,
-                                   const std::function<bool(int, int)> &progress, QString *error);
+                                   const std::function<bool(int, int)> &progress, UiText *error);
 
     struct Masked {
         int index = 0;  ///< position in the sequence
@@ -107,7 +109,7 @@ public:
      *  token of its chord); every variant's whole sequence. Tokens behind the
      *  last masked one are not needed and stay as they are. */
     QVector<QVector<int>> infill(const QVector<int> &tokens, const QVector<Masked> &masked, const Settings &settings,
-                                 const std::function<bool(int, int)> &progress, QString *error);
+                                 const std::function<bool(int, int)> &progress, UiText *error);
 
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** x-transformers' top_p on raw logits, then softmax(logits / temperature)

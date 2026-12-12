@@ -24,6 +24,7 @@
  */
 
 #include "GeneratedSplice.h"
+#include "../UiText.h"
 
 #include <QHash>
 #include <QJsonObject>
@@ -61,8 +62,8 @@ struct Section {
 
 struct Plan {
     bool ok = false;
-    QString error;
-    QStringList warnings;    ///< what parse() had to correct
+    UiText error;            ///< english() for a tool result, display() for the tab
+    QList<UiText> warnings;  ///< what parse() had to correct (english() / display() below)
     QString title;
     int bpm = 120;
     QString timeSignature = QStringLiteral("4/4");
@@ -108,6 +109,10 @@ Plan parse(const QString &text);
  *  \a fieldsRead (optional) gets the plan's own keys that text held - the
  *  others have parse()'s defaults (no drums, no lead, "Untitled song"). */
 Plan parsePartial(const QString &text, QStringList *fieldsRead = nullptr);
+
+/** The corrections in English (a tool result, a log) and as shown. */
+QStringList english(const QList<UiText> &texts);
+QStringList display(const QList<UiText> &texts);
 /** The plan as indented JSON (for the plan editor). */
 QString toJson(const Plan &plan);
 
@@ -291,7 +296,10 @@ struct Score {
     double coverage = 0.0;        ///< share of the section's bars it fills, 0..1
     int coveredBars = 0;          ///< the bars a placed note sounds in
     int emptyTailBars = 0;        ///< bars at the section's end after its last note
-    QString reason;
+    /** What the score says, a list of whole parts ("covers 8/8 bars, 3/3
+     *  instruments", "drums yes", ...): english() for a language model's pick
+     *  and the tool reports, display() for the pick window. */
+    UiText reason;
     /** The numbers behind the score: the placed channels in the section's
      *  window. The summaries for a language model's pick are made from them. */
     GeneratedSplice::Metrics metrics;

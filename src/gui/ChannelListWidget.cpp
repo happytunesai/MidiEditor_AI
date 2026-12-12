@@ -51,7 +51,7 @@ ChannelListItem::ChannelListItem(int ch, ChannelListWidget *parent)
 
     colored = new ColoredWidget(*(Appearance::channelColor(channel)), this);
     layout->addWidget(colored, 0, 0, 2, 1);
-    QString text = tr("Channel ") + QString::number(channel);
+    QString text = tr("Channel %1").arg(channel);
     if (channel == 16) {
         text = tr("General Events");
     } else if (channel == 9) {
@@ -116,9 +116,9 @@ ChannelListItem::ChannelListItem(int ch, ChannelListWidget *parent)
 }
 
 void ChannelListItem::toggleVisibility(bool visible) {
-    QString text = tr("Hide channel");
+    UiText text = UiText::translate("ChannelListItem", "Hide channel");
     if (visible) {
-        text = tr("Show channel");
+        text = UiText::translate("ChannelListItem", "Show channel");
     }
     channelList->midiFile()->protocol()->startNewAction(text);
 
@@ -137,9 +137,9 @@ void ChannelListItem::toggleVisibility(bool visible) {
 }
 
 void ChannelListItem::toggleAudibility(bool audible) {
-    QString text = tr("Mute channel");
+    UiText text = UiText::translate("ChannelListItem", "Mute channel");
     if (audible) {
-        text = tr("Channel audible");
+        text = UiText::translate("ChannelListItem", "Channel audible");
     }
     channelList->midiFile()->protocol()->startNewAction(text);
     channelList->midiFile()->channel(channel)->setMute(!audible);
@@ -148,9 +148,9 @@ void ChannelListItem::toggleAudibility(bool audible) {
 }
 
 void ChannelListItem::toggleSolo(bool solo) {
-    QString text = "Enter solo mode";
+    UiText text = UiText::translate("ChannelListItem", "Enter solo mode");
     if (!solo) {
-        text = "Exited solo mode";
+        text = UiText::translate("ChannelListItem", "Exited solo mode");
     }
     channelList->midiFile()->protocol()->startNewAction(text);
     channelList->midiFile()->channel(channel)->setSolo(solo);

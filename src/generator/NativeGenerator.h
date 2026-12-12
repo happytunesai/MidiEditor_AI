@@ -15,6 +15,7 @@
  */
 
 #include "MidiTokenizer.h"
+#include "../UiText.h"
 
 #include <QString>
 #include <QVector>
@@ -38,7 +39,8 @@ public:
 
     /** The stop request of the job that uses the generator next (its thread
      *  sets it before load()): load() and generate() ask it between their
-     *  steps and end with "Cancelled.", and it ends a model run in flight.
+     *  steps and end with "Cancelled." (UiErrorKind::Cancelled), and it ends a
+     *  model run in flight.
      *  Without one nothing but generate()'s \a progress stops a run. */
     void setInterrupt(std::shared_ptr<OrtShared::Interrupt> stop);
 
@@ -49,11 +51,11 @@ public:
      *  that fell back to the processor is loaded again - the card tried once
      *  more - when \a deviceCheck (NativeDevice::checkSerial()) differs from
      *  the one it was loaded with. */
-    bool load(const QString &dir, QString *error, bool gpu = false, int deviceCheck = 0);
+    bool load(const QString &dir, UiText *error, bool gpu = false, int deviceCheck = 0);
     QString loadedFolder() const;
     /** The loaded model runs on the graphics card. */
     bool usesGpu() const;
-    QString deviceNote() const;
+    UiText deviceNote() const;
 
     /** Where a variant may stop: once one of its events starts \a sixteenths
      *  after \a from, it has the music its caller needs, and its rows end with
@@ -106,7 +108,7 @@ public:
      *  variant's rows are the start of what the same run without the stop
      *  gives: nothing is drawn or computed differently. */
     QVector<MidiTokenizer::Rows> generate(const MidiTokenizer::Rows &prompt, const Settings &settings,
-                                          const std::function<bool(int)> &progress, QString *error);
+                                          const std::function<bool(int)> &progress, UiText *error);
 
     // ---- pure helpers (unit-tested) ------------------------------------------
     /** The stop for \a quarters quarter notes of new music (0 or less: none),

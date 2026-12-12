@@ -33,6 +33,7 @@
 #include "../midi/MidiPlayer.h"
 #include "../midi/SidAudioPlayer.h"
 #include "../midi/MidiTrack.h"
+#include "../midi/TrackNames.h"
 #include "../midi/PlayerThread.h"
 #include "../protocol/Protocol.h"
 #include "../tool/EditorTool.h"
@@ -551,7 +552,7 @@ void MatrixWidget::paintEvent(QPaintEvent *event) {
             const int measureWidth = xto - xfrom;
             const double measurePx =
                 (msOfTick(measureStartTick + nominalTicks) - msOfTick(measureStartTick)) * pxPerMs;
-            QString text = tr("Measure ") + QString::number(measure - 1);
+            QString text = tr("Measure %1").arg(measure - 1);
             const QFontMetrics &fm = measureFm;
             int textlength = fm.horizontalAdvance(text);
             if (textlength + 4 > measureWidth) {
@@ -2679,7 +2680,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     int numTracks = file->numTracks();
     for (int i = 0; i < numTracks; i++) {
         MidiTrack *trk = file->track(i);
-        QString label = QString::number(i) + ": " + trk->name();
+        QString label = QString::number(i) + ": " + TrackNames::shown(trk);
         QAction *a = trackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
@@ -2697,8 +2698,10 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             if (!instr.isEmpty())
                 label += ": " + instr;
         }
-        if (i == 9 && !label.contains("("))
-            label += " (Drums)";
+        // decided on the English name: a translation may write its brackets
+        // differently (or none); the GM names that carry one do not change
+        if (i == 9 && !(file && MidiFile::instrumentNameEnglish(file->channel(i)->progAtTick(0)).contains('(')))
+            label = tr("%1 (Drums)", "a channel in a menu: the drum channel").arg(label);
         QAction *a = channelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);
@@ -2714,7 +2717,7 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
     QMenu *copyTrackMenu = menu.addMenu(tr("Copy to Track"));
     for (int i = 0; i < numTracks; i++) {
         MidiTrack *trk = file->track(i);
-        QString label = QString::number(i) + ": " + trk->name();
+        QString label = QString::number(i) + ": " + TrackNames::shown(trk);
         QAction *a = copyTrackMenu->addAction(label);
         a->setIcon(trk->hidden() ? hiddenIcon : visibleIcon);
         a->setData(i);
@@ -2731,8 +2734,10 @@ void MatrixWidget::contextMenuEvent(QContextMenuEvent *event) {
             if (!instr.isEmpty())
                 label += ": " + instr;
         }
-        if (i == 9 && !label.contains("("))
-            label += " (Drums)";
+        // decided on the English name: a translation may write its brackets
+        // differently (or none); the GM names that carry one do not change
+        if (i == 9 && !(file && MidiFile::instrumentNameEnglish(file->channel(i)->progAtTick(0)).contains('(')))
+            label = tr("%1 (Drums)", "a channel in a menu: the drum channel").arg(label);
         QAction *a = copyChannelMenu->addAction(label);
         a->setIcon(file->channel(i)->visible() ? visibleIcon : hiddenIcon);
         a->setData(i);

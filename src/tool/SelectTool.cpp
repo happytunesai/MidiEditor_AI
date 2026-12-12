@@ -35,22 +35,22 @@ SelectTool::SelectTool(int type)
     switch (stool_type) {
         case SELECTION_TYPE_BOX: {
             setImage(":/run_environment/graphics/tool/select_box.png");
-            setToolTipText(QObject::tr("Select Events (Box)"));
+            setToolId(QStringLiteral("select_box")); // name: ToolNames
             break;
         }
         case SELECTION_TYPE_SINGLE: {
             setImage(":/run_environment/graphics/tool/select_single.png");
-            setToolTipText(QObject::tr("Select single Events"));
+            setToolId(QStringLiteral("select_single")); // name: ToolNames
             break;
         }
         case SELECTION_TYPE_LEFT: {
             setImage(":/run_environment/graphics/tool/select_left.png");
-            setToolTipText(QObject::tr("Select all Events on the left side"));
+            setToolId(QStringLiteral("select_left")); // name: ToolNames
             break;
         }
         case SELECTION_TYPE_RIGHT: {
             setImage(":/run_environment/graphics/tool/select_right.png");
-            setToolTipText(QObject::tr("Select all Events on the right side"));
+            setToolId(QStringLiteral("select_right")); // name: ToolNames
             break;
         }
     }
@@ -104,7 +104,7 @@ bool SelectTool::release() {
         _pressed = false;
         return false;
     }
-    file()->protocol()->startNewAction("Selection changed", image());
+    file()->protocol()->startNewAction(UiText::translate("SelectTool", "Selection changed"), image());
     ProtocolEntry *toCopy = copy();
 
     if (!QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier) && !QApplication::keyboardModifiers().testFlag(Qt::ControlModifier)) {

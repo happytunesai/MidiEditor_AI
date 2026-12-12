@@ -35,7 +35,7 @@ SizeChangeTool::SizeChangeTool()
     xPos = 0;
     dragsOnEvent = false;
     setImage(":/run_environment/graphics/tool/change_size.png");
-    setToolTipText(QObject::tr("Change the duration of the selected event"));
+    setToolId(QStringLiteral("change_size")); // name: ToolNames
 }
 
 SizeChangeTool::SizeChangeTool(SizeChangeTool &other)
@@ -211,7 +211,7 @@ bool SizeChangeTool::release() {
     // a protocol action (which would clear the redo stack and dirty the file) for a zero-delta.
     bool applyResize = wasDragging && (shift < -2 || shift > 2);
     if (applyResize && Selection::instance()->selectedEvents().count() > 0) {
-        currentProtocol()->startNewAction(QObject::tr("Change Event Duration"), image());
+        currentProtocol()->startNewAction(UiText::translate("SizeChangeTool", "Change Event Duration"), image());
         foreach(MidiEvent* event, Selection::instance()->selectedEvents()) {
             OnEvent *on = dynamic_cast<OnEvent *>(event);
             OffEvent *off = dynamic_cast<OffEvent *>(event);

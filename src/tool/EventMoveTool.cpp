@@ -36,13 +36,13 @@ EventMoveTool::EventMoveTool(bool upDown, bool leftRight)
     startY = 0;
     if (moveUpDown && moveLeftRight) {
         setImage(":/run_environment/graphics/tool/move_up_down_left_right.png");
-        setToolTipText(QObject::tr("Move Events (all directions)"));
+        setToolId(QStringLiteral("move_all")); // name: ToolNames
     } else if (moveUpDown) {
         setImage(":/run_environment/graphics/tool/move_up_down.png");
-        setToolTipText(QObject::tr("Move Events (up and down)"));
+        setToolId(QStringLiteral("move_up_down")); // name: ToolNames
     } else {
         setImage(":/run_environment/graphics/tool/move_left_right.png");
-        setToolTipText(QObject::tr("Move Events (left and right)"));
+        setToolId(QStringLiteral("move_left_right")); // name: ToolNames
     }
 }
 
@@ -184,7 +184,7 @@ bool EventMoveTool::release() {
         return true;
     }
 
-    currentProtocol()->startNewAction(QObject::tr("Move events"), image());
+    currentProtocol()->startNewAction(UiText::translate("EventMoveTool", "Move events"), image());
 
     // backwards to hold stability
     for (int i = Selection::instance()->selectedEvents().count() - 1; i >= 0; i--) {

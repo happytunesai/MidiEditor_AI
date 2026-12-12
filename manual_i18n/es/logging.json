@@ -1,0 +1,321 @@
+{
+  "language": "es",
+  "page": "logging.html",
+  "segments": [
+    {
+      "source": "Logging | MidiEditor AI Manual",
+      "translation": "Registro | Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor AI's logging system: 5 severity levels, file rotation, sample previews, performance trade-offs.",
+      "translation": "El sistema de registro de MidiEditor AI: 5 niveles de gravedad, rotación de archivos, vistas previas de ejemplo y su impacto en el rendimiento.",
+      "context": "meta:description"
+    },
+    {
+      "source": "&#x1F4DD; Logging",
+      "translation": "&#x1F4DD; Registro",
+      "context": "h1"
+    },
+    {
+      "source": "MidiEditor AI writes a runtime log so you can attach it to a bug report, post-mortem a session that didn't behave, or just see what the app is doing internally. The log is one plain text file (<code>midieditor_ai.log</code>) with sane defaults: most users never have to think about it.",
+      "translation": "MidiEditor AI escribe un registro de ejecución para que puedas adjuntarlo a un informe de error, analizar a posteriori una sesión que no se comportó bien o simplemente ver qué hace la aplicación internamente. El registro es un único archivo de texto sin formato (<code>midieditor_ai.log</code>) con valores predeterminados sensatos: la mayoría de los usuarios nunca tienen que preocuparse por él.",
+      "context": "p"
+    },
+    {
+      "source": "Settings → Logging tab: five level radio buttons with colour-coded severity bars, sample-line preview pane, size-estimate warning callout, Open log file button, and the advanced per-category rules editor",
+      "translation": "Pestaña Configuración → Registro: cinco botones de opción de nivel con barras de gravedad codificadas por color, un panel de vista previa de líneas de ejemplo, un aviso sobre el tamaño estimado, el botón Abrir archivo de registro y el editor avanzado de reglas por categoría",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Settings &rarr; Logging: pick a level on the left, see exactly what gets written and how much disk it'll cost on the right.",
+      "translation": "Configuración &rarr; Registro: elige un nivel a la izquierda y mira a la derecha exactamente qué se escribe y cuánto espacio en disco costará.",
+      "context": "div"
+    },
+    {
+      "source": "This page covers what the log records, where to find it, how to turn it up while debugging, and how to keep it from filling your disk if you forget to turn it back down.",
+      "translation": "Esta página explica qué registra el log, dónde encontrarlo, cómo subir el nivel mientras depuras y cómo evitar que llene tu disco si olvidas volver a bajarlo.",
+      "context": "p"
+    },
+    {
+      "source": "The four severities",
+      "translation": "Las cuatro gravedades",
+      "context": "h2"
+    },
+    {
+      "source": "<b>CRI</b> Critical / fatal",
+      "translation": "<b>CRI</b> Crítico / fatal",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>WRN</b> Warnings",
+      "translation": "<b>WRN</b> Advertencias",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>INF</b> Info",
+      "translation": "<b>INF</b> Información",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>DBG</b> Debug",
+      "translation": "<b>DBG</b> Depuración",
+      "context": "div>span"
+    },
+    {
+      "source": "Each line in the log is tagged with one of the four severities above, plus a category (e.g. <code>midieditor.collab.lan</code>) and a timestamp. The level you choose in <em>Settings &rarr; Logging</em> tells the app which severities to write to the file - the rest are silently dropped.",
+      "translation": "Cada línea del registro lleva una de las cuatro gravedades anteriores, además de una categoría (p. ej., <code>midieditor.collab.lan</code>) y una marca de tiempo. El nivel que eliges en <em>Configuración &rarr; Registro</em> indica a la aplicación qué gravedades escribir en el archivo; las demás se descartan sin avisar.",
+      "context": "p"
+    },
+    {
+      "source": "The five levels",
+      "translation": "Los cinco niveles",
+      "context": "h2"
+    },
+    {
+      "source": "Levels are <b>cumulative</b>: each higher level includes the lower ones. <i>Info</i> writes everything <i>Warnings</i> writes plus the info lines. The colored bar next to each radio in the settings dialog mirrors this on screen.",
+      "translation": "Los niveles son <b>acumulativos</b>: cada nivel superior incluye los inferiores. <i>Info</i> escribe todo lo que escribe <i>Advertencias</i> más las líneas de información. La barra de color junto a cada opción del cuadro de diálogo de configuración lo refleja en pantalla.",
+      "context": "p"
+    },
+    {
+      "source": "Off",
+      "translation": "Desactivado",
+      "context": "div"
+    },
+    {
+      "source": "No logging. The file stops growing entirely.",
+      "translation": "Sin registro. El archivo deja de crecer por completo.",
+      "context": "div"
+    },
+    {
+      "source": "Errors only",
+      "translation": "Solo errores",
+      "context": "div"
+    },
+    {
+      "source": "Critical / fatal entries. Catches crashes, misses everything else.",
+      "translation": "Entradas críticas / fatales. Detecta los fallos graves; no ve nada más.",
+      "context": "div"
+    },
+    {
+      "source": "Warnings <span class=\"tag\">default</span>",
+      "translation": "Advertencias <span class=\"tag\">predeterminado</span>",
+      "context": "div"
+    },
+    {
+      "source": "+ recoverable issues, suspect state, network warnings.",
+      "translation": "+ problemas recuperables, estados sospechosos, advertencias de red.",
+      "context": "div"
+    },
+    {
+      "source": "Info (verbose)",
+      "translation": "Info (detallado)",
+      "context": "div"
+    },
+    {
+      "source": "+ lifecycle events: session start/stop, file load, sync ticks, traffic.",
+      "translation": "+ eventos de ciclo de vida: inicio/parada de sesión, carga de archivo, ticks de sincronización, tráfico.",
+      "context": "div"
+    },
+    {
+      "source": "Debug (very verbose)",
+      "translation": "Debug (muy detallado)",
+      "context": "div"
+    },
+    {
+      "source": "+ per-frame trace, every tool call, ICE candidates, raw frames.",
+      "translation": "+ traza por fotograma, cada llamada a herramienta, candidatos ICE, frames sin procesar.",
+      "context": "div"
+    },
+    {
+      "source": "What each level looks like",
+      "translation": "Cómo es cada nivel",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Errors only</b> - only crash-class entries, nothing routine:",
+      "translation": "<b>Solo errores</b>: solo entradas de nivel de fallo grave, nada rutinario:",
+      "context": "p",
+      "hints": {
+        "Errors only": [
+          "Solo errores"
+        ]
+      }
+    },
+    {
+      "source": "2026-05-09T13:42:18.331 CRI [midieditor.collab.rtc] DTLS handshake failed: cert expired",
+      "translation": "2026-05-09T13:42:18.331 CRI [midieditor.collab.rtc] DTLS handshake failed: cert expired",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:19.011 CRI [midieditor.audio] FluidSynth load failed: insufficient memory",
+      "translation": "2026-05-09T13:42:19.011 CRI [midieditor.audio] FluidSynth load failed: insufficient memory",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Warnings (default)</b> - adds recoverable issues:",
+      "translation": "<b>Advertencias (predeterminado)</b>: añade los problemas recuperables:",
+      "context": "p",
+      "hints": {
+        "Warnings (default)": [
+          "Advertencias (predeterminado)"
+        ]
+      }
+    },
+    {
+      "source": "2026-05-09T13:42:21.108 WRN [midieditor.collab.lan] session: peer disconnected, remaining=2",
+      "translation": "2026-05-09T13:42:21.108 WRN [midieditor.collab.lan] session: peer disconnected, remaining=2",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:23.940 WRN [midieditor.midi] track 5 has overlapping NoteOn - clamped",
+      "translation": "2026-05-09T13:42:23.940 WRN [midieditor.midi] track 5 has overlapping NoteOn - clamped",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Info</b> - adds lifecycle events that show what the app is doing:",
+      "translation": "<b>Info</b>: añade eventos de ciclo de vida que muestran lo que hace la aplicación:",
+      "context": "p"
+    },
+    {
+      "source": "2026-05-09T13:42:24.112 INF [midieditor.collab.lan] session: traffic peers=3 out=842 B/s in=18 B/s",
+      "translation": "2026-05-09T13:42:24.112 INF [midieditor.collab.lan] session: traffic peers=3 out=842 B/s in=18 B/s",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2 endTickChanged=false",
+      "translation": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2 endTickChanged=false",
+      "context": "div>span"
+    },
+    {
+      "source": "<b>Debug</b> - adds per-frame / per-iteration trace lines:",
+      "translation": "<b>Debug</b>: añade líneas de traza por fotograma / por iteración:",
+      "context": "p"
+    },
+    {
+      "source": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2",
+      "translation": "2026-05-09T13:42:24.230 INF [midieditor.collab.lan] session: syncTick broadcast hunks=2",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.240 DBG [midieditor.collab.diff] stacked events: 187 collisions across 12 keys",
+      "translation": "2026-05-09T13:42:24.240 DBG [midieditor.collab.diff] stacked events: 187 collisions across 12 keys",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.241 DBG [midieditor.collab.rtc] local candidate: 192.168.0.164:51234 typ host",
+      "translation": "2026-05-09T13:42:24.241 DBG [midieditor.collab.rtc] local candidate: 192.168.0.164:51234 typ host",
+      "context": "div>span"
+    },
+    {
+      "source": "2026-05-09T13:42:24.242 DBG [midieditor.collab.rdv] pollJoinerOffers GET /code/AB12/joiner-offers",
+      "translation": "2026-05-09T13:42:24.242 DBG [midieditor.collab.rdv] pollJoinerOffers GET /code/AB12/joiner-offers",
+      "context": "div>span"
+    },
+    {
+      "source": "File size &amp; performance trade-offs",
+      "translation": "Tamaño del archivo y compromisos de rendimiento",
+      "context": "h2"
+    },
+    {
+      "source": "Each level produces a different rate of writes per second. The list below is what to expect from a typical 30-minute session; your mileage varies with how busy your file is.",
+      "translation": "Cada nivel produce una cantidad distinta de escrituras por segundo. La lista siguiente es lo que cabe esperar de una sesión típica de 30 minutos; los resultados varían según lo cargado que esté tu archivo.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Off / Errors / Warnings - fine for everyday use.</b> A few hundred lines at most per session, sub-megabyte files. The default <i>Warnings</i> setting is what you want unless you're actively debugging something.",
+      "translation": "<b>Desactivado / Errores / Advertencias: sin problema para el uso diario.</b> Como mucho unos cientos de líneas por sesión, archivos de menos de un megabyte. El ajuste predeterminado, <i>Advertencias</i>, es el que te conviene salvo que estés depurando algo activamente.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Info - moderate growth, fine while reproducing an issue.</b> Sync-tick summaries, session lifecycle, traffic counters. Roughly a few MB per hour of active editing. Switch back to <i>Warnings</i> when the bug report's filed.",
+      "translation": "<b>Info: crecimiento moderado, adecuado mientras reproduces un problema.</b> Resúmenes de ticks de sincronización, ciclo de vida de la sesión, contadores de tráfico. Aproximadamente unos pocos MB por hora de edición activa. Vuelve a <i>Advertencias</i> cuando hayas enviado el informe de error.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Debug - large files, slight performance hit, use sparingly.</b> Tens to hundreds of MB per hour. The app spends measurable time writing to disk; a busy collab session at Debug can shave a few ms off each sync tick. Only useful when you're chasing a specific deep-stack bug. Files rotate at 10 MB so total disk usage caps at ~40 MB (current + 3 backups), but each open of the log will be slower while at this level.",
+      "translation": "<b>Debug: archivos grandes, ligero impacto en el rendimiento, úsalo con moderación.</b> De decenas a cientos de MB por hora. La aplicación dedica un tiempo medible a escribir en el disco; una sesión de colaboración activa en Debug puede restar unos ms a cada tick de sincronización. Solo resulta útil cuando persigues un error profundo concreto. Los archivos rotan a los 10 MB, así que el uso total de disco tiene un tope de ~40 MB (el actual + 3 copias), pero cada apertura del registro será más lenta mientras estés en este nivel.",
+      "context": "div"
+    },
+    {
+      "source": "Where the file lives, and how rotation works",
+      "translation": "Dónde está el archivo y cómo funciona la rotación",
+      "context": "h2"
+    },
+    {
+      "source": "MidiEditor writes <code>midieditor_ai.log</code> next to the <code>MidiEditorAI.exe</code> - same folder as the binary, easy to grab and attach to an issue. The <i>Open log file</i> button in <em>Settings &rarr; Logging</em> opens it directly.",
+      "translation": "MidiEditor escribe <code>midieditor_ai.log</code> junto a <code>MidiEditorAI.exe</code>, en la misma carpeta que el ejecutable, para que sea fácil de recoger y adjuntar a una incidencia. El botón <i>Abrir archivo de registro</i> de <em>Configuración &rarr; Registro</em> lo abre directamente.",
+      "context": "p"
+    },
+    {
+      "source": "Rotation is in-flight, not just at startup: as soon as the active log hits 10&nbsp;MB, the file is renamed and a fresh one starts. Up to three numbered backups are kept - <code>.log.1</code>, <code>.log.2</code>, <code>.log.3</code> - oldest first to go. So total disk usage caps at four files &times; 10&nbsp;MB = 40&nbsp;MB regardless of how long the app runs.",
+      "translation": "La rotación se hace en caliente, no solo al iniciar: en cuanto el registro activo alcanza los 10&nbsp;MB, el archivo se renombra y empieza uno nuevo. Se conservan hasta tres copias numeradas (<code>.log.1</code>, <code>.log.2</code>, <code>.log.3</code>), y la más antigua es la primera en desaparecer. Así, el uso total de disco tiene un tope de cuatro archivos &times; 10&nbsp;MB = 40&nbsp;MB, sin importar cuánto tiempo lleve en marcha la aplicación.",
+      "context": "p"
+    },
+    {
+      "source": "Per-category overrides (advanced)",
+      "translation": "Reglas por categoría (avanzado)",
+      "context": "h2"
+    },
+    {
+      "source": "Underneath the level radios is a small text area for Qt's standard filter-rule syntax. One rule per line, applied <i>after</i> the level above (so per-category rules win). Example use cases:",
+      "translation": "Bajo los botones de nivel hay un pequeño área de texto para la sintaxis estándar de reglas de filtro de Qt. Una regla por línea, que se aplica <i>después</i> del nivel anterior (así que las reglas por categoría prevalecen). Ejemplos de uso:",
+      "context": "p"
+    },
+    {
+      "source": "midieditor.collab.diff=true <span style=\"color:#9aa0a6\"># turn one category up to Debug…</span> midieditor.collab.rtc.*.debug=false <span style=\"color:#9aa0a6\"># …while silencing rtc-only debug</span> qt.network.ssl.*=false <span style=\"color:#9aa0a6\"># silence all of Qt's SSL chatter</span>",
+      "translation": "midieditor.collab.diff=true <span style=\"color:#9aa0a6\"># subir una categoría a Debug…</span> midieditor.collab.rtc.*.debug=false <span style=\"color:#9aa0a6\"># …y silenciar solo el debug de rtc</span> qt.network.ssl.*=false <span style=\"color:#9aa0a6\"># silenciar todo el ruido de SSL de Qt</span>",
+      "context": "div"
+    },
+    {
+      "source": "You'll rarely need this. The two common situations:",
+      "translation": "Rara vez lo necesitarás. Las dos situaciones habituales:",
+      "context": "p"
+    },
+    {
+      "source": "You only care about <b>collab logs</b> at debug detail. Use <em>Settings &rarr; Collaboration &rarr; Enable verbose collaboration logging</em> instead - it sets the right rule for you and stays out of this page.",
+      "translation": "Solo te interesan los <b>registros de colaboración</b> con detalle de depuración. Usa en su lugar <em>Configuración &rarr; Colaboración &rarr; Activar el registro detallado de la colaboración</em>: establece la regla adecuada por ti y no necesitas esta página.",
+      "context": "li"
+    },
+    {
+      "source": "You want to <b>silence one chatty subsystem</b> while investigating something else (e.g. <code>qt.network.ssl.*=false</code> when SSL is fine but something else is broken).",
+      "translation": "Quieres <b>silenciar un subsistema muy hablador</b> mientras investigas otra cosa (p. ej., <code>qt.network.ssl.*=false</code> cuando SSL funciona bien pero otra cosa falla).",
+      "context": "li"
+    },
+    {
+      "source": "When to attach the log to an issue",
+      "translation": "Cuándo adjuntar el registro a una incidencia",
+      "context": "h2"
+    },
+    {
+      "source": "Open <em>Settings &rarr; Logging</em>, raise the level to <i>Info</i> (or <i>Debug</i> for a really specific bug), close.",
+      "translation": "Abre <em>Configuración &rarr; Registro</em>, sube el nivel a <i>Info</i> (o a <i>Debug</i> para un error muy concreto) y cierra.",
+      "context": "li"
+    },
+    {
+      "source": "Reproduce the issue.",
+      "translation": "Reproduce el problema.",
+      "context": "li"
+    },
+    {
+      "source": "Hit <em>Open log file</em>; the file opens in your default text editor / file viewer.",
+      "translation": "Pulsa <em>Abrir archivo de registro</em>; el archivo se abre en tu editor de texto o visor de archivos predeterminado.",
+      "context": "li"
+    },
+    {
+      "source": "Attach (or paste) the relevant section to the GitHub issue. The bigger the file, the more context, but also the bigger the upload - trim around the timestamps that match what you reproduced.",
+      "translation": "Adjunta (o pega) la sección relevante en la incidencia de GitHub. Cuanto más grande sea el archivo, más contexto, pero también una subida mayor: recorta alrededor de las marcas de tiempo que coincidan con lo que reprodujiste.",
+      "context": "li"
+    },
+    {
+      "source": "Switch the level back to <i>Warnings</i> so the file doesn't keep growing.",
+      "translation": "Vuelve a poner el nivel en <i>Advertencias</i> para que el archivo no siga creciendo.",
+      "context": "li"
+    },
+    {
+      "source": "Logs never leave your machine on their own - the app doesn't phone home. Only sharing them via a GitHub issue (or a paste-bin link) sends them anywhere.",
+      "translation": "Los registros nunca salen de tu equipo por sí solos: la aplicación no envía datos a nadie. Solo se envían a algún sitio si los compartes mediante una incidencia de GitHub (o un enlace de pastebin).",
+      "context": "p"
+    }
+  ]
+}

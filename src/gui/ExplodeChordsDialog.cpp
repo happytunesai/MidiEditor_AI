@@ -80,7 +80,7 @@ ExplodeChordsDialog::ExplodeChordsDialog(MidiFile *file, MidiTrack *sourceTrack,
     QLabel *minNotesLabel = new QLabel(tr("Minimum simultaneous notes:"), this);
     _minNotesCombo = new QComboBox(this);
     for (int i = 2; i <= 10; ++i) {
-        _minNotesCombo->addItem(QString::number(i));
+        _minNotesCombo->addItem(QString::number(i), i); // the number is the item data
     }
     settingsLayout->addWidget(minNotesLabel, 0, 0);
     settingsLayout->addWidget(_minNotesCombo, 0, 1);
@@ -140,7 +140,7 @@ ExplodeChordsDialog::GroupMode ExplodeChordsDialog::groupMode() const {
 }
 
 int ExplodeChordsDialog::minimumNotes() const {
-    return _minNotesCombo->currentText().toInt();
+    return _minNotesCombo->currentData().toInt(); // never parsed from the shown text
 }
 
 bool ExplodeChordsDialog::insertAtEnd() const {
@@ -234,11 +234,10 @@ void ExplodeChordsDialog::updatePreview() {
             trackCount = maxVoices;
         }
         
-        previewText = tr("Found %1 chord group(s) with up to %2 voice(s).\n"
-                        "Will create %3 new track(s).")
-                        .arg(chordCount)
-                        .arg(maxVoices)
-                        .arg(trackCount);
+        previewText = tr("Found %n chord group(s) with up to %1.\n"
+                        "Will create %2.", nullptr, chordCount)
+                        .arg(tr("%n voice(s)", "Found %n chord group(s) with up to %1.", maxVoices))
+                        .arg(tr("%n new track(s)", "Will create %2.", trackCount));
     }
     
     _previewLabel->setText(previewText);

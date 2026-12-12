@@ -1,0 +1,842 @@
+{
+  "language": "de",
+  "page": "transcribe.html",
+  "segments": [
+    {
+      "source": "Transcribe | MidiEditor AI Manual",
+      "translation": "Transcribe | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F3A7; Transcribe",
+      "translation": "&#x1F3A7; Transcribe",
+      "context": "h1"
+    },
+    {
+      "source": "<b>Transcribe</b> turns a recording into MIDI. A model listens to the audio file and writes down the notes it hears - one track per instrument, drums included - and the result opens as a new tab. It runs on this PC; the recording is not sent anywhere.",
+      "translation": "<b>Transcribe</b> macht aus einer Aufnahme MIDI. Ein Modell hört sich die Audiodatei an und schreibt die Noten auf, die es hört - eine Spur pro Instrument, Schlagzeug eingeschlossen -, und das Ergebnis öffnet sich als neuer Tab. Es läuft auf diesem PC; die Aufnahme wird nirgendwohin gesendet.",
+      "context": "p",
+      "hints": {
+        "Transcribe": [
+          "Transcribe",
+          "Transkribieren"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the tab <b>Transcribe</b> of the MidiPilot dock (menu <b>View &rarr; Transcribe</b> opens it), or menu <b>File &rarr; Transcribe Audio&hellip;</b>, which opens the tab and asks for the recording. An audio file dropped onto the editor window goes to the tab as well. It needs a transcription model, and a beat tracker for tempo and bars: <b>Models&hellip;</b> on the tab downloads both - see <a href=\"native-models.html\">Models on This PC</a>.",
+      "translation": "&#x1F4A1; <b>So findest du es:</b> im Tab <b>Transcribe</b> des MidiPilot-Docks (das Menü <b>Ansicht &rarr; Transcribe</b> öffnet ihn) oder im Menü <b>Datei &rarr; Audio transkribieren&hellip;</b>, das den Tab öffnet und nach der Aufnahme fragt. Eine Audiodatei, die du auf das Editorfenster ziehst, landet ebenfalls im Tab. Du brauchst ein Transkriptionsmodell und einen Beat-Tracker für Tempo und Takte: <b>Modelle&hellip;</b> im Tab lädt beides herunter - siehe <a href=\"native-models.html\">Modelle auf diesem PC</a>.",
+      "context": "p",
+      "hints": {
+        "Transcribe": [
+          "Transcribe",
+          "Transkribieren"
+        ],
+        "View": [
+          "Ansicht"
+        ],
+        "File": [
+          "Datei"
+        ],
+        "Transcribe Audio": [
+          "Audio transkribieren"
+        ],
+        "Models": [
+          "Modelle"
+        ]
+      }
+    },
+    {
+      "source": "The Transcribe tab with a recording chosen, tempo and bars detected, three readings, and the summary of the finished transcription: 428 notes on three tracks",
+      "translation": "Der Tab Transcribe mit gewählter Aufnahme, erkanntem Tempo und erkannten Takten, drei Durchgängen und der Zusammenfassung der fertigen Transkription: 428 Noten auf drei Spuren",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A finished transcription: the summary names the instruments, the tempo and meter that were found, and how far the three readings agreed.",
+      "translation": "Eine fertige Transkription: Die Zusammenfassung nennt die Instrumente, das gefundene Tempo und die gefundene Taktart und sagt, wie weit die drei Durchgänge übereinstimmten.",
+      "context": "p"
+    },
+    {
+      "source": "The shortest way to a first result:",
+      "translation": "Der kürzeste Weg zu einem ersten Ergebnis:",
+      "context": "p"
+    },
+    {
+      "source": "Open the tab. With no transcription model installed it offers to set everything up: <b>Download</b> fetches the runtime, <b>MuScriptor medium</b> and <b>Beat This! (beat tracker)</b> one after the other.",
+      "translation": "Öffne den Tab. Ist kein Transkriptionsmodell installiert, bietet er an, alles einzurichten: <b>Herunterladen</b> holt nacheinander die Runtime, <b>MuScriptor medium</b> und <b>Beat This! (beat tracker)</b>.",
+      "context": "li",
+      "hints": {
+        "Download": [
+          "Download",
+          "Herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "Drop an audio file onto the <b>Recording</b> field, or choose one with <b>Browse&hellip;</b>.",
+      "translation": "Ziehe eine Audiodatei auf das Feld <b>Aufnahme</b> oder wähle eine mit <b>Durchsuchen&hellip;</b>.",
+      "context": "li",
+      "hints": {
+        "Browse": [
+          "Durchsuchen"
+        ]
+      }
+    },
+    {
+      "source": "Click <b>Transcribe</b>. The progress line shows how far the model is; the finished file opens as a new tab.",
+      "translation": "Klicke auf <b>Transkribieren</b>. Die Fortschrittszeile zeigt, wie weit das Modell ist; die fertige Datei öffnet sich als neuer Tab.",
+      "context": "li",
+      "hints": {
+        "Transcribe": [
+          "Transcribe",
+          "Transkribieren"
+        ]
+      }
+    },
+    {
+      "source": "The first set-up",
+      "translation": "Die erste Einrichtung",
+      "context": "h3"
+    },
+    {
+      "source": "The first time the tab is opened without a transcription model, a window lists what a transcription needs and how large it is - the runtime the models run on, MuScriptor medium, and the beat tracker for tempo and bars, about 700 MB together. For an older PC, <b>Take the smaller model instead</b> swaps in MuScriptor small: a third of the size and clearly faster, a little less accurate (about 300 MB together). <b>Download</b> shows MuScriptor's conditions of use to accept, then fetches the three in turn in a small window with a progress bar and closes it when they are installed; the model is selected and the tab is ready. <b>Not now</b> leaves everything as it is.",
+      "translation": "Wenn der Tab zum ersten Mal ohne Transkriptionsmodell geöffnet wird, listet ein Fenster auf, was eine Transkription braucht und wie groß es ist - die Runtime, auf der die Modelle laufen, MuScriptor medium und der Beat-Tracker für Tempo und Takte, zusammen etwa 700 MB. Für einen älteren PC tauscht <b>Stattdessen das kleinere Modell nehmen</b> MuScriptor small ein: ein Drittel der Größe und deutlich schneller, etwas weniger genau (zusammen etwa 300 MB). <b>Herunterladen</b> zeigt die Nutzungsbedingungen von MuScriptor zur Annahme und holt dann die drei nacheinander in einem kleinen Fenster mit Fortschrittsbalken, das sich schließt, wenn sie installiert sind; das Modell ist gewählt, und der Tab ist bereit. <b>Nicht jetzt</b> lässt alles, wie es ist.",
+      "context": "p",
+      "hints": {
+        "Download": [
+          "Download",
+          "Herunterladen"
+        ],
+        "Not now": [
+          "Nicht jetzt"
+        ]
+      }
+    },
+    {
+      "source": "The Set up Transcribe window: the runtime, MuScriptor medium and Beat This! with their sizes, about 698 MB together, a More information link, the check box Take the smaller model instead, and the buttons Download and Not now",
+      "translation": "Das Fenster Transcribe einrichten: die Runtime, MuScriptor medium und Beat This! mit ihren Größen, zusammen etwa 698 MB, ein Link Weitere Informationen, das Kästchen Stattdessen das kleinere Modell nehmen und die Schaltflächen Herunterladen und Nicht jetzt",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The offer on the first look at the tab: what is downloaded, how large it is, and the smaller model for an older PC.",
+      "translation": "Das Angebot beim ersten Blick auf den Tab: was heruntergeladen wird, wie groß es ist und das kleinere Modell für einen älteren PC.",
+      "context": "p"
+    },
+    {
+      "source": "The Setting up Transcribe window: the runtime ticked off, MuScriptor medium being downloaded with a progress bar at 88 of 605 MB, Beat This! still to come, and the buttons All models and Cancel",
+      "translation": "Das Fenster Transcribe wird eingerichtet: die Runtime abgehakt, MuScriptor medium wird mit einem Fortschrittsbalken bei 88 von 605 MB heruntergeladen, Beat This! steht noch aus, dazu die Schaltflächen Alle Modelle und Abbrechen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The set-up at work: the runtime is installed, the model is on its way, the beat tracker follows.",
+      "translation": "Die Einrichtung bei der Arbeit: Die Runtime ist installiert, das Modell ist unterwegs, der Beat-Tracker folgt.",
+      "context": "p"
+    },
+    {
+      "source": "The offer comes once. Later, <b>Set it up for me</b> in the line under the empty model list starts the same set-up, and <b>Models&hellip;</b> opens the <a href=\"native-models.html\">model manager</a> to download, add or remove any model yourself - the other MuScriptor, for example. <b>All models&hellip;</b> in the set-up window opens the manager as well, while the downloads go on.",
+      "translation": "Das Angebot kommt nur einmal. Später startet <b>Für mich einrichten</b> in der Zeile unter der leeren Modellliste dieselbe Einrichtung, und <b>Modelle&hellip;</b> öffnet die <a href=\"native-models.html\">Modellverwaltung</a>, in der du jedes Modell selbst herunterladen, hinzufügen oder entfernen kannst - zum Beispiel das andere MuScriptor. <b>Alle Modelle&hellip;</b> im Einrichtungsfenster öffnet die Verwaltung ebenfalls, während die Downloads weiterlaufen.",
+      "context": "p",
+      "hints": {
+        "Models": [
+          "Modelle"
+        ],
+        "All models": [
+          "Alle Modelle"
+        ]
+      }
+    },
+    {
+      "source": "The recording and the model",
+      "translation": "Die Aufnahme und das Modell",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Recording</b> takes an audio file of up to 60 minutes. It reads the formats this installation has audio decoders for - wav, mp3, flac, m4a and more: the tool tip of the field and the file dialog list them, and a dropped file in another format is answered with that list. A recording that says it is longer than the limit is turned down before it is read. <b>Model</b> lists the installed transcription models; a model that was just downloaded is selected. The line under it says whether the model runs on the graphics card or on the processor - the graphics card is several times faster; the choice is in <a href=\"midipilot-settings.html#midi-models\">Settings &gt; MIDI Models</a>.",
+      "translation": "<b>Aufnahme</b> nimmt eine Audiodatei von bis zu 60 Minuten. Das Feld liest die Formate, für die diese Installation Audiodecoder hat - wav, mp3, flac, m4a und mehr: Die Kurzinfo des Feldes und der Dateidialog listen sie auf, und auf eine abgelegte Datei in einem anderen Format antwortet der Tab mit dieser Liste. Eine Aufnahme, die angibt, länger als das Limit zu sein, wird abgelehnt, bevor sie gelesen wird. <b>Modell</b> listet die installierten Transkriptionsmodelle; ein Modell, das gerade heruntergeladen wurde, ist gewählt. Die Zeile darunter sagt, ob das Modell auf der Grafikkarte oder auf dem Prozessor läuft - die Grafikkarte ist um ein Mehrfaches schneller; die Wahl triffst du unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &gt; MIDI-Modelle</a>.",
+      "context": "p",
+      "hints": {
+        "Model": [
+          "Modell"
+        ]
+      }
+    },
+    {
+      "source": "While a file is dragged over the tab, a card over it shows the file's name and what a drop does. A file that is not a recording, or a recording in a format this installation does not read, gets a red card with the formats it reads, and dropping it changes nothing.",
+      "translation": "Solange eine Datei über den Tab gezogen wird, zeigt eine Karte darüber den Namen der Datei und was ein Ablegen bewirkt. Eine Datei, die keine Aufnahme ist, oder eine Aufnahme in einem Format, das diese Installation nicht liest, bekommt eine rote Karte mit den Formaten, die sie liest, und das Ablegen ändert nichts.",
+      "context": "p"
+    },
+    {
+      "source": "The Transcribe tab with a red drop card: Not a recording, a MIDI file, with the audio formats this installation reads",
+      "translation": "Der Tab Transcribe mit roter Ablagekarte: Keine Aufnahme, eine MIDI-Datei, dazu die Audioformate, die diese Installation liest",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A MIDI file dragged over the Transcribe tab: it is not a recording, and the card lists the formats the tab takes.",
+      "translation": "Eine MIDI-Datei, die über den Tab Transcribe gezogen wird: Sie ist keine Aufnahme, und die Karte listet die Formate auf, die der Tab annimmt.",
+      "context": "p"
+    },
+    {
+      "source": "Tempo and bars",
+      "translation": "Tempo und Takte",
+      "context": "h2"
+    },
+    {
+      "source": "A recording has no bar lines. This group decides how the notes are laid onto a grid.",
+      "translation": "Eine Aufnahme hat keine Taktstriche. Diese Gruppe legt fest, wie die Noten auf ein Raster gelegt werden.",
+      "context": "p"
+    },
+    {
+      "source": "Detect tempo, bars and time signature",
+      "translation": "Tempo, Takte und Taktart erkennen",
+      "context": "h3"
+    },
+    {
+      "source": "A beat tracker listens for the beats. The file gets the song's tempo, a time signature, and bar lines on the downbeats. So that the first downbeat falls on a bar line, the music starts a part of a bar later than in the recording - the summary says by how much.",
+      "translation": "Ein Beat-Tracker hört auf die Schläge. Die Datei bekommt das Tempo des Songs, eine Taktart und Taktstriche auf den Taktanfängen. Damit der erste Taktanfang auf einen Taktstrich fällt, beginnt die Musik einen Teil eines Takts später als in der Aufnahme - die Zusammenfassung sagt, um wie viel.",
+      "context": "p"
+    },
+    {
+      "source": "The bar lines follow the downbeats through the whole song. Where the downbeats move to another beat of the bar - a bar with an extra beat or a short bar in the music - that one bar is written with another length, with a time signature change for it, and the bar lines after it sit on the downbeats again. The summary names every such bar with its number and its time in the file.",
+      "translation": "Die Taktstriche folgen den Taktanfängen durch den ganzen Song. Wo die Taktanfänge auf einen anderen Schlag des Takts wandern - ein Takt mit einem zusätzlichen Schlag oder ein verkürzter Takt in der Musik -, wird dieser eine Takt mit anderer Länge geschrieben, mit einem Taktartwechsel dafür, und die Taktstriche danach sitzen wieder auf den Taktanfängen. Die Zusammenfassung nennt jeden solchen Takt mit seiner Nummer und seiner Zeit in der Datei.",
+      "context": "p"
+    },
+    {
+      "source": "Tempo changes: automatic",
+      "translation": "Tempowechsel: automatisch",
+      "context": "td>b",
+      "hints": {
+        "Tempo changes: automatic": [
+          "Tempowechsel: automatisch"
+        ]
+      }
+    },
+    {
+      "source": "One tempo for a steady song, a tempo map for one that drifts",
+      "translation": "Ein Tempo für einen gleichmäßigen Song, eine Tempokarte für einen, der schwankt",
+      "context": "td"
+    },
+    {
+      "source": "Follow the performance",
+      "translation": "Dem Spiel folgen",
+      "context": "td>b",
+      "hints": {
+        "Follow the performance": [
+          "Dem Spiel folgen"
+        ]
+      }
+    },
+    {
+      "source": "Always a tempo map: the tempo follows the band as it speeds up and slows down",
+      "translation": "Immer eine Tempokarte: Das Tempo folgt der Band, wenn sie schneller und langsamer wird",
+      "context": "td"
+    },
+    {
+      "source": "One tempo for the song",
+      "translation": "Ein Tempo für den ganzen Song",
+      "context": "td>b",
+      "hints": {
+        "One tempo for the song": [
+          "Ein Tempo für den ganzen Song"
+        ]
+      }
+    },
+    {
+      "source": "Always a single tempo",
+      "translation": "Immer ein einziges Tempo",
+      "context": "td"
+    },
+    {
+      "source": "Time signature",
+      "translation": "Taktart",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>detect</b> reads it from where the downbeats fall. When the bars come out with the wrong length, set the number of quarter beats in a bar and transcribe again. A time signature set here also holds when no beat is found: the bars at the <b>Tempo</b> knob's tempo get that length.",
+      "translation": "<b>erkennen</b> liest sie daraus, wo die Taktanfänge fallen. Kommen die Takte mit der falschen Länge heraus, lege die Anzahl der Viertelschläge pro Takt fest und transkribiere erneut. Eine hier festgelegte Taktart gilt auch, wenn kein Schlag gefunden wird: Die Takte beim Tempo des Reglers <b>Tempo</b> bekommen diese Länge.",
+      "context": "td",
+      "hints": {
+        "Tempo": [
+          "Tempo"
+        ]
+      }
+    },
+    {
+      "source": "Beat",
+      "translation": "Schlag",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>as tracked</b> takes the beats as the beat tracker counted them. <b>half as fast</b> takes every other tracked beat as the beat, for a song that was counted at twice its tempo; <b>twice as fast</b> puts a beat between every two, for a song that was counted at half its tempo. The notes stay where they are - the tempo, the beat lines and the bars change.",
+      "translation": "<b>wie erkannt</b> übernimmt die Schläge so, wie der Beat-Tracker sie gezählt hat. <b>halb so schnell</b> nimmt jeden zweiten erkannten Schlag als Schlag, für einen Song, der mit doppeltem Tempo gezählt wurde; <b>doppelt so schnell</b> setzt zwischen je zwei einen Schlag, für einen Song, der mit halbem Tempo gezählt wurde. Die Noten bleiben, wo sie sind - das Tempo, die Schlaglinien und die Takte ändern sich.",
+      "context": "td"
+    },
+    {
+      "source": "Bar lines",
+      "translation": "Taktstriche",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>on the downbeats</b> puts the bar lines where the beat tracker hears the downbeats. When every bar starts on the wrong beat, move the bar lines one to three beats later or earlier and transcribe again.",
+      "translation": "<b>auf den Taktanfängen</b> legt die Taktstriche dorthin, wo der Beat-Tracker die Taktanfänge hört. Beginnt jeder Takt auf dem falschen Schlag, verschiebe die Taktstriche um ein bis drei Schläge nach hinten oder nach vorn und transkribiere erneut.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Beat</b> and <b>Bar lines</b> correct what the beat tracker heard in one recording. They return to <b>as tracked</b> and <b>on the downbeats</b> when another recording is chosen.",
+      "translation": "<b>Schlag</b> und <b>Taktstriche</b> korrigieren, was der Beat-Tracker in einer Aufnahme gehört hat. Sie kehren zu <b>wie erkannt</b> und <b>auf den Taktanfängen</b> zurück, wenn eine andere Aufnahme gewählt wird.",
+      "context": "p"
+    },
+    {
+      "source": "The recording's own time at one tempo",
+      "translation": "Die eigene Zeit der Aufnahme bei einem Tempo",
+      "context": "h3"
+    },
+    {
+      "source": "Nothing is moved: a note at second 12.34 of the recording sits at second 12.34 of the file, so the MIDI stays in sync with the audio. The <b>Tempo</b> knob only decides where the bar lines fall - with the song's real tempo the notes sit near the grid.",
+      "translation": "Nichts wird verschoben: Eine Note bei Sekunde 12,34 der Aufnahme sitzt bei Sekunde 12,34 der Datei, sodass das MIDI synchron zum Audio bleibt. Der Regler <b>Tempo</b> entscheidet nur, wo die Taktstriche fallen - beim echten Tempo des Songs sitzen die Noten nah am Raster.",
+      "context": "p",
+      "hints": {
+        "Tempo": [
+          "Tempo"
+        ]
+      }
+    },
+    {
+      "source": "Snap to grid",
+      "translation": "Am Raster einrasten",
+      "context": "h3"
+    },
+    {
+      "source": "Moves note starts and ends towards the subdivision of the beat they sit on - eighths, sixteenths or triplets, measured from the notes. 100&nbsp;% moves them all the way, 50&nbsp;% halfway, <b>off</b> leaves the performance's timing as it was heard. Snapped notes are tidier to edit and to print as a score. The file notes that it was snapped, so a <a href=\"#check\">check against the recording</a> allows for the moved notes.",
+      "translation": "Verschiebt Notenanfänge und -enden zur Unterteilung des Schlags, auf dem sie sitzen - Achtel, Sechzehntel oder Triolen, aus den Noten gemessen. 100&nbsp;% verschiebt sie ganz, 50&nbsp;% halb, <b>aus</b> lässt das Timing des Spiels, wie es gehört wurde. Eingerastete Noten lassen sich sauberer bearbeiten und als Partitur drucken. Die Datei vermerkt, dass eingerastet wurde, sodass ein <a href=\"#check\">Vergleich mit der Aufnahme</a> die verschobenen Noten berücksichtigt.",
+      "context": "p",
+      "hints": {
+        "off": [
+          "aus"
+        ]
+      }
+    },
+    {
+      "source": "Accuracy",
+      "translation": "Genauigkeit",
+      "context": "h2"
+    },
+    {
+      "source": "The model reads the recording in pieces of five seconds. Where a piece is cut decides which notes it catches and which it misses. The <b>Accuracy</b> group lets the model read the recording several times with the cuts in other places, and combines what the readings heard.",
+      "translation": "Das Modell liest die Aufnahme in Stücken von fünf Sekunden. Wo ein Stück geschnitten wird, entscheidet, welche Noten es erfasst und welche es verpasst. Die Gruppe <b>Genauigkeit</b> lässt das Modell die Aufnahme mehrmals lesen, mit den Schnitten an anderen Stellen, und fasst zusammen, was die Durchgänge gehört haben.",
+      "context": "p",
+      "hints": {
+        "Accuracy": [
+          "Genauigkeit"
+        ]
+      }
+    },
+    {
+      "source": "Readings",
+      "translation": "Durchgänge",
+      "context": "td>b",
+      "hints": {
+        "Readings": [
+          "Durchgänge"
+        ]
+      }
+    },
+    {
+      "source": "How often the model reads the recording, 1 to 4. Each reading takes the full time. The readings miss and add different notes, and a note that most of them have is far more often right.",
+      "translation": "Wie oft das Modell die Aufnahme liest, 1 bis 4. Jeder Durchgang dauert die volle Zeit. Die Durchgänge verpassen und ergänzen verschiedene Noten, und eine Note, die die meisten von ihnen haben, stimmt weit häufiger.",
+      "context": "td"
+    },
+    {
+      "source": "First find the instruments",
+      "translation": "Zuerst die Instrumente finden",
+      "context": "td>b",
+      "hints": {
+        "First find the instruments": [
+          "Zuerst die Instrumente finden"
+        ]
+      }
+    },
+    {
+      "source": "With two readings or more and <b>Let the model decide</b>: the first reading finds out which instruments play, and the other readings are limited to those. This keeps notes from being spread over instruments that are not in the recording, and it finds far more of the drum hits.",
+      "translation": "Bei zwei Durchgängen oder mehr und <b>Modell entscheiden lassen</b>: Der erste Durchgang findet heraus, welche Instrumente spielen, und die anderen Durchgänge werden darauf beschränkt. So werden Noten nicht auf Instrumente verteilt, die in der Aufnahme nicht vorkommen, und es werden weit mehr Schlagzeugschläge gefunden.",
+      "context": "td",
+      "hints": {
+        "Let the model decide": [
+          "Modell entscheiden lassen"
+        ]
+      }
+    },
+    {
+      "source": "Keep",
+      "translation": "Behalten",
+      "context": "td>b"
+    },
+    {
+      "source": "How many readings must have a note for it to stay. <b>automatic</b> keeps a note that two of three or four readings have, and every drum hit any reading heard. A lower number keeps more notes, a higher one keeps only the notes the readings agree on.",
+      "translation": "Wie viele Durchgänge eine Note haben müssen, damit sie bleibt. <b>automatisch</b> behält eine Note, die zwei von drei oder vier Durchgängen haben, und jeden Schlagzeugschlag, den irgendein Durchgang gehört hat. Eine kleinere Zahl behält mehr Noten, eine größere nur die Noten, in denen sich die Durchgänge einig sind.",
+      "context": "td"
+    },
+    {
+      "source": "Unsure notes quieter",
+      "translation": "Unsichere Noten leiser",
+      "context": "td>b",
+      "hints": {
+        "Unsure notes quieter": [
+          "Unsichere Noten leiser"
+        ]
+      }
+    },
+    {
+      "source": "A note that not every reading had gets a lower velocity. The unsure notes then show in the velocity lane and can be selected there.",
+      "translation": "Eine Note, die nicht jeder Durchgang hatte, bekommt eine geringere Anschlagstärke. Die unsicheren Noten zeigen sich dann in der Anschlagstärke-Leiste und lassen sich dort auswählen.",
+      "context": "td"
+    },
+    {
+      "source": "&#x1F4A1; With several readings and <b>Unsure notes quieter</b>, the velocity of a note says how sure the transcription is: 100 means every reading heard it, lower values mean fewer did. It is not how loud the note was played.",
+      "translation": "&#x1F4A1; Bei mehreren Durchgängen und <b>Unsichere Noten leiser</b> sagt die Anschlagstärke einer Note, wie sicher die Transkription ist: 100 bedeutet, dass jeder Durchgang sie gehört hat, niedrigere Werte bedeuten, dass es weniger waren. Es ist nicht, wie laut die Note gespielt wurde.",
+      "context": "p",
+      "hints": {
+        "Unsure notes quieter": [
+          "Unsichere Noten leiser"
+        ]
+      }
+    },
+    {
+      "source": "After such a transcription the summary says how many notes are unsure, and <b>Select Unsure</b> next to <b>Transcribe</b> selects them in the transcription's tab. The same command is on the right-click menu of the transcription's notes: <b>Select Unsure Notes</b>. Listen to them, look at them in the velocity lane, or ask <a href=\"midipilot.html\">MidiPilot</a> about \"the selected notes\" - for example whether they fit the harmony.",
+      "translation": "Nach einer solchen Transkription sagt die Zusammenfassung, wie viele Noten unsicher sind, und <b>Unsichere auswählen</b> neben <b>Transkribieren</b> wählt sie im Tab der Transkription aus. Derselbe Befehl steht im Rechtsklick-Menü der Noten der Transkription: <b>Unsichere Noten auswählen</b>. Höre sie dir an, sieh sie dir in der Anschlagstärke-Leiste an oder frage <a href=\"midipilot.html\">MidiPilot</a> nach „den ausgewählten Noten“ - zum Beispiel, ob sie zur Harmonie passen.",
+      "context": "p",
+      "hints": {
+        "Select Unsure": [
+          "Unsichere auswählen"
+        ],
+        "Transcribe": [
+          "Transcribe",
+          "Transkribieren"
+        ],
+        "Select Unsure Notes": [
+          "Unsichere Noten auswählen"
+        ]
+      }
+    },
+    {
+      "source": "Instruments",
+      "translation": "Instrumente",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Let the model decide</b> - the model names the instruments itself.",
+      "translation": "<b>Modell entscheiden lassen</b> - das Modell nennt die Instrumente selbst.",
+      "context": "li",
+      "hints": {
+        "Let the model decide": [
+          "Modell entscheiden lassen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Only these</b> - a hard limit: check the instruments that really play, and nothing else can come out. When you know the line-up of the recording, this does in one reading what <b>First find the instruments</b> does with two.",
+      "translation": "<b>Nur diese</b> - eine harte Grenze: Hake die Instrumente an, die wirklich spielen, und nichts anderes kann herauskommen. Wenn du die Besetzung der Aufnahme kennst, erreicht das in einem Durchgang, was <b>Zuerst die Instrumente finden</b> mit zweien erreicht.",
+      "context": "li",
+      "hints": {
+        "First find the instruments": [
+          "Zuerst die Instrumente finden"
+        ]
+      }
+    },
+    {
+      "source": "The model knows instrument groups such as acoustic piano, distorted electric guitar, electric bass, string ensemble, flutes, voice and drums. Each group that plays becomes one track.",
+      "translation": "Das Modell kennt Instrumentengruppen wie akustisches Klavier, verzerrte E-Gitarre, E-Bass, Streicherensemble, Flöten, Stimme und Schlagzeug. Jede Gruppe, die spielt, wird zu einer Spur.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Naming the instruments gives the best result.</b> When you know what plays in the recording, check those instruments under <b>Only these</b>: the transcription is usually clearly more accurate and keeps more instruments apart, each on its own track. <b>First find the instruments</b> only keeps what the first reading heard with at least 2 % of the notes - an instrument that plays quietly or rarely, or that it took for a neighbouring group, does not come back in the other readings. A good way to start: let the model decide once, click <b>Use Found Instruments</b> - it checks what the model found under <b>Only these</b> - then add the instruments that play but are missing and transcribe again. The model often hears wind and string melodies (bagpipe, flute, violin) as organ: when organ comes out with many notes, check the melody instruments that really play.",
+      "translation": "<b>Die Instrumente zu nennen, ergibt das beste Ergebnis.</b> Wenn du weißt, was in der Aufnahme spielt, hake diese Instrumente unter <b>Nur diese</b> an: Die Transkription wird meist deutlich genauer und hält mehr Instrumente auseinander, jedes auf seiner eigenen Spur. <b>Zuerst die Instrumente finden</b> behält nur, was der erste Durchgang mit mindestens 2 % der Noten gehört hat - ein Instrument, das leise oder selten spielt oder das er für eine benachbarte Gruppe hielt, kommt in den anderen Durchgängen nicht wieder. Ein guter Anfang: Lass das Modell einmal entscheiden, klicke auf <b>Gefundene Instrumente verwenden</b> - das hakt unter <b>Nur diese</b> an, was das Modell gefunden hat -, ergänze dann die Instrumente, die spielen, aber fehlen, und transkribiere erneut. Das Modell hört Blas- und Streichermelodien (Dudelsack, Flöte, Violine) oft als Orgel: Kommt Orgel mit vielen Noten heraus, hake die Melodieinstrumente an, die wirklich spielen.",
+      "context": "blockquote",
+      "hints": {
+        "First find the instruments": [
+          "Zuerst die Instrumente finden"
+        ],
+        "Use Found Instruments": [
+          "Gefundene Instrumente verwenden"
+        ]
+      }
+    },
+    {
+      "source": "The result",
+      "translation": "Das Ergebnis",
+      "context": "h2"
+    },
+    {
+      "source": "The transcription opens as a new tab that is not saved yet. The tab shows the name its file will get: the recording's name with the model it comes from, for example <i>Bardenschatz.muscriptor-medium.mid</i>, and <b>Save</b> suggests that name. The status area sums it up: the number of notes and tracks, how long it took and on which device, the tempo and time signature that were found, how far the music was moved for the bar lines, the bars that got another length, what the first reading found, and how many notes how many readings had. The numbers are those of the file: when snapping moves two notes of the same key onto the same step, they are one note, and the summary says how many were joined.",
+      "translation": "Die Transkription öffnet sich als neuer Tab, der noch nicht gespeichert ist. Der Tab zeigt den Namen, den seine Datei bekommen wird: der Name der Aufnahme mit dem Modell, von dem sie stammt, zum Beispiel <i>Bardenschatz.muscriptor-medium.mid</i>, und <b>Speichern</b> schlägt diesen Namen vor. Der Statusbereich fasst zusammen: die Anzahl der Noten und Spuren, wie lange es gedauert hat und auf welchem Gerät, das gefundene Tempo und die gefundene Taktart, wie weit die Musik für die Taktstriche verschoben wurde, die Takte mit anderer Länge, was der erste Durchgang gefunden hat und wie viele Noten wie viele Durchgänge hatten. Die Zahlen sind die der Datei: Wenn das Einrasten zwei Noten derselben Taste auf denselben Schritt verschiebt, sind sie eine Note, und die Zusammenfassung sagt, wie viele zusammengelegt wurden.",
+      "context": "p",
+      "hints": {
+        "Save": [
+          "Speichern"
+        ]
+      }
+    },
+    {
+      "source": "MIDI has fifteen channels for instruments besides the drums. When the model hears more instruments than that, the ones with the fewest notes share one track, <b>Other instruments</b>, which plays them all with one sound; the summary names them.",
+      "translation": "MIDI hat neben dem Schlagzeug fünfzehn Kanäle für Instrumente. Hört das Modell mehr Instrumente als das, teilen sich die mit den wenigsten Noten eine Spur, <b>Other instruments</b>, die alle mit einem Klang spielt; die Zusammenfassung nennt sie.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Open Again</b> opens the last transcription as a new tab once more. <b>Cancel</b> stops a running transcription. When the graphics card runs out of memory, the transcription stops with a message that names the way out - close what else uses the card, or let the models run on the processor (<a href=\"midipilot-settings.html#midi-models\">Settings &gt; MIDI Models</a>). A transcription and a MIDI model running on this PC take turns - they share the processor or graphics card; a run on a Hugging Face Space goes on next to a transcription.",
+      "translation": "<b>Erneut öffnen</b> öffnet die letzte Transkription noch einmal als neuen Tab. <b>Abbrechen</b> stoppt eine laufende Transkription. Wenn der Grafikkarte der Speicher ausgeht, stoppt die Transkription mit einer Meldung, die den Ausweg nennt - schließe, was die Karte sonst noch nutzt, oder lass die Modelle auf dem Prozessor laufen (<a href=\"midipilot-settings.html#midi-models\">Einstellungen &gt; MIDI-Modelle</a>). Eine Transkription und ein MIDI-Modell, die auf diesem PC laufen, kommen abwechselnd dran - sie teilen sich den Prozessor oder die Grafikkarte; ein Lauf auf einem Hugging-Face-Space läuft neben einer Transkription weiter.",
+      "context": "p",
+      "hints": {
+        "Open Again": [
+          "Erneut öffnen"
+        ],
+        "Cancel": [
+          "Abbrechen"
+        ]
+      }
+    },
+    {
+      "source": "Treat the result as a draft of the song: play it against the recording, remove tracks you do not need, join parts that were split over two instruments, and correct notes. The editing tools and <a href=\"midipilot.html\">MidiPilot</a> work on it like on any other document.",
+      "translation": "Betrachte das Ergebnis als Entwurf des Songs: Vergleiche ihn beim Abspielen mit der Aufnahme, entferne Spuren, die du nicht brauchst, füge Stimmen zusammen, die auf zwei Instrumente verteilt wurden, und korrigiere Noten. Die Bearbeitungswerkzeuge und <a href=\"midipilot.html\">MidiPilot</a> arbeiten damit wie mit jedem anderen Dokument.",
+      "context": "p"
+    },
+    {
+      "source": "Example: a whole song, two ways",
+      "translation": "Beispiel: ein ganzer Song, zwei Wege",
+      "context": "h2"
+    },
+    {
+      "source": "<i>How the Grog Got Deadly</i> by Happy Tunes is a folk-metal song of 4:44 with vocals and a choir, violin, viola, strings, accordion, overdriven, distorted and clean electric guitars, bass and drums. It was transcribed twice with <b>MuScriptor medium</b> on the graphics card, both times with <b>Detect tempo, bars and time signature</b> and three readings - once letting the model decide which instruments play, once with the instruments named. Both found 153 BPM in 4/4 with a tempo that follows the band. The clips show the Transcribe tab while it works (sped up) and the first bars of the result playing; the recordings below play the whole MIDI file with the General MIDI sounds of the GeneralUser GS SoundFont.",
+      "translation": "<i>How the Grog Got Deadly</i> von Happy Tunes ist ein Folk-Metal-Song von 4:44 mit Gesang und Chor, Violine, Bratsche, Streichern, Akkordeon, Overdrive-, verzerrten und cleanen E-Gitarren, Bass und Schlagzeug. Er wurde zweimal mit <b>MuScriptor medium</b> auf der Grafikkarte transkribiert, beide Male mit <b>Tempo, Takte und Taktart erkennen</b> und drei Durchgängen - einmal ließ das Modell entscheiden, welche Instrumente spielen, einmal wurden die Instrumente genannt. Beide fanden 153 BPM im 4/4-Takt mit einem Tempo, das der Band folgt. Die Clips zeigen den Tab Transcribe bei der Arbeit (beschleunigt) und die ersten Takte des Ergebnisses beim Abspielen; die Aufnahmen darunter spielen die ganze MIDI-Datei mit den General-MIDI-Klängen des SoundFonts GeneralUser GS.",
+      "context": "p",
+      "hints": {
+        "Detect tempo, bars and time signature": [
+          "Tempo, Takte und Taktart erkennen"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F3A4; The original recording",
+      "translation": "&#x1F3A4; Die Originalaufnahme",
+      "context": "div"
+    },
+    {
+      "source": "Download MP3",
+      "translation": "MP3 herunterladen",
+      "context": "div>a"
+    },
+    {
+      "source": "The model decides",
+      "translation": "Das Modell entscheidet",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Let the model decide</b> with <b>First find the instruments</b>: the first reading found the instruments, and the other two were limited to them. 7,900 notes on seven tracks in about five minutes: distorted electric guitar (3,178), drums (2,474), electric bass (760), voice (523), acoustic guitar (452), violin (362) and synth lead (151).",
+      "translation": "<b>Modell entscheiden lassen</b> mit <b>Zuerst die Instrumente finden</b>: Der erste Durchgang fand die Instrumente, und die anderen beiden wurden darauf beschränkt. 7.900 Noten auf sieben Spuren in etwa fünf Minuten: verzerrte E-Gitarre (3.178), Schlagzeug (2.474), E-Bass (760), Stimme (523), Akustikgitarre (452), Violine (362) und Synth-Lead (151).",
+      "context": "p",
+      "hints": {
+        "Let the model decide": [
+          "Modell entscheiden lassen"
+        ],
+        "First find the instruments": [
+          "Zuerst die Instrumente finden"
+        ]
+      }
+    },
+    {
+      "source": "Transcribing a whole song, the model decides the instruments",
+      "translation": "Einen ganzen Song transkribieren, das Modell entscheidet über die Instrumente",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Download the clip",
+      "translation": "Clip herunterladen",
+      "context": "video>a"
+    },
+    {
+      "source": "Three readings with the instruments found by the first one, then the result playing: seven tracks, the bar lines on the song&rsquo;s downbeats.",
+      "translation": "Drei Durchgänge mit den Instrumenten, die der erste gefunden hat, dann das Ergebnis beim Abspielen: sieben Spuren, die Taktstriche auf den Taktanfängen des Songs.",
+      "context": "div"
+    },
+    {
+      "source": "The instruments named",
+      "translation": "Die Instrumente genannt",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Only these</b> with voice (vocals and choir), violin, viola, string ensemble, organ (the accordion's group), tenor sax, distorted and clean electric guitar, electric bass and drums. 7,062 notes on eight tracks in about four and a half minutes: drums (2,774), distorted electric guitar (1,960), voice (788), electric bass (685), violin (515), viola (137), string ensemble (110) and tenor sax (93). Organ and clean electric guitar got no notes - the model did not hear them in the mix.",
+      "translation": "<b>Nur diese</b> mit Stimme (Gesang und Chor), Violine, Bratsche, Streicherensemble, Orgel (die Gruppe des Akkordeons), Tenorsaxophon, verzerrter und cleaner E-Gitarre, E-Bass und Schlagzeug. 7.062 Noten auf acht Spuren in etwa viereinhalb Minuten: Schlagzeug (2.774), verzerrte E-Gitarre (1.960), Stimme (788), E-Bass (685), Violine (515), Bratsche (137), Streicherensemble (110) und Tenorsaxophon (93). Orgel und cleane E-Gitarre bekamen keine Noten - das Modell hat sie im Mix nicht gehört.",
+      "context": "p"
+    },
+    {
+      "source": "Transcribing a whole song with the instruments named",
+      "translation": "Einen ganzen Song transkribieren, mit genannten Instrumenten",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The same song limited to the instruments that play: viola, strings and sax get tracks of their own.",
+      "translation": "Derselbe Song, begrenzt auf die Instrumente, die spielen: Bratsche, Streicher und Saxophon bekommen eigene Spuren.",
+      "context": "div"
+    },
+    {
+      "source": "Left alone, the model wrote parts it heard as instruments that do not play in the song - acoustic guitar and synth lead - and gave the violin fewer notes. Named, the instruments keep their own tracks: the viola, the strings and the sax appear, and the voice and violin get more of their notes. The free run has more notes in all, because some of them went to the wrong instruments. Naming what really plays is the strongest lever (see <a href=\"#instruments\">Instruments</a>); <b>Use Found Instruments</b> starts from what a free run heard.",
+      "translation": "Sich selbst überlassen, schrieb das Modell Stimmen, die es als Instrumente hörte, die im Song nicht spielen - Akustikgitarre und Synth-Lead -, und gab der Violine weniger Noten. Genannt behalten die Instrumente ihre eigenen Spuren: Die Bratsche, die Streicher und das Saxophon erscheinen, und die Stimme und die Violine bekommen mehr von ihren Noten. Der freie Lauf hat insgesamt mehr Noten, weil einige davon bei den falschen Instrumenten landeten. Zu nennen, was wirklich spielt, ist der stärkste Hebel (siehe <a href=\"#instruments\">Instrumente</a>); <b>Gefundene Instrumente verwenden</b> beginnt mit dem, was ein freier Lauf gehört hat.",
+      "context": "p",
+      "hints": {
+        "Use Found Instruments": [
+          "Gefundene Instrumente verwenden"
+        ]
+      }
+    },
+    {
+      "source": "Checking against the recording",
+      "translation": "Mit der Aufnahme vergleichen",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Check Against the Recording</b> compares a document with the recording it was made from and cleans it up on request. It works without an AI provider. Open it from:",
+      "translation": "<b>Mit der Aufnahme vergleichen</b> vergleicht ein Dokument mit der Aufnahme, aus der es entstanden ist, und räumt auf Wunsch auf. Es funktioniert ohne KI-Anbieter. Öffne es über:",
+      "context": "p",
+      "hints": {
+        "Check Against the Recording": [
+          "Mit der Aufnahme vergleichen"
+        ]
+      }
+    },
+    {
+      "source": "the right-click menu of the transcription's notes: <b>Check Against the Recording&hellip;</b> with nothing selected checks the whole song, <b>Check Selection Against the Recording&hellip;</b> checks the measures of the selected notes - and their track, when they are all on one;",
+      "translation": "das Rechtsklick-Menü der Noten der Transkription: <b>Mit der Aufnahme vergleichen&hellip;</b> ohne Auswahl prüft den ganzen Song, <b>Auswahl mit der Aufnahme vergleichen&hellip;</b> prüft die Takte der ausgewählten Noten - und ihre Spur, wenn sie alle auf einer liegen;",
+      "context": "li",
+      "hints": {
+        "Check Against the Recording": [
+          "Mit der Aufnahme vergleichen"
+        ],
+        "Check Selection Against the Recording": [
+          "Auswahl mit der Aufnahme vergleichen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Check&hellip;</b> on the Transcribe tab, for the last transcription, or the document in front when its tab was closed.",
+      "translation": "<b>Prüfen&hellip;</b> im Tab Transcribe, für die letzte Transkription oder das vorderste Dokument, wenn sein Tab geschlossen wurde.",
+      "context": "li",
+      "hints": {
+        "Check": [
+          "Prüfen"
+        ]
+      }
+    },
+    {
+      "source": "The right-click entries are offered on a transcription's tab, and on a transcription that was saved and opened again.",
+      "translation": "Die Rechtsklick-Einträge gibt es im Tab einer Transkription und bei einer Transkription, die gespeichert und erneut geöffnet wurde.",
+      "context": "p"
+    },
+    {
+      "source": "Recording",
+      "translation": "Aufnahme",
+      "context": "td>b"
+    },
+    {
+      "source": "The audio file to check against. Empty: the one transcribed or checked last.",
+      "translation": "Die Audiodatei, mit der verglichen wird. Leer: die zuletzt transkribierte oder geprüfte.",
+      "context": "td"
+    },
+    {
+      "source": "How often the model reads the recording, 1 to 4, cut at other places each time. Readings of the same recording from this session are used again, so a check right after a transcription answers at once or only makes the readings that are still missing. Each new reading takes as long as a transcription.",
+      "translation": "Wie oft das Modell die Aufnahme liest, 1 bis 4, jedes Mal an anderen Stellen geschnitten. Durchgänge derselben Aufnahme aus dieser Sitzung werden wiederverwendet, sodass eine Prüfung direkt nach einer Transkription sofort antwortet oder nur die noch fehlenden Durchgänge macht. Jeder neue Durchgang dauert so lange wie eine Transkription.",
+      "context": "td"
+    },
+    {
+      "source": "Scope",
+      "translation": "Bereich",
+      "context": "td>b"
+    },
+    {
+      "source": "Track",
+      "translation": "Spur",
+      "context": "td>b",
+      "hints": {
+        "Track": [
+          "Spur"
+        ]
+      }
+    },
+    {
+      "source": "The measures and the track that are counted and cleaned up.",
+      "translation": "Die Takte und die Spur, die gezählt und aufgeräumt werden.",
+      "context": "td"
+    },
+    {
+      "source": "Tolerance",
+      "translation": "Toleranz",
+      "context": "td>b"
+    },
+    {
+      "source": "How far a note's start may be from where a reading heard it. A transcription snapped to the grid gets the extra room by itself.",
+      "translation": "Wie weit der Anfang einer Note von der Stelle entfernt sein darf, an der ein Durchgang sie gehört hat. Eine Transkription, die am Raster eingerastet ist, bekommt den zusätzlichen Spielraum von selbst.",
+      "context": "td"
+    },
+    {
+      "source": "Any octave",
+      "translation": "Beliebige Oktave",
+      "context": "td>b"
+    },
+    {
+      "source": "A note counts as heard in any octave - for arrangements that moved parts up or down.",
+      "translation": "Eine Note gilt als gehört, in welcher Oktave auch immer - für Arrangements, die Stimmen nach oben oder unten verschoben haben.",
+      "context": "td"
+    },
+    {
+      "source": "The document is later by",
+      "translation": "Das Dokument ist später um",
+      "context": "td>b"
+    },
+    {
+      "source": "The shift between the document and the recording. Off: a transcription made here knows it from its file; for other files the shift that fits the notes best is used.",
+      "translation": "Die Verschiebung zwischen dem Dokument und der Aufnahme. Aus: Eine hier gemachte Transkription kennt sie aus ihrer Datei; bei anderen Dateien wird die Verschiebung genommen, die am besten zu den Noten passt.",
+      "context": "td"
+    },
+    {
+      "source": "Remove",
+      "translation": "Entfernen",
+      "context": "td>b",
+      "hints": {
+        "Remove": [
+          "Entfernen"
+        ]
+      }
+    },
+    {
+      "source": "Removes the notes in scope that fewer readings have than the number given (1 = the notes no reading has).",
+      "translation": "Entfernt die Noten im Bereich, die weniger Durchgänge haben als die angegebene Zahl (1 = die Noten, die kein Durchgang hat).",
+      "context": "td"
+    },
+    {
+      "source": "Add",
+      "translation": "Hinzufügen",
+      "context": "td>b",
+      "hints": {
+        "Add": [
+          "Hinzufügen"
+        ]
+      }
+    },
+    {
+      "source": "Adds the missing notes in scope that at least this many readings heard, into the track that plays their instrument, quieter when not every reading had them.",
+      "translation": "Fügt die fehlenden Noten im Bereich hinzu, die mindestens so viele Durchgänge gehört haben, und zwar in die Spur, die ihr Instrument spielt, leiser, wenn nicht jeder Durchgang sie hatte.",
+      "context": "td"
+    },
+    {
+      "source": "<b>Check</b> shows the report: how many notes every reading or no reading has, the numbers per track, the measures that fit worst, the first notes no reading has and the missing notes most readings heard. With <b>Remove</b> or <b>Add</b> ticked the button reads <b>Check and Clean Up</b>, and the clean-up is one undo step. A note is never added where a note of the same pitch already starts; a held note of that pitch ends where the added one begins.",
+      "translation": "<b>Prüfen</b> zeigt den Bericht: wie viele Noten jeder Durchgang oder kein Durchgang hat, die Zahlen pro Spur, die Takte, die am schlechtesten passen, die ersten Noten, die kein Durchgang hat, und die fehlenden Noten, die die meisten Durchgänge gehört haben. Sind <b>Entfernen</b> oder <b>Hinzufügen</b> angehakt, heißt die Schaltfläche <b>Prüfen und aufräumen</b>, und das Aufräumen ist ein einziger Rückgängig-Schritt. Eine Note wird nie dort hinzugefügt, wo schon eine Note derselben Tonhöhe beginnt; eine gehaltene Note dieser Tonhöhe endet dort, wo die hinzugefügte beginnt.",
+      "context": "p",
+      "hints": {
+        "Check": [
+          "Prüfen"
+        ],
+        "Remove": [
+          "Entfernen"
+        ],
+        "Add": [
+          "Hinzufügen"
+        ],
+        "Check and Clean Up": [
+          "Prüfen und aufräumen"
+        ]
+      }
+    },
+    {
+      "source": "The check leaves alone what it cannot judge:",
+      "translation": "Die Prüfung lässt in Ruhe, was sie nicht beurteilen kann:",
+      "context": "p"
+    },
+    {
+      "source": "Readings of a transcription that was limited to some instruments (<b>Only these</b>, or the first reading's list) cannot write other instruments, drums included unless they were listed. Notes of those instruments are not counted as unheard and are never removed; the report says how many.",
+      "translation": "Durchgänge einer Transkription, die auf einige Instrumente beschränkt war (<b>Nur diese</b> oder die Liste des ersten Durchgangs), können keine anderen Instrumente schreiben, Schlagzeug eingeschlossen, sofern es nicht gelistet war. Noten dieser Instrumente werden nicht als ungehört gezählt und nie entfernt; der Bericht sagt, wie viele es sind.",
+      "context": "li"
+    },
+    {
+      "source": "A document most of whose notes are in no reading is not edited - it is not this recording's document, or it does not line up. Small documents are checked too.",
+      "translation": "Ein Dokument, dessen meiste Noten in keinem Durchgang vorkommen, wird nicht bearbeitet - es ist nicht das Dokument dieser Aufnahme, oder es passt nicht zusammen. Auch kleine Dokumente werden geprüft.",
+      "context": "li"
+    },
+    {
+      "source": "When the shift between a document without the transcription's markers and the recording is unclear - music that repeats every beat or bar fits nearly as well one beat off - nothing is edited. Give the shift with <b>The document is later by</b>.",
+      "translation": "Ist die Verschiebung zwischen einem Dokument ohne die Marker der Transkription und der Aufnahme unklar - Musik, die sich jeden Schlag oder Takt wiederholt, passt um einen Schlag versetzt fast genauso gut -, wird nichts bearbeitet. Gib die Verschiebung mit <b>Das Dokument ist später um</b> an.",
+      "context": "li"
+    },
+    {
+      "source": "The window edits the document it was opened for, also when another tab is in front by the time a long listening ends. Closing it while it listens stops the listening. During a live collaboration session the check is not available.",
+      "translation": "Das Fenster bearbeitet das Dokument, für das es geöffnet wurde, auch wenn zum Ende eines langen Hörens ein anderer Tab vorn ist. Schließt du es, während es hört, stoppt das Hören. Während einer Live-Sitzung zur Zusammenarbeit ist die Prüfung nicht verfügbar.",
+      "context": "p"
+    },
+    {
+      "source": "Cleaning up with MidiPilot",
+      "translation": "Mit MidiPilot aufräumen",
+      "context": "h2"
+    },
+    {
+      "source": "With the generator tools switched on (the box <b>Let MidiPilot and MCP clients use the generator and the transcriber</b> in <a href=\"midipilot-settings.html#midi-models\">Settings &rarr; MIDI Models</a>), MidiPilot's Agent mode and MCP clients can transcribe a recording themselves and check a document against its recording.",
+      "translation": "Sind die Generator-Tools eingeschaltet (das Kästchen <b>MidiPilot und MCP-Clients dürfen den Generator und die Transkription verwenden</b> unter <a href=\"midipilot-settings.html#midi-models\">Einstellungen &rarr; MIDI-Modelle</a>), können der Agent-Modus von MidiPilot und MCP-Clients selbst eine Aufnahme transkribieren und ein Dokument mit seiner Aufnahme vergleichen.",
+      "context": "p",
+      "hints": {
+        "Let MidiPilot and MCP clients use the generator and the transcriber": [
+          "MidiPilot und MCP-Clients dürfen den Generator und die Transkription verwenden"
+        ]
+      }
+    },
+    {
+      "source": "The check is the same as <a href=\"#check\">Check Against the Recording</a>: it lets the model read the recording several times and then says, for the open document, how many readings have each of its notes - and which notes several readings heard that the document does not have. On request it removes the notes no reading has and adds the ones the readings agree on, as one undo step. Ask for it in the chat, for example:",
+      "translation": "Die Prüfung ist dieselbe wie bei <a href=\"#check\">Mit der Aufnahme vergleichen</a>: Sie lässt das Modell die Aufnahme mehrmals lesen und sagt dann für das geöffnete Dokument, wie viele Durchgänge jede seiner Noten haben - und welche Noten mehrere Durchgänge gehört haben, die das Dokument nicht hat. Auf Wunsch entfernt sie die Noten, die kein Durchgang hat, und fügt die hinzu, in denen sich die Durchgänge einig sind, als ein einziger Rückgängig-Schritt. Fordere es im Chat an, zum Beispiel:",
+      "context": "p"
+    },
+    {
+      "source": "\"Transcribe C:\\music\\demo.mp3 with three readings.\"",
+      "translation": "„Transkribiere C:\\music\\demo.mp3 mit drei Durchgängen.“",
+      "context": "li>i"
+    },
+    {
+      "source": "\"Compare this transcription with its recording and tell me which measures fit worst.\"",
+      "translation": "„Vergleiche diese Transkription mit ihrer Aufnahme und sag mir, welche Takte am schlechtesten passen.“",
+      "context": "li>i"
+    },
+    {
+      "source": "\"Remove the notes that no reading has and add what at least two readings heard, then look at the unsure notes in the chorus yourself.\"",
+      "translation": "„Entferne die Noten, die kein Durchgang hat, und füge hinzu, was mindestens zwei Durchgänge gehört haben, und sieh dir dann die unsicheren Noten im Refrain selbst an.“",
+      "context": "li>i"
+    },
+    {
+      "source": "See <a href=\"midipilot-tools.html#generator-tools\">Generator and transcription tools</a> for the tools behind this.",
+      "translation": "Siehe <a href=\"midipilot-tools.html#generator-tools\">Generator- und Transkriptions-Tools</a> für die Tools dahinter.",
+      "context": "p"
+    },
+    {
+      "source": "Rights and license",
+      "translation": "Rechte und Lizenz",
+      "context": "h2"
+    },
+    {
+      "source": "The transcription model is <b>MuScriptor</b> by Kyutai and Mirelo. Its weights are free for non-commercial use under the CC BY-NC 4.0 license, with conditions of use that the download asks you to accept. Transcribe only recordings you have the rights to. The beat tracker is <b>Beat This!</b> by the Institute of Computational Perception at JKU Linz (MIT license).",
+      "translation": "Das Transkriptionsmodell ist <b>MuScriptor</b> von Kyutai und Mirelo. Seine Gewichte sind für nicht kommerzielle Nutzung unter der Lizenz CC BY-NC 4.0 frei, mit Nutzungsbedingungen, die der Download dich akzeptieren lässt. Transkribiere nur Aufnahmen, an denen du die Rechte hast. Der Beat-Tracker ist <b>Beat This!</b> vom Institute of Computational Perception der JKU Linz (MIT-Lizenz).",
+      "context": "p"
+    },
+    {
+      "source": "<a href=\"native-models.html\">Models on This PC</a> - downloading MuScriptor and the beat tracker, and running them on the graphics card.",
+      "translation": "<a href=\"native-models.html\">Modelle auf diesem PC</a> - MuScriptor und den Beat-Tracker herunterladen und auf der Grafikkarte ausführen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midicreator.html\">MidiCreator</a> - continuing or re-pitching what was transcribed.",
+      "translation": "<a href=\"midicreator.html\">MidiCreator</a> - Transkribiertes weiterführen oder mit neuen Tonhöhen versehen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"resource-monitor.html\">Monitor</a> - processor, memory and graphics card while a transcription runs.",
+      "translation": "<a href=\"resource-monitor.html\">Monitor</a> - Prozessor, Arbeitsspeicher und Grafikkarte, während eine Transkription läuft.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"supported-files.html\">Supported Files</a> - the formats the editor opens and writes.",
+      "translation": "<a href=\"supported-files.html\">Unterstützte Dateien</a> - die Formate, die der Editor öffnet und schreibt.",
+      "context": "li"
+    }
+  ]
+}

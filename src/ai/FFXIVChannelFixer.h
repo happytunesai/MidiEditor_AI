@@ -9,6 +9,8 @@
 #include <QList>
 #include <functional>
 
+#include "../UiText.h"
+
 class MidiEvent;
 class MidiFile;
 class MidiTrack;
@@ -73,10 +75,30 @@ public:
      * the AI/MCP setup_channel_pattern tool consults it before opening a
      * Protocol action. Read-only.
      *
-     * \return {eligible, reason, tier2Eligible, tier2Reason, noteTrackCount,
-     *          ffxivNamedNoteTrackCount, nonFfxivNoteTracks:[{index,name}]}
+     * \return {eligible, reason, reasonCode, tier2Eligible, tier2Reason,
+     *          noteTrackCount, ffxivNamedNoteTrackCount,
+     *          nonFfxivNoteTracks:[{index,name}]}
+     *         reason and tier2Reason are English (the AI tool returns them);
+     *         reasonCode is "no_file", "no_tracks", "no_ffxiv_names",
+     *         "not_ffxiv_tracks" or empty.
      */
     static QJsonObject checkEligibility(MidiFile *file);
+
+    /// Phase 54 (display bridge): the gate's texts as UiText, rebuilt from the
+    /// gate's codes and numbers. english() equals the gate's "reason" /
+    /// "tier2Reason" field; display() is the same sentence for a widget.
+    static UiText eligibilityReason(const QJsonObject &gate);
+    static UiText tier2Reason(const QJsonObject &gate);
+    /// The refusal of a failed fixChannels() result (its "error" field in
+    /// english(), the gate's reason in display()).
+    static UiText errorText(const QJsonObject &result);
+    /// "Rebuild (Full Reassignment)" (tier 2) / "Preserve (Minimal Changes)"
+    /// (tier 3) - the dialog's radio labels; english() is fixChannels()'
+    /// "tierDescription".
+    static UiText tierName(int tier);
+    /// A {index, name} entry of nonFfxivNoteTracks as "<index> <name>"; the
+    /// placeholder for an unnamed track is translated in display().
+    static UiText trackLabel(const QJsonObject &entry);
 
     /**
      * \brief The tier fixChannels() auto-detects for this file (2 = Rebuild,

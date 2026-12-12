@@ -15223,6 +15223,133 @@ the feature (no RS256 verifier).
   places (about 15 MB, and a second set of plugins next to the exe), or keep it as the way back to the
   FFmpeg decoder (`QT_MEDIA_BACKEND=ffmpeg`).
 
+**3.1.0 - SHIPPED 2026-12-12 - Interface Languages, Hugging Face & Tasks**
+* Phase 54: the interface in other languages - German, Spanish, French and Simplified Chinese as downloads
+  from the release page (Settings > Appearance > Languages...), English built in. The display bridge keeps
+  everything the AI, files, peers and MCP clients get in English.
+* The website and the manual in German, Spanish and French: the English pages in `manual/` stay the only
+  source, the language pages are built at deployment from the catalogs in `manual_i18n/`
+  (`scripts/manual_i18n.py`: extract, check, build), with a language list in the navigation. Machine
+  translations with a notice and a link to the English page; the changelog and the manual the AI looks
+  things up in stay English. Simplified Chinese is prepared (empty catalogs) for contributors.
+* Phase 55: Hugging Face as a MidiPilot provider of its own; its token can go with the MIDI models' runs.
+* Phase 56: tasks - standing instructions the user chooses, also for MCP clients (`get_task_instructions`);
+  the built-in task FFXIV Octet; `clone_document` for MidiPilot's agent and MCP clients.
+* Fixes for defects of 3.0.0: the Transcribe model without a saved choice (MODEL-SEL-001), chat messages with
+  the word "Thinking", a stopped Agent run shown as an error, the hat for two
+  peers of the same name, the build without the FluidSynth SDK.
+* Reviews before the release (records in 03_bugs.md): REV-I18N (the map of all source texts), LIVE-310 (the
+  live test in four languages) and REV310 (the whole branch).
+* Open after 3.1, not scheduled: Simplified Chinese is at 3453 of 4798 texts; Spanish and French are
+  machine-made and wait for a native reader; a Song Plan tab title is stored in the interface language;
+  the website's language pages are machine-made too and wait for native readers, and the texts its inline
+  scripts show (the chat demo of the landing page, the copy buttons) are English on every language page.
+
+**Phase 54: Languages for the interface (3.1.0; issue #20, 2026-12-01)**
+* Asked for with a complete Simplified Chinese translation of 2.5.4 on offer. Decision: Qt's own translation
+  system, no placeholder or JSON layer - about 4100 texts already go through `tr()`, around 160 are still
+  hard-coded. `lupdate` on the 3.0.0 sources gives 3737 source texts in 117 contexts, 36 with plural forms,
+  about 29400 words.
+* Groundwork (ours, before any translation is merged):
+  - `translations/midieditor_<locale>.ts`, generated without line numbers (`lupdate src -ts ... -locations
+    none`) by one script for every language; `lrelease` in the build; the `.qm` files and Qt's own
+    `qtbase_<locale>.qm` in the package (CI, release.bat, the fresh copy) - windeployqt runs with
+    `--no-translations` today.
+  - A language setting (Settings, applied at the next start), read before the interface is built and from the
+    right settings file in portable mode; QTranslator for the editor and for Qt's own texts.
+  - The hard-coded texts into `tr()`; the classes whose `tr()` calls have no translation context (lupdate:
+    "lacks Q_OBJECT macro" - AnthropicMessages, ChatGptResponses, GeneratedSplice, GeneratorAccount, MidiSnippet,
+    ModelChoice, NativeDevice, UsageGraph and a few more) get one.
+  - An audit of every place that compares, stores or parses a displayed text (instrument and controller names,
+    combo box texts used as values, status texts tools pass on) - these break once the text is translated.
+  - What stays English: everything the AI reads (tool descriptions, tool results, system prompts - not in `tr()`
+    today), log lines, the manual.
+* Contributions: one `.ts` file per language as a pull request against `main`, no code; texts a release adds
+  appear in English until they are translated. First one announced: zh_CN.
+* Distribution (decided 2026-12-02, replaces "the `.qm` files in the package" above): English is the only
+  language in the release package; every other language is optional. The runtime folder is
+  `<data dir>/languages` (AppPaths, portable mode included; the repo's source folder stays `translations/`).
+  A tag build attaches per language `midieditor_<locale>.qm` + `qtbase_<locale>.qm` (from the build's Qt),
+  `languages.json` (written by `scripts/build_language_assets.py`), `midieditor_en.ts` and
+  `check_translations.py`; `languages.yml` (workflow_dispatch, tag) rebuilds them for an existing release from
+  main's `.ts` files against that release's catalog (`--compatible`). Settings > Appearance > Languages...
+  downloads from `releases/download/v<version>/` only (https, GitHub's asset hosts as redirects, strict file
+  names, 8 MB per file / 256 KB manifest, `.part` + size + SHA-256, then rename) and offers the restart.
+  `scripts/build_language.bat` turns one `.ts` into a usable `.qm` for a local try.
+* State 2026-12-03: loader, Language setting, check script and the download are built; a first live test with
+  a real language file works (switch, restart with the unsaved-files prompt, switch back). A map of all
+  600 source files followed (03_bugs.md REV-I18N): about 600 texts are plain literals, about 270 are shown
+  and used as logic at the same time, about 100 are in `tr()` but must stay English. With today's code a
+  complete language file would do damage (retry logic that reads the wording of error texts, track names
+  written into files in the interface language, translated names and errors handed to the AI, text prefixes
+  used as filters in collaboration) - so nothing is translated before the mechanics are separated.
+* **The display bridge (decided 2026-12-03).** The mechanics know English and codes only; a text is
+  translated in the last step before the screen, and a shown text never travels back into logic, a file, a
+  setting, the wire or a prompt. A missing or a wrong translation can then only change what is displayed.
+  - One message type with two renderings: English template + values + a kind/code; `english()` for the AI,
+    files, logs, the wire and logic, `display()` for widgets. Producers that serve a person and a model
+    (generator services and back ends, FFXIV fixer and playability check, tempo and auto-fit services,
+    MidiPilot's apply results) return this type instead of one finished sentence.
+  - Errors carry a kind (timeout, empty answer, truncated, tool call cut off, network, HTTP status, quota,
+    refused attachment, plan error, connection-test stage); nothing matches on wording any more.
+  - Lists and combo boxes keep their identifier in item data; shown text is never read back.
+  - Text written into a document stays English (track names, default names, split/copy suffixes); General
+    MIDI instrument, controller and drum names have an English accessor next to the translated one.
+  - Undo step names: translated in the Protocol list, an English label for collaboration peers and the
+    shared history file, a flag instead of the "Sync:" / "Merge PR" / "Live" prefix filters.
+  - Wire text (reject reasons, presenter tool, placeholder names) travels as a code and is worded by the
+    receiver.
+  - Defaults for the two open questions, cheap to change later because every text has both renderings:
+    prompts the editor writes in the user's name stay English; tool-result errors shown in the chat stay
+    English (they show what the model saw).
+  - Guard: the whole test suite runs a second time with a pseudo language installed in which every
+    translatable text is altered; any logic that still depends on a shown text fails a test there. No window
+    is involved. The run is part of the local test gate before a release.
+* Order of work - each stage ends with build, both test runs, the language check, a regenerated catalog and
+  a re-scan of the map (the stage's findings closed, no new ones):
+  1. Bridge and guard: the message type, the error kinds, the English name accessors, the pseudo-language
+     test run; first users converted as proof (one error family, one name consumer, one list).
+  2. Mechanics in English: every finding of the classes "in tr() but must stay English" and "shown and used
+     as logic" outside the dual-use producers - document content, names, lists, undo labels, wire text,
+     error classification.
+  3. Dual-use producers onto the message type (generator, FFXIV, services, MidiPilot apply results).
+  4. Source texts made translatable: plurals with %n (numerus forms also in the English catalog), glued
+     sentences into one text with placeholders, a translation context for plain classes and namespaces,
+     QLocale default following the chosen language, fixed widths that cut text. After this stage the source
+     texts are frozen for translators.
+  5. The visible gaps: the wraps of pull request 21 first, as its author's commits, without the ones the
+     map marks as mechanics; then the rest by area (Settings pages, MidiPilot panel and AI settings, agent
+     step names, the remaining dialogs).
+  6. Translations against the frozen catalog: German complete; Simplified Chinese from pull request 21
+     brought to the catalog, texts that changed listed for its author; Spanish and French if the effort
+     allows, marked as machine-made and unreviewed. A glossary of fixed terms per language first.
+  7. Live test (LIVE-310), the branch review (REV310), then the release steps of 3.1.0.
+
+**Phase 55: Hugging Face as a provider of its own (3.1.0, built 2026-12-05)**
+* Until now a "Custom" endpoint. The editor already uses Hugging Face for the MIDI models, so one token entry
+  serves both: provider id `huggingface`, endpoint `https://router.huggingface.co/v1` (OpenAI-compatible), key
+  remembered like every other provider's.
+* Model list from the router: only text models, with the context size and whether a model can use tools (the
+  agent mode needs them).
+* The MIDI models can use this provider's token. The rule stays: a token goes to a Space only after the user
+  chose it on the MIDI Models page.
+* Saved Custom profiles that point at Hugging Face keep working unchanged.
+* Error texts for the two usual cases: credits used up (402), token without the Inference permission (403).
+
+**Phase 56: Task profiles - standing instructions the user chooses (3.1.0, built 2026-12-05)**
+* Prompt profiles belong to models and apply on their own. A task profile belongs to a recurring job (for
+  example an FFXIV bard octet): the user chooses it, and from then on the request alone is enough.
+* Same store and dialog as the prompt profiles; a profile says when it applies: "for these models" or "when I
+  choose it". Existing profiles are unchanged. A task is added on top of the prompt and the model's profile.
+* One choice for the whole editor, offered in the MidiPilot panel and in the settings; "None" is the default.
+  A task can switch the FFXIV mode on when it is chosen.
+* A task may ask first (which instruments, how many players): that overrides the agent rule "do not ask for
+  follow-up". The run ends with the question, the answer continues it.
+* MCP clients get the same task: the `instructions` of the initialize answer name it (short, clients cut long
+  ones), the tool `get_task_instructions` returns the full text, `get_editor_state` names it too, so a client
+  that was connected before the choice notices it.
+* One read-only example ships with the editor: an FFXIV octet task that asks before it arranges.
+
 **From the 2.5 review (2026-09-28, verified, deferred)**
 * Same-tick order after undo/redo - DONE in 2.5.1 (UNDO-TICKORDER-001, see above).
 * Attachments: a size cap over the whole conversation that is sent (today 14 MB per message).

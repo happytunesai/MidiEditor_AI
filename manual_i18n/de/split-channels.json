@@ -1,0 +1,319 @@
+{
+  "language": "de",
+  "page": "split-channels.html",
+  "segments": [
+    {
+      "source": "Split Channels to Tracks | MidiEditor AI Manual",
+      "translation": "Kanäle auf Spuren aufteilen | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "The <b>Split Channels to Tracks</b> tool converts a single-track multi-channel MIDI file (Format&nbsp;0) into one track per channel (Format&nbsp;1 style). This is essential for working with GM MIDI files downloaded from the internet, where all instruments are crammed into a single track - making it impossible to hide, solo, recolor, or edit individual instrument parts.",
+      "translation": "Das Werkzeug <b>Kanäle auf Spuren aufteilen</b> wandelt eine einspurige MIDI-Datei mit mehreren Kanälen (Format&nbsp;0) in eine Spur pro Kanal um (im Stil von Format&nbsp;1). Das ist unverzichtbar für GM-MIDI-Dateien aus dem Internet, bei denen alle Instrumente in einer einzigen Spur zusammengepfercht sind - was es unmöglich macht, einzelne Instrumentenstimmen auszublenden, solo zu schalten, umzufärben oder zu bearbeiten.",
+      "context": "p",
+      "hints": {
+        "Split Channels to Tracks": [
+          "Kanäle auf Spuren aufteilen"
+        ]
+      }
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> Toolbar button <img src=\"tools/channel_split_28.png\" alt=\"Split\" style=\"height:1.1em;vertical-align:middle;\"> or menu <b>Tools &rarr; Split Channels to Tracks</b> &nbsp;|&nbsp; Shortcut: <b>Ctrl+Shift+E</b>",
+      "translation": "&#x1F4A1; <b>Zu finden unter:</b> Symbolleisten-Schaltfläche <img src=\"tools/channel_split_28.png\" alt=\"Split\" style=\"height:1.1em;vertical-align:middle;\"> oder Menü <b>Werkzeuge &rarr; Kanäle auf Spuren aufteilen</b> &nbsp;|&nbsp; Tastenkürzel: <b>Strg+Umschalt+E</b>",
+      "context": "p",
+      "hints": {
+        "Tools": [
+          "Werkzeuge"
+        ],
+        "Split Channels to Tracks": [
+          "Kanäle auf Spuren aufteilen"
+        ]
+      }
+    },
+    {
+      "source": "Select the source track (the current edit track), then run the tool. It scans all 16 MIDI channels, identifies which channels have events on that track, and creates a separate track for each active channel. Track names are automatically derived from GM Program Change events.",
+      "translation": "Wähle die Quellspur (die aktuelle Bearbeitungsspur) und führe dann das Werkzeug aus. Es durchsucht alle 16 MIDI-Kanäle, erkennt, welche Kanäle Ereignisse auf dieser Spur haben, und legt für jeden aktiven Kanal eine eigene Spur an. Die Spurnamen werden automatisch aus den GM-Programmwechsel-Ereignissen abgeleitet.",
+      "context": "p"
+    },
+    {
+      "source": "1&#xFE0F;&#x20E3; Analyze",
+      "translation": "1&#xFE0F;&#x20E3; Analysieren",
+      "context": "h4"
+    },
+    {
+      "source": "Scans channels 0-15 for events on the source track. Counts notes and reads the first Program Change to identify the instrument.",
+      "translation": "Durchsucht die Kanäle 0-15 nach Ereignissen auf der Quellspur. Zählt Noten und liest den ersten Programmwechsel, um das Instrument zu erkennen.",
+      "context": "p"
+    },
+    {
+      "source": "2&#xFE0F;&#x20E3; Preview",
+      "translation": "2&#xFE0F;&#x20E3; Vorschau",
+      "context": "h4"
+    },
+    {
+      "source": "Shows a dialog with a table of all active channels, their program numbers, GM instrument names, and note counts.",
+      "translation": "Zeigt einen Dialog mit einer Tabelle aller aktiven Kanäle, ihrer Programmnummern, GM-Instrumentennamen und Notenzahlen.",
+      "context": "p"
+    },
+    {
+      "source": "3&#xFE0F;&#x20E3; Split",
+      "translation": "3&#xFE0F;&#x20E3; Aufteilen",
+      "context": "h4"
+    },
+    {
+      "source": "Creates a new track for each channel and moves all events from the source track to their corresponding channel track.",
+      "translation": "Legt für jeden Kanal eine neue Spur an und verschiebt alle Ereignisse der Quellspur auf die Spur des zugehörigen Kanals.",
+      "context": "p"
+    },
+    {
+      "source": "4&#xFE0F;&#x20E3; Clean up",
+      "translation": "4&#xFE0F;&#x20E3; Aufräumen",
+      "context": "h4"
+    },
+    {
+      "source": "Optionally removes the now-empty source track. The entire operation is a single undo action (Ctrl+Z).",
+      "translation": "Entfernt optional die nun leere Quellspur. Der gesamte Vorgang ist eine einzige Rückgängig-Aktion (Strg+Z).",
+      "context": "p"
+    },
+    {
+      "source": "The Split Dialog",
+      "translation": "Der Dialog zum Aufteilen",
+      "context": "h2"
+    },
+    {
+      "source": "Split Channels to Tracks dialog",
+      "translation": "Dialog Kanäle auf Spuren aufteilen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Split Channels dialog showing a preview of all active channels with instrument names",
+      "translation": "Der Dialog Kanäle aufteilen mit einer Vorschau aller aktiven Kanäle samt Instrumentennamen",
+      "context": "p"
+    },
+    {
+      "source": "The dialog shows:",
+      "translation": "Der Dialog zeigt:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Channel</b> - MIDI channel number (0-15)",
+      "translation": "<b>Kanal</b> - MIDI-Kanalnummer (0-15)",
+      "context": "li",
+      "hints": {
+        "Channel": [
+          "Kanal"
+        ]
+      }
+    },
+    {
+      "source": "<b>Program</b> - GM program number, or \"Drums\" for channel 9",
+      "translation": "<b>Programm</b> - GM-Programmnummer oder „Schlagzeug“ für Kanal 9",
+      "context": "li",
+      "hints": {
+        "Program": [
+          "Programm"
+        ]
+      }
+    },
+    {
+      "source": "<b>Track Name</b> - Auto-detected instrument name from the GM program table",
+      "translation": "<b>Spurname</b> - automatisch erkannter Instrumentenname aus der GM-Programmtabelle",
+      "context": "li",
+      "hints": {
+        "Track Name": [
+          "Spurname"
+        ]
+      }
+    },
+    {
+      "source": "<b>Notes</b> - Number of note events on that channel",
+      "translation": "<b>Noten</b> - Anzahl der Noten-Ereignisse auf diesem Kanal",
+      "context": "li",
+      "hints": {
+        "Notes": [
+          "Noten"
+        ]
+      }
+    },
+    {
+      "source": "Options",
+      "translation": "Optionen",
+      "context": "h3"
+    },
+    {
+      "source": "Default",
+      "translation": "Standard",
+      "context": "th"
+    },
+    {
+      "source": "Keep Channel 9 (Drums) on original track",
+      "translation": "Kanal 9 (Schlagzeug) auf der ursprünglichen Spur lassen",
+      "context": "td>b",
+      "hints": {
+        "Keep Channel 9 (Drums) on original track": [
+          "Kanal 9 (Schlagzeug) auf der ursprünglichen Spur lassen"
+        ]
+      }
+    },
+    {
+      "source": "Unchecked",
+      "translation": "Nicht angehakt",
+      "context": "td"
+    },
+    {
+      "source": "When checked, drum events stay on the source track instead of getting their own track. Useful if you want to keep drums with meta events.",
+      "translation": "Wenn angehakt, bleiben Schlagzeug-Ereignisse auf der Quellspur, statt eine eigene Spur zu bekommen. Nützlich, wenn du das Schlagzeug bei den Metaereignissen behalten willst.",
+      "context": "td"
+    },
+    {
+      "source": "Remove empty source track after split",
+      "translation": "Leere Quellspur nach dem Aufteilen entfernen",
+      "context": "td>b",
+      "hints": {
+        "Remove empty source track after split": [
+          "Leere Quellspur nach dem Aufteilen entfernen"
+        ]
+      }
+    },
+    {
+      "source": "Checked",
+      "translation": "Angehakt",
+      "context": "td"
+    },
+    {
+      "source": "Deletes the original track if no events remain on it after the split. Source tracks with meta events (tempo, time signature) are preserved automatically.",
+      "translation": "Löscht die ursprüngliche Spur, wenn nach dem Aufteilen keine Ereignisse mehr darauf liegen. Quellspuren mit Metaereignissen (Tempo, Taktart) bleiben automatisch erhalten.",
+      "context": "td"
+    },
+    {
+      "source": "Insert after source track",
+      "translation": "Nach der Quellspur einfügen",
+      "context": "td>b",
+      "hints": {
+        "Insert after source track": [
+          "Nach der Quellspur einfügen"
+        ]
+      }
+    },
+    {
+      "source": "Selected",
+      "translation": "Ausgewählt",
+      "context": "td"
+    },
+    {
+      "source": "New tracks are inserted immediately after the source track in the track list.",
+      "translation": "Neue Spuren werden in der Spurliste direkt nach der Quellspur eingefügt.",
+      "context": "td"
+    },
+    {
+      "source": "Insert at end of track list",
+      "translation": "Am Ende der Spurliste einfügen",
+      "context": "td>b",
+      "hints": {
+        "Insert at end of track list": [
+          "Am Ende der Spurliste einfügen"
+        ]
+      }
+    },
+    {
+      "source": "New tracks are appended at the bottom of the track list.",
+      "translation": "Neue Spuren werden unten an die Spurliste angehängt.",
+      "context": "td"
+    },
+    {
+      "source": "Result",
+      "translation": "Ergebnis",
+      "context": "h2"
+    },
+    {
+      "source": "Split Channels in action",
+      "translation": "Kanäle aufteilen in Aktion",
+      "context": "attr:aria-label video, attr:alt img"
+    },
+    {
+      "source": "Splitting a single-track GM file into separate instrument tracks",
+      "translation": "Eine einspurige GM-Datei in einzelne Instrumentenspuren aufteilen",
+      "context": "p"
+    },
+    {
+      "source": "After splitting, each instrument gets its own track with a descriptive name (e.g., \"Synth Bass 1\", \"Vibraphone\", \"Drums\"). You can now hide, solo, mute, recolor, and edit each instrument independently.",
+      "translation": "Nach dem Aufteilen hat jedes Instrument eine eigene Spur mit beschreibendem Namen (z. B. „Synthbass 1“, „Vibraphon“, „Schlagzeug“). Jetzt kannst du jedes Instrument unabhängig ausblenden, solo schalten, stummschalten, umfärben und bearbeiten.",
+      "context": "p"
+    },
+    {
+      "source": "Automatic Track Naming",
+      "translation": "Automatische Spurbenennung",
+      "context": "h2"
+    },
+    {
+      "source": "Track names are determined automatically based on:",
+      "translation": "Spurnamen werden automatisch nach diesen Regeln bestimmt:",
+      "context": "p"
+    },
+    {
+      "source": "Channel",
+      "translation": "Kanal",
+      "context": "th"
+    },
+    {
+      "source": "Naming Strategy",
+      "translation": "Benennungsstrategie",
+      "context": "th"
+    },
+    {
+      "source": "Channel 9",
+      "translation": "Kanal 9",
+      "context": "td"
+    },
+    {
+      "source": "Always named <b>\"Drums\"</b>",
+      "translation": "Heißt immer <b>„Schlagzeug“</b>",
+      "context": "td"
+    },
+    {
+      "source": "Channels with Program Change",
+      "translation": "Kanäle mit Programmwechsel",
+      "context": "td"
+    },
+    {
+      "source": "Named using the <b>GM instrument table</b> (e.g., program 38 &rarr; \"Synth Bass 1\")",
+      "translation": "Benannt nach der <b>GM-Instrumententabelle</b> (z. B. Programm 38 &rarr; „Synthbass 1“)",
+      "context": "td"
+    },
+    {
+      "source": "Channels without Program Change",
+      "translation": "Kanäle ohne Programmwechsel",
+      "context": "td"
+    },
+    {
+      "source": "Named <b>\"Channel N\"</b> (fallback)",
+      "translation": "Heißen <b>„Kanal N“</b> (Ersatzname)",
+      "context": "td"
+    },
+    {
+      "source": "<b>Undo:</b> The entire split is a single undo action - press <b>Ctrl+Z</b> to revert everything.",
+      "translation": "<b>Rückgängig:</b> Die gesamte Aufteilung ist eine einzige Rückgängig-Aktion - mit <b>Strg+Z</b> machst du alles rückgängig.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Source track selection:</b> The tool operates on the <b>current edit track</b> (shown in the \"Add new events to...\" dropdown at the bottom of the editor).",
+      "translation": "<b>Auswahl der Quellspur:</b> Das Werkzeug arbeitet mit der <b>aktuellen Bearbeitungsspur</b> (angezeigt in der Auswahlliste „Neue Ereignisse hinzufügen zu ...“ unten im Editor).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Multiple tracks:</b> If your file already has multiple tracks, run the tool on each one separately.",
+      "translation": "<b>Mehrere Spuren:</b> Hat deine Datei bereits mehrere Spuren, führe das Werkzeug für jede einzeln aus.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Meta events:</b> Tempo and time signature events live on the meta channel - the source track is preserved if it still contains meta events, even with \"Remove empty source track\" checked.",
+      "translation": "<b>Metaereignisse:</b> Tempo- und Taktart-Ereignisse liegen auf dem Metakanal - die Quellspur bleibt erhalten, wenn sie noch Metaereignisse enthält, auch wenn „Leere Quellspur nach dem Aufteilen entfernen“ angehakt ist.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Works great with Fix X|V:</b> After splitting, you can use <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channels</a> to set up the FFXIV channel mapping for each track.",
+      "translation": "<b>Funktioniert hervorragend mit X|V-Kanäle korrigieren:</b> Nach dem Aufteilen kannst du mit <a href=\"ffxiv-channel-fixer.html\">X|V-Kanäle korrigieren</a> die FFXIV-Kanalzuordnung für jede Spur einrichten.",
+      "context": "li"
+    }
+  ]
+}

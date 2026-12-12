@@ -29,13 +29,20 @@ enum class Mode {
 constexpr int kModeCount = 5;
 
 /// Short tag rendered beside the digits so the active mode is unambiguous.
+/// The English tag (the context "TimeDisplay" holds only these tags); the
+/// widget shows QCoreApplication::translate("TimeDisplay", modeTag(m)).
 inline const char *modeTag(Mode m) {
     switch (m) {
-    case Mode::Position:  return "POS";
-    case Mode::Length:    return "LEN";
-    case Mode::Remaining: return "REM";
-    case Mode::Bpm:       return "BPM";
-    case Mode::Bar:       return "BAR";
+    //: time display tag, at most 3-4 letters: the playback position
+    case Mode::Position:  return QT_TRANSLATE_NOOP("TimeDisplay", "POS");
+    //: time display tag, at most 3-4 letters: the length of the song
+    case Mode::Length:    return QT_TRANSLATE_NOOP("TimeDisplay", "LEN");
+    //: time display tag, at most 3-4 letters: the time remaining
+    case Mode::Remaining: return QT_TRANSLATE_NOOP("TimeDisplay", "REM");
+    //: time display tag, at most 3-4 letters: beats per minute
+    case Mode::Bpm:       return QT_TRANSLATE_NOOP("TimeDisplay", "BPM");
+    //: time display tag, at most 3-4 letters: the bar (measure) and beat
+    case Mode::Bar:       return QT_TRANSLATE_NOOP("TimeDisplay", "BAR");
     }
     return "POS";
 }

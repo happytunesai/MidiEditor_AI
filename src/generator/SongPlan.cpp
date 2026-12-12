@@ -3,6 +3,8 @@
 #include "MidiComposerBackend.h"
 
 #include "../midi/MidiFile.h"
+#include "../UiText.h"
+#include "../UiTextJoin.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -61,17 +63,19 @@ int balancedEnd(const QString &text, int open) {
 }
 
 // A field's value for a warning: what was written, short.
-QString shown(const QJsonValue &v) {
+UiText shown(const QJsonValue &v) {
     if (v.isString()) {
-        return QStringLiteral("\"%1\"").arg(v.toString().left(40));
+        return UiText::verbatim(QStringLiteral("\"%1\"").arg(v.toString().left(40)));
     }
     if (v.isArray()) {
-        return QStringLiteral("a list");
+        //: a value of the plan that was a list (in "... is not a number" corrections)
+        return UiText::translate("SongPlan", "a list");
     }
     if (v.isObject()) {
-        return QStringLiteral("an object");
+        //: a value of the plan that was an object (in "... is not a number" corrections)
+        return UiText::translate("SongPlan", "an object");
     }
-    return v.toVariant().toString();
+    return UiText::verbatim(v.toVariant().toString());
 }
 
 // A number of the plan: a JSON number, or a number written as text (said in
@@ -98,45 +102,45 @@ bool numberOf(const QJsonValue &v, double *out, bool *asText) {
 // \a fallback silently; a number written as text or with a fraction is taken
 // (rounded) and said; anything else is \a fallback and said. \a what names
 // the field in the warning ("bpm", "Verse: bars"). Clamping is the caller's.
-int readInt(const QJsonValue &v, int fallback, const QString &what, QStringList *warnings) {
+int readInt(const QJsonValue &v, int fallback, const QString &what, QList<UiText> *warnings) {
     if (v.isUndefined() || v.isNull()) {
         return fallback;
     }
     double d = 0.0;
     bool asText = false;
     if (!numberOf(v, &d, &asText)) {
-        *warnings << QStringLiteral("%1 %2 is not a number - %3").arg(what, shown(v), QString::number(fallback));
+        *warnings << UiText::translate("SongPlan", "%1 %2 is not a number - %3").arg(what).arg(shown(v)).arg(QString::number(fallback));
         return fallback;
     }
     // clamped as a double first: converting a value outside int is undefined
     const double bounded = qBound(-1.0e9, d, 1.0e9);
     const int value = int(std::lround(bounded));
     if (asText || double(value) != d) {
-        *warnings << QStringLiteral("%1 %2 read as %3").arg(what, shown(v), QString::number(value));
+        *warnings << UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(QString::number(value));
     }
     return value;
 }
 
 // As readInt(), for a fractional value (a temperature).
-double readDouble(const QJsonValue &v, double fallback, const QString &what, QStringList *warnings) {
+double readDouble(const QJsonValue &v, double fallback, const QString &what, QList<UiText> *warnings) {
     if (v.isUndefined() || v.isNull()) {
         return fallback;
     }
     double d = 0.0;
     bool asText = false;
     if (!numberOf(v, &d, &asText)) {
-        *warnings << QStringLiteral("%1 %2 is not a number - %3").arg(what, shown(v), QString::number(fallback));
+        *warnings << UiText::translate("SongPlan", "%1 %2 is not a number - %3").arg(what).arg(shown(v)).arg(QString::number(fallback));
         return fallback;
     }
     if (asText) {
-        *warnings << QStringLiteral("%1 %2 read as %3").arg(what, shown(v), QString::number(d));
+        *warnings << UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(QString::number(d));
     }
     return d;
 }
 
 // A yes/no of the plan: true/false, or "true"/"false"/"yes"/"no" and 0/1
 // written otherwise (said); anything else is \a fallback and said.
-bool readBool(const QJsonValue &v, bool fallback, const QString &what, QStringList *warnings) {
+bool readBool(const QJsonValue &v, bool fallback, const QString &what, QList<UiText> *warnings) {
     if (v.isUndefined() || v.isNull()) {
         return fallback;
     }
@@ -155,11 +159,9 @@ bool readBool(const QJsonValue &v, bool fallback, const QString &what, QStringLi
     } else {
         understood = false;
     }
-    *warnings << (understood ? QStringLiteral("%1 %2 read as %3").arg(what, shown(v),
-                                                                     value ? QStringLiteral("true")
+    *warnings << (understood ? UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(value ? QStringLiteral("true")
                                                                            : QStringLiteral("false"))
-                             : QStringLiteral("%1 %2 is not true or false - %3").arg(what, shown(v),
-                                                                     fallback ? QStringLiteral("true")
+                             : UiText::translate("SongPlan", "%1 %2 is not true or false - %3").arg(what).arg(shown(v)).arg(fallback ? QStringLiteral("true")
                                                                               : QStringLiteral("false")));
     return value;
 }
@@ -167,7 +169,7 @@ bool readBool(const QJsonValue &v, bool fallback, const QString &what, QStringLi
 // A GM program of the plan (0-127), read like readInt() - a number written as
 // text or with a fraction is taken and said - but -1, without a warning of
 // its own, when it is no program: the caller says what it does then.
-int programOf(const QJsonValue &v, const QString &what, QStringList *warnings) {
+int programOf(const QJsonValue &v, const QString &what, QList<UiText> *warnings) {
     double d = 0.0;
     bool asText = false;
     if (!numberOf(v, &d, &asText)) {
@@ -178,24 +180,24 @@ int programOf(const QJsonValue &v, const QString &what, QStringList *warnings) {
         return -1;
     }
     if (asText || double(program) != d) {
-        *warnings << QStringLiteral("%1 %2 read as %3").arg(what, shown(v), QString::number(program));
+        *warnings << UiText::translate("SongPlan", "%1 %2 read as %3").arg(what).arg(shown(v)).arg(QString::number(program));
     }
     return program;
 }
 
 // \a value clamped to [lo, hi]; a change is said in the warnings.
-int clampSaid(int value, int lo, int hi, const QString &what, QStringList *warnings) {
+int clampSaid(int value, int lo, int hi, const QString &what, QList<UiText> *warnings) {
     const int clamped = qBound(lo, value, hi);
     if (clamped != value) {
-        *warnings << QStringLiteral("%1 %2 clamped to %3").arg(what, QString::number(value), QString::number(clamped));
+        *warnings << UiText::translate("SongPlan", "%1 %2 clamped to %3").arg(what).arg(QString::number(value)).arg(QString::number(clamped));
     }
     return clamped;
 }
 
-double clampSaid(double value, double lo, double hi, const QString &what, QStringList *warnings) {
+double clampSaid(double value, double lo, double hi, const QString &what, QList<UiText> *warnings) {
     const double clamped = qBound(lo, value, hi);
     if (clamped != value) {
-        *warnings << QStringLiteral("%1 %2 clamped to %3").arg(what, QString::number(value), QString::number(clamped));
+        *warnings << UiText::translate("SongPlan", "%1 %2 clamped to %3").arg(what).arg(QString::number(value)).arg(QString::number(clamped));
     }
     return clamped;
 }
@@ -209,8 +211,17 @@ QString sourceName(SongPlan::Source s) {
     }
 }
 
+// The English GM name: describe() and the score reasons are read by the AI
+// (Phase 54, D4; their conversion to UiText for the tab is stage 3).
 QString instrumentName(int program) {
-    return MidiFile::gmInstrumentName(program);
+    return MidiFile::gmInstrumentNameEnglish(program);
+}
+
+// A GM name in a score reason: English in english() (the AI reads the
+// reasons), the interface language's in display() - the names are catalog
+// texts of the context "MidiFile" (GmNames).
+UiText instrumentText(int program) {
+    return UiText::translate("MidiFile", MidiFile::gmInstrumentNameEnglish(program).toUtf8().constData());
 }
 
 int tonicPitchClass(const QString &key) {
@@ -318,8 +329,8 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     QString jsonError;
     const QJsonObject o = firstJsonObject(text, {QStringLiteral("band"), QStringLiteral("sections")}, &jsonError);
     if (!o.contains(QStringLiteral("band")) && !o.contains(QStringLiteral("sections")) && !jsonError.isEmpty()) {
-        p.error = jsonError == noObjectText() ? QStringLiteral("No JSON object found in the plan.")
-                                              : QStringLiteral("The plan is not valid JSON: %1").arg(jsonError);
+        p.error = jsonError == noObjectText() ? UiText::translate("SongPlan", "No JSON object found in the plan.")
+                                              : UiText::translate("SongPlan", "The plan is not valid JSON: %1").arg(jsonError);
         return p;
     }
 
@@ -333,7 +344,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     if (kTimeSignatures.contains(meter)) {
         p.timeSignature = meter;
     } else {
-        p.warnings << QStringLiteral("time signature \"%1\" not available - 4/4").arg(meter);
+        p.warnings << UiText::translate("SongPlan", "time signature \"%1\" not available - 4/4").arg(meter);
     }
     const QString key = MidiComposerBackend::normalizeKey(o.value(QStringLiteral("key")).toString());
     int sharps = 0;
@@ -341,27 +352,27 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     if (key == QLatin1String("auto") || keySignature(key, &sharps, &minor)) {
         p.key = key;
     } else {
-        p.warnings << QStringLiteral("key \"%1\" not understood - auto").arg(key);
+        p.warnings << UiText::translate("SongPlan", "key \"%1\" not understood - auto").arg(key);
     }
 
     for (const QJsonValue &v : o.value(QStringLiteral("band")).toArray()) {
         const int program = programOf(v, QStringLiteral("band entry"), &p.warnings);
         if (program < 0) {
-            p.warnings << QStringLiteral("band entry %1 is not a GM program 0-127 - dropped").arg(shown(v));
+            p.warnings << UiText::translate("SongPlan", "band entry %1 is not a GM program 0-127 - dropped").arg(shown(v));
             continue;
         }
         if (p.band.contains(program)) {
-            p.warnings << QStringLiteral("instrument %1 listed twice - once is kept").arg(program);
+            p.warnings << UiText::translate("SongPlan", "instrument %1 listed twice - once is kept").arg(program);
             continue;
         }
         if (p.band.size() >= kMaxBand) {
-            p.warnings << QStringLiteral("more than %1 band instruments - the rest dropped").arg(kMaxBand);
+            p.warnings << UiText::translate("SongPlan", "more than %1 band instruments - the rest dropped").arg(kMaxBand);
             break;
         }
         p.band.append(program);
     }
     if (p.band.isEmpty()) {
-        p.error = QStringLiteral("The plan needs a band: \"band\": [GM program numbers].");
+        p.error = UiText::translate("SongPlan", "The plan needs a band: \"band\": [GM program numbers].");
         return p;
     }
     const QJsonValue leadValue = o.value(QStringLiteral("lead"));
@@ -370,15 +381,15 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
         // judgement - said, whatever the reason)
         const int lead = programOf(leadValue, QStringLiteral("lead"), &p.warnings);
         if (lead < 0) {
-            p.warnings << QStringLiteral("lead %1 is not a GM program 0-127 - no lead").arg(shown(leadValue));
+            p.warnings << UiText::translate("SongPlan", "lead %1 is not a GM program 0-127 - no lead").arg(shown(leadValue));
         } else if (p.band.contains(lead)) {
             p.lead = lead;
         } else if (p.band.size() < kMaxBand) {
             p.band.append(lead);
             p.lead = lead;
-            p.warnings << QStringLiteral("lead %1 was not in the band - added").arg(lead);
+            p.warnings << UiText::translate("SongPlan", "lead %1 was not in the band - added").arg(lead);
         } else {
-            p.warnings << QStringLiteral("lead %1 is not in the full band - no lead").arg(lead);
+            p.warnings << UiText::translate("SongPlan", "lead %1 is not in the full band - no lead").arg(lead);
         }
     }
     const QString kit = o.value(QStringLiteral("drumKit")).toString(QStringLiteral("None")).trimmed();
@@ -391,19 +402,19 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
     }
     if (!kitFound) {
         p.drumKit = QStringLiteral("Standard");
-        p.warnings << QStringLiteral("drum kit \"%1\" not available - Standard").arg(kit);
+        p.warnings << UiText::translate("SongPlan", "drum kit \"%1\" not available - Standard").arg(kit);
     }
     p.model = o.value(QStringLiteral("model")).toString().trimmed();
 
     const QJsonArray sections = o.value(QStringLiteral("sections")).toArray();
     if (sections.isEmpty()) {
-        p.error = QStringLiteral("The plan has no sections.");
+        p.error = UiText::translate("SongPlan", "The plan has no sections.");
         return p;
     }
     QStringList names;
     for (int i = 0; i < sections.size(); ++i) {
         if (p.sections.size() >= kMaxSections) {
-            p.warnings << QStringLiteral("more than %1 sections - the rest dropped").arg(kMaxSections);
+            p.warnings << UiText::translate("SongPlan", "more than %1 sections - the rest dropped").arg(kMaxSections);
             break;
         }
         const QJsonObject so = sections.at(i).toObject();
@@ -427,7 +438,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
             s.source = Source::Vary;
         } else {
             if (source != QLatin1String("compose")) {
-                p.warnings << QStringLiteral("%1: source \"%2\" unknown - compose").arg(s.name, source);
+                p.warnings << UiText::translate("SongPlan", "%1: source \"%2\" unknown - compose").arg(s.name).arg(source);
             }
             s.source = Source::Compose;
         }
@@ -441,7 +452,7 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
                     s.instruments.append(program);
                 }
             } else {
-                p.warnings << QStringLiteral("%1: instrument %2 is not in the band - dropped").arg(s.name, shown(v));
+                p.warnings << UiText::translate("SongPlan", "%1: instrument %2 is not in the band - dropped").arg(s.name).arg(shown(v));
             }
         }
         s.drums = readBool(so.value(QStringLiteral("drums")), p.hasDrums(), QStringLiteral("%1: drums").arg(s.name),
@@ -483,16 +494,15 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
                 s.keep = clampSaid(readInt(so.value(QStringLiteral("keep")), 2, keepField, &p.warnings), 1,
                                    qMin(earlier->bars, s.bars - 1), keepField, &p.warnings);
             } else {
-                p.warnings << QStringLiteral("%1 %2 \"%3\", which is no earlier section - continue")
-                                  .arg(s.name, s.source == Source::Repeat ? QStringLiteral("repeats")
-                                                                          : QStringLiteral("varies"),
-                                       of);
+                p.warnings << (s.source == Source::Repeat
+                                   ? UiText::translate("SongPlan", "%1 repeats \"%2\", which is no earlier section - continue")
+                                   : UiText::translate("SongPlan", "%1 varies \"%2\", which is no earlier section - continue"))
+                                  .arg(s.name).arg(of);
                 s.source = Source::Continue;
             }
         }
         if (p.sections.isEmpty() && s.source != Source::Compose) {
-            p.warnings << QStringLiteral("%1 is the first section - compose (nothing to continue yet)")
-                              .arg(s.name);
+            p.warnings << UiText::translate("SongPlan", "%1 is the first section - compose (nothing to continue yet)").arg(s.name);
             s.source = Source::Compose;
             s.repeatOf.clear();
         }
@@ -510,13 +520,28 @@ SongPlan::Plan SongPlan::parse(const QString &text) {
             p.sections.removeLast();
             ++dropped;
         }
-        p.warnings << QStringLiteral("the plan has %1 bars - at most %2: %3 dropped")
-                          .arg(before).arg(kMaxTotalBars)
-                          .arg(dropped == 1 ? QStringLiteral("the last section")
-                                            : QStringLiteral("the last %1 sections").arg(dropped));
+        p.warnings << UiText::translate("SongPlan", "the plan has %1 bars - at most %2: the last %n section(s) dropped",
+                                        nullptr, dropped)
+                          .arg(before).arg(kMaxTotalBars);
     }
     p.ok = true;
     return p;
+}
+
+QStringList SongPlan::english(const QList<UiText> &texts) {
+    QStringList out;
+    for (const UiText &t : texts) {
+        out << t.english();
+    }
+    return out;
+}
+
+QStringList SongPlan::display(const QList<UiText> &texts) {
+    QStringList out;
+    for (const UiText &t : texts) {
+        out << t.display();
+    }
+    return out;
 }
 
 SongPlan::Plan SongPlan::parsePartial(const QString &text, QStringList *fieldsRead) {
@@ -1053,7 +1078,7 @@ QSet<int> SongPlan::scalePitchClasses(const QString &key) {
 SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const ScoreInput &in) {
     Score s;
     if (!a.ok || a.notes.isEmpty() || in.sectionBars <= 0 || in.ticksPerBar <= 0) {
-        s.reason = QStringLiteral("no notes");
+        s.reason = UiText::translate("SongPlan", "no notes");
         return s;
     }
     const int start = in.sectionStartTick;
@@ -1072,7 +1097,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const QMap<int, QList<GeneratedSplice::NoteInfo>> &byChannel = s.metrics.voices;
     if (byChannel.isEmpty()) {
         s.emptyTailBars = in.sectionBars;
-        s.reason = QStringLiteral("no notes for the section's instruments");
+        s.reason = UiText::translate("SongPlan", "no notes for the section's instruments");
         return s;
     }
     // A bar counts as covered when a pitched note sounds in it (a held chord
@@ -1131,28 +1156,32 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     const bool timeKept = drumParts.hats + drumParts.cymbals >= 4;
     const double beat = 0.4 * (hasKick ? 1.0 : 0.0) + 0.3 * (hasSnare ? 1.0 : 0.0) + 0.3 * (timeKept ? 1.0 : 0.0);
     const double drums = in.wantDrums ? (drumsPresent ? beat : 0.0) : (drumsPresent ? 0.5 : 1.0);
-    QString drumsText = QStringLiteral("no");
+    UiText drumsText = UiText::translate("SongPlan", "drums no");
     if (drumsPresent) {
-        QStringList missing;
-        if (!hasKick) missing << QStringLiteral("no kick");
-        if (!hasSnare) missing << QStringLiteral("no snare");
-        if (!timeKept) missing << QStringLiteral("no hats/cymbals");
-        drumsText = missing.isEmpty() ? QStringLiteral("yes") : missing.join(QStringLiteral(", "));
+        UiText missing;
+        //: one thing the drums of a variant lack; these items form the list in "drums %1"
+        if (!hasKick) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no kick"));
+        if (!hasSnare) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no snare"));
+        if (!timeKept) missing = UiTextJoin::listed(missing, UiText::translate("SongPlan", "no hats/cymbals"));
+        drumsText = missing.isEmpty()
+            ? UiText::translate("SongPlan", "drums yes")
+            : UiText::translate("SongPlan", "drums %1", "what the drums of a variant lack: a list").arg(missing);
     }
 
     // independent voices: an instrument doubling another's line (unison or
     // octaves) adds no line of its own - and costs a performer. The pairs come
     // from the metrics, the same ones the summaries report.
     const double maxDoubling = s.metrics.strongestDoubling.share;
-    QString doublingText;
+    UiText doublingText;
     if (maxDoubling >= 0.5) {
         // (the programs are keyed like the notes: document channels in a continuation)
         auto name = [&a](int ch) {
-            return a.programs.contains(ch) ? MidiFile::gmInstrumentName(a.programs.value(ch))
-                                           : QStringLiteral("channel %1").arg(ch);
+            return a.programs.contains(ch) ? instrumentText(a.programs.value(ch))
+                                           : UiText::translate("SongPlan", "channel %1").arg(ch);
         };
-        doublingText = QStringLiteral("%1 doubles %2 %3%")
-                           .arg(name(s.metrics.strongestDoubling.upper), name(s.metrics.strongestDoubling.lower))
+        doublingText = UiText::translate("SongPlan", "%1 doubles %2 %3%")
+                           .arg(name(s.metrics.strongestDoubling.upper))
+                           .arg(name(s.metrics.strongestDoubling.lower))
                            .arg(int(std::lround(maxDoubling * 100.0)));
     }
     const double independence = maxDoubling >= 0.5 ? 1.0 - maxDoubling : 1.0;
@@ -1189,7 +1218,9 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     double melody = 0.0;
     int leadPitches = 0;          // distinct pitches of the lead's line (the top of a chord)
     bool leadChords = false;      // a requested lead that plays chords
-    QString leadText = leadRequested ? QStringLiteral("lead missing") : QStringLiteral("no lead");
+    //: the requested lead instrument plays nothing; one item of a variant's score summary (the list that starts with "covers %1/%2 bars, %3/%4 instruments")
+    UiText leadText = leadRequested ? UiText::translate("SongPlan", "lead missing")
+                                    : UiText::translate("SongPlan", "no lead");
     if (lead >= 0) {
         const QList<GeneratedSplice::NoteInfo> ln = byChannel.value(lead);
         QSet<int> pitches;
@@ -1226,7 +1257,7 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
         const int loop = GeneratedSplice::loopPeriod(line);
         // the first section is what the rest grows from: stricter there
         const double loopFactor = (loop >= 1 && loop <= 4) ? (in.foundation ? 0.4 : 0.6) : 1.0;
-        const QString loopText = loop >= 1 && loop <= 4 ? QStringLiteral(", loops a %1-note figure").arg(loop) : QString();
+        const bool loops = loop >= 1 && loop <= 4;
         if (leadRequested) {
             // A tune's pitches are those of its line - one per onset, the top of
             // a chord: chord tones counted one by one let block chords pass for
@@ -1247,18 +1278,43 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
             const double leadCoverage = double(leadBars.size()) / double(in.sectionBars);
             const double presence = qMin(1.0, leadCoverage / 0.75);
             melody = (0.45 * mono + 0.25 * variety + 0.15 * reg + 0.15 * density) * loopFactor * presence;
-            const QString presenceText = presence < 1.0
-                ? QStringLiteral(", in %1/%2 bars").arg(leadBars.size()).arg(in.sectionBars) : QString();
-            leadText = leadChords ? QStringLiteral("lead plays chords%1").arg(presenceText)
-                                  : QStringLiteral("lead tune %1% (%2 pitches%3%4)")
-                                        .arg(int(std::lround(melody * 100.0))).arg(leadPitches)
-                                        .arg(loopText, presenceText);
+            const bool partly = presence < 1.0;
+            const int inBars = int(leadBars.size());
+            const int tune = int(std::lround(melody * 100.0));
+            if (leadChords) {
+                leadText = partly ? UiText::translate("SongPlan", "lead plays chords, in %1/%2 bars")
+                                        .arg(inBars).arg(in.sectionBars)
+                                  : UiText::translate("SongPlan", "lead plays chords");
+            } else if (loops && partly) {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es), loops a %2-note figure, in %3/%4 bars)",
+                                             nullptr, leadPitches)
+                               .arg(tune).arg(loop).arg(inBars).arg(in.sectionBars);
+            } else if (loops) {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es), loops a %2-note figure)", nullptr,
+                                             leadPitches)
+                               .arg(tune).arg(loop);
+            } else if (partly) {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es), in %2/%3 bars)", nullptr, leadPitches)
+                               .arg(tune).arg(inBars).arg(in.sectionBars);
+            } else {
+                leadText = UiText::translate("SongPlan", "lead tune %1% (%n pitch(es))", nullptr, leadPitches).arg(tune);
+            }
         } else {
             const double variety = qMin(1.0, double(pitches.size()) / 7.0);
             const double mono = 1.0 - double(overlapping) / n;
             melody = (0.4 * mono + 0.4 * variety + 0.2 * (1.0 - repetition)) * loopFactor;
-            leadText = QStringLiteral("lead %1 pitches%2%3").arg(pitches.size())
-                           .arg(repetition > 0.5 ? QStringLiteral(", repetitive") : QString(), loopText);
+            const int count = int(pitches.size());
+            const bool repetitive = repetition > 0.5;
+            if (repetitive && loops) {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es), repetitive, loops a %1-note figure", nullptr, count)
+                               .arg(loop);
+            } else if (repetitive) {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es), repetitive", nullptr, count);
+            } else if (loops) {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es), loops a %1-note figure", nullptr, count).arg(loop);
+            } else {
+                leadText = UiText::translate("SongPlan", "lead %n pitch(es)", nullptr, count);
+            }
         }
     }
     double scale = 1.0;
@@ -1318,14 +1374,15 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     // the song - each of those is the backing track without a tune this rule
     // is there to keep out. Without a requested lead the busiest channel is
     // judged leniently: an accompaniment riff is no reason to lose.
-    QString thinFoundation;
+    UiText thinFoundation;
     if (in.foundation && leadRequested) {
         if (lead < 0) {
-            thinFoundation = QStringLiteral("first section: the lead is missing");
+            thinFoundation = UiText::translate("SongPlan", "first section: the lead is missing");
         } else if (leadChords) {
-            thinFoundation = QStringLiteral("first section: the lead plays chords");
+            thinFoundation = UiText::translate("SongPlan", "first section: the lead plays chords");
         } else if (leadPitches <= 4) {
-            thinFoundation = QStringLiteral("first section: the lead has only %1 pitches").arg(leadPitches);
+            thinFoundation = UiText::translate("SongPlan", "first section: the lead has only %n pitch(es)", nullptr,
+                                               leadPitches);
         }
     }
     if (!thinFoundation.isEmpty()) {
@@ -1334,24 +1391,29 @@ SongPlan::Score SongPlan::scoreVariant(const GeneratedSplice::Analysis &a, const
     s.coverage = coverage;
     s.coveredBars = int(bars.size());
     s.emptyTailBars = qBound(0, in.sectionBars - 1 - lastCoveredBar, in.sectionBars);
-    s.reason = QStringLiteral("covers %1/%2 bars, %3/%4 instruments")
-                   .arg(bars.size()).arg(in.sectionBars).arg(present).arg(wanted);
+    // a list of whole parts: a language puts them together its own way
+    UiText reason = UiText::translate("SongPlan", "covers %1/%2 bars, %3/%4 instruments")
+                        .arg(int(bars.size())).arg(in.sectionBars).arg(int(present)).arg(int(wanted));
     if (drumsJudged) {
-        s.reason += QStringLiteral(", drums %1").arg(drumsText);
+        reason = UiTextJoin::listed(reason, drumsText);
     }
-    s.reason += QStringLiteral(", %1, %2% in key").arg(leadText, QString::number(int(std::lround(scale * 100.0))));
+    reason = UiTextJoin::listed(reason, leadText);
+    reason = UiTextJoin::listed(reason, UiText::translate("SongPlan", "%1% in key").arg(int(std::lround(scale * 100.0))));
     if (continuity >= 0.0) {
-        s.reason += QStringLiteral(", fits the song %1%").arg(int(std::lround(continuity * 100.0)));
+        reason = UiTextJoin::listed(
+            reason, UiText::translate("SongPlan", "fits the song %1%").arg(int(std::lround(continuity * 100.0))));
     }
     if (maxDoubling >= 0.5) {
-        s.reason += QStringLiteral(", ") + doublingText;
+        reason = UiTextJoin::listed(reason, doublingText);
     }
     if (offGrid >= 0.1) {
-        s.reason += QStringLiteral(", %1% off the grid").arg(int(std::lround(offGrid * 100.0)));
+        reason = UiTextJoin::listed(
+            reason, UiText::translate("SongPlan", "%1% off the grid").arg(int(std::lround(offGrid * 100.0))));
     }
     if (!thinFoundation.isEmpty()) {
-        s.reason += QStringLiteral(", ") + thinFoundation;
+        reason = UiTextJoin::listed(reason, thinFoundation);
     }
+    s.reason = reason;
     return s;
 }
 

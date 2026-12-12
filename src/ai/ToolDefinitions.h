@@ -207,7 +207,8 @@ private:
                                                     const QString &source);
 
     // v2.5.0 (Phase 51): save_document, save_document_as, new_document,
-    // open_document, close_document. Window-level like the cross-tab tools;
+    // open_document, close_document; clone_document (the Clone button's copy
+    // of the bound document). Window-level like the cross-tab tools;
     // the AI gate and the tab plumbing live in MainWindow::ai*Document().
     static QJsonObject execDocumentFileTool(const QString &toolName,
                                             const QJsonObject &args,

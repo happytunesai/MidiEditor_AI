@@ -448,7 +448,7 @@ QStringList attachmentNames(const QJsonValue &content, const QHash<QString, QStr
                                     .value(QStringLiteral("url")).toString();
             const QString name = parseDataUrl(url, &mime, &bytes)
                 ? imageNames.value(hashOf(bytes)) : QString();
-            names << (name.isEmpty() ? QStringLiteral("image") : name);
+            names << (name.isEmpty() ? unnamedImageName() : name);
         } else if (type == QLatin1String("file")) {
             names << part.value(QStringLiteral("file")).toObject()
                          .value(QStringLiteral("filename")).toString();
@@ -486,13 +486,8 @@ QJsonValue withoutImageAndFileParts(const QJsonValue &content,
     return text;
 }
 
-bool isContentRefusal(const QString &error) {
-    static const QRegularExpression re(QStringLiteral("HTTP (\\d{3})"));
-    const QRegularExpressionMatch m = re.match(error);
-    if (!m.hasMatch())
-        return false;
-    const int code = m.captured(1).toInt();
-    return code == 400 || code == 413 || code == 415 || code == 422;
+bool isContentRefusal(int httpStatus) {
+    return httpStatus == 400 || httpStatus == 413 || httpStatus == 415 || httpStatus == 422;
 }
 
 int estimateTokens(const QJsonValue &content) {

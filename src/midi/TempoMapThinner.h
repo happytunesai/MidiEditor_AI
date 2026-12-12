@@ -72,6 +72,7 @@
  *     IS the original from that point on.
  */
 
+#include "../UiText.h"
 #include <QString>
 #include <QVector>
 
@@ -96,7 +97,7 @@ public:
         double alreadyDriftedMs = 0; ///< worst absolute ms drift the map carried
                                ///< BEFORE this run (0 on the first run and
                                ///< whenever the reference was just reset)
-        QString error;         ///< user-facing reason when !ok
+        UiText error;          ///< the reason when !ok: english() for a tool, display() for a dialog
     };
 
     /** Default ms corridor - inaudible, and small enough that a whole file
@@ -123,7 +124,7 @@ public:
      */
     static Result thin(MidiFile *file, double toleranceMs = kDefaultToleranceMs,
                        bool dryRun = false,
-                       const QString &actionLabel = QString());
+                       const UiText &actionLabel = UiText());
 
     /** Number of tempo events on channel 17 (0 when there is no file). */
     static int tempoEventCount(MidiFile *file);

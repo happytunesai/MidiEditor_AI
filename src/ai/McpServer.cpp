@@ -2,6 +2,8 @@
 #include "../AppPaths.h"
 #include "ToolDefinitions.h"
 #include "EditorContext.h"
+#include "PromptProfileStore.h"
+#include "TaskInstructions.h"
 
 #ifdef MIDIEDITOR_COLLAB_ENABLED
 #include "../collab/LanLiveSession.h"
@@ -389,8 +391,12 @@ void McpServer::processHttpRequest(QTcpSocket *socket, const HttpRequest &req) {
         QJsonParseError parseErr;
         QJsonDocument doc = QJsonDocument::fromJson(req.body, &parseErr);
         if (parseErr.error != QJsonParseError::NoError || !doc.isObject()) {
-            QJsonObject err = makeJsonRpcError(QJsonValue::Null, JSONRPC_PARSE_ERROR,
-                                               "Parse error: " + parseErr.errorString());
+            // Own words: QJsonParseError::errorString() speaks the interface
+            // language, and a client gets English.
+            const QString why = parseErr.error != QJsonParseError::NoError
+                ? QStringLiteral("Parse error: invalid JSON at offset %1").arg(parseErr.offset)
+                : QStringLiteral("Parse error: the request body is not a JSON object");
+            QJsonObject err = makeJsonRpcError(QJsonValue::Null, JSONRPC_PARSE_ERROR, why);
             sendJsonResponse(socket, 200, err, QString(), reqOrigin);
             return;
         }
@@ -713,6 +719,12 @@ QJsonObject McpServer::handleInitialize(const QJsonObject &params, Session &sess
     result["protocolVersion"] = QString(MCP_PROTOCOL_VERSION);
     result["serverInfo"] = serverInfo;
     result["capabilities"] = capabilities;
+    // Phase 56: the task the user chose. Only named here - clients cut long
+    // instructions; the text comes with get_task_instructions.
+    const QString instructions =
+        TaskInstructions::mcpInitializeInstructions(PromptProfileStore().chosenTask());
+    if (!instructions.isEmpty())
+        result["instructions"] = instructions;
     return result;
 }
 
@@ -818,8 +830,27 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
         }
     }
 
+    // Phase 56: the standing instructions of the chosen task - text only, so
+    // neither a document nor the right to edit is needed.
+    if (toolName == TaskInstructions::mcpToolName()) {
+        const QJsonObject toolResult =
+            TaskInstructions::mcpToolResult(PromptProfileStore().chosenTask());
+        session.toolCallCount++;
+        emit toolCalled(session.id, session.clientName, toolName, true, QString());
+        QJsonObject result;
+        QJsonArray content;
+        QJsonObject textContent;
+        textContent["type"] = QString("text");
+        textContent["text"] = QString::fromUtf8(
+            QJsonDocument(toolResult).toJson(QJsonDocument::Compact));
+        content.append(textContent);
+        result["content"] = content;
+        return result;
+    }
+
     // The window-level document tools below need no loaded document - opening
-    // or creating one is how a window without one gets it back.
+    // or creating one is how a window without one gets it back. (clone_document
+    // is not one of them: it duplicates the session's bound document.)
     const bool documentWindowTool = toolName == QStringLiteral("new_document")
                                  || toolName == QStringLiteral("open_document")
                                  || toolName == QStringLiteral("close_document")
@@ -887,7 +918,10 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
     // v2.5.0: new_document / open_document / close_document are window-level
     // too - they need no bound document, so they must keep working after the
     // session's own document was closed (close_document on it included).
-    // save_document(_as) acts on the bound document and takes the normal path.
+    // save_document(_as) acts on the bound document and takes the normal path,
+    // and so does clone_document: it duplicates the bound document (or a tab
+    // named by documentIndex), so it needs the bound-file resolution below and
+    // is deliberately NOT one of these window-level tools.
     const bool windowFileTool = toolName == QStringLiteral("new_document")
                              || toolName == QStringLiteral("open_document")
                              || toolName == QStringLiteral("close_document");
@@ -1035,7 +1069,8 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
     // rights on meanwhile would change only its own copy. During a live
     // collaboration session none of them starts.
     if (ToolDefinitions::isAsyncTool(toolName, ToolCaller::Mcp)) {
-        const QString refusal = GeneratorService::instance()->liveSessionRefusal();
+        // (the tool result is English: Phase 54)
+        const QString refusal = GeneratorService::instance()->liveSessionRefusal().english();
         if (!refusal.isEmpty()) {
             session.toolCallCount++; // counts against the rate limit like a call that ran
             emit toolCalled(session.id, session.clientName, toolName, false, refusal);
@@ -1129,6 +1164,13 @@ QJsonObject McpServer::handleToolsCall(const QJsonObject &params, Session &sessi
                                                       ToolCaller::Mcp);
             executed = true;
         }, Qt::BlockingQueuedConnection);
+    }
+
+    // Phase 56: a client that connected before the task was chosen learns of
+    // it here. Only for MCP - the built-in agent has the text in its prompt.
+    if (toolName == QStringLiteral("get_editor_state") && toolResult.contains(QStringLiteral("state"))) {
+        toolResult["state"] = TaskInstructions::withTaskInState(
+            toolResult.value(QStringLiteral("state")).toObject(), PromptProfileStore().chosenTask());
     }
 
     session.toolCallCount++;
@@ -1256,7 +1298,8 @@ QJsonObject McpServer::handleResourcesRead(const QJsonObject &params, Session &s
         content["mimeType"] = QString("application/json");
 
         if (target) {
-            QJsonObject state = EditorContext::captureState(target);
+            QJsonObject state = TaskInstructions::withTaskInState(
+                EditorContext::captureState(target), PromptProfileStore().chosenTask());
             content["text"] = QString::fromUtf8(QJsonDocument(state).toJson(QJsonDocument::Compact));
         } else {
             content["text"] = QString("{}");
@@ -1441,27 +1484,28 @@ void McpServer::connectJobProgress() {
     const QStringList listening{QStringLiteral("transcribe_audio"), QStringLiteral("compare_with_recording")};
     const QStringList generating{QStringLiteral("generate_midi")};
     connect(TranscribeService::instance(), &TranscribeService::statusChanged, this,
-            [this, listening](const QString &text) { _jobs.setProgress(listening, text, -1); });
+            [this, listening](const UiText &text) { _jobs.setProgress(listening, text.english(), -1); });
     connect(TranscribeService::instance(), &TranscribeService::progressChanged, this,
             [this, listening](int percent) { _jobs.setProgress(listening, QString(), percent); });
     connect(GeneratorService::instance(), &GeneratorService::jobStatus, this,
-            [this, generating](int, const QString &text) { _jobs.setProgress(generating, text, -1); });
+            [this, generating](int, const UiText &text) { _jobs.setProgress(generating, text.english(), -1); });
     connect(GeneratorService::instance(), &GeneratorService::jobProgress, this,
             [this, generating](int, int percent) { _jobs.setProgress(generating, QString(), percent); });
     // The Song Builder's lines by their origin: a plan request's lines go to
     // the job of that request, a build's to the job of that build (tags set
     // when the job started) - whoever else plans or builds at the same time.
     SongBuilder *builder = SongBuilder::instance();
-    connect(builder, &SongBuilder::planStatus, this, [this](int requestId, const QString &text) {
-        _jobs.setTaggedProgress(QStringLiteral("plan:%1").arg(requestId), text, -1);
+    // (the progress lines reach the MCP client: English)
+    connect(builder, &SongBuilder::planStatus, this, [this](int requestId, const UiText &text) {
+        _jobs.setTaggedProgress(QStringLiteral("plan:%1").arg(requestId), text.english(), -1);
     });
-    connect(builder, &SongBuilder::status, this, [this, builder](const QString &text) {
+    connect(builder, &SongBuilder::status, this, [this, builder](const UiText &text) {
         if (builder->isRunning()) {
-            _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text, -1);
+            _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text.english(), -1);
         }
     });
-    connect(builder, &SongBuilder::sectionDone, this, [this, builder](int, const QString &text) {
-        _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text, -1);
+    connect(builder, &SongBuilder::sectionDone, this, [this, builder](int, const UiText &text) {
+        _jobs.setTaggedProgress(QStringLiteral("build:%1").arg(builder->lastBuild()), text.english(), -1);
     });
 #endif
 }
@@ -1727,6 +1771,11 @@ QJsonArray McpServer::convertToolSchemas() {
         t["inputSchema"] = schema;
         mcpTools.append(t);
     }
+
+    // Phase 56: MCP's own as well - the built-in agent gets the task's text
+    // with its system prompt. Always listed, so choosing a task does not have
+    // to change the tool list.
+    mcpTools.append(TaskInstructions::mcpToolSchema());
 
     // with them come the tools that report on a job that is still running and
     // stop one (both are answered before the listed-tool check, see

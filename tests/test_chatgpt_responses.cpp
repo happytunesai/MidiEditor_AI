@@ -553,34 +553,47 @@ private slots:
             429, body("subscription_sharing_usage_limit_exceeded"));
         QCOMPARE(i.kind, K::PlanLimit);
         QVERIFY(!i.retriable);
-        QVERIFY(i.userText.startsWith(prefix));
-        QVERIFY(i.userText.contains(QStringLiteral("Manage usage")));
-        QVERIFY(i.userText.contains(QStringLiteral("API key")));
+        QCOMPARE(i.error.kind(), UiErrorKind::PlanError);
+        QVERIFY(i.error.isTerminal());
+        QVERIFY(i.error.message.english().startsWith(prefix));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("Manage usage")));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("API key")));
         // No reset time is ever invented.
-        QVERIFY(!i.userText.contains(QStringLiteral("minute")));
-        QVERIFY(!i.userText.contains(QStringLiteral("hour")));
+        QVERIFY(!i.error.message.english().contains(QStringLiteral("minute")));
+        QVERIFY(!i.error.message.english().contains(QStringLiteral("hour")));
 
         i = ChatGptResponses::classify(503, body("subscription_sharing_usage_unavailable"));
         QCOMPARE(i.kind, K::PlanUnavailable);
         QVERIFY(i.retriable);
         QCOMPARE(i.baseDelayMs, 1000);
-        QVERIFY(!i.userText.startsWith(prefix));
+        QVERIFY(!i.error.message.english().startsWith(prefix));
+        // Reported only after AiClient's own backoff: nothing retries it again.
+        QCOMPARE(i.error.kind(), UiErrorKind::Quota);
+        QCOMPARE(AiErrors::retryKind(i.error), AiRetryKind::None);
 
         i = ChatGptResponses::classify(403, body("subscription_sharing_user_not_eligible"));
         QCOMPARE(i.kind, K::NotEligible);
         QVERIFY(!i.retriable);
-        QVERIFY(i.userText.startsWith(prefix));
+        QCOMPARE(i.error.kind(), UiErrorKind::PlanError);
+        QVERIFY(i.error.message.english().startsWith(prefix));
 
         i = ChatGptResponses::classify(400, body("subscription_sharing_unsupported_capability",
                                                  "input_file"));
         QCOMPARE(i.kind, K::Unsupported);
         QCOMPARE(i.param, QStringLiteral("input_file"));
-        QVERIFY(i.userText.startsWith(prefix));
-        QVERIFY(i.userText.contains(QStringLiteral("input_file")));
-        QVERIFY(i.userText.contains(QStringLiteral("attachment")));
+        QCOMPARE(i.error.kind(), UiErrorKind::PlanError);
+        // A plan error reports no status, so no attachment is taken out for it.
+        QCOMPARE(i.error.httpStatus, 0);
+        QVERIFY(i.error.message.english().startsWith(prefix));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("input_file")));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("attachment")));
+        QVERIFY(i.error.message.display().contains(QStringLiteral("input_file")));
+        QCOMPARE(i.error.message.english(),
+                 prefix + QStringLiteral("not supported for this request: input_file. "
+                                         "Remove the attachment and try again."));
 
         i = ChatGptResponses::classify(400, body("subscription_sharing_unsupported_capability", "model"));
-        QVERIFY(i.userText.contains(QStringLiteral("another model")));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("another model")));
 
         // The same codes mid-stream (status 0, the bare error object).
         QCOMPARE(ChatGptResponses::classify(0, QJsonObject{{QStringLiteral("code"),
@@ -594,42 +607,65 @@ private slots:
 
         ChatGptResponses::ErrorInfo i = ChatGptResponses::classify(401, QJsonObject());
         QCOMPARE(i.kind, K::Unauthorized);
-        QVERIFY(i.userText.startsWith(prefix));
+        QCOMPARE(i.error.kind(), UiErrorKind::PlanError);
+        QVERIFY(i.error.message.english().startsWith(prefix));
 
         i = ChatGptResponses::classify(429, obj("{\"error\":{\"code\":\"rate_limit_exceeded\"}}"));
         QCOMPARE(i.kind, K::RateLimited);
         QVERIFY(i.retriable);
-        QVERIFY(!i.userText.startsWith(prefix));
+        QVERIFY(!i.error.message.english().startsWith(prefix));
+        // A rate limit after AiClient's backoff reports no status: not retried again.
+        QCOMPARE(i.error.kind(), UiErrorKind::Quota);
+        QCOMPARE(i.error.httpStatus, 0);
+        QCOMPARE(AiErrors::retryKind(i.error), AiRetryKind::None);
 
         i = ChatGptResponses::classify(503, QJsonObject());
         QCOMPARE(i.kind, K::Transient);
         QVERIFY(i.retriable);
-        QVERIFY(i.userText.contains(QStringLiteral("HTTP 503")));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("HTTP 503")));
+        QCOMPARE(i.error.kind(), UiErrorKind::HttpStatus);
+        QCOMPARE(i.error.httpStatus, 503);
+        QCOMPARE(AiErrors::retryKind(i.error), AiRetryKind::Network);
 
         for (int s : {500, 502, 504}) {
             i = ChatGptResponses::classify(s, QJsonObject());
             QCOMPARE(i.kind, K::Transient);
+            QCOMPARE(i.error.httpStatus, s);
         }
+        // Mid-stream server_error: worded with HTTP 500, and retried as such.
+        i = ChatGptResponses::classify(0, QJsonObject{{QStringLiteral("code"), QStringLiteral("server_error")}});
+        QCOMPARE(i.kind, K::Transient);
+        QCOMPARE(i.error.httpStatus, 500);
+        QCOMPARE(AiErrors::retryKind(i.error), AiRetryKind::Network);
 
         i = ChatGptResponses::classify(400, obj("{\"error\":{\"message\":\"Unknown model x\",\"code\":\"model_not_found\"}}"));
         QCOMPARE(i.kind, K::Other);
         QVERIFY(!i.retriable);
-        QVERIFY(i.userText.contains(QStringLiteral("Unknown model x")));
-        QVERIFY(!i.userText.startsWith(prefix));
+        QVERIFY(i.error.message.english().contains(QStringLiteral("Unknown model x")));
+        QVERIFY(!i.error.message.english().startsWith(prefix));
+        QCOMPARE(i.error.httpStatus, 400);
+        QCOMPARE(i.error.providerText, QStringLiteral("Unknown model x"));
+        QCOMPARE(AiErrors::retryKind(i.error), AiRetryKind::None);
     }
 
     void classify_redactsTokensInServerText()
     {
         const ChatGptResponses::ErrorInfo i = ChatGptResponses::classify(
             400, obj("{\"error\":{\"message\":\"bad header Bearer eyJhbGciOi.eyJzdWIiOi.c2ln\"}}"));
-        QVERIFY2(!i.userText.contains(QStringLiteral("eyJhbGciOi")), qPrintable(i.userText));
+        QVERIFY2(!i.error.message.english().contains(QStringLiteral("eyJhbGciOi")), qPrintable(i.error.message.english()));
+        QVERIFY(!i.error.message.display().contains(QStringLiteral("eyJhbGciOi")));
+        QVERIFY(!i.error.providerText.contains(QStringLiteral("eyJhbGciOi")));
     }
 
-    void interruptedText_readsAsTransientButNotTerminal()
+    void interruptedError_isTransientButNotTerminal()
     {
-        const QString t = ChatGptResponses::interruptedText();
-        QVERIFY(t.toLower().contains(QStringLiteral("connection")));
-        QVERIFY(!t.startsWith(ChatGptResponses::planErrorPrefix()));
+        const AiError e = ChatGptResponses::interruptedError();
+        QCOMPARE(e.kind(), UiErrorKind::Network);
+        QVERIFY(!e.isTerminal());
+        QCOMPARE(AiErrors::retryKind(e), AiRetryKind::Network);
+        QVERIFY(AiErrors::replayable(e));
+        QVERIFY(e.message.english().toLower().contains(QStringLiteral("connection")));
+        QVERIFY(!e.message.english().startsWith(ChatGptResponses::planErrorPrefix()));
     }
 };
 

@@ -1,0 +1,247 @@
+{
+  "language": "zh_CN",
+  "page": "cursor-time-display.html",
+  "segments": [
+    {
+      "source": "Cursor Time Display - Retro Seven-Segment Clock | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "A retro seven-segment toolbar clock for MidiEditor AI: shows the edit-cursor time, total length, remaining time, BPM, or bar.beat. Left-click cycles the readout, right-click cycles the colour theme.",
+      "translation": "",
+      "context": "meta:description"
+    },
+    {
+      "source": "&nbsp;&nbsp;&middot; Cursor Time Display",
+      "translation": "",
+      "context": "div>a"
+    },
+    {
+      "source": "&larr; Playback",
+      "translation": "",
+      "context": "p>a"
+    },
+    {
+      "source": "&#x1F552; Cursor Time Display",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "The Cursor Time Display is a small retro seven-segment clock you can place on the toolbar. While you edit it shows <em>where the cursor sits in the song</em> as a wall-clock time; during playback it runs like a media player's time readout. A <strong>left-click</strong> cycles what it shows, a <strong>right-click</strong> recolours it.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The retro seven-segment cursor-time clock sitting on the MidiEditor AI toolbar.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The clock on the toolbar.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The clock is a toolbar widget, managed exactly like the <a href=\"editor-and-components.html\">MIDI Visualizer</a>: it ships <strong>enabled by default</strong>, and you add, remove, or reposition it from <b>Settings &rarr; Customize Toolbar</b>. Look for <b>Cursor Time</b> in the action list (View category) and drag it wherever you like, on either toolbar row.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "设置"
+        ],
+        "Customize Toolbar": [
+          "自定义工具栏"
+        ],
+        "Cursor Time": [
+          "光标时间"
+        ]
+      }
+    },
+    {
+      "source": "Settings, Customize Toolbar tab, with the Cursor Time entry in the toolbar action list.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Adding or moving the clock via Settings &rarr; Customize Toolbar.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Readouts - left-click to cycle",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A single left-click steps through five readouts and wraps around, like a digital wristwatch's mode button. A small tag (<code translate=\"yes\">POS</code>, <code translate=\"yes\">LEN</code>, &hellip;) sits beside the digits so the current mode is always clear.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Tag",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Shows",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Example",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "POS",
+      "translation": "",
+      "context": "td>code"
+    },
+    {
+      "source": "Cursor position while idle; the live player time during playback",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "LEN",
+      "translation": "",
+      "context": "td>code"
+    },
+    {
+      "source": "Total length of the song",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "REM",
+      "translation": "",
+      "context": "td>code"
+    },
+    {
+      "source": "Remaining time - counts down during playback",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "BPM",
+      "translation": "",
+      "context": "td>code",
+      "hints": {
+        "BPM": [
+          "BPM"
+        ]
+      }
+    },
+    {
+      "source": "Tempo in effect at the current position (live across tempo changes)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "BAR",
+      "translation": "",
+      "context": "td>code"
+    },
+    {
+      "source": "Musical position: bar.beat plus the time signature",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Times are shown adaptively: <code>MM:SS</code> for anything under an hour, widening to <code>H:MM:SS</code> only when a song crosses the 60-minute mark. During playback the colon blinks once a second for that media-player feel.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Animation of the cursor-time clock cycling through its readouts (POS, LEN, REM, BPM, BAR) and its colour themes.",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Left-click cycles the readout, right-click cycles the colour theme.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Colour themes - right-click to cycle",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A <strong>right-click</strong> on the clock steps through six LED colour palettes, named to echo the app's built-in themes:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Blue</b> - default",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Amber</b> - classic clock-radio LED",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Green</b> - classic calculator LCD",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Sakura</b> - pink, to match the Cherry Blossom theme",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "Sakura": [
+          "樱花"
+        ]
+      }
+    },
+    {
+      "source": "<b>Mono</b> - high-contrast white on black",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Red",
+      "translation": "",
+      "context": "li>b"
+    },
+    {
+      "source": "The <a href=\"#readouts\">animation above</a> cycles through every colour theme as well as the readouts.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<strong>Your choices are remembered</strong> Both the readout mode and the colour theme persist across restarts. Pick a mode and a colour once and they come back exactly the same the next time you launch the app.",
+      "translation": "",
+      "context": "div"
+    },
+    {
+      "source": "<a href=\"playback.html\">Playback</a> - the transport controls the clock follows during playback.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"tempo-conversion.html\">Tempo Conversion</a> - changing the tempo changes what the <code translate=\"yes\">BPM</code> and time readouts show.",
+      "translation": "",
+      "context": "li",
+      "hints": {
+        "BPM": [
+          "BPM"
+        ]
+      }
+    },
+    {
+      "source": "<a href=\"themes.html\">Themes &amp; Appearance</a> - the app-wide themes the clock's colour palettes echo.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"editor-and-components.html\">Editor &amp; Components</a> - the toolbar and the other toolbar widgets (MIDI Visualizer, Voice Gauge).",
+      "translation": "",
+      "context": "li"
+    }
+  ]
+}

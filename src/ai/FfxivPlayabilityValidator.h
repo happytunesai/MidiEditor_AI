@@ -42,6 +42,8 @@
 #include <QList>
 #include <QString>
 
+#include "../UiText.h"
+
 class MidiFile;
 class MidiEvent;
 
@@ -76,7 +78,7 @@ struct FfxivPlayabilityIssue {
     Type type;
     int track = -1;
     int tick = 0;              ///< first tick involved (0 for TrackName)
-    QString details;           ///< human-readable, one line
+    UiText details;            ///< one line: english() for the AI tool and prompt, display() for the dialog
     QList<MidiEvent *> events; ///< offending NoteOn events (may be empty)
 };
 
@@ -119,7 +121,7 @@ constexpr double kTempoMapEventsPerBar = 4.0;
 
 struct FfxivPlayabilityReport {
     bool ok = false;      ///< false only when no file was given
-    QString error;
+    UiText error;  ///< english() for the AI tool, display() for a widget
     QList<FfxivPlayabilityIssue> issues;
     int checkedTracks = 0;
     int checkedNotes = 0;

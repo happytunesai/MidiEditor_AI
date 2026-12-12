@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -121,9 +121,9 @@ Configure your AI connection from <b>Settings &rarr; MidiPilot AI</b>. Select a 
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
 <tr><td><b>Provider profile</b></td><td>Fills provider, base URL, API key and model from a <a href="#provider-profiles">saved endpoint</a>. <b>Save as&hellip;</b> stores the current four fields under a name - it is also how a profile is edited, since it offers the name of the profile on screen. <b>Delete</b> removes the selected profile and is available only while one is selected.</td></tr>
-<tr><td><b>Provider</b></td><td>OpenAI, OpenRouter, Google Gemini, <a href="#claude">Anthropic Claude</a>, Ollama (local), or Custom - and below a separator, every saved <a href="#provider-profiles">provider profile</a> as its own entry, whichever provider it was saved with. <b>Custom</b> is the unsaved, ad-hoc endpoint: picking it loads the custom base URL you last worked with (empty if there is none) rather than keeping the previous entry's URL and key. With <b>OpenAI</b> selected, a <b>Use:</b> row below offers <b>ChatGPT plan</b> or <b>API key</b> - see <a href="#chatgpt-plan">ChatGPT plan</a>.</td></tr>
+<tr><td><b>Provider</b></td><td>OpenAI, OpenRouter, Google Gemini, <a href="#claude">Anthropic Claude</a>, <a href="#huggingface">Hugging Face</a>, Ollama (local), or Custom - and below a separator, every saved <a href="#provider-profiles">provider profile</a> as its own entry, whichever provider it was saved with. <b>Custom</b> is the unsaved, ad-hoc endpoint: picking it loads the custom base URL you last worked with (empty if there is none) rather than keeping the previous entry's URL and key. With <b>OpenAI</b> selected, a <b>Use:</b> row below offers <b>ChatGPT plan</b> or <b>API key</b> - see <a href="#chatgpt-plan">ChatGPT plan</a>.</td></tr>
 <tr><td><b>Base URL</b></td><td>Filled in for you by the provider entry. <b>Ollama (local)</b> and <b>Custom</b> keep it editable so you can point at another host, port or OpenAI-compatible server.</td></tr>
-<tr><td><b>API Key</b></td><td>Your provider API key - get one from <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>, <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google Gemini</a>, or the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>. Not needed for <a href="#ollama">Ollama (local)</a>, and not needed for a <b>Custom</b> base URL that points at this machine: the field then says so instead of showing the <code>sk-&hellip;</code> hint, and the connection counts as configured with the key left empty. With OpenAI set to <b>ChatGPT plan</b>, the Base URL and API Key rows are replaced by the <a href="#chatgpt-plan">ChatGPT account card</a>; your OpenAI API key stays stored and is used again when you switch back to <b>API key</b>.</td></tr>
+<tr><td><b>API Key</b></td><td>Your provider API key - get one from <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer">OpenAI</a>, <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">OpenRouter</a>, <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Google Gemini</a>, the <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Claude Console</a>, or <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">Hugging Face</a> (an access token). Not needed for <a href="#ollama">Ollama (local)</a>, and not needed for a <b>Custom</b> base URL that points at this machine: the field then says so instead of showing the <code>sk-&hellip;</code> hint, and the connection counts as configured with the key left empty. With OpenAI set to <b>ChatGPT plan</b>, the Base URL and API Key rows are replaced by the <a href="#chatgpt-plan">ChatGPT account card</a>; your OpenAI API key stays stored and is used again when you switch back to <b>API key</b>.</td></tr>
 <tr><td><b>Model</b></td><td>Editable dropdown populated from the active provider's cached model list. If no cache exists, MidiPilot falls back to a small built-in starter list.</td></tr>
 <tr><td><b>Refresh Models</b></td><td>Fetches the live provider model list from <code>/models</code>, normalizes provider-specific fields, filters obvious non-chat models, and stores the result in <code>&lt;userdata&gt;/midipilot_models.json</code>.</td></tr>
 <tr><td><b>Manage favourites&hellip;</b></td><td>Pick the models that should stay visible per provider, and per <a href="#provider-profiles">custom provider profile</a>. If no favourites are selected, all cached chat-capable models are shown.</td></tr>
@@ -132,7 +132,8 @@ Configure your AI connection from <b>Settings &rarr; MidiPilot AI</b>. Select a 
 <tr><td><b>Thinking</b></td><td>Enable reasoning for o-series, GPT-5.x and GPT-6 models. These models take no temperature; with tools (Agent Mode) their requests go through OpenAI's Responses API automatically. For Claude, Thinking shows Claude's summarized reasoning live - see <a href="#claude">Claude (Anthropic)</a>.</td></tr>
 <tr><td><b>Reasoning Effort</b></td><td>None / Low / Medium / High / Extra High / Max. <b>Max</b> is accepted by GPT-6 (Astra) and by current Claude models; every other model is sent Extra High instead. GPT-6 has no <b>None</b> level - it runs at Low when None is selected, and so do the Claude models that always think.</td></tr>
 <tr><td><b>Live Streaming</b></td><td>Streams both Simple and Agent responses live (text, reasoning summaries, and tool-call arguments) when the provider supports it. Failed paths automatically fall back to non-streaming for the rest of the session.</td></tr>
-<tr><td><b>Prompt Profiles&hellip;</b></td><td>Open the <a href="#prompt-profiles">Prompt Profiles</a> dialog to attach custom system prompts to specific provider/model combinations.</td></tr>
+<tr><td><b>Prompt Profiles&hellip;</b></td><td>Open the <a href="#prompt-profiles">Prompt Profiles</a> dialog to attach custom system prompts to specific provider/model combinations, or to write a <a href="#tasks">task</a>.</td></tr>
+<tr><td><b>Task</b></td><td>The <a href="#tasks">task</a> MidiPilot and connected MCP clients work by. The same choice is in the input bar of the MidiPilot panel.</td></tr>
 <tr><td><b>Context Range</b></td><td>Measures before/after cursor sent as musical context (0-50)</td></tr>
 <tr><td><b>FFXIV Mode</b></td><td>Enable Bard Performance rule enforcement</td></tr>
 <tr><td><b>Agent Max Steps</b></td><td><b>Limit steps per request</b> - off by default, so the Agent works until the task is done (<b>Stop</b> ends it at any time). Ticked, the field (1-999) sets after how many steps the Agent asks whether to continue.</td></tr>
@@ -186,7 +187,7 @@ If a model fails live streaming but still works without streaming, MidiPilot ret
 <tr><td><b>Google Gemini</b></td><td>generativelanguage.googleapis.com/v1beta/openai</td><td><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer">Get API Key &rarr;</a></td><td>15 RPM, 1M TPM</td></tr>
 <tr><td><b><a href="#claude">Anthropic Claude</a></b></td><td>api.anthropic.com/v1</td><td><a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener noreferrer">Get API Key &rarr;</a></td><td>Monthly API credits with a Claude Max or Team plan</td></tr>
 <tr><td><b>Ollama (local)</b></td><td>localhost:11434/v1</td><td>None - runs on your PC</td><td>Free &amp; unlimited</td></tr>
-<tr><td><b>Hugging Face</b> (via Custom)</td><td>router.huggingface.co/v1</td><td><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">HF token</a> (Inference permission)</td><td>Free monthly credits</td></tr>
+<tr><td><b><a href="#huggingface">Hugging Face</a></b></td><td>router.huggingface.co/v1</td><td><a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">Get access token &rarr;</a> (Inference Providers permission)</td><td>Free monthly credits</td></tr>
 <tr><td><b>Custom</b></td><td>User-specified</td><td>User-specified - none when the URL points at this machine</td><td>Varies</td></tr>
 </table>
 
@@ -398,9 +399,8 @@ messages or any other log, and they are only ever sent to OpenAI.</li>
 <p>
 A provider profile is a named connection: <b>provider</b>, <b>base URL</b>, <b>API key</b> and
 <b>model</b> stored together under a name you choose. Picking a profile sets all four at once, so
-several endpoints can live side by side - a Hugging Face router token and a local OpenAI-compatible
-server, for example, both of which use the <b>Custom</b> provider and would otherwise share a single
-set of fields.
+several endpoints can live side by side - two OpenAI-compatible servers, for example, both of which
+use the <b>Custom</b> provider and would otherwise share a single set of fields.
 </p>
 
 <div class="screenshot-single">
@@ -528,38 +528,47 @@ If Test Connection reports the server can't be reached, make sure Ollama is actu
     write real notes.</li>
 </ul>
 
-<h3 id="huggingface">Hugging Face via the Custom provider</h3>
+<h3 id="huggingface">Hugging Face</h3>
 
 <p>
-The Hugging Face inference router speaks the same protocol as OpenAI, so it plugs straight into
-the <b>Custom</b> provider - no separate integration needed. This gives MidiPilot access to
-open-weight model families such as Llama, Qwen and DeepSeek, hosted by Hugging Face's inference
-partners.
+With one Hugging Face access token MidiPilot can use many open models, such as the Qwen, DeepSeek and
+GLM families and gpt-oss. They run at Hugging Face's inference partners; your account's free monthly
+credits pay for the requests first.
 </p>
 
 <ol>
 <li><b>Create an access token.</b> On <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer">huggingface.co/settings/tokens</a>,
-    create a token with the <b>Inference</b> permission (the "Make calls to Inference Providers"
-    right is what the router checks).</li>
+    create a token and give it the permission <b>Make calls to Inference Providers</b>.</li>
 <li><b>Configure MidiPilot.</b> In <b>Settings &rarr; MidiPilot AI</b>, set <b>Provider</b> to
-    <b>Custom</b>, the <b>Base URL</b> to <code>https://router.huggingface.co/v1</code>, and paste
-    the token as the API key.</li>
-<li><b>Refresh the model list</b> and pick a model. Streaming works like with any other
-    OpenAI-compatible endpoint, and models that support tool calling can be used in Agent mode.</li>
-<li><b>Save it as a <a href="#provider-profiles">provider profile</a></b> if you also use another
-    custom endpoint - <b>Save as&hellip;</b> in the <b>Provider profile</b> row keeps the router URL
-    and token next to the local one instead of replacing it. The profile then has its own entry in
-    the <b>Provider</b> dropdown, its own model list and its own favourites, so switching between
-    the router and a local server is one click in the MidiPilot footer.</li>
+    <b>Hugging Face</b> and paste the token as the API key.</li>
+<li><b>Pick a model.</b> The list is loaded the first time you choose the provider, and the refresh
+    button updates it. It also tells the editor which models can call tools and can be used in Agent
+    mode, how much text each one can read, and which thinking levels it has.</li>
 </ol>
+
+<div class="screenshot-single">
+<a href="screenshots/midipilot-settings_huggingface.png" class="lightbox-link"><img src="screenshots/midipilot-settings_huggingface.png" class="lightbox-thumb" alt="The MidiPilot AI settings with the provider Hugging Face, the base URL of its router, the empty field for the access token and a model of the list" loading="lazy"></a>
+<p class="caption">Settings &rarr; MidiPilot AI with the provider <b>Hugging Face</b>: the access token goes into <b>API Key</b>, the line below it names the permission the token needs.</p>
+</div>
+
+<p>
+Hugging Face chooses which of its partners answers. To influence that, add a suffix to the model name:
+<code>:fastest</code>, or the name of a partner.
+</p>
+
+<p>
+When the credits are used up, or the token lacks the permission, MidiPilot says so in the chat together
+with the page where you can change it.
+</p>
 
 <p>
 The same token can also go with the runs of the <a href="midicreator.html">MidiCreator</a> and the
 <a href="song-plan.html">Song Plan</a> on Hugging Face Spaces, so they count against your own
-account's GPU quota. Which profile lends its token is chosen in
-<a href="#midi-models">Settings &rarr; MIDI Models</a> under <b>Use the token of</b>; with no profile
-chosen the runs are anonymous. Below the <b>Provider profile</b> row, a saved Hugging Face profile
-shows a line that says whether the MIDI models use its token, with a link to that page. A Space is a
+account's GPU quota. Choose the token in
+<a href="#midi-models">Settings &rarr; MIDI Models</a> under <b>Use the token of</b>: the one of the
+<b>Hugging Face</b> provider or of a <a href="#provider-profiles">provider profile</a>. Until you choose
+one, the runs are anonymous. Below the <b>Provider profile</b> row, a line says whether the MIDI models
+use the token, with a link to that page. A Space is a
 program of its author - for this a read-only token is the recommended choice, for example in a
 profile of its own next to the one MidiPilot uses with the <b>Inference</b> permission.
 </p>
@@ -586,7 +595,7 @@ and the Song Plan and Transcribe tabs name the device below their model row - ea
 <table>
 <tr><th>Setting</th><th>Description</th></tr>
 <tr><td><b>midi-composer server</b> / <b>Orpheus server</b></td><td>Where the models that do not end in <b>(native)</b> run. Empty, or <b>Default</b>, means the public Hugging Face Space. A local copy of a Space works the same way; enter its address, for example <code>http://127.0.0.1:7861</code>. A Hugging Face address is always used over <code>https</code>, also when it is typed without <code>https://</code>. Plain <code>http</code> is for a server on this PC; a server on another machine, also in your local network, needs an <code>https</code> address - the page says so below the fields. The generated files are fetched from the server you entered and from nowhere else. With such a model the prompt material - the selection or the bars - is sent to that server; a model running on this PC sends nothing anywhere. While a generation runs, the fields wait for it to finish.</td></tr>
-<tr><td><b>Use the token of</b></td><td>The <a href="#provider-profiles">provider profile</a> whose Hugging Face token goes with the runs on the Spaces, or <b>Nobody (anonymous runs)</b>. The list holds the saved profiles with the base URL <code>https://router.huggingface.co/v1</code> and a token that starts with <code>hf_</code>. The token is sent over <code>https</code> only, to the Spaces set above and to huggingface.co - never to another server. A read-only token is enough. A chosen profile that has no usable token any more stays in the list, marked as such, and the runs are anonymous until it has one again. Renaming the profile on the MidiPilot AI page keeps the choice; deleting it sets the choice back to nobody.</td></tr>
+<tr><td><b>Use the token of</b></td><td>Whose Hugging Face token goes with the runs on the Spaces: the <a href="#huggingface">Hugging Face</a> provider's, that of a <a href="#provider-profiles">provider profile</a>, or <b>Nobody (anonymous runs)</b>. A token entered on the MidiPilot AI page is sent to a Space only after you choose it here. The list holds the Hugging Face provider once it has a token, and the saved profiles whose base URL is a Hugging Face address (for example <code>https://router.huggingface.co/v1</code>) and whose token starts with <code>hf_</code>. The token is sent over <code>https</code> only, to the Spaces set above and to huggingface.co - never to another server. A read-only token is enough. A chosen profile that has no usable token any more stays in the list, marked as such, and the runs are anonymous until it has one again. Renaming the profile on the MidiPilot AI page keeps the choice; deleting it sets the choice back to nobody.</td></tr>
 <tr><td><b>Let MidiPilot and MCP clients use the generator and the transcriber</b></td><td>Adds the generator and transcription tools to MidiPilot's Agent mode and to connected MCP clients, together with a guide on how to steer the models - see <a href="midipilot-tools.html#generator-tools">Generator and transcription tools</a>. Connected MCP clients are told that the tool list changed. Every generation they start on a Space costs GPU quota; transcribing and comparing run on this PC only.</td></tr>
 <tr><td><b>Run local models on the graphics card when one can</b></td><td>The models on this PC run on an NVIDIA graphics card instead of the processor. The line below names the card or what is missing, and while the card cannot run them the models run on the processor. <b>Check again</b> looks again after you installed a driver, the CUDA Toolkit or cuDNN. See <a href="native-models.html#gpu">Processor or graphics card</a>.</td></tr>
 <tr><td><b>Models on this PC</b></td><td>The folder the models are stored in, with <b>Open folder</b>, the runtime the models run on, and <b>Models&hellip;</b>, which opens the <a href="native-models.html">model manager</a>.</td></tr>
@@ -610,6 +619,7 @@ managed separately.
 <table>
 <tr><th>Field</th><th>Description</th></tr>
 <tr><td><b>Name</b></td><td>Free-text label shown in the profile list (e.g. &ldquo;GPT-5.5 Decisive&rdquo;, &ldquo;Claude Strict JSON&rdquo;).</td></tr>
+<tr><td><b>Applies</b></td><td><b>For the chosen models</b> adds the profile on its own whenever one of these models is used. <b>When I choose it as the task</b> makes it a <a href="#tasks">task</a>, which belongs to no model; the fields below that concern models are then hidden.</td></tr>
 <tr><td><b>Model patterns</b></td><td>One or more <code>provider:model</code> entries with optional glob suffix, e.g. <code>openai:gpt-5.5*</code>, <code>openrouter:openai/gpt-5.5*</code>, <code>gemini:gemini-2.5-pro</code>. The first matching profile wins.</td></tr>
 <tr><td><b>System prompt</b></td><td>The prompt text that should be sent for matching models. Markdown is allowed.</td></tr>
 <tr><td><b>Append to default</b></td><td>When checked, the profile is appended to the active mode prompt (Simple/Agent/FFXIV) instead of replacing it - useful for adding small, model-specific guardrails.</td></tr>
@@ -645,13 +655,61 @@ A local model is the most common reason to reach for it - see
 </div>
 
 <p>
-MidiPilot ships with one built-in profile: <b>GPT-5.5 Decisive</b>, bound to <code>openai:gpt-5.5*</code> and <code>openrouter:openai/gpt-5.5*</code>. It nudges the model to commit to a tool call instead of asking clarifying questions, which is a known weak spot of that family. You can edit, duplicate, or disable it like any other profile.
+MidiPilot ships with one built-in profile for models: <b>GPT-5.5 Decisive</b>, bound to <code>openai:gpt-5.5*</code> and <code>openrouter:openai/gpt-5.5*</code>. It nudges the model to commit to a tool call instead of asking clarifying questions, which is a known weak spot of that family. You can edit, duplicate, or disable it like any other profile.
 </p>
 
 <div class="screenshot-single">
 <img src="screenshots/midipilot_promt_profiles.png" alt="Prompt Profiles dialog showing the built-in GPT-5.5 Decisive profile, model patterns, append-to-default toggle, and system prompt editor" width="700">
 <div class="caption">Prompt Profiles dialog with the built-in <b>GPT-5.5 Decisive</b> profile bound to <code>openai:gpt-5.5*</code> and <code>openrouter:openai/gpt-5.5*</code></div>
 </div>
+
+<hr>
+
+<h2 id="tasks">Tasks (Standing Instructions)</h2>
+
+<p>
+A task is a prompt profile for a job that comes up again and again. Write once how the job is done -
+for example how you want a song arranged for your band - then choose the task, and from then on give
+only the request: &ldquo;do this song&rdquo;. The AI knows the rest.
+</p>
+
+<ul>
+<li><b>Writing a task</b> - open <b>Prompt Profiles&hellip;</b>, click <b>Add</b>, set <b>Applies</b> to
+    <b>When I choose it as the task</b>, and write the instructions as the prompt text.</li>
+<li><b>Choosing it</b> - pick it in the task list next to the mode selector of the MidiPilot panel, or
+    under <b>Settings &rarr; MidiPilot AI &rarr; Task</b>. It is one choice for the whole editor, and it
+    applies from your next message. <b>None</b> works without a task.</li>
+<li><b>Letting the AI ask first</b> - the text can tell the AI to ask you something before it starts,
+    such as which instruments or how many players. MidiPilot then answers with the questions only;
+    your reply continues the job.</li>
+<li><b>FFXIV mode</b> - with <b>Turn on FFXIV mode when this task is chosen</b> ticked, choosing the
+    task also turns <a href="midipilot-ffxiv.html#ffxiv-mode">FFXIV mode</a> on. Leaving the task leaves
+    the mode as it is.</li>
+<li><b>Everywhere</b> - a task is added on top of the mode's prompt in Simple, Agent and Creator mode;
+    in Simple and Agent mode it also comes on top of the model's own profile. Connected <a href="mcp-server.html#tasks">MCP clients</a> get the
+    same instructions.</li>
+</ul>
+
+<div class="screenshot-single">
+<a href="screenshots/midipilot_task-profile.png" class="lightbox-link"><img src="screenshots/midipilot_task-profile.png" class="lightbox-thumb" alt="The Prompt Profiles dialog with the built-in task FFXIV Octet selected: Applies is set to When I choose it as the task, the FFXIV mode box is ticked, the instructions are below" loading="lazy"></a>
+<p class="caption">A task in the Prompt Profiles dialog: <b>Applies</b> is set to <b>When I choose it as the task</b>, the instructions are the prompt text.</p>
+</div>
+
+<div class="screenshot-single">
+<img src="screenshots/midipilot_task-list.png" width="520" alt="The input area of the MidiPilot panel with the mode selector set to Simple and the task list next to it set to FFXIV Octet" loading="lazy">
+<p class="caption">The task list next to the mode selector of the MidiPilot panel.</p>
+</div>
+
+<p>
+The built-in task <b>FFXIV Octet</b> arranges the open piece for a bard ensemble of up to eight
+players. It first looks at the piece and proposes a version: what it found, which player takes which
+voices on which instrument, where it works (a new tab with a copy, so the original tab stays open and unchanged) and up
+to three multiple-choice questions where a real choice exists. Reply <b>ok</b>, answer like
+<b>1B 2A</b>, or say what to change - then it works through to the end, checks playability, voice
+load and the saved file, and reports. A request can also name a style, for example &ldquo;make it a
+Viking metal version&rdquo;: melody and harmony stay recognizable, instruments, groove and drums follow
+the style. The task is read-only; <b>Duplicate</b> gives you a copy to change.
+</p>
 
 <hr>
 
@@ -692,7 +750,7 @@ Different MIDI files may need different AI settings. A 16-track orchestral arran
 <h3>What&rsquo;s Saved</h3>
 
 <ul>
-<li><b>Provider</b> - OpenAI, OpenRouter, Gemini, Claude, Ollama (local), or Custom. OpenAI is stored without the <a href="#chatgpt-plan">ChatGPT plan / API key</a> choice: the file keeps whichever you use.</li>
+<li><b>Provider</b> - OpenAI, OpenRouter, Gemini, Claude, Hugging Face, Ollama (local), or Custom. OpenAI is stored without the <a href="#chatgpt-plan">ChatGPT plan / API key</a> choice: the file keeps whichever you use.</li>
 <li><b>Model</b> - e.g., gpt-5.4, gemini-2.5-flash. On the ChatGPT plan the preset's model is used only when your plan offers it.</li>
 <li><b>Provider profile name</b> - the name of the active <a href="#provider-profiles">provider profile</a>, if one is in use. Only the name is stored, never a URL or an API key; a machine that has a profile of that name reconnects to the same endpoint, and every other machine uses the provider and model above.</li>
 <li><b>Mode</b> - Simple or Agent</li>

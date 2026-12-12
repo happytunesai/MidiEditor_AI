@@ -25,6 +25,29 @@
 #include <QTextBrowser>
 #include <QVBoxLayout>
 
+namespace {
+
+// documentLaterFrom of a comparison (TranscribeCheck) is a code that the AI
+// reads as well: decided on as a code, shown through a label of its own -
+// never translated where it is made (Phase 54, D5).
+QString offsetSourceLabel(const QString &from) {
+    if (from == QLatin1String("argument")) {
+        //: where the shift of the document came from: given in the dialog (or by the AI)
+        return TranscribeCheckDialog::tr("argument");
+    }
+    if (from == QLatin1String("the file's marker")) {
+        //: where the shift of the document came from: a marker stored in the MIDI file
+        return TranscribeCheckDialog::tr("the file's marker");
+    }
+    if (from == QLatin1String("estimated from the notes")) {
+        //: where the shift of the document came from
+        return TranscribeCheckDialog::tr("estimated from the notes");
+    }
+    return from;
+}
+
+} // namespace
+
 TranscribeCheckDialog::TranscribeCheckDialog(MainWindow *mainWindow, QWidget *parent)
     : QDialog(parent), _mainWindow(mainWindow) {
     setWindowTitle(tr("Check Against the Recording"));
@@ -71,12 +94,15 @@ void TranscribeCheckDialog::buildUi() {
     auto *scopeRow = new QHBoxLayout();
     _from = new QSpinBox(this);
     _from->setRange(0, 100000);
+    //: the "from" measure field at its lowest value: from the start of the song ("Measures start to end")
     _from->setSpecialValueText(tr("start"));
     _to = new QSpinBox(this);
     _to->setRange(0, 100000);
+    //: the "to" measure field at its lowest value: up to the end of the song ("Measures start to end")
     _to->setSpecialValueText(tr("end"));
     scopeRow->addWidget(new QLabel(tr("Measures"), this));
     scopeRow->addWidget(_from);
+    //: between the two measure fields: "Measures 3 to 8"
     scopeRow->addWidget(new QLabel(tr("to"), this));
     scopeRow->addWidget(_to);
     scopeRow->addStretch(1);
@@ -225,7 +251,7 @@ void TranscribeCheckDialog::updateUi() {
     const bool running = isRunning();
     const bool alive = !_document.isNull();
     QString name;
-    if (alive && _mainWindow) name = _mainWindow->documentShownTitle(_document);
+    if (alive && _mainWindow) name = MainWindow::documentTitleDisplay(_mainWindow->documentShownTitle(_document));
     _documentLabel->setText(alive ? tr("Document: <b>%1</b>").arg(name.toHtmlEscaped())
                                   : tr("<b>The document was closed.</b>"));
     const int readings = _readings->value();
@@ -283,32 +309,34 @@ void TranscribeCheckDialog::start() {
     // the service's progress while the readings are made (nothing comes when they exist)
     TranscribeService *service = TranscribeService::instance();
     _progressConnections << connect(service, &TranscribeService::statusChanged, this,
-                                    [this](const QString &text) { setStatus(text); });
+                                    [this](const UiText &text) { setStatus(text.display()); });
     _progressConnections << connect(service, &TranscribeService::progressChanged, this,
                                     [this](int percent) { _progress->setValue(percent); });
     setStatus(tr("Checking..."));
     _report->clear();
     const QPointer<TranscribeCheckDialog> self(this);
-    _cancel = TranscribeTools::startComparison(comparison, _document, tr("Transcribe"),
-                                               [self](const QJsonObject &result) {
-                                                   if (self) self->finish(result);
+    // (the undo history names the tab: translated there, English for the AI)
+    _cancel = TranscribeTools::startComparison(comparison, _document, UiText::translate("TranscribeCheckDialog", "Transcribe"),
+                                               [self](const QJsonObject &result, const UiText &shown) {
+                                                   if (self) self->finish(result, shown);
                                                });
     updateUi();
 }
 
-void TranscribeCheckDialog::finish(const QJsonObject &result) {
+void TranscribeCheckDialog::finish(const QJsonObject &result, const UiText &shown) {
     _cancel = nullptr;
     for (const QMetaObject::Connection &c : _progressConnections) QObject::disconnect(c);
     _progressConnections.clear();
     _progress->setValue(result.value(QStringLiteral("success")).toBool() ? 100 : 0);
     if (!result.value(QStringLiteral("success")).toBool()) {
-        setStatus(result.value(QStringLiteral("error")).toString(), true);
+        // (the answer's "error" is English, for a tool: the person reads its own text)
+        setStatus(shown.isEmpty() ? result.value(QStringLiteral("error")).toString() : shown.display(), true);
     } else {
         const bool edited = result.value(QStringLiteral("removed")).toInt() + result.value(QStringLiteral("added")).toInt() > 0;
         setStatus(edited ? tr("Done - the clean-up is one undo step (Edit > Undo). The numbers describe the document "
                               "before it.")
                          : tr("Done."));
-        _report->setHtml(reportHtml(result));
+        _report->setHtml(reportHtml(result, shown, _document && _document->path().isEmpty()));
         // the edit-boxes asked for one clean-up: a second click should not repeat it unasked
         if (edited) {
             _remove->setChecked(false);
@@ -326,17 +354,21 @@ void TranscribeCheckDialog::reject() {
     QDialog::reject();
 }
 
-QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
+QString TranscribeCheckDialog::reportHtml(const QJsonObject &r, const UiText &notEdited, bool untitled) {
     const auto esc = [](const QString &s) { return s.toHtmlEscaped(); };
     const QJsonObject doc = r.value(QStringLiteral("document")).toObject();
     const QJsonObject missing = r.value(QStringLiteral("missing")).toObject();
     const int readings = r.value(QStringLiteral("readings")).toInt();
     QString html;
     // one call: a "%3" in a file name would take the next value of a chained arg()
-    html += tr("<p><b>%1</b> checked against <b>%2</b> - %3 reading(s)%4.</p>")
-                .arg(esc(r.value(QStringLiteral("documentName")).toString()),
-                     esc(r.value(QStringLiteral("recording")).toString()), QString::number(readings),
-                     r.value(QStringLiteral("readingsReused")).toBool() ? tr(", used again") : QString());
+    const QString checkedName = esc(untitled ? tr("(untitled)")  // (the answer's word is English, I18N-104)
+                                             : r.value(QStringLiteral("documentName")).toString());
+    const QString recording = esc(r.value(QStringLiteral("recording")).toString());
+    html += r.value(QStringLiteral("readingsReused")).toBool()
+        ? tr("<p><b>%1</b> checked against <b>%2</b> - %n reading(s), used again.</p>", nullptr, int(readings))
+              .arg(checkedName, recording)
+        : tr("<p><b>%1</b> checked against <b>%2</b> - %n reading(s).</p>", nullptr, int(readings))
+              .arg(checkedName, recording);
 
     // the edits first: they are what changed
     if (r.contains(QStringLiteral("removed")) || r.contains(QStringLiteral("added"))) {
@@ -354,8 +386,10 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
             html += tr("<p>%n held note(s) now end where an added note of the same pitch starts.</p>", nullptr,
                        r.value(QStringLiteral("heldNotesEndedAtAnAddedOne")).toInt());
     }
+    // why nothing was changed, in the person's words (the answer's names the tool's parameters)
     if (r.contains(QStringLiteral("notEdited")))
-        html += QStringLiteral("<p><b>%1</b></p>").arg(esc(r.value(QStringLiteral("notEdited")).toString()));
+        html += QStringLiteral("<p><b>%1</b></p>")
+                    .arg(esc(notEdited.isEmpty() ? r.value(QStringLiteral("notEdited")).toString() : notEdited.display()));
 
     html += QStringLiteral("<p>");
     html += tr("Notes in scope: %1 - heard by every reading: %2 - by none: %3")
@@ -371,14 +405,14 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
                       .arg(esc(ids.join(QStringLiteral(", "))));
     }
     html += QStringLiteral("<br>") + tr("Missing (heard, not written): %1").arg(missing.value(QStringLiteral("notes")).toInt());
-    const QString from = r.value(QStringLiteral("documentLaterFrom")).toString();
+    const QString from = r.value(QStringLiteral("documentLaterFrom")).toString(); // a code, see offsetSourceLabel()
     if (from == QLatin1String("unclear")) {
         html += QStringLiteral("<br>") + tr("The document's shift against the recording is unclear: no shift was used. "
                                             "Give it above if you know it.");
     } else if (r.value(QStringLiteral("documentLaterBySeconds")).toDouble() != 0.0) {
         html += QStringLiteral("<br>") + tr("The document is %1 s later than the recording (%2).")
                                              .arg(r.value(QStringLiteral("documentLaterBySeconds")).toDouble())
-                                             .arg(esc(from));
+                                             .arg(esc(offsetSourceLabel(from)));
     }
     if (r.contains(QStringLiteral("snappedTranscription")))
         html += QStringLiteral("<br>") + tr("A snapped transcription: notes on the grid are compared with extra room.");
@@ -411,36 +445,51 @@ QString TranscribeCheckDialog::reportHtml(const QJsonObject &r) {
         }
         html += tr("<p><b>Measures that fit worst:</b> %1</p>").arg(list.join(QStringLiteral(", ")));
     }
-    const auto noteText = [&esc](const QJsonObject &n) {
-        const QString name = n.contains(QStringLiteral("note")) ? n.value(QStringLiteral("note")).toString()
-                                                                : tr("drum %1").arg(n.value(QStringLiteral("pitch")).toInt());
-        return tr("measure %1, %2").arg(n.value(QStringLiteral("measure")).toInt()).arg(esc(name));
+    const auto noteName = [&esc](const QJsonObject &n) {
+        return esc(n.contains(QStringLiteral("note")) ? n.value(QStringLiteral("note")).toString()
+                                                      : tr("drum %1").arg(n.value(QStringLiteral("pitch")).toInt()));
+    };
+    // the notes of a list, put together the way the language does it
+    const auto joined = [](const QStringList &notes) {
+        QString all;
+        for (const QString &note : notes)
+            all = all.isEmpty() ? note : tr("%1; %2", "notes in a list: the ones so far, the next one").arg(all, note);
+        return all;
     };
     const QJsonArray unheard = r.value(QStringLiteral("notesNoReadingHas")).toArray();
     if (!unheard.isEmpty()) {
         QStringList list;
         for (const QJsonValue &v : unheard) {
             const QJsonObject n = v.toObject();
-            list << noteText(n) + tr(" (track %1)").arg(n.value(QStringLiteral("trackIndex")).toInt());
+            list << tr("measure %1, %2 (track %3)")
+                        .arg(n.value(QStringLiteral("measure")).toInt())
+                        .arg(noteName(n))
+                        .arg(n.value(QStringLiteral("trackIndex")).toInt());
         }
-        html += tr("<p><b>Notes no reading has</b> (first ones): %1").arg(list.join(QStringLiteral("; ")));
-        if (r.value(QStringLiteral("notesNoReadingHasNotListed")).toInt() > 0)
-            html += tr(" - and %n more", nullptr, r.value(QStringLiteral("notesNoReadingHasNotListed")).toInt());
-        html += QStringLiteral("</p>");
+        const int more = r.value(QStringLiteral("notesNoReadingHasNotListed")).toInt();
+        html += more > 0 ? tr("<p><b>Notes no reading has</b> (first ones): %1 - and %n more</p>", nullptr, more)
+                               .arg(joined(list))
+                         : tr("<p><b>Notes no reading has</b> (first ones): %1</p>").arg(joined(list));
     }
     const QJsonArray lacking = r.value(QStringLiteral("notesMissing")).toArray();
     if (!lacking.isEmpty()) {
         QStringList list;
         for (const QJsonValue &v : lacking) {
             const QJsonObject n = v.toObject();
-            list << noteText(n) + tr(" (%1, heard by %2)")
-                                      .arg(esc(n.value(QStringLiteral("instrument")).toString()),
-                                           QString::number(n.value(QStringLiteral("heardBy")).toInt()));
+            // an instrument without a name: by its program, in the person's words (I18N-105)
+            const QString instrument = n.contains(QStringLiteral("program"))
+                ? tr("program %1").arg(n.value(QStringLiteral("program")).toInt())
+                : n.value(QStringLiteral("instrument")).toString();
+            list << tr("measure %1, %2 (%3, heard by %4)")
+                        .arg(n.value(QStringLiteral("measure")).toInt())
+                        .arg(noteName(n))
+                        .arg(esc(instrument))
+                        .arg(n.value(QStringLiteral("heardBy")).toInt());
         }
-        html += tr("<p><b>Missing notes</b> (most readings first): %1").arg(list.join(QStringLiteral("; ")));
-        if (r.value(QStringLiteral("notesMissingNotListed")).toInt() > 0)
-            html += tr(" - and %n more", nullptr, r.value(QStringLiteral("notesMissingNotListed")).toInt());
-        html += QStringLiteral("</p>");
+        const int more = r.value(QStringLiteral("notesMissingNotListed")).toInt();
+        html += more > 0 ? tr("<p><b>Missing notes</b> (most readings first): %1 - and %n more</p>", nullptr, more)
+                               .arg(joined(list))
+                         : tr("<p><b>Missing notes</b> (most readings first): %1</p>").arg(joined(list));
     }
     if (readings == 1)
         html += tr("<p>One reading only misses about half of what is played: \"no reading has it\" means little.</p>");

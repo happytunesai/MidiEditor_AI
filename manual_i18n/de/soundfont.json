@@ -1,0 +1,701 @@
+{
+  "language": "de",
+  "page": "soundfont.html",
+  "segments": [
+    {
+      "source": "SoundFonts &amp; FluidSynth - MidiEditor AI Manual",
+      "translation": "SoundFonts &amp; FluidSynth - MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "MidiEditor AI includes a <b>built-in FluidSynth synthesizer</b> so you can play back MIDI files without any external software. FluidSynth renders audio from <b>SoundFont</b> files (.sf2/.sf3) which contain sampled instrument sounds. No drivers, no DAWs, no setup - just open a file and press play.",
+      "translation": "MidiEditor AI enthält einen <b>eingebauten FluidSynth-Synthesizer</b>, sodass du MIDI-Dateien ohne externe Software abspielen kannst. FluidSynth erzeugt Audio aus <b>SoundFont</b>-Dateien (.sf2/.sf3), die gesampelte Instrumentenklänge enthalten. Keine Treiber, keine DAWs, keine Einrichtung - Datei öffnen und auf Abspielen drücken.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Note:</b> The FluidSynth integration is based on upstream work from the <a href=\"https://github.com/Meowchestra/MidiEditor\" target=\"_blank\" rel=\"noopener noreferrer\">Meowchestra/MidiEditor</a> project, extended with FFXIV-specific features in MidiEditor AI.",
+      "translation": "<b>Hinweis:</b> Die FluidSynth-Integration beruht auf der Vorarbeit des Projekts <a href=\"https://github.com/Meowchestra/MidiEditor\" target=\"_blank\" rel=\"noopener noreferrer\">Meowchestra/MidiEditor</a> und wurde in MidiEditor AI um FFXIV-spezifische Funktionen erweitert.",
+      "context": "p"
+    },
+    {
+      "source": "FluidSynth Settings",
+      "translation": "FluidSynth-Einstellungen",
+      "context": "h3"
+    },
+    {
+      "source": "Open <b>MIDI &rarr; Settings&hellip;</b> and select the <b>Midi I/O</b> card. When FluidSynth is available you will see it listed as an output device (<i>FluidSynth (Built-in Synthesizer)</i>) plus a dedicated <b>FluidSynth Settings</b> panel below the I/O lists.",
+      "translation": "Öffne <b>MIDI &rarr; Einstellungen&hellip;</b> und wähle die Seite <b>MIDI-Ein-/Ausgabe</b>. Ist FluidSynth verfügbar, siehst du es als Ausgabegerät aufgeführt (<i>FluidSynth (eingebauter Synthesizer)</i>) und darunter, unterhalb der Ein-/Ausgabelisten, einen eigenen Bereich <b>FluidSynth-Einstellungen</b>.",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "Einstellungen"
+        ],
+        "Midi I/O": [
+          "MIDI-Ein-/Ausgabe"
+        ],
+        "FluidSynth Settings": [
+          "FluidSynth-Einstellungen"
+        ]
+      }
+    },
+    {
+      "source": "FluidSynth settings panel showing SoundFont list, audio driver, sample rate, reverb engine, gain, and FFXIV SoundFont Mode checkbox",
+      "translation": "FluidSynth-Einstellungen mit SoundFont-Liste, Audiotreiber, Samplerate, Hall-Engine, Verstärkung und dem Kontrollkästchen für den FFXIV-SoundFont-Modus",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "SoundFont list",
+      "translation": "SoundFont-Liste",
+      "context": "td>b"
+    },
+    {
+      "source": "Loaded SoundFonts in priority order (top = highest). Use <i>Add&hellip;</i>, <i>Remove</i>, <i>Up</i>, <i>Down</i> to manage.",
+      "translation": "Geladene SoundFonts in Prioritätsreihenfolge (oben = höchste). Verwalte sie mit <i>Hinzufügen&hellip;</i>, <i>Entfernen</i>, <i>Nach oben</i> und <i>Nach unten</i>.",
+      "context": "td"
+    },
+    {
+      "source": "Driver",
+      "translation": "Treiber",
+      "context": "td>b"
+    },
+    {
+      "source": "Audio output driver (DirectSound, WASAPI, etc.).",
+      "translation": "Audio-Ausgabetreiber (DirectSound, WASAPI usw.).",
+      "context": "td"
+    },
+    {
+      "source": "Rate",
+      "translation": "Abtastrate",
+      "context": "td>b"
+    },
+    {
+      "source": "Sample rate in Hz. Higher values sound better but use more CPU.",
+      "translation": "Samplerate in Hz. Höhere Werte klingen besser, brauchen aber mehr CPU.",
+      "context": "td"
+    },
+    {
+      "source": "Reverb Engine",
+      "translation": "Hall-Engine",
+      "context": "td>b"
+    },
+    {
+      "source": "Choose the reverb algorithm (FDN Reverb is recommended).",
+      "translation": "Wähle den Hall-Algorithmus (FDN Reverb wird empfohlen).",
+      "context": "td"
+    },
+    {
+      "source": "Gain",
+      "translation": "Verstärkung",
+      "context": "td>b"
+    },
+    {
+      "source": "Master volume (0.0 - 1.0). Click <i>Reset</i> to restore the default.",
+      "translation": "Gesamtlautstärke (0,0 - 1,0). Mit <i>Zurücksetzen</i> stellst du den Standardwert wieder her.",
+      "context": "td"
+    },
+    {
+      "source": "Reverb / Chorus",
+      "translation": "Hall / Chorus",
+      "context": "td>b"
+    },
+    {
+      "source": "Toggle built-in reverb and chorus effects.",
+      "translation": "Schaltet die eingebauten Hall- und Chorus-Effekte ein oder aus.",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV SoundFont Mode",
+      "translation": "FFXIV-SoundFont-Modus",
+      "context": "td>b, h3",
+      "hints": {
+        "FFXIV SoundFont Mode": [
+          "FFXIV-SoundFont-Modus"
+        ]
+      }
+    },
+    {
+      "source": "Special mode for FFXIV Bard SoundFonts - see <a href=\"#ffxiv-mode\">below</a>.",
+      "translation": "Spezieller Modus für FFXIV-Barden-SoundFonts - siehe <a href=\"#ffxiv-mode\">unten</a>.",
+      "context": "td"
+    },
+    {
+      "source": "Managing SoundFonts",
+      "translation": "SoundFonts verwalten",
+      "context": "h3"
+    },
+    {
+      "source": "SoundFont files are stored in the <code>soundfonts/</code> folder next to the MidiEditor executable. You can add SoundFont files in three ways:",
+      "translation": "SoundFont-Dateien liegen im Ordner <code>soundfonts/</code> neben der MidiEditor-Programmdatei. Du kannst SoundFont-Dateien auf drei Wegen hinzufügen:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Add&hellip;</b> - Browse for any <code>.sf2</code> or <code>.sf3</code> file on your system. It will be copied into the <code>soundfonts/</code> folder automatically.",
+      "translation": "<b>Hinzufügen&hellip;</b> - Suche auf deinem System nach einer beliebigen <code>.sf2</code>- oder <code>.sf3</code>-Datei. Sie wird automatisch in den Ordner <code>soundfonts/</code> kopiert.",
+      "context": "li",
+      "hints": {
+        "Add": [
+          "Hinzufügen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Download Default&hellip;</b> - Opens a curated download dialog with popular SoundFonts ready to install with one click.",
+      "translation": "<b>Standard herunterladen&hellip;</b> - Öffnet einen kuratierten Download-Dialog mit beliebten SoundFonts, die du mit einem Klick installierst.",
+      "context": "li",
+      "hints": {
+        "Download Default": [
+          "Standard herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Manual</b> - Drop <code>.sf2</code>/<code>.sf3</code> files directly into the <code>soundfonts/</code> folder, then restart MidiEditor or re-open settings.",
+      "translation": "<b>Von Hand</b> - Lege <code>.sf2</code>-/<code>.sf3</code>-Dateien direkt in den Ordner <code>soundfonts/</code> und starte MidiEditor neu oder öffne die Einstellungen erneut.",
+      "context": "li",
+      "hints": {
+        "Manual": [
+          "Handbuch"
+        ]
+      }
+    },
+    {
+      "source": "Download Dialog",
+      "translation": "Download-Dialog",
+      "context": "h4"
+    },
+    {
+      "source": "Click <b>Download Default&hellip;</b> to open the built-in SoundFont downloader. It lists curated SoundFonts with name, size, and format. Select one or more entries and click <b>Download Selected</b>. Files are saved to the <code>soundfonts/</code> folder and appear in the SoundFont list immediately.",
+      "translation": "Klicke auf <b>Standard herunterladen&hellip;</b>, um den eingebauten SoundFont-Downloader zu öffnen. Er listet kuratierte SoundFonts mit Name, Größe und Format auf. Wähle einen oder mehrere Einträge und klicke auf <b>Auswahl herunterladen</b>. Die Dateien werden im Ordner <code>soundfonts/</code> gespeichert und erscheinen sofort in der SoundFont-Liste.",
+      "context": "p",
+      "hints": {
+        "Download Default": [
+          "Standard herunterladen"
+        ],
+        "Download Selected": [
+          "Auswahl herunterladen"
+        ]
+      }
+    },
+    {
+      "source": "Download SoundFonts dialog showing FFXIV Bard, GeneralUser GS, and MS Basic v2.0 SoundFonts",
+      "translation": "Dialog „SoundFonts herunterladen“ mit den SoundFonts FFXIV Bard, GeneralUser GS und MS Basic v2.0",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Available SoundFonts in the download dialog:",
+      "translation": "Verfügbare SoundFonts im Download-Dialog:",
+      "context": "p"
+    },
+    {
+      "source": "Name",
+      "translation": "Name",
+      "context": "th"
+    },
+    {
+      "source": "Size",
+      "translation": "Größe",
+      "context": "th"
+    },
+    {
+      "source": "FFXIV Bard SoundFont (C3-C6 Fixed)",
+      "translation": "FFXIV Bard SoundFont (C3-C6 Fixed)",
+      "context": "td"
+    },
+    {
+      "source": "13.2 MB",
+      "translation": "13.2 MB",
+      "context": "td"
+    },
+    {
+      "source": "SF2",
+      "translation": "SF2",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV instrument samples with corrected octave range (C3-C6). Recommended for bard performance.",
+      "translation": "FFXIV-Instrumentensamples mit korrigiertem Oktavbereich (C3-C6). Empfohlen für Barden-Performances.",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV Bard SoundFont (Normal)",
+      "translation": "FFXIV Bard SoundFont (Normal)",
+      "context": "td"
+    },
+    {
+      "source": "FFXIV instrument samples with original range.",
+      "translation": "FFXIV-Instrumentensamples mit dem ursprünglichen Bereich.",
+      "context": "td"
+    },
+    {
+      "source": "Commodore 64 / SID (C64 Mode)",
+      "translation": "Commodore 64 / SID (C64 Mode)",
+      "context": "td"
+    },
+    {
+      "source": "11.4 MB",
+      "translation": "11.4 MB",
+      "context": "td"
+    },
+    {
+      "source": "C64 waveform timbres used by <a href=\"commodore-64.html\">C64 SoundFont Mode</a>. Auto-downloaded the first time you enable that mode.",
+      "translation": "C64-Wellenform-Klangfarben, die der <a href=\"commodore-64.html\">C64-SoundFont-Modus</a> nutzt. Wird beim ersten Aktivieren dieses Modus automatisch heruntergeladen.",
+      "context": "td"
+    },
+    {
+      "source": "GeneralUser GS",
+      "translation": "GeneralUser GS",
+      "context": "td"
+    },
+    {
+      "source": "30.8 MB",
+      "translation": "30.8 MB",
+      "context": "td"
+    },
+    {
+      "source": "High-quality General MIDI / GS SoundFont covering all 128 GM programs.",
+      "translation": "Hochwertiger General-MIDI-/GS-SoundFont, der alle 128 GM-Programme abdeckt.",
+      "context": "td"
+    },
+    {
+      "source": "MS Basic v2.0 (MuseScore 4)",
+      "translation": "MS Basic v2.0 (MuseScore 4)",
+      "context": "td"
+    },
+    {
+      "source": "38 MB",
+      "translation": "38 MB",
+      "context": "td"
+    },
+    {
+      "source": "SF3",
+      "translation": "SF3",
+      "context": "td"
+    },
+    {
+      "source": "Large General MIDI SoundFont from MuseScore. Compressed SF3 format.",
+      "translation": "Großer General-MIDI-SoundFont von MuseScore. Komprimiertes SF3-Format.",
+      "context": "td"
+    },
+    {
+      "source": "Check <b>Show Legacy SoundFonts</b> to reveal older or less common options. Click <b>Find More Online&hellip;</b> to open a web search for additional SoundFonts.",
+      "translation": "Setze den Haken bei <b>Ältere SoundFonts anzeigen</b>, um ältere oder weniger gängige Optionen einzublenden. Mit <b>Mehr online finden&hellip;</b> startest du eine Websuche nach weiteren SoundFonts.",
+      "context": "p",
+      "hints": {
+        "Show Legacy SoundFonts": [
+          "Ältere SoundFonts anzeigen"
+        ],
+        "Find More Online": [
+          "Mehr online finden"
+        ]
+      }
+    },
+    {
+      "source": "SoundFont Priority",
+      "translation": "SoundFont-Priorität",
+      "context": "h3"
+    },
+    {
+      "source": "When multiple SoundFonts are loaded, FluidSynth resolves each program-change request top-to-bottom. The <b>first SoundFont that contains the requested bank/program</b> wins. Use the <i>Up</i> and <i>Down</i> buttons to reorder.",
+      "translation": "Sind mehrere SoundFonts geladen, löst FluidSynth jede Programmwechsel-Anforderung von oben nach unten auf. Es gewinnt der <b>erste SoundFont, der die angeforderte Bank bzw. das angeforderte Programm enthält</b>. Mit den Schaltflächen <i>Nach oben</i> und <i>Nach unten</i> änderst du die Reihenfolge.",
+      "context": "p"
+    },
+    {
+      "source": "Typical stack for FFXIV playback:",
+      "translation": "Typische Zusammenstellung für die FFXIV-Wiedergabe:",
+      "context": "p>b"
+    },
+    {
+      "source": "<code>FF14-c3c6-fixed.sf2</code> - FFXIV instruments (top priority)",
+      "translation": "<code>FF14-c3c6-fixed.sf2</code> - FFXIV-Instrumente (höchste Priorität)",
+      "context": "li"
+    },
+    {
+      "source": "<code>GeneralUser-GS.sf2</code> - fallback for any programs not in the FFXIV font",
+      "translation": "<code>GeneralUser-GS.sf2</code> - Ersatz für alle Programme, die nicht im FFXIV-SoundFont enthalten sind",
+      "context": "li"
+    },
+    {
+      "source": "Enable &amp; Disable SoundFonts",
+      "translation": "SoundFonts aktivieren &amp; deaktivieren",
+      "context": "h3"
+    },
+    {
+      "source": "Each SoundFont in the list has a <b>checkbox</b>. Unchecking a SoundFont <i>disables</i> it - it stays in the list but is not loaded into FluidSynth. This is useful when you want to temporarily mute a SoundFont without removing it from the stack.",
+      "translation": "Jeder SoundFont in der Liste hat ein <b>Kontrollkästchen</b>. Entfernst du den Haken, wird der SoundFont <i>deaktiviert</i> - er bleibt in der Liste, wird aber nicht in FluidSynth geladen. Das ist praktisch, wenn du einen SoundFont vorübergehend stummschalten willst, ohne ihn aus der Zusammenstellung zu entfernen.",
+      "context": "p"
+    },
+    {
+      "source": "SoundFont list with enable/disable checkboxes - one item unchecked",
+      "translation": "SoundFont-Liste mit Kontrollkästchen zum Aktivieren und Deaktivieren - ein Eintrag ohne Haken",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>Checked</b> - SoundFont is active and used for playback and <a href=\"export-audio.html\">audio export</a>.",
+      "translation": "<b>Haken gesetzt</b> - der SoundFont ist aktiv und wird für die Wiedergabe und den <a href=\"export-audio.html\">Audio-Export</a> verwendet.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Unchecked</b> - SoundFont stays in the list but is not loaded. It won&rsquo;t contribute any sounds.",
+      "translation": "<b>Haken entfernt</b> - der SoundFont bleibt in der Liste, wird aber nicht geladen. Er trägt keine Klänge bei.",
+      "context": "li"
+    },
+    {
+      "source": "The enabled/disabled state is <b>saved across sessions</b>. When you restart MidiEditor AI, each SoundFont remembers whether it was checked or unchecked.",
+      "translation": "Der Zustand aktiviert/deaktiviert wird <b>über Sitzungen hinweg gespeichert</b>. Startest du MidiEditor AI neu, merkt sich jeder SoundFont, ob er mit oder ohne Haken war.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV SoundFont Mode Auto-Toggle",
+      "translation": "Automatisches Umschalten des FFXIV-SoundFont-Modus",
+      "context": "h4"
+    },
+    {
+      "source": "SoundFonts with <b>&ldquo;ff14&rdquo;</b> or <b>&ldquo;ffxiv&rdquo;</b> in the filename are recognized as FFXIV Bard SoundFonts. When you check or uncheck such a SoundFont:",
+      "translation": "SoundFonts mit <b>„ff14“</b> oder <b>„ffxiv“</b> im Dateinamen werden als FFXIV-Barden-SoundFonts erkannt. Wenn du bei einem solchen SoundFont den Haken setzt oder entfernst:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Checking</b> an FFXIV SoundFont automatically <b>enables</b> <a href=\"#ffxiv-mode\">FFXIV SoundFont Mode</a>.",
+      "translation": "<b>Haken setzen</b> bei einem FFXIV-SoundFont <b>aktiviert</b> automatisch den <a href=\"#ffxiv-mode\">FFXIV-SoundFont-Modus</a>.",
+      "context": "li",
+      "hints": {
+        "Checking": [
+          "Wird geprüft"
+        ]
+      }
+    },
+    {
+      "source": "<b>Unchecking</b> all FFXIV SoundFonts automatically <b>disables</b> FFXIV SoundFont Mode.",
+      "translation": "<b>Haken entfernen</b> bei allen FFXIV-SoundFonts <b>deaktiviert</b> den FFXIV-SoundFont-Modus automatisch.",
+      "context": "li"
+    },
+    {
+      "source": "This saves you from manually toggling the mode checkbox every time you switch between FFXIV and General MIDI SoundFonts.",
+      "translation": "So musst du das Kontrollkästchen des Modus nicht jedes Mal von Hand umschalten, wenn du zwischen FFXIV- und General-MIDI-SoundFonts wechselst.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV SoundFont Mode - Toolbar Toggle",
+      "translation": "FFXIV-SoundFont-Modus - Schalter in der Symbolleiste",
+      "context": "h4"
+    },
+    {
+      "source": "A dedicated <b>XIV</b> button sits next to the <b>MCP</b> button on the main toolbar and flips <a href=\"#ffxiv-mode\">FFXIV SoundFont Mode</a> on or off without opening the Settings dialog. The icon is highlighted (<img src=\"tools/XIV_on.png\" height=\"20\" alt=\"XIV on\" style=\"vertical-align:middle\"/>) when the mode is active and dimmed (<img src=\"tools/XIV_off.png\" height=\"20\" alt=\"XIV off\" style=\"vertical-align:middle\"/>) when it is off. The button stays in sync with the checkbox under <i>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; FFXIV SoundFont Mode</i> - flipping one updates the other.",
+      "translation": "Eine eigene <b>XIV</b>-Schaltfläche sitzt in der Hauptsymbolleiste neben der Schaltfläche <b>MCP</b> und schaltet den <a href=\"#ffxiv-mode\">FFXIV-SoundFont-Modus</a> ein oder aus, ohne den Einstellungsdialog zu öffnen. Das Symbol ist hervorgehoben (<img src=\"tools/XIV_on.png\" height=\"20\" alt=\"XIV on\" style=\"vertical-align:middle\"/>), wenn der Modus aktiv ist, und abgedunkelt (<img src=\"tools/XIV_off.png\" height=\"20\" alt=\"XIV off\" style=\"vertical-align:middle\"/>), wenn er aus ist. Die Schaltfläche bleibt mit dem Kontrollkästchen unter <i>Einstellungen &rarr; MIDI-Ein-/Ausgabe &rarr; FluidSynth &rarr; FFXIV-SoundFont-Modus</i> synchron - wer eines umschaltet, aktualisiert das andere.",
+      "context": "p"
+    },
+    {
+      "source": "The button can be hidden, re-ordered, or restored to defaults via <i>View &rarr; Customize Toolbar</i> (action id <code>ffxiv_toggle</code>).",
+      "translation": "Die Schaltfläche lässt sich über <i>Ansicht &rarr; Symbolleiste anpassen</i> ausblenden, neu anordnen oder auf die Standardwerte zurücksetzen (Aktions-ID <code>ffxiv_toggle</code>).",
+      "context": "p"
+    },
+    {
+      "source": "Smart Enable Behaviour",
+      "translation": "Intelligentes Aktivieren",
+      "context": "h5"
+    },
+    {
+      "source": "Clicking the button to <b>turn FFXIV SoundFont Mode ON</b> performs a small setup routine so playback always sounds correct afterwards:",
+      "translation": "Wenn du die Schaltfläche anklickst, um den <b>FFXIV-SoundFont-Modus EINZUSCHALTEN</b>, läuft eine kleine Vorbereitung ab, damit die Wiedergabe danach immer richtig klingt:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Snapshot</b> - the currently enabled non-FFXIV SoundFonts are saved to settings (<code>FFXIV/savedEnabledSoundFonts</code>) so they can be restored later.",
+      "translation": "<b>Momentaufnahme</b> - die aktuell aktivierten Nicht-FFXIV-SoundFonts werden in den Einstellungen gespeichert (<code>FFXIV/savedEnabledSoundFonts</code>), damit sie später wiederhergestellt werden können.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Locate the FFXIV SoundFont</b> - first check whether one is already in the FluidSynth stack, then look in the <code>soundfonts/</code> folder next to <code>MidiEditorAI.exe</code>. SoundFonts whose filename contains <code>ff14</code> or <code>ffxiv</code> (case-insensitive) are recognized as FFXIV bard SoundFonts.",
+      "translation": "<b>Den FFXIV-SoundFont finden</b> - zuerst wird geprüft, ob schon einer in der FluidSynth-Zusammenstellung liegt, dann wird im Ordner <code>soundfonts/</code> neben <code>MidiEditorAI.exe</code> gesucht. SoundFonts, deren Dateiname <code>ff14</code> oder <code>ffxiv</code> enthält (ohne Beachtung der Groß-/Kleinschreibung), werden als FFXIV-Barden-SoundFonts erkannt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Auto-download if missing</b> - if no FFXIV SoundFont is found, you are prompted to download one. Choosing <i>Yes</i> opens the <a href=\"#download\">Download SoundFonts</a> dialog; after the download finishes the file is automatically loaded into the engine and selected. Cancelling the download leaves the toggle in the OFF state - no half-configured mode.",
+      "translation": "<b>Automatischer Download, falls keiner da ist</b> - wird kein FFXIV-SoundFont gefunden, wirst du gefragt, ob einer heruntergeladen werden soll. Mit <i>Ja</i> öffnet sich der Dialog <a href=\"#download\">SoundFonts herunterladen</a>; nach dem Download wird die Datei automatisch in die Engine geladen und ausgewählt. Brichst du den Download ab, bleibt der Schalter im Zustand AUS - es gibt keinen halb konfigurierten Modus.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Activate</b> - the FFXIV SoundFont is enabled, all other SoundFonts are temporarily disabled, and FFXIV SoundFont Mode is switched on.",
+      "translation": "<b>Aktivieren</b> - der FFXIV-SoundFont wird aktiviert, alle anderen SoundFonts werden vorübergehend deaktiviert, und der FFXIV-SoundFont-Modus wird eingeschaltet.",
+      "context": "li"
+    },
+    {
+      "source": "Smart Disable / Fallback",
+      "translation": "Intelligentes Deaktivieren / Ersatz",
+      "context": "h5"
+    },
+    {
+      "source": "Clicking the button to <b>turn FFXIV SoundFont Mode OFF</b> restores whatever was active before:",
+      "translation": "Wenn du die Schaltfläche anklickst, um den <b>FFXIV-SoundFont-Modus AUSZUSCHALTEN</b>, wird alles wiederhergestellt, was vorher aktiv war:",
+      "context": "p"
+    },
+    {
+      "source": "All FFXIV SoundFonts in the stack are unchecked.",
+      "translation": "Bei allen FFXIV-SoundFonts in der Zusammenstellung wird der Haken entfernt.",
+      "context": "li"
+    },
+    {
+      "source": "The snapshot taken on enable is restored verbatim - SoundFonts that were unloaded in the meantime are re-loaded so the previous selection is recreated.",
+      "translation": "Die beim Einschalten angelegte Momentaufnahme wird unverändert wiederhergestellt - SoundFonts, die inzwischen entladen wurden, werden neu geladen, damit die frühere Auswahl wieder entsteht.",
+      "context": "li"
+    },
+    {
+      "source": "If the snapshot is empty (e.g. fresh installation, FFXIV was the first SoundFont you ever activated), the first non-FFXIV SoundFont in the stack is enabled as a sane fallback so playback keeps working.",
+      "translation": "Ist die Momentaufnahme leer (z.&nbsp;B. bei einer frischen Installation, wenn FFXIV der erste SoundFont war, den du je aktiviert hast), wird als vernünftiger Ersatz der erste Nicht-FFXIV-SoundFont der Zusammenstellung aktiviert, damit die Wiedergabe weiter funktioniert.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Microsoft GS Wavetable Synth fallback</b> - if the FluidSynth SoundFont stack is completely empty after step&nbsp;3, the active MIDI output is switched to <i>Microsoft GS Wavetable Synth</i> (or whichever <i>Microsoft &hellip; Synth</i> port is available). You'll see a short info dialog noting the switch.",
+      "translation": "<b>Ersatz Microsoft GS Wavetable Synth</b> - ist die FluidSynth-SoundFont-Zusammenstellung nach Schritt&nbsp;3 völlig leer, wird die aktive MIDI-Ausgabe auf <i>Microsoft GS Wavetable Synth</i> (oder einen anderen verfügbaren Port <i>Microsoft &hellip; Synth</i>) umgestellt. Ein kurzer Infodialog weist dich auf den Wechsel hin.",
+      "context": "li"
+    },
+    {
+      "source": "This means you can install MidiEditor AI on a fresh machine, click the <b>XIV</b> button once, accept the download prompt, and be ready to play FFXIV bard files - and clicking the button again returns you to your previous General MIDI setup, or to Microsoft GS as a guaranteed last-resort output.",
+      "translation": "Das heißt: Du kannst MidiEditor AI auf einem frischen Rechner installieren, einmal auf die Schaltfläche <b>XIV</b> klicken, die Download-Frage bestätigen und bist bereit, FFXIV-Barden-Dateien abzuspielen - und ein weiterer Klick bringt dich zurück zu deinem vorherigen General-MIDI-Setup oder, als garantierte letzte Rettung, zu Microsoft GS.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Bard SoundFonts store all instruments in <b>Bank 0</b> with unique program numbers. Standard MIDI files, however, typically spread instruments across different MIDI banks. When <b>FFXIV SoundFont Mode</b> is enabled, MidiEditor AI:",
+      "translation": "FFXIV-Barden-SoundFonts legen alle Instrumente in <b>Bank 0</b> mit eindeutigen Programmnummern ab. Standard-MIDI-Dateien verteilen Instrumente dagegen meist auf verschiedene MIDI-Bänke. Ist der <b>FFXIV-SoundFont-Modus</b> aktiviert, macht MidiEditor AI Folgendes:",
+      "context": "p",
+      "hints": {
+        "FFXIV SoundFont Mode": [
+          "FFXIV-SoundFont-Modus"
+        ]
+      }
+    },
+    {
+      "source": "Forces <b>Bank 0</b> on every channel so all program changes resolve against the FFXIV SoundFont.",
+      "translation": "Erzwingt <b>Bank 0</b> auf jedem Kanal, sodass alle Programmwechsel im FFXIV-SoundFont aufgelöst werden.",
+      "context": "li"
+    },
+    {
+      "source": "Intercepts bank-select CC messages (CC&nbsp;0 and CC&nbsp;32) to prevent them from overriding Bank 0.",
+      "translation": "Fängt Bank-Select-CC-Meldungen (CC&nbsp;0 und CC&nbsp;32) ab, damit sie Bank 0 nicht überschreiben.",
+      "context": "li"
+    },
+    {
+      "source": "Maps <b>percussion tracks</b> (Channel 10) to their correct FFXIV program numbers based on the track name (e.g., &ldquo;Snare Drum&rdquo; &rarr; Program 118, &ldquo;Timpani&rdquo; &rarr; Program 47).",
+      "translation": "Ordnet <b>Schlagzeugspuren</b> (Kanal 10) anhand des Spurnamens den richtigen FFXIV-Programmnummern zu (z.&nbsp;B. „Snare Drum“ &rarr; Programm 118, „Timpani“ &rarr; Programm 47).",
+      "context": "li"
+    },
+    {
+      "source": "This mode only takes effect when FluidSynth is the active output device. It has no effect on external MIDI outputs or on the saved file.",
+      "translation": "Dieser Modus wirkt nur, wenn FluidSynth das aktive Ausgabegerät ist. Auf externe MIDI-Ausgaben und auf die gespeicherte Datei hat er keine Wirkung.",
+      "context": "p"
+    },
+    {
+      "source": "Drum Mapping (Channel 10, Bank 0)",
+      "translation": "Schlagzeugzuordnung (Kanal 10, Bank 0)",
+      "context": "h4"
+    },
+    {
+      "source": "Track Name Contains",
+      "translation": "Spurname enthält",
+      "context": "th"
+    },
+    {
+      "source": "Program",
+      "translation": "Programm",
+      "context": "th"
+    },
+    {
+      "source": "Timpani",
+      "translation": "Timpani",
+      "context": "td"
+    },
+    {
+      "source": "Tracks whose names do not match any of the above are left unchanged on Channel 10.",
+      "translation": "Spuren, deren Namen zu keinem der obigen passen, bleiben auf Kanal 10 unverändert.",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV SoundFont Equalizer",
+      "translation": "FFXIV-SoundFont-Equalizer",
+      "context": "h3"
+    },
+    {
+      "source": "The <b>FFXIV SoundFont Equalizer</b> is a per-instrument volume mixer for the FFXIV bard SoundFont. It lets you trim each preset (Lute, Harp, Piano, Flute, Trumpet, GM Drum Kit, electric guitars, &hellip;) independently, save your favourite balances as named presets, and audition every change in place without ever stopping playback.",
+      "translation": "Der <b>FFXIV-SoundFont-Equalizer</b> ist ein Lautstärkemixer pro Instrument für den FFXIV-Barden-SoundFont. Damit kannst du jedes Preset (Laute, Harfe, Klavier, Flöte, Trompete, GM-Schlagzeugkit, E-Gitarren, &hellip;) unabhängig abgleichen, deine liebsten Balancen als benannte Presets speichern und jede Änderung an Ort und Stelle anhören, ohne die Wiedergabe je anzuhalten.",
+      "context": "p",
+      "hints": {
+        "FFXIV SoundFont Equalizer": [
+          "FFXIV-SoundFont-Equalizer"
+        ]
+      }
+    },
+    {
+      "source": "FFXIV SoundFont Equalizer dialog with per-instrument gain sliders, mute checkboxes, per-row Preview buttons, master gain and preset selector",
+      "translation": "Dialog „FFXIV-SoundFont-Equalizer“ mit Verstärkungsreglern pro Instrument, Stumm-Kontrollkästchen, Vorschau-Schaltflächen pro Zeile, Gesamtverstärkung und Preset-Auswahl",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The dialog is reachable from two equivalent entry points (both auto-enabled when FFXIV SoundFont Mode is on, disabled otherwise):",
+      "translation": "Der Dialog ist über zwei gleichwertige Einstiegspunkte erreichbar (beide sind automatisch aktiv, wenn der FFXIV-SoundFont-Modus an ist, sonst deaktiviert):",
+      "context": "p"
+    },
+    {
+      "source": "Entry point",
+      "translation": "Einstiegspunkt",
+      "context": "th"
+    },
+    {
+      "source": "Path",
+      "translation": "Pfad",
+      "context": "th"
+    },
+    {
+      "source": "MIDI Settings -> FluidSynth panel showing the Open FFXIV SoundFont Equalizer button",
+      "translation": "Einstellungen, Seite MIDI-Ein-/Ausgabe: FluidSynth-Bereich mit der Schaltfläche „FFXIV-SoundFont-Equalizer öffnen“",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<i>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; <b>Open FFXIV SoundFont Equalizer&hellip;</b></i><br> Best when you are already configuring SoundFonts or audio drivers.",
+      "translation": "<i>Einstellungen &rarr; MIDI-Ein-/Ausgabe &rarr; FluidSynth &rarr; <b>FFXIV-SoundFont-Equalizer öffnen&hellip;</b></i><br> Am besten, wenn du ohnehin SoundFonts oder Audiotreiber konfigurierst.",
+      "context": "td",
+      "hints": {
+        "Open FFXIV SoundFont Equalizer": [
+          "FFXIV-SoundFont-Equalizer öffnen"
+        ]
+      }
+    },
+    {
+      "source": "Tools menu entry FFXIV SoundFont Equalizer...",
+      "translation": "Menüeintrag „FFXIV-SoundFont-Equalizer...“ im Menü „Werkzeuge“",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<i>Tools menu &rarr; <b>FFXIV SoundFont Equalizer&hellip;</b></i><br> One-click access during a normal editing session.",
+      "translation": "<i>Menü „Werkzeuge“ &rarr; <b>FFXIV-SoundFont-Equalizer&hellip;</b></i><br> Direkter Zugriff mit einem Klick während einer normalen Bearbeitungssitzung.",
+      "context": "td",
+      "hints": {
+        "FFXIV SoundFont Equalizer": [
+          "FFXIV-SoundFont-Equalizer"
+        ]
+      }
+    },
+    {
+      "source": "Per-row controls",
+      "translation": "Steuerelemente pro Zeile",
+      "context": "h4"
+    },
+    {
+      "source": "<b>Gain slider (0&nbsp;-&nbsp;200&nbsp;%)</b> + numeric spinbox - the trim applied to every NoteOn for that program. 100&nbsp;% is unity, 50&nbsp;% is -6&nbsp;dB, 200&nbsp;% is +6&nbsp;dB.",
+      "translation": "<b>Verstärkungsregler (0&nbsp;-&nbsp;200&nbsp;%)</b> + numerisches Eingabefeld - der Abgleich, der auf jedes NoteOn dieses Programms angewendet wird. 100&nbsp;% ist Einheitsverstärkung, 50&nbsp;% sind -6&nbsp;dB, 200&nbsp;% sind +6&nbsp;dB.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Mute</b> - drops every NoteOn for that program entirely (FluidSynth receives a fully silent <code>GEN_ATTENUATION</code>).",
+      "translation": "<b>Stumm</b> - verwirft jedes NoteOn dieses Programms vollständig (FluidSynth erhält ein völlig stilles <code>GEN_ATTENUATION</code>).",
+      "context": "li",
+      "hints": {
+        "Mute": [
+          "Stumm"
+        ]
+      }
+    },
+    {
+      "source": "<b>Reset</b> - restore this row to its built-in default value.",
+      "translation": "<b>Zurücksetzen</b> - setzt diese Zeile auf ihren eingebauten Standardwert zurück.",
+      "context": "li",
+      "hints": {
+        "Reset": [
+          "Zurücksetzen"
+        ]
+      }
+    },
+    {
+      "source": "<b>&#9654;&nbsp;Preview</b> - plays a short C-D-E-G arpeggio on a dedicated channel (or kick / snare / hat / crash for the GM Drum Kit row) so you can audition the slider position immediately. The preview always honours the equalizer, even when FFXIV SoundFont Mode is off.",
+      "translation": "<b>&#9654;&nbsp;Vorschau</b> - spielt ein kurzes C-D-E-G-Arpeggio auf einem eigenen Kanal (oder Kick / Snare / Hi-Hat / Crash bei der Zeile des GM-Schlagzeugkits), damit du die Reglerstellung sofort anhören kannst. Die Vorschau berücksichtigt den Equalizer immer, auch wenn der FFXIV-SoundFont-Modus aus ist.",
+      "context": "li"
+    },
+    {
+      "source": "Header &amp; footer",
+      "translation": "Kopf- &amp; Fußbereich",
+      "context": "h4"
+    },
+    {
+      "source": "<b>Preset combo</b> with built-in <i>FFXIV Default</i>, plus <i>Save As&hellip;</i>, <i>Delete</i>, and <i>Reset to Built-in</i>.",
+      "translation": "<b>Preset-Auswahl</b> mit dem eingebauten <i>FFXIV-Standard</i> sowie <i>Speichern unter&hellip;</i>, <i>Löschen</i> und <i>Auf Integriert zurücksetzen</i>.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Master gain</b> slider - multiplied on top of every per-instrument gain (also clamped 0&nbsp;-&nbsp;200&nbsp;%).",
+      "translation": "Regler <b>Gesamtverstärkung</b> - wird zusätzlich auf jede Verstärkung pro Instrument multipliziert (ebenfalls auf 0&nbsp;-&nbsp;200&nbsp;% begrenzt).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Search</b> filter to quickly locate an instrument in long lists.",
+      "translation": "Ein <b>Suchfilter</b>, um ein Instrument in langen Listen schnell zu finden.",
+      "context": "li",
+      "hints": {
+        "Search": [
+          "Suchen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Apply</b> persists the current settings to the active preset. <b>Cancel</b> reverts to the snapshot taken when the dialog opened.",
+      "translation": "<b>Anwenden</b> speichert die aktuellen Einstellungen im aktiven Preset. <b>Abbrechen</b> stellt den Stand wieder her, der beim Öffnen des Dialogs aufgenommen wurde.",
+      "context": "li",
+      "hints": {
+        "Apply": [
+          "Anwenden"
+        ],
+        "Cancel": [
+          "Abbrechen"
+        ]
+      }
+    },
+    {
+      "source": "How it affects playback",
+      "translation": "So wirkt es sich auf die Wiedergabe aus",
+      "context": "h4"
+    },
+    {
+      "source": "The equalizer pushes additive <code>GEN_ATTENUATION</code> into FluidSynth on every <code>mixChanged</code> event - which means moving a slider takes effect on the very next note, both during live playback and during offline audio export (<a href=\"export-audio.html\">File &rarr; Export Audio</a>). A muted row uses a sentinel attenuation past the audible range so silenced presets stay silent in rendered files too.",
+      "translation": "Der Equalizer schiebt bei jedem <code>mixChanged</code>-Ereignis ein additives <code>GEN_ATTENUATION</code> in FluidSynth - das heißt, das Bewegen eines Reglers wirkt schon auf die nächste Note, sowohl bei der Live-Wiedergabe als auch beim Offline-Audio-Export (<a href=\"export-audio.html\">Datei &rarr; Audio exportieren</a>). Eine stummgeschaltete Zeile nutzt eine Sentinel-Dämpfung jenseits des hörbaren Bereichs, damit stummgeschaltete Presets auch in gerenderten Dateien stumm bleiben.",
+      "context": "p"
+    },
+    {
+      "source": "Persistence",
+      "translation": "Speicherung",
+      "context": "h4"
+    },
+    {
+      "source": "Presets are stored under <code>QSettings(\"MidiEditor\",\"NONE\")/FFXIV/equalizerPresets/&lt;name&gt;</code>; the active preset name is saved under <code>FFXIV/equalizerActivePreset</code>. The built-in <i>FFXIV Default</i> preset cannot be overwritten or deleted - <i>Save As&hellip;</i> always creates a new user preset, and deleting the active user preset falls back to <i>FFXIV Default</i>.",
+      "translation": "Presets werden unter <code>QSettings(\"MidiEditor\",\"NONE\")/FFXIV/equalizerPresets/&lt;name&gt;</code> gespeichert; der Name des aktiven Presets liegt unter <code>FFXIV/equalizerActivePreset</code>. Das eingebaute Preset <i>FFXIV-Standard</i> kann weder überschrieben noch gelöscht werden - <i>Speichern unter&hellip;</i> legt immer ein neues Benutzer-Preset an, und wird das aktive Benutzer-Preset gelöscht, fällt die Auswahl auf <i>FFXIV-Standard</i> zurück.",
+      "context": "p"
+    },
+    {
+      "source": "<b>No sound?</b> Make sure <i>FluidSynth (Built-in Synthesizer)</i> is checked in Midi output and at least one SoundFont is loaded.",
+      "translation": "<b>Kein Ton?</b> Stelle sicher, dass <i>FluidSynth (eingebauter Synthesizer)</i> in der MIDI-Ausgabe angehakt ist und mindestens ein SoundFont geladen ist.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Wrong instruments?</b> Reorder SoundFonts so the desired one is on top. Check if FFXIV SoundFont Mode should be enabled or disabled.",
+      "translation": "<b>Falsche Instrumente?</b> Ordne die SoundFonts so, dass der gewünschte oben steht. Prüfe, ob der FFXIV-SoundFont-Modus an- oder ausgeschaltet sein sollte.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Crackling audio?</b> Lower the sample rate or switch the audio driver (e.g., DirectSound &rarr; WASAPI).",
+      "translation": "<b>Knistern im Audio?</b> Senke die Samplerate oder wechsle den Audiotreiber (z.&nbsp;B. DirectSound &rarr; WASAPI).",
+      "context": "li"
+    },
+    {
+      "source": "<b>Too quiet / too loud?</b> Adjust the Gain slider. The default is ~0.52.",
+      "translation": "<b>Zu leise / zu laut?</b> Passe den Regler Verstärkung an. Der Standardwert liegt bei etwa 0,52.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Combined with Fix X|V:</b> Use the <a href=\"ffxiv-channel-fixer.html\">Fix X|V Channel Fixer</a> to set up correct program numbers and channels, then enable FFXIV SoundFont Mode for accurate playback preview.",
+      "translation": "<b>Zusammen mit X|V korrigieren:</b> Nutze die <a href=\"ffxiv-channel-fixer.html\">FFXIV-Kanalkorrektur X|V</a>, um die richtigen Programmnummern und Kanäle einzurichten, und aktiviere dann den FFXIV-SoundFont-Modus für eine genaue Wiedergabevorschau.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Export to audio:</b> Use <a href=\"export-audio.html\">File &rarr; Export Audio</a> (<kbd>Ctrl+Shift+X</kbd>) to render your MIDI to WAV, FLAC, OGG, or MP3 using the current SoundFont stack.",
+      "translation": "<b>Export als Audio:</b> Nutze <a href=\"export-audio.html\">Datei &rarr; Audio exportieren</a> (<kbd>Strg+Umschalt+X</kbd>), um dein MIDI mit der aktuellen SoundFont-Zusammenstellung als WAV, FLAC, OGG oder MP3 zu rendern.",
+      "context": "li"
+    }
+  ]
+}

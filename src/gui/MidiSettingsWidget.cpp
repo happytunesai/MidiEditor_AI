@@ -217,7 +217,7 @@ bool AdditionalMidiSettingsWidget::accept() {
 }
 
 MidiSettingsWidget::MidiSettingsWidget(QWidget *parent)
-    : SettingsWidget("Midi I/O", parent) {
+    : SettingsWidget(tr("Midi I/O"), parent) {
     QGridLayout *layout = new QGridLayout(this);
     setLayout(layout);
 
@@ -316,15 +316,15 @@ MidiSettingsWidget::MidiSettingsWidget(QWidget *parent)
 
     topSettingsRow->addWidget(new QLabel(tr("Rate:"), _fluidSynthSettingsGroup));
     _sampleRateCombo = new QComboBox(_fluidSynthSettingsGroup);
-    _sampleRateCombo->addItems({"22050 Hz", "44100 Hz", "48000 Hz", "96000 Hz"});
-    QString engineRate = QString::number(static_cast<int>(engine->sampleRate())) + " Hz";
-    if (_sampleRateCombo->findText(engineRate) != -1) {
-        _sampleRateCombo->setCurrentText(engineRate);
-    } else {
-        _sampleRateCombo->setCurrentText("44100 Hz");
+    // The rate is the item data; the text is only its label (never parsed back).
+    for (int rate : {22050, 44100, 48000, 96000}) {
+        _sampleRateCombo->addItem(QString::number(rate) + " Hz", rate);
     }
+    const int engineRateIndex = _sampleRateCombo->findData(static_cast<int>(engine->sampleRate()));
+    _sampleRateCombo->setCurrentIndex(engineRateIndex != -1 ? engineRateIndex
+                                                            : _sampleRateCombo->findData(44100));
     topSettingsRow->addWidget(_sampleRateCombo);
-    connect(_sampleRateCombo, SIGNAL(currentTextChanged(QString)), this, SLOT(onSampleRateChanged(QString)));
+    connect(_sampleRateCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(onSampleRateChanged(int)));
 
     topSettingsRow->addWidget(new QLabel(tr("Reverb Engine:"), _fluidSynthSettingsGroup));
     _reverbEngineCombo = new QComboBox(_fluidSynthSettingsGroup);
@@ -513,6 +513,7 @@ void MidiSettingsWidget::reloadInputPorts() {
     foreach(QString name, MidiInput::inputPorts()) {
         QListWidgetItem *item = new QListWidgetItem(name, _inList,
                                                     QListWidgetItem::UserType);
+        item->setData(Qt::UserRole, name); // the port's name is its identity
         item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
 
         if (name == MidiInput::inputPort()) {
@@ -534,8 +535,17 @@ void MidiSettingsWidget::reloadOutputPorts() {
     _outList->clear();
 
     foreach(QString name, MidiOutput::outputPorts()) {
-        QListWidgetItem *item = new QListWidgetItem(name, _outList,
+        // The port's name is its identity (MidiOutput and the stored out_port
+        // setting); the built-in synthesizer shows a translated label.
+        QString label = name;
+#ifdef FLUIDSYNTH_SUPPORT
+        if (name == MidiOutput::FLUIDSYNTH_PORT_NAME) {
+            label = tr("FluidSynth (Built-in Synthesizer)");
+        }
+#endif
+        QListWidgetItem *item = new QListWidgetItem(label, _outList,
                                                     QListWidgetItem::UserType);
+        item->setData(Qt::UserRole, name);
         item->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsUserCheckable);
 
         if (name == MidiOutput::outputPort()) {
@@ -551,7 +561,7 @@ void MidiSettingsWidget::reloadOutputPorts() {
 
 void MidiSettingsWidget::inputChanged(QListWidgetItem *item) {
     if (item->checkState() == Qt::Checked) {
-        MidiInput::setInputPort(item->text());
+        MidiInput::setInputPort(item->data(Qt::UserRole).toString());
 
         reloadInputPorts();
     }
@@ -567,11 +577,12 @@ void MidiSettingsWidget::outputChanged(QListWidgetItem *item) {
         // C64/FFXIV SoundFont helpers take before their setOutputPort() calls.
         C64Mode::stopPlaybackForEngineChange();
 
-        bool success = MidiOutput::setOutputPort(item->text());
+        const QString port = item->data(Qt::UserRole).toString();
+        bool success = MidiOutput::setOutputPort(port);
 
         if (!success) {
 #ifdef FLUIDSYNTH_SUPPORT
-            if (item->text() == MidiOutput::FLUIDSYNTH_PORT_NAME) {
+            if (port == MidiOutput::FLUIDSYNTH_PORT_NAME) {
                 QMessageBox::warning(this, tr("FluidSynth Error"),
                     tr("Failed to initialize FluidSynth.\n\n"
                        "None of the available audio drivers could be loaded.\n"
@@ -718,10 +729,11 @@ void MidiSettingsWidget::onGainReset() {
     _gainSlider->setValue(50); // 0.50 default
 }
 
-void MidiSettingsWidget::onSampleRateChanged(const QString &rate) {
-    QString rateStr = rate;
-    rateStr.remove(" Hz");
-    FluidSynthEngine::instance()->setSampleRate(rateStr.toDouble());
+void MidiSettingsWidget::onSampleRateChanged(int index) {
+    const int rate = _sampleRateCombo->itemData(index).toInt();
+    if (rate > 0) {
+        FluidSynthEngine::instance()->setSampleRate(rate);
+    }
 }
 
 void MidiSettingsWidget::onReverbEngineChanged(int index) {

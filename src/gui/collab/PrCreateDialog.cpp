@@ -9,6 +9,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QDateTime>
+#include <QLocale>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -124,10 +125,9 @@ PrBundle bundleFromAggregate(const QString &userMessage, AggregateResult *outAgg
     return b;
 }
 
+// shown text: units and number format of the interface language
 QString humanByteSize(int bytes) {
-    if (bytes < 1024) return QStringLiteral("%1 B").arg(bytes);
-    double kb = bytes / 1024.0;
-    return QString::number(kb, 'f', 1) + QStringLiteral(" KB");
+    return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
 }
 
 }
@@ -242,12 +242,11 @@ void PrCreateDialog::rebuildSummary() {
     QString sessionPrefix = b.sessionId.left(8);
     QString summary = tr(
         "<b>From session</b> <code>%1…</code> &nbsp; <b>Author:</b> %2<br>"
-        "<b>%3 commits since last share &nbsp;·&nbsp; %4 hunks:</b> "
-        "+%5 added &nbsp; ⋅%6 removed &nbsp; ~%7 modified")
+        "<b>%n commit(s) since last share &nbsp;·&nbsp; %3:</b> "
+        "+%4 added &nbsp; ⋅%5 removed &nbsp; ~%6 modified", nullptr, int(agg.commitCount))
         .arg(sessionPrefix.toHtmlEscaped(),
              b.author.toHtmlEscaped())
-        .arg(agg.commitCount)
-        .arg(b.hunks.size())
+        .arg(tr("%n hunk(s)", "%n commit(s) since last share - %3:", int(b.hunks.size())))
         .arg(totalAdded).arg(totalRemoved).arg(totalModified);
     if (agg.anchorMissing) {
         summary += tr("<br><span style='color: #e0a020;'>⚠ Last-shared anchor not found in history — "
@@ -317,7 +316,9 @@ void PrCreateDialog::onPostWebhook() {
         ->value("Collab/webhookUrl").toString().trimmed();
     if (webhookUrl.isEmpty()) return;
 
-    QString fileLabel = tr("PR (%1 hunks)").arg(b.hunks.size());
+    // Goes into the Discord post (title and attachment name), which is
+    // English like the rest of the embed - not a text of this window.
+    QString fileLabel = QStringLiteral("PR (%1 hunks)").arg(b.hunks.size());
 
     // Replace any prior connection so multi-clicks don't stack lambdas.
     // markCurrentAsShared is deferred until the POST returns success —

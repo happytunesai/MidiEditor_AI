@@ -35,6 +35,8 @@
 #include <QString>
 #include <QVector>
 
+#include "../UiText.h"
+
 class MidiEvent;
 class MidiFile;
 
@@ -42,7 +44,7 @@ namespace GeneratedSplice {
 
 struct Plan {
     bool ok = false;
-    QString error;
+    UiText error;
     QVector<TrackImport::Track> tracks;  ///< one per target channel with new notes
     QHash<MidiEvent *, int> channelOf;   ///< generated note-on -> target channel
     int generatedTpq = 480;

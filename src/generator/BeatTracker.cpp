@@ -80,14 +80,26 @@ std::vector<float> BeatTracker::aggregate(const std::vector<std::vector<float>> 
     return piece;
 }
 
-QString BeatTracker::configError(int nFft, int hop, int mels, int fps, int chunk, int border) {
-    if (hop <= 0) return QStringLiteral("hop must be a positive number");
-    if (nFft < hop) return QStringLiteral("n_fft must be at least the hop");
-    if (mels <= 0) return QStringLiteral("mels must be a positive number");
-    if (fps <= 0) return QStringLiteral("fps must be a positive number");
-    if (border < 0) return QStringLiteral("border_frames must not be negative");
-    if (qint64(chunk) <= 2 * qint64(border)) return QStringLiteral("chunk_frames must be longer than its two borders");
-    return QString();
+UiText BeatTracker::configError(int nFft, int hop, int mels, int fps, int chunk, int border) {
+    // the entries' names are the file's keys and stay as they are
+    //: why a beat tracker's beat_this.json is refused - quoted after a colon; %1 an entry of that file
+    const UiText positive = UiText::translate("BeatTracker", "%1 must be a positive number");
+    if (hop <= 0) return positive.arg(QStringLiteral("hop"));
+    if (nFft < hop) {
+        //: why a beat tracker's beat_this.json is refused - quoted after a colon; %1 an entry of that file (the hop: the entry hop)
+        return UiText::translate("BeatTracker", "%1 must be at least the hop").arg(QStringLiteral("n_fft"));
+    }
+    if (mels <= 0) return positive.arg(QStringLiteral("mels"));
+    if (fps <= 0) return positive.arg(QStringLiteral("fps"));
+    if (border < 0) {
+        //: why a beat tracker's beat_this.json is refused - quoted after a colon; %1 an entry of that file
+        return UiText::translate("BeatTracker", "%1 must not be negative").arg(QStringLiteral("border_frames"));
+    }
+    if (qint64(chunk) <= 2 * qint64(border)) {
+        //: why a beat tracker's beat_this.json is refused - quoted after a colon; %1 an entry of that file
+        return UiText::translate("BeatTracker", "%1 must be longer than its two borders").arg(QStringLiteral("chunk_frames"));
+    }
+    return UiText();
 }
 
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
@@ -98,7 +110,7 @@ struct BeatTracker::Private {
     // never null: a tracker nobody gave one to has its own, which is never asked to stop
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     bool wantedGpu = false;
     bool cuda = false;
     int nFft = 1024;
@@ -113,7 +125,7 @@ struct BeatTracker::Private {
 
 struct BeatTracker::Private {
     QString folder;
-    QString deviceNote;
+    UiText deviceNote;
     std::shared_ptr<OrtShared::Interrupt> stop = std::make_shared<OrtShared::Interrupt>();
 };
 
@@ -150,7 +162,7 @@ bool BeatTracker::usesGpu() const {
 #endif
 }
 
-QString BeatTracker::deviceNote() const {
+UiText BeatTracker::deviceNote() const {
     return d->deviceNote;
 }
 
@@ -162,20 +174,20 @@ void BeatTracker::unload() {
     d->folder.clear();
 }
 
-bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
+bool BeatTracker::load(const QString &dir, UiText *error, bool gpu) {
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     const QString folder = QDir(dir).absolutePath();
     if (d->model && d->folder == folder && d->wantedGpu == gpu) return true;
     if (!isModelFolder(folder)) {
-        *error = QStringLiteral("No beat tracker in \"%1\" (it needs beat_frontend.onnx, beat_model.onnx and "
-                                "beat_this.json).").arg(dir);
+        *error = UiText::translate("BeatTracker", "No beat tracker in \"%1\" (it needs beat_frontend.onnx, "
+                                                  "beat_model.onnx and beat_this.json).").arg(dir);
         return false;
     }
     // Making a session cannot be stopped, and the first use of the runtime checks
     // its files before: a cancel is asked for before each of them.
     const auto cancelled = [this, error]() {
         if (!d->stop->requested()) return false;
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return true;
     };
     if (cancelled()) return false;
@@ -188,7 +200,8 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
                                                                  : QJsonObject();
     if (cfg.value(QStringLiteral("family")).toString() != QLatin1String("beat_this")
         || cfg.value(QStringLiteral("sample_rate")).toInt() != kSampleRate) {
-        *error = QStringLiteral("\"%1\" does not describe a beat-this export for the editor.").arg(configPath(dir));
+        *error = UiText::translate("BeatTracker", "\"%1\" does not describe a beat-this export for the editor.")
+                     .arg(configPath(dir));
         return false;
     }
     // A folder added by hand may hold any numbers: refused here, before the worker
@@ -199,24 +212,26 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
     const int fps = cfg.value(QStringLiteral("fps")).toInt(50);
     const int chunk = cfg.value(QStringLiteral("chunk_frames")).toInt(1500);
     const int border = cfg.value(QStringLiteral("border_frames")).toInt(6);
-    const QString badConfig = configError(nFft, hop, mels, fps, chunk, border);
+    const UiText badConfig = configError(nFft, hop, mels, fps, chunk, border);
     if (!badConfig.isEmpty()) {
-        *error = QStringLiteral("\"%1\" does not describe a beat-this export for the editor: %2.")
-                     .arg(configPath(dir), badConfig);
+        //: %1 the file beat_this.json, %2 what is wrong in it ("hop must be a positive number")
+        *error = UiText::translate("BeatTracker", "\"%1\" does not describe a beat-this export for the editor: %2.")
+                     .arg(configPath(dir))
+                     .arg(badConfig);
         return false;
     }
     unload();
-    d->deviceNote.clear();
+    d->deviceNote = UiText();
     bool cuda = false;
     try {
         auto frontend = OrtShared::makeSession(*env, frontendPath(folder), false, nullptr, nullptr);
         if (cancelled()) return false;
-        QString note;
+        UiText note;
         std::unique_ptr<Ort::Session> model = OrtShared::makeSession(*env, modelPath(folder), gpu, &cuda, &note,
                                                                      [this]() { return d->stop->requested(); });
         if (!model || cancelled()) return false;
         d->deviceNote = note;
-        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "beats: device fallback -" << note;
+        if (!note.isEmpty()) qCInfo(generatorLog).noquote() << "beats: device fallback -" << note.english();
         d->cuda = cuda;
         d->wantedGpu = gpu;
         d->frontend = std::move(frontend);
@@ -231,19 +246,19 @@ bool BeatTracker::load(const QString &dir, QString *error, bool gpu) {
         return true;
     } catch (const std::exception &e) {
         unload();
-        *error = OrtShared::loadError(e, cuda, QStringLiteral("The beat tracker"));
+        *error = OrtShared::loadError(e, cuda, OrtShared::Loaded::BeatTracker);
         return false;
     }
 #else
     Q_UNUSED(dir);
     Q_UNUSED(gpu);
-    *error = QStringLiteral("This build has no ONNX Runtime - tempo detection is not available.");
+    *error = UiText::translate("BeatTracker", "This build has no ONNX Runtime - tempo detection is not available.");
     return false;
 #endif
 }
 
 bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *beats, std::vector<double> *downbeats,
-                        const std::function<bool(double)> &keepGoing, QString *error) {
+                        const std::function<bool(double)> &keepGoing, UiText *error) {
     bool modelFailed = false;
     if (trackOnce(samples, beats, downbeats, keepGoing, error, &modelFailed)) return true;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
@@ -252,16 +267,17 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
     // per minute of audio, so it runs there once more rather than the result
     // losing its tempo, bars and snapping.
     if (!modelFailed || !d->cuda || d->stop->requested()) return false;
-    const QString cardError = *error;
+    const UiText cardError = *error;
     const QString folder = d->folder;
     qCInfo(generatorLog).noquote() << "beats: the graphics card failed during the run, again on the processor -"
-                                   << cardError;
-    QString why;
+                                   << cardError.english();
+    UiText why;
     if (!load(folder, &why, false)) {
         *error = cardError;
         return false;
     }
-    d->deviceNote = QStringLiteral("The graphics card failed during tempo detection - it ran on the processor.");
+    d->deviceNote = UiText::translate("BeatTracker", "The graphics card failed during tempo detection - it ran on the "
+                                                     "processor.");
     return trackOnce(samples, beats, downbeats, keepGoing, error, &modelFailed);
 #else
     return false;
@@ -270,22 +286,22 @@ bool BeatTracker::track(const std::vector<float> &samples, std::vector<double> *
 
 bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<double> *beats,
                             std::vector<double> *downbeats, const std::function<bool(double)> &keepGoing,
-                            QString *error, bool *modelFailed) {
+                            UiText *error, bool *modelFailed) {
     beats->clear();
     downbeats->clear();
     *modelFailed = false;
 #ifdef MIDIEDITOR_NATIVE_GENERATOR
     if (!d->model) {
-        *error = QStringLiteral("No beat tracker loaded.");
+        *error = UiText::translate("BeatTracker", "No beat tracker loaded.");
         return false;
     }
     if (samples.size() < size_t(kSampleRate)) {
-        *error = QStringLiteral("The recording is too short to tell a tempo.");
+        *error = UiText::translate("BeatTracker", "The recording is too short to tell a tempo.");
         return false;
     }
     const std::shared_ptr<OrtShared::Interrupt> stop = d->stop;
     if (stop->requested()) {  // cancelled while the tracker was loading
-        *error = QStringLiteral("Cancelled.");
+        *error = OrtShared::cancelledError();
         return false;
     }
     try {
@@ -327,13 +343,13 @@ bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<doubl
             const auto got = gotInfo.GetShape();
             if (got.size() != 3 || got[0] != 1 || got[1] != b - a || got[2] != mels
                 || gotInfo.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
-                *error = QStringLiteral("The beat tracker's front end returned an unexpected shape.");
+                *error = UiText::translate("BeatTracker", "The beat tracker's front end returned an unexpected shape.");
                 return false;
             }
             std::memcpy(spect.data() + size_t(a) * size_t(mels), out[0].GetTensorData<float>(),
                         size_t(b - a) * size_t(mels) * sizeof(float));
             if (stop->requested() || (keepGoing && !keepGoing(0.1 * double(b) / double(frames)))) {
-                *error = QStringLiteral("Cancelled.");
+                *error = OrtShared::cancelledError();
                 return false;
             }
         }
@@ -360,7 +376,7 @@ bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<doubl
                        && info.GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
             };
             if (out.size() != 2 || !floatsOf(out[0]) || !floatsOf(out[1])) {
-                *error = QStringLiteral("The beat tracker's model returned an unexpected shape.");
+                *error = UiText::translate("BeatTracker", "The beat tracker's model returned an unexpected shape.");
                 return false;
             }
             const float *b = out[0].GetTensorData<float>();
@@ -368,7 +384,7 @@ bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<doubl
             beatChunks.emplace_back(b, b + length);
             downChunks.emplace_back(dn, dn + length);
             if (stop->requested() || (keepGoing && !keepGoing(0.1 + 0.9 * double(i + 1) / double(plan.size())))) {
-                *error = QStringLiteral("Cancelled.");
+                *error = OrtShared::cancelledError();
                 return false;
             }
         }
@@ -378,15 +394,15 @@ bool BeatTracker::trackOnce(const std::vector<float> &samples, std::vector<doubl
     } catch (const std::exception &e) {
         // a run that was ended by the stop request fails with the runtime's own words for it
         *modelFailed = !stop->requested();
-        *error = stop->requested() ? QStringLiteral("Cancelled.")
-                                   : NativeRuntime::runError(QStringLiteral("Tempo detection"), OrtShared::errorText(e),
+        *error = stop->requested() ? OrtShared::cancelledError()
+                                   : NativeRuntime::runError(NativeRuntime::Run::TempoDetection, OrtShared::errorText(e),
                                                              d->cuda);
         return false;
     }
 #else
     Q_UNUSED(samples);
     Q_UNUSED(keepGoing);
-    *error = QStringLiteral("This build has no ONNX Runtime - tempo detection is not available.");
+    *error = UiText::translate("BeatTracker", "This build has no ONNX Runtime - tempo detection is not available.");
     return false;
 #endif
 }

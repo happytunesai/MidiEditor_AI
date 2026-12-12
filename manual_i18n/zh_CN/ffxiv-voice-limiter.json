@@ -1,0 +1,557 @@
+{
+  "language": "zh_CN",
+  "page": "ffxiv-voice-limiter.html",
+  "segments": [
+    {
+      "source": "FFXIV Voice Limiter | MidiEditor AI Manual",
+      "translation": "",
+      "context": "title"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Voice Limiter",
+      "translation": "",
+      "context": "h1"
+    },
+    {
+      "source": "The <b>FFXIV Voice Limiter</b> is a passive analyser plus two visualisers that surface voice-count and note-rate hot-spots in real time so you can see where your arrangement would be silently degraded by the FFXIV Bard Performance audio engine <i>before</i> you ever upload it to the game.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the toolbar gauge <img src=\"screenshots/VoiceLimiter-Gadget.png\" alt=\"Voice Gauge\" style=\"height:1.4em;vertical-align:middle;border:1px solid var(--border);border-radius:4px;\">, the optional voice-load lane under the velocity strip, and the <a href=\"midipilot-tools.html#tools\">MidiPilot</a> <code>analyze_voice_load</code> agent tool. The widgets are hidden when FFXIV SoundFont Mode is off so non-FFXIV users pay zero perf cost.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Voices panel and voice-load lane in the editor",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "FFXIV Voices panel + voice-load lane: live load against the 16-voice ceiling.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Why this exists - the constraints",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "In FFXIV's <i>Performance Mode</i> the in-game audio engine has hard, observable ceilings that silently truncate or drop notes from the player's arrangement. The MIDI looks fine; what comes out of the game does not. Three constraints matter for arranging:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Constraint",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Symptom in-game",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Polyphony / voice ceiling",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>16 active voices total</b>, across the whole ensemble (not per player)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Older notes get cut off; wind / brass becomes inaudible during dense passages.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Note rate",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "<b>&le; 14 notes / second per channel</b>, ~50&nbsp;ms minimum interval (locked-60&nbsp;fps assumption)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Notes beyond the rate are dropped or merged.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "(MIDI 48..84)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Out-of-range notes are auto-transposed by the client.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "No native chords",
+      "translation": "",
+      "context": "td>b"
+    },
+    {
+      "source": "One key press = one note; arpeggiate or use Power Chord instruments",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Different pitches starting on the same tick are rolled as a fast arpeggio; the same pitch stacked twice sounds once and the copy is wasted.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The <a href=\"ffxiv-channel-fixer.html\">FFXIV Channel Fixer</a> sets up channels, programs and velocities, and the <i>Bard accuracy</i> path reproduces the in-game playback behaviour. <a href=\"ffxiv-playability.html\">Check FFXIV Playability</a> is where <b>range</b> and the chord and stacked-note rules get reported, with the offending notes clickable. The Voice Limiter adds <b>predictive feedback</b> on the polyphony ceiling and the note-rate ceiling <i>while you are editing</i>.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Thresholds - relaxed from the documented hard ceiling",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The visualiser uses three colour bands. They are intentionally relaxed compared to the documented 16-voice hard ceiling because empirical in-game testing (and MogNotate observations) shows the engine tolerates short bursts above 16 thanks to release-tail truncation. The analyser still reports the raw count and overflow against the documented&nbsp;16 for the AI tool.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&le; 18 voices - Green",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Comfortable headroom. The game will reliably play every note.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "19 - 23 voices - Yellow",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Borderline. Short bursts usually survive; sustained passages may drop tail notes.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "&ge; 24 voices - Red",
+      "translation": "",
+      "context": "h4"
+    },
+    {
+      "source": "Game will drop notes audibly. Thin out the chord, arpeggiate, or move a voice to a different player.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Measurement",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Documented voice ceiling",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "16 voices total (used as the dashed red line + AI overflow reference)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Note-rate ceiling",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "14 notes / second / channel",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Note-rate sliding window",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "250&nbsp;ms (configurable 100&nbsp;ms - 1000&nbsp;ms)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Yellow-warn threshold",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "13 voices (configurable 1 - 15)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Re-analyse debounce",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "100&nbsp;ms after <code>Protocol::actionFinished</code>",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Live-update cadence (during playback)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "~30&nbsp;Hz, piggybacking on the playback timer",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The toolbar gauge",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A compact ~120&times;25&nbsp;px LED-style widget that sits next to the <a href=\"lyrics.html\">Lyric Visualizer</a> and <a href=\"midi-overview.html\">MIDI Visualizer</a>:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<b>Left readout</b> - <code>N&nbsp;/&nbsp;16</code>, the live voice count at the playhead.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>24-segment LED meter</b> - stereo-style bar that fills green &rarr; yellow &rarr; red as voice count rises. A dedicated tick mark sits at the documented 16-voice ceiling.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Right overflow slot</b> - <code>+0</code> (green) or e.g. <code>+3</code> (red), the count of voices over the documented ceiling at the playhead.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "Tooltip",
+      "translation": "",
+      "context": "li>b"
+    },
+    {
+      "source": "<b>Click</b> - toggles the piano-roll voice-load lane.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Auto-bind</b> - visible only when FFXIV SoundFont Mode is on. Same idiom as the existing <i>X|V</i> toolbar widget.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "FFXIV Voice Limiter toolbar gauge",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The toolbar gauge: <code>N/16</code> readout, 24-LED meter, ceiling tick, overflow slot.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The voice-load lane",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A companion lane to the existing velocity strip, toggled from <b>View &rarr; Show FFXIV Voice Lane</b> (or by clicking the toolbar gauge):",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "View": [
+          "视图"
+        ],
+        "Show FFXIV Voice Lane": [
+          "显示 FFXIV 声部轨道"
+        ]
+      }
+    },
+    {
+      "source": "View menu &rarr; Show FFXIV Voice Lane toggle",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<b>View &rarr; Show FFXIV Voice Lane</b> - the same toggle is fired by clicking the toolbar gauge.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "View": [
+          "视图"
+        ],
+        "Show FFXIV Voice Lane": [
+          "显示 FFXIV 声部轨道"
+        ]
+      }
+    },
+    {
+      "source": "<b>Auto-scaled Y axis</b> - bars rise as voice count rises, sampled per pixel column (or per beat, whichever is finer at the current zoom).",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Soft / red threshold colouring</b> - bars are green &le;&nbsp;18, yellow 19-23, red &ge;&nbsp;24, matching the gauge.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Per-channel rate hot-spot strip</b> - thin red verticals mark any 250&nbsp;ms window that exceeds 14 notes/s on a single channel.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Dashed red ceiling line</b> - drawn on top with a subtle halo and a <b>16</b> label so the documented hard ceiling is always visible no matter what zoom you're at.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<b>Click a column</b> - scrolls / cursors the matrix to that tick, same idiom as the protocol panel's <i>Jump to event</i> entries.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "The analyser engine",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "A headless <code>FfxivVoiceAnalyzer</code> backs all three surfaces (gauge, lane, AI tool). It runs once per file (cached, debounced) and again on every <code>Protocol::actionFinished</code> - so a multi-event paste or agent tool call only triggers one rebuild.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Output",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "What it is",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Sparse <code>(tick, count)</code> snapshots taken at every NoteOn/NoteOff transition across the 16 standard MIDI channels (skips meta channels 16/17/18). Built in a single pass.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Convenience derived from the snapshots, used by the bar-level overlays.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "<code>{ channel, startTick, endTick, notesPerSecond }</code> entries for any 250&nbsp;ms sliding window exceeding 14 notes/s on a single channel.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The overall maximum simultaneous voice count anywhere in the file.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Sample-tail simulation",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "A naive NoteOn..NoteOff window <i>under-reports</i> voice load on plucked instruments (harp, lute, archlute, all guitar variants) because the audible release tail still occupies an engine voice after the OffEvent has already fired. <code>FfxivVoiceLoadCore::sampleTailMs()</code> extends each note's audible window by an estimated release per General-MIDI family and per drum pitch so the visualiser matches what you actually hear in-game (and what MogNotate measures). This is why the gauge can read higher than a quick mental sum of overlapping NoteOns - it's the right answer.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Drum-channel handling",
+      "translation": "",
+      "context": "h3"
+    },
+    {
+      "source": "A kick + snare hit on CH9 <i>is</i> two simultaneous voices in the in-game engine, not one. CH9 is counted exactly like every other channel; no special-casing.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Settings",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; FFXIV Voice Limiter</b>:",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Settings": [
+          "设置"
+        ]
+      }
+    },
+    {
+      "source": "The FFXIV Voice Limiter list in the FluidSynth settings, set to Auto (follow FFXIV Mode)",
+      "translation": "",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The <i>FFXIV Voice Limiter</i> list sits in the FluidSynth settings, below FFXIV SoundFont Mode. On <i>Auto</i> it follows that mode - turn FFXIV SoundFont Mode on and the analyser plus both visualisers come along; turn it off and they go away again.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Choice",
+      "translation": "",
+      "context": "th"
+    },
+    {
+      "source": "Auto (follow FFXIV Mode)",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The default. The voice load is analysed while FFXIV SoundFont Mode is on.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Always On",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The voice load is always analysed, with any SoundFont.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "Always Off",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The voice load is not analysed.",
+      "translation": "",
+      "context": "td"
+    },
+    {
+      "source": "The choice is remembered.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Fixing what the analysis finds",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The limiter is read-only: it shows you <i>where</i> a file is too heavy. The tool that acts on that is <b><a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a></b> - it thins overloaded moments and over-dense passages, always with a dry run and your confirmation first, in a single undo step. It has <a href=\"auto-fit-voice-load.html\">its own page</a>, because it works on any MIDI file and not only in FFXIV mode.",
+      "translation": "",
+      "context": "p",
+      "hints": {
+        "Auto-Fit Voice Load": [
+          "自动适配声部负载"
+        ]
+      }
+    },
+    {
+      "source": "Two things tie it to the limiter. First, the <b>voice-load lane is one of its entry points</b>: right-click an overflow range or a rate-hotspot marker to open the tool scoped to exactly that range. Second, while its dialog is open, the lane becomes a <b>before/after picture</b> - the full load in grey with the predicted result drawn on top in colour, updating as the settings change.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "One counting difference is worth knowing when you compare the two. The gauge and the lane count <i>ringing</i> voices - notes plus their sample tails - which is the honest model for a display. For editing that is far too strict, because removing a note whose tail merely overlaps changes nothing you can hear. Auto-Fit therefore counts notes that really sound at the same time, so a file whose gauge peak looks dramatic may well be left alone as fine.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The lane doubles as a track-share display on its own, too: while any track is hidden in the Tracks panel, the full curve turns grey and the visible tracks' share is drawn in colour on top - toggle tracks on and off to see exactly how much each one contributes to the load.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "AI tools - <code>analyze_voice_load</code> and <code>auto_fit_voice_load</code>",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "The agent gets a read-only <code>analyze_voice_load(start_tick, end_tick)</code> tool that returns:",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "<code>globalPeak</code> - the highest simultaneous voice count in the range.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<code>overflowRanges[]</code> - tick ranges where simultaneous voices exceed&nbsp;16.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "<code>rateHotspots[]</code> - per-channel <code>{channel, startTick, endTick, notesPerSecond}</code> entries that breach the 14&nbsp;notes/s/channel ceiling.",
+      "translation": "",
+      "context": "li"
+    },
+    {
+      "source": "When FFXIV Mode is on, the agent's <code>activeConstraints</code> banner pins the reminder <i>\"FFXIV: &le;16 voices, &le;14&nbsp;notes/s/channel, C3..C6\"</i> so the model self-checks its output against the engine ceilings every turn and rewrites dense passages without needing to be asked.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "The matching action tool <code>auto_fit_voice_load</code> lets the agent apply the same thinning the <a href=\"auto-fit-voice-load.html\">Auto-Fit Voice Load</a> dialog does. It defaults to a dry run: the agent first reports what would be removed and must ask for your confirmation before running the real pass, which is one undo step - the same always-ask rule the dialog enforces.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "Demo",
+      "translation": "",
+      "context": "h2"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/voice_limiter_ffxiv.webm\">Download the demo</a>.",
+      "translation": "",
+      "context": "video"
+    },
+    {
+      "source": "Live voice load updates as the playhead moves through a dense ensemble piece.",
+      "translation": "",
+      "context": "p"
+    },
+    {
+      "source": "FFXIV Channel Fixer - one-click range and channel setup",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "SoundFonts &amp; FluidSynth - FFXIV SoundFont Mode",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "MidiPilot - <code>analyze_voice_load</code> tool",
+      "translation": "",
+      "context": "li>a"
+    },
+    {
+      "source": "FFXIV Performance Actions wiki &#x2197;",
+      "translation": "",
+      "context": "li>a"
+    }
+  ]
+}

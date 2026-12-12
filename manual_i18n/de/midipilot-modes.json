@@ -1,0 +1,968 @@
+{
+  "language": "de",
+  "page": "midipilot-modes.html",
+  "segments": [
+    {
+      "source": "MidiPilot Modes &amp; Conversations | MidiEditor AI Manual",
+      "translation": "MidiPilot-Modi &amp; Unterhaltungen | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "The two MidiPilot modes side by side: Simple one-shot requests and the multi-step Agent loop, live response streaming, asking about a selection, manual-grounded answers, and conversation history.",
+      "translation": "Die beiden MidiPilot-Modi im Vergleich: Einfach-Anfragen in einem Schritt und die mehrstufige Agent-Schleife, Live-Streaming der Antworten, Fragen zu einer Auswahl, Antworten auf Grundlage des Handbuchs und der Unterhaltungsverlauf.",
+      "context": "meta:description"
+    },
+    {
+      "source": "MidiPilot Modes and Conversations",
+      "translation": "MidiPilot-Modi und Unterhaltungen",
+      "context": "h1"
+    },
+    {
+      "source": "MidiPilot answers in one of three ways: Simple mode sends a single request, Agent mode works step by step and calls tools between the steps, and Creator mode lets a MIDI-generation model write bars that you describe. This page covers the modes, how answers stream in while they are still being written, the shortcuts that start a conversation from what is already on screen, and where finished conversations are kept.",
+      "translation": "MidiPilot antwortet auf drei Arten: Der Einfach-Modus sendet eine einzige Anfrage, der Agent-Modus arbeitet Schritt für Schritt und ruft zwischen den Schritten Tools auf, und im Creator-Modus schreibt ein MIDI-Generierungsmodell die Takte, die du beschreibst. Diese Seite behandelt die Modi, wie Antworten schon während des Schreibens eintreffen, die Abkürzungen, mit denen du eine Unterhaltung aus dem startest, was schon auf dem Bildschirm steht, und wo fertige Unterhaltungen gespeichert werden.",
+      "context": "p"
+    },
+    {
+      "source": "Simple Mode (One-Shot)",
+      "translation": "Einfach-Modus (Einzelschritt)",
+      "context": "h2"
+    },
+    {
+      "source": "Simple mode sends a <b>single API call</b> to the AI model containing your instruction, the current editor state, selected events, and surrounding musical context. The model responds with one complete answer - no follow-up calls, no iterative loop.",
+      "translation": "Der Einfach-Modus sendet <b>einen einzigen API-Aufruf</b> an das KI-Modell. Er enthält deine Anweisung, den aktuellen Editorzustand, die ausgewählten Ereignisse und den musikalischen Kontext drumherum. Das Modell antwortet mit einer vollständigen Antwort - keine Folgeaufrufe, keine Schleife.",
+      "context": "p"
+    },
+    {
+      "source": "Your prompt is bundled with a JSON snapshot of the editor (cursor position, active track, tempo, time signature, selection, and &#x00B1;5 measures of surrounding events)",
+      "translation": "Dein Prompt wird mit einem JSON-Schnappschuss des Editors gebündelt (Cursorposition, aktive Spur, Tempo, Taktart, Auswahl und die Ereignisse im Umfeld von &#x00B1;5 Takten)",
+      "context": "li"
+    },
+    {
+      "source": "Everything is sent as one request to the model",
+      "translation": "Alles wird als eine Anfrage an das Modell gesendet",
+      "context": "li"
+    },
+    {
+      "source": "The model returns a single JSON response with one or more actions (<code>edit</code>, <code>delete</code>, <code>create_track</code>, <code>set_tempo</code>, etc.)",
+      "translation": "Das Modell liefert eine einzige JSON-Antwort mit einer oder mehreren Aktionen (<code>edit</code>, <code>delete</code>, <code>create_track</code>, <code>set_tempo</code> usw.)",
+      "context": "li"
+    },
+    {
+      "source": "MidiEditor executes all actions from that response at once",
+      "translation": "MidiEditor führt alle Aktionen aus dieser Antwort auf einmal aus",
+      "context": "li"
+    },
+    {
+      "source": "When to Use Simple Mode",
+      "translation": "Wann du den Einfach-Modus nutzt",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Quick edits</b> - transpose a selection, quantize notes, change velocities",
+      "translation": "<b>Schnelle Änderungen</b> - eine Auswahl transponieren, Noten quantisieren, Anschlagstärken ändern",
+      "context": "li"
+    },
+    {
+      "source": "<b>Small segments</b> - work on a specific track or a few measures",
+      "translation": "<b>Kleine Abschnitte</b> - an einer bestimmten Spur oder ein paar Takten arbeiten",
+      "context": "li"
+    },
+    {
+      "source": "<b>Focused tasks</b> - delete notes, change instruments, adjust tempo",
+      "translation": "<b>Klar umrissene Aufgaben</b> - Noten löschen, Instrumente wechseln, das Tempo anpassen",
+      "context": "li"
+    },
+    {
+      "source": "<b>Fast turnaround</b> - one call means instant results with no waiting for multi-step loops",
+      "translation": "<b>Schnelles Ergebnis</b> - ein Aufruf bedeutet sofortige Ergebnisse, ohne auf mehrstufige Schleifen zu warten",
+      "context": "li"
+    },
+    {
+      "source": "Limitations",
+      "translation": "Einschränkungen",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Token limit risk</b> - Complex requests (many tracks, long passages) can exceed the model&rsquo;s output token limit. When this happens the response is <b>truncated</b>, which can result in incomplete or broken edits",
+      "translation": "<b>Risiko durch das Token-Limit</b> - Komplexe Anfragen (viele Spuren, lange Passagen) können das Ausgabe-Token-Limit des Modells überschreiten. Dann wird die Antwort <b>abgeschnitten</b>, und es können unvollständige oder fehlerhafte Änderungen entstehen",
+      "context": "li"
+    },
+    {
+      "source": "<b>No tool access</b> - The model cannot call tools to inspect the file or request additional context. It works only with whatever was included in the initial snapshot",
+      "translation": "<b>Kein Zugriff auf Tools</b> - Das Modell kann keine Tools aufrufen, um die Datei zu untersuchen oder weiteren Kontext anzufordern. Es arbeitet nur mit dem, was im ersten Schnappschuss enthalten war",
+      "context": "li"
+    },
+    {
+      "source": "<b>No self-correction</b> - If something goes wrong, it cannot verify or retry. You have to undo and try again manually",
+      "translation": "<b>Keine Selbstkorrektur</b> - Wenn etwas schiefgeht, kann es nichts prüfen oder wiederholen. Du musst rückgängig machen und es von Hand noch einmal versuchen",
+      "context": "li"
+    },
+    {
+      "source": "If MidiPilot detects a truncated response (<code>finish_reason: \"length\"</code>), it will display a warning suggesting you switch to Agent mode for the task.",
+      "translation": "Erkennt MidiPilot eine abgeschnittene Antwort (<code>finish_reason: \"length\"</code>), zeigt es eine Warnung an und schlägt vor, für die Aufgabe in den Agent-Modus zu wechseln.",
+      "context": "p"
+    },
+    {
+      "source": "Simple Mode one-shot response from GPT-5.5",
+      "translation": "Antwort des Einfach-Modus in einem Schritt mit GPT-5.5",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Simple Mode - one-shot response from GPT-5.5 streaming text and the resulting JSON action into the editor",
+      "translation": "Einfach-Modus - Antwort in einem Schritt von GPT-5.5, die Text und die resultierende JSON-Aktion in den Editor streamt",
+      "context": "div"
+    },
+    {
+      "source": "Agent Mode (Multi-Step)",
+      "translation": "Agent-Modus (mehrstufig)",
+      "context": "h2"
+    },
+    {
+      "source": "Agent mode is the powerhouse for complex compositions and large-scale edits. Instead of squeezing everything into one response, the AI works <b>iteratively</b> - planning, executing, inspecting, and adjusting across multiple API calls until the task is complete.",
+      "translation": "Der Agent-Modus ist das Kraftpaket für komplexe Kompositionen und umfangreiche Änderungen. Statt alles in eine Antwort zu pressen, arbeitet die KI <b>iterativ</b> - sie plant, führt aus, prüft und passt an, über mehrere API-Aufrufe hinweg, bis die Aufgabe erledigt ist.",
+      "context": "p"
+    },
+    {
+      "source": "Your prompt is sent along with the system prompt and a set of <b><a href=\"midipilot-tools.html#tools\">34 tools</a></b> (plus 6 FFXIV tools when FFXIV mode is on) the model can call",
+      "translation": "Dein Prompt wird zusammen mit dem Systemprompt und einem Satz von <b><a href=\"midipilot-tools.html#tools\">34 Tools</a></b> gesendet (plus 6 FFXIV-Tools, wenn der FFXIV-Modus an ist), die das Modell aufrufen kann",
+      "context": "li"
+    },
+    {
+      "source": "The model responds with one or more <b>tool calls</b> (e.g., <code>create_track</code>, <code>insert_events</code>, <code>get_editor_state</code>)",
+      "translation": "Das Modell antwortet mit einem oder mehreren <b>Tool-Aufrufen</b> (z. B. <code>create_track</code>, <code>insert_events</code>, <code>get_editor_state</code>)",
+      "context": "li"
+    },
+    {
+      "source": "MidiEditor executes each tool call and sends the results back to the model",
+      "translation": "MidiEditor führt jeden Tool-Aufruf aus und sendet die Ergebnisse zurück an das Modell",
+      "context": "li"
+    },
+    {
+      "source": "The model reviews the results, decides the next step, and issues more tool calls",
+      "translation": "Das Modell prüft die Ergebnisse, entscheidet über den nächsten Schritt und setzt weitere Tool-Aufrufe ab",
+      "context": "li"
+    },
+    {
+      "source": "This loop continues until the model decides the task is complete, you click <b>Stop</b>, or - when you set one - the step limit is reached",
+      "translation": "Diese Schleife läuft, bis das Modell die Aufgabe für erledigt hält, du auf <b>Stopp</b> klickst oder - wenn du eines festgelegt hast - das Schrittlimit erreicht ist",
+      "context": "li",
+      "hints": {
+        "Stop": [
+          "Stopp"
+        ]
+      }
+    },
+    {
+      "source": "Why This Matters",
+      "translation": "Warum das wichtig ist",
+      "context": "h3"
+    },
+    {
+      "source": "<b>No token limit risk</b> - Work is split across many smaller API calls, so each individual response stays well within token limits. No truncation, no data loss",
+      "translation": "<b>Kein Risiko durch das Token-Limit</b> - Die Arbeit wird auf viele kleinere API-Aufrufe verteilt, sodass jede einzelne Antwort weit innerhalb der Token-Limits bleibt. Nichts wird abgeschnitten, nichts geht verloren",
+      "context": "li"
+    },
+    {
+      "source": "<b>Self-monitoring</b> - The model can call <code>get_editor_state</code> or <code>query_events</code> at any time to inspect what it has built so far, catch mistakes, and correct them",
+      "translation": "<b>Selbstkontrolle</b> - Das Modell kann jederzeit <code>get_editor_state</code> oder <code>query_events</code> aufrufen, um zu prüfen, was es bisher gebaut hat, Fehler zu finden und zu korrigieren",
+      "context": "li"
+    },
+    {
+      "source": "<b>Complex compositions</b> - Multi-track arrangements, genre conversions, full orchestrations - tasks that would overwhelm a single response are handled step by step",
+      "translation": "<b>Komplexe Kompositionen</b> - Arrangements mit mehreren Spuren, Genre-Umwandlungen, komplette Orchestrierungen - Aufgaben, die eine einzelne Antwort überfordern würden, werden Schritt für Schritt bewältigt",
+      "context": "li"
+    },
+    {
+      "source": "<b>Parallel tool calls</b> - The model can issue multiple tool calls in a single step (e.g., create three tracks at once), speeding up large jobs",
+      "translation": "<b>Parallele Tool-Aufrufe</b> - Das Modell kann mehrere Tool-Aufrufe in einem Schritt absetzen (z. B. drei Spuren auf einmal anlegen) und große Aufträge so beschleunigen",
+      "context": "li"
+    },
+    {
+      "source": "<b>Granular undo</b> - Each tool call from an Agent run gets its own undo step. Press Ctrl+Z to revert one action at a time, keeping the rest intact",
+      "translation": "<b>Feingranulares Rückgängig</b> - Jeder Tool-Aufruf eines Agent-Laufs bekommt einen eigenen Rückgängig-Schritt. Mit Strg+Z nimmst du eine Aktion nach der anderen zurück, der Rest bleibt erhalten",
+      "context": "li"
+    },
+    {
+      "source": "Agent Steps Panel",
+      "translation": "Bereich Agent-Schritte",
+      "context": "h3"
+    },
+    {
+      "source": "During an Agent run, a collapsible <b>Agent Steps</b> panel appears below the chat showing real-time progress: each tool call, its parameters, and results. The agent loop can also stream live reasoning summaries, assistant text, and tool-call argument progress while the step is still being generated. Step indicators use theme-aware colors that adapt to dark and light mode (&#x23F3; pending, &#x1F504; active, &#x2705; done, &#x26A0; retrying, &#x274C; failed). The panel grows with the run and scrolls once it reaches its height; the list follows the step that is running. Drag the divider between the chat and the panel to give it more or less room - the height you choose is kept for later runs. When the run ends, the panel moves into the chat history below the final reply.",
+      "translation": "Während eines Agent-Laufs erscheint unter dem Chat ein einklappbarer Bereich <b>Agent-Schritte</b>, der den Fortschritt in Echtzeit zeigt: jeden Tool-Aufruf, seine Parameter und Ergebnisse. Die Agent-Schleife kann außerdem Zusammenfassungen des Denkens, Assistententext und den Fortschritt der Tool-Aufruf-Argumente live streamen, während der Schritt noch erzeugt wird. Die Schrittanzeigen nutzen Farben, die sich dem dunklen und dem hellen Modus anpassen (&#x23F3; wartet, &#x1F504; aktiv, &#x2705; fertig, &#x26A0; neuer Versuch, &#x274C; fehlgeschlagen). Der Bereich wächst mit dem Lauf und scrollt, sobald er seine Höhe erreicht hat; die Liste folgt dem Schritt, der gerade läuft. Zieh die Trennlinie zwischen Chat und Bereich, um ihm mehr oder weniger Platz zu geben - die gewählte Höhe bleibt für spätere Läufe erhalten. Wenn der Lauf endet, wandert der Bereich unter die endgültige Antwort in den Chatverlauf.",
+      "context": "p",
+      "hints": {
+        "Agent Steps": [
+          "Agent-Schritte"
+        ]
+      }
+    },
+    {
+      "source": "Gemini 3.1 agent streaming with live thoughts",
+      "translation": "Gemini-3.1-Agent beim Streamen mit Live-Gedanken",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Gemini agent streaming with live thought summaries and tool progress",
+      "translation": "Gemini-Agent beim Streamen mit Live-Zusammenfassungen des Denkens und Tool-Fortschritt",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Gemini 3.1 native streaming with live thought summaries and Agent tool progress",
+      "translation": "Natives Gemini-3.1-Streaming mit Live-Zusammenfassungen des Denkens und Fortschritt der Agent-Tools",
+      "context": "div"
+    },
+    {
+      "source": "When to Use Agent Mode",
+      "translation": "Wann du den Agent-Modus nutzt",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Composing from scratch</b> - &ldquo;Create a jazz waltz with piano, bass, and drums&rdquo;",
+      "translation": "<b>Von Grund auf komponieren</b> - „Erstelle einen Jazzwalzer mit Klavier, Bass und Schlagzeug“",
+      "context": "li"
+    },
+    {
+      "source": "<b>Multi-track work</b> - Adding harmonies, arranging for multiple instruments",
+      "translation": "<b>Arbeit mit mehreren Spuren</b> - Harmonien ergänzen, für mehrere Instrumente arrangieren",
+      "context": "li"
+    },
+    {
+      "source": "<b>Genre conversion</b> - &ldquo;Make this classical piece into a metal version&rdquo;",
+      "translation": "<b>Genre-Umwandlung</b> - „Mach aus diesem klassischen Stück eine Metal-Version“",
+      "context": "li"
+    },
+    {
+      "source": "<b>FFXIV setups</b> - Preparing an 8-track octet with channel mapping and drum conversion",
+      "translation": "<b>FFXIV-Setups</b> - ein Oktett aus 8 Spuren mit Kanalzuordnung und Schlagzeugumwandlung vorbereiten",
+      "context": "li"
+    },
+    {
+      "source": "<b>Analysis tasks</b> - &ldquo;Check all tracks for issues and fix them&rdquo;",
+      "translation": "<b>Analyseaufgaben</b> - „Prüfe alle Spuren auf Probleme und behebe sie“",
+      "context": "li"
+    },
+    {
+      "source": "Configuration",
+      "translation": "Konfiguration",
+      "context": "h3"
+    },
+    {
+      "source": "Agent Max Steps",
+      "translation": "Maximale Agent-Schritte",
+      "context": "td>b"
+    },
+    {
+      "source": "Off by default: the Agent works until the task is done. Tick <b>Limit steps per request</b> and set a number (1-999) to have it ask whether to continue when it gets there.",
+      "translation": "Standardmäßig aus: Der Agent arbeitet, bis die Aufgabe erledigt ist. Setze das Häkchen bei <b>Schritte pro Anfrage begrenzen</b> und gib eine Zahl (1-999) ein, damit er nachfragt, ob er weitermachen soll, wenn er diese Zahl erreicht.",
+      "context": "td",
+      "hints": {
+        "Limit steps per request": [
+          "Schritte pro Anfrage begrenzen"
+        ]
+      }
+    },
+    {
+      "source": "Token Limit",
+      "translation": "Token-Limit",
+      "context": "td>b"
+    },
+    {
+      "source": "Optional output cap. Agent mode is less sensitive to this since each call is smaller, but very low limits can still truncate individual steps.",
+      "translation": "Optionale Obergrenze für die Ausgabe. Der Agent-Modus reagiert darauf weniger empfindlich, da jeder Aufruf kleiner ist, doch sehr niedrige Limits können einzelne Schritte trotzdem abschneiden.",
+      "context": "td"
+    },
+    {
+      "source": "Agent Conductor &amp; Working State",
+      "translation": "Agent-Dirigent &amp; Arbeitszustand",
+      "context": "h3"
+    },
+    {
+      "source": "The agent loop is wrapped by a lightweight <b>conductor</b> that owns a compact, program-managed <b>working state</b>: the user goal, the inferred task type, a list of <i>confirmed facts</i> (what the model has already accomplished), the last tool result, the active constraints (e.g. FFXIV rules), and a counter of consecutive failed write attempts.",
+      "translation": "Die Agent-Schleife wird von einem schlanken <b>Dirigenten</b> umhüllt, der einen kompakten, vom Programm verwalteten <b>Arbeitszustand</b> führt: das Ziel des Nutzers, die erschlossene Aufgabenart, eine Liste <i>bestätigter Fakten</i> (was das Modell schon erledigt hat), die aktiven Randbedingungen (z. B. FFXIV-Regeln) und einen Zähler für aufeinanderfolgende fehlgeschlagene Schreibversuche.",
+      "context": "p"
+    },
+    {
+      "source": "After every successful tool call, the conductor distils a one-line confirmation into the working state (e.g. <i>&ldquo;Tempo set to 82 BPM&rdquo;</i>, <i>&ldquo;8 tracks created&rdquo;</i>) so the model resumes from real progress instead of re-deriving it from raw tool output.",
+      "translation": "Nach jedem erfolgreichen Tool-Aufruf verdichtet der Dirigent eine einzeilige Bestätigung in den Arbeitszustand (z. B. <i>„Tempo auf 82 BPM gesetzt“</i>, <i>„8 Spuren angelegt“</i>), damit das Modell vom tatsächlichen Fortschritt aus weitermacht, statt ihn aus der rohen Tool-Ausgabe neu abzuleiten.",
+      "context": "li"
+    },
+    {
+      "source": "After a rejected write (validation error, FFXIV violation, capability error&hellip;), the conductor injects a short, <b>positive</b> rejection guidance - describing what should be tried next instead of restating what failed.",
+      "translation": "Nach einem abgelehnten Schreibzugriff (Validierungsfehler, FFXIV-Verstoß, Fähigkeitsfehler&hellip;) fügt der Dirigent einen kurzen, <b>positiv</b> formulierten Hinweis zur Ablehnung ein - er beschreibt, was als Nächstes versucht werden sollte, statt zu wiederholen, was gescheitert ist.",
+      "context": "li"
+    },
+    {
+      "source": "If two consecutive write attempts fail without making progress, the conductor performs a <b>bounded-failure stop</b> and reports the remaining problem in plain language instead of looping forever.",
+      "translation": "Scheitern zwei aufeinanderfolgende Schreibversuche ohne Fortschritt, führt der Dirigent einen <b>begrenzten Abbruch bei Fehlschlägen</b> durch und meldet das verbleibende Problem in einfacher Sprache, statt endlos weiterzuschleifen.",
+      "context": "li"
+    },
+    {
+      "source": "The run remembers the document it is bound to. If you switch to another <a href=\"editor-groups.html\">tab</a> while MidiPilot is working, its edits still land on that document and its selection.",
+      "translation": "Der Lauf merkt sich das Dokument, an das er gebunden ist. Wechselst du zu einem anderen <a href=\"editor-groups.html\">Tab</a>, während MidiPilot arbeitet, landen seine Änderungen weiterhin in diesem Dokument und seiner Auswahl.",
+      "context": "li"
+    },
+    {
+      "source": "Working across tabs",
+      "translation": "Über Tabs hinweg arbeiten",
+      "context": "h3"
+    },
+    {
+      "source": "By default an Agent run works on the document it was started on, even while you look at other tabs. When you explicitly ask about another open tab, the agent can consult it without leaving your document: <code>list_documents</code> shows what is open, <code>get_document_overview</code> summarizes one tab, and <code>import_tracks_from_document</code> copies whole tracks from it into the document being edited (dry run first, your confirmation required, one undo step).",
+      "translation": "Standardmäßig arbeitet ein Agent-Lauf an dem Dokument, in dem er gestartet wurde, auch wenn du dir andere Tabs ansiehst. Fragst du ausdrücklich nach einem anderen geöffneten Tab, kann der Agent ihn zurate ziehen, ohne dein Dokument zu verlassen: <code>list_documents</code> zeigt, was geöffnet ist, <code>get_document_overview</code> fasst einen Tab zusammen, und <code>import_tracks_from_document</code> kopiert ganze Spuren daraus in das Dokument, das bearbeitet wird (zuerst ein Probelauf, deine Bestätigung ist nötig, ein Rückgängig-Schritt).",
+      "context": "p"
+    },
+    {
+      "source": "Asking the agent to <i>work on</i> another tab makes it call <code>switch_document</code>: the run re-binds to that document, and every following read and write acts there. The visible tab does not change - the chat stays in front of you and shows a &ldquo;Switched to &hellip;&rdquo; line instead, and each step taken in another document is labeled with that document's name in the Agent Steps panel. Undo steps live in the document each edit was applied to: switch to that tab to undo them. A run that touched more than one document ends with a summary line listing them all.",
+      "translation": "Bittest du den Agent, an einem anderen Tab zu <i>arbeiten</i>, ruft er <code>switch_document</code> auf: Der Lauf bindet sich neu an dieses Dokument, und jedes weitere Lesen und Schreiben wirkt dort. Der sichtbare Tab ändert sich nicht - der Chat bleibt vor dir und zeigt stattdessen eine Zeile „Gewechselt zu &hellip;“, und jeder Schritt in einem anderen Dokument trägt im Bereich Agent-Schritte den Namen dieses Dokuments. Rückgängig-Schritte liegen in dem Dokument, in dem die jeweilige Änderung vorgenommen wurde: Wechsle zu diesem Tab, um sie rückgängig zu machen. Ein Lauf, der mehr als ein Dokument berührt hat, endet mit einer Zusammenfassungszeile, die alle auflistet.",
+      "context": "p"
+    },
+    {
+      "source": "GPT-5.5 model-isolation policy",
+      "translation": "Modellisolations-Regelwerk für GPT-5.5",
+      "context": "h3"
+    },
+    {
+      "source": "For OpenAI <code>gpt-5.5*</code>, MidiPilot applies a small set of model-specific mitigations through a central policy table - <b>nothing else is touched</b>. Currently:",
+      "translation": "Für OpenAI <code>gpt-5.5*</code> wendet MidiPilot über eine zentrale Regeltabelle einige modellspezifische Gegenmaßnahmen an - <b>sonst wird nichts angefasst</b>. Derzeit:",
+      "context": "p"
+    },
+    {
+      "source": "<b>Schema-light tools</b> - the <code>insert_events</code> / <code>replace_events</code> JSON schema drops the <code>pitch_bend</code> branch that this model frequently mis-emits.",
+      "translation": "<b>Schlanke Tool-Schemas</b> - das JSON-Schema von <code>insert_events</code> / <code>replace_events</code> lässt den Zweig <code>pitch_bend</code> weg, den dieses Modell häufig fehlerhaft ausgibt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Sanitised, positive rejection guidance</b> - rejection messages avoid phrasing the model is known to over-react to.",
+      "translation": "<b>Bereinigte, positive Hinweise zur Ablehnung</b> - Ablehnungsmeldungen vermeiden Formulierungen, auf die das Modell bekanntermaßen überreagiert.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Serial tool calls + low reasoning effort</b> on the OpenAI Responses API (<code>parallel_tool_calls: false</code>, <code>reasoning.effort: \"low\"</code>).",
+      "translation": "<b>Serielle Tool-Aufrufe + niedriger Denkaufwand</b> bei der OpenAI Responses API (<code>parallel_tool_calls: false</code>, <code>reasoning.effort: \"low\"</code>).",
+      "context": "li"
+    },
+    {
+      "source": "On OpenRouter, only the schema-light tools and prompt sanitisation apply (no Responses-API knobs). On every other model, including all current OpenAI <code>gpt-5*</code>/<code>gpt-4o</code>/<code>o-series</code>, Pitch Bend and parallel tool calls remain unchanged.",
+      "translation": "Bei OpenRouter gelten nur die schlanken Tool-Schemas und die Bereinigung des Prompts (keine Einstellungen der Responses API). Bei allen anderen Modellen, auch bei allen aktuellen OpenAI-Modellen <code>gpt-5*</code>/<code>gpt-4o</code>/<code>o-series</code>, bleiben Pitch Bend und parallele Tool-Aufrufe unverändert.",
+      "context": "p"
+    },
+    {
+      "source": "Creator Mode (the MIDI Model Writes)",
+      "translation": "Creator-Modus (das MIDI-Modell schreibt)",
+      "context": "h2"
+    },
+    {
+      "source": "In Creator mode you describe bars in words and a <a href=\"midicreator.html\">MIDI-generation model</a> writes them - not the language model. MidiPilot understands the request, decides where the new bars go and how the model runs, and the model continues the music that comes before them. You then listen to the variants and keep one or none.",
+      "translation": "Im Creator-Modus beschreibst du Takte in Worten, und ein <a href=\"midicreator.html\">MIDI-Generierungsmodell</a> schreibt sie - nicht das Sprachmodell. MidiPilot versteht die Anfrage, entscheidet, wohin die neuen Takte kommen und wie das Modell läuft, und das Modell führt die Musik fort, die davor steht. Danach hörst du dir die Varianten an und behältst eine oder keine.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F4A1; <b>Find it in:</b> the mode list next to the input field (<b>Simple</b>, <b>Agent</b>, <b>Creator</b>). The MIDI model is the one chosen in the <a href=\"midicreator.html\">MidiCreator</a> tab, from the moment it is chosen there; the pick window and the answer name it and where it runs. With an Orpheus model, bars that follow drums only and new material at the start of a piece are written by a midi-composer model - on this PC when Orpheus runs on this PC, and without one installed there the request is refused instead of going to a Space. The right-click entries below open MidiPilot in Creator mode directly.",
+      "translation": "&#x1F4A1; <b>So findest du es:</b> in der Modusliste neben dem Eingabefeld (<b>Einfach</b>, <b>Agent</b>, <b>Creator</b>). Das MIDI-Modell ist das, das im Tab <a href=\"midicreator.html\">MidiCreator</a> gewählt ist, und zwar ab dem Moment der Wahl dort; das Auswahlfenster und die Antwort nennen es und sagen, wo es läuft. Bei einem Orpheus-Modell werden Takte, die nur auf Schlagzeug folgen, und neues Material am Anfang eines Stücks von einem midi-composer-Modell geschrieben - auf diesem PC, wenn Orpheus auf diesem PC läuft; ist dort keines installiert, wird die Anfrage abgelehnt, statt an einen Space zu gehen. Die Rechtsklick-Einträge unten öffnen MidiPilot direkt im Creator-Modus.",
+      "context": "p",
+      "hints": {
+        "Simple": [
+          "Einfach"
+        ],
+        "Agent": [
+          "Agent"
+        ],
+        "Creator": [
+          "Creator"
+        ]
+      }
+    },
+    {
+      "source": "Describe what you want, for example <i>bars 9-16 again, but with more drive</i>, <i>from bar 17, eight bars of a calm interlude</i>, or <i>only the melody of the selected bars anew</i>. Selected notes and the cursor tell MidiPilot which bars you mean when you do not name them. When you select the notes of only some instruments and ask for those bars anew, only those instruments are written; the others keep their notes.",
+      "translation": "Beschreibe, was du willst, zum Beispiel <i>Takte 9-16 noch einmal, aber mit mehr Schwung</i>, <i>ab Takt 17 acht Takte eines ruhigen Zwischenspiels</i> oder <i>nur die Melodie der ausgewählten Takte neu</i>. Ausgewählte Noten und der Cursor sagen MidiPilot, welche Takte du meinst, wenn du sie nicht nennst. Wählst du nur die Noten einiger Instrumente aus und bittest darum, diese Takte neu zu erzeugen, werden nur diese Instrumente geschrieben; die anderen behalten ihre Noten.",
+      "context": "li"
+    },
+    {
+      "source": "MidiPilot chooses the bars, the channels that are written and how adventurous the model is, says what it set, and starts the model. The <b>Pick a Variant</b> window opens and shows the progress. It comes up without taking the keyboard from the window you are typing in; the taskbar entry flashes instead.",
+      "translation": "MidiPilot wählt die Takte, die Kanäle, die geschrieben werden, und wie wagemutig das Modell sein darf, sagt, was es eingestellt hat, und startet das Modell. Das Fenster <b>Variante wählen</b> öffnet sich und zeigt den Fortschritt. Es erscheint, ohne dem Fenster, in das du gerade tippst, die Tastatur wegzunehmen; stattdessen blinkt der Eintrag in der Taskleiste.",
+      "context": "li",
+      "hints": {
+        "Pick a Variant": [
+          "Variante wählen"
+        ]
+      }
+    },
+    {
+      "source": "When the variants are there, each one you select is placed in the document right away, exactly as it would stay: the old notes of those bars on the written channels go out, the variant's notes come in. <b>Play Alone</b> plays only those bars; <b>Play in Context</b> plays bars of the piece before them and, where the piece goes on, after them.",
+      "translation": "Sobald die Varianten da sind, wird jede, die du auswählst, sofort so in das Dokument gesetzt, wie sie bleiben würde: Die alten Noten dieser Takte auf den geschriebenen Kanälen verschwinden, die Noten der Variante kommen hinein. <b>Einzeln abspielen</b> spielt nur diese Takte; <b>Im Kontext abspielen</b> spielt Takte des Stücks davor und, wo das Stück weitergeht, danach.",
+      "context": "li",
+      "hints": {
+        "Play Alone": [
+          "Einzeln abspielen"
+        ],
+        "Play in Context": [
+          "Im Kontext abspielen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Use This Variant</b> keeps it, <b>Keep None</b> leaves the bars as they were, <b>Generate Again</b> asks for new variants. When that new run fails (the GPU quota, a busy Space), the variants that were on offer come back and the window says why. MidiPilot hears what you decided and answers briefly - after <b>Keep None</b> it asks what should be different.",
+      "translation": "<b>Diese Variante verwenden</b> behält sie, <b>Keine behalten</b> lässt die Takte, wie sie waren, <b>Erneut erzeugen</b> fordert neue Varianten an. Schlägt dieser neue Lauf fehl (GPU-Kontingent, ausgelasteter Space), kommen die Varianten zurück, die zur Wahl standen, und das Fenster nennt den Grund. MidiPilot erfährt, wie du entschieden hast, und antwortet kurz - nach <b>Keine behalten</b> fragt es, was anders sein soll.",
+      "context": "li",
+      "hints": {
+        "Use This Variant": [
+          "Diese Variante verwenden"
+        ],
+        "Keep None": [
+          "Keine behalten"
+        ],
+        "Generate Again": [
+          "Erneut erzeugen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Close</b> (also Esc or the window's close button) only hides the pick window: the variants keep waiting, and the selected one stays in the bars for listening. To bring the window back, right-click the timeline or the selected notes and choose <b>Show Pick Window (MidiPilot Creator)</b>. Stop in MidiPilot ends the pick without keeping a variant.",
+      "translation": "<b>Schließen</b> (auch Esc oder die Schließen-Schaltfläche des Fensters) blendet das Auswahlfenster nur aus: Die Varianten warten weiter, und die ausgewählte bleibt zum Anhören in den Takten. Um das Fenster zurückzuholen, klicke mit der rechten Maustaste auf die Zeitleiste oder die ausgewählten Noten und wähle <b>Auswahlfenster anzeigen (MidiPilot Creator)</b>. Stopp in MidiPilot beendet die Auswahl, ohne eine Variante zu behalten.",
+      "context": "p",
+      "hints": {
+        "Close": [
+          "Schließen"
+        ],
+        "Show Pick Window (MidiPilot Creator)": [
+          "Auswahlfenster anzeigen (MidiPilot Creator)"
+        ]
+      }
+    },
+    {
+      "source": "The model continues the music as it is written: channels you muted and a solo you left on while listening do not change what it hears. When nothing plays in the bars right before the range, it looks further back across the rest to the music before it. Only when nothing plays there either - at the start of a piece - the bars are composed new in the document's tempo, meter and key. When the bars before cannot be read for another reason (for example, too many notes for the model), MidiPilot says so instead of composing something unrelated.",
+      "translation": "Das Modell führt die Musik so fort, wie sie geschrieben steht: Kanäle, die du stummgeschaltet hast, und ein Solo, das du beim Anhören angelassen hast, ändern nichts an dem, was es hört. Spielt direkt vor dem Bereich nichts, schaut es weiter zurück über den Rest bis zur Musik davor. Nur wenn auch dort nichts spielt - am Anfang eines Stücks -, werden die Takte neu in Tempo, Taktart und Tonart des Dokuments komponiert. Lassen sich die Takte davor aus einem anderen Grund nicht lesen (zum Beispiel zu viele Noten für das Modell), sagt MidiPilot das, statt etwas Unzusammenhängendes zu komponieren.",
+      "context": "p"
+    },
+    {
+      "source": "Composing, the model writes one part per instrument, and each written channel takes one part. Of two written channels with the same instrument - the two hands of a piano on two channels, two violins - only the first is written; the other keeps its notes, and MidiPilot hears which channel that was. An extra instrument the model adds on its own stays out of the bars instead of landing on another instrument's track, and MidiPilot hears that too.",
+      "translation": "Beim Komponieren schreibt das Modell einen Part pro Instrument, und jeder geschriebene Kanal übernimmt einen Part. Von zwei geschriebenen Kanälen mit demselben Instrument - die beiden Hände eines Klaviers auf zwei Kanälen, zwei Violinen - wird nur der erste geschrieben; der andere behält seine Noten, und MidiPilot erfährt, welcher Kanal das war. Ein zusätzliches Instrument, das das Modell von sich aus hinzufügt, bleibt aus den Takten heraus, statt auf der Spur eines anderen Instruments zu landen, und auch das erfährt MidiPilot.",
+      "context": "p"
+    },
+    {
+      "source": "More bars than one run of the model writes are written in parts: the variants cover the first bars, and after <b>Use This Variant</b> one or two more runs continue the kept variant to the end of the bars. The window shows their progress, and MidiPilot hears how many bars they filled.",
+      "translation": "Mehr Takte, als ein Lauf des Modells schreibt, werden in Teilen geschrieben: Die Varianten decken die ersten Takte ab, und nach <b>Diese Variante verwenden</b> führen ein oder zwei weitere Läufe die behaltene Variante bis zum Ende der Takte fort. Das Fenster zeigt ihren Fortschritt, und MidiPilot erfährt, wie viele Takte sie gefüllt haben.",
+      "context": "p",
+      "hints": {
+        "Use This Variant": [
+          "Diese Variante verwenden"
+        ]
+      }
+    },
+    {
+      "source": "A kept variant is one undo step, together with the bars written after it: it puts the bars' old notes back. A variant that is only in the document for listening is not saved with it: it is taken out before the document is saved, backed up or closed, and the pick window puts it in again when you select or play one. Notes you write into the same bars meanwhile stay.",
+      "translation": "Eine behaltene Variante ist zusammen mit den danach geschriebenen Takten ein Rückgängig-Schritt: Er bringt die alten Noten der Takte zurück. Eine Variante, die nur zum Anhören im Dokument steht, wird nicht mit gespeichert: Sie wird entfernt, bevor das Dokument gespeichert, gesichert oder geschlossen wird, und das Auswahlfenster setzt sie wieder ein, wenn du eine auswählst oder abspielst. Noten, die du in der Zwischenzeit in dieselben Takte schreibst, bleiben.",
+      "context": "p"
+    },
+    {
+      "source": "In this mode the language model has the tools that read the document and the two that put the MIDI model to work - writing a passage and adding an instrument track - so every note in the bars comes from the MIDI model. With your request it receives the editor state (tracks, channels, tempo, the cursor) and a summary of your selection: how many notes, in which bars, on which channels and tracks.",
+      "translation": "In diesem Modus hat das Sprachmodell die Tools, die das Dokument lesen, und die zwei, die das MIDI-Modell einspannen - eine Passage schreiben und eine Instrumentenspur hinzufügen -, sodass jede Note in den Takten vom MIDI-Modell stammt. Mit deiner Anfrage erhält es den Editorzustand (Spuren, Kanäle, Tempo, den Cursor) und eine Zusammenfassung deiner Auswahl: wie viele Noten, in welchen Takten, auf welchen Kanälen und Spuren.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot in Creator mode: the request for a calm harp and cello interlude, MidiPilot's note on the bars and settings, and the Pick a Variant window with ten variants ordered by score",
+      "translation": "MidiPilot im Creator-Modus: die Anfrage nach einem ruhigen Zwischenspiel für Harfe und Cello, MidiPilots Hinweis zu Takten und Einstellungen und das Fenster Variante wählen mit zehn nach Bewertung geordneten Varianten",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "MidiPilot says what it set, the variants wait in the pick window, and the best fitting one is already in the document.",
+      "translation": "MidiPilot sagt, was es eingestellt hat, die Varianten warten im Auswahlfenster, und die am besten passende steht schon im Dokument.",
+      "context": "p"
+    },
+    {
+      "source": "Typing a Creator request, the pick window filling with variants, Use This Variant and MidiPilot's short answer",
+      "translation": "Eine Creator-Anfrage tippen, das Auswahlfenster füllt sich mit Varianten, Diese Variante verwenden und MidiPilots kurze Antwort",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Sorry, your browser doesn't support embedded video. <a href=\"screenshots/midipilot-creator-mode.webm\">Download the clip</a>.",
+      "translation": "Dein Browser unterstützt eingebettete Videos nicht. <a href=\"screenshots/midipilot-creator-mode.webm\">Lade den Clip herunter</a>.",
+      "context": "video"
+    },
+    {
+      "source": "From the request to the kept variant - the waiting shown faster.",
+      "translation": "Von der Anfrage bis zur behaltenen Variante - das Warten schneller dargestellt.",
+      "context": "p"
+    },
+    {
+      "source": "A part for a new instrument",
+      "translation": "Ein Part für ein neues Instrument",
+      "context": "h3"
+    },
+    {
+      "source": "Ask for an instrument the piece does not have yet - for example <i>add a powerful string part to the vocal notes of the intro</i>. MidiPilot first adds an empty track with that instrument on a free channel (in FFXIV mode named after the game's instrument), then lets the model write only that part for the bars; the other notes stay as they are. Where music comes before the bars, the model continues it with the new instrument joining; at the start of a piece it composes the part in the document's tempo, meter and key. When you keep none of the variants, the empty track is removed again, so the piece is as it was (one undo step brings the track back).",
+      "translation": "Bitte um ein Instrument, das das Stück noch nicht hat - zum Beispiel <i>füge zu den Gesangsnoten des Intros einen kraftvollen Streicherpart hinzu</i>. MidiPilot legt zuerst eine leere Spur mit diesem Instrument auf einem freien Kanal an (im FFXIV-Modus nach dem Instrument des Spiels benannt) und lässt das Modell dann nur diesen Part für die Takte schreiben; die anderen Noten bleiben, wie sie sind. Steht vor den Takten Musik, führt das Modell sie fort, und das neue Instrument kommt dazu; am Anfang eines Stücks komponiert es den Part in Tempo, Taktart und Tonart des Dokuments. Behältst du keine der Varianten, wird die leere Spur wieder entfernt, sodass das Stück so ist wie vorher (ein Rückgängig-Schritt bringt die Spur zurück).",
+      "context": "p"
+    },
+    {
+      "source": "The model does not hear the notes that stay in those bars while it writes. The variants are ordered by how well their harmony fits them, so the best fitting ones come first - listen to a few with <b>Play in Context</b>.",
+      "translation": "Das Modell hört die Noten nicht, die in diesen Takten bleiben, während es schreibt. Die Varianten sind danach geordnet, wie gut ihre Harmonie dazu passt, sodass die am besten passenden zuerst kommen - hör dir ein paar mit <b>Im Kontext abspielen</b> an.",
+      "context": "p",
+      "hints": {
+        "Play in Context": [
+          "Im Kontext abspielen"
+        ]
+      }
+    },
+    {
+      "source": "From the piano roll",
+      "translation": "Aus dem Piano Roll",
+      "context": "h3"
+    },
+    {
+      "source": "<b>Regenerate These Bars with MidiPilot...</b> - right-click selected notes. MidiPilot opens in Creator mode with the bars of the selection in the input; add how they should sound and send.",
+      "translation": "<b>Diese Takte mit MidiPilot neu erzeugen...</b> - Rechtsklick auf ausgewählte Noten. MidiPilot öffnet sich im Creator-Modus mit den Takten der Auswahl im Eingabefeld; ergänze, wie sie klingen sollen, und sende ab.",
+      "context": "li",
+      "hints": {
+        "Regenerate These Bars with MidiPilot": [
+          "Diese Takte mit MidiPilot neu erzeugen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Continue from Here with MidiPilot...</b> - right-click the timeline. The input starts with \"From bar ..., write 8 bars:\" for the bar line nearest to the click - a click in the second half of a bar names the bar after it, as <b>Continue from Here with MidiCreator...</b> does - and the cursor moves there; add what should come.",
+      "translation": "<b>Mit MidiPilot von hier weiterführen...</b> - Rechtsklick auf die Zeitleiste. Das Eingabefeld beginnt mit „Ab Takt ..., schreibe 8 Takte:“ für den Taktstrich, der dem Klick am nächsten liegt - ein Klick in der zweiten Hälfte eines Takts nennt den folgenden Takt, genau wie bei <b>Mit MidiCreator von hier weiterführen...</b> - und der Cursor springt dorthin; ergänze, was kommen soll.",
+      "context": "li",
+      "hints": {
+        "Continue from Here with MidiPilot": [
+          "Mit MidiPilot von hier weiterführen"
+        ],
+        "Continue from Here with MidiCreator": [
+          "Mit MidiCreator von hier weiterführen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Show Pick Window (MidiPilot Creator)</b> - on the same menus while the model writes or its variants wait: brings the pick window back.",
+      "translation": "<b>Auswahlfenster anzeigen (MidiPilot Creator)</b> - in denselben Menüs, solange das Modell schreibt oder seine Varianten warten: holt das Auswahlfenster zurück.",
+      "context": "li",
+      "hints": {
+        "Show Pick Window (MidiPilot Creator)": [
+          "Auswahlfenster anzeigen (MidiPilot Creator)"
+        ]
+      }
+    },
+    {
+      "source": "The two MidiPilot entries are offered once an AI provider is set up for MidiPilot. Text you had already typed into the input stays: the entry puts its words in front of it. When the chat is in another mode, switching to Creator mode starts a new chat; if you keep the current chat instead, nothing changes.",
+      "translation": "Die beiden MidiPilot-Einträge werden angeboten, sobald ein KI-Anbieter für MidiPilot eingerichtet ist. Text, den du schon in das Eingabefeld getippt hattest, bleibt: Der Eintrag setzt seine Worte davor. Steht der Chat in einem anderen Modus, startet der Wechsel in den Creator-Modus einen neuen Chat; behältst du stattdessen den aktuellen Chat, ändert sich nichts.",
+      "context": "p"
+    },
+    {
+      "source": "What to keep in mind",
+      "translation": "Was du beachten solltest",
+      "context": "h3"
+    },
+    {
+      "source": "The MIDI model reads no words. Descriptions like \"sadder\" or \"more drive\" reach it through what MidiPilot sets: the bars, the channels, and how far the model may stray from what came before.",
+      "translation": "Das MIDI-Modell liest keine Worte. Beschreibungen wie „trauriger“ oder „mehr Schwung“ erreichen es über das, was MidiPilot einstellt: die Takte, die Kanäle und wie weit das Modell von dem abweichen darf, was davor kam.",
+      "context": "li"
+    },
+    {
+      "source": "It hears the music before the bars, not after them: where the piece goes on, listen to the transition with <b>Play in Context</b>. When the rhythm should stay and only the notes change, <b>Re-pitch Selection with Orpheus...</b> in the <a href=\"midicreator.html\">MidiCreator</a> fits better.",
+      "translation": "Es hört die Musik vor den Takten, nicht danach: Wo das Stück weitergeht, hör dir den Übergang mit <b>Im Kontext abspielen</b> an. Soll der Rhythmus bleiben und sich nur die Noten ändern, passt <b>Neue Tonhöhen für die Auswahl mit Orpheus...</b> im <a href=\"midicreator.html\">MidiCreator</a> besser.",
+      "context": "li",
+      "hints": {
+        "Play in Context": [
+          "Im Kontext abspielen"
+        ],
+        "Re-pitch Selection with Orpheus": [
+          "Neue Tonhöhen für die Auswahl mit Orpheus"
+        ]
+      }
+    },
+    {
+      "source": "A piece from scratch in an empty document belongs to the MidiCreator tab (<b>Compose new</b>) or the <a href=\"song-plan.html\">Song Plan</a>.",
+      "translation": "Ein Stück von Grund auf in einem leeren Dokument gehört in den Tab MidiCreator (<b>Neu komponieren</b>) oder in den <a href=\"song-plan.html\">Song Plan</a>.",
+      "context": "li",
+      "hints": {
+        "Compose new": [
+          "Neu komponieren"
+        ]
+      }
+    },
+    {
+      "source": "Response Streaming",
+      "translation": "Streaming der Antworten",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot uses <b>Server-Sent Events (SSE)</b> to stream responses in real time. Instead of waiting for the entire response to complete, Simple mode can show text or action composition immediately, and Agent mode can show live reasoning, assistant text, and tool-call progress while each step is still being generated.",
+      "translation": "MidiPilot nutzt <b>Server-Sent Events (SSE)</b>, um Antworten in Echtzeit zu streamen. Statt auf die vollständige Antwort zu warten, kann der Einfach-Modus Text oder den Aufbau einer Aktion sofort zeigen, und der Agent-Modus kann Live-Denken, Assistententext und den Fortschritt der Tool-Aufrufe zeigen, während jeder Schritt noch erzeugt wird.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Simple text</b> - A chat bubble appears immediately and grows as text arrives",
+      "translation": "<b>Einfach-Text</b> - Eine Chatblase erscheint sofort und wächst, während Text eintrifft",
+      "context": "li"
+    },
+    {
+      "source": "<b>Simple actions</b> - JSON action responses show a subdued composing indicator, then execute once the complete payload is available",
+      "translation": "<b>Einfach-Aktionen</b> - JSON-Aktionsantworten zeigen eine dezente Anzeige, dass sie entstehen, und werden ausgeführt, sobald die vollständige Nutzlast da ist",
+      "context": "li"
+    },
+    {
+      "source": "<b>Agent thoughts</b> - Reasoning summaries stream into the grey italic thought block when the provider exposes them",
+      "translation": "<b>Gedanken des Agents</b> - Zusammenfassungen des Denkens strömen in den grauen kursiven Gedankenblock, wenn der Anbieter sie bereitstellt",
+      "context": "li"
+    },
+    {
+      "source": "<b>Agent tools</b> - Tool calls are reconstructed from streamed deltas, then dispatched through the same undo-safe tool path as non-streaming Agent mode",
+      "translation": "<b>Tools des Agents</b> - Tool-Aufrufe werden aus gestreamten Deltas zusammengesetzt und dann über denselben Rückgängig-sicheren Tool-Pfad ausgeführt wie im Agent-Modus ohne Streaming",
+      "context": "li"
+    },
+    {
+      "source": "<b>Fallback</b> - Broken streams automatically retry without streaming and mark the model temporarily for the current app session",
+      "translation": "<b>Rückfall</b> - Defekte Streams werden automatisch ohne Streaming wiederholt, und das Modell wird für die laufende App-Sitzung vorübergehend markiert",
+      "context": "li"
+    },
+    {
+      "source": "<b>Token capture</b> - Usage statistics are captured from the final SSE event when the provider reports them",
+      "translation": "<b>Token-Erfassung</b> - Nutzungsstatistiken werden aus dem letzten SSE-Ereignis übernommen, wenn der Anbieter sie meldet",
+      "context": "li"
+    },
+    {
+      "source": "When Streaming Is Used",
+      "translation": "Wann Streaming genutzt wird",
+      "context": "h3"
+    },
+    {
+      "source": "Streaming",
+      "translation": "Streaming",
+      "context": "th"
+    },
+    {
+      "source": "Reason",
+      "translation": "Grund",
+      "context": "th"
+    },
+    {
+      "source": "Simple - text response",
+      "translation": "Einfach - Textantwort",
+      "context": "td"
+    },
+    {
+      "source": "&#x2705; Yes",
+      "translation": "&#x2705; Ja",
+      "context": "td"
+    },
+    {
+      "source": "Reduces perceived latency",
+      "translation": "Verringert die gefühlte Wartezeit",
+      "context": "td"
+    },
+    {
+      "source": "Simple - JSON actions",
+      "translation": "Einfach - JSON-Aktionen",
+      "context": "td"
+    },
+    {
+      "source": "&#x2705; Preview",
+      "translation": "&#x2705; Vorschau",
+      "context": "td"
+    },
+    {
+      "source": "Shows action composition, then executes after complete JSON arrives",
+      "translation": "Zeigt den Aufbau der Aktion und führt sie aus, sobald das vollständige JSON da ist",
+      "context": "td"
+    },
+    {
+      "source": "Agent - Chat Completions",
+      "translation": "Agent - Chat Completions",
+      "context": "td"
+    },
+    {
+      "source": "Streams assistant text and tool-call argument deltas when the provider supports them",
+      "translation": "Streamt Assistententext und Deltas der Tool-Aufruf-Argumente, wenn der Anbieter das unterstützt",
+      "context": "td"
+    },
+    {
+      "source": "Agent - OpenAI Responses API",
+      "translation": "Agent - OpenAI Responses API",
+      "context": "td"
+    },
+    {
+      "source": "Streams text, reasoning summaries, and function-call arguments for GPT-5-family tool use",
+      "translation": "Streamt Text, Zusammenfassungen des Denkens und Funktionsaufruf-Argumente für Tool-Nutzung mit der GPT-5-Familie",
+      "context": "td"
+    },
+    {
+      "source": "Agent - Gemini native",
+      "translation": "Agent - natives Gemini",
+      "context": "td"
+    },
+    {
+      "source": "Streams thought summaries and whole function calls via <code>:streamGenerateContent</code>",
+      "translation": "Streamt Zusammenfassungen des Denkens und ganze Funktionsaufrufe über <code>:streamGenerateContent</code>",
+      "context": "td"
+    },
+    {
+      "source": "Simple and Agent - Claude",
+      "translation": "Einfach und Agent - Claude",
+      "context": "td"
+    },
+    {
+      "source": "Streams text, reasoning summaries and tool-call arguments through Anthropic's Messages API",
+      "translation": "Streamt Text, Zusammenfassungen des Denkens und Tool-Aufruf-Argumente über Anthropics Messages API",
+      "context": "td"
+    },
+    {
+      "source": "Broken provider/model stream",
+      "translation": "Defekter Stream von Anbieter oder Modell",
+      "context": "td"
+    },
+    {
+      "source": "&#x26A0; Fallback",
+      "translation": "&#x26A0; Rückfall",
+      "context": "td"
+    },
+    {
+      "source": "Retries non-streaming and marks the model for the current app session",
+      "translation": "Wiederholt ohne Streaming und markiert das Modell für die laufende App-Sitzung",
+      "context": "td"
+    },
+    {
+      "source": "OpenAI GPT-5.4 streaming in Material Dark theme",
+      "translation": "OpenAI GPT-5.4 beim Streamen im Design Material Dark",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Gemini 3.1 streaming with thought summaries",
+      "translation": "Gemini 3.1 beim Streamen mit Zusammenfassungen des Denkens",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Gemini streaming with thought summaries and Agent steps",
+      "translation": "Gemini beim Streamen mit Zusammenfassungen des Denkens und Agent-Schritten",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "OpenAI GPT-5.4 (Chat Completions, Material Dark) and Gemini 3.1 native streaming side by side - see the <a href=\"midipilot.html\">MidiPilot overview</a> for the GPT-5.5 Responses-API run",
+      "translation": "OpenAI GPT-5.4 (Chat Completions, Material Dark) und natives Gemini-3.1-Streaming nebeneinander - den Lauf mit GPT-5.5 über die Responses API siehst du in der <a href=\"midipilot.html\">MidiPilot-Übersicht</a>",
+      "context": "div"
+    },
+    {
+      "source": "Model dropdown showing a model marked with the warning icon and a (Simple) suffix after a streaming failure",
+      "translation": "Modell-Dropdown mit einem Modell, das nach einem Streaming-Fehler mit dem Warnsymbol und dem Zusatz (Simple) markiert ist",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Mode-scoped streaming fallback - failed paths are marked <code>(Simple)</code>, <code>(Agent)</code>, or <code>(Simple+Agent)</code> in the model dropdown until you re-enable streaming for that model",
+      "translation": "Streaming-Rückfall pro Modus - fehlgeschlagene Pfade werden im Modell-Dropdown mit <code>(Simple)</code>, <code>(Agent)</code> oder <code>(Simple+Agent)</code> markiert, bis du das Streaming für dieses Modell wieder aktivierst",
+      "context": "div"
+    },
+    {
+      "source": "Non-Streaming Reference Run",
+      "translation": "Referenzlauf ohne Streaming",
+      "context": "h3"
+    },
+    {
+      "source": "For comparison, here is the same Agent loop running <b>without</b> live streaming - either because the provider does not support it, the user disabled <a href=\"midipilot-settings.html#settings\"><i>Live Streaming</i> in settings</a>, or a previous request hit the per-session streaming-fallback marker. Tool calls and assistant text still arrive correctly, just in one chunk per round-trip instead of progressively.",
+      "translation": "Zum Vergleich hier dieselbe Agent-Schleife <b>ohne</b> Live-Streaming - weil der Anbieter es nicht unterstützt, weil der Nutzer <a href=\"midipilot-settings.html#settings\"><i>Live-Streaming</i> in den Einstellungen</a> deaktiviert hat oder weil eine frühere Anfrage die Markierung für den Streaming-Rückfall in dieser Sitzung ausgelöst hat. Tool-Aufrufe und Assistententext kommen trotzdem korrekt an, nur in einem Stück pro Runde statt nach und nach.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot Agent mode without streaming",
+      "translation": "MidiPilot im Agent-Modus ohne Streaming",
+      "context": "attr:aria-label video, attr:alt img"
+    },
+    {
+      "source": "Non-streaming Agent run - same multi-step composition flow, batched tool results per round-trip",
+      "translation": "Agent-Lauf ohne Streaming - derselbe mehrstufige Kompositionsablauf, Tool-Ergebnisse gebündelt pro Runde",
+      "context": "div"
+    },
+    {
+      "source": "Ask MidiPilot About a Selection",
+      "translation": "MidiPilot zu einer Auswahl fragen",
+      "context": "h2"
+    },
+    {
+      "source": "The quickest way to start a conversation about the music in front of you: select notes in the editor, right-click them and choose <b>Ask MidiPilot about the selection</b>. There is no dialog and nothing to fill in - the question goes out immediately.",
+      "translation": "Der schnellste Weg, eine Unterhaltung über die Musik vor dir zu beginnen: Wähle Noten im Editor aus, klicke mit der rechten Maustaste darauf und wähle <b>MidiPilot zur Auswahl fragen</b>. Es gibt keinen Dialog und nichts auszufüllen - die Frage geht sofort raus.",
+      "context": "p",
+      "hints": {
+        "Ask MidiPilot about the selection": [
+          "MidiPilot zur Auswahl fragen"
+        ]
+      }
+    },
+    {
+      "source": "MidiPilot writes that question for you, and it describes what you pointed at: how many notes are selected, the bar or bar range they sit in, the track they belong to (by name, or &ldquo;across N tracks&rdquo; when the selection spans several), and the pitch range from the lowest to the highest note. The selected notes themselves travel along with the question as data, so the answer is about your actual material rather than about a description of it.",
+      "translation": "MidiPilot formuliert diese Frage für dich und beschreibt, worauf du gezeigt hast: wie viele Noten ausgewählt sind, in welchem Takt oder Taktbereich sie liegen, zu welcher Spur sie gehören (mit Namen oder „über N Spuren“, wenn die Auswahl mehrere umfasst) und den Tonhöhenbereich von der tiefsten bis zur höchsten Note. Die ausgewählten Noten selbst reisen als Daten mit der Frage, sodass sich die Antwort auf dein tatsächliches Material bezieht und nicht auf eine Beschreibung davon.",
+      "context": "p"
+    },
+    {
+      "source": "<b>The panel comes to you</b> - if the MidiPilot panel is hidden, it is shown and raised, and the answer lands there like any other reply.",
+      "translation": "<b>Der Bereich kommt zu dir</b> - ist der MidiPilot-Bereich ausgeblendet, wird er eingeblendet und nach vorn geholt, und die Antwort erscheint dort wie jede andere.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Your draft survives</b> - a half-written prompt in the input box is put back once the question has been sent, with the cursor at its end. The entry never eats what you were typing.",
+      "translation": "<b>Dein Entwurf bleibt erhalten</b> - ein halb geschriebener Prompt im Eingabefeld wird zurückgesetzt, sobald die Frage gesendet ist, mit dem Cursor an seinem Ende. Der Eintrag frisst nie, was du gerade getippt hast.",
+      "context": "li"
+    },
+    {
+      "source": "<b>It asks, it does not edit</b> - the question is deliberately an analysis request: what stands out, and is there anything worth improving. Once the selection is in the conversation, follow up with the change you actually want (&ldquo;make the second half quieter&rdquo;, &ldquo;double this on a harp&rdquo;) and MidiPilot already has the context.",
+      "translation": "<b>Er fragt, er ändert nichts</b> - die Frage ist bewusst eine Analyseanfrage: was auffällt und ob sich etwas verbessern lässt. Sobald die Auswahl in der Unterhaltung ist, folge mit der Änderung, die du wirklich willst („mach die zweite Hälfte leiser“, „verdopple das auf einer Harfe“), und MidiPilot hat den Kontext schon.",
+      "context": "li"
+    },
+    {
+      "source": "<b>It appears only when it can work</b> - the entry is in the menu while an AI provider is configured. Without one the chat input is disabled, so the entry would promise an answer it cannot deliver.",
+      "translation": "<b>Er erscheint nur, wenn er funktionieren kann</b> - der Eintrag steht im Menü, solange ein KI-Anbieter eingerichtet ist. Ohne einen ist die Chat-Eingabe deaktiviert, der Eintrag würde also eine Antwort versprechen, die er nicht liefern kann.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Notes only</b> - the summary is built from selected notes. If the selection holds no notes, the panel simply opens with the cursor in the input so you can ask in your own words.",
+      "translation": "<b>Nur Noten</b> - die Zusammenfassung wird aus den ausgewählten Noten gebildet. Enthält die Auswahl keine Noten, öffnet sich der Bereich einfach mit dem Cursor im Eingabefeld, damit du in eigenen Worten fragen kannst.",
+      "context": "li"
+    },
+    {
+      "source": "The note context menu with the entry Ask MidiPilot about the selection",
+      "translation": "Das Kontextmenü der Noten mit dem Eintrag MidiPilot zur Auswahl fragen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "Right-click a selection - the entry sends the question straight to MidiPilot with the notes attached.",
+      "translation": "Rechtsklick auf eine Auswahl - der Eintrag schickt die Frage samt den angehängten Noten direkt an MidiPilot.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Edit &rarr; Ask MidiPilot&hellip;</b> is the smaller version of the same idea: it opens the panel and puts the cursor in the input without sending anything.",
+      "translation": "<b>Bearbeiten &rarr; MidiPilot fragen&hellip;</b> ist die kleinere Version derselben Idee: Es öffnet den Bereich und setzt den Cursor ins Eingabefeld, ohne etwas zu senden.",
+      "context": "p",
+      "hints": {
+        "Edit": [
+          "Bearbeiten"
+        ],
+        "Ask MidiPilot": [
+          "MidiPilot fragen"
+        ]
+      }
+    },
+    {
+      "source": "Questions About the Editor Itself",
+      "translation": "Fragen zum Editor selbst",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot does not only work on your music - it also answers questions about MidiEditor AI. Ask <i>&ldquo;How do I split drums?&rdquo;</i> or <i>&ldquo;What does the voice-load lane show?&rdquo;</i> and it looks the answer up in the built-in manual instead of guessing: <code>search_help</code> finds the matching sections, <code>get_help_section</code> reads the best one in full, and the reply is written from that text with the manual page named, so you can open the page and read the rest.",
+      "translation": "MidiPilot arbeitet nicht nur an deiner Musik - es beantwortet auch Fragen zu MidiEditor AI. Frag <i>„Wie teile ich Schlagzeug auf?“</i> oder <i>„Was zeigt die Stimmenauslastungs-Leiste?“</i>, und es sucht die Antwort im eingebauten Handbuch, statt zu raten: <code>search_help</code> findet die passenden Abschnitte, <code>get_help_section</code> liest den besten vollständig, und die Antwort wird aus diesem Text geschrieben und nennt die Handbuchseite, damit du die Seite öffnen und den Rest lesen kannst.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Grounded in the manual</b> - the answer comes from the same pages you are reading here, and the reply cites the page and section it used.",
+      "translation": "<b>Auf das Handbuch gestützt</b> - die Antwort stammt aus denselben Seiten, die du hier liest, und nennt die Seite und den Abschnitt, die sie verwendet hat.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Offline</b> - the manual is stored inside the application and searched locally. Only the conversation with your AI provider needs the network; looking things up does not.",
+      "translation": "<b>Offline</b> - das Handbuch ist in der Anwendung gespeichert und wird lokal durchsucht. Nur die Unterhaltung mit deinem KI-Anbieter braucht das Netzwerk; das Nachschlagen nicht.",
+      "context": "li"
+    },
+    {
+      "source": "<b>In step with the manual</b> - the searchable copy is generated from the manual pages, so it says what the manual says.",
+      "translation": "<b>Im Gleichschritt mit dem Handbuch</b> - die durchsuchbare Kopie wird aus den Handbuchseiten erzeugt und sagt daher, was das Handbuch sagt.",
+      "context": "li"
+    },
+    {
+      "source": "<b>Agent mode</b> - looking something up is a tool call, so this happens in Agent mode. Simple mode sends a single request without tools and answers from the model&rsquo;s own knowledge.",
+      "translation": "<b>Agent-Modus</b> - Nachschlagen ist ein Tool-Aufruf, also geschieht das im Agent-Modus. Der Einfach-Modus sendet eine einzige Anfrage ohne Tools und antwortet aus dem eigenen Wissen des Modells.",
+      "context": "li"
+    },
+    {
+      "source": "Both halves live in the same conversation: ask how a feature works, get the answer with its page reference, then ask MidiPilot to use that feature on the open file. External clients connected to the <a href=\"mcp-server.html\">MCP server</a> get the same two tools.",
+      "translation": "Beide Hälften leben in derselben Unterhaltung: Frag, wie eine Funktion arbeitet, erhalte die Antwort mit Seitenverweis und bitte MidiPilot dann, diese Funktion auf die geöffnete Datei anzuwenden. Externe Clients, die mit dem <a href=\"mcp-server.html\">MCP Server</a> verbunden sind, bekommen dieselben zwei Tools.",
+      "context": "p"
+    },
+    {
+      "source": "MidiPilot answering a how-do-I question: the search_help and get_help_section steps above an answer that names the manual page",
+      "translation": "MidiPilot beantwortet eine Wie-geht-das-Frage: die Schritte search_help und get_help_section über einer Antwort, die die Handbuchseite nennt",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "A question about the editor itself - MidiPilot looks the answer up in the manual and says which page it comes from.",
+      "translation": "Eine Frage zum Editor selbst - MidiPilot schlägt die Antwort im Handbuch nach und sagt, aus welcher Seite sie stammt.",
+      "context": "p"
+    },
+    {
+      "source": "Conversation History",
+      "translation": "Unterhaltungsverlauf",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot automatically saves every conversation as a JSON file. You can browse, search, and resume past sessions at any time.",
+      "translation": "MidiPilot speichert jede Unterhaltung automatisch als JSON-Datei. Du kannst frühere Sitzungen jederzeit durchsuchen, durchstöbern und fortsetzen.",
+      "context": "p"
+    },
+    {
+      "source": "<b>Auto-save</b> - After every assistant response, the conversation is saved (debounced 2 seconds) to <code>AppData/MidiPilotHistory/</code>",
+      "translation": "<b>Autospeicherung</b> - Nach jeder Antwort des Assistenten wird die Unterhaltung gespeichert (mit 2 Sekunden Verzögerung), und zwar in <code>AppData/MidiPilotHistory/</code>",
+      "context": "li"
+    },
+    {
+      "source": "<b>Associated with MIDI file</b> - Each conversation records which MIDI file it was working on",
+      "translation": "<b>Der MIDI-Datei zugeordnet</b> - Jede Unterhaltung hält fest, an welcher MIDI-Datei sie gearbeitet hat",
+      "context": "li"
+    },
+    {
+      "source": "<b>History button</b> - Click the &#x1F4DC; history icon in the toolbar (next to New Chat) to browse past conversations",
+      "translation": "<b>Verlaufsschaltfläche</b> - Klicke in der Symbolleiste auf das Verlaufssymbol &#x1F4DC; (neben Neuer Chat), um frühere Unterhaltungen zu durchsuchen",
+      "context": "li"
+    },
+    {
+      "source": "<b>Turn metadata</b> - Agent reasoning, executed steps, latency, provider, model, and token counts are stored with each assistant turn",
+      "translation": "<b>Metadaten pro Zug</b> - Denken des Agents, ausgeführte Schritte, Latenz, Anbieter, Modell und Token-Zahlen werden mit jedem Zug des Assistenten gespeichert",
+      "context": "li"
+    },
+    {
+      "source": "<b>Resume</b> - Click any past conversation to load it back into the chat and continue where you left off",
+      "translation": "<b>Fortsetzen</b> - Klicke auf eine frühere Unterhaltung, um sie zurück in den Chat zu laden und dort weiterzumachen, wo du aufgehört hast",
+      "context": "li",
+      "hints": {
+        "Resume": [
+          "Fortsetzen"
+        ]
+      }
+    },
+    {
+      "source": "<b>Persistent across sessions</b> - Conversations survive app restarts",
+      "translation": "<b>Über Sitzungen hinweg erhalten</b> - Unterhaltungen überstehen Neustarts der App",
+      "context": "li"
+    },
+    {
+      "source": "<b>Attachments</b> - Files sent with a message (see <a href=\"midipilot.html#attachments\">Attachments</a>) are saved with the conversation and come back when you resume it; deleting a conversation deletes them too",
+      "translation": "<b>Anhänge</b> - Dateien, die mit einer Nachricht gesendet wurden (siehe <a href=\"midipilot.html#attachments\">Anhänge</a>), werden mit der Unterhaltung gespeichert und kommen zurück, wenn du sie fortsetzt; löschst du eine Unterhaltung, werden sie mitgelöscht",
+      "context": "li"
+    },
+    {
+      "source": "Conversation File Format",
+      "translation": "Format der Unterhaltungsdatei",
+      "context": "h3"
+    },
+    {
+      "source": "Each conversation is stored as a single JSON file containing the full message history, model/provider info, token usage, per-turn metadata, and the associated MIDI file path. Files are human-readable and can be exported or shared. Attachments are stored as separate files in a folder named after the conversation, next to its JSON file; the JSON only refers to them by name.",
+      "translation": "Jede Unterhaltung wird als einzelne JSON-Datei gespeichert, die den vollständigen Nachrichtenverlauf, Angaben zu Modell und Anbieter, die Token-Nutzung, Metadaten pro Zug und den Pfad der zugehörigen MIDI-Datei enthält. Die Dateien sind menschenlesbar und können exportiert oder weitergegeben werden. Anhänge liegen als eigene Dateien in einem Ordner, der nach der Unterhaltung benannt ist, neben ihrer JSON-Datei; die JSON-Datei verweist nur mit dem Namen auf sie.",
+      "context": "p"
+    },
+    {
+      "source": "Conversation history dropdown menu",
+      "translation": "Dropdown-Menü des Unterhaltungsverlaufs",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "<a href=\"midipilot-ffxiv.html\">MidiPilot in FFXIV Bard Mode</a> - what the FFXIV checkbox adds on top of both modes described here.",
+      "translation": "<a href=\"midipilot-ffxiv.html\">MidiPilot im FFXIV-Barden-Modus</a> - was das Kontrollkästchen FFXIV zusätzlich zu beiden hier beschriebenen Modi bringt.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-settings.html\">MidiPilot Settings and Providers</a> - the provider, model, streaming, and reasoning settings these modes run on.",
+      "translation": "<a href=\"midipilot-settings.html\">MidiPilot-Einstellungen und Anbieter</a> - die Einstellungen für Anbieter, Modell, Streaming und Denkaufwand, auf denen diese Modi laufen.",
+      "context": "li"
+    },
+    {
+      "source": "<a href=\"midipilot-tools.html\">MidiPilot AI Tools Reference</a> - every tool Agent mode can call, and the MCP server that exposes the same set.",
+      "translation": "<a href=\"midipilot-tools.html\">MidiPilot: Referenz der KI-Tools</a> - jedes Tool, das der Agent-Modus aufrufen kann, und der MCP Server, der denselben Satz bereitstellt.",
+      "context": "li"
+    }
+  ]
+}

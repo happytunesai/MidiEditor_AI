@@ -1,0 +1,241 @@
+{
+  "language": "es",
+  "page": "menu-tools.html",
+  "segments": [
+    {
+      "source": "Tools Menu - MidiEditor AI Manual",
+      "translation": "Menú Herramientas - Manual de MidiEditor AI",
+      "context": "title"
+    },
+    {
+      "source": "<i>Current tool...</i><br> This menu contains a list of all available tools which can be selected for editing the file's content inside the event view (see below for details of the individual tools).",
+      "translation": "<i>Herramienta actual...</i><br> Este menú contiene una lista de todas las herramientas disponibles que se pueden elegir para editar el contenido del archivo en la vista de eventos (más abajo encontrarás los detalles de cada herramienta).",
+      "context": "td"
+    },
+    {
+      "source": "<i>Standard tool</i><br> The <a href=\"editing-midi-files.html#std_tool\">standard tool</a> combines all tools and is able to perform most actions needed to edit Midi data.",
+      "translation": "<i>Herramienta estándar</i><br> La <a href=\"editing-midi-files.html#std_tool\">herramienta estándar</a> combina todas las herramientas y puede realizar la mayoría de las acciones necesarias para editar datos MIDI.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select single Events</i><br> This tool can be used to <a href=\"editing-midi-files.html#selecting\">select or deselect</a> single events.",
+      "translation": "<i>Seleccionar eventos individuales</i><br> Esta herramienta sirve para <a href=\"editing-midi-files.html#selecting\">seleccionar o deseleccionar</a> eventos individuales.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select Events (Box)</i><br> This tool can be used to draw a box around events to <a href=\"editing-midi-files.html#selecting\">select or deselect</a> them.",
+      "translation": "<i>Seleccionar eventos (recuadro)</i><br> Esta herramienta sirve para dibujar un recuadro alrededor de eventos y <a href=\"editing-midi-files.html#selecting\">seleccionarlos o deseleccionarlos</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all Events on the left side</i><br> <a href=\"editing-midi-files.html#selecting\">Select</a> all events occuring before a given time.",
+      "translation": "<i>Seleccionar todos los eventos del lado izquierdo</i><br> <a href=\"editing-midi-files.html#selecting\">Selecciona</a> todos los eventos que ocurren antes de un momento dado.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Select all Events on the right side</i><br> <a href=\"editing-midi-files.html#selecting\">Select</a> all events occuring after a given time.",
+      "translation": "<i>Seleccionar todos los eventos del lado derecho</i><br> <a href=\"editing-midi-files.html#selecting\">Selecciona</a> todos los eventos que ocurren después de un momento dado.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (all directions)</i><br> <a href=\"editing-midi-files.html#moving\">Move</a> all selected events in both directions.",
+      "translation": "<i>Mover eventos (en todas direcciones)</i><br> <a href=\"editing-midi-files.html#moving\">Mueve</a> todos los eventos seleccionados en ambas direcciones.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (Left and Right)</i><br> <a href=\"editing-midi-files.html#moving\">Move</a> all selected events left and right.",
+      "translation": "<i>Mover eventos (izquierda y derecha)</i><br> <a href=\"editing-midi-files.html#moving\">Mueve</a> todos los eventos seleccionados hacia la izquierda y hacia la derecha.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move Events (Up and Down)</i><br> <a href=\"editing-midi-files.html#moving\">Move</a> all selected events up and down.",
+      "translation": "<i>Mover eventos (arriba y abajo)</i><br> <a href=\"editing-midi-files.html#moving\">Mueve</a> todos los eventos seleccionados hacia arriba y hacia abajo.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Change the duration of the selected event</i><br> <a href=\"editing-midi-files.html#duration\">Change the duration</a> of all selected notes.",
+      "translation": "<i>Cambiar la duración del evento seleccionado</i><br> <a href=\"editing-midi-files.html#duration\">Cambia la duración</a> de todas las notas seleccionadas.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Create new Events</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Add new events</a> to the file.",
+      "translation": "<i>Crear eventos nuevos</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Añade eventos nuevos</a> al archivo.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Eraser (remove events)</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Remove events</a> from the file.",
+      "translation": "<i>Goma (quitar eventos)</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Quita eventos</a> del archivo.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Remove selected events</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Remove</a> all currently selected events.",
+      "translation": "<i>Quitar eventos seleccionados</i><br> <a href=\"editing-midi-files.html#create_and_delete\">Quita</a> todos los eventos seleccionados en ese momento.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Align left</i><br> Makes all selected events start at the same time. This time is equal to the start time of the leftmost selected event.",
+      "translation": "<i>Alinear a la izquierda</i><br> Hace que todos los eventos seleccionados empiecen al mismo tiempo. Ese tiempo es igual al del inicio del evento seleccionado situado más a la izquierda.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Align right</i><br> Makes all selected events end at the same time. This time is equal to the end time of the rightmost selected event.",
+      "translation": "<i>Alinear a la derecha</i><br> Hace que todos los eventos seleccionados terminen al mismo tiempo. Ese tiempo es igual al del final del evento seleccionado situado más a la derecha.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Equalize</i><br> Makes all selected events have the same duration as well as the same start and end times. The new duration is equal to the average duration of the selected events.",
+      "translation": "<i>Igualar</i><br> Hace que todos los eventos seleccionados tengan la misma duración y los mismos tiempos de inicio y de fin. La nueva duración es igual a la duración media de los eventos seleccionados.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quantify selection</i><br> Quantifies all selected events. After quantization, the events will have exact notelengths (quarters, 8ths etc.). Also their timing inside the measure will be exact. The smallest fraction (i.e. the smallest duration of the notes) can be specified using the menu &quot;Quantization fractions&quot; (see below). <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "<i>Cuantizar selección</i><br> Cuantiza todos los eventos seleccionados. Tras la cuantización, los eventos tendrán duraciones de nota exactas (negras, corcheas, etc.) y su posición dentro del compás también será exacta. La fracción más pequeña (es decir, la duración más corta de las notas) se puede indicar con el menú “Fracciones de cuantización...” (véase más abajo). <a href=\"editing-midi-files.html#quantization\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quantization fractions</i><br> Set the smallest note duration for the quantization. <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "<i>Fracciones de cuantización...</i><br> Define la duración de nota más pequeña para la cuantización. <a href=\"editing-midi-files.html#quantization\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Quantify tuplet...</i><br> As tuplets cannot be quantified with the above explained tools, select the notes which belong to the tuplet and click &quot;Quantify tuplet...&quot;. A dialog will popup which lets you enter details for the tuplet quantization. <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "<i>Cuantizar grupo irregular...</i><br> Como los grupos irregulares no se pueden cuantizar con las herramientas anteriores, selecciona las notas que pertenecen al grupo irregular y haz clic en “Cuantizar grupo irregular...”. Aparece un diálogo en el que puedes introducir los detalles de la cuantización del grupo irregular. <a href=\"editing-midi-files.html#quantization\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Repeat tuplet quantization</i><br> Select the notes belonging to a tuplet. Click this menu item in order to quantify the tuplet with the last entered properties (using the menu item above). <a href=\"editing-midi-files.html#quantization\">Click here for details</a>",
+      "translation": "<i>Repetir cuantización de grupo irregular</i><br> Selecciona las notas que pertenecen a un grupo irregular. Haz clic en este elemento de menú para cuantizar el grupo irregular con las últimas propiedades introducidas (con el elemento de menú anterior). <a href=\"editing-midi-files.html#quantization\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Add track</i><br> Adds a new, empty track to the Midi file. <a href=\"editing-midi-files.html#tracks-and-channels\">Click here for details</a>",
+      "translation": "<i>Añadir pista</i><br> Añade una pista nueva y vacía al archivo MIDI. <a href=\"editing-midi-files.html#tracks-and-channels\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Remove events from channel...</i><br> Removes all events which are currently assigned to a specified channel.<a href=\"editing-midi-files.html#tracks-and-channels\">Click here for details</a>",
+      "translation": "<i>Quitar eventos del canal...</i><br> Quita todos los eventos asignados en ese momento a un canal concreto.<a href=\"editing-midi-files.html#tracks-and-channels\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move events to channel...</i><br> Assigns the selected events to the specified channel; program changes stay on their channel. <a href=\"editing-midi-files.html#context_menu\">Click here for details</a>",
+      "translation": "<i>Mover eventos al canal...</i><br> Asigna los eventos seleccionados al canal indicado; los cambios de programa se quedan en su canal. <a href=\"editing-midi-files.html#context_menu\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Move events to track...</i><br> Assigns all selected events to the specified track. <a href=\"editing-midi-files.html#tracks-and-channels\">Click here for details</a>",
+      "translation": "<i>Mover eventos a la pista...</i><br> Asigna todos los eventos seleccionados a la pista indicada. <a href=\"editing-midi-files.html#tracks-and-channels\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Transpose selection...</i><br> Transposes selected events up or down, based on semitone numbers entered by the user in the opening dialog.",
+      "translation": "<i>Transponer selección...</i><br> Transpone los eventos seleccionados hacia arriba o hacia abajo, según el número de semitonos que introduzca el usuario en el diálogo que se abre.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Set file duration</i><br> Set the song's duration in milliseconds. If the entered duration is smaller then the current duration, everything beyond the new end of the file will be removed.",
+      "translation": "<i>Establecer duración del archivo</i><br> Define la duración de la canción en milisegundos. Si la duración introducida es menor que la actual, se elimina todo lo que quede más allá del nuevo final del archivo.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Scale events</i><br> Scales the timing of all selected events.",
+      "translation": "<i>Escalar eventos</i><br> Escala el tiempo de todos los eventos seleccionados.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Magnet</i><br> Enables or disables the magnet. The magnet can be used to align moved, scaled, or newly created events to the specified raster. <a href=\"editing-midi-files.html#magnet\">Click here for details</a>",
+      "translation": "<i>Imán</i><br> Activa o desactiva el imán. El imán sirve para alinear con la cuadrícula indicada los eventos movidos, escalados o recién creados. <a href=\"editing-midi-files.html#magnet\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit Tempo</i><br> Allows changing the tempo within a song - instantly, or as a smooth transition with a choice of curves (Linear / Ease-in / Ease-out / S-curve). <a href=\"editing-midi-files.html#tempo-curves\">Click here for details</a>",
+      "translation": "<i>Editar tempo</i><br> Permite cambiar el tempo dentro de una canción, al instante o como una transición suave con una curva a elegir (lineal / entrada suave / salida suave / curva en S). <a href=\"editing-midi-files.html#tempo-curves\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit time signatures</i><br> Allows changing the meter within a song. <a href=\"editing-midi-files.html#timing\">Click here for details</a>",
+      "translation": "<i>Editar indicaciones de compás</i><br> Permite cambiar el metro dentro de una canción. <a href=\"editing-midi-files.html#timing\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Add or remove measures</i><br> Allows to add or remove measures. <a href=\"editing-midi-files.html#measures\">Click here for details</a>",
+      "translation": "<i>Insertar o eliminar compases</i><br> Permite añadir o quitar compases. <a href=\"editing-midi-files.html#measures\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Fix X|V Channels</i><br> One-click deterministic FFXIV channel fixer. Choose between <b>Rebuild</b> (full reassignment) or <b>Preserve</b> (minimal changes) mode. Shows a rich result summary with channel mapping table, program change statistics, and track renames. The entire operation is wrapped in a single undo action. <a href=\"ffxiv-channel-fixer.html\">Click here for details</a>",
+      "translation": "<i>Corregir canales X|V</i><br> Corrector de canales de FFXIV determinista y de un clic. Elige entre el modo <b>Reconstruir</b> (reasignación completa) o <b>Conservar</b> (cambios mínimos). Muestra un resumen detallado del resultado con la tabla de asignación de canales, estadísticas de cambios de programa y cambios de nombre de pistas. Toda la operación queda envuelta en una única acción de deshacer. <a href=\"ffxiv-channel-fixer.html\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV drum split</i><br> Splits a GM drum track into the named FFXIV percussion tracks (Bass Drum, Snare Drum, Cymbal, Bongo) that the channel fixer then routes automatically. The kit mapping is editable, with an audio preview for auditioning a hit before committing. The whole split is a single undo action. - <a href=\"ffxiv-drum-split.html\">dedicated reference page</a>.",
+      "translation": "<i>División de batería de FFXIV</i><br> Divide una pista de batería GM en las pistas de percusión de FFXIV con nombre (Bombo, Caja, Platillo, Bongó) que después el corrector de canales enruta automáticamente. La asignación del kit es editable, con una vista previa de audio para escuchar un golpe antes de confirmar. Toda la división es una única acción de deshacer. - <a href=\"ffxiv-drum-split.html\">página de referencia específica</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Check FFXIV Playability&hellip;</i><br> Examines the file the way the game will play it and lists what would go wrong - chords and stacked duplicate notes on a monophonic performer, notes outside C3-C6, track names matching no FFXIV instrument, channel spread, empty instrument tracks and the voice load. Each check can be switched off individually. Click a finding to select its notes in the editor, double-click to jump there with only that track shown, and use the buttons for the matching repair. The window stays open and re-checks after every change. - <a href=\"ffxiv-playability.html\">dedicated reference page</a>.",
+      "translation": "<i>Comprobación de interpretación de FFXIV&hellip;</i><br> Examina el archivo como lo reproducirá el juego y enumera lo que saldría mal: acordes y notas duplicadas apiladas en un intérprete monofónico, notas fuera de C3-C6, nombres de pista que no coinciden con ningún instrumento de FFXIV, dispersión de canales, pistas de instrumento vacías y la carga de voces. Cada comprobación se puede desactivar por separado. Haz clic en un hallazgo para seleccionar sus notas en el editor, haz doble clic para ir allí mostrando solo esa pista y usa los botones para la reparación correspondiente. La ventana permanece abierta y vuelve a comprobar tras cada cambio. - <a href=\"ffxiv-playability.html\">página de referencia específica</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV SoundFont Mode toggle</i><br> Toolbar button that turns <b>FFXIV SoundFont Mode</b> on or off in a single click, mirroring the checkbox under <i>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; FFXIV SoundFont Mode</i>. Shows <img src=\"tools/XIV_on.png\" height=\"20\" alt=\"XIV on\" style=\"vertical-align:middle\"/> (highlighted) when active and <img src=\"tools/XIV_off.png\" height=\"20\" alt=\"XIV off\" style=\"vertical-align:middle\"/> when off. On <b>enable</b>: snapshots the currently active non-FFXIV SoundFont selection, then activates the FFXIV bard SoundFont - if no FFXIV SoundFont is installed locally, the <i>Download SoundFonts</i> dialog opens automatically so it can be fetched in one step. On <b>disable</b>: restores the snapshotted SoundFonts, falling back to <i>Microsoft GS Wavetable Synth</i> if the FluidSynth stack is empty. <a href=\"soundfont.html#ffxiv-toolbar-toggle\">Click here for details</a>",
+      "translation": "<i>Interruptor del modo SoundFont de FFXIV</i><br> Botón de la barra de herramientas que activa o desactiva el <b>Modo SoundFont de FFXIV</b> con un solo clic y refleja la casilla de <i>Configuración &rarr; Entrada/salida MIDI &rarr; FluidSynth &rarr; Modo SoundFont de FFXIV</i>. Muestra <img src=\"tools/XIV_on.png\" height=\"20\" alt=\"XIV on\" style=\"vertical-align:middle\"/> (resaltado) cuando está activo y <img src=\"tools/XIV_off.png\" height=\"20\" alt=\"XIV off\" style=\"vertical-align:middle\"/> cuando está desactivado. Al <b>activarlo</b>: guarda una instantánea de la selección de SoundFonts activa que no es de FFXIV y luego activa el SoundFont de bardo de FFXIV; si no hay ningún SoundFont de FFXIV instalado en local, el diálogo <i>Descargar SoundFonts</i> se abre automáticamente para poder obtenerlo en un solo paso. Al <b>desactivarlo</b>: restaura los SoundFonts guardados, recurriendo a <i>Microsoft GS Wavetable Synth</i> si la pila de FluidSynth está vacía. <a href=\"soundfont.html#ffxiv-toolbar-toggle\">Haz clic aquí para ver los detalles</a>",
+      "context": "td",
+      "hints": {
+        "FFXIV SoundFont Mode": [
+          "Modo SoundFont de FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "<i>Split Channels to Tracks</i><br> Splits a single-track multi-channel MIDI file into one track per channel. Automatically names tracks from GM Program Change events (e.g. \"Acoustic Piano\", \"Drums\"). Configurable options for drum handling, source track removal, and track insertion position. The entire operation is wrapped in a single undo action. <a href=\"split-channels.html\">Click here for details</a>",
+      "translation": "<i>Dividir canales en pistas</i><br> Divide un archivo MIDI de una sola pista y varios canales en una pista por canal. Nombra automáticamente las pistas a partir de los eventos de cambio de programa GM (p. ej., “Piano acústico”, “Batería”). Incluye opciones configurables para el tratamiento de la batería, la eliminación de la pista de origen y la posición de inserción de las pistas. Toda la operación queda envuelta en una única acción de deshacer. <a href=\"split-channels.html\">Haz clic aquí para ver los detalles</a>",
+      "context": "td"
+    },
+    {
+      "source": "<i>Explode Chords to Tracks</i><br> Splits polyphonic chords into separate monophonic tracks - one note per voice. Useful for preparing FFXIV ensemble arrangements where each instrument must play a single note at a time.",
+      "translation": "<i>Separar acordes en pistas</i><br> Divide los acordes polifónicos en pistas monofónicas separadas, una nota por voz. Es útil para preparar arreglos de conjunto de FFXIV, donde cada instrumento debe tocar una sola nota a la vez.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Copy events to track&hellip; / Copy events to channel&hellip;</i><br> Duplicates the current selection onto another track or channel (0-15) while leaving the originals in place; a program change is copied to another track, never onto another channel. The new copies become the active selection so an immediate <i>Octave Up</i> or velocity edit only affects the duplicates. NoteOn/Off pairing is preserved; the whole action is a single undo step. Disabled when the selection is empty. Available from the matrix right-click menu as well. - <a href=\"editing-midi-files.html#copy-to-track-channel\">full reference</a>.",
+      "translation": "<i>Copiar eventos a la pista&hellip; / Copiar eventos al canal&hellip;</i><br> Duplica la selección actual en otra pista o canal (0-15) y deja los originales en su sitio; un cambio de programa se copia a otra pista, nunca a otro canal. Las copias nuevas pasan a ser la selección activa, de modo que un cambio inmediato de <i>Subir una octava</i> o de velocity afecta solo a los duplicados. Se conserva el emparejamiento NoteOn/Off y toda la acción es un único paso de deshacer. Está desactivada cuando la selección está vacía. También está disponible en el menú contextual de la matriz. - <a href=\"editing-midi-files.html#copy-to-track-channel\">referencia completa</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Tempo Tools &rarr; Convert Tempo, Preserve Duration&hellip;</i><br> Time-preserving tempo conversion. Enter source / target BPM and a scope (whole file, events only, per channel, or selected events) and every event tick is rescaled by <code>target/source</code> while the tempo meta is rewritten in one atomic, undoable operation. A 90&nbsp;BPM vocal lined up against a 180&nbsp;BPM project keeps the same real-time playback speed. Also available from the channel/track right-click menu. - <a href=\"tempo-conversion.html\">dedicated reference page</a>.",
+      "translation": "<i>Herramientas de tempo &rarr; Convertir tempo conservando la duración&hellip;</i><br> Conversión de tempo que conserva el tiempo. Introduce el BPM de origen y de destino y un ámbito (todo el archivo, solo eventos, por canal o eventos seleccionados), y cada tick de evento se reescala por <code>target/source</code> mientras se reescribe el metaevento de tempo en una única operación atómica y reversible. Una voz a 90&nbsp;BPM alineada con un proyecto a 180&nbsp;BPM mantiene la misma velocidad de reproducción en tiempo real. También está disponible en el menú contextual de canales y pistas. - <a href=\"tempo-conversion.html\">página de referencia específica</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Tempo Tools &rarr; Thin Tempo Map&hellip;</i><br> Reduces a dense tempo map to the events that carry the timing. A tempo ramp drawn in a DAW is exported as one tempo event every few ticks, and the editor and the game read every one of them. Pick how many milliseconds the music may move - the default 2&nbsp;ms is inaudible - and the preview shows how many events would survive before anything changes. That millisecond figure is counted from the file as it was opened, so running the tool again cannot move the music a second time. Notes are never touched, the file's first tempo event always stays, and the whole thinning is a single undo step. Also available by right-clicking the measure ruler above the piano roll and as the repair button on the playability check's tempo-map finding. - <a href=\"tempo-conversion.html#thin-tempo-map\">dedicated reference section</a>.",
+      "translation": "<i>Herramientas de tempo &rarr; Simplificar mapa de tempo&hellip;</i><br> Reduce un mapa de tempo denso a los eventos que marcan el tiempo. Una rampa de tempo dibujada en un DAW se exporta como un evento de tempo cada pocos ticks, y tanto el editor como el juego leen todos ellos. Elige cuántos milisegundos puede moverse la música (el valor predeterminado de 2&nbsp;ms es inaudible) y la vista previa muestra cuántos eventos sobrevivirían antes de que cambie nada. Esa cifra de milisegundos se cuenta desde el archivo tal como se abrió, así que volver a ejecutar la herramienta no puede mover la música una segunda vez. Las notas nunca se tocan, el primer evento de tempo del archivo siempre se conserva y toda la simplificación es un único paso de deshacer. También está disponible con clic derecho en la regla de compases sobre el piano roll y como botón de reparación en el hallazgo del mapa de tempo de la comprobación de interpretación. - <a href=\"tempo-conversion.html#thin-tempo-map\">sección de referencia específica</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV Voice Limiter / Analyze Voice Load</i><br> Read-only audit of simultaneous voices against the in-game 16-voice ceiling. Surfaces a per-tick voice peak, overflow ranges (where simultaneous voices &gt; 16), and per-channel rate hotspots (passages exceeding 14 notes&nbsp;/&nbsp;sec&nbsp;/&nbsp;channel). Available as a toolbar gauge, an optional voice-load lane under the velocity strip, and the <code>analyze_voice_load</code> AI tool. - <a href=\"ffxiv-voice-limiter.html\">dedicated reference page</a> with thresholds, the analyser engine and the demo video.",
+      "translation": "<i>Limitador de voces de FFXIV / Analizar carga de voces</i><br> Auditoría de solo lectura de las voces simultáneas frente al límite de 16 voces del juego. Muestra el pico de voces por tick, los rangos de desbordamiento (donde las voces simultáneas &gt; 16) y los puntos críticos de tasa por canal (pasajes que superan las 14 notas&nbsp;/&nbsp;s&nbsp;/&nbsp;canal). Está disponible como indicador en la barra de herramientas, como carril opcional de carga de voces bajo la franja de velocity y como herramienta de IA <code>analyze_voice_load</code>. - <a href=\"ffxiv-voice-limiter.html\">página de referencia específica</a> con los umbrales, el motor de análisis y el vídeo de demostración.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Auto-Fit Voice Load...</i><br> The action counterpart to that audit, and useful in any MIDI file: it thins duplicates, over-wide chords, moments with too many simultaneous notes, and passages that run too dense - a share of the material you choose per track with a slider. Also reachable by right-clicking a note selection (scoped to exactly those notes) or, in FFXIV mode, an overflow range in the voice-load lane. Always shows a dry run first and applies as one undo step. - <a href=\"auto-fit-voice-load.html\">dedicated reference page</a>.",
+      "translation": "<i>Auto-Fit de carga de voces...</i><br> La acción que complementa esa auditoría y que resulta útil en cualquier archivo MIDI: simplifica duplicados, acordes demasiado anchos, momentos con demasiadas notas simultáneas y pasajes demasiado densos, en una proporción del material que eliges por pista con un control deslizante. También se puede abrir con clic derecho en una selección de notas (limitada exactamente a esas notas) o, en el modo FFXIV, en un rango de desbordamiento del carril de carga de voces. Siempre muestra primero un simulacro y se aplica como un único paso de deshacer. - <a href=\"auto-fit-voice-load.html\">página de referencia específica</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>FFXIV SoundFont Equalizer</i><br> Per-instrument volume mixer for the FFXIV SoundFont. Each row controls one bard preset (Lute, Harp, Piano, Flute, Trumpet, GM Drum Kit, electric guitars, &hellip;) with a 0&nbsp;-&nbsp;200&nbsp;% gain slider, mute checkbox, per-row reset, and a <b>&#9654;&nbsp;Preview</b> button that plays a short C-D-E-G arpeggio (or kick/snare/hat/crash for the drum kit) so you can audition the change immediately. Includes a global master gain, a curated <i>FFXIV Default</i> preset, and unlimited user presets persisted under <code>FFXIV/equalizerPresets</code>. Slider edits affect live playback and offline audio export the moment you move them (<code>GEN_ATTENUATION</code> is pushed to FluidSynth on every <code>mixChanged</code>). Reachable from the <i>Tools</i> menu and from <i>Settings &rarr; MIDI I/O &rarr; FluidSynth &rarr; Open FFXIV SoundFont Equalizer&hellip;</i>; both entries auto-enable when FFXIV SoundFont Mode is on. - <a href=\"soundfont.html#ffxiv-equalizer\">dedicated reference</a>.",
+      "translation": "<i>Ecualizador de SoundFont de FFXIV</i><br> Mezclador de volumen por instrumento para el SoundFont de FFXIV. Cada fila controla un preajuste de bardo (laúd, arpa, piano, flauta, trompeta, kit de batería GM, guitarras eléctricas, &hellip;) con un control deslizante de ganancia de 0&nbsp;-&nbsp;200&nbsp;%, una casilla para silenciar, un restablecimiento por fila y un botón <b>&#9654;&nbsp;Vista previa</b> que toca un breve arpegio do-re-mi-sol (o bombo/caja/hi-hat/crash para el kit de batería) para que puedas escuchar el cambio de inmediato. Incluye una ganancia maestra global, un preajuste seleccionado <i>FFXIV predeterminado</i> y preajustes de usuario ilimitados guardados en <code>FFXIV/equalizerPresets</code>. Los cambios de los controles deslizantes afectan a la reproducción en directo y a la exportación de audio sin conexión en el momento en que los mueves (<code>GEN_ATTENUATION</code> se envía a FluidSynth en cada <code>mixChanged</code>). Se abre desde el menú <i>Herramientas</i> y desde <i>Configuración &rarr; Entrada/salida MIDI &rarr; FluidSynth &rarr; Abrir ecualizador SoundFont de FFXIV&hellip;</i>; ambas entradas se activan automáticamente cuando el modo SoundFont de FFXIV está activado. - <a href=\"soundfont.html#ffxiv-equalizer\">referencia específica</a>.",
+      "context": "td"
+    },
+    {
+      "source": "<i>Edit &rarr; Paste Special&hellip;</i><br> When you copy from another MidiEditor&nbsp;AI instance and paste into a different file, Ctrl+V now opens the <b>Paste Special</b> dialog instead of collapsing every event onto the current edit track. Three modes: <i>Create new tracks per source</i> (default), <i>Preserve source track + channel mapping (1:1)</i>, and <i>Paste to current edit track + channel (legacy)</i>. Track creation is part of the same protocol action so a single Ctrl+Z undoes the paste and the new tracks together. <i>Don&rsquo;t ask again this session</i> silences the modal for the rest of the session.",
+      "translation": "<i>Editar &rarr; Pegado especial&hellip;</i><br> Cuando copias desde otra instancia de MidiEditor&nbsp;AI y pegas en un archivo distinto, Ctrl+V abre ahora el diálogo <b>Pegado especial</b> en lugar de colapsar todos los eventos en la pista de edición actual. Hay tres modos: <i>Crear pistas nuevas para los eventos pegados</i> (predeterminado), <i>Conservar la asignación de pista y canal de origen (1:1)</i> y <i>Pegar en la pista y el canal de edición actuales (heredado)</i>. La creación de pistas forma parte de la misma acción de protocolo, así que un solo Ctrl+Z deshace el pegado y las pistas nuevas a la vez. <i>No volver a preguntar - usar esto durante el resto de la sesión</i> silencia el diálogo modal durante el resto de la sesión.",
+      "context": "td",
+      "hints": {
+        "Paste Special": [
+          "Pegado especial"
+        ]
+      }
+    }
+  ]
+}

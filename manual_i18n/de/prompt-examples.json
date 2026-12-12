@@ -1,0 +1,931 @@
+{
+  "language": "de",
+  "page": "prompt-examples.html",
+  "segments": [
+    {
+      "source": "Prompt Examples | MidiEditor AI Manual",
+      "translation": "Prompt-Beispiele | MidiEditor AI Handbuch",
+      "context": "title"
+    },
+    {
+      "source": "Real examples of what MidiPilot does with a prompt. Every example below was run in MidiPilot&rsquo;s Agent mode with OpenAI&rsquo;s gpt-6.1-sol at medium reasoning effort: the clip shows the run (sped up where it took longer), and the MIDI file and the audio are what it produced. Many examples build on the one before - each says which. Copy the prompts, adapt them, or use them as a starting point for your own.",
+      "translation": "Echte Beispiele dafür, was MidiPilot mit einem Prompt macht. Jedes Beispiel unten wurde im Agent-Modus von MidiPilot mit OpenAIs gpt-6.1-sol bei mittlerem Denkaufwand ausgeführt: Der Clip zeigt den Lauf (beschleunigt, wo er länger dauerte), und die MIDI-Datei und das Audio sind das, was dabei herauskam. Viele Beispiele bauen auf dem vorherigen auf - jedes sagt, auf welchem. Kopiere die Prompts, passe sie an oder nimm sie als Ausgangspunkt für deine eigenen.",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B5; Composing",
+      "translation": "&#x1F3B5; Komponieren",
+      "context": "h4>a"
+    },
+    {
+      "source": "Generate full compositions from a single prompt",
+      "translation": "Vollständige Kompositionen aus einem einzigen Prompt erzeugen",
+      "context": "p"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Editing",
+      "translation": "&#x270F;&#xFE0F; Bearbeiten",
+      "context": "h4>a"
+    },
+    {
+      "source": "Transform, transpose, quantize, and restructure",
+      "translation": "Umformen, transponieren, quantisieren und umstrukturieren",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3B6; Harmony",
+      "translation": "&#x1F3B6; Harmonie",
+      "context": "h4>a"
+    },
+    {
+      "source": "Add chords, analyze progressions, reharmonize",
+      "translation": "Akkorde ergänzen, Verläufe analysieren, neu harmonisieren",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3BC; Arrangement",
+      "translation": "&#x1F3BC; Arrangement",
+      "context": "h4>a"
+    },
+    {
+      "source": "Orchestrate, add instruments, revoice parts",
+      "translation": "Orchestrieren, Instrumente hinzufügen, Stimmen neu setzen",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F504; Conversion",
+      "translation": "&#x1F504; Konvertierung",
+      "context": "h4>a"
+    },
+    {
+      "source": "Clean up MIDI files, fix channels, reorganize",
+      "translation": "MIDI-Dateien aufräumen, Kanäle korrigieren, neu organisieren",
+      "context": "p"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Bard",
+      "translation": "&#x1F3AE; FFXIV-Barde",
+      "context": "h4>a"
+    },
+    {
+      "source": "Convert for Final Fantasy XIV Bard Performance",
+      "translation": "Für die Barden-Performance in Final Fantasy XIV umwandeln",
+      "context": "p"
+    },
+    {
+      "source": "&#x2753; About the Editor",
+      "translation": "&#x2753; Zum Editor",
+      "context": "h4>a"
+    },
+    {
+      "source": "Ask how a feature works and get the manual&rsquo;s answer",
+      "translation": "Frag, wie eine Funktion arbeitet, und erhalte die Antwort aus dem Handbuch",
+      "context": "p"
+    },
+    {
+      "source": "&#x2B50; Featured: Metal Mozart",
+      "translation": "&#x2B50; Im Fokus: Metal-Mozart",
+      "context": "h2"
+    },
+    {
+      "source": "One prompt, a complete multi-track arrangement: MidiPilot&rsquo;s Agent mode plans the song, creates a track per instrument, sets the tempo and writes every part step by step. The follow-up prompts keep working on the same file.",
+      "translation": "Ein Prompt, ein vollständiges Arrangement mit mehreren Spuren: Der Agent-Modus von MidiPilot plant den Song, legt für jedes Instrument eine Spur an, setzt das Tempo und schreibt jeden Part Schritt für Schritt. Die Folge-Prompts arbeiten an derselben Datei weiter.",
+      "context": "p"
+    },
+    {
+      "source": "Full arrangement",
+      "translation": "Vollständiges Arrangement",
+      "context": "div>span"
+    },
+    {
+      "source": "Create a metal version of Mozart's Eine kleine Nachtmusik with shredding guitars, bass, strings, and a drum kit. Make it 20 measures long, with a guitar solo in the middle.",
+      "translation": "Erstelle eine Metal-Version von Mozarts Eine kleine Nachtmusik mit rasenden Gitarren, Bass, Streichern und einem Schlagzeug. Sie soll 20 Takte lang sein, mit einem Gitarrensolo in der Mitte.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Full arrangement",
+      "translation": "MidiPilot läuft: Vollständiges Arrangement",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Download the clip",
+      "translation": "Clip herunterladen",
+      "context": "video>a"
+    },
+    {
+      "source": "A 20-bar metal arrangement at 164 BPM: Mozart's theme on distorted lead guitar, a shred solo in bars 9-12, power-chord rhythm guitar, metal bass, orchestral strings and a double-kick drum kit - five tracks from one prompt.",
+      "translation": "Ein Metal-Arrangement über 20 Takte mit 164 BPM: Mozarts Thema auf verzerrter Leadgitarre, ein Shred-Solo in den Takten 9-12, Rhythmusgitarre mit Powerchords, Metal-Bass, Orchesterstreicher und ein Schlagzeug mit Doppelbassdrum - fünf Spuren aus einem Prompt.",
+      "context": "div"
+    },
+    {
+      "source": "Download MP3",
+      "translation": "MP3 herunterladen",
+      "context": "div>a"
+    },
+    {
+      "source": "Follow-up: harmony and outro",
+      "translation": "Folge-Prompt: Harmonie und Outro",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-metal-mozart\">Full arrangement</a>",
+      "translation": "Setzt <a href=\"#ex-metal-mozart\">Vollständiges Arrangement</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Add a second lead guitar on its own track that harmonizes the guitar solo a third above, and end the song with a two-bar outro: a final power chord with a cymbal crash, held to the end.",
+      "translation": "Füge auf einer eigenen Spur eine zweite Leadgitarre hinzu, die das Gitarrensolo eine Terz höher harmonisiert, und beende den Song mit einem Outro von zwei Takten: ein letzter Powerchord mit einem Beckenschlag, gehalten bis zum Ende.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Follow-up: harmony and outro",
+      "translation": "MidiPilot läuft: Folge-Prompt: Harmonie und Outro",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A second lead guitar harmonizes the shred solo a diatonic third above, and the ending grows into a two-bar G5 power-chord outro with a cymbal crash.",
+      "translation": "Eine zweite Leadgitarre harmonisiert das Shred-Solo eine diatonische Terz höher, und der Schluss wächst zu einem Outro von zwei Takten mit G5-Powerchord und Beckenschlag.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Tip:</b> Agent mode works best for complex, multi-step tasks. For quick edits like transposing or deleting notes, Simple mode is faster and uses fewer tokens.",
+      "translation": "<b>Tipp:</b> Der Agent-Modus funktioniert am besten bei komplexen Aufgaben mit mehreren Schritten. Für schnelle Änderungen wie Transponieren oder Löschen von Noten ist der Einfach-Modus schneller und verbraucht weniger Token.",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F3B5; Composing &amp; Generating",
+      "translation": "&#x1F3B5; Komponieren &amp; Erzeugen",
+      "context": "h2"
+    },
+    {
+      "source": "MidiPilot can compose full pieces from scratch. Be specific about tempo, key, instruments, length, and style for best results.",
+      "translation": "MidiPilot kann ganze Stücke von Grund auf komponieren. Nenne Tempo, Tonart, Instrumente, Länge und Stil möglichst genau, dann werden die Ergebnisse am besten.",
+      "context": "p"
+    },
+    {
+      "source": "Basic composition",
+      "translation": "Einfache Komposition",
+      "context": "div>span"
+    },
+    {
+      "source": "Compose a 4-bar piano melody in C major at 120 BPM",
+      "translation": "Komponiere eine Klaviermelodie über 4 Takte in C-Dur mit 120 BPM",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Basic composition",
+      "translation": "MidiPilot läuft: Einfache Komposition",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A 4-bar C major melody at 120 BPM with a rising phrase and a resolved ending on C.",
+      "translation": "Eine Melodie über 4 Takte in C-Dur mit 120 BPM, mit aufsteigender Phrase und einem aufgelösten Schluss auf C.",
+      "context": "div"
+    },
+    {
+      "source": "Multi-instrument",
+      "translation": "Mehrere Instrumente",
+      "context": "div>span"
+    },
+    {
+      "source": "Create an 8-bar jazz waltz in Bb major with piano, upright bass, and brushed drums. Use a I-vi-ii-V progression.",
+      "translation": "Erstelle einen Jazzwalzer über 8 Takte in B-Dur mit Klavier, Kontrabass und Besen-Schlagzeug. Verwende einen Verlauf I-vi-ii-V.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Multi-instrument",
+      "translation": "MidiPilot läuft: Mehrere Instrumente",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "An 8-bar jazz waltz in 3/4: piano with jazz voicings, upright bass and brushed drums over Bbmaj7 - Gm7 - Cm7 - F7, played twice.",
+      "translation": "Ein Jazzwalzer über 8 Takte im 3/4-Takt: Klavier mit Jazz-Voicings, Kontrabass und Besen-Schlagzeug über Bbmaj7 - Gm7 - Cm7 - F7, zweimal gespielt.",
+      "context": "div"
+    },
+    {
+      "source": "Genre-specific",
+      "translation": "Genrespezifisch",
+      "context": "div>span"
+    },
+    {
+      "source": "Write a 16-bar lo-fi hip hop beat at 85 BPM with jazzy piano chords, a mellow bass, and vinyl-style drums. Add a Rhodes pad for atmosphere.",
+      "translation": "Schreibe einen Lo-Fi-Hip-Hop-Beat über 16 Takte mit 85 BPM, mit jazzigen Klavierakkorden, einem weichen Bass und Schlagzeug im Vinyl-Stil. Füge für die Atmosphäre ein Rhodes-Pad hinzu.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Genre-specific",
+      "translation": "MidiPilot läuft: Genrespezifisch",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A 16-bar lo-fi beat at 85 BPM: jazzy piano chords in C minor, mellow bass, a Rhodes pad and swung vinyl-style drums with a resolving ending.",
+      "translation": "Ein Lo-Fi-Beat über 16 Takte mit 85 BPM: jazzige Klavierakkorde in c-Moll, weicher Bass, ein Rhodes-Pad und geswingtes Schlagzeug im Vinyl-Stil mit einem auflösenden Schluss.",
+      "context": "div"
+    },
+    {
+      "source": "Classical",
+      "translation": "Klassik",
+      "context": "div>span"
+    },
+    {
+      "source": "Compose a 12-bar Baroque-style invention for two voices (right hand and left hand) in D minor. Use counterpoint with imitation at the octave.",
+      "translation": "Komponiere eine Invention im Barockstil über 12 Takte für zwei Stimmen (rechte und linke Hand) in d-Moll. Verwende Kontrapunkt mit Imitation in der Oktave.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Classical",
+      "translation": "MidiPilot läuft: Klassik",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A 12-bar two-voice invention in D minor: the opening theme is imitated an octave lower one bar later, with a closing cadence - right and left hand on separate tracks.",
+      "translation": "Eine zweistimmige Invention über 12 Takte in d-Moll: Das Anfangsthema wird einen Takt später eine Oktave tiefer imitiert, mit einer Schlusskadenz - rechte und linke Hand auf getrennten Spuren.",
+      "context": "div"
+    },
+    {
+      "source": "Game music",
+      "translation": "Spielemusik",
+      "context": "div>span"
+    },
+    {
+      "source": "Create a retro 8-bit game soundtrack: 16 bars at 140 BPM in E minor with a square-wave lead melody, arpeggiated chords, and a simple bass line. Use channels 0-2.",
+      "translation": "Erstelle einen Retro-8-Bit-Soundtrack für ein Spiel: 16 Takte mit 140 BPM in e-Moll mit einer Leadmelodie aus Rechteckwellen, arpeggierten Akkorden und einer einfachen Basslinie. Verwende die Kanäle 0-2.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Game music",
+      "translation": "MidiPilot läuft: Spielemusik",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A 16-bar 8-bit soundtrack at 140 BPM in E minor: square-wave lead, arpeggiated chords and bass on channels 0-2.",
+      "translation": "Ein 8-Bit-Soundtrack über 16 Takte mit 140 BPM in e-Moll: Rechteckwellen-Lead, arpeggierte Akkorde und Bass auf den Kanälen 0-2.",
+      "context": "div"
+    },
+    {
+      "source": "&#x270F;&#xFE0F; Editing &amp; Transforming",
+      "translation": "&#x270F;&#xFE0F; Bearbeiten &amp; Umformen",
+      "context": "h2"
+    },
+    {
+      "source": "Transform existing MIDI data with natural language. MidiPilot reads the current file and applies targeted changes. The examples below continue the 8-bit soundtrack and the Metal Mozart arrangement from above, and start a small piano piece that the next sections build on.",
+      "translation": "Forme vorhandene MIDI-Daten in natürlicher Sprache um. MidiPilot liest die aktuelle Datei und führt gezielte Änderungen aus. Die Beispiele unten setzen den 8-Bit-Soundtrack und das Arrangement Metal-Mozart von oben fort und beginnen ein kleines Klavierstück, auf dem die nächsten Abschnitte aufbauen.",
+      "context": "p"
+    },
+    {
+      "source": "Transpose a passage",
+      "translation": "Eine Passage transponieren",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-chiptune\">Game music</a>",
+      "translation": "Setzt <a href=\"#ex-chiptune\">Spielemusik</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Transpose the lead melody in bars 9-16 up a perfect fifth so the second half lifts. Leave the chords and the bass as they are.",
+      "translation": "Transponiere die Leadmelodie in den Takten 9-16 eine reine Quinte nach oben, damit sich die zweite Hälfte hebt. Lass die Akkorde und den Bass, wie sie sind.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Transpose a passage",
+      "translation": "MidiPilot läuft: Eine Passage transponieren",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The lead melody of bars 9-16 moves up a perfect fifth (+7 semitones); chords, bass and bars 1-8 stay as they were.",
+      "translation": "Die Leadmelodie der Takte 9-16 wandert eine reine Quinte nach oben (+7 Halbtöne); Akkorde, Bass und die Takte 1-8 bleiben, wie sie waren.",
+      "context": "div"
+    },
+    {
+      "source": "Add drums with velocities",
+      "translation": "Schlagzeug mit Anschlagstärken hinzufügen",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-chiptune-lift\">Transpose a passage</a>",
+      "translation": "Setzt <a href=\"#ex-chiptune-lift\">Eine Passage transponieren</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Add a chiptune drum track on channel 9: kick on 1 and 3, snare on 2 and 4, closed hi-hat on every eighth note. Then set all drum velocities to 100, except the hi-hats, which should be 70.",
+      "translation": "Füge auf Kanal 9 eine Chiptune-Schlagzeugspur hinzu: Kick auf 1 und 3, Snare auf 2 und 4, geschlossene Hi-Hat auf jeder Achtelnote. Setze dann alle Schlagzeug-Anschlagstärken auf 100, außer bei den Hi-Hats, die 70 haben sollen.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Add drums with velocities",
+      "translation": "MidiPilot läuft: Schlagzeug mit Anschlagstärken hinzufügen",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A chiptune drum track on channel 9 across all 16 bars: kick and snare at velocity 100, closed hi-hats at 70.",
+      "translation": "Eine Chiptune-Schlagzeugspur auf Kanal 9 über alle 16 Takte: Kick und Snare mit Anschlagstärke 100, geschlossene Hi-Hats mit 70.",
+      "context": "div"
+    },
+    {
+      "source": "Restructure",
+      "translation": "Umstrukturieren",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-chiptune-drums\">Add drums with velocities</a>",
+      "translation": "Setzt <a href=\"#ex-chiptune-drums\">Schlagzeug mit Anschlagstärken hinzufügen</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Rearrange the song into a 32-bar AABB form: play bars 1-8 twice, then bars 9-16 twice. Keep every track in step.",
+      "translation": "Ordne den Song zu einer Form AABB über 32 Takte um: Spiele die Takte 1-8 zweimal, dann die Takte 9-16 zweimal. Halte jede Spur im Gleichschritt.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Restructure",
+      "translation": "MidiPilot läuft: Umstrukturieren",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The song becomes a 32-bar AABB form: bars 1-8 twice, then bars 9-16 twice, with lead, arpeggios, bass and drums in step.",
+      "translation": "Der Song wird zu einer Form AABB über 32 Takte: die Takte 1-8 zweimal, dann die Takte 9-16 zweimal, mit Lead, Arpeggios, Bass und Schlagzeug im Gleichschritt.",
+      "context": "div"
+    },
+    {
+      "source": "Fit into a playable range",
+      "translation": "In einen spielbaren Bereich einpassen",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-metal-mozart-harmony\">Follow-up: harmony and outro</a>",
+      "translation": "Setzt <a href=\"#ex-metal-mozart-harmony\">Folge-Prompt: Harmonie und Outro</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "The lead guitars sit too high to be playable. Fold every guitar note that is outside E2-E6 back into that range by octaves, and tell me which notes you moved.",
+      "translation": "Die Leadgitarren liegen zu hoch, um spielbar zu sein. Falte jede Gitarrennote außerhalb von E2-E6 oktavweise in diesen Bereich zurück und sag mir, welche Noten du verschoben hast.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Fit into a playable range",
+      "translation": "MidiPilot läuft: In einen spielbaren Bereich einpassen",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "MidiPilot folds 100 guitar notes into E2-E6 by octaves and lists every note it moved, per guitar track.",
+      "translation": "MidiPilot faltet 100 Gitarrennoten oktavweise in E2-E6 und listet jede verschobene Note pro Gitarrenspur auf.",
+      "context": "div"
+    },
+    {
+      "source": "The starting melody",
+      "translation": "Die Ausgangsmelodie",
+      "context": "div>span"
+    },
+    {
+      "source": "Compose an 8-bar piano melody in G major at 90 BPM for the right hand only, singable, with a clear question-and-answer phrase.",
+      "translation": "Komponiere eine Klaviermelodie über 8 Takte in G-Dur mit 90 BPM, nur für die rechte Hand, singbar, mit einer klaren Phrase aus Frage und Antwort.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: The starting melody",
+      "translation": "MidiPilot läuft: Die Ausgangsmelodie",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "An 8-bar right-hand melody in G major at 90 BPM: a question phrase ending on D, an answer resolving to G.",
+      "translation": "Eine Melodie für die rechte Hand über 8 Takte in G-Dur mit 90 BPM: eine Fragephrase, die auf D endet, und eine Antwort, die sich nach G auflöst.",
+      "context": "div"
+    },
+    {
+      "source": "Humanize",
+      "translation": "Vermenschlichen",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g\">The starting melody</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g\">Die Ausgangsmelodie</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Add slight timing and velocity variations to the piano part to make it sound more human. Keep it subtle - no more than +/-10 ticks and +/-15 velocity.",
+      "translation": "Füge dem Klavierpart leichte Variationen bei Timing und Anschlagstärke hinzu, damit er menschlicher klingt. Halte es dezent - nicht mehr als +/-10 Ticks und +/-15 bei der Anschlagstärke.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Humanize",
+      "translation": "MidiPilot läuft: Vermenschlichen",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Subtle humanizing: timing shifts of -4 to +7 ticks and velocity changes of -4 to +5; pitches, lengths and tempo unchanged.",
+      "translation": "Dezentes Vermenschlichen: Timing-Verschiebungen von -4 bis +7 Ticks und Änderungen der Anschlagstärke von -4 bis +5; Tonhöhen, Längen und Tempo bleiben unverändert.",
+      "context": "div"
+    },
+    {
+      "source": "Extend",
+      "translation": "Verlängern",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g-human\">Humanize</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g-human\">Vermenschlichen</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "The melody is 8 bars. Extend it to 16 bars by developing the existing motifs - vary the rhythm and add passing tones in the second half.",
+      "translation": "Die Melodie hat 8 Takte. Verlängere sie auf 16 Takte, indem du die vorhandenen Motive weiterentwickelst - variiere den Rhythmus und füge in der zweiten Hälfte Durchgangstöne hinzu.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Extend",
+      "translation": "MidiPilot läuft: Verlängern",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The melody grows to 16 bars: the first eight stay, the new half develops the motifs with varied rhythms, passing tones and a higher climax.",
+      "translation": "Die Melodie wächst auf 16 Takte: Die ersten acht bleiben, die neue Hälfte entwickelt die Motive mit variierten Rhythmen, Durchgangstönen und einem höheren Höhepunkt weiter.",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F3B6; Harmony &amp; Theory",
+      "translation": "&#x1F3B6; Harmonie &amp; Theorie",
+      "context": "h2"
+    },
+    {
+      "source": "Let the AI analyze your music and add harmonically fitting parts. Every example here works on the 16-bar G major melody from the editing section.",
+      "translation": "Lass die KI deine Musik analysieren und harmonisch passende Parts ergänzen. Jedes Beispiel hier arbeitet an der Melodie in G-Dur über 16 Takte aus dem Abschnitt zum Bearbeiten.",
+      "context": "p"
+    },
+    {
+      "source": "Add chords",
+      "translation": "Akkorde ergänzen",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g-extend\">Extend</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g-extend\">Verlängern</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Add block chords to accompany the melody. Use a new track called \"Chords\" on channel 1 with a piano sound, and follow standard voice leading.",
+      "translation": "Füge Blockakkorde als Begleitung der Melodie hinzu. Nutze eine neue Spur namens „Chords“ auf Kanal 1 mit einem Klaviersound und folge der üblichen Stimmführung.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Add chords",
+      "translation": "MidiPilot läuft: Akkorde ergänzen",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "Block chords on a new Chords track (channel 1, piano) follow the melody's G major harmony with smooth inversions and shared tones.",
+      "translation": "Blockakkorde auf einer neuen Spur Chords (Kanal 1, Klavier) folgen der Harmonie der Melodie in G-Dur mit weichen Umkehrungen und gemeinsamen Tönen.",
+      "context": "div"
+    },
+    {
+      "source": "Chord analysis",
+      "translation": "Akkordanalyse",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g-chords\">Add chords</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g-chords\">Akkorde ergänzen</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Analyze the chord progression on the Chords track and give me the Roman numeral analysis in G major, bar by bar.",
+      "translation": "Analysiere den Akkordverlauf auf der Spur Chords und gib mir die Stufenanalyse mit römischen Ziffern in G-Dur, Takt für Takt.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Chord analysis",
+      "translation": "MidiPilot läuft: Akkordanalyse",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "MidiPilot answers with a bar-by-bar Roman numeral table of the Chords track - inversions included - and notes on the voicings. The document is not changed.",
+      "translation": "MidiPilot antwortet mit einer Tabelle der Stufenanalyse der Spur Chords, Takt für Takt - Umkehrungen eingeschlossen - und mit Anmerkungen zu den Voicings. Das Dokument wird nicht geändert.",
+      "context": "div"
+    },
+    {
+      "source": "Countermelody",
+      "translation": "Gegenmelodie",
+      "context": "div>span"
+    },
+    {
+      "source": "Write a countermelody for the main melody on a new track with a flute sound. Stay in the same key and use contrary motion where possible.",
+      "translation": "Schreibe auf einer neuen Spur mit einem Flötensound eine Gegenmelodie zur Hauptmelodie. Bleib in derselben Tonart und nutze, wo möglich, Gegenbewegung.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Countermelody",
+      "translation": "MidiPilot läuft: Gegenmelodie",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A flute countermelody on its own track moves mostly against the piano melody, with softer dynamics so the tune stays in front.",
+      "translation": "Eine Gegenmelodie für Flöte auf einer eigenen Spur bewegt sich meist gegen die Klaviermelodie, mit leiseren Dynamiken, damit die Melodie vorn bleibt.",
+      "context": "div"
+    },
+    {
+      "source": "Reharmonize",
+      "translation": "Neu harmonisieren",
+      "context": "div>span"
+    },
+    {
+      "source": "Reharmonize the Chords track using jazz substitutions - try tritone subs, chromatic approach chords, and secondary dominants where appropriate. Keep the melody unchanged.",
+      "translation": "Harmonisiere die Spur Chords mit Jazz-Substitutionen neu - probiere Tritonus-Substitutionen, chromatische Annäherungsakkorde und, wo passend, Zwischendominanten. Lass die Melodie unverändert.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Reharmonize",
+      "translation": "MidiPilot läuft: Neu harmonisieren",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The Chords track is reharmonized with Ab7 tritone substitutions, secondary dominants (B7 to Em, E7 to Am), chromatic approach chords and 9th/13th voicings; the melody is unchanged.",
+      "translation": "Die Spur Chords wird mit Tritonus-Substitutionen auf Ab7, Zwischendominanten (B7 nach Em, E7 nach Am), chromatischen Annäherungsakkorden und Voicings mit None und Tredezime neu harmonisiert; die Melodie bleibt unverändert.",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F3BC; Arrangement &amp; Orchestration",
+      "translation": "&#x1F3BC; Arrangement &amp; Orchestrierung",
+      "context": "h2"
+    },
+    {
+      "source": "Build up arrangements from existing parts or turn a piece into something else.",
+      "translation": "Baue aus vorhandenen Parts Arrangements auf oder mache aus einem Stück etwas anderes.",
+      "context": "p"
+    },
+    {
+      "source": "Walking bass",
+      "translation": "Walking Bass",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g-counter\">Countermelody</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g-counter\">Gegenmelodie</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Add a walking bass line on a new track following the chord progression. Use channel 3 with acoustic bass (program 32).",
+      "translation": "Füge auf einer neuen Spur eine Walking-Bass-Linie hinzu, die dem Akkordverlauf folgt. Nutze Kanal 3 mit Akustikbass (Programm 32).",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Walking bass",
+      "translation": "MidiPilot läuft: Walking Bass",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A walking acoustic bass (channel 3, program 32) follows the chord progression with quarter notes, chromatic approaches and a held final G.",
+      "translation": "Ein Walking-Akustikbass (Kanal 3, Programm 32) folgt dem Akkordverlauf mit Viertelnoten, chromatischen Annäherungen und einem gehaltenen Schluss-G.",
+      "context": "div"
+    },
+    {
+      "source": "Drum groove",
+      "translation": "Schlagzeug-Groove",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g-bass\">Walking bass</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g-bass\">Walking Bass</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Create a drum track on channel 9 with a light brushed groove that fits the walking bass. Add a crash on beat 1 of every 4th bar.",
+      "translation": "Erstelle auf Kanal 9 eine Schlagzeugspur mit einem leichten Besen-Groove, der zum Walking Bass passt. Füge in jedem 4. Takt auf Schlag 1 einen Crash hinzu.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Drum groove",
+      "translation": "MidiPilot läuft: Schlagzeug-Groove",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A light brushed groove on channel 9 with soft snare, light kick and hi-hat accents; crashes on beat 1 of bars 4, 8, 12 and 16.",
+      "translation": "Ein leichter Besen-Groove auf Kanal 9 mit sanfter Snare, leichter Kick und Hi-Hat-Akzenten; Crashs auf Schlag 1 der Takte 4, 8, 12 und 16.",
+      "context": "div"
+    },
+    {
+      "source": "Chords into separate voices",
+      "translation": "Akkorde in getrennte Stimmen",
+      "context": "div>span"
+    },
+    {
+      "source": "The Chords track plays block chords. Split it voice by voice onto separate tracks - highest note first - so each line can be played by a single instrument, and name the new tracks after what they are.",
+      "translation": "Die Spur Chords spielt Blockakkorde. Teile sie stimmenweise auf getrennte Spuren auf - höchste Note zuerst -, damit jede Linie von einem einzelnen Instrument gespielt werden kann, und benenne die neuen Spuren nach dem, was sie sind.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Chords into separate voices",
+      "translation": "MidiPilot läuft: Akkorde in getrennte Stimmen",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The 21 block chords are split into three monophonic tracks - upper, middle and bass voice - each on its own channel, with pitches, timing and velocities kept.",
+      "translation": "Die 21 Blockakkorde werden auf drei monophone Spuren aufgeteilt - Ober-, Mittel- und Bassstimme -, jede auf einem eigenen Kanal, mit erhaltenen Tonhöhen, Timings und Anschlagstärken.",
+      "context": "div"
+    },
+    {
+      "source": "Orchestrate for strings",
+      "translation": "Für Streicher orchestrieren",
+      "context": "div>span"
+    },
+    {
+      "source": "Take the piano melody and orchestrate it for strings: violins play the melody, violas play a harmony a third below, cellos play a simplified bass line, and double bass plays pedal tones on the root.",
+      "translation": "Nimm die Klaviermelodie und orchestriere sie für Streicher: Die Violinen spielen die Melodie, die Bratschen eine Harmonie eine Terz tiefer, die Celli eine vereinfachte Basslinie, und der Kontrabass spielt Orgelpunkte auf dem Grundton.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Orchestrate for strings",
+      "translation": "MidiPilot läuft: Für Streicher orchestrieren",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The melody is orchestrated for strings: violins on the melody, violas a diatonic third below, cellos on a simplified bass line, double basses on G pedal tones.",
+      "translation": "Die Melodie ist für Streicher orchestriert: Violinen auf der Melodie, Bratschen eine diatonische Terz tiefer, Celli auf einer vereinfachten Basslinie, Kontrabässe auf Orgelpunkten auf G.",
+      "context": "div"
+    },
+    {
+      "source": "Style transformation",
+      "translation": "Stilumwandlung",
+      "context": "div>span"
+    },
+    {
+      "source": "Turn this piece into a bossa nova arrangement. Change the tempo to 130 BPM, add a bossa rhythm guitar pattern, a syncopated bass, and a light drum groove.",
+      "translation": "Mach aus diesem Stück ein Bossa-Nova-Arrangement. Ändere das Tempo auf 130 BPM, füge ein Bossa-Rhythmusmuster für Gitarre, einen synkopierten Bass und einen leichten Schlagzeug-Groove hinzu.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Style transformation",
+      "translation": "MidiPilot läuft: Stilumwandlung",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "A bossa nova version at 130 BPM: a syncopated nylon-string guitar pattern, an acoustic bass on root and fifth, and a light hi-hat, cross-stick and kick groove under the original melody.",
+      "translation": "Eine Bossa-Nova-Version mit 130 BPM: ein synkopiertes Muster für Nylonsaiten-Gitarre, ein Akustikbass auf Grundton und Quinte und ein leichter Groove aus Hi-Hat, Cross-Stick und Kick unter der ursprünglichen Melodie.",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F504; MIDI Conversion &amp; Cleanup",
+      "translation": "&#x1F504; MIDI-Konvertierung &amp; Bereinigung",
+      "context": "h2"
+    },
+    {
+      "source": "Fix, reorganize, and convert MIDI files.",
+      "translation": "MIDI-Dateien reparieren, neu organisieren und konvertieren.",
+      "context": "p"
+    },
+    {
+      "source": "Re-tempo without changing the sound",
+      "translation": "Neues Tempo, ohne den Klang zu ändern",
+      "context": "div>span"
+    },
+    {
+      "source": "This piece runs at 90 BPM but has to join a project at 180 BPM. Move it to 180 BPM so the bars line up with the project, while it still takes exactly as long to play as it does now. Show me what would change before you touch anything.",
+      "translation": "Dieses Stück läuft mit 90 BPM, muss aber zu einem Projekt mit 180 BPM passen. Bring es auf 180 BPM, damit die Takte mit dem Projekt übereinanderliegen, und es soll trotzdem genau so lange dauern wie jetzt. Zeig mir, was sich ändern würde, bevor du etwas anfasst.",
+      "context": "blockquote"
+    },
+    {
+      "source": "Your answer to its question",
+      "translation": "Deine Antwort auf seine Frage",
+      "context": "div>span"
+    },
+    {
+      "source": "Yes, apply it.",
+      "translation": "Ja, wende es an.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Re-tempo without changing the sound",
+      "translation": "MidiPilot läuft: Neues Tempo, ohne den Klang zu ändern",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "MidiPilot first shows a preview - 90 to 180 BPM, 158 events with doubled positions and lengths, the playback length unchanged at 42.701 seconds - and applies it after the yes, as one undo step.",
+      "translation": "MidiPilot zeigt zuerst eine Vorschau - von 90 auf 180 BPM, 158 Ereignisse mit verdoppelten Positionen und Längen, die Wiedergabelänge unverändert bei 42,701 Sekunden - und wendet sie nach dem Ja an, als ein Rückgängig-Schritt.",
+      "context": "div"
+    },
+    {
+      "source": "Channel remap",
+      "translation": "Kanalzuordnung ändern",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-jazz-waltz\">Multi-instrument</a>",
+      "translation": "Setzt <a href=\"#ex-jazz-waltz\">Mehrere Instrumente</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Move every part to a new channel: the piano to channel 4, the bass to channel 5, and keep the drums on channel 9. Keep each part's instrument.",
+      "translation": "Verschiebe jeden Part auf einen neuen Kanal: das Klavier auf Kanal 4, den Bass auf Kanal 5, und lass das Schlagzeug auf Kanal 9. Behalte das Instrument jedes Parts bei.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Channel remap",
+      "translation": "MidiPilot läuft: Kanalzuordnung ändern",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The piano moves to channel 4 and the bass to channel 5, each keeping its instrument; the drums stay on channel 9. Notes, timing and velocities are unchanged.",
+      "translation": "Das Klavier wandert auf Kanal 4 und der Bass auf Kanal 5, jeweils mit seinem Instrument; das Schlagzeug bleibt auf Kanal 9. Noten, Timing und Anschlagstärken bleiben unverändert.",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F3AE; FFXIV Bard Performance",
+      "translation": "&#x1F3AE; FFXIV-Barden-Performance",
+      "context": "h2"
+    },
+    {
+      "source": "Enable the <b>FFXIV</b> checkbox before sending these prompts. MidiPilot then follows the Final Fantasy XIV Bard Performance rules: C3-C6 range, monophonic parts, at most 8 tracks, tonal drum mapping. In Agent mode you can also just say what you want - MidiPilot can switch the mode on itself when a request is clearly about a bard performance. These examples were recorded with the FFXIV SoundFont mode on, and their audio uses the FFXIV SoundFont.",
+      "translation": "Setze das Kontrollkästchen <b>FFXIV</b>, bevor du diese Prompts sendest. MidiPilot folgt dann den Regeln der Barden-Performance in Final Fantasy XIV: Bereich C3-C6, monophone Parts, höchstens 8 Spuren, tonale Schlagzeugzuordnung. Im Agent-Modus kannst du auch einfach sagen, was du willst - MidiPilot kann den Modus selbst einschalten, wenn eine Anfrage eindeutig eine Barden-Performance betrifft. Diese Beispiele wurden bei eingeschaltetem FFXIV-SoundFont-Modus aufgenommen, und ihr Audio nutzt den FFXIV-SoundFont.",
+      "context": "p",
+      "hints": {
+        "FFXIV": [
+          "FFXIV"
+        ]
+      }
+    },
+    {
+      "source": "Convert an existing song",
+      "translation": "Einen vorhandenen Song umwandeln",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-piano-g-drums\">Drum groove</a>",
+      "translation": "Setzt <a href=\"#ex-piano-g-drums\">Schlagzeug-Groove</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Convert this song into an FFXIV Bard Performance octet. Use these instruments: Flute, Violin, Harp, Lute, Piano, Snare Drum, Bass Drum, Cymbal.",
+      "translation": "Wandle diesen Song in ein Oktett für die FFXIV-Barden-Performance um. Verwende diese Instrumente: Flute, Violin, Harp, Lute, Piano, Snare Drum, Bass Drum, Cymbal.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Convert an existing song",
+      "translation": "MidiPilot läuft: Einen vorhandenen Song umwandeln",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The song becomes an eight-performer octet: Violin on the melody, Flute on the countermelody an octave lower, Harp and Piano sharing the harmony, Lute on the walking bass, and Snare Drum, Bass Drum and Cymbal as separate percussion parts - every note in C3-C6, no collisions, a peak voice load of 8 of 16.",
+      "translation": "Der Song wird zu einem Oktett aus acht Performern: Violin auf der Melodie, Flute auf der Gegenmelodie eine Oktave tiefer, Harp und Piano teilen sich die Harmonie, Lute auf dem Walking Bass, und Snare Drum, Bass Drum und Cymbal als getrennte Percussion-Parts - jede Note in C3-C6, keine Kollisionen, eine maximale Stimmenauslastung von 8 von 16.",
+      "context": "div"
+    },
+    {
+      "source": "Compose for FFXIV",
+      "translation": "Für FFXIV komponieren",
+      "context": "div>span"
+    },
+    {
+      "source": "Compose an 8-bar FFXIV bard-ready piece in A minor with a harp melody, lute chords, and a flute countermelody.",
+      "translation": "Komponiere ein für FFXIV-Barden taugliches Stück über 8 Takte in a-Moll mit einer Melodie für Harfe, Akkorden für Laute und einer Gegenmelodie für Flöte.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Compose for FFXIV",
+      "translation": "MidiPilot läuft: Für FFXIV komponieren",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "An 8-bar A minor piece at 108 BPM: a harp melody, two-note lute chords and a flute countermelody, with the FFXIV instruments and channels set up and every note in range.",
+      "translation": "Ein Stück in a-Moll über 8 Takte mit 108 BPM: eine Harfenmelodie, zweistimmige Lautenakkorde und eine Gegenmelodie für Flöte, mit eingerichteten FFXIV-Instrumenten und -Kanälen und jeder Note im Bereich.",
+      "context": "div"
+    },
+    {
+      "source": "Validate & fix",
+      "translation": "Prüfen &amp; korrigieren",
+      "context": "div>span"
+    },
+    {
+      "source": "Continues <a href=\"#ex-ffxiv-octet\">Convert an existing song</a>",
+      "translation": "Setzt <a href=\"#ex-ffxiv-octet\">Einen vorhandenen Song umwandeln</a> fort",
+      "context": "div"
+    },
+    {
+      "source": "Validate this file for FFXIV compliance and fix any issues you find.",
+      "translation": "Prüfe diese Datei auf FFXIV-Konformität und behebe alle Probleme, die du findest.",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Validate &amp; fix",
+      "translation": "MidiPilot läuft: Prüfen &amp; korrigieren",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The validator checks the octet - eight tracks with valid instrument names, every note in C3-C6, no collisions or stacked duplicates, a peak voice load of 8 of 16 - and finds nothing to fix, so the file stays as it is.",
+      "translation": "Die Prüfung untersucht das Oktett - acht Spuren mit gültigen Instrumentennamen, jede Note in C3-C6, keine Kollisionen oder gestapelten Duplikate, eine maximale Stimmenauslastung von 8 von 16 - und findet nichts zu beheben, sodass die Datei bleibt, wie sie ist.",
+      "context": "div"
+    },
+    {
+      "source": "&#x2753; Questions About the Editor",
+      "translation": "&#x2753; Fragen zum Editor",
+      "context": "h2"
+    },
+    {
+      "source": "Not every question is about the music. MidiPilot can also answer questions about MidiEditor AI itself: it searches the built-in manual, reads the matching section and answers from it, naming the page it used - so you can open that page and read on. Use plain &ldquo;how do I&hellip;&rdquo; language; you do not need to know what a feature is called.",
+      "translation": "Nicht jede Frage betrifft die Musik. MidiPilot kann auch Fragen zu MidiEditor AI selbst beantworten: Es durchsucht das eingebaute Handbuch, liest den passenden Abschnitt und antwortet daraus, wobei es die verwendete Seite nennt - sodass du sie öffnen und weiterlesen kannst. Formuliere ganz einfach „wie mache ich&hellip;“; du musst nicht wissen, wie eine Funktion heißt.",
+      "context": "p"
+    },
+    {
+      "source": "How do I &hellip;",
+      "translation": "Wie mache ich &hellip;",
+      "context": "div>span"
+    },
+    {
+      "source": "How do I split a GM drum kit into separate FFXIV drum tracks?",
+      "translation": "Wie teile ich ein GM-Schlagzeugkit in getrennte FFXIV-Schlagzeugspuren auf?",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: How do I …",
+      "translation": "MidiPilot läuft: Wie mache ich …",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "MidiPilot reads the FFXIV Drum Split page and walks through the dialog step by step, with a link to the page it used.",
+      "translation": "MidiPilot liest die Seite FFXIV-Schlagzeugaufteilung und führt Schritt für Schritt durch den Dialog, mit einem Link zur verwendeten Seite.",
+      "context": "div"
+    },
+    {
+      "source": "What does this do",
+      "translation": "Was bewirkt das",
+      "context": "div>span"
+    },
+    {
+      "source": "What does the voice-load lane show me, and what should I do about a red peak in it?",
+      "translation": "Was zeigt mir die Stimmenauslastungs-Leiste, und was sollte ich bei einer roten Spitze darin tun?",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: What does this do",
+      "translation": "MidiPilot läuft: Was bewirkt das",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "The answer explains the lane's colours and marks and how to thin a red peak, citing the voice-load and Auto-Fit pages.",
+      "translation": "Die Antwort erklärt die Farben und Markierungen der Leiste und wie man eine rote Spitze ausdünnt, und verweist auf die Seiten zur Stimmenauslastung und zu Auto-Fit.",
+      "context": "div"
+    },
+    {
+      "source": "Where is the setting",
+      "translation": "Wo ist die Einstellung",
+      "context": "div>span"
+    },
+    {
+      "source": "Where do I change the colours of the editor, and can I make my own theme?",
+      "translation": "Wo ändere ich die Farben des Editors, und kann ich ein eigenes Design erstellen?",
+      "context": "blockquote"
+    },
+    {
+      "source": "MidiPilot running: Where is the setting",
+      "translation": "MidiPilot läuft: Wo ist die Einstellung",
+      "context": "attr:aria-label video"
+    },
+    {
+      "source": "MidiPilot points to Settings - Appearance, lists what can be changed there and says what the manual does not cover.",
+      "translation": "MidiPilot verweist auf Einstellungen - Darstellung, listet auf, was dort geändert werden kann, und sagt, was das Handbuch nicht abdeckt.",
+      "context": "div"
+    },
+    {
+      "source": "<b>Tip:</b> This works in <a href=\"midipilot-modes.html#agent-mode\">Agent mode</a>, where MidiPilot can reach for its tools. Ask the question, then follow it up with &ldquo;now do that on this file&rdquo; - the explanation and the edit happen in the same conversation. See <a href=\"midipilot-modes.html#manual-answers\">Questions About the Editor Itself</a>.",
+      "translation": "<b>Tipp:</b> Das funktioniert im <a href=\"midipilot-modes.html#agent-mode\">Agent-Modus</a>, in dem MidiPilot auf seine Tools zugreifen kann. Stell die Frage und hake dann mit „mach das jetzt an dieser Datei“ nach - die Erklärung und die Änderung passieren in derselben Unterhaltung. Siehe <a href=\"midipilot-modes.html#manual-answers\">Fragen zum Editor selbst</a>.",
+      "context": "div"
+    },
+    {
+      "source": "&#x1F4A1; Prompt Writing Tips",
+      "translation": "&#x1F4A1; Tipps zum Schreiben von Prompts",
+      "context": "h2"
+    },
+    {
+      "source": "<b>Be specific:</b> Include tempo, key, length, and instrument names for best results",
+      "translation": "<b>Sei konkret:</b> Nenne Tempo, Tonart, Länge und Instrumentennamen, dann werden die Ergebnisse am besten",
+      "context": "li"
+    },
+    {
+      "source": "<b>Use Agent mode</b> for multi-step tasks (composing, arranging, orchestrating)",
+      "translation": "<b>Nutze den Agent-Modus</b> für Aufgaben mit mehreren Schritten (Komponieren, Arrangieren, Orchestrieren)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Use Simple mode</b> for quick single-step edits (transpose, velocity, delete)",
+      "translation": "<b>Nutze den Einfach-Modus</b> für schnelle Änderungen in einem Schritt (Transponieren, Anschlagstärke, Löschen)",
+      "context": "li"
+    },
+    {
+      "source": "<b>Reference tracks by name or number:</b> &ldquo;Track 1&rdquo; or &ldquo;the Piano track&rdquo;",
+      "translation": "<b>Verweise auf Spuren mit Namen oder Nummer:</b> „Spur 1“ oder „die Spur Piano“",
+      "context": "li"
+    },
+    {
+      "source": "<b>Iterate:</b> Start with a basic composition, then refine with follow-up prompts",
+      "translation": "<b>Taste dich heran:</b> Beginne mit einer einfachen Komposition und verfeinere sie dann mit Folge-Prompts",
+      "context": "li"
+    },
+    {
+      "source": "<b>Use the context range</b> setting to control how much of the file the AI sees",
+      "translation": "<b>Nutze die Einstellung Kontextbereich</b>, um zu steuern, wie viel von der Datei die KI sieht",
+      "context": "li"
+    },
+    {
+      "source": "<b>Check the <a href=\"midipilot-settings.html#api-log\">API log</a></b> if something doesn&rsquo;t work as expected",
+      "translation": "<b>Wirf einen Blick in das <a href=\"midipilot-settings.html#api-log\">API-Log</a></b>, wenn etwas nicht wie erwartet funktioniert",
+      "context": "li"
+    }
+  ]
+}

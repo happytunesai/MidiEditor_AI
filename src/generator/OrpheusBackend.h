@@ -49,6 +49,8 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+
+#include "../UiText.h"
 #include <QUrl>
 
 #include <QPointer>
@@ -74,7 +76,7 @@ public:
 
     struct Schema {
         bool valid = false;
-        QString error;
+        UiText error;
         QString apiPrefix;
         int fnSetModel = -1;   ///< "update_state_from_dropdown"
         int fnGenerate = -1;   ///< "generate_music_and_state"
@@ -97,7 +99,7 @@ public:
     QString spaceId() const;
 
     const Schema &schema() const;
-    void loadSchema(std::function<void(bool ok, const QString &error)> done);
+    void loadSchema(std::function<void(bool ok, const UiText &error)> done);
     /** Starts one generation (10 variants). Emits finished() or failed().
      *  Never waits: while a cancelled run on this PC is still in its last
      *  step, a new one follows it on the worker thread. */
@@ -171,7 +173,7 @@ public:
     static Budget budget(const QString &model, int promptEvents = -1);
     /** Empty, or a sentence for the status line: fewer notes than \a events
      *  can be written in one run of \a maxTokens tokens. */
-    static QString shortRunNote(int events, int maxTokens);
+    static UiText shortRunNote(int events, int maxTokens);
     /** A native run's stop (OrpheusGenerator::Settings::stopAfterSteps): the
      *  16 ms steps from the prompt's last note to \a fromTick + \a quarters
      *  quarter notes, in the ticks of \a song - the file the tokens \a t were
@@ -202,13 +204,18 @@ public:
     /** The last native inpainting's new pitches: per variant, per chosen note
      *  (-1 = not found in the prompt, unchanged). */
     QList<QList<int>> lastPitches() const;
+    /** After failed(): the Space run ended on an exhausted GPU quota
+     *  (GradioClient::failureIsQuota()); always false for a model on this PC. */
+    bool failureIsQuota() const;
 
 signals:
-    void statusChanged(const QString &text);
+    /** Status and errors are UiText (Phase 54): english() for MCP job progress
+     *  and the AI tools, display() for the tab. */
+    void statusChanged(const UiText &text);
     void progressChanged(int percent);
     /** \a seed is -1 from the Space (it takes none), the seed used on this PC. */
     void finished(const QList<QByteArray> &variants, qint64 elapsedMs, qint64 seed);
-    void failed(const QString &error);
+    void failed(const UiText &error);
     /** A cancelled run on this PC has left the worker thread and none
      *  followed it: isStopping() is false again. */
     void stoppingFinished();
@@ -228,12 +235,13 @@ private:
     void downloadAll(const QList<QUrl> &urls);
     /** \a note (optional): said in the status line once the run is done -
      *  e.g. how many of the Space's files could not be downloaded. */
-    void convertAndFinish(const QList<QByteArray> &raw, const QString &note = QString());
-    void fail(const QString &error);
+    void convertAndFinish(const QList<QByteArray> &raw, const UiText &note = UiText());
+    void fail(const UiText &error, bool quota = false);
 
     GradioClient *_client = nullptr;
     Schema _schema;
     bool _running = false;
+    bool _failedForQuota = false; ///< failureIsQuota()
     QString _session;
     QElapsedTimer _timer;
     bool _compose = false;

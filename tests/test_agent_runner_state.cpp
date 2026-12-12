@@ -10,6 +10,7 @@
 #include "../src/ai/AgentRunner.h"
 #include "../src/ai/EditorContext.h"
 #include "../src/ai/ToolDefinitions.h"
+#include "support/ScramblingTranslator.h"
 
 class MidiFile;
 
@@ -26,8 +27,11 @@ public:
     QString documentTitleForFile(MidiFile *f) const;
     void rebindAgentRun(MidiFile *target, const QString &title);
 };
-MidiFile *MidiPilotWidget::documentFileByListIndex(int) const { return nullptr; }
-QString MidiPilotWidget::documentTitleForFile(MidiFile *) const { return QString(); }
+// What the stubbed widget resolves a switch_document call to (none by default).
+static MidiFile *g_switchTarget = nullptr;
+static QString g_switchTitle;
+MidiFile *MidiPilotWidget::documentFileByListIndex(int) const { return g_switchTarget; }
+QString MidiPilotWidget::documentTitleForFile(MidiFile *) const { return g_switchTitle; }
 void MidiPilotWidget::rebindAgentRun(MidiFile *, const QString &) {}
 
 // Recorded by the stubs so the run-loop tests can see what the runner did.
@@ -355,27 +359,35 @@ private slots:
 
     void cutOffToolCall_classifiesAwayFromTheSilentNetworkRetry()
     {
-        // The string MUST carry an HTTP-5xx token, otherwise it could never
+        // The error MUST report an HTTP 5xx status, otherwise it could never
         // have classified as Network in the first place and the ordering this
-        // test claims to pin would be untested. This is the real shape: the
-        // provider error arrives wrapped with its status code.
-        const QString err = QStringLiteral(
-            "Streaming error (HTTP 500): The model produced a tool call that Ollama "
-            "could not parse - usually because one call tried to write too much and "
-            "ran out of context. Server said: Failed to parse tool call arguments "
-            "as JSON: unexpected end of input");
+        // test claims to pin would be untested. This is the real shape of a
+        // streamed request: the server's words arrive with the status code, and
+        // only those words say that the tool call did not parse.
+        const QString serverWords = QStringLiteral(
+            "Internal Server Error {\"error\":{\"message\":\"Failed to parse tool call "
+            "arguments as JSON: unexpected end of input\"}}");
+        const AiError err = AiError::http(
+            UiText::verbatim(QStringLiteral("Streaming error (HTTP 500): ") + serverWords), 500,
+            serverWords);
         const AgentRunner::RetryKind kind = AgentRunner::classifyError(err);
         QCOMPARE(kind, AgentRunner::RetryKind::ToolCallCutOff);
         QVERIFY2(kind != AgentRunner::RetryKind::Network,
                  "a deterministic parse failure must not be retried silently");
+        // The same failure detected by the client itself carries its kind.
+        QCOMPARE(AgentRunner::classifyError(AiError::make(
+                     UiText::verbatim(QStringLiteral("The model produced a tool call that Ollama "
+                                                     "could not parse.")),
+                     UiErrorKind::ToolCallCutOff)),
+                 AgentRunner::RetryKind::ToolCallCutOff);
 
         // The whole point: this kind carries a hint, and it tells the model the
         // concrete rule that avoids the failure.
-        const QString hint = AgentRunner::hintForRetry(kind, err);
+        const QString hint = AgentRunner::hintForRetry(kind, err.message.english());
         QVERIFY(!hint.isEmpty());
         // And the Network hint - the one that used to fire - is still empty, so
         // a regression that re-routes this error would be caught by the emptiness.
-        QVERIFY(AgentRunner::hintForRetry(AgentRunner::RetryKind::Network, err).isEmpty());
+        QVERIFY(AgentRunner::hintForRetry(AgentRunner::RetryKind::Network, err.message.english()).isEmpty());
         QVERIFY(hint.contains(QStringLiteral("Do not repeat")));
         QVERIFY(hint.contains(QStringLiteral("ONE track per call")));
         QVERIFY(hint.contains(QStringLiteral("30 events")));
@@ -409,38 +421,43 @@ private slots:
     }
 
     // ChatGPT plan: a terminal plan error (usage limit, not eligible,
-    // unsupported, expired sign-in) must never be retried, even when its text
-    // carries words the retry list reacts to. An interrupted plan stream is a
-    // dropped connection and keeps the normal transient retry.
+    // unsupported, expired sign-in) must never be retried, even when it reports
+    // a status or quotes words the retry list reacts to. An interrupted plan
+    // stream is a dropped connection and keeps the normal transient retry.
     void chatGptTerminalPlanErrorsAreNeverRetried()
     {
-        const QString prefix = ChatGptResponses::planErrorPrefix();
-        const QStringList terminal = {
-            prefix + QStringLiteral("the usage available to MidiEditor AI is used up for now. "
-                                    "Manage usage in your ChatGPT settings, or switch MidiPilot "
-                                    "to your OpenAI API key."),
-            prefix + QStringLiteral("this account or workspace can't use its plan in MidiEditor AI."),
-            prefix + QStringLiteral("not supported for this request: input_file."),
-            prefix + QStringLiteral("your sign-in has expired. Sign in again in Settings > MidiPilot AI."),
-            // Words that alone would classify as Network / MaxTokens.
-            prefix + QStringLiteral("HTTP 429 connection network timeout truncated"),
+        QList<AiError> terminal = {
+            ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+                "ChatGPT plan - the usage available to MidiEditor AI is used up for now."))),
+            ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+                "ChatGPT plan - this account or workspace can't use its plan in MidiEditor AI."))),
+            ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+                "ChatGPT plan - your sign-in has expired. Sign in again in Settings > MidiPilot AI."))),
         };
-        for (const QString &t : terminal) {
+        // Words and a status that alone would classify as Network / MaxTokens.
+        AiError loud = ChatGptResponses::planError(UiText::verbatim(QStringLiteral(
+            "ChatGPT plan - not supported for this request: input_file.")));
+        loud.providerText = QStringLiteral("HTTP 429 connection network timeout truncated");
+        loud.httpStatus = 429;
+        terminal << loud;
+        for (const AiError &t : terminal) {
             QVERIFY(AiClient::errorIsTerminalPlanError(t));
             QCOMPARE(AgentRunner::classifyError(t), AgentRunner::RetryKind::None);
         }
 
-        QVERIFY(!AiClient::errorIsTerminalPlanError(QStringLiteral("Rate limit reached for OpenAI.")));
-        QVERIFY(!AiClient::errorIsTerminalPlanError(QString()));
-        // The wording of ChatGptResponses::interruptedText().
-        const QString interrupted = QStringLiteral(
-            "The ChatGPT plan stream was interrupted before it completed (connection closed).");
+        QVERIFY(!AiClient::errorIsTerminalPlanError(AiError::make(
+            UiText::verbatim(QStringLiteral("Rate limit reached for OpenAI.")), UiErrorKind::Quota)));
+        QVERIFY(!AiClient::errorIsTerminalPlanError(AiError()));
+        // ChatGptResponses::interruptedError(): a dropped connection.
+        const AiError interrupted = AiError::make(
+            UiText::verbatim(QStringLiteral("The ChatGPT plan stream was interrupted.")),
+            UiErrorKind::Network);
         QVERIFY(!AiClient::errorIsTerminalPlanError(interrupted));
         QCOMPARE(AgentRunner::classifyError(interrupted), AgentRunner::RetryKind::Network);
         // A busy plan service after the client's own backoff keeps the usual path.
-        QCOMPARE(AgentRunner::classifyError(QStringLiteral(
-                     "The ChatGPT plan service is busy or temporarily unavailable (HTTP 503). "
-                     "Please try again in a moment.")),
+        QCOMPARE(AgentRunner::classifyError(AiError::http(
+                     UiText::verbatim(QStringLiteral("The ChatGPT plan service is busy (HTTP 503).")),
+                     503)),
                  AgentRunner::RetryKind::Network);
     }
 
@@ -465,9 +482,10 @@ private slots:
 
     void genuineOutageStillRetriesSilently()
     {
-        const AgentRunner::RetryKind kind = AgentRunner::classifyError(
-            QStringLiteral("Ollama is busy or temporarily unavailable (HTTP 503). "
-                           "Please try again in a moment."));
+        const AgentRunner::RetryKind kind = AgentRunner::classifyError(AiError::http(
+            UiText::verbatim(QStringLiteral("Ollama is busy or temporarily unavailable (HTTP 503). "
+                                            "Please try again in a moment.")),
+            503));
         QCOMPARE(kind, AgentRunner::RetryKind::Network);
         QVERIFY(AgentRunner::hintForRetry(kind, QString()).isEmpty());
     }
@@ -651,6 +669,28 @@ private slots:
         }
     }
 
+    // Phase 56: a chosen task may say "ask first". The state layer of the first
+    // request must not order the writing over it. Once something was written,
+    // the answers were there and the normal hints go on.
+    void task_comesBeforeTheNextStepHint()
+    {
+        AgentRunner::AgentWorkingState state = AgentRunner::initialWorkingState(
+            QStringLiteral("compose an intro"));
+        const QString writeHint = state.nextStepHint;
+        AgentRunner::putTaskFirst(state);
+        QVERIFY2(state.nextStepHint.startsWith(QStringLiteral("Follow the user's standing instructions")),
+                 qPrintable(state.nextStepHint));
+        QVERIFY(state.nextStepHint.contains(QStringLiteral("questions only, without a tool call")));
+        QVERIFY(state.nextStepHint.endsWith(writeHint));
+        // the layer has a size limit: the hint is its last line and must survive
+        QVERIFY(AgentRunner::stateLayerContent(state).contains(writeHint));
+
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("insert_events"),
+            QJsonObject{{QStringLiteral("trackIndex"), 0}}, QJsonObject{{QStringLiteral("success"), true}});
+        QVERIFY(!state.nextStepHint.contains(QStringLiteral("questions only")));
+    }
+
     // After the pick the state must stop saying "call write_passage": a kept
     // variant is answered briefly, "Keep None" is answered with a question -
     // a second generation unasked costs quota and opens the window again.
@@ -779,6 +819,25 @@ private slots:
         QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document")),
                  qPrintable(state.nextStepHint));
     }
+
+    // --- clone_document ----------------------------------------------------
+    // The copy exists to be worked on while the original stays as it is: the
+    // state says the original is unchanged and how to move to the copy.
+    void workingState_cloneDocument_saysOriginalUnchangedAndHowToMove()
+    {
+        AgentRunner::AgentWorkingState state = AgentRunner::initialWorkingState(
+            QStringLiteral("Keep the original tab untouched and work in a copy"));
+        AgentRunner::updateWorkingStateFromToolResult(
+            state, QStringLiteral("clone_document"), QJsonObject{},
+            QJsonObject{{QStringLiteral("success"), true}, {QStringLiteral("documentIndex"), 2},
+                        {QStringLiteral("title"), QStringLiteral("song.mid (copy)")}});
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("copy as document #2")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.confirmedFacts.last().contains(QStringLiteral("original is unchanged")),
+                 qPrintable(state.confirmedFacts.last()));
+        QVERIFY2(state.nextStepHint.contains(QStringLiteral("switch_document with index 2")),
+                 qPrintable(state.nextStepHint));
+    }
 };
 
 // The run loop with an asynchronous tool (MidiCreator's
@@ -854,6 +913,8 @@ private slots:
         g_asyncTools = {QStringLiteral("slow_tool")};
         g_callers.clear();
         g_model.clear();
+        g_switchTarget = nullptr;
+        g_switchTitle.clear();
         AppPaths::settings()->remove(QStringLiteral("AI/ffxiv_mode"));
     }
     void cleanup()
@@ -1017,12 +1078,122 @@ private slots:
         const QString wild = QStringLiteral("evil\nname") + QString(200, QLatin1Char('x'));
         emit client.responseReceived(QString(), response({wild, QStringLiteral("a_tool")}));
         QCOMPARE(started.count(), 2);
-        const QString label = started.at(0).at(1).toString();
+        const QString label = started.at(0).at(1).value<UiText>().english();
         QVERIFY(!label.contains(QLatin1Char('\n')));
         QVERIFY(label.size() <= 90);
-        QCOMPARE(started.at(1).at(1).toString(), QStringLiteral("a_tool"));
+        QCOMPARE(started.at(1).at(1).value<UiText>().english(), QStringLiteral("a_tool"));
         QCOMPARE(g_executedTools, QStringList({QStringLiteral("a_tool")}));
         runner.cancel();
+    }
+
+    // The step labels are display only: the steps pane shows display(), in
+    // the interface language; english() stays the English label (with the
+    // English plural form) whatever language is installed.
+    void stepLabels_displayTranslated_englishUnchanged()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy planned(&runner, &AgentRunner::stepsPlanned);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        QJsonObject reply = response({QStringLiteral("insert_events")});
+        {
+            // give the call its arguments: track 1, two events (compact format)
+            QJsonObject choice = reply[QStringLiteral("choices")].toArray().at(0).toObject();
+            QJsonObject message = choice[QStringLiteral("message")].toObject();
+            QJsonArray calls = message[QStringLiteral("tool_calls")].toArray();
+            QJsonObject call = calls.at(0).toObject();
+            QJsonObject fn = call[QStringLiteral("function")].toObject();
+            fn[QStringLiteral("arguments")] =
+                QStringLiteral("{\"trackIndex\":1,\"events\":\"n,0,60;n,480,62\"}");
+            call[QStringLiteral("function")] = fn;
+            calls[0] = call;
+            message[QStringLiteral("tool_calls")] = calls;
+            choice[QStringLiteral("message")] = message;
+            reply[QStringLiteral("choices")] = QJsonArray{choice};
+        }
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        emit client.responseReceived(QString(), reply);
+        QCOMPARE(planned.count(), 1);
+        const QList<UiText> labels = planned.at(0).at(1).value<QList<UiText>>();
+        QCOMPARE(labels.size(), 1);
+        QCOMPARE(labels.at(0).english(), QString::fromUtf8("Insert events \u2014 Track 1 (2 events)"));
+        QString shown = ScramblingTranslator::scramble(
+            QString::fromUtf8("Insert events \u2014 Track %1 (%n event(s))"));
+        shown.replace(QStringLiteral("%1"), QStringLiteral("1")).replace(QStringLiteral("%n"), QStringLiteral("2"));
+        QCOMPARE(labels.at(0).display(), shown);
+        runner.cancel();
+    }
+
+    // After switch_document the step label names the tab the way the tab bar
+    // does ("Untitled" and the " (copy)" mark in the interface language);
+    // english() keeps the English list title.
+    void switchedStepLabel_documentTitleDisplayTranslated_englishUnchanged()
+    {
+        const QString untitledShown = ScramblingTranslator::scramble(QStringLiteral("Untitled"));
+        const QString copyShown = ScramblingTranslator::scramble(QStringLiteral("%1 (copy)"))
+                                      .replace(QStringLiteral("%1"), untitledShown);
+        const QList<QPair<QString, QString>> cases{
+            {QStringLiteral("Untitled"), untitledShown},
+            {QStringLiteral("Untitled (copy)"), copyShown},
+            {QStringLiteral("Song.mid"), QStringLiteral("Song.mid")}};
+        for (const auto &c : cases) {
+            g_asyncEnabled = false;
+            g_agentTools = {QStringLiteral("a_tool"), QStringLiteral("switch_document")};
+            static int fakeDoc = 0;
+            g_switchTarget = reinterpret_cast<MidiFile *>(&fakeDoc);
+            g_switchTitle = c.first;
+            MidiPilotWidget widget;
+            AiClient client;
+            AgentRunner runner(&client);
+            QSignalSpy started(&runner, &AgentRunner::stepStarted);
+            runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                       nullptr, &widget);
+            ScopedScrambling scrambling;
+            QVERIFY(scrambling.installed());
+            emit client.responseReceived(QString(), response({QStringLiteral("switch_document"),
+                                                              QStringLiteral("a_tool")}));
+            g_switchTarget = nullptr;
+            g_switchTitle.clear();
+            QCOMPARE(started.count(), 2);
+            const UiText label = started.at(1).at(1).value<UiText>();
+            QCOMPARE(label.english(), QStringLiteral("a_tool [in %1]").arg(c.first));
+            const QString shown = label.display();
+            QVERIFY2(shown.endsWith(QStringLiteral(" %1]").arg(c.second)), qPrintable(shown));
+            if (c.first != c.second)
+                QVERIFY2(!shown.contains(c.first), qPrintable(shown));
+            runner.cancel();
+        }
+    }
+
+    // The final text of a run stopped at the step limit is shown in the
+    // interface language, like every other final text; english() (the
+    // history's form) stays English.
+    void stopAtLimit_finalTextDisplayTranslated_englishUnchanged()
+    {
+        g_asyncEnabled = false;
+        AiClient client;
+        AgentRunner runner(&client);
+        QSignalSpy finished(&runner, &AgentRunner::finished);
+        runner.run(QStringLiteral("system"), QJsonArray(), QStringLiteral("edit something"),
+                   nullptr, nullptr);
+        ScopedScrambling scrambling;
+        QVERIFY(scrambling.installed());
+        runner.stopAtLimit();
+        QCOMPARE(finished.count(), 1);
+        const UiText text = finished.at(0).at(0).value<UiText>();
+        // the English plural forms built into the executable (every test target
+        // links them): no step taken yet reads "0 steps", never "step(s)"
+        QCOMPARE(text.english(), QStringLiteral("Agent stopped at step limit (0 steps)."));
+        QCOMPARE(UiText::translate("AgentRunner", "Agent stopped at step limit (%n step(s)).", nullptr, 1).english(),
+                 QStringLiteral("Agent stopped at step limit (1 step)."));
+        QCOMPARE(UiText::translate("AgentRunner", "Agent stopped at step limit (%n step(s)).", nullptr, 5).english(),
+                 QStringLiteral("Agent stopped at step limit (5 steps)."));
+        QVERIFY2(!text.display().contains(QStringLiteral("Agent stopped")), qPrintable(text.display()));
+        QVERIFY2(text.display().startsWith(ScramblingTranslator::scramble(QStringLiteral("Agent stopped at step limit"))),
+                 qPrintable(text.display()));
     }
 
     void unlistedAsyncTool_isRefusedBeforeItStarts()
