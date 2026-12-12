@@ -234,6 +234,16 @@
       }
     },
     {
+      "source": "Languages window listing four languages with their text counts, download sizes and status, and the buttons Download, Remove, Open folder and Close",
+      "translation": "Sprachen-Fenster mit vier Sprachen, ihren Textzahlen, Downloadgrößen und ihrem Status sowie den Schaltflächen Herunterladen, Entfernen, Ordner öffnen und Schließen",
+      "context": "attr:alt img"
+    },
+    {
+      "source": "The Languages window - two languages installed, two more offered.",
+      "translation": "Das Sprachen-Fenster - zwei Sprachen installiert, zwei weitere angeboten.",
+      "context": "p"
+    },
+    {
       "source": "<b>Download</b> (or <b>Update</b>) fetches the selected language, checks each file against the size and checksum the list names, and only then puts it into place - a download that fails or is cancelled leaves nothing behind. A downloaded language becomes the interface language, and the editor offers the restart. <b>Remove</b> deletes the selected language from the languages folder; when it is the language in use, the editor returns to English at the next start. <b>Open folder</b> shows the languages folder.",
       "translation": "<b>Herunterladen</b> (oder <b>Aktualisieren</b>) holt die ausgewählte Sprache, prüft jede Datei anhand der Größe und Prüfsumme aus der Liste und legt sie erst dann ab - ein fehlgeschlagener oder abgebrochener Download hinterlässt nichts. Eine heruntergeladene Sprache wird zur Oberflächensprache, und der Editor bietet den Neustart an. <b>Entfernen</b> löscht die ausgewählte Sprache aus dem Sprachordner; ist es die Sprache in Verwendung, kehrt der Editor beim nächsten Start zu Englisch zurück. <b>Ordner öffnen</b> zeigt den Sprachordner.",
       "context": "p",
